@@ -69,6 +69,7 @@ export function planVoteProvenance(expected: readonly CanonicalVote[], stored: r
       }
 
       let result
+
       if (vote.result === "pass") {
         result = "passed"
       } else if (vote.result === "fail") {
@@ -77,7 +78,10 @@ export function planVoteProvenance(expected: readonly CanonicalVote[], stored: r
         result = vote.result
       }
 
-      return result === source.result && countKeys.every((key) => vote[key] == null || vote[key] === source[key])
+      return (
+        result === source.result &&
+        countKeys.every((key) => vote[key] === null || vote[key] === undefined || vote[key] === source[key])
+      )
     })
 
     const previous = matches[0]

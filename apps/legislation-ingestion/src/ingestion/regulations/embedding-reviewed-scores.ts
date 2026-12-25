@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
 import { z } from "zod"
@@ -47,6 +48,7 @@ function resolveJudgment(candidate: z.infer<typeof candidateSchema>) {
   }
 
   let grade
+
   if (humanGrades.size === 1) {
     grade = human[0]!.grade
   } else if (humanGrades.size > 1) {
@@ -66,7 +68,11 @@ function resolveJudgment(candidate: z.infer<typeof candidateSchema>) {
 }
 
 /** Scores bound review evidence. Reviewer declarations still require an external review/sign-off record. */
-export function scoreReviewedRegulatoryJudgments(manifestInput: unknown, systemsInput: unknown, reviewInput: unknown) {
+export function scoreReviewedRegulatoryJudgments(
+  manifestInput: JsonValue | undefined,
+  systemsInput: JsonValue | undefined,
+  reviewInput: JsonValue | undefined
+) {
   const manifest = regulatoryEmbeddingSmokeSchema.parse(manifestInput)
   const systems = systemsSchema.parse(systemsInput)
   const expected = buildRegulatoryJudgmentPool(manifest, systems, 25)

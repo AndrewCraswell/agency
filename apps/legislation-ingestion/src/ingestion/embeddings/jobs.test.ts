@@ -1,6 +1,6 @@
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
 import { OpenRouterEmbeddingClient } from "@repo/legislation-core/embeddings/openrouter-embeddings"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import {
   billEmbeddingInputHash,
   embedSelected,

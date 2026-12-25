@@ -1,4 +1,5 @@
 import { mapConcurrent } from "@repo/legislation-core/concurrency/map-concurrent"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
 import pg from "pg"
@@ -17,7 +18,7 @@ export const regulatoryDiscoveryController = task({
   maxDuration: 300,
   queue: { name: "regulatory-discovery-controller", concurrencyLimit: 1 },
   retry: { maxAttempts: 4, minTimeoutInMs: 125_000, maxTimeoutInMs: 180_000, factor: 1.5, randomize: true },
-  run: async (payload: unknown) => runRegulatoryDiscoveryController(payload)
+  run: async (payload: JsonValue | undefined) => runRegulatoryDiscoveryController(payload)
 })
 
 export const runRegulatoryDiscoveryController = runWithParsedInput(legalDiscoveryDispatchPlanSchema, async (input) => {

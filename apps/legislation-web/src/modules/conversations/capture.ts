@@ -153,7 +153,7 @@ export function observeChatResponse(options: {
         return []
       }
 
-      const serialized = String(redactCredentials(value))
+      const serialized = redactCredentials(String(value))
 
       return serialized.length <= 200 ? [[key, serialized]] : []
     })

@@ -1,5 +1,6 @@
+import { requestUrl } from "@repo/legislation-core/input"
 import { digest, unitIdentity } from "@repo/legislation-core/legal-text/contracts"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import {
   GovInfoFrDiscoveryClient,
   initializeFrDiscoveryCursor,
@@ -116,7 +117,7 @@ it("requests one authenticated GovInfo page without putting the credential in it
   const client = new GovInfoFrDiscoveryClient({
     apiKey: "secret-key",
     fetch: async (input, init) => {
-      request = { headers: new Headers(init?.headers), url: new URL(String(input)) }
+      request = { headers: new Headers(init?.headers), url: new URL(requestUrl(input)) }
 
       return new Response(
         JSON.stringify({
@@ -151,7 +152,7 @@ it("projects the fixed provider window from an active discovery cursor", async (
   const client = new GovInfoFrDiscoveryClient({
     apiKey: "secret-key",
     fetch: async (input) => {
-      requestedUrl = new URL(String(input))
+      requestedUrl = new URL(requestUrl(input))
 
       return new Response(JSON.stringify({ count: 0, nextPage: null, packages: [] }), {
         headers: { "content-type": "application/json" }

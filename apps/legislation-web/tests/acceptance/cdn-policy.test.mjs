@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { assertPrivateNoStore, findStaticAsset } from "../../scripts/smoke-cdn.mjs"
 
 describe("CDN policy smoke", () => {

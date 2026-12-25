@@ -1,5 +1,6 @@
+import { requestUrl } from "@repo/legislation-core/input"
 import { fixtureObject } from "@repo/legislation-core/testing/fixture-data"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { RetryingHttpClient } from "../http-client.js"
 import { CongressClient } from "./client.js"
 import { compareCongressReferences } from "./sync.js"
@@ -9,7 +10,7 @@ describe("CongressClient", () => {
     const progress: Array<{ next: boolean; offset: number; records: number }> = []
 
     const request = vi.fn<typeof fetch>(async (input) => {
-      const url = new URL(String(input))
+      const url = new URL(requestUrl(input))
       expect(url.searchParams.get("fromDateTime")).toBe("2025-01-01T00:00:00Z")
       expect(url.searchParams.get("toDateTime")).toBe("2025-02-01T00:00:00Z")
       const offset = url.searchParams.get("offset")
@@ -56,7 +57,7 @@ describe("CongressClient", () => {
 
   it("loads the documented member detail resource", async () => {
     const request = vi.fn<typeof fetch>(async (input) => {
-      const url = new URL(String(input))
+      const url = new URL(requestUrl(input))
       expect(url.pathname).toBe("/v3/member/G000607")
       expect(url.searchParams.get("api_key")).toBe("secret-key")
 
@@ -77,7 +78,7 @@ describe("CongressClient", () => {
     const requests: URL[] = []
 
     const request = vi.fn<typeof fetch>(async (input) => {
-      const url = new URL(String(input))
+      const url = new URL(requestUrl(input))
       requests.push(url)
       const offset = url.searchParams.get("offset")
 
@@ -112,7 +113,7 @@ describe("CongressClient", () => {
     const offsets: string[] = []
 
     const request = vi.fn<typeof fetch>(async (input) => {
-      const url = new URL(String(input))
+      const url = new URL(requestUrl(input))
       const offset = url.searchParams.get("offset") ?? "0"
 
       if (url.pathname.endsWith("/bill/119/hr/9")) {
@@ -163,7 +164,7 @@ describe("CongressClient", () => {
     const paths: string[] = []
 
     const request = vi.fn<typeof fetch>(async (input) => {
-      const url = new URL(String(input))
+      const url = new URL(requestUrl(input))
       paths.push(url.pathname)
 
       return Response.json({
@@ -199,7 +200,7 @@ describe("CongressClient", () => {
     const paths: string[] = []
 
     const request = vi.fn<typeof fetch>(async (input) => {
-      const url = new URL(String(input))
+      const url = new URL(requestUrl(input))
       paths.push(url.pathname)
 
       if (url.pathname.endsWith("/text")) {
@@ -250,7 +251,7 @@ describe("CongressClient", () => {
     const offsets: string[] = []
 
     const request = vi.fn<typeof fetch>(async (input) => {
-      const url = new URL(String(input))
+      const url = new URL(requestUrl(input))
 
       if (!url.pathname.endsWith("/members")) {
         return Response.json({ houseRollCallVote: { startDate: "2025-01-01", voteQuestion: "On Passage" } })
@@ -293,7 +294,7 @@ describe("CongressClient", () => {
 
   it("rejects an incomplete House vote member collection", async () => {
     const request = vi.fn<typeof fetch>(async (input) => {
-      const url = new URL(String(input))
+      const url = new URL(requestUrl(input))
 
       return url.pathname.endsWith("/members")
         ? Response.json({
@@ -323,7 +324,7 @@ describe("CongressClient", () => {
 
   it("accepts House vote member pages returned as a bare array", async () => {
     const request = vi.fn<typeof fetch>(async (input) => {
-      const url = new URL(String(input))
+      const url = new URL(requestUrl(input))
 
       return url.pathname.endsWith("/members")
         ? Response.json({

@@ -198,7 +198,7 @@ const definitions: Record<
   }
 }
 
-export function parseQueryPlanDiagnosticInput(input: unknown): QueryPlanDiagnosticInput {
+export function parseQueryPlanDiagnosticInput<Input>(input: Input): QueryPlanDiagnosticInput {
   return diagnosticInputSchema.parse(input)
 }
 
@@ -305,8 +305,8 @@ function parsePlan(rows: readonly JsonFields[]): QueryPlanDiagnosticReport["plan
   }
 }
 
-function collectPlanNodes(
-  input: unknown,
+function collectPlanNodes<Input>(
+  input: Input,
   path: string,
   parentPath: string | undefined,
   depth: number,

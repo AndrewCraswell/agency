@@ -1,5 +1,5 @@
 import type { ErrorEvent, Log, SpanJSON, TransactionEvent } from "@sentry/core"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { safeCodeLocation } from "./sentryPayloadFields"
 import { createSentryPrivacy } from "./sentryPrivacy"
 import { projectSentrySpan } from "./sentrySignalProjection"
@@ -288,7 +288,8 @@ describe("allowlisted Sentry payloads", () => {
     const privacy = createSentryPrivacy({ onDiagnostic })
 
     for (const value of [null, undefined, "invalid", 1, ["invalid"]]) {
-      expect(Reflect.apply(privacy.beforeSend, undefined, [value])).toBeNull()
+      // @ts-expect-error Malformed non-events must be discarded.
+      expect(privacy.beforeSend(value)).toBeNull()
     }
 
     expect(onDiagnostic).toHaveBeenCalledTimes(5)

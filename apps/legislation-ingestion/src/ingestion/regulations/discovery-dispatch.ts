@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import type pg from "pg"
 import invariant from "tiny-invariant"
@@ -57,7 +58,7 @@ function dispatchIdentity(stage: Stage, payload: Payload) {
 }
 
 /** Registers a bounded keyset page of next-stage intents before any remote Trigger submission. */
-export async function planLegalDiscoveryDispatchPage(pool: pg.Pool, value: unknown) {
+export async function planLegalDiscoveryDispatchPage(pool: pg.Pool, value: JsonValue | undefined) {
   const input = legalDiscoveryDispatchPlanSchema.parse(value)
   const client = await pool.connect()
 
@@ -148,7 +149,7 @@ export async function planLegalDiscoveryDispatchPage(pool: pg.Pool, value: unkno
 export async function completeAnnualCfrMaterializationDispatch(
   pool: pg.Pool,
   payloadValue: z.input<typeof legalDiscoveryDispatchPayloadSchema>,
-  generationIdValue: unknown
+  generationIdValue: JsonValue | undefined
 ) {
   const payload = legalDiscoveryDispatchPayloadSchema.parse(payloadValue)
 

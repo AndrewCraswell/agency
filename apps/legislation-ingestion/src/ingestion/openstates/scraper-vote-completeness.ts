@@ -102,6 +102,7 @@ export function planScraperVoteCompletenessRows(
     }
 
     let result: "passed" | "failed" | "other"
+
     if (row.result === "passed" || row.result === "pass") {
       result = "passed"
     } else if (row.result === "failed" || row.result === "fail") {

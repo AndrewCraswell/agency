@@ -1,6 +1,6 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { legislativeEvents, supportingMaterials, syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { and, eq, inArray } from "drizzle-orm"
 import { isNumber } from "es-toolkit"
 import { upsertCongressEventSnapshot, upsertCongressHearingSnapshot } from "../../persistence/congress-events.js"
@@ -44,7 +44,7 @@ export async function synchronizeCongressEvents(
 
   const processItem = async (
     item: Readonly<{ offset: number; reference: Readonly<{ url: string }> }>,
-    load: () => Promise<unknown>
+    load: () => Promise<JsonValue>
   ): Promise<boolean> => {
     counts.discovered += 1
 

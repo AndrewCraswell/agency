@@ -1,6 +1,7 @@
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
+import { isBoolean, isNumber, isString } from "es-toolkit"
 import invariant from "tiny-invariant"
 import { parseAllDocuments } from "yaml"
 import { z } from "zod"
@@ -24,7 +25,7 @@ const lockSchema = z.object({
   patchedDependencies: z.record(z.string(), z.json()).default({})
 })
 
-function sorted(value: unknown): unknown {
+function sorted<Input>(value: Input): JsonValue | undefined {
   if (Array.isArray(value)) {
     return value.map(sorted)
   }
@@ -37,7 +38,19 @@ function sorted(value: unknown): unknown {
     )
   }
 
-  return value
+  if (isString(value)) {
+    return value
+  }
+
+  if (isNumber(value) || isBoolean(value)) {
+    return value
+  }
+
+  if (value === null) {
+    return null
+  }
+
+  return undefined
 }
 
 /** Bind the scanner's complete dependency closure, without invalidation from unrelated workspace lock changes. */

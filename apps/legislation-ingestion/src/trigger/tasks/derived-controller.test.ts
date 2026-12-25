@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { reconcileDerivedShardBatch, runDerivedShardLoop, type DerivedShardRun } from "./derived-controller.js"
 
 function shardRun(shardIndex: number, complete: boolean, nextAttemptAt?: string): DerivedShardRun {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { isVotePositionPersonLinkable } from "./votes.js"
 
 const completePerson = {

@@ -1,5 +1,5 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { OrganizationMembershipRead } from "../../legislation/persistence/queries/civic-scoped-reads"
 import { projectOrganizationMembershipRead } from "./membership-read-projection"
 

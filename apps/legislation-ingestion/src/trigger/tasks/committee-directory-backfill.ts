@@ -1,4 +1,5 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { schemaTask } from "@trigger.dev/sdk"
 import { z } from "zod"
 import { loadConfig } from "../../config/config.js"
@@ -19,7 +20,7 @@ export const committeeDirectoryBackfill = schemaTask({
   run: async (payload, { ctx }) => runCommitteeDirectoryBackfill(payload, ctx.run.id)
 })
 
-export async function runCommitteeDirectoryBackfill(payload: unknown, runId: string) {
+export async function runCommitteeDirectoryBackfill(payload: JsonValue | undefined, runId: string) {
   const { congress } = committeeDirectoryBackfillPayload.parse(payload)
   const config = loadConfig()
   const { database, pool } = createDatabase(config.database)

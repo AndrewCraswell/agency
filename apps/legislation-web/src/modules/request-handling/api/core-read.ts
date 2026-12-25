@@ -38,8 +38,8 @@ export interface CoreReadQueryApi {
     input: Readonly<{ materialId: string; sectionId: string }>
   ) => Promise<SupportingMaterialSectionRead>
   getDocumentSection?: (input: Readonly<{ documentId: string; sectionId: string }>) => Promise<DocumentSectionRead>
-  getJurisdiction: (id: string) => Promise<unknown>
-  getSession: (id: string) => Promise<unknown>
+  getJurisdiction: (id: string) => Promise<object>
+  getSession: (id: string) => Promise<object>
   browseBills: (input: BillBrowseInput) => Promise<CorePage>
   searchSupportingMaterials: (input: SupportingMaterialSearchInput) => Promise<CorePage>
 }
@@ -206,7 +206,7 @@ function projectSupportingMaterialPage(page: CorePage, apiBaseUrl: string): Core
   }
 }
 
-function billSummaryRead(value: unknown): BillSummaryRead {
+function billSummaryRead<Input>(value: Input): BillSummaryRead {
   if (!isBillSummaryRead(value)) {
     throw new LegislationError(
       "unprocessable",
@@ -217,7 +217,7 @@ function billSummaryRead(value: unknown): BillSummaryRead {
   return value
 }
 
-function isBillSummaryRead(value: unknown): value is BillSummaryRead {
+function isBillSummaryRead<Input>(value: Input): value is Input & BillSummaryRead {
   if (!isDataObject(value)) {
     return false
   }
@@ -253,7 +253,7 @@ function isBillSummaryRead(value: unknown): value is BillSummaryRead {
   )
 }
 
-function supportingMaterialRead(value: unknown): SupportingMaterialRead {
+function supportingMaterialRead<Input>(value: Input): SupportingMaterialRead {
   if (!isSupportingMaterialRead(value)) {
     throw new LegislationError(
       "unprocessable",
@@ -264,7 +264,7 @@ function supportingMaterialRead(value: unknown): SupportingMaterialRead {
   return value
 }
 
-function supportingMaterialDetailRead(value: unknown): SupportingMaterialDetailRead {
+function supportingMaterialDetailRead<Input>(value: Input): SupportingMaterialDetailRead {
   if (!isSupportingMaterialDetailRead(value)) {
     throw new LegislationError(
       "unprocessable",
@@ -276,11 +276,11 @@ function supportingMaterialDetailRead(value: unknown): SupportingMaterialDetailR
 }
 
 /** Reuses the core read validator and canonical projector for composed reads. */
-export function projectCoreSupportingMaterialDetailRead(value: unknown, apiBaseUrl: string) {
+export function projectCoreSupportingMaterialDetailRead<Input>(value: Input, apiBaseUrl: string) {
   return projectSupportingMaterialDetailRead(supportingMaterialDetailRead(value), apiBaseUrl)
 }
 
-function isSupportingMaterialRead(value: unknown): value is SupportingMaterialRead {
+function isSupportingMaterialRead<Input>(value: Input): value is Input & SupportingMaterialRead {
   if (!isDataObject(value)) {
     return false
   }
@@ -321,7 +321,7 @@ function isSupportingMaterialRead(value: unknown): value is SupportingMaterialRe
   )
 }
 
-function isSupportingMaterialDetailRead(value: unknown): value is SupportingMaterialDetailRead {
+function isSupportingMaterialDetailRead<Input>(value: Input): value is Input & SupportingMaterialDetailRead {
   if (!isSupportingMaterialRead(value)) {
     return false
   }

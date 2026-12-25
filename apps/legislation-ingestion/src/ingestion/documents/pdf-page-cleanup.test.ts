@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest"
+import { beforeEach, expect, it, vi } from "vite-plus/test"
 import { extractDocument } from "./extract.js"
 
 type TestPage = {
@@ -6,7 +6,9 @@ type TestPage = {
   getTextContent: () => Promise<{ items: { str: string }[] }>
 }
 
-const pdf = vi.hoisted(() => ({ getDocument: vi.fn<() => unknown>() }))
+const pdf = vi.hoisted(() => ({
+  getDocument: vi.fn<() => { promise: Promise<{ numPages: number }>; destroy: () => void }>()
+}))
 
 vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({
   getDocument: pdf.getDocument,

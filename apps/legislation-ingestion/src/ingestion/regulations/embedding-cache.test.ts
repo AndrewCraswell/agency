@@ -3,7 +3,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { EMBEDDING_ROUTES } from "@repo/legislation-core/embeddings/embedding-routing"
 import { OpenRouterEmbeddingClient } from "@repo/legislation-core/embeddings/openrouter-embeddings"
-import { afterEach, describe, expect, it } from "vitest"
+import { requestText } from "@repo/legislation-core/input"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { z } from "zod"
 import { embedCachedRegulatoryInputs } from "./embedding-cache.js"
 
@@ -26,7 +27,7 @@ async function fixture() {
     route,
     fetch: async (_url, init) => {
       calls++
-      const request = z.object({ input: z.array(z.string()) }).parse(JSON.parse(String(init?.body)))
+      const request = z.object({ input: z.array(z.string()) }).parse(JSON.parse(requestText(init?.body)))
 
       return Response.json({
         model: route.model,

@@ -5,6 +5,7 @@ import {
 } from "@repo/legislation-core/api-client/legal-citation-contract"
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { requireRights } from "@repo/legislation-core/legal-text/rights"
 import type pg from "pg"
 import invariant from "tiny-invariant"
@@ -82,7 +83,7 @@ const selectedEditionSchema = z.strictObject({
 export function createLegalCitationResolver(pool: pg.Pool, allowedOrganizationIds: readonly string[]) {
   const allowed = new Set(z.array(z.string().min(1).max(256)).max(1000).parse(allowedOrganizationIds))
 
-  return async (value: unknown) => {
+  return async (value: JsonValue | undefined) => {
     const identity = getRequestContext()?.identity
 
     if (!identity?.userId) {

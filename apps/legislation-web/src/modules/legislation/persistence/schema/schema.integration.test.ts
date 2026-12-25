@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { z } from "zod"
 import { createAmendmentReadRepository } from "../../../request-handling/api/amendment-read-repository"
 import { createBillDetailReadRepository } from "../../../request-handling/api/bill-detail-read-repository"
@@ -110,7 +110,7 @@ if (databaseUrl !== undefined && new URL(databaseUrl).pathname !== "/legislation
   throw new Error("LEGISLATION_TEST_DATABASE_URL must target the legislation_test database")
 }
 
-describePostgres.sequential("legislation PostgreSQL serving", () => {
+describePostgres("legislation PostgreSQL serving", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 })
   const database = drizzle(pool, { schema })
 
@@ -1266,7 +1266,7 @@ describePostgres.sequential("legislation PostgreSQL serving", () => {
 
     const continuationItems: (typeof detail.amendments)[number][] = []
 
-    for (let cursor = firstCursor; cursor !== null; ) {
+    for (let cursor = firstCursor; cursor !== null;) {
       const page = await amendmentRepository.listAmendments({ billId, cursor, limit: childLimit })
       continuationItems.push(...page.items)
       cursor = page.nextCursor ?? null

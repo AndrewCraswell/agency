@@ -1,3 +1,4 @@
+import { requestText } from "@repo/legislation-core/input"
 // @vitest-environment happy-dom
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -5,7 +6,7 @@ import type { UIMessage } from "ai"
 import type { ReactNode } from "react"
 import invariant from "tiny-invariant"
 import { StickToBottom } from "use-stick-to-bottom"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { recordMentionHref, type PresentationBlock } from "../composition"
 import { projectEntityResult, type EntityCard, type EntityPage } from "../entityResults"
 import type { EvidenceSnapshot } from "../evidence"
@@ -2070,7 +2071,7 @@ describe("ConversationResponse inline composition", () => {
       expect(fetchDetails).toHaveBeenCalled()
 
       for (const [, options] of fetchDetails.mock.calls) {
-        expect(JSON.parse(String(options?.body))).toMatchObject({ resultId, recordId: record.id })
+        expect(JSON.parse(requestText(options?.body))).toMatchObject({ resultId, recordId: record.id })
       }
 
       await user.keyboard("{Escape}")
@@ -2336,7 +2337,7 @@ describe("ConversationResponse inline composition", () => {
         expect(screen.getAllByRole("dialog")).toHaveLength(1)
         const activeLoads = fetchDetails.mock.calls.filter(([, options]) => !options?.signal?.aborted)
         expect(activeLoads).toHaveLength(1)
-        expect(JSON.parse(String(activeLoads[0]?.[1]?.body))).toEqual(
+        expect(JSON.parse(requestText(activeLoads[0]?.[1]?.body))).toEqual(
           expect.objectContaining({ action: "inspect-record", resultId, recordId: meeting.id })
         )
         const callsBeforeUpdate = fetchDetails.mock.calls.length

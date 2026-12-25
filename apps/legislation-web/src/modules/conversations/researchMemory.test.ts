@@ -1,9 +1,10 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import type { ModelMessage } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
 import { isString } from "es-toolkit"
 import invariant from "tiny-invariant"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { runResearchAgent } from "./agent"
 import { conversationTextMessages, chatRequestSchema } from "./chatRequest"
@@ -16,7 +17,7 @@ import { createResearchTurn, researchMemoryLimits, restoreResearchMemory } from 
 import type { ResearchSnapshotPersistence } from "./snapshotPersistence.server"
 
 vi.mock("@langfuse/tracing", () => ({
-  propagateAttributes: (_attributes: unknown, operation: () => unknown) => operation()
+  propagateAttributes: <Attributes, Result>(_attributes: Attributes, operation: () => Result) => operation()
 }))
 
 const owner = { sessionKey: "11111111-1111-4111-8111-111111111111", sessionId: "conversation-one" }
@@ -39,7 +40,7 @@ const evidence: EvidenceSnapshot = {
 const history = [{ role: "assistant", researchRunId: runId }] as const
 
 function persistenceFixture() {
-  const saved = new Map<string, unknown>()
+  const saved = new Map<string, JsonValue>()
 
   const persistence: ResearchSnapshotPersistence = {
     save: vi.fn<ResearchSnapshotPersistence["save"]>(async (id, value) => {

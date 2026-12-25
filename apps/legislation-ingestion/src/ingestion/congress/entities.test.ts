@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { normalizeCongressMemberDetails, normalizeCongressMembers } from "./entities.js"
 
 const organizationContext = { retrievedAt: new Date("2026-08-20T15:00:00.000Z") }

@@ -4,7 +4,7 @@ import { analyticsQuerySchema } from "@repo/legislation-core/research/analytics-
 import { sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { projectBillProgress } from "../conversations/billProgress"
 import { projectEntityResult } from "../conversations/entityResults"
 import { createResultStore } from "../conversations/resultStore"

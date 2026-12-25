@@ -67,7 +67,7 @@ Before your final response, check the tool query against every phrase of the que
 Keep unknown grouping values unless explicitly excluded. Rankings retain entities with zero recorded relationships unless the question says only entities with a relationship or a minimum count. Do not add unsolicited notNull filters. Preserve the requested distinct grain even when two different grains happen to have equal counts.
 Finish with the structured answer object. Set queryId to receipt.queryId of the chosen analyze_legislation result. Copy its rows without inventing, rounding or deleting values. For columns, remove relationship prefixes (bill.id becomes id); preserve field and metric names otherwise. rows is an array of arrays in columns order. Explain results briefly in answer, preserving locally-collected coverage caveats and unknowns. The query receipt is database evidence, not an official source citation. Never make citation anchors from queryId or queryHash. Do not invoke tools merely to produce citations for database aggregates. Never invent a zero or an entity for an empty result. Do not confuse current party with party at a historical vote.`
 
-function digest(value: unknown) {
+function digest<Input>(value: Input) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex")
 }
 
@@ -220,15 +220,36 @@ async function main() {
     ),
     { flag: "wx" }
   )
+
   type EvaluationRecord = Pick<z.infer<typeof retainedCaseSchema>, "id" | "question" | "sessionId"> &
     Partial<z.infer<typeof retainedCaseSchema>> & {
       status?: string
       durationMs?: number
       hasAliasOnlyDifference?: boolean
       hasSourceDataDrift?: boolean
+      referenceError?: ReturnType<typeof sanitizeTelemetry>
+      referenceDurationMs?: number
+      snapshot?: JsonFields
+      error?: ReturnType<typeof sanitizeTelemetry>
+      originalSessionId?: string
+      originalReference?: z.infer<typeof retainedCaseSchema>["reference"]
+      toolSchemaHash?: string
+      scopeOwners?: readonly (string | undefined)[]
+      actualMetrics?: ReturnType<typeof analyticsMetricProjection>["actualMetrics"]
+      acceptedMetricAliases?: ReturnType<typeof analyticsMetricProjection>["acceptedAliases"]
+      acceptedHelperMetrics?: ReturnType<typeof analyticsMetricProjection>["helperMetrics"]
+      hasGroundedOutput?: boolean
+      hasExactToolRows?: boolean
+      hasExactAnswerRows?: boolean
+      hasCorrectToolRows?: boolean
+      hasCorrectAnswerRows?: boolean
+      hasCorrectMetricGrains?: boolean
+      hasNoFabricatedCitations?: boolean
+      hasCorrectScopeOwner?: boolean
+      hasNoLiteralIdentity?: boolean
       requiresEmptyPlanReview?: boolean
-      [field: string]: unknown
     }
+
   const results: EvaluationRecord[] = []
 
   async function execute(item: AnalyticsCase) {
@@ -312,7 +333,7 @@ async function main() {
 
                 const started = performance.now()
                 await client.query("savepoint analytics_tool")
-                const result = await definition.execute(input)
+                const result = await definition.execute(z.json().parse(input))
 
                 if ("isError" in result && result.isError) {
                   await client.query("rollback to savepoint analytics_tool")
@@ -357,7 +378,7 @@ async function main() {
           }
 
           const started = performance.now()
-          const result = await definition.execute(source.input)
+          const result = await definition.execute(z.json().parse(source.input))
           const output = "structuredContent" in result ? result.structuredContent.data : result
           calls.push({
             name: "analyze_legislation",

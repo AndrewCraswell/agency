@@ -300,23 +300,25 @@ try {
     }
   }
 
-  const detailTools: Record<string, string> = {
-    bill: "get_bill",
-    amendment: "get_amendment",
-    document: "get_bill_text",
-    person: "get_person",
-    organization: "get_organization",
-    meeting: "get_event",
-    vote: "get_vote",
-    material: "get_supporting_material"
-  }
+  const detailTools = new Map(
+    Object.entries({
+      bill: "get_bill",
+      amendment: "get_amendment",
+      document: "get_bill_text",
+      person: "get_person",
+      organization: "get_organization",
+      meeting: "get_event",
+      vote: "get_vote",
+      material: "get_supporting_material"
+    })
+  )
 
   const records = new Map(
     dataset.captures.flatMap((capture) => capture.output.resultSet?.items ?? []).map((record) => [record.id, record])
   )
 
   for (const record of records.values()) {
-    const toolName = detailTools[record.kind]
+    const toolName = detailTools.get(record.kind)
 
     const hasDetail = dataset.captures.some(
       (item) => item.toolName === toolName && item.output.resultSet?.items.some((item) => item.id === record.id)
@@ -327,7 +329,7 @@ try {
         invariant(record.documentSummary?.billId, `Missing bill identity for ${record.id}`)
         await capture(toolName, { id: record.documentSummary.billId, documentId: record.id })
       } else {
-        const input: Record<string, string | number> = { id: record.id }
+        const input = { id: record.id }
         await capture(toolName, input)
       }
     }

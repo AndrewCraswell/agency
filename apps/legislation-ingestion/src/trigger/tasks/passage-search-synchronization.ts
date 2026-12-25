@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { logger, schedules, task } from "@trigger.dev/sdk"
 import pg from "pg"
 import { z } from "zod"
@@ -12,7 +13,7 @@ export const passageSearchSynchronization = task({
   id: "passage-search-synchronization",
   maxDuration: 900,
   queue: { name: "passage-search-synchronization", concurrencyLimit: 1 },
-  run: async (unparsedPayload: unknown) => {
+  run: async (unparsedPayload: JsonValue | undefined) => {
     const payload = z
       .object({ enqueueBackfill: z.boolean().default(false) })
       .strict()

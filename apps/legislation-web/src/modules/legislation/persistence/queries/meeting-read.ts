@@ -233,7 +233,7 @@ export async function listMeetingOrganizations(
   return rows.map((row) => row.organizations)
 }
 
-function meetingVisibility(scope: MeetingCursorScope): [SQL, ...SQL[]] {
+function meetingVisibility(scope: MeetingCursorScope): SQL[] {
   return [
     eq(legislativeEvents.isDeleted, false),
     eq(legislativeEvents.canonicalFactsComplete, true),
@@ -256,7 +256,7 @@ function meetingVisibility(scope: MeetingCursorScope): [SQL, ...SQL[]] {
     meetingOrganizationPredicate(scope),
     scope.query === null ? undefined : ilike(legislativeEvents.name, `%${scope.query}%`),
     meetingSessionPredicate(scope)
-  ].filter((value): value is SQL => value !== undefined) as [SQL, ...SQL[]]
+  ].filter((value): value is SQL => value !== undefined)
 }
 
 function lowerDateBound(value: string, dateTimezone: string | null): SQL {

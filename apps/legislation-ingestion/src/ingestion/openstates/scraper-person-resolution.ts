@@ -1,6 +1,7 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { legislativeTerms, people, personAliases } from "@repo/legislation-core/database/schema/schema"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
+import type { JsonValue, QueryResult } from "@repo/legislation-core/input"
 import { eq, inArray } from "drizzle-orm"
 import { isString } from "es-toolkit"
 import { sponsorObservationDate } from "./sponsor-observation-date.js"
@@ -117,7 +118,7 @@ export function createScraperPersonResolver(candidates: readonly ScraperPersonCa
       ...(candidate.familyName === null ? [] : [normalizedName(candidate.familyName)]),
       ...(terminalFamilyName === undefined ? [] : [normalizedName(terminalFamilyName)]),
       ...publishedNames.map(normalizedName),
-      ...publishedNames.map(compactPublishedName).filter((value): value is string => value !== undefined)
+      ...publishedNames.flatMap((name) => compactPublishedName(name) ?? [])
     ])
 
     names.delete("")
@@ -191,7 +192,7 @@ export function resolveScraperPersonReference(
   return createScraperPersonResolver(candidates)(context)
 }
 
-function dateValue(value: unknown) {
+function dateValue(value: QueryResult) {
   if (isString(value) && /^\d{4}-\d{2}-\d{2}/.test(value)) {
     return value.slice(0, 10)
   }
@@ -203,7 +204,7 @@ function dateValue(value: unknown) {
   return undefined
 }
 
-function chamberValue(value: unknown): Chamber | undefined {
+function chamberValue(value: JsonValue | undefined): Chamber | undefined {
   return value === "legislature" || value === "lower" || value === "upper" || value === "unicameral" ? value : undefined
 }
 

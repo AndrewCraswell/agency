@@ -2,29 +2,13 @@ import { createHash } from "node:crypto"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import type { JsonFields } from "@repo/legislation-core/input"
-import { isDataObject } from "@repo/legislation-core/input"
+import { isDataObject, isMember } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm"
 import { isString } from "es-toolkit"
 import { isRfc3339Timestamp } from "./canonical-projection"
 import { SubscriptionRepositoryError } from "./subscription-repository"
+import { subscriptionEvents, webhookStatuses } from "./subscriptions"
 import type { RepositoryPage, SubscriptionEventType, SubscriptionOwner, Webhook, WebhookStatus } from "./subscriptions"
-
-const eventTypes = new Set<SubscriptionEventType>([
-  "action-added",
-  "amendment-added",
-  "document-added",
-  "meeting-cancelled",
-  "meeting-rescheduled",
-  "meeting-scheduled",
-  "query-match",
-  "record-created",
-  "record-updated",
-  "relationship-changed",
-  "status-changed",
-  "vote-added"
-])
-
-const statuses = new Set<WebhookStatus>(["active", "cancelled", "paused", "pending-verification"])
 
 export type WebhookReadListInput = Readonly<{
   cursor?: string
@@ -171,6 +155,10 @@ function toWebhook(
   parsedEventTypes: readonly SubscriptionEventType[],
   activeKeyIds: readonly string[]
 ): Webhook {
+  if (!isMember(webhookStatuses, row.status)) {
+    throw new SubscriptionRepositoryError("invalid_persistence", `Webhook ${row.id} has an invalid status.`)
+  }
+
   const webhook: Webhook = {
     activeKeyIds,
     cancelledAt: row.cancelledAt,
@@ -184,7 +172,7 @@ function toWebhook(
     owner: { organizationId: row.ownerOrganizationId, userId: row.ownerUserId },
     revision: row.revision,
     secretLastFour: row.secretLastFour,
-    status: row.status as WebhookStatus,
+    status: row.status,
     updatedAt: row.updatedAt,
     url: row.url
   }
@@ -195,7 +183,7 @@ function toWebhook(
 }
 
 export function assertWebhookReadModel(webhook: Webhook): void {
-  if (webhook.id.length === 0 || webhook.id.trim() !== webhook.id || [...webhook.id].length > 256) {
+  if (webhook.id.length === 0 || webhook.id.trim() !== webhook.id || Array.from(webhook.id).length > 256) {
     throw invalidWebhook(webhook.id, "identifier")
   }
 
@@ -210,7 +198,7 @@ export function assertWebhookReadModel(webhook: Webhook): void {
     throw invalidWebhook(webhook.id, "owner")
   }
 
-  if (webhook.name.length === 0 || webhook.name.trim() !== webhook.name || [...webhook.name].length > 120) {
+  if (webhook.name.length === 0 || webhook.name.trim() !== webhook.name || Array.from(webhook.name).length > 120) {
     throw invalidWebhook(webhook.id, "name")
   }
 
@@ -224,7 +212,10 @@ export function assertWebhookReadModel(webhook: Webhook): void {
     parseEventType(eventType, webhook.id)
   }
 
-  if (!statuses.has(webhook.status) || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(webhook.revision)) {
+  if (
+    !webhookStatuses.has(webhook.status) ||
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(webhook.revision)
+  ) {
     throw invalidWebhook(webhook.id, "status or revision")
   }
 
@@ -296,22 +287,18 @@ function invalidWebhook(id: string, field: string): SubscriptionRepositoryError 
 }
 
 function parseWebhookEventTypes(row: WebhookRow): readonly SubscriptionEventType[] {
-  if (!statuses.has(row.status as WebhookStatus)) {
-    throw new SubscriptionRepositoryError("invalid_persistence", `Webhook ${row.id} has an invalid status.`)
-  }
-
   return row.eventTypes.map((eventType) => parseEventType(eventType, row.id))
 }
 
 function parseEventType(value: string, webhookId: string): SubscriptionEventType {
-  if (!eventTypes.has(value as SubscriptionEventType)) {
+  if (!isMember(subscriptionEvents, value)) {
     throw new SubscriptionRepositoryError(
       "invalid_persistence",
       `Webhook ${webhookId} contains an unsupported event type.`
     )
   }
 
-  return value as SubscriptionEventType
+  return value
 }
 
 function pageLimit(limit: number): number {

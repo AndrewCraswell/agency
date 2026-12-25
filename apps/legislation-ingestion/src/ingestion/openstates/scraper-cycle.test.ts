@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { planNcBillBatches } from "./scraper-batches.js"
 import { assessScraperBillCycle } from "./scraper-cycle.js"
 

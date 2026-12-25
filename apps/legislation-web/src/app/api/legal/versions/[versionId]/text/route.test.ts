@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 
 const handlers = vi.hoisted(() => ({
   read: vi.fn<(request: Request) => Promise<Response>>(),

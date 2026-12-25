@@ -1,6 +1,7 @@
 import { digest, officialUrl, unitIdentity } from "@repo/legislation-core/legal-text/contracts"
 import { officialFederalRights } from "@repo/legislation-core/legal-text/storage-contract"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import pg from "pg"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { legalDiscoveryPayloadHash } from "./discovery-checkpoint.js"
 import { inspectLegalDiscoveryManifestCompletion } from "./discovery-manifest-completion.js"
 import { legalDiscoveryManifestContract } from "./discovery-registration.js"
@@ -117,11 +118,12 @@ function mockPool(publicationOutboxCount: number) {
 
     throw new Error(`Unexpected query: ${text}`)
   }
+
   const query = vi.fn<typeof executeQuery>(executeQuery)
 
   const client = { query, release: vi.fn<() => void>() }
 
-  return { connect: vi.fn<() => Promise<typeof client>>(async () => client), query } as never
+  return Object.assign(new pg.Pool(), { connect: vi.fn<() => Promise<typeof client>>(async () => client), query })
 }
 
 describe("Federal Register discovery manifest completion", () => {

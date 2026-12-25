@@ -1,6 +1,6 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import { drizzle } from "drizzle-orm/node-postgres"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { planNcBillBatches } from "./scraper-batches.js"
 import { processScraperBillCycle } from "./scraper-cycle-runner.js"
 import { assessScraperBillCycle, inspectScraperBillCycle } from "./scraper-cycle.js"

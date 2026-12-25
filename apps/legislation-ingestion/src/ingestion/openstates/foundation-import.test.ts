@@ -1,6 +1,6 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import { drizzle } from "drizzle-orm/node-postgres"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { importArchivedStateFoundation } from "./foundation-import.js"
 import { peopleSourceProfiles } from "./people-repository.js"
 
@@ -28,6 +28,7 @@ describe("archived state foundation import", () => {
     }
 
     const importPeople = vi.fn<() => Promise<{ status: "imported" }>>(async () => ({ status: "imported" as const }))
+
     const importCommittees = vi.fn<() => Promise<{ status: "observations_imported" }>>(async () => ({
       status: "observations_imported" as const
     }))

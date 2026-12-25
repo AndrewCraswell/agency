@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { captureException } from "@sentry/core"
 import { toPublicApiError } from "../error-mapping"
@@ -102,7 +102,7 @@ export function apiBatch<T>(request: Request, data: readonly T[], requested: num
 export function jsonResponse(
   request: Request,
   status: number,
-  body: unknown,
+  body: JsonValue | undefined,
   options: JsonResponseOptions = {}
 ): Response {
   const correlation = options.correlationId ?? correlationId(request)
@@ -308,8 +308,11 @@ function statusForError(category: LegislationError["category"] | "internal"): nu
   }
 }
 
-function weakEtag(body: unknown): string {
-  const representation = JSON.stringify(body, (key, value: unknown) => (key === "correlationId" ? undefined : value))
+function weakEtag<Body>(body: Body): string {
+  const representation = JSON.stringify(body, (key, value: JsonValue | undefined) =>
+    key === "correlationId" ? undefined : value
+  )
+
   const digest = createHash("sha256").update(representation).digest("base64url")
 
   return `W/"${digest}"`

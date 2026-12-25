@@ -287,7 +287,12 @@ async function normalizeSponsorObservations(
     .from(billSponsors)
     .where(inArray(billSponsors.billId, billIds))
 
-  const relationshipKey = (sponsor: { billId: string; classification: string; id: string; personId?: null | string }) =>
+  const relationshipKey = (sponsor: {
+    billId: string
+    classification: string
+    id: string
+    personId?: null | string
+  }) =>
     sponsor.personId === undefined || sponsor.personId === null
       ? `observation\u001f${sponsor.id}`
       : `person\u001f${sponsor.billId}\u001f${sponsor.personId}\u001f${sponsor.classification}`

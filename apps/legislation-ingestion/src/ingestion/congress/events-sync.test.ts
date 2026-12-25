@@ -1,13 +1,14 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { isNumber } from "es-toolkit"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { createMockDatabase } from "../../../tests/database.js"
 import type { CongressClient, CongressCommitteeMeetingReference, CongressHearingReference } from "./client.js"
 import type { CongressEventSnapshot, CongressHearingSnapshot } from "./events.js"
 
 const mocks = vi.hoisted(() => ({
-  upsertCongressEvent: vi.fn<(database: unknown, snapshot: CongressEventSnapshot) => Promise<void>>(),
-  upsertCongressHearing: vi.fn<(database: unknown, snapshot: CongressHearingSnapshot) => Promise<void>>()
+  upsertCongressEvent: vi.fn<(database: LegislationDatabase, snapshot: CongressEventSnapshot) => Promise<void>>(),
+  upsertCongressHearing: vi.fn<(database: LegislationDatabase, snapshot: CongressHearingSnapshot) => Promise<void>>()
 }))
 
 vi.mock("../../persistence/congress-events.js", () => ({
@@ -41,7 +42,7 @@ function createDatabaseHarness(existingSourceUpdatedAt?: Date) {
   let checkpoint: { cursor: { nextOffset: number }; source: string } | undefined
   const checkpointWrites: number[] = []
 
-  const database = {
+  const database = Object.assign(createMockDatabase(), {
     insert: () => ({
       values: (value: { cursor: JsonFields }) => ({
         onConflictDoUpdate: async () => {
@@ -65,7 +66,7 @@ function createDatabaseHarness(existingSourceUpdatedAt?: Date) {
         })
       })
     })
-  } as unknown as LegislationDatabase
+  })
 
   return {
     checkpointWrites,

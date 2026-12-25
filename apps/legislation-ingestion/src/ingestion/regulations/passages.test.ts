@@ -1,10 +1,10 @@
 import { buildLegalTextProjection } from "@repo/legislation-core/legal-text/reader-text"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { z } from "zod"
 import { buildLegalPassages } from "./passages.js"
 
 // Explicit test tokenizer, not an estimate of any model tokenizer.
-const tokenizer = { id: "fixture-codepoints", count: (text: string) => [...text].length }
+const tokenizer = { id: "fixture-codepoints", count: (text: string) => Array.from(text).length }
 const project = (body: string, versionId = "version-a") => buildLegalTextProjection({ versionId, body, blocks: [] })
 
 const table = (body: string) =>

@@ -2,7 +2,7 @@
 import { cleanup, render } from "@testing-library/react"
 import { useReportWebVitals } from "next/web-vitals"
 import { StrictMode } from "react"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { reportBrowserWebVital } from "../../services/sentry/browserTelemetry"
 import { BrowserWebVitals } from "./BrowserWebVitals"
 

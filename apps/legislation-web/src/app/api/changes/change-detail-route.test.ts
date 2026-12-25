@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const { handleDocumentResourceRequest } = vi.hoisted(() => ({
   handleDocumentResourceRequest: vi.fn<(request: Request) => Promise<Response>>()
@@ -8,12 +8,13 @@ vi.mock("../../../modules/request-handling/next/document-resource-route-handler"
   handleDocumentResourceRequest
 }))
 
-import * as route from "./[changeId]/route"
+import * as routeModule from "./[changeId]/route"
 
 type Method = "DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "POST" | "PUT"
 
 type RouteModule = Readonly<Record<Method, (request: Request) => Promise<Response>>> & Readonly<{ runtime: "nodejs" }>
 
+const route: RouteModule = routeModule
 const methods: readonly Method[] = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
 const url = "https://legislation.test/api/changes/change%3A1"
 
@@ -25,7 +26,7 @@ beforeEach(() => {
 describe("change detail route handler", () => {
   it("delegates GET with the exact Request", async () => {
     const request = new Request(url)
-    const response = await (route as RouteModule).GET(request)
+    const response = await route.GET(request)
 
     expect(await response.text()).toBe("handled")
     expect(handleDocumentResourceRequest).toHaveBeenCalledOnce()
@@ -33,14 +34,14 @@ describe("change detail route handler", () => {
   })
 
   it("exports the node runtime and exact method surface", () => {
-    expect((route as RouteModule).runtime).toBe("nodejs")
+    expect(route.runtime).toBe("nodejs")
     expect(Object.keys(route).sort()).toEqual([...methods, "runtime"].sort())
   })
 
   it.each(methods.filter((method) => method !== "GET"))("returns canonical not found for %s", async (method) => {
     const correlationId = `unsupported-${method.toLowerCase()}`
     const request = new Request(url, { headers: { "x-correlation-id": correlationId }, method })
-    const response = await (route as RouteModule)[method](request)
+    const response = await route[method](request)
 
     expect(response.status).toBe(404)
     expect(response.headers.get("x-correlation-id")).toBe(correlationId)

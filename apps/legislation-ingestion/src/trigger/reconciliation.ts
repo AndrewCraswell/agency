@@ -47,7 +47,7 @@ export type SynchronizationScheduleReconciliationPlan<
 }>
 
 export type SynchronizationScheduleMutationClient = Readonly<{
-  activate: (id: string) => Promise<unknown>
+  activate: (id: string) => Promise<{ id: string } | void>
   create: (input: {
     cron: string
     deduplicationKey: string
@@ -55,8 +55,11 @@ export type SynchronizationScheduleMutationClient = Readonly<{
     task: string
     timezone: string
   }) => Promise<{ id: string }>
-  deactivate: (id: string) => Promise<unknown>
-  update: (id: string, input: { cron: string; externalId: string; task: string; timezone: string }) => Promise<unknown>
+  deactivate: (id: string) => Promise<{ id: string } | void>
+  update: (
+    id: string,
+    input: { cron: string; externalId: string; task: string; timezone: string }
+  ) => Promise<{ id: string } | void>
 }>
 
 export type AppliedSynchronizationSchedulePlan = Readonly<{

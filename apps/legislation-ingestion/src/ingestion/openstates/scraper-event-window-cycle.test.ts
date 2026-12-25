@@ -1,7 +1,7 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { drizzle } from "drizzle-orm/node-postgres"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import {
   executeWashingtonEventWindow,
   reconcileWashingtonEventWindow,
@@ -80,9 +80,11 @@ describe("meeting window coordination", () => {
       manifestPath: "manifest.json",
       settlementPath: "settlement.json"
     })
+
     const reconcile = vi.fn<() => Promise<{ events: number; billLinks: number; organizationLinks: number }>>(
       async () => ({ events: 0, billLinks: 0, organizationLinks: 0 })
     )
+
     const replay = { ...dependencies, reconcile }
     expect(await reconcileWashingtonEventWindow(database, input, replay)).toMatchObject({
       status: "reconciled",
@@ -105,9 +107,11 @@ describe("meeting window coordination", () => {
       manifestPath: "manifest.json",
       settlementPath: "settlement.json"
     })
+
     const reconcile = vi.fn<() => Promise<{ events: number; billLinks: number; organizationLinks: number }>>(
       async () => ({ events: 0, billLinks: 0, organizationLinks: 0 })
     )
+
     const replay = { ...dependencies, reconcile }
     await expect(reconcileWashingtonEventWindow(database, input, replay)).rejects.toThrow(/receipt/)
     await expect(reconcileWashingtonEventWindow(database, { ...input, windowId: "unknown" }, replay)).rejects.toThrow(
@@ -143,14 +147,17 @@ describe("meeting window coordination", () => {
     const { database, input, plan } = fixture()
     const before = { plan, pending: plan.windows, completed: [] }
     const after = { plan, pending: [], completed: plan.windows }
+
     const inspect = vi
       .fn<() => Promise<typeof before | typeof after>>()
       .mockResolvedValueOnce(before)
       .mockResolvedValue(after)
+
     const execute = vi.fn<() => Promise<{ status: "promoted"; events: number }>>(async () => ({
       status: "promoted" as const,
       events: 0
     }))
+
     expect((await advanceWashingtonEventCycle(database, input, { inspect, execute })).status).toBe("cycle_promoted")
     expect(execute).toHaveBeenCalledOnce()
     await advanceWashingtonEventCycle(database, input, { inspect, execute })
@@ -158,13 +165,16 @@ describe("meeting window coordination", () => {
   })
   it("does not advance merely because an executor returned success without a receipt", async () => {
     const { database, input, plan } = fixture()
+
     const inspect = vi.fn<
       () => Promise<{ plan: typeof plan; pending: typeof plan.windows; completed: typeof plan.windows }>
     >(async () => ({ plan, pending: plan.windows, completed: [] }))
+
     const execute = vi.fn<() => Promise<{ status: "promoted"; events: number }>>(async () => ({
       status: "promoted" as const,
       events: 0
     }))
+
     await expect(advanceWashingtonEventCycle(database, input, { inspect, execute })).rejects.toThrow(/committed/)
   })
   it("receipts a verified empty window without calling the canonical row writer", async () => {

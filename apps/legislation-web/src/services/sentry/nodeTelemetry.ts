@@ -63,7 +63,7 @@ function snapshotForLangfuse(span: ReadableSpan): ReadableSpan {
   }
 }
 
-async function boundedLifecycle(operation: () => Promise<unknown>, timeout: number, name: string) {
+async function boundedLifecycle<Result>(operation: () => Promise<Result>, timeout: number, name: string) {
   let timer: ReturnType<typeof setTimeout> | undefined
 
   try {

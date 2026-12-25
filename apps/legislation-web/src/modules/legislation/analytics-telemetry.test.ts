@@ -1,6 +1,6 @@
 import { propagateAttributes } from "@langfuse/tracing"
-import type { JsonFields } from "@repo/legislation-core/input"
-import { expect, it, vi } from "vitest"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
+import { expect, it, vi } from "vite-plus/test"
 import { startNodeTelemetry } from "../../services/sentry/nodeTelemetry"
 import { createAnalyticsTelemetry } from "./analytics-telemetry"
 
@@ -14,7 +14,8 @@ const sentry = vi.hoisted(() => ({
 vi.mock("@sentry/core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sentry/core")>()),
   captureException: sentry.captureException,
-  startSpan: async (_options: unknown, operation: (span: typeof sentry) => Promise<unknown>) => await operation(sentry)
+  startSpan: async (_options: JsonValue | undefined, operation: (span: typeof sentry) => Promise<JsonValue>) =>
+    await operation(sentry)
 }))
 
 it("exports correlated analytics stages and scrubbed failure metadata", async () => {

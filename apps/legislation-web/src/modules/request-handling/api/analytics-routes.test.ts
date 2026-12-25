@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { createAnalyticsHandler } from "./analytics-routes"
 import { executeNextHttpApiHandler } from "./next/node-handler"
 

@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { encodeSupportingMaterialSearchCursor } from "../../legislation/query-service"
 import { encodeSearchCursor } from "../../search/search"
 import { createCivicSearchApiHandler, type CivicSearchApi } from "./civic-search"

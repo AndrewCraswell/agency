@@ -1,7 +1,7 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { billDocuments, documentSections } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, eq, gt, gte, inArray, lte, or, sql, type SQL } from "drizzle-orm"
 import type { PgColumn } from "drizzle-orm/pg-core"
@@ -318,7 +318,7 @@ function requiredInputText(value: string, field: string, maximumLength = 256): s
   return normalized
 }
 
-function encodeCursor(value: object): string {
+function encodeCursor(value: JsonFields): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url")
 }
 
@@ -332,7 +332,7 @@ function decodeCursor(cursor: string): JsonFields | undefined {
   }
 }
 
-function sameScope(value: unknown, expected: BillTextCursorScope): boolean {
+function sameScope(value: JsonValue | undefined, expected: BillTextCursorScope): boolean {
   return isRecord(value) && JSON.stringify(value) === JSON.stringify(expected)
 }
 
@@ -348,6 +348,6 @@ function isString(value: unknown): value is string {
   return checkIsString(value)
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }

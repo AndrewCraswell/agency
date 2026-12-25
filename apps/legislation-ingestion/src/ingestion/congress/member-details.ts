@@ -1,9 +1,10 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { normalizeCongressMemberDetails, type CongressEntityContext, type CongressEntitySnapshot } from "./entities.js"
 
 export interface CongressMemberDetailClient {
-  getMember(bioguideId: string): Promise<unknown>
+  getMember(bioguideId: string): Promise<JsonValue>
 }
 
 /** Fetches each listed member detail once and lets detail records supersede collection-level person and term facts. */
@@ -39,7 +40,7 @@ export async function hydrateCongressMemberSnapshot(
   return normalizeCongressMemberDetails(details, congress, context)
 }
 
-function memberBioguideId(input: unknown): string {
+function memberBioguideId<Input>(input: Input): string {
   if (!isDataObject(input) || !("bioguideId" in input) || !isString(input.bioguideId)) {
     throw new Error("Congress member collection record lacks a bioguideId")
   }

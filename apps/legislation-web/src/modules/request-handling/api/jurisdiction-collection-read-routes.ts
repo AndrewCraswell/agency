@@ -113,7 +113,7 @@ function queryClassification(url: URL): readonly JurisdictionClassification[] | 
     throw new LegislationError("invalid_request", "classification values must be unique")
   }
 
-  if (values.some((value) => !(JURISDICTION_CLASSIFICATIONS as readonly string[]).includes(value))) {
+  if (values.some((value) => !JURISDICTION_CLASSIFICATIONS.some((candidate) => candidate === value))) {
     throw new LegislationError("invalid_request", "classification is not a supported jurisdiction classification")
   }
 
@@ -121,7 +121,7 @@ function queryClassification(url: URL): readonly JurisdictionClassification[] | 
 }
 
 function isJurisdictionClassification(value: string): value is JurisdictionClassification {
-  return (JURISDICTION_CLASSIFICATIONS as readonly string[]).includes(value)
+  return JURISDICTION_CLASSIFICATIONS.some((candidate) => candidate === value)
 }
 
 function queryBoolean(url: URL, name: string): boolean | undefined {

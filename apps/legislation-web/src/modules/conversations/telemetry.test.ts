@@ -1,5 +1,5 @@
 import { MockLanguageModelV4 } from "ai/test"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { startNodeTelemetry } from "../../services/sentry/nodeTelemetry"
 import { runResearchAgent } from "./agent"
 import { observeChatResponse } from "./capture"

@@ -1,8 +1,8 @@
 import { createServer, type Server } from "node:http"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import type { CanonicalDocumentRead } from "../../legislation/persistence/queries/document-reads"
 import { createDocumentDiffApiHandler, type DocumentDiffApi } from "./document-diff-routes"
 
@@ -81,7 +81,7 @@ async function start(api: DocumentDiffApi): Promise<string> {
   return `http://127.0.0.1:${address.port}`
 }
 
-async function post(baseUrl: string, body: unknown) {
+async function post(baseUrl: string, body: JsonValue | undefined) {
   return await fetch(`${baseUrl}/api/document-diffs`, {
     body: JSON.stringify(body),
     headers: { "content-type": "application/json" },

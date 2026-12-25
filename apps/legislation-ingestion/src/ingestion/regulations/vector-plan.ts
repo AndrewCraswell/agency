@@ -6,7 +6,7 @@ import {
 } from "@repo/legislation-core/embeddings/embedding-routing"
 import { embeddingTokenizer } from "@repo/legislation-core/embeddings/embedding-tokenizer"
 import { withParsedInput } from "@repo/legislation-core/input"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { isLegalSearchDatabaseName } from "@repo/legislation-core/legal-text/search-database-role"
 import type pg from "pg"
@@ -183,7 +183,7 @@ export async function planLegalEmbeddingGeneration(
 }
 
 /** Rechecks and registers the exact plan in one serializable, generation-locked transaction. */
-export async function registerLegalEmbeddingPlan(pool: pg.Pool, input: unknown) {
+export async function registerLegalEmbeddingPlan(pool: pg.Pool, input: JsonValue | undefined) {
   const plan = validateLegalEmbeddingPlan(input)
   const tokenizer = await embeddingTokenizer(plan.model)
 

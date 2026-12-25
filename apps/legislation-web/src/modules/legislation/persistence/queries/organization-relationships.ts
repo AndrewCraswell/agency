@@ -9,7 +9,7 @@ import {
 } from "@repo/legislation-core/database/schema/schema"
 import { billActionTimestamp } from "@repo/legislation-core/domain/bill-action-timestamp"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm"
 import { isString as checkIsString } from "es-toolkit"
@@ -653,7 +653,7 @@ function normalizedDateBound(value: string, direction: "from" | "to"): number {
   return direction === "to" && isDateOnly(value) ? timestamp + 86_400_000 : timestamp
 }
 
-function encodeCursor(value: object): string {
+function encodeCursor(value: JsonFields): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url")
 }
 
@@ -759,10 +759,10 @@ function isString(value: unknown): value is string {
   return checkIsString(value)
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
-function sameScope(value: unknown, expected: object): boolean {
+function sameScope(value: JsonValue | undefined, expected: JsonFields): boolean {
   return isRecord(value) && JSON.stringify(value) === JSON.stringify(expected)
 }

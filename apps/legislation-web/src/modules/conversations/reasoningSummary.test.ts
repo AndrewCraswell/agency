@@ -1,5 +1,5 @@
 import type { TextStreamPart, ToolSet } from "ai"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { exposeReasoningSummaries } from "./reasoningSummary"
 
 function stream(parts: TextStreamPart<ToolSet>[]) {

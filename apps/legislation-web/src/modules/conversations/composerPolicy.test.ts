@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { StagedReference } from "./chatRequest"
 import { textDraft, type ComposerDraft } from "./composerDraft"
 import { canAddComposerReference, composerSubmissionBlockedReason } from "./composerPolicy"
@@ -9,14 +9,11 @@ const person: StagedReference = {
   record: { id: "person:1", kind: "person", title: "Same name", sourceUrl: null, fields: [], tallies: [] }
 }
 
-const references = Array.from(
-  { length: 13 },
-  (_, index): StagedReference => ({
-    ...person,
-    recordId: `person:${index}`,
-    record: { ...person.record, id: `person:${index}` }
-  })
-)
+const references = Array.from({ length: 13 }, (_, index): StagedReference => ({
+  ...person,
+  recordId: `person:${index}`,
+  record: { ...person.record, id: `person:${index}` }
+}))
 
 const mentioned: ComposerDraft = [{ type: "mention", reference: person }]
 

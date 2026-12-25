@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { segmentLegalText } from "./extract.js"
 import type { OcrResult } from "./ocr-client.js"
 import {

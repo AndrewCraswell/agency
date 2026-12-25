@@ -2,8 +2,8 @@ import { createHash } from "node:crypto"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
-import { isDataObject } from "@repo/legislation-core/input"
+import type { JsonFields, QueryResult } from "@repo/legislation-core/input"
+import { isDataObject, isMember } from "@repo/legislation-core/input"
 import { isFunction, isNumber, isString } from "es-toolkit"
 import {
   assertAllowedQueryParameters,
@@ -23,6 +23,7 @@ import {
   type SubscriptionMutationExecutor,
   type SubscriptionTransaction
 } from "./subscription-repository"
+import { subscriptionEvents } from "./subscriptions"
 import {
   type CreateWebhookInput,
   SubscriptionApiError,
@@ -38,21 +39,6 @@ import {
 } from "./webhook-challenge-transport"
 import { assertWebhookReadModel } from "./webhook-read-repository"
 import { resolvePublicWebhookUrl, UnsafeWebhookUrlError } from "./webhook-security"
-
-const eventTypes = new Set([
-  "action-added",
-  "amendment-added",
-  "document-added",
-  "meeting-cancelled",
-  "meeting-rescheduled",
-  "meeting-scheduled",
-  "query-match",
-  "record-created",
-  "record-updated",
-  "relationship-changed",
-  "status-changed",
-  "vote-added"
-])
 
 type RouteOptions = Readonly<{
   apiBaseUrl: string
@@ -290,7 +276,7 @@ async function execute<T>(
   method: string,
   canonicalPath: string,
   key: string,
-  value: unknown,
+  value: QueryResult,
   operation: (repository: SubscriptionTransaction) => Promise<IdempotentResponse<T>>
 ) {
   return await executor.execute(mutationRequest(identity, method, canonicalPath, key, value), operation)
@@ -302,7 +288,7 @@ async function executeWithPreflight<T, Preflight>(
   method: string,
   canonicalPath: string,
   key: string,
-  value: unknown,
+  value: QueryResult,
   preflight: () => Promise<Preflight>,
   operation: (repository: SubscriptionTransaction, preflight: Preflight) => Promise<IdempotentResponse<T>>
 ) {
@@ -318,7 +304,7 @@ function mutationRequest(
   method: string,
   canonicalPath: string,
   key: string,
-  value: unknown
+  value: QueryResult
 ) {
   return {
     canonicalPath,
@@ -332,15 +318,19 @@ function mutationRequest(
   }
 }
 
+function supportsPreflight(executor: SubscriptionMutationExecutor): executor is PreflightSubscriptionMutationExecutor {
+  return "executeWithPreflight" in executor && isFunction(executor.executeWithPreflight)
+}
+
 function asPreflightExecutor(executor: SubscriptionMutationExecutor): PreflightSubscriptionMutationExecutor {
-  if (!isFunction((executor as Partial<PreflightSubscriptionMutationExecutor>).executeWithPreflight)) {
+  if (!supportsPreflight(executor)) {
     throw new SubscriptionApiError(
       "unprocessable",
       "Webhook verification is unavailable until durable replay preflight is configured."
     )
   }
 
-  return executor as PreflightSubscriptionMutationExecutor
+  return executor
 }
 
 function resourceResponse(
@@ -422,7 +412,7 @@ function parseRotate(body: Readonly<JsonFields>): number | undefined {
   return value
 }
 
-function parseEvents(value: unknown): readonly SubscriptionEventType[] {
+function parseEvents(value: QueryResult): readonly SubscriptionEventType[] {
   if (!Array.isArray(value)) {
     throw new SubscriptionApiError("invalid_request", "eventTypes must be an array of supported event types.")
   }
@@ -445,10 +435,10 @@ function parseEvents(value: unknown): readonly SubscriptionEventType[] {
 }
 
 function isEventType(value: unknown): value is SubscriptionEventType {
-  return isString(value) && eventTypes.has(value)
+  return isString(value) && isMember(subscriptionEvents, value)
 }
 
-function stringField(value: unknown, field: string): string {
+function stringField(value: QueryResult, field: string): string {
   if (!isString(value) || value.trim().length === 0) {
     throw new SubscriptionApiError("invalid_request", `${field} must be a non-empty string.`)
   }
@@ -456,10 +446,10 @@ function stringField(value: unknown, field: string): string {
   return value.trim()
 }
 
-function boundedStringField(value: unknown, field: string, maximumCodePoints: number): string {
+function boundedStringField(value: QueryResult, field: string, maximumCodePoints: number): string {
   const result = stringField(value, field)
 
-  if ([...result].length > maximumCodePoints) {
+  if (Array.from(result).length > maximumCodePoints) {
     throw new SubscriptionApiError("invalid_request", `${field} must contain at most ${maximumCodePoints} characters.`)
   }
 
@@ -490,7 +480,7 @@ function webhookId(raw: string): string {
     throw new SubscriptionApiError("invalid_request", "webhookId is invalid.")
   }
 
-  if (id.length === 0 || id.trim() !== id || [...id].length > 256) {
+  if (id.length === 0 || id.trim() !== id || Array.from(id).length > 256) {
     throw new SubscriptionApiError("invalid_request", "webhookId is invalid.")
   }
 
@@ -569,7 +559,7 @@ async function requireEmptyDeleteBody(request: IncomingMessage): Promise<void> {
   }
 }
 
-function canonicalJson(value: unknown): string {
+function canonicalJson<Input>(value: Input): string {
   if (Array.isArray(value)) {
     return `[${value.map(canonicalJson).join(",")}]`
   }
@@ -590,16 +580,18 @@ function canonicalJson(value: unknown): string {
   return result
 }
 
-function isJsonRecord(value: unknown): value is Readonly<JsonFields> {
+function isJsonRecord<Input>(value: Input): value is Input & Readonly<JsonFields> {
   return isDataObject(value) && !Array.isArray(value)
 }
 
-function withCurrentCorrelation(value: unknown, currentCorrelationId: string) {
+function withCurrentCorrelation<Input>(value: Input, currentCorrelationId: string) {
   if (!isJsonRecord(value) || !isJsonRecord(value.meta)) {
     return value
   }
 
-  return { ...value, meta: { ...value.meta, correlationId: currentCorrelationId } }
+  const meta = value.meta
+
+  return Object.assign({}, value, { meta: Object.assign({}, meta, { correlationId: currentCorrelationId }) })
 }
 
 function sendStored(request: IncomingMessage, response: ServerResponse, result: IdempotentResponse<unknown>): void {

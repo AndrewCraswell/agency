@@ -32,6 +32,59 @@ async function main() {
     }
   })
 
+  const readSelection = () => {
+    if (
+      values.preparation !== undefined &&
+      values.wave === undefined &&
+      values.manifest === undefined &&
+      values.copy === undefined
+    ) {
+      return {
+        kind: "preparation",
+        value: {
+          preparationId: values.preparation,
+          afterOrdinal: values.after === undefined ? -1 : z.coerce.number().int().parse(values.after),
+          limit: values.limit === undefined ? 25 : z.coerce.number().int().parse(values.limit)
+        }
+      }
+    }
+
+    if (
+      values.wave !== undefined &&
+      values.preparation === undefined &&
+      values.manifest === undefined &&
+      values.copy === undefined &&
+      values.after === undefined &&
+      values.limit === undefined
+    ) {
+      return { kind: "wave", value: { waveId: values.wave } }
+    }
+
+    if (
+      values.manifest !== undefined &&
+      values.preparation === undefined &&
+      values.wave === undefined &&
+      values.copy === undefined &&
+      values.after === undefined &&
+      values.limit === undefined
+    ) {
+      return { kind: "manifest", value: { manifestId: values.manifest } }
+    }
+
+    if (
+      values.copy !== undefined &&
+      values.preparation === undefined &&
+      values.wave === undefined &&
+      values.manifest === undefined &&
+      values.after === undefined &&
+      values.limit === undefined
+    ) {
+      return { kind: "copy", value: { preparationId: values.copy } }
+    }
+
+    return { kind: "invalid" }
+  }
+
   const request = z
     .union([
       z.strictObject({
@@ -42,42 +95,7 @@ async function main() {
       z.strictObject({ kind: z.literal("manifest"), value: legalDiscoveryManifestCompletionSchema }),
       z.strictObject({ kind: z.literal("copy"), value: legalPassagePipelineCompletionSchema })
     ])
-    .parse(
-      values.preparation !== undefined &&
-        values.wave === undefined &&
-        values.manifest === undefined &&
-        values.copy === undefined
-        ? {
-            kind: "preparation",
-            value: {
-              preparationId: values.preparation,
-              afterOrdinal: values.after === undefined ? -1 : z.coerce.number().int().parse(values.after),
-              limit: values.limit === undefined ? 25 : z.coerce.number().int().parse(values.limit)
-            }
-          }
-        : values.wave !== undefined &&
-            values.preparation === undefined &&
-            values.manifest === undefined &&
-            values.copy === undefined &&
-            values.after === undefined &&
-            values.limit === undefined
-          ? { kind: "wave", value: { waveId: values.wave } }
-          : values.manifest !== undefined &&
-              values.preparation === undefined &&
-              values.wave === undefined &&
-              values.copy === undefined &&
-              values.after === undefined &&
-              values.limit === undefined
-            ? { kind: "manifest", value: { manifestId: values.manifest } }
-            : values.copy !== undefined &&
-                values.preparation === undefined &&
-                values.wave === undefined &&
-                values.manifest === undefined &&
-                values.after === undefined &&
-                values.limit === undefined
-              ? { kind: "copy", value: { preparationId: values.copy } }
-              : { kind: "invalid" }
-    )
+    .parse(readSelection())
 
   const url = new URL(z.url().parse(process.env.DATABASE_URL))
   invariant(

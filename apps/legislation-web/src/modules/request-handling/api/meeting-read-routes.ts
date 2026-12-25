@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isMember } from "@repo/legislation-core/input"
 import type { MeetingAgendaPage } from "../../legislation/persistence/queries/meeting-agenda-read"
 import type {
   MeetingDocumentPage,
@@ -292,11 +293,11 @@ function enumQuery<const T extends readonly string[]>(url: URL, name: string, va
     return undefined
   }
 
-  if (!(values as readonly string[]).includes(value)) {
+  if (!isMember(values, value)) {
     throw new LegislationError("invalid_request", `${name} is not supported`)
   }
 
-  return value as T[number]
+  return value
 }
 
 function enumQueryValues<const T extends readonly string[]>(
@@ -315,7 +316,7 @@ function enumQueryValues<const T extends readonly string[]>(
   for (const raw of received) {
     const value = raw.trim()
 
-    if (value.length === 0 || value.length > 64 || !(values as readonly string[]).includes(value)) {
+    if (value.length === 0 || value.length > 64 || !values.some((candidate) => candidate === value)) {
       throw new LegislationError("invalid_request", `${name} is not supported`)
     }
 

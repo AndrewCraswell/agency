@@ -1,7 +1,8 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vite-plus/test"
 import { buildMeetingExistenceQuery, buildMeetingParticipantListQuery } from "./meeting-participant-reads"
 
 const pool = new pg.Pool({ connectionString: "postgresql://meeting-participant-read-test.invalid/legislation" })
@@ -11,7 +12,7 @@ afterAll(async () => {
   await pool.end()
 })
 
-function cursor(value: object): string {
+function cursor(value: JsonFields): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url")
 }
 

@@ -1,6 +1,6 @@
 import type { browserTracingIntegration } from "@sentry/nextjs"
 import { isFunction } from "es-toolkit"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { createBrowserSentryOptions } from "./browserSentryOptions"
 
 function fixture(dsn = "https://synthetic@o0.ingest.sentry.io/1") {

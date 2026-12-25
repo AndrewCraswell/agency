@@ -14,7 +14,7 @@ export const regulatoryImportReceiptSchema = z.union([receiptSchema, currentRece
 
 export type RegulatoryImportUnit = z.infer<typeof regulatoryImportUnitSchema>
 
-export function parseRegulatoryImportManifest(value: unknown) {
+export function parseRegulatoryImportManifest<Input>(value: Input) {
   if (legalDiscoveryManifestSchema.safeParse(value).success) {
     return validateLegalDiscoveryManifest(value)
   }

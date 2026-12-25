@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest"
+import { requestText } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import {
   alaskaEventCloudRequest,
@@ -125,7 +126,7 @@ describe("cloud scraper dispatch", () => {
     const [, init] = requestFetch.mock.calls[0]!
     expect(init?.method).toBe("POST")
     expect(init?.body).not.toContain("token")
-    const encoded = String(init?.body).match(/<MessageText>([^<]+)<\/MessageText>/)?.[1]
+    const encoded = requestText(init?.body).match(/<MessageText>([^<]+)<\/MessageText>/)?.[1]
     expect(JSON.parse(Buffer.from(encoded!, "base64").toString("utf8"))).toEqual({
       run_id: "run-1",
       request: request()

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest"
+import { requestText, requestUrl } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { AzureDocumentIntelligenceClient, AzureDocumentIntelligenceError } from "./ocr-client.js"
 
 vi.mock("@azure/identity", () => {
@@ -100,7 +101,7 @@ describe("AzureDocumentIntelligenceClient", () => {
 
     const client = new AzureDocumentIntelligenceClient("https://ocr.example", {
       credential,
-      fetch: mockFetch as typeof fetch,
+      fetch: mockFetch,
       pollIntervalMs: 0
     })
 
@@ -124,8 +125,8 @@ describe("AzureDocumentIntelligenceClient", () => {
       authorization: "Bearer test-token",
       "content-type": "application/json"
     })
-    expect(new URL(String(mockFetch.mock.calls[0]?.[0])).searchParams.get("stringIndexType")).toBe("utf16CodeUnit")
-    expect(JSON.parse(String(mockFetch.mock.calls[0]?.[1]?.body))).toEqual({ base64Source: "JVBERg==" })
+    expect(new URL(requestUrl(mockFetch.mock.calls[0]?.[0])).searchParams.get("stringIndexType")).toBe("utf16CodeUnit")
+    expect(JSON.parse(requestText(mockFetch.mock.calls[0]?.[1]?.body))).toEqual({ base64Source: "JVBERg==" })
   })
 
   it("combines multiple ordered page spans when absorbed gaps contain only whitespace", async () => {
@@ -157,7 +158,7 @@ describe("AzureDocumentIntelligenceClient", () => {
               },
               status: "succeeded"
             })
-      }) as typeof fetch,
+      }),
       pollIntervalMs: 0
     })
 
@@ -197,7 +198,7 @@ describe("AzureDocumentIntelligenceClient", () => {
               },
               status: "succeeded"
             })
-      }) as typeof fetch,
+      }),
       pollIntervalMs: 0
     })
 
@@ -242,7 +243,7 @@ describe("AzureDocumentIntelligenceClient", () => {
               },
               status: "succeeded"
             })
-      }) as typeof fetch,
+      }),
       pollIntervalMs: 0
     })
 
@@ -291,7 +292,7 @@ describe("AzureDocumentIntelligenceClient", () => {
                 analyzeResult: { content, pages: [{ pageNumber: 1, spans: pageSpans }] },
                 status: "succeeded"
               })
-        }) as typeof fetch,
+        }),
         pollIntervalMs: 0
       })
 
@@ -333,7 +334,7 @@ describe("AzureDocumentIntelligenceClient", () => {
                 analyzeResult: { content: "Recognized legislative text", pages: [{ pageNumber: 1, spans: [span] }] },
                 status: "succeeded"
               })
-        }) as typeof fetch,
+        }),
         pollIntervalMs: 0
       })
 
@@ -415,7 +416,7 @@ describe("AzureDocumentIntelligenceClient", () => {
                 status: 202
               })
             : Response.json({ analyzeResult: { content, pages }, status: "succeeded" })
-        }) as typeof fetch,
+        }),
         pollIntervalMs: 0
       })
 
@@ -434,7 +435,7 @@ describe("AzureDocumentIntelligenceClient", () => {
 
     const error = await client
       .recognize({ bytes: new Uint8Array([1]), contentType: "image/png", documentId: "doc-1" })
-      .catch((caught: unknown) => caught)
+      .catch((caught: Error) => caught)
 
     expect(error).toBeInstanceOf(AzureDocumentIntelligenceError)
     expect(error).toMatchObject({ retryAfterMs: 7_000, retryable: true, status: 429 })

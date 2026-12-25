@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { groupRegulatoryEvaluationPublications } from "./embedding-publication-families.js"
 import { frMetadataPageSchema } from "./fr-metadata-contract.js"
 

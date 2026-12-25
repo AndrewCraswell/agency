@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { normalizeSearchTemporalRange, validateSearchTemporalRange } from "./search-temporal-range"
 
 describe("search temporal ranges", () => {

@@ -21,7 +21,7 @@ export const resultPersistence: ResultPersistence = {
 
       const result = await definition.execute(input)
 
-      return z.object({ structuredContent: z.object({ data: z.unknown() }) }).parse(result).structuredContent.data
+      return z.object({ structuredContent: z.object({ data: z.json() }) }).parse(result).structuredContent.data
     }, signal)
   }
 }

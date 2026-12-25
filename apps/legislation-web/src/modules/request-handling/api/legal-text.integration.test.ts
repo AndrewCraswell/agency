@@ -8,7 +8,7 @@ import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
 import invariant from "tiny-invariant"
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test"
 import { z } from "zod"
 import { createLegalTextReader } from "./legal-text-read"
 import { createLegalTextApiHandler } from "./legal-text-routes"
@@ -24,7 +24,7 @@ if (databaseUrl !== undefined) {
   }
 }
 
-describe.skipIf(databaseUrl === undefined).sequential("canonical legal text reader", () => {
+describe.skipIf(databaseUrl === undefined)("canonical legal text reader", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 4, connectionTimeoutMillis: 10_000 })
   const manifest = digest("canonical-reader-manifest")
   const artifact = digest("canonical-reader-artifact")

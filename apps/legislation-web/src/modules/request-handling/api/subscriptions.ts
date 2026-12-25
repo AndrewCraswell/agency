@@ -3,19 +3,22 @@ import type { RequestIdentity } from "@repo/legislation-core/auth/request-contex
 import type { JsonFields } from "@repo/legislation-core/input"
 import { isFunction } from "es-toolkit"
 
-export type SubscriptionEventType =
-  | "action-added"
-  | "amendment-added"
-  | "document-added"
-  | "meeting-cancelled"
-  | "meeting-rescheduled"
-  | "meeting-scheduled"
-  | "query-match"
-  | "record-created"
-  | "record-updated"
-  | "relationship-changed"
-  | "status-changed"
-  | "vote-added"
+export const subscriptionEvents = new Set([
+  "action-added",
+  "amendment-added",
+  "document-added",
+  "meeting-cancelled",
+  "meeting-rescheduled",
+  "meeting-scheduled",
+  "query-match",
+  "record-created",
+  "record-updated",
+  "relationship-changed",
+  "status-changed",
+  "vote-added"
+] as const)
+
+export type SubscriptionEventType = typeof subscriptionEvents extends Set<infer Event> ? Event : never
 
 export type SubscriptionOwner = Readonly<{ organizationId: string | null; userId: string }>
 
@@ -102,7 +105,9 @@ export type Delivery = Readonly<{
   subscriptionId: string
 }>
 
-export type WebhookStatus = "active" | "cancelled" | "paused" | "pending-verification"
+export const webhookStatuses = new Set(["active", "cancelled", "paused", "pending-verification"] as const)
+
+export type WebhookStatus = typeof webhookStatuses extends Set<infer Status> ? Status : never
 
 export type Webhook = Readonly<{
   activeKeyIds: readonly string[]
@@ -914,14 +919,14 @@ export class SubscriptionService {
     const webhook = await this.getWebhook(identity, id)
     const repository = this.requireWebhookRepository()
 
-    if (!isFunction((repository as Partial<WebhookVerificationRepository>).activeSigningSecret)) {
+    if (!supportsSigningSecret(repository)) {
       throw new SubscriptionApiError(
         "unprocessable",
         "Webhook verification is unavailable until secret decryption is configured."
       )
     }
 
-    const encrypted = await (repository as WebhookVerificationRepository).activeSigningSecret({
+    const encrypted = await repository.activeSigningSecret({
       id,
       owner: ownerFor(identity)
     })
@@ -952,10 +957,14 @@ export function validateWebhookInput(input: CreateWebhookInput): void {
   }
 }
 
+function supportsSigningSecret(repository: WebhookRepository): repository is WebhookVerificationRepository {
+  return "activeSigningSecret" in repository && isFunction(repository.activeSigningSecret)
+}
+
 function validateWebhookName(name: string): void {
   const trimmed = name.trim()
 
-  if (trimmed.length === 0 || [...trimmed].length > 120) {
+  if (trimmed.length === 0 || Array.from(trimmed).length > 120) {
     throw new SubscriptionApiError("invalid_request", "Webhook name must contain 1 to 120 characters.")
   }
 }

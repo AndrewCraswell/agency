@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { digest, manifestIdentity } from "@repo/legislation-core/legal-text/contracts"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { planRegulatoryBackfill } from "./backfill-plan.js"
 import { auditFrInventory } from "./fr-inventory-audit.js"
 import { frMetadataPageSchema } from "./fr-metadata-contract.js"

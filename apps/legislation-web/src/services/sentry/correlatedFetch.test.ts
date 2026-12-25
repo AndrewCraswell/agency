@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { createCorrelatedFetch } from "./correlatedFetch"
 
 it("adds an opaque request ID without changing method, body or abort behavior", async () => {

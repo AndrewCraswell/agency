@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { task, tasks } from "@trigger.dev/sdk"
 import pg from "pg"
 import { z } from "zod"
@@ -8,11 +9,11 @@ export const regulatorySearchRights = task({
   id: "regulatory-search-rights",
   maxDuration: 180,
   queue: { name: "regulatory-search-rights", concurrencyLimit: 1 },
-  run: async (payload: unknown, { ctx }) => continueRegulatorySearchRights(payload, ctx.run.id)
+  run: async (payload: JsonValue | undefined, { ctx }) => continueRegulatorySearchRights(payload, ctx.run.id)
 })
 
 /** One durable successor per Trigger run. Retrying a committed batch cannot enqueue a second successor. */
-export async function continueRegulatorySearchRights(payload: unknown, workflowRunId: string) {
+export async function continueRegulatorySearchRights(payload: JsonValue | undefined, workflowRunId: string) {
   const runId = z.string().trim().min(1).max(256).parse(workflowRunId)
   const result = await runRegulatorySearchRights(payload)
 
@@ -35,7 +36,7 @@ export async function continueRegulatorySearchRights(payload: unknown, workflowR
   return { ...result, continuationRunId: next.id }
 }
 
-export async function runRegulatorySearchRights(unparsed: unknown) {
+export async function runRegulatorySearchRights(unparsed: JsonValue | undefined) {
   const payload = z
     .strictObject({
       cursor: z

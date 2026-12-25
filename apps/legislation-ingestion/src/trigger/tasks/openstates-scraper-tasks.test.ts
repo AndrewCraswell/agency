@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 
 describe("hosted Open States scraper task contract", () => {
   it("keeps extraction on the isolated queue worker and chains exact frozen batches", async () => {

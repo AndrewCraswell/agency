@@ -1,8 +1,9 @@
+import { requestText } from "@repo/legislation-core/input"
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { UIMessageChunk } from "ai"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { HomepageLanding } from "../../homepage/components/HomepageLanding"
 import { chatRequestSchema, referenceSearchSchema, type StagedReference } from "../chatRequest"
@@ -333,7 +334,7 @@ describe("ChatWorkspace", () => {
       expect(
         screen.getByRole("button", { name: "Copy JSON" }).querySelector("svg")?.classList.contains("text-green-700")
       ).toBe(true)
-      expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toHaveProperty("sessionId", conversationId)
+      expect(JSON.parse(requestText(fetchMock.mock.calls[0]?.[1]?.body))).toHaveProperty("sessionId", conversationId)
       await waitFor(() => expect(input.textContent).toBe(""))
       expect(fetchMock).toHaveBeenCalledOnce()
       expect(screen.queryByRole("button", { name: "Export conversation" })).toBeNull()
@@ -343,7 +344,7 @@ describe("ChatWorkspace", () => {
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
       const followUpTurn = await screen.findByText("Follow-up question")
       expect(exported.compareDocumentPosition(followUpTurn)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-      const followUp = String(fetchMock.mock.calls[1]?.[1]?.body)
+      const followUp = requestText(fetchMock.mock.calls[1]?.[1]?.body)
       expect(followUp).toContain("Follow-up question")
       expect(followUp).not.toContain("rostra-conversation")
       expect(followUp).not.toContain("/export")
@@ -411,14 +412,11 @@ describe("ChatWorkspace", () => {
     { count: 12, homepage: false },
     { count: 13, homepage: false }
   ])("applies the $count-reference limit with homepage=$homepage", async ({ count, homepage }) => {
-    const references = Array.from(
-      { length: count },
-      (_, index): StagedReference => ({
-        ...person,
-        recordId: `person:staged-${index}`,
-        record: { ...person.record, id: `person:staged-${index}`, title: `Staged person ${index}` }
-      })
-    )
+    const references = Array.from({ length: count }, (_, index): StagedReference => ({
+      ...person,
+      recordId: `person:staged-${index}`,
+      record: { ...person.record, id: `person:staged-${index}`, title: `Staged person ${index}` }
+    }))
 
     function StagedHomepage() {
       const session = useConversationSession()
@@ -470,14 +468,11 @@ describe("ChatWorkspace", () => {
   })
 
   it("counts inline references in the library and permits selecting an existing identity at the limit", async () => {
-    const inlineReferences = Array.from(
-      { length: 12 },
-      (_, index): StagedReference => ({
-        ...person,
-        recordId: `person:inline-${index}`,
-        record: { ...person.record, id: `person:inline-${index}`, title: `Inline person ${index}` }
-      })
-    )
+    const inlineReferences = Array.from({ length: 12 }, (_, index): StagedReference => ({
+      ...person,
+      recordId: `person:inline-${index}`,
+      record: { ...person.record, id: `person:inline-${index}`, title: `Inline person ${index}` }
+    }))
 
     const onApply = vi.fn<(references: StagedReference[]) => void>()
     const user = userEvent.setup()

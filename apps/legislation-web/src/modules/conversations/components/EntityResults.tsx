@@ -81,19 +81,21 @@ function CardStatus({ outcome, isMeeting = false }: Readonly<{ outcome: string; 
     Icon = CalendarClock
   }
 
-  const labels: Record<string, string> = {
-    pass: "Passed",
-    fail: "Failed",
-    agreed: "Agreed to",
-    scheduled: "Scheduled",
-    cancelled: "Cancelled",
-    canceled: "Canceled"
-  }
+  const labels = new Map(
+    Object.entries({
+      pass: "Passed",
+      fail: "Failed",
+      agreed: "Agreed to",
+      scheduled: "Scheduled",
+      cancelled: "Cancelled",
+      canceled: "Canceled"
+    })
+  )
 
   return (
     <span className={styles.statusRow} data-result-tone={tone}>
       <Icon className={styles.statusIcon} aria-hidden="true" />
-      <span>{labels[outcome.trim().toLowerCase()] ?? outcome}</span>
+      <span>{labels.get(outcome.trim().toLowerCase()) ?? outcome}</span>
     </span>
   )
 }
@@ -766,20 +768,22 @@ function compactRecordDetails(record: EntityCard) {
     status = record.voteSummary?.outcome
   }
 
-  const statusLabels: Record<string, string> = {
-    pass: "Passed",
-    fail: "Failed",
-    agreed: "Agreed to",
-    adopted: "Adopted",
-    withdrawn: "Withdrawn",
-    scheduled: "Scheduled",
-    published: "Published",
-    cancelled: "Cancelled",
-    canceled: "Canceled"
-  }
+  const statusLabels = new Map(
+    Object.entries({
+      pass: "Passed",
+      fail: "Failed",
+      agreed: "Agreed to",
+      adopted: "Adopted",
+      withdrawn: "Withdrawn",
+      scheduled: "Scheduled",
+      published: "Published",
+      cancelled: "Cancelled",
+      canceled: "Canceled"
+    })
+  )
 
   if (status) {
-    status = statusLabels[status.trim().toLowerCase()] ?? status
+    status = statusLabels.get(status.trim().toLowerCase()) ?? status
   }
 
   return { metadata, status }

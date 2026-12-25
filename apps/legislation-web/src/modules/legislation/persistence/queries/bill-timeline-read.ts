@@ -426,7 +426,7 @@ function isDateBound(value: string): boolean {
   return isIsoDate(value) || isRfc3339Timestamp(value)
 }
 
-function isNonnegativeInteger(value: unknown): value is number {
+function isNonnegativeInteger<Input>(value: Input): value is Input & number {
   return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 

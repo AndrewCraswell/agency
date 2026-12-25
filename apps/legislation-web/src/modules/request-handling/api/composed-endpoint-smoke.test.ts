@@ -1,8 +1,9 @@
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import { fixtureObject, fixtureRows } from "@repo/legislation-core/testing/fixture-data"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
+import { z } from "zod"
 import type { BillRelatedHitRead } from "../../legislation/persistence/queries/bill-related-read"
 import type { ChangeEventRead } from "../../legislation/persistence/queries/change-feed-reads"
 import type {
@@ -628,7 +629,7 @@ function passageSearchService(): PassageSearchApi {
   }
 }
 
-function pageBody(body: unknown, self: string): JsonFields {
+function pageBody(body: JsonValue | undefined, self: string): JsonFields {
   expect(body).toMatchObject({
     links: { next: null, self },
     meta: { correlationId: expect.any(String), limit: 1, nextCursor: null, truncated: false, warnings: [] }
@@ -638,7 +639,7 @@ function pageBody(body: unknown, self: string): JsonFields {
   return fixtureObject(body)
 }
 
-function resourceBody(body: unknown, self: string): JsonFields {
+function resourceBody(body: JsonValue | undefined, self: string): JsonFields {
   expect(body).toMatchObject({ links: { self }, meta: { correlationId: expect.any(String), warnings: [] } })
   expect(body).toHaveProperty("data")
 
@@ -799,7 +800,7 @@ function webhookMutationHarness(): MutationHarness {
       throw new SubscriptionRepositoryError("idempotency_conflict", "Fixture idempotency conflict")
     }
 
-    return { replayed: true, response: value.response as IdempotentResponse<never> }
+    return { replayed: true as const, response: value.response }
   }
 
   const executor: PreflightSubscriptionMutationExecutor = {
@@ -1158,8 +1159,10 @@ describe("composed server endpoint smoke coverage", () => {
       secret: expect.any(String),
       webhook: { status: "pending-verification" }
     })
-    const createdWebhook = (webhookCreateBody.data as { webhook: JsonFields }).webhook
-    const webhookId = String(createdWebhook.id)
+
+    const webhookSchema = z.object({ webhook: z.object({ id: z.string(), revision: z.string() }) })
+    const createdWebhook = webhookSchema.parse(webhookCreateBody.data).webhook
+    const webhookId = createdWebhook.id
     const webhookPath = `/api/webhooks/${encodeURIComponent(webhookId)}`
 
     const webhookUpdateResponse = await fetch(`${baseUrl}${webhookPath}`, {
@@ -1167,7 +1170,7 @@ describe("composed server endpoint smoke coverage", () => {
       headers: {
         "content-type": "application/merge-patch+json",
         "idempotency-key": "fixture-webhook-update",
-        "if-match": String(createdWebhook.revision)
+        "if-match": createdWebhook.revision
       },
       method: "PATCH"
     })
@@ -1182,7 +1185,7 @@ describe("composed server endpoint smoke coverage", () => {
       headers: {
         "content-type": "application/json",
         "idempotency-key": "fixture-webhook-rotate",
-        "if-match": String(updatedWebhook.revision)
+        "if-match": z.string().parse(updatedWebhook.revision)
       },
       method: "POST"
     })
@@ -1190,14 +1193,14 @@ describe("composed server endpoint smoke coverage", () => {
     expect(webhookRotateResponse.status).toBe(200)
     const webhookRotateBody = resourceBody(await webhookRotateResponse.json(), `${webhookPath}/rotate-secret`)
     expect(webhookRotateBody.data).toMatchObject({ keyId: expect.any(String), secret: expect.any(String), webhook: {} })
-    const rotatedWebhook = (webhookRotateBody.data as { webhook: JsonFields }).webhook
+    const rotatedWebhook = webhookSchema.parse(webhookRotateBody.data).webhook
 
     const webhookVerifyResponse = await fetch(`${baseUrl}${webhookPath}/verify`, {
       body: "{}",
       headers: {
         "content-type": "application/json",
         "idempotency-key": "fixture-webhook-verify",
-        "if-match": String(rotatedWebhook.revision)
+        "if-match": rotatedWebhook.revision
       },
       method: "POST"
     })
@@ -1208,7 +1211,7 @@ describe("composed server endpoint smoke coverage", () => {
     const verifiedWebhook = fixtureObject(webhookVerifyBody.data)
 
     const webhookDeleteResponse = await fetch(`${baseUrl}${webhookPath}`, {
-      headers: { "idempotency-key": "fixture-webhook-delete", "if-match": String(verifiedWebhook.revision) },
+      headers: { "idempotency-key": "fixture-webhook-delete", "if-match": z.string().parse(verifiedWebhook.revision) },
       method: "DELETE"
     })
 

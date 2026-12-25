@@ -98,7 +98,7 @@ export function recordDatabaseConnectionAcquired(
   }
 }
 
-function databaseResultCount(result: unknown): number | undefined {
+function databaseResultCount<Input>(result: Input): number | undefined {
   if (Array.isArray(result)) {
     return result.length
   }

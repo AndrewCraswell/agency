@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { prepareTelemetryMetric, type TelemetryMetricRecord } from "./telemetryContracts"
 import { parseTelemetryContext } from "./telemetryContracts"
@@ -94,7 +95,7 @@ export function createBrowserWebVitals(
       finalized.clear()
       isScheduled = false
     },
-    receive(input: unknown) {
+    receive(input: JsonValue | undefined) {
       if (!page || !options.isEnabled()) {
         return
       }

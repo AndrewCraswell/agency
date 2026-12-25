@@ -1,4 +1,6 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
+
 const failureMessages = {
   precondition_failed:
     "The conditions required for this operation were not met. Check the selected records and their metadata.",
@@ -66,11 +68,11 @@ export class ResearchFailure extends Error {
   }
 }
 
-function isFailureCode(value: unknown): value is ResearchFailureCode {
+function isFailureCode<Input>(value: Input): value is Input & ResearchFailureCode {
   return isString(value) && Object.hasOwn(failureMessages, value)
 }
 
-export function researchFailureCode(value: unknown): ResearchFailureCode {
+export function researchFailureCode(value: JsonValue | undefined): ResearchFailureCode {
   if (isFailureCode(value)) {
     return value
   }

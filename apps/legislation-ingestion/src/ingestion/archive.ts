@@ -73,7 +73,7 @@ function decodeJsonRecords(content: Uint8Array, lineDelimited: boolean): unknown
     return text
       .split(/\r?\n/)
       .filter((line) => line.trim().length > 0)
-      .map((line) => JSON.parse(line) as unknown)
+      .map((line) => JSON.parse(line))
   }
 
   const parsed: unknown = JSON.parse(text)

@@ -71,7 +71,7 @@ export function createResearchSelections() {
   const documents = new Map<string, Document>()
   const offeredRecoveries = new Set<string>()
 
-  function register(data: unknown, reference: string, consumed?: { tool: string; input: Input }) {
+  function register<Data>(data: Data, reference: string, consumed?: { tool: string; input: Input }) {
     const nextCursors = new Map(cursors)
     const nextDocuments = new Map(documents)
 
@@ -83,7 +83,7 @@ export function createResearchSelections() {
       }
     }
 
-    function visit(value: unknown, parent?: string) {
+    function visit<Value>(value: Value, parent?: string) {
       if (Array.isArray(value)) {
         for (const item of value) {
           visit(item, parent)
@@ -160,7 +160,8 @@ export function createResearchSelections() {
 
     if (
       fields.length > 0 &&
-      (fields.some((field) => cursors.get(String(input[field])) !== field) || !matchesContinuation(name, input))
+      (fields.some((field) => !isString(input[field]) || cursors.get(input[field]) !== field) ||
+        !matchesContinuation(name, input))
     ) {
       throw new ResearchFailure("invalid_cursor", reference)
     }

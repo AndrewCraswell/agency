@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createGovInfoAssignmentResolver } from "./committee-assignment-index.js"
 import { extractGovInfoPreformattedText } from "./committee-granule-text.js"
 import { parseGovInfoHistoricalCommitteeGranule } from "./committee-historical-parser.js"

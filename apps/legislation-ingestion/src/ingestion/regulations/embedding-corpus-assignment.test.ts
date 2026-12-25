@@ -1,5 +1,5 @@
 import { digest } from "@repo/legislation-core/legal-text/contracts"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { validateRegulatoryCorpusAssignment } from "./embedding-corpus-assignment.js"
 
 const cohorts = [

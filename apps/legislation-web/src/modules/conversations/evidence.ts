@@ -198,8 +198,8 @@ const actionRecordSchema = z.object({
   sourceObservationId: z.string().nullish()
 })
 
-function actionSource(
-  value: unknown,
+function actionSource<Value>(
+  value: Value,
   collection: string | undefined,
   parent: EvidenceSourceContext | undefined
 ): EvidenceSourceContext | undefined {
@@ -326,8 +326,8 @@ function evidenceIdentity(source: EvidenceSourceContext, sourceUrl: string | nul
   )
 }
 
-export function projectResearchEvidence(
-  data: unknown,
+export function projectResearchEvidence<Data>(
+  data: Data,
   createId: (identity: string) => string,
   resolveSource?: (
     evidence: EvidenceSnapshot,
@@ -340,7 +340,7 @@ export function projectResearchEvidence(
   const seen = new Set<string>()
   let visited = 0
 
-  function visit(value: unknown, parent?: EvidenceSourceContext, depth = 0, collection?: string) {
+  function visit<Value>(value: Value, parent?: EvidenceSourceContext, depth = 0, collection?: string) {
     if (++visited > 3000 || depth > 12) {
       return
     }
@@ -457,18 +457,18 @@ export function projectResearchEvidence(
       .slice(0, 40)
   )
 
-  return evidence
-    .filter((item) => selected.has(item))
-    .map(({ snapshot, source }) => {
-      if (!resolveSource) {
-        return snapshot
-      }
+  return evidence.flatMap((item) => {
+    if (!selected.has(item)) {
+      return []
+    }
 
-      return evidenceSnapshotSchema.parse(resolveSource(snapshot, source, sources))
-    })
+    const { snapshot, source } = item
+
+    return [resolveSource ? evidenceSnapshotSchema.parse(resolveSource(snapshot, source, sources)) : snapshot]
+  })
 }
 
-export function humanReadableUrl(value: unknown): string | null {
+export function humanReadableUrl<Input>(value: Input): string | null {
   const parsed = sourceUrlSchema.safeParse(value)
 
   if (!parsed.success) {
@@ -515,23 +515,25 @@ export function humanReadableUrl(value: unknown): string | null {
   if (record) {
     const congress = record[1]!
 
-    const types: Record<string, string> = {
-      hr: "house-bill",
-      s: "senate-bill",
-      hjres: "house-joint-resolution",
-      sjres: "senate-joint-resolution",
-      hconres: "house-concurrent-resolution",
-      sconres: "senate-concurrent-resolution",
-      hres: "house-resolution",
-      sres: "senate-resolution",
-      hamdt: "house-amendment",
-      samdt: "senate-amendment"
-    }
+    const types = new Map(
+      Object.entries({
+        hr: "house-bill",
+        s: "senate-bill",
+        hjres: "house-joint-resolution",
+        sjres: "senate-joint-resolution",
+        hconres: "house-concurrent-resolution",
+        sconres: "senate-concurrent-resolution",
+        hres: "house-resolution",
+        sres: "senate-resolution",
+        hamdt: "house-amendment",
+        samdt: "senate-amendment"
+      })
+    )
 
-    const suffixes: Record<string, string> = { one: "st", two: "nd", few: "rd", other: "th" }
-    const suffix = suffixes[new Intl.PluralRules("en", { type: "ordinal" }).select(Number(congress))]
+    const suffixes = new Map(Object.entries({ one: "st", two: "nd", few: "rd", other: "th" }))
+    const suffix = suffixes.get(new Intl.PluralRules("en", { type: "ordinal" }).select(Number(congress)))
 
-    return `https://www.congress.gov/${bill ? "bill" : "amendment"}/${congress}${suffix}-congress/${types[record[2]!.toLowerCase()]}/${record[3]}`
+    return `https://www.congress.gov/${bill ? "bill" : "amendment"}/${congress}${suffix}-congress/${types.get(record[2]!.toLowerCase())}/${record[3]}`
   }
 
   if (

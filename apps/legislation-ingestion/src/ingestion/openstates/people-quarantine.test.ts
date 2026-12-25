@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { preparePeopleRepositoryImport } from "./people-import.js"
 import { peopleSourceProfiles } from "./people-repository.js"
 import cronk from "./test-data/reviewed-cronk-source.json" with { type: "json" }

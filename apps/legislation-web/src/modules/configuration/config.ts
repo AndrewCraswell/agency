@@ -1,3 +1,4 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { z } from "zod"
 
 const optionalSecret = z.string().trim().min(1).optional()
@@ -159,7 +160,7 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
       : { mode: environment.AUTH_MODE ?? "disabled" }
 
   const passageSearchEnabled = environment.PASSAGE_SEARCH_API_ENABLED ?? "false"
-  let passageSearch: unknown
+  let passageSearch: JsonFields
 
   if (passageSearchEnabled === "true") {
     passageSearch = {

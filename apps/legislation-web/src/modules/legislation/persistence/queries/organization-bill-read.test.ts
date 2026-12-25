@@ -1,7 +1,7 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { buildOrganizationExistenceQuery } from "./organization-bill-read"
 
 const pool = new pg.Pool({ connectionString: "postgresql://organization-bill-read-test.invalid/legislation" })

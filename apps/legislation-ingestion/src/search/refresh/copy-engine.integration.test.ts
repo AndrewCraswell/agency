@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { createBulkCopyEngine } from "./copy-engine.js"
 
 const sourceEndpoint = process.env.LEGISLATION_BULK_TEST_SOURCE_URL
@@ -17,9 +17,9 @@ describe.skipIf(!sourceEndpoint || !targetEndpoint || !container)("transactional
       [
         "exec",
         "-i",
-        ...["PGAPPNAME", "PGDATABASE", "PGUSER", "PGPASSWORD", "PGSSLMODE", "PGOPTIONS"]
-          .filter((key) => environment[key] !== undefined)
-          .flatMap((key) => ["--env", `${key}=${environment[key]}`]),
+        ...["PGAPPNAME", "PGDATABASE", "PGUSER", "PGPASSWORD", "PGSSLMODE", "PGOPTIONS"].flatMap((key) =>
+          environment[key] === undefined ? [] : ["--env", `${key}=${environment[key]}`]
+        ),
         "--env",
         "PGHOST=127.0.0.1",
         "--env",

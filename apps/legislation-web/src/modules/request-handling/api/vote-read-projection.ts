@@ -172,6 +172,7 @@ export function parseVoteOption(value: string | undefined): VoteOption | undefin
     case "paired":
     case "other":
       return value
+    case undefined:
     default:
       return undefined
   }

@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { withParsedInput } from "@repo/legislation-core/input"
 import { validateManifest } from "@repo/legislation-core/legal-text/contracts"
 import type pg from "pg"
@@ -18,7 +19,7 @@ const inputSchema = z.strictObject({
 
 const cursorSchema = z.strictObject({ manifestId: hashSchema, afterUnitKey: hashSchema })
 
-function encoded(value: unknown) {
+function encoded(value: JsonValue | undefined) {
   return JSON.stringify(value)
 }
 
@@ -72,7 +73,7 @@ export const planHistoricalManifestPage = withParsedInput(inputSchema, (input) =
  * This boundary performs no provider I/O and leaves every admitted unit ready for
  * the existing acquisition dispatcher.
  */
-export async function registerHistoricalManifestPage(pool: pg.Pool, value: unknown) {
+export async function registerHistoricalManifestPage(pool: pg.Pool, value: JsonValue | undefined) {
   const { input, manifest, units, scope, expectedCursor, nextCursor, pageId, nextUnitKey, exhausted } =
     planHistoricalManifestPage(value)
 

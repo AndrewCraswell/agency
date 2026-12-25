@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises"
+import type { JsonValue } from "@repo/legislation-core/input"
 import pg from "pg"
 import { z } from "zod"
 
@@ -16,7 +17,7 @@ const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000
 const records: unknown[] = []
 const batchSize = 250
 
-function report(record: unknown) {
+function report(record: JsonValue | undefined) {
   records.push(record)
   process.stdout.write(`${JSON.stringify(record)}\n`)
 }

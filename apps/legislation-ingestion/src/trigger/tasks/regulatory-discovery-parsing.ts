@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { task } from "@trigger.dev/sdk"
 import pg from "pg"
@@ -19,10 +20,10 @@ export const regulatoryDiscoveryParsing = task({
   maxDuration: 900,
   queue: { name: "regulatory-source-parsing", concurrencyLimit: 4 },
   retry: { maxAttempts: 3, minTimeoutInMs: 60_000, maxTimeoutInMs: 600_000, factor: 2, randomize: true },
-  run: async (payload: unknown) => continueRegulatoryDiscoveryParsing(payload)
+  run: async (payload: JsonValue | undefined) => continueRegulatoryDiscoveryParsing(payload)
 })
 
-export async function continueRegulatoryDiscoveryParsing(value: unknown) {
+export async function continueRegulatoryDiscoveryParsing(value: JsonValue | undefined) {
   const result = await runRegulatoryDiscoveryParsing(value)
   const next = await continueRegulatoryDiscoveryStage("parsing", result.payload, result.controllerScope)
 
@@ -60,6 +61,7 @@ export const runRegulatoryDiscoveryParsing = runWithParsedInput(
         { ...payload, outputRoot },
         { sourceStore, normalizedStore }
       )
+
       const controllerScope = await completeLegalDiscoveryDispatch(pool, "parsing", payload)
 
       return { ...result, payload, controllerScope }

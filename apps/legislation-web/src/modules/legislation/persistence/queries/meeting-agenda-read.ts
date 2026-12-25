@@ -378,11 +378,11 @@ function isRecord(value: unknown): value is JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
-function isNonemptyString(value: unknown): value is string {
+function isNonemptyString<Input>(value: Input): value is Input & string {
   return isString(value) && value.trim().length > 0
 }
 
-function isNonnegativeInteger(value: unknown): value is number {
+function isNonnegativeInteger<Input>(value: Input): value is Input & number {
   return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 

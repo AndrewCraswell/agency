@@ -1,5 +1,6 @@
+import { requestText } from "@repo/legislation-core/input"
 import invariant from "tiny-invariant"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { OpenRouterRetrievalClient, type ChatCompletionRequest } from "./openrouter-retrieval"
 
@@ -63,8 +64,8 @@ describe("OpenRouter retrieval client", () => {
       { id: "a", relevanceScore: 0.7, text: "water infrastructure" }
     ])
 
-    const embeddingRequest = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))
-    const rerankRequest = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))
+    const embeddingRequest = JSON.parse(requestText(fetchMock.mock.calls[0]?.[1]?.body))
+    const rerankRequest = JSON.parse(requestText(fetchMock.mock.calls[1]?.[1]?.body))
     expect(embeddingRequest).toMatchObject({ input_type: "query", model: "voyageai/voyage-4" })
     expect(rerankRequest).toMatchObject({ model: "cohere/rerank-v3.5", top_n: 2 })
   })
@@ -109,7 +110,7 @@ describe("OpenRouter retrieval client", () => {
           signal: expect.any(AbortSignal)
         }
       )
-      const request = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))
+      const request = JSON.parse(requestText(fetchMock.mock.calls[0]?.[1]?.body))
       expect(request).toEqual({
         messages: completion.messages,
         model: completion.model,

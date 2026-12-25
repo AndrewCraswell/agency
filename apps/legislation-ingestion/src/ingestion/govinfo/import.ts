@@ -106,8 +106,7 @@ export async function importGovInfoPackages(
   for (let chunkStart = startIndex; chunkStart < packages.length; chunkStart += concurrency) {
     const chunk = packages.slice(chunkStart, chunkStart + concurrency)
 
-    const candidateIds =
-      options.force === true ? [] : chunk.map(packageBillId).filter((id): id is string => id !== undefined)
+    const candidateIds = options.force === true ? [] : chunk.flatMap((bill) => packageBillId(bill) ?? [])
 
     const existingIds =
       candidateIds.length === 0

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { clarificationInputSchema, clarificationRequestSchema, clarificationResponseSchemaFor } from "./clarification"
 
 const request = clarificationRequestSchema.parse({

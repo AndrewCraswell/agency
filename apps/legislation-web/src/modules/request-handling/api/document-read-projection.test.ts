@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { CanonicalDocumentDetailRead } from "../../legislation/persistence/queries/document-reads"
 import { projectDocumentDetailRead, projectDocumentSummaryRead } from "./document-read-projection"
 

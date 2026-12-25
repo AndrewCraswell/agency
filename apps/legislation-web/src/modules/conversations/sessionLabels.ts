@@ -22,8 +22,8 @@ export function sessionLabel(id: string, name?: string | null) {
     let suffix = "th"
 
     if (lastTwo < 11 || lastTwo > 13) {
-      const suffixes: Record<number, string> = { 1: "st", 2: "nd", 3: "rd" }
-      suffix = suffixes[congress % 10] ?? "th"
+      const suffixes = new Map(Object.entries({ 1: "st", 2: "nd", 3: "rd" }))
+      suffix = suffixes.get(String(congress % 10)) ?? "th"
     }
 
     return `${congress}${suffix} Congress`

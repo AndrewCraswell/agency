@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { archiveScraperAttempt } from "./scraper-archive.js"
 import { normalizeArchivedScraperBills } from "./scraper-normalize.js"
 

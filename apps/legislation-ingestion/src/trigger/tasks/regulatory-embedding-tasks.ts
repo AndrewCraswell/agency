@@ -1,5 +1,6 @@
 import { configuredRegulatoryEmbeddingRoute } from "@repo/legislation-core/embeddings/embedding-routing"
 import { OpenRouterEmbeddingClient } from "@repo/legislation-core/embeddings/openrouter-embeddings"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
 import pg from "pg"
@@ -122,7 +123,7 @@ export const regulatoryEmbeddingDispatch = task({
   maxDuration: 300,
   queue: { name: "regulatory-embedding-dispatch", concurrencyLimit: 1 },
   retry: { maxAttempts: 4, minTimeoutInMs: 10_000, maxTimeoutInMs: 60_000, factor: 2, randomize: true },
-  run: async (payload: unknown) => runRegulatoryEmbeddingDispatch(payload)
+  run: async (payload: JsonValue | undefined) => runRegulatoryEmbeddingDispatch(payload)
 })
 
 export interface RegulatoryEmbeddingShardDependencies {
@@ -208,5 +209,5 @@ export const regulatoryEmbeddingShard = task({
   queue: { name: "regulatory-embedding-shard", concurrencyLimit: 4 },
   // The database lease is five minutes, so a killed run must not retry before the claim expires.
   retry: { maxAttempts: 4, minTimeoutInMs: 305_000, maxTimeoutInMs: 420_000, factor: 1.25, randomize: true },
-  run: async (payload: unknown, { ctx }) => runRegulatoryEmbeddingShardTask(payload, ctx.run.id)
+  run: async (payload: JsonValue | undefined, { ctx }) => runRegulatoryEmbeddingShardTask(payload, ctx.run.id)
 })

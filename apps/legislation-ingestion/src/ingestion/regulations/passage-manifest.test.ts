@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterEach, expect, it } from "vitest"
+import { afterEach, expect, it } from "vite-plus/test"
 import { freezeLegalPassageManifests } from "./passage-manifest.js"
 import { legalPassageLayoutContract } from "./passage-shapes.js"
 

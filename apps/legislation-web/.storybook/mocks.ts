@@ -1,7 +1,7 @@
 import { FetchInterceptor } from "@mswjs/interceptors/fetch"
 import { XMLHttpRequestInterceptor } from "@mswjs/interceptors/XMLHttpRequest"
-import { http, HttpResponse } from "msw"
 import { defineNetwork, InterceptorSource } from "msw/experimental"
+import { http, HttpResponse } from "msw/http"
 import { z } from "zod"
 
 const requestSchema = z.object({
