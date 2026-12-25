@@ -439,6 +439,26 @@
       "image": "4af207060a8209a7d26ad30c23be489651a200161f8489ed147114012a3f42ae",
       "violations": {}
     },
+    "pages-run-with-ignored-areas--below-the-picture/default": {
+      "image": "7a2fac88806a5b3907a08adf0ed32b6bb6482fc574a812a1ac9010a42a06e784",
+      "violations": {}
+    },
+    "pages-run-with-ignored-areas--difference/default": {
+      "image": "121405bb154b02db4750567f9b305db1e087a4db278032b03168d8ce25da6bc7",
+      "violations": {}
+    },
+    "pages-run-with-ignored-areas--overlay/default": {
+      "image": "690f4e68619e9d3b41f37fc7ae06ce11efb35a9c46ba6c688b1c7021b0d060c8",
+      "violations": {}
+    },
+    "pages-run-with-ignored-areas--side-by-side/default": {
+      "image": "a75dfdca64a1b83dcb231301f3d4c8d28d991e117794a195bac76aa84bd3a3a0",
+      "violations": {}
+    },
+    "pages-run-with-ignored-areas--slider/default": {
+      "image": "cf9131e557f90c389d181107ad771efe15c2b2e552dae449a02ff7010d069935",
+      "violations": {}
+    },
     "pages-runs--loading/default": {
       "image": "ff93502c2096e82ba1963749c27586d20b6b22673337ab8eb6d2a76e9db90625",
       "violations": {}

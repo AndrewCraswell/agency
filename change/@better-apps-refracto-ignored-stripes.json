@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Show red stripes in a comparison where a story ignores an element. An ignored element that makes the page longer, or that has a forced opacity, no longer counts as a change.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

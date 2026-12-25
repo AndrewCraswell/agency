@@ -6,9 +6,15 @@ const LONGEST_CARD_RATIO = 1.4
 
 /** Finds what to show of pictures that lie on each other: the part that their stories fill, or all of them. */
 export function findFrame(pictures: readonly (Picture | null | undefined)[], showsWholePage = false): Box {
-  const boxes = pictures.flatMap((picture): Box[] =>
-    picture ? [(!showsWholePage && picture.content) || [0, 0, picture.width, picture.height]] : []
-  )
+  const boxes = pictures.flatMap((picture): Box[] => {
+    if (!picture) {
+      return []
+    }
+
+    const { width, height } = picture.page ?? picture
+
+    return [(!showsWholePage && picture.content) || [0, 0, width, height]]
+  })
 
   if (boxes.length === 0) {
     return [0, 0, 1, 1]

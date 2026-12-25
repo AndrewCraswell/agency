@@ -1,12 +1,14 @@
 declare global {
   interface Window {
-    noticed: boolean
+    noticed: number
+    noticedEvents: string[]
     countLeftovers: () => number
   }
 }
 
 import { chromium, type Browser, type Page } from "playwright"
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vite-plus/test"
+import { readPngSize } from "../pngSize.ts"
 import { captureWithoutIgnored } from "./ignoredElements.ts"
 import { CHROMIUM_LAUNCH_ARGS, CONTEXT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot } from "./screenshot.ts"
@@ -41,7 +43,7 @@ const shadow = (content: string, slotted = "") =>
   `<div><template shadowrootmode="open"><style>b { display: block }</style>${content}</template>${slotted}</div>`
 
 const capture = (page: Page, selector?: string) =>
-  captureWithoutIgnored(page, () => takeScreenshot(page, 10_000), selector)
+  captureWithoutIgnored(page, (part) => takeScreenshot(page, 10_000, {}, part), selector)
 
 async function find(html: string, selector?: string) {
   return (await capture(await open(html), selector))?.areas ?? []
@@ -216,6 +218,15 @@ describe("hiding marked elements", () => {
 
   it.each<[string, (time: string) => string]>([
     ["an element", (time) => `<p>At <span data-refracto-ignore style="box-shadow: 0 2px 8px black">${time}</span></p>`],
+    [
+      "an element that insists on its opacity",
+      (time) => `<p>At <span data-refracto-ignore style="opacity: 1 !important; transition: all 5s">${time}</span></p>`
+    ],
+    [
+      "an element in one without a box that insists on its opacity",
+      (time) =>
+        `<style>#time { opacity: 1 !important }</style><p>At <span ${NO_BOX}><u id="time">${time}<br>UTC</u></span></p>`
+    ],
     ["an element in a shadow root", (time) => shadow(`<i class="refracto-ignore">${time}</i>`)],
     ["text in an element without a box", (time) => `<p>At <span ${NO_BOX}>${time}</span></p>`],
     ["an element in one without a box", (time) => `<p>At <span ${NO_BOX}><i>${time}</i> <b>UTC</b></span></p>`],
@@ -259,5 +270,106 @@ describe("hiding marked elements", () => {
     expect(Buffer.compare(early!.before, late!.before)).not.toBe(0)
     expect(Buffer.compare(early!.hidden, late!.hidden)).toBe(0)
     expect(Buffer.compare(early!.hidden, await takeScreenshot(await openPage(rest), 10_000))).toBe(0)
+  })
+})
+
+describe("a marked element that makes the page larger", () => {
+  const PAGE = `<style>body { padding: 16px; font: 16px/20px sans-serif } p { margin: 0 0 8px }</style>`
+  const text = (lines: number) => "<p>Seattle</p>".repeat(lines)
+  const log = (lines: number) => `<div data-refracto-ignore>${text(lines)}</div>`
+  const space = (height: number) => `<div style="height: ${height}px"></div>`
+
+  const beside = (...columns: string[]) =>
+    `<div style="display: flex">${columns.map((column) => `<div>${column}</div>`).join("")}</div>`
+
+  /** Takes the picture that gets compared. A page that marks nothing has only one. */
+  async function draw(html: string): Promise<Uint8Array> {
+    const page = await open(PAGE + html)
+
+    return (await capture(page))?.image ?? (await takeScreenshot(page, 10_000))
+  }
+
+  it.each<[string, (lines: number) => string]>([
+    ["below a page that fits in its window", (lines) => text(3) + log(lines)],
+    ["below a longer page", (lines) => text(30) + log(lines)],
+    ["beside a longer text", (lines) => beside(text(30), log(lines))],
+    ["beside empty space", (lines) => beside(space(900), log(lines))],
+    ["in a slot", (lines) => text(30) + shadow(`<div data-refracto-ignore><slot></slot></div>`, text(lines))],
+    [
+      "to the side",
+      (lines) => `${text(3)}<span data-refracto-ignore style="white-space: nowrap">${"Seattle ".repeat(lines)}</span>`
+    ],
+    [
+      "on a page that is wider than its window anyway",
+      (lines) => `<div style="width: 100vw">${text(30)}</div>${log(lines)}`
+    ]
+  ])("gives the same file however large it is, %s", async (_name, show) => {
+    const [none, ...others] = await Promise.all([0, 1, 5, 40, 90].map((lines) => draw(show(lines))))
+
+    for (const other of others) {
+      expect(Buffer.compare(other, none!)).toBe(0)
+    }
+  })
+
+  it.each<[string, (height: number) => string]>([
+    ["what it pushes down", (height) => `${text(30)}<div data-refracto-ignore>${space(height)}</div><p>Tacoma</p>`],
+    ["the border around it", (height) => `${text(30)}<div style="border: 1px solid">${log(height / 10)}</div>`],
+    ["a color behind it", (height) => `${text(30)}<div style="background: #eee">${log(height / 10)}</div>`],
+    ["empty space above it", (height) => text(30) + space(height) + log(40)],
+    ["empty space below it", (height) => text(30) + log(40) + space(height)],
+    ["empty space between two of them", (height) => text(30) + log(5) + space(height) + log(40)],
+    ["empty space beside it", (height) => beside(space(1500 + height), log(40))],
+    ["empty space to the side", (height) => `<div style="width: ${600 + height}px">${text(30)}</div>${log(40)}`]
+  ])("still counts %s", async (_name, show) => {
+    expect(Buffer.compare(await draw(show(10)), await draw(show(60)))).not.toBe(0)
+  })
+  it("doesn't let the story notice that its page was measured", async () => {
+    const page = await open(
+      `${PAGE}<style>
+        @keyframes appear { from { color: red } }
+        [data-refracto-ignore] { animation: appear 1ms }
+        /* A text cursor that blinks would be in only one of the two pictures. */
+        input { caret-color: transparent }
+      </style>
+      ${text(3)}
+      <div id="box" style="height: 200px; overflow: auto">${text(3)}${log(20)}</div>
+      <div data-refracto-ignore><input>${text(40)}</div>
+      <script>
+        window.noticedEvents = []
+        const notice = (name) => () => { window.noticedEvents.push(name) }
+        const marked = document.querySelectorAll("[data-refracto-ignore]")
+        document.querySelector("input").focus()
+        document.querySelector("#box").scrollTop = 300
+        scrollTo(0, 500)
+        setTimeout(() => {
+          new MutationObserver(notice("mutation")).observe(document, { attributes: true, childList: true, subtree: true })
+          for (const element of [document.body, ...marked]) {
+            let isFirst = true
+            new ResizeObserver(() => { if (!isFirst) notice("size")(); isFirst = false }).observe(element)
+            new IntersectionObserver((entries) => { if (entries[0].intersectionRatio === 0) notice("place")() }).observe(element)
+          }
+          for (const name of ["animationstart", "animationcancel", "focusin", "focusout", "scroll"]) {
+            document.addEventListener(name, notice(name), true)
+          }
+        }, 300)
+      </script>`
+    )
+
+    const readPlace = () =>
+      page.evaluate(() => [scrollY, document.querySelector("#box")!.scrollTop, document.activeElement?.tagName])
+
+    await page.waitForTimeout(500)
+    await page.evaluate(() => {
+      window.noticedEvents = []
+    })
+    const before = { place: await readPlace(), picture: await takeScreenshot(page, 10_000) }
+    const hidden = (await capture(page))!.image
+    await page.waitForTimeout(200)
+
+    expect(before.place).toEqual([500, 300, "INPUT"])
+    expect(await readPlace()).toEqual(before.place)
+    expect(await page.evaluate(() => window.noticedEvents)).toEqual([])
+    expect(Buffer.compare(await takeScreenshot(page, 10_000), before.picture)).toBe(0)
+    expect(readPngSize(hidden)!.height).toBeLessThan(readPngSize(before.picture)!.height)
   })
 })

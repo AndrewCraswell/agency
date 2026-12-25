@@ -134,6 +134,44 @@ it("passes in a fresh clone, where nobody can draw the approved image again", as
   expect(officeOf(edited).visual).toMatchObject({ status: "changed", comparison: { status: "different" } })
 })
 
+it.each([
+  ["below its window", 2],
+  ["further", 30]
+])("passes in a fresh clone when a marked element makes the page reach %s", async (_name, lines) => {
+  const log = (count: number) => `<h1>Seattle</h1><div data-refracto-ignore>${"<p>Synced</p>".repeat(count)}</div>`
+  const { project, approved } = await approve(log(lines))
+  await rm(project.imagesDir, { recursive: true })
+  const run = await project.run({ office: showInTurn(log(60), TOO_MANY) })
+
+  expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 1, unstable: 0 })
+  expect(officeOf(run).ignored?.image).toBe(approved.ignored?.image)
+
+  const edited = await project.run({ office: show(log(60).replace("Seattle", "Tacoma")) })
+
+  expect(officeOf(edited).visual).toMatchObject({ status: "changed", comparison: { status: "different" } })
+})
+
+it.each([
+  ["marks something", "data-refracto-ignore"],
+  ["marks nothing", ""]
+])("still counts a taller page when something else made it taller, in a story that %s", async (_name, mark) => {
+  // The window is 300 pixels high.
+  const page = (space: number) =>
+    `<div style="height: ${space}px"></div><div ${mark}>${"<p>Synced</p>".repeat(30)}</div>`
+
+  const { project } = await approve(page(400))
+  const known = await project.run({ office: show(page(450)) })
+  await rm(project.imagesDir, { recursive: true })
+  const cloned = await project.run({ office: show(page(450)) })
+
+  expect(officeOf(known).visual).toMatchObject({
+    status: "changed",
+    unstable: false,
+    comparison: { sizeChanged: true }
+  })
+  expect(officeOf(cloned).visual).toMatchObject({ status: "changed", unstable: false })
+})
+
 it("recognizes a story after a browser upgrade, whatever its marked elements show", async () => {
   const project = await createProject()
   const run = await project.run({ office: show(office("9:41 AM")) })
@@ -143,7 +181,7 @@ it("recognizes a story after a browser upgrade, whatever its marked elements sho
   expect(officeOf(upgraded).visual).toMatchObject({
     status: "new",
     unstable: false,
-    previous: { environment: { id: "older" }, comparison: { status: "same" } }
+    previous: { environment: { id: "older" }, ignored: officeOf(run).ignored, comparison: { status: "same" } }
   })
 })
 

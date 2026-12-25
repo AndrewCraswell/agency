@@ -46,10 +46,11 @@ export function Compare({ run, change, shot, onFinished }: CompareProps) {
   const [view, setView] = useState<CompareView>(preferredView)
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
 
-  const { after, before } = shot
-  const isBroken = brokenUrl !== null && [after?.url, before?.url].includes(brokenUrl)
   const evidence = useEvidence(current, review.findBlock(current))
   const { marks, singleLabel, setTab } = evidence
+  // An ignored element can have accessibility issues too, so they need the picture with everything in it.
+  const { after, before } = marks ? shot : (shot.compared ?? shot)
+  const isBroken = brokenUrl !== null && [after?.url, before?.url].includes(brokenUrl)
   const notes = useShotNotes({ run, change, shot, panel: comments })
 
   const actions = useCompareActions({

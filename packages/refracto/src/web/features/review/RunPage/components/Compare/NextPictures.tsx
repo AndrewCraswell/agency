@@ -11,7 +11,9 @@ export interface NextPicturesProps {
 export function NextPictures({ review: { ordered, open }, current }: NextPicturesProps) {
   const shot = findNext(ordered, current, open)?.shot
 
-  return [shot?.after, shot?.before].map(
+  const { after, before } = shot?.compared ?? shot ?? {}
+
+  return [after, before].map(
     (picture) => picture && <link key={picture.url} rel="prefetch" as="image" href={picture.url} />
   )
 }

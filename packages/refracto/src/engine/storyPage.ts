@@ -178,7 +178,7 @@ export async function openStoryPage(
       }
 
       await draw()
-      const takePicture = () => takeScreenshot(page, timeoutMs, stabilizers.screenshot)
+      const takePicture = (part?: Box) => takeScreenshot(page, timeoutMs, stabilizers.screenshot, part)
       const image = await takePicture()
 
       // The page answers in this order, so it is measured before anything is hidden.

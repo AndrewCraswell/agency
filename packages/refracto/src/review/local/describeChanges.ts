@@ -16,6 +16,7 @@ import { describeIssues } from "./describeIssues.ts"
 import { backgroundOf, labelMode } from "./describeMode.ts"
 import { describePasses } from "./describePasses.ts"
 import { describeStory } from "./describeStory.ts"
+import { findPictures } from "./findPictures.ts"
 import { findContent, frameContent } from "./frameContent.ts"
 import { isUncompared } from "./isUncompared.ts"
 import type { FindPicture } from "./pictures.ts"
@@ -132,23 +133,24 @@ function findSubject(result: StoryResult): Shot["toDecide"] {
 async function describeShot(run: RunRecord, result: StoryResult, findPicture: FindPicture): Promise<Shot> {
   const background = backgroundOf(run, result.mode)
 
-  const find = async (hash: string | null | undefined): Promise<Picture | null> =>
-    hash ? findPicture(hash, background) : null
-
-  const images = findImages(result)
   const comparison = findComparison(result)
   const areas = findChangedAreas(result)
 
-  const [before, after, cannotCompare] = await Promise.all([
-    find(images.before),
-    find(images.after),
+  const [{ whole, compared, ignored, hasBefore }, cannotCompare] = await Promise.all([
+    findPictures(result, (hash) => findPicture(hash, background)),
     isUncompared(result, findPicture)
   ])
 
-  const content = frameContent(findContent(result), areas, {
-    width: Math.max(before?.width ?? 0, after?.width ?? 0),
-    height: Math.max(before?.height ?? 0, after?.height ?? 0)
+  const pages = [whole.before, whole.after, compared.before, compared.after].flatMap((picture) =>
+    picture ? [picture.page ?? picture] : []
+  )
+
+  const content = frameContent(findContent(result), [...areas, ...ignored], {
+    width: Math.max(0, ...pages.map(({ width }) => width)),
+    height: Math.max(0, ...pages.map(({ height }) => height))
   })
+
+  const show = (picture: Picture | null) => picture && { ...picture, content }
 
   return {
     id: result.mode,
@@ -157,12 +159,13 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
     modeId: result.mode,
     label: labelMode(run, result.mode),
     example: null,
-    before: before && { ...before, content },
-    after: after && { ...after, content },
-    isBeforeMissing: images.before !== null && before === null,
+    before: show(whole.before ?? compared.before),
+    after: show(whole.after),
+    ...(ignored.length > 0 && { compared: { before: show(compared.before), after: show(compared.after) } }),
+    isBeforeMissing: hasBefore && compared.before === null,
     isUncompared: cannotCompare,
     // A story that failed right after a browser upgrade has no `before`. Its mark still says that it was approved earlier.
-    isNew: images.before === null && !result.isFlaky,
+    isNew: !hasBefore && !result.isFlaky,
     isRemoved: result.outcome.status === "removed",
     isChanged: comparison?.status !== "same",
     toDecide: findSubject(result),
@@ -174,21 +177,6 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
     styles: null,
     parts: []
   }
-}
-
-/** Finds the hashes of the pictures to compare. Without an approved picture there is no `before`. */
-export function findImages({ baseline, outcome }: StoryResult) {
-  if (outcome.status !== "captured") {
-    return { before: baseline?.image ?? null, after: outcome.status === "failed" ? outcome.image : null }
-  }
-
-  const { visual } = outcome
-
-  if (visual.status === "new") {
-    return { before: visual.previous?.image ?? null, after: visual.image }
-  }
-
-  return { before: visual.status === "changed" ? visual.baseline : visual.image, after: visual.image }
 }
 
 /** Returns null when there is nothing to compare with. */
