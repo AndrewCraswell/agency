@@ -6,6 +6,7 @@ import { promisify } from "node:util"
 import { createDatabase } from "@repo/legislation-core/database/database"
 import { syncCheckpoints } from "@repo/legislation-core/database/schema/schema"
 import { and, eq } from "drizzle-orm"
+import { isString } from "es-toolkit"
 import { z } from "zod"
 import { LocalArtifactStore } from "../../src/ingestion/documents/artifact-store.js"
 import { extractAlaskaEventsDocker, getLocalDockerRuntimeId } from "../../src/ingestion/openstates/scraper-docker.js"
@@ -82,7 +83,8 @@ try {
         cursor.status !== "promoted" ||
         cursor.inventoryId !== plan.source_sha256 ||
         cursor.batchId !== batch.id ||
-        !approvedBuilds.includes(String(cursor.build)) ||
+        !isString(cursor.build) ||
+        !approvedBuilds.includes(cursor.build) ||
         cursor.events !== batch.event_keys.length
       ) {
         throw new Error("Frozen event batch has an incompatible receipt")

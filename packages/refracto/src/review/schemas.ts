@@ -7,6 +7,7 @@ export const MOST_PICTURE_CHARACTERS = 8_000_000
 const share = z.number().min(0).max(1)
 const boxSchema = z.tuple([z.number(), z.number(), z.number(), z.number()])
 const mentionSchema = z.object({ id: z.string(), name: z.string(), memberCount: z.int().nullable() })
+
 const pictureSchema = z.object({
   url: z.string().startsWith("data:image/").max(MOST_PICTURE_CHARACTERS),
   width: z.number().positive(),
@@ -14,6 +15,7 @@ const pictureSchema = z.object({
   scale: z.number().positive(),
   background: z.string()
 })
+
 const placeSchema = z.object({
   changeId: z.string(),
   shotId: z.string(),
@@ -29,11 +31,13 @@ export const submissionSchema = z.object({
   note: z.string(),
   mentions: z.array(mentionSchema).optional()
 })
+
 export const settingsSchema = z.object({
   ignoreBelowPercent: z.number().min(0),
   flakyAfterRuns: z.int().positive().nullable(),
   blocksNewIssues: z.boolean()
 })
+
 export const messageSchema = z
   .object({
     text: z.string().trim(),
@@ -41,36 +45,44 @@ export const messageSchema = z
     pictures: z.array(pictureSchema).max(MOST_PICTURES)
   })
   .refine(({ text, pictures }) => text || pictures.length > 0, "Write something, or add a picture.")
+
 export const conversationSchema = z.object({
   place: placeSchema.nullable(),
   isBlocking: z.boolean(),
   message: messageSchema
 })
+
 export const conversationChangeSchema = z.object({
   isResolved: z.boolean().optional(),
   isBlocking: z.boolean().optional(),
   isUnread: z.boolean().optional(),
   place: placeSchema.optional()
 })
+
 export const messageChangeSchema = z.object({
   text: z.string().trim().optional(),
   mentions: z.array(mentionSchema).optional(),
   isDeleted: z.boolean().optional(),
   reaction: z.object({ emoji: z.string().min(1), isOn: z.boolean() }).optional()
 })
+
 export const reviewerSchema = z.object({ isOptional: z.boolean() })
+
 export const emailSettingsSchema = z.object({
   topics: z.array(z.enum(["mention", "outcome", "reply", "resolved", "review"])),
   pace: z.enum(["daily", "hourly", "now"])
 })
+
 export const reviewSettingsChangeSchema = z.object({
   neededApprovals: z.int().positive().optional(),
   reviewerEditors: z.enum(["author", "nobody", "team"]).optional(),
   renewal: z.enum(["always", "changed", "never"]).optional()
 })
+
 export const ruleSchema = z.object({
   reviewer: z.object({ kind: z.enum(["group", "person"]), id: z.string().min(1) }),
   condition: z.enum(["always", "issues", "look", "many", "new"]),
   isOptional: z.boolean()
 })
+
 export const noticesSchema = z.object({ ids: z.array(z.string()), isUnread: z.boolean() })

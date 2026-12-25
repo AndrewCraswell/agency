@@ -14,6 +14,7 @@ export interface ChangedAreasProps {
 }
 
 const PADDING = 5
+
 /** How far outlines can stick out of the sheet. */
 const OVERFLOW = 8
 

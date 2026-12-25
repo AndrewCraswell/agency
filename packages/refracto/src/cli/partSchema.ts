@@ -80,7 +80,7 @@ const violation = z.object({
 /** More rules than axe has, and longer texts than it writes, only come from someone who wants to fill the storage. */
 const mostRules = 300
 const ruleName = name.max(100)
-const hasFewRules = (rules: Readonly<Record<string, unknown>>) => Object.keys(rules).length <= mostRules
+const hasFewRules = <Rule>(rules: Readonly<Record<string, Rule>>) => Object.keys(rules).length <= mostRules
 
 const passes = z.record(ruleName, z.int().positive()).refine(hasFewRules, "There are too many rules.")
 
@@ -229,6 +229,7 @@ const part = z.object({
 })
 
 type WithoutOptional<T> = { [Key in keyof T]-?: WithoutOptional<T[Key]> }
+
 /** Never, if a field of a run is missing above. A new optional one would otherwise get lost without a word. */
 type CheckedPart = WithoutOptional<z.output<typeof part>> extends WithoutOptional<FinishedPart> ? FinishedPart : never
 

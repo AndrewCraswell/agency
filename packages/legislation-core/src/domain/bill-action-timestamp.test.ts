@@ -1,12 +1,12 @@
 import { PgDialect } from "drizzle-orm/pg-core"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { billActions } from "../database/schema/schema"
 import { billActionOrder, billActionTimestamp } from "./bill-action-timestamp"
 
 describe("bill action timestamp", () => {
   it("decodes computed PostgreSQL timestamps before timeline ordering", () => {
     const timestamp = "2026-05-19 00:00:00+00"
-    expect(Reflect.get(billActionTimestamp(), "decoder")).toBe(billActions.actionAt)
+    expect(billActionTimestamp()).toHaveProperty("decoder", billActions.actionAt)
     expect(billActions.actionAt.mapFromDriverValue(timestamp)).toEqual(new Date("2026-05-19T00:00:00Z"))
   })
   it("normalizes date-only actions to a timezone-aware UTC timestamp", () => {

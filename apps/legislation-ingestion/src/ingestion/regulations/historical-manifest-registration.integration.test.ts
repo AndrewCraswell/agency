@@ -13,7 +13,7 @@ import {
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test"
 import { publishAnnualCfrEdition } from "./annual-cfr-publication.js"
 import {
   finalizeAnnualCfrDiscoveryPublication,
@@ -104,7 +104,7 @@ function manifestFixture(volumes = 2) {
   })
 }
 
-describe.skipIf(databaseUrl === undefined).sequential("historical manifest registration", () => {
+describe.skipIf(databaseUrl === undefined)("historical manifest registration", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 4 })
   beforeAll(async () => {
     await migrate(drizzle(pool), {

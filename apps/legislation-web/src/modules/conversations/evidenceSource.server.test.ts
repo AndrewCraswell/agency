@@ -1,6 +1,6 @@
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import invariant from "tiny-invariant"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createResearchEvidenceProjector } from "./evidenceSource.server"
 
 const document = {

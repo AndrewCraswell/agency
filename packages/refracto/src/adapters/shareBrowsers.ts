@@ -32,7 +32,7 @@ export function shareBrowsers(options: {
     },
     async close() {
       const opened = await Promise.allSettled(browsers)
-      await Promise.all(opened.map((result) => (result.status === "fulfilled" ? result.value.close() : undefined)))
+      await Promise.all(opened.flatMap((result) => (result.status === "fulfilled" ? [result.value.close()] : [])))
     }
   }
 }

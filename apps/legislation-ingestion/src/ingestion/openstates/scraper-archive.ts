@@ -54,6 +54,7 @@ const requestSchema = z
           : request.bill_ids === null && request.event_window !== undefined)
       )
     }
+
     if (request.jurisdiction === "ak") {
       return (
         request.session === "34" &&
@@ -64,6 +65,7 @@ const requestSchema = z
           : !!request.bill_ids?.every((id) => /^[HS](?:B|R|JR|J|CR|SC|SCR)[1-9][0-9]{0,4}$/.test(id)))
       )
     }
+
     return (
       request.session !== "34" &&
       request.session !== "2025-2026" &&

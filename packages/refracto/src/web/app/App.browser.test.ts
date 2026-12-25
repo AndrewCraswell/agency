@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { notImplemented } from "../../review/notImplemented.ts"
 import { isShown, pathOf, prepareApp } from "../testing/prepareApp.ts"
 
@@ -19,6 +19,7 @@ describe("finding the way", () => {
 
   it("loads a page again after its request failed", async () => {
     let isDown = true
+
     const { page } = await openApp("/runs", {
       source: {
         listRuns: async () => {
@@ -30,6 +31,7 @@ describe("finding the way", () => {
         }
       }
     })
+
     const retry = page.getByRole("button", { name: "Try again" })
     await retry.waitFor()
 

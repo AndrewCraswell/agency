@@ -1,3 +1,4 @@
+import { withParsedInput } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { pageSchema, resourceSchema } from "./envelopes"
 
@@ -51,9 +52,8 @@ export const legalCodeDetailSchema = legalCodeSchema.extend({
 
 export const legalCodeResponseSchema = resourceSchema.extend({ data: legalCodeDetailSchema })
 
-export function validateLegalCodeResponse(value: unknown, codeId: string) {
+export const validateLegalCodeResponse = withParsedInput(legalCodeResponseSchema, (response, codeId: string) => {
   const id = z.uuid().parse(codeId)
-  const response = legalCodeResponseSchema.parse(value)
 
   if (
     response.data.id !== id ||
@@ -64,27 +64,29 @@ export function validateLegalCodeResponse(value: unknown, codeId: string) {
   }
 
   return response
-}
+})
 
-export function validateLegalCodesResponse(value: unknown, request: LegalCodesRequest) {
-  const input = legalCodesRequestSchema.parse(request)
-  const response = legalCodesResponseSchema.parse(value)
+export const validateLegalCodesResponse = withParsedInput(
+  legalCodesResponseSchema,
+  (response, request: LegalCodesRequest) => {
+    const input = legalCodesRequestSchema.parse(request)
 
-  if (
-    response.meta.limit !== input.limit ||
-    response.data.length > input.limit ||
-    response.meta.truncated !== (response.meta.nextCursor !== null) ||
-    (response.links.next === null) !== (response.meta.nextCursor === null) ||
-    new Set(response.data.map((row) => row.id)).size !== response.data.length ||
-    response.data.some(
-      (row) =>
-        row.canonicalUrl !== `/api/legal/codes/${row.id}` ||
-        (input.jurisdictionId !== undefined && row.jurisdictionId !== input.jurisdictionId) ||
-        (input.kind !== undefined && row.kind !== input.kind)
-    )
-  ) {
-    throw new Error("legal_codes_response_mismatch")
+    if (
+      response.meta.limit !== input.limit ||
+      response.data.length > input.limit ||
+      response.meta.truncated !== (response.meta.nextCursor !== null) ||
+      (response.links.next === null) !== (response.meta.nextCursor === null) ||
+      new Set(response.data.map((row) => row.id)).size !== response.data.length ||
+      response.data.some(
+        (row) =>
+          row.canonicalUrl !== `/api/legal/codes/${row.id}` ||
+          (input.jurisdictionId !== undefined && row.jurisdictionId !== input.jurisdictionId) ||
+          (input.kind !== undefined && row.kind !== input.kind)
+      )
+    ) {
+      throw new Error("legal_codes_response_mismatch")
+    }
+
+    return response
   }
-
-  return response
-}
+)

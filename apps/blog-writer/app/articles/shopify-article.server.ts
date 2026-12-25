@@ -1,6 +1,14 @@
 import { z } from "zod"
 
-type Graphql = (query: string, options?: { variables?: Record<string, unknown> }) => Promise<Response>
+type GraphqlValue =
+  | string
+  | boolean
+  | number
+  | null
+  | readonly GraphqlValue[]
+  | { [key: string]: GraphqlValue | undefined }
+
+export type Graphql = (query: string, options?: { variables?: Record<string, GraphqlValue> }) => Promise<Response>
 
 const BlogSchema = z.object({ id: z.string(), title: z.string(), handle: z.string() })
 
@@ -69,7 +77,7 @@ export class ShopifyArticleWriteError extends Error {
  * The Shopify client throws on GraphQL errors, so they are converted here to keep the merchant-facing
  * message specific instead of collapsing into a generic failure.
  */
-async function runGraphql(graphql: Graphql, query: string, variables: Record<string, unknown>) {
+async function runGraphql(graphql: Graphql, query: string, variables: Record<string, GraphqlValue>) {
   try {
     return await graphql(query, { variables })
   } catch (error) {

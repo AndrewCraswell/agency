@@ -4,7 +4,7 @@ import * as schema from "@repo/legislation-core/database/schema/schema"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import {
   createAes256GcmIdempotencyCipher,
   principalScopeForSubscriptionOwner,
@@ -82,7 +82,7 @@ describe("subscription repository primitives", () => {
   })
 })
 
-describePostgres.sequential("PostgreSQL subscription repository", () => {
+describePostgres("PostgreSQL subscription repository", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 })
   const database = drizzle(pool, { schema })
 

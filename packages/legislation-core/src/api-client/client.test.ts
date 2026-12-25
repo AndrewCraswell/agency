@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import {
   LegislationApiAbortError,
   LegislationApiClient,
@@ -10,7 +11,7 @@ import {
 
 const correlationId = "4cfa19c5-0407-4227-8ddd-b0a1441624df"
 
-function pageResponse(data: unknown[] = [{ id: "bill:ca:2025:ab:1" }]): Response {
+function pageResponse(data: JsonValue[] = [{ id: "bill:ca:2025:ab:1" }]): Response {
   return jsonResponse({
     data,
     links: { next: null, self: "/api/bills" },
@@ -18,7 +19,7 @@ function pageResponse(data: unknown[] = [{ id: "bill:ca:2025:ab:1" }]): Response
   })
 }
 
-function resourceResponse(data: object = { id: "resource:1" }): Response {
+function resourceResponse(data: JsonFields = { id: "resource:1" }): Response {
   return jsonResponse({ data, links: { self: "/api/resource" }, meta: { correlationId, warnings: [] } })
 }
 
@@ -30,7 +31,7 @@ function batchResponse(): Response {
   })
 }
 
-function searchResponse(groups?: unknown[]): Response {
+function searchResponse(groups?: JsonValue[]): Response {
   return jsonResponse({
     data: [],
     links: { next: null, self: "/api/search" },
@@ -48,7 +49,7 @@ function searchResponse(groups?: unknown[]): Response {
   })
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(body: JsonValue, status = 200): Response {
   return new Response(JSON.stringify(body), {
     headers: { "content-type": "application/json", "x-correlation-id": correlationId },
     status

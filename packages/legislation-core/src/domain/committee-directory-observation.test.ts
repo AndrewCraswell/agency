@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { readDirectoryObservation } from "./committee-directory-observation"
 
 const previous = {

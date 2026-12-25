@@ -516,6 +516,7 @@ function sparseIngredientColumns(row: ReturnType<ReturnType<typeof load>>, hasIn
   const cells = row.children("TD")
   const name = sourceText(cells.eq(1))
   let columns: number[]
+
   if (name === "Disodium guanylate") {
     columns = [5]
   } else if (name === "Potassium hydroxide") {

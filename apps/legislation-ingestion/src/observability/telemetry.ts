@@ -59,7 +59,7 @@ export function createTelemetry(config: LegislationConfig): Telemetry {
   }
 }
 
-function resultCount(value: unknown): number | undefined {
+function resultCount<Input>(value: Input): number | undefined {
   if (!isDataObject(value) || !("items" in value)) {
     return undefined
   }

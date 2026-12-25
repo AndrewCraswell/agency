@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { layOut } from "./Stage.utils.ts"
 
 const stage = { width: 900, height: 700 }
@@ -29,6 +29,7 @@ describe("laying out two pictures", () => {
     const picture = { width: 488, height: 218 }
     /** Where the space for pictures ends, above the bar. */
     const end = stage.height - 92
+
     const withNote = (noteHeight: number, size = picture) => {
       const layout = layOut(stage, size, "one", false, undefined, noteHeight)
       const shown = size.height * layout.fit

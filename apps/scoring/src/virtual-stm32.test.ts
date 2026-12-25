@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createVirtualClock } from "./virtual-clock.js"
 import {
   advanceVirtualFrontEnd,
@@ -218,25 +218,32 @@ describe("virtual STM32", () => {
         weapon: "foil"
       })
     ).toThrow(new RangeError("Virtual STM32 scorer weapon must match the selected weapon"))
+    // @ts-expect-error Only known timing revisions are valid.
+    expect(() => createVirtualStm32({ scorer: scorer(), timingTableRevision: "unknown", weapon: "foil" })).toThrow(
+      new RangeError("Unknown timing-table revision")
+    )
+    // @ts-expect-error Controller options cannot be null.
+    expect(() => createVirtualStm32(null)).toThrow(new TypeError("Virtual STM32 options must be an object"))
     expect(() =>
-      createVirtualStm32({ scorer: scorer(), timingTableRevision: "unknown" as "timing-1", weapon: "foil" })
-    ).toThrow(new RangeError("Unknown timing-table revision"))
-    expect(() => createVirtualStm32(null as never)).toThrow(new TypeError("Virtual STM32 options must be an object"))
-    expect(() =>
-      createVirtualStm32({ scorer: scorer(), timingTableRevision: "timing-1", weapon: "foil", decision: {} } as never)
+      // @ts-expect-error Controller options reject injected decisions.
+      createVirtualStm32({ scorer: scorer(), timingTableRevision: "timing-1", weapon: "foil", decision: {} })
     ).toThrow(new TypeError("Virtual STM32 options has unrecognized fields"))
+    // @ts-expect-error Only supported weapons are valid.
+    expect(() => createVirtualStm32({ scorer: scorer(), timingTableRevision: "timing-1", weapon: "other" })).toThrow(
+      new TypeError("Virtual STM32 weapon must be epee, foil, or sabre")
+    )
     expect(() =>
-      createVirtualStm32({ scorer: scorer(), timingTableRevision: "timing-1", weapon: "other" as never })
-    ).toThrow(new TypeError("Virtual STM32 weapon must be epee, foil, or sabre"))
-    expect(() =>
-      createVirtualStm32({ scorer: { weapon: "foil" } as never, timingTableRevision: "timing-1", weapon: "foil" })
+      // @ts-expect-error A scorer must provide state and advance methods.
+      createVirtualStm32({ scorer: { weapon: "foil" }, timingTableRevision: "timing-1", weapon: "foil" })
     ).toThrow(new TypeError("Virtual STM32 scorer must provide a weapon, state factory, and advance function"))
     expect(() =>
-      createVirtualStm32({ clock: {} as never, scorer: scorer(), timingTableRevision: "timing-1", weapon: "foil" })
+      // @ts-expect-error The controller requires a virtual clock.
+      createVirtualStm32({ clock: {}, scorer: scorer(), timingTableRevision: "timing-1", weapon: "foil" })
     ).toThrow(new TypeError("Virtual STM32 clock must be a virtual clock"))
     expect(() =>
       createVirtualStm32({
-        onAuthoritativeOutcome: "not-a-function" as never,
+        // @ts-expect-error The outcome observer must be callable.
+        onAuthoritativeOutcome: "not-a-function",
         scorer: scorer(),
         timingTableRevision: "timing-1",
         weapon: "foil"
@@ -256,21 +263,25 @@ describe("virtual STM32", () => {
     expect(DEFAULT_VIRTUAL_STM32_MAX_SNAPSHOTS).toBe(100_000)
 
     const shell = createVirtualStm32({ scorer: scorer(), timingTableRevision: "timing-1", weapon: "foil" })
-    expect(() => shell.ingestSnapshot(null as never)).toThrow(
+    // @ts-expect-error Snapshots cannot be null.
+    expect(() => shell.ingestSnapshot(null)).toThrow(
       new TypeError("Virtual STM32 snapshots must be canonical virtual front-end snapshots")
     )
-    expect(() => shell.ingestSnapshot({ ...snapshot(1), decision: { outcome: "hit" } } as never)).toThrow(
+    // @ts-expect-error Snapshots cannot supply decisions.
+    expect(() => shell.ingestSnapshot({ ...snapshot(1), decision: { outcome: "hit" } })).toThrow(
       new TypeError("Virtual STM32 snapshots has missing or unrecognized fields")
     )
-    expect(() => shell.ingestSnapshot({ ...snapshot(1), trust: "unknown" } as never)).toThrow(
+    // @ts-expect-error Trust states form a closed set.
+    expect(() => shell.ingestSnapshot({ ...snapshot(1), trust: "unknown" })).toThrow(
       new TypeError("Virtual STM32 snapshots must declare front-end trust")
     )
     const canonical = snapshotWithRelation()
     expect(() =>
       shell.ingestSnapshot({
         ...canonical,
+        // @ts-expect-error Excitation owners must be canonical.
         phase: { ...canonical.phase, excitation: { owner: "not-a-conductor", state: "active" } }
-      } as never)
+      })
     ).toThrow(Error)
     expect(() =>
       shell.ingestSnapshot({
@@ -332,7 +343,8 @@ describe("virtual STM32", () => {
     )
 
     const nonRecordAdvance = createVirtualStm32({
-      scorer: { advance: () => null as never, createState: () => ({}), weapon: "foil" },
+      // @ts-expect-error The scorer must produce a transition.
+      scorer: { advance: () => null, createState: () => ({}), weapon: "foil" },
       timingTableRevision: "timing-1",
       weapon: "foil"
     })
@@ -357,7 +369,8 @@ describe("virtual STM32", () => {
 
     const asynchronousScorer = createVirtualStm32({
       scorer: {
-        advance: () => Promise.resolve({ outcome: null, state: {} }) as never,
+        // @ts-expect-error Scoring must be synchronous.
+        advance: () => Promise.resolve({ outcome: null, state: {} }),
         createState: () => ({}),
         weapon: "foil"
       },
@@ -373,7 +386,7 @@ describe("virtual STM32", () => {
       createVirtualStm32({
         scorer: {
           advance: () => ({ outcome: null, state: {} }),
-          createState: () => Promise.resolve({}) as never,
+          createState: () => Promise.resolve({}),
           weapon: "foil"
         },
         timingTableRevision: "timing-1",
@@ -381,13 +394,13 @@ describe("virtual STM32", () => {
       })
     ).toThrow(new TypeError("Virtual STM32 scorer state factories must complete synchronously"))
 
-    let shell: VirtualStm32<TestOutcome>
-    shell = createVirtualStm32({
+    const shell: VirtualStm32<TestOutcome> = createVirtualStm32({
       onAuthoritativeOutcome: () => shell.ingestSnapshot(snapshot(0)),
       scorer: scorer(),
       timingTableRevision: "timing-1",
       weapon: "foil"
     })
+
     expect(() => shell.ingestSnapshot(snapshot(0))).toThrow(
       new RangeError("Virtual STM32 cannot accept a snapshot while scoring")
     )
@@ -427,7 +440,7 @@ describe("virtual STM32", () => {
   })
 
   it("deeply snapshots a bounded plain-data outcome before an observer can receive it", () => {
-    const source = { detail: { qualifiedAtUs: 0 }, reasons: ["contact"] }
+    const source = { detail: { qualifiedAtUs: 0 }, reasons: ["contact"], previous: null }
     let observed: unknown
 
     const shell = createVirtualStm32({
@@ -447,7 +460,7 @@ describe("virtual STM32", () => {
     source.detail.qualifiedAtUs = 99
     source.reasons.push("late")
 
-    expect(receipt.outcome?.outcome).toEqual({ detail: { qualifiedAtUs: 0 }, reasons: ["contact"] })
+    expect(receipt.outcome?.outcome).toEqual({ detail: { qualifiedAtUs: 0 }, reasons: ["contact"], previous: null })
     expect(observed).toBe(receipt.outcome)
     expect(Object.isFrozen(receipt)).toBe(true)
     expect(Object.isFrozen(receipt.outcome?.outcome)).toBe(true)
@@ -461,13 +474,18 @@ describe("virtual STM32", () => {
     expect(() => {
       immutableOutcome.detail.qualifiedAtUs = 1
     }).toThrow(Error)
-    expect(receipt.outcome?.outcome).toEqual({ detail: { qualifiedAtUs: 0 }, reasons: ["contact"] })
+    expect(receipt.outcome?.outcome).toEqual({ detail: { qualifiedAtUs: 0 }, reasons: ["contact"], previous: null })
   })
 
   it("rejects non-plain, cyclic, overlarge, and unsupported authoritative outcome data", () => {
-    const cyclic: { self?: unknown } = {}
+    type CyclicPayload = { self?: CyclicPayload }
+
+    const cyclic: CyclicPayload = {}
     cyclic.self = cyclic
-    let tooDeep: unknown = {}
+
+    type NestedPayload = { child?: NestedPayload }
+
+    let tooDeep: NestedPayload = {}
 
     for (let index = 0; index < 8; index += 1) {
       tooDeep = { child: tooDeep }

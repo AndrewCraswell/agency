@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { isLegalSearchDatabaseName } from "@repo/legislation-core/legal-text/search-database-role"
 import type pg from "pg"
@@ -60,7 +61,7 @@ export const preparationPlanParametersSchema = preparationPlanObjectSchema
   .superRefine(validatePreparationPlan)
 
 /** One atomic page of source references and durable intent. Never submits remote work. */
-export async function planLegalPreparationPage(pool: pg.Pool, value: unknown) {
+export async function planLegalPreparationPage(pool: pg.Pool, value: JsonValue | undefined) {
   const input = preparationPlanSchema.parse(value)
   const { waveId, ...parameters } = input
 
@@ -109,14 +110,10 @@ export async function planLegalPreparationPage(pool: pg.Pool, value: unknown) {
         ).rows[0]
       )
 
-    const rows = state.exhausted
-      ? []
-      : z.array(z.object({ id: z.uuid() })).parse(
-          (
-            await client.query(
-              kind === "publication"
-                ? request.pendingOnly
-                  ? `SELECT o.id FROM legislation.regulatory_document_observations o
+    const selectionSql = () => {
+      if (kind === "publication") {
+        if (request.pendingOnly) {
+          return `SELECT o.id FROM legislation.regulatory_document_observations o
       JOIN legislation.regulatory_publication_batches b ON b.generation_id=o.generation_id
       JOIN legislation.regulatory_publication_outbox x
         ON x.observation_id=o.id AND x.operation='lexical' AND x.state='pending'
@@ -124,13 +121,17 @@ export async function planLegalPreparationPage(pool: pg.Pool, value: unknown) {
       AND x.retry_at<=transaction_timestamp()
       AND o.id>COALESCE($3::uuid,'00000000-0000-0000-0000-000000000000'::uuid)
       ORDER BY o.id LIMIT 11 FOR SHARE OF o,b,x`
-                  : `SELECT o.id FROM legislation.regulatory_document_observations o
+        }
+
+        return `SELECT o.id FROM legislation.regulatory_document_observations o
       JOIN legislation.regulatory_publication_batches b ON b.generation_id=o.generation_id
       WHERE o.source_id=$1 AND o.jurisdiction_id='jurisdiction:us' AND b.published_at<=$2::timestamptz
       AND o.id>COALESCE($3::uuid,'00000000-0000-0000-0000-000000000000'::uuid)
       ORDER BY o.id LIMIT 11 FOR SHARE OF o,b`
-                : request.pendingOnly
-                  ? `SELECT e.id FROM legislation.legal_editions e
+      }
+
+      if (request.pendingOnly) {
+        return `SELECT e.id FROM legislation.legal_editions e
       JOIN legislation.legal_derived_outbox x
         ON x.edition_id=e.id AND x.operation='lexical' AND x.state='pending'
       WHERE e.source_id=$1 AND e.jurisdiction_id='jurisdiction:us'
@@ -138,14 +139,19 @@ export async function planLegalPreparationPage(pool: pg.Pool, value: unknown) {
       AND x.retry_at<=transaction_timestamp()
       AND e.id>COALESCE($3::uuid,'00000000-0000-0000-0000-000000000000'::uuid)
       ORDER BY e.id LIMIT 11 FOR SHARE OF e,x`
-                  : `SELECT id FROM legislation.legal_editions WHERE source_id=$1 AND jurisdiction_id='jurisdiction:us'
+      }
+
+      return `SELECT id FROM legislation.legal_editions WHERE source_id=$1 AND jurisdiction_id='jurisdiction:us'
       AND published_at IS NOT NULL AND published_at<=$2::timestamptz
       AND id>COALESCE($3::uuid,'00000000-0000-0000-0000-000000000000'::uuid)
-      ORDER BY id LIMIT 11 FOR SHARE`,
-              [request.source, request.publishedBefore, state.after_id]
-            )
-          ).rows
-        )
+      ORDER BY id LIMIT 11 FOR SHARE`
+    }
+
+    const rows = state.exhausted
+      ? []
+      : z
+          .array(z.object({ id: z.uuid() }))
+          .parse((await client.query(selectionSql(), [request.source, request.publishedBefore, state.after_id])).rows)
 
     const expectedRows = request.manifestAdmission.partitions
       .slice(state.selected_count, state.selected_count + 11)

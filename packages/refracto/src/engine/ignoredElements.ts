@@ -43,11 +43,13 @@ export async function captureWithoutIgnored(
 
   const { smallerSize } = hidden
   const picture = await takePicture()
+
   // The browser cuts it, because another program would write the same pixels to a different file.
   const image =
     smallerSize && isEmptyBeyond(picture, smallerSize)
       ? await takePicture([0, 0, smallerSize.width, smallerSize.height])
       : picture
+
   await page.evaluate(() => globalThis.__REFRACTO_SHOW_IGNORED__?.())
 
   return { areas: tidyAreas(hidden.areas), image }
@@ -83,6 +85,7 @@ function hideIgnoredElements(selector: string): HiddenElements {
   }
 
   type Root = Document | ShadowRoot
+
   /** The style rules that each root needs. */
   type Rules = Map<Root, string[]>
 
@@ -116,6 +119,7 @@ function hideIgnoredElements(selector: string): HiddenElements {
     right: Math.min(edges.right, visible.right),
     bottom: Math.min(edges.bottom, visible.bottom)
   })
+
   const isInside = (inner: Edges, outer: Edges) =>
     inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom
 
@@ -231,6 +235,7 @@ function hideIgnoredElements(selector: string): HiddenElements {
 
     const visible = hasBox ? selectWindow(style, around.windows) : around.windows.flow
     const isShown = isIgnored && style.visibility === "visible"
+
     const inner: Surroundings = {
       windows: hasBox ? findInnerWindows(element, style, around.windows) : around.windows,
       isIgnored,
@@ -317,7 +322,7 @@ function hideIgnoredElements(selector: string): HiddenElements {
    * Measures the page as if its marked elements weren't there. The browser draws nothing until this is done, so the story
    * doesn't notice. They only leave the layout, because one that isn't displayed at all would start its animations again.
    */
-  function measureWithoutFound(): { width: number; height: number } {
+  function measureWithoutFound() {
     const style = "position: fixed !important; top: 0 !important; left: 0 !important"
     const rules: Rules = new Map()
 
@@ -347,14 +352,18 @@ function hideIgnoredElements(selector: string): HiddenElements {
     right: scrollWidth - scrollX,
     bottom: scrollHeight - scrollY
   }
+
   const windows = { flow: page, absolute: page, fixed: page }
 
   hideMarked(document)
   visit(document.documentElement, { windows, isIgnored: false, isHidden: false })
 
-  const areas = found.map(
-    ({ left, top, right, bottom }): Box => [left + scrollX, top + scrollY, right - left, bottom - top]
-  )
+  const areas = found.map(({ left, top, right, bottom }): Box => [
+    left + scrollX,
+    top + scrollY,
+    right - left,
+    bottom - top
+  ])
 
   if (areas.length === 0) {
     return { areas, smallerSize: null }

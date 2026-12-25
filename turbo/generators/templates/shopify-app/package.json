@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24.0.0",
+    "node": ">=24.11.0",
     "pnpm": ">=12.0.0 <13.0.0"
   },
   "scripts": {
@@ -11,14 +11,14 @@
     "dev": "shopify app dev",
     "preview": "react-router-serve ./build/server/index.js",
     "start": "react-router-serve ./build/server/index.js",
-    "verify": "run-s check test:coverage",
-    "check": "run-p check:*",
-    "check:format": "oxfmt --check",
-    "check:lint": "oxlint --max-warnings=0",
+    "verify": "vp run check && vp run test:coverage",
+    "check": "vp run check:format && vp run check:lint && vp run check:types && vp run check:unused",
+    "check:format": "vp fmt --check",
+    "check:lint": "vp lint --type-aware --deny-warnings",
     "check:types": "react-router typegen && tsc --noEmit",
     "check:unused": "knip --directory ../.. --workspace apps/__PACKAGE_NAME__",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
+    "test:watch": "vp test",
+    "test:coverage": "vp test run --coverage",
     "storybook": "storybook dev -p 6007",
     "build-storybook": "storybook build",
     "config:link": "shopify app config link",
@@ -26,7 +26,8 @@
     "deploy": "shopify app deploy",
     "env": "shopify app env",
     "generate": "shopify app generate",
-    "shopify": "shopify"
+    "shopify": "shopify",
+    "test": "vp test run"
   },
   "dependencies": {
     "@mantine/hooks": "^9.4.1",
@@ -50,8 +51,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "es-toolkit": "1.53.0",
-    "@repo/oxlint-config": "workspace:*",
+    "es-toolkit": "1.54.0",
     "@repo/storybook-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@rolldown/plugin-babel": "^0.2.3",
@@ -63,13 +63,14 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.3",
-    "@vitest/coverage-v8": "^4.1.9",
+    "@vitest/coverage-v8": "catalog:",
     "babel-plugin-react-compiler": "^1.0.0",
     "happy-dom": "^20.10.6",
     "storybook": "10.4.6",
     "typescript": "catalog:",
-    "vite": "^8.1.5",
-    "vitest": "^4.1.9"
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vite-plus": "catalog:"
   },
   "trustedDependencies": [
     "@shopify/plugin-cloudflare"

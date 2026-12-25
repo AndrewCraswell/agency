@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { regulatoryParserContract } from "@repo/legislation-core/legal-text/parser-contract"
 import { storedLegalSourceBlocks } from "@repo/legislation-core/legal-text/reader-text"
@@ -15,7 +16,7 @@ export const evaluationPublicationSelectionSchema = z.strictObject({
 
 /** Canonical observation verification preserves source-reviewed metadata without upgrading its authority. */
 export function verifyEvaluationPublicationSnapshot(
-  value: unknown,
+  value: JsonValue | undefined,
   selectionValue: z.input<typeof evaluationPublicationSelectionSchema>
 ) {
   const selection = evaluationPublicationSelectionSchema.parse(selectionValue)

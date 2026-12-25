@@ -5,6 +5,7 @@ import { checkAnswer, githubApi, type GithubApiOptions } from "./githubApi.ts"
 
 /** GitHub doesn't count an answer that nothing changed, so asking this often doesn't use up the limit of requests. */
 const POLL_MS = 5000
+
 /** How often in a row GitHub may not answer. That is a minute. */
 const MOST_MISSES = 12
 const NOT_MODIFIED = 304
@@ -44,7 +45,7 @@ export interface GithubRun extends Pick<RunRecord, "id" | "branch" | "commit" | 
  * Reads which run GitHub started this workflow for. It comes from GitHub alone, because the code that the other workflow ran
  * could say anything. So the ID can't be one of a run that is already saved, and it is known before there are results.
  */
-export function readGithubRun(event: unknown): GithubRun {
+export function readGithubRun<Input>(event: Input): GithubRun {
   const { repository: own, workflow_run: run } = workflowRunEvent.parse(event)
   const { head_branch: branch, head_repository: origin, head_commit: commit } = run
   // A fork's own `main` isn't the project's main branch, so a fork's branches keep the owner's name.

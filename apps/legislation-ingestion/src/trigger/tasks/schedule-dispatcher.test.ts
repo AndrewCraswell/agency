@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createCongressSynchronizationIdentity, createSenateSynchronizationIdentity } from "../identities.js"
 import { scheduledTaskIdentifierFor } from "./schedule-dispatcher.js"
 

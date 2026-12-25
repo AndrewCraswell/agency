@@ -38,7 +38,7 @@ interface EmbeddingSelection {
 }
 
 export interface EmbeddingFreshnessState {
-  embedding: null | unknown
+  embedding: null | true | string | readonly number[]
   embeddingInputHash: null | string
   embeddingInputContract: null | string
   embeddingModel: null | string

@@ -1,19 +1,22 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import type { PoolConfig } from "pg"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 
 const mocks = vi.hoisted(() => ({
-  pool: vi.fn<(options: unknown) => void>(),
+  pool: vi.fn<(options: PoolConfig) => void>(),
   end: vi.fn<() => Promise<void>>(),
   recover:
     vi.fn<typeof import("../../ingestion/regulations/preparation-run-recovery.js").recoverLegalPreparationRunPage>(),
   retrieve: vi.fn<(runId: string) => Promise<{ status: string }>>(),
   key: vi.fn<(key: string, options: { scope: string }) => Promise<string>>(),
-  trigger: vi.fn<(task: string, payload: unknown, options: unknown) => Promise<{ id: string }>>()
+  trigger:
+    vi.fn<(task: string, payload: JsonValue | undefined, options: JsonValue | undefined) => Promise<{ id: string }>>()
 }))
 
 vi.mock("pg", () => ({
   default: {
     Pool: class {
-      constructor(options: unknown) {
+      constructor(options: PoolConfig) {
         mocks.pool(options)
       }
       end = mocks.end
@@ -22,7 +25,7 @@ vi.mock("pg", () => ({
 }))
 
 vi.mock("@trigger.dev/sdk", () => ({
-  task: (value: unknown) => value,
+  task: <Task>(value: Task) => value,
   tasks: { trigger: mocks.trigger },
   runs: { retrieve: mocks.retrieve },
   idempotencyKeys: { create: mocks.key }

@@ -1,6 +1,14 @@
 import { isString } from "es-toolkit"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { generateArticleImage, generateBlogIdeas } from "./blog-workflows.server"
+
+function requestUrl(input: Parameters<typeof fetch>[0] | undefined) {
+  if (input instanceof Request) {
+    return input.url
+  }
+
+  return input?.toString()
+}
 
 const tenantId = "11111111-1111-4111-8111-111111111111"
 
@@ -23,7 +31,7 @@ describe("blog workflow webhooks", () => {
       generateBlogIdeas(tenantId, "family camping", "buying-guide", "Helps a reader choose what to buy.")
     ).resolves.toEqual(["22222222-2222-4222-8222-222222222222"])
     expect(fetchMock).toHaveBeenCalledOnce()
-    expect(fetchMock.mock.calls[0]?.[0].toString()).toBe("https://n8n.example/webhook/generate-topic-ideas")
+    expect(requestUrl(fetchMock.mock.calls[0]?.[0])).toBe("https://n8n.example/webhook/generate-topic-ideas")
     const body = fetchMock.mock.calls[0]?.[1]?.body
     expect(body).toBeTypeOf("string")
 
@@ -68,6 +76,6 @@ describe("blog workflow webhooks", () => {
     expect(result.file.name).toBe("generated-image.png")
     expect(result.file.type).toBe("image/png")
     expect(result.file.size).toBe(3)
-    expect(fetchMock.mock.calls[0]?.[0].toString()).toBe("https://n8n.example/webhook/generate-article-image")
+    expect(requestUrl(fetchMock.mock.calls[0]?.[0])).toBe("https://n8n.example/webhook/generate-article-image")
   })
 })

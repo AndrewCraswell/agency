@@ -1,8 +1,10 @@
+type ResponseHeaders = { "content-type": string; etag?: string }
+
 import { createHash, randomUUID } from "node:crypto"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { createLogger, errorContext } from "@repo/legislation-core/observability/logger"
 import { captureException } from "@sentry/core"
@@ -33,9 +35,9 @@ export function prepareApiResponse(response: ServerResponse, request: IncomingMe
   apiResponseRequests.set(response, request)
 }
 
-export function sendApiJson(response: ServerResponse, statusCode: number, body: unknown): void {
+export function sendApiJson<Input>(response: ServerResponse, statusCode: number, body: Input): void {
   const request = apiResponseRequests.get(response)
-  const headers: Record<string, string> = { "content-type": "application/json; charset=utf-8" }
+  const headers: ResponseHeaders = { "content-type": "application/json; charset=utf-8" }
 
   if (request?.method === "GET" && statusCode === 200) {
     const configuredEtag = response.getHeader("etag")
@@ -400,13 +402,15 @@ export async function readJsonBody(request: IncomingMessage, maximumBytes = 1_04
   }
 
   try {
-    const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"))
+    const value: JsonRecord | JsonValue[] | string | boolean | number | null = JSON.parse(
+      Buffer.concat(chunks).toString("utf8")
+    )
 
     if (!isDataObject(value) || Array.isArray(value)) {
       throw new LegislationError("invalid_request", "Request body must be a JSON object")
     }
 
-    return value as JsonRecord
+    return value
   } catch (error) {
     if (error instanceof LegislationError) {
       throw error
@@ -441,10 +445,13 @@ function statusForError(category: LegislationError["category"] | "internal"): nu
   }
 }
 
-function weakEtag(body: unknown): string {
+function weakEtag<Body>(body: Body): string {
   // Correlation IDs identify an individual request and are intentionally not
   // part of the semantic representation validator.
-  const representation = JSON.stringify(body, (key, value: unknown) => (key === "correlationId" ? undefined : value))
+  const representation = JSON.stringify(body, (key, value: JsonValue | undefined) =>
+    key === "correlationId" ? undefined : value
+  )
+
   const digest = createHash("sha256").update(representation).digest("base64url")
 
   return `W/"${digest}"`

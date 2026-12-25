@@ -1,6 +1,7 @@
 import { isString } from "es-toolkit"
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
+
 export type RulesOneReleaseArtifact = Readonly<{
   id: string
   milestone: string
@@ -321,7 +322,7 @@ export const RULES_ONE_RELEASE = {
   ]
 } satisfies RulesOneRelease
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
@@ -369,7 +370,7 @@ function validateVerification(value: unknown): value is RulesOneReleaseVerificat
   )
 }
 
-function isRulesOneRelease(value: unknown): value is RulesOneRelease {
+function isRulesOneRelease<Input>(value: Input): value is Input & RulesOneRelease {
   return (
     isRecord(value) &&
     hasExactKeys(value, [
@@ -400,7 +401,7 @@ function isRulesOneRelease(value: unknown): value is RulesOneRelease {
 }
 
 /** Validates the immutable host-only `rules-1` release handoff without loading any scorer or timing value. */
-export function validateRulesOneRelease(value: unknown): RulesOneRelease {
+export function validateRulesOneRelease(value: JsonValue | undefined): RulesOneRelease {
   if (!isRulesOneRelease(value)) {
     throw new TypeError("Invalid rules-1 release record")
   }
@@ -441,7 +442,7 @@ export function validateRulesOneRelease(value: unknown): RulesOneRelease {
  * a filesystem or process API.
  */
 export function verifyRulesOneReleaseSourceSnapshot(
-  value: unknown,
+  value: JsonValue | undefined,
   readDigest: RulesOneReleaseDigestReader
 ): RulesOneRelease {
   const release = validateRulesOneRelease(value)

@@ -1,5 +1,5 @@
 import pg from "pg"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { readLegalPassageInventory } from "./passage-preparation.js"
 
 const scope = { kind: "edition" as const, id: "00000000-0000-4000-8000-000000000001" }

@@ -88,6 +88,7 @@ function toVisualTest(result: StoryResult): TestCase {
   }
 
   const { comparison } = visual
+
   const difference =
     comparison.status === "different" ? `${comparison.differentPixels} of ${comparison.totalPixels} pixels differ.` : ""
 

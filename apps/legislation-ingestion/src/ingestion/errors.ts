@@ -1,5 +1,6 @@
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
+
 const MAX_ERROR_LENGTH = 2000
 
 /** Keep diagnostic identities and causes, never SQL parameters or credential-bearing URLs. */

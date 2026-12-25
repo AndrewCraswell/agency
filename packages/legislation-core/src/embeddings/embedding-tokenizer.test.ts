@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { embeddingTokenizer, validateEmbeddingTokenBudget } from "./embedding-tokenizer"
 
 it("loads the pinned external OpenAI vocabulary and preserves exact token counts", async () => {

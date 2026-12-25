@@ -1,7 +1,8 @@
 import { LegislationApiClient } from "@repo/legislation-core/api-client/client"
 import { createWorkosAuthenticator } from "@repo/legislation-core/auth/workos"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { generateKeyPair, SignJWT } from "jose"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { loadConfig } from "../../configuration/config"
 import { executeAuthenticatedApiRequest } from "../next/authenticated-api-request"
 import { createLegalCitationApiHandler } from "./legal-citation-routes"
@@ -35,7 +36,7 @@ const resolution = {
   refinement: null
 }
 
-const resolve = vi.fn<(input: unknown) => Promise<typeof resolution>>(async () => resolution)
+const resolve = vi.fn<(input: JsonValue | undefined) => Promise<typeof resolution>>(async () => resolution)
 const pair = await generateKeyPair("RS256")
 const issuer = "https://auth.example"
 

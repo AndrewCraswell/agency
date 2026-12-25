@@ -2,8 +2,11 @@ import { Extension } from "@tiptap/core"
 import type { Editor } from "@tiptap/core"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
+import { z } from "zod"
 
-type AiRange = { from: number; to: number }
+const aiRange = z.object({ from: z.number().int(), to: z.number().int() })
+
+type AiRange = z.infer<typeof aiRange>
 
 const aiTextKey = new PluginKey<DecorationSet>("articleAiText")
 
@@ -27,7 +30,7 @@ export const AiText = Extension.create({
           apply(transaction, marked) {
             // Mapping first keeps an existing mark over its own words as the merchant edits around them.
             const moved = marked.map(transaction.mapping, transaction.doc)
-            const range = transaction.getMeta(aiTextKey) as AiRange | undefined
+            const range = aiRange.optional().parse(transaction.getMeta(aiTextKey))
 
             if (range === undefined) {
               return moved

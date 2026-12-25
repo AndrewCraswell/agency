@@ -115,11 +115,11 @@ export const INITIAL_REMOTE_GESTURE_STATE: RemoteGestureState = Object.freeze({
   pressed: []
 })
 
-const EMPTY_PAYLOAD = Object.freeze({}) as Readonly<Record<string, never>>
+const EMPTY_PAYLOAD: Readonly<Record<string, never>> = Object.freeze({})
 const DIGIT_PATTERN = /^digit[0-9]$/
 
 function isRemoteButton(value: string): value is RemoteButton {
-  return (REMOTE_BUTTONS as readonly string[]).includes(value)
+  return REMOTE_BUTTONS.some((button) => button === value)
 }
 
 function isDigit(button: RemoteButton): button is Extract<RemoteButton, `digit${number}`> {
@@ -317,6 +317,7 @@ export function reduceRemoteButtonSignal(
       }
 
       let result
+
       if (press.button === "opt" && !press.chorded) {
         result = { action: "open-configuration", kind: "local" } as const
       } else if (press.chorded) {

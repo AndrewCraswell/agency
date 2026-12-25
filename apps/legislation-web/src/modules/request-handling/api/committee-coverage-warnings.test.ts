@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { committeeCoverageWarnings, personCommitteeCoverageWarnings } from "./committee-coverage-warnings"
 
 const organization = { chamber: "upper", name: "Appropriations" }

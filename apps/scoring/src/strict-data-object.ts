@@ -6,15 +6,16 @@
  */
 
 import { isString } from "es-toolkit"
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
+
 export type StrictDataObject = JsonFields
 
-export function strictDataObject(
-  value: unknown,
+function assertDataObject<Input>(
+  value: Input,
   description: string,
   nonStringKeyMessage = `${description} must use string keys`
-): StrictDataObject {
+): asserts value is Input & StrictDataObject {
   if (
     !isDataObject(value) ||
     value === null ||
@@ -35,11 +36,23 @@ export function strictDataObject(
       throw new TypeError(`${description} properties must be enumerable data values`)
     }
   }
-
-  return value as StrictDataObject
 }
 
-export function strictExactDataObject(value: unknown, keys: readonly string[], description: string): StrictDataObject {
+export function strictDataObject(
+  value: JsonValue | undefined,
+  description: string,
+  nonStringKeyMessage?: string
+): StrictDataObject {
+  assertDataObject(value, description, nonStringKeyMessage)
+
+  return value
+}
+
+export function strictExactDataObject(
+  value: JsonValue | undefined,
+  keys: readonly string[],
+  description: string
+): StrictDataObject {
   const object = strictDataObject(value, description)
   const actualKeys = Reflect.ownKeys(object)
 

@@ -1,6 +1,7 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { createLogger } from "@repo/legislation-core/observability/logger"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
+import { z } from "zod"
 import {
   amendmentContinuationCursor,
   amendmentActionSourceUrl,
@@ -246,14 +247,18 @@ describe("amendment read API handler", () => {
         submittedTo: "2026-02-01"
       }
     ])
-    const body = (await response.json()) as { data: Array<{ page?: { links?: { next?: string } } }> }
+    const body = await response.json()
     expect(body).toMatchObject({
       data: [
         { billId: "bill:one", page: { data: [{ billId: "bill:one" }] }, status: "ok" },
         { billId: "bill:missing", error: { category: "not_found" }, status: "error" }
       ]
     })
-    const page = body.data[0]?.page
+
+    const page = z
+      .object({ data: z.array(z.object({ page: z.object({ links: z.object({ next: z.string() }) }).optional() })) })
+      .parse(body).data[0]?.page
+
     expect(page?.links?.next).toContain("recordType=structured")
     expect(page?.links?.next).toContain("status=introduced")
     expect(page?.links?.next).toContain("limit=7")

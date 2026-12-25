@@ -1,16 +1,13 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { GovInfoBillStatusPackage } from "./client.js"
 import { partitionGovInfoPackages } from "./import.js"
 
-const packages = Array.from(
-  { length: 10 },
-  (_, index): GovInfoBillStatusPackage => ({
-    billType: "hr",
-    congress: 119,
-    packageId: `BILLSTATUS-119hr${index + 1}`,
-    url: new URL(`https://example.test/BILLSTATUS-119hr${index + 1}.xml`)
-  })
-)
+const packages = Array.from({ length: 10 }, (_, index): GovInfoBillStatusPackage => ({
+  billType: "hr",
+  congress: 119,
+  packageId: `BILLSTATUS-119hr${index + 1}`,
+  url: new URL(`https://example.test/BILLSTATUS-119hr${index + 1}.xml`)
+}))
 
 describe("GovInfo import sharding", () => {
   it("partitions every sorted package into exactly one deterministic shard", () => {

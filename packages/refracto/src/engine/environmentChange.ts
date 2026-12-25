@@ -15,8 +15,10 @@ export function describeEnvironmentChange({ environment, results }: RunRecord): 
 
   const count = (status: ImageComparison["status"]) =>
     compared.filter(({ comparison }) => comparison.status === status).length
+
   const versions = new Set(compared.map((previous) => previous.environment.browserVersion))
   versions.delete(environment.browserVersion)
+
   const sentences = [
     versions.size === 0
       ? "The approved images come from an environment that draws pages differently, for example with other fonts."

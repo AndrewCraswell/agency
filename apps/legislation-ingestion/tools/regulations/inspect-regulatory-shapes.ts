@@ -5,6 +5,7 @@ import { join, resolve } from "node:path"
 import { createInterface } from "node:readline"
 import { isDeepStrictEqual, parseArgs } from "node:util"
 import { embeddingTokenizer } from "@repo/legislation-core/embeddings/embedding-tokenizer"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { regulatoryParserContract } from "@repo/legislation-core/legal-text/parser-contract"
 import { storedLegalSourceBlocks } from "@repo/legislation-core/legal-text/reader-text"
@@ -235,7 +236,7 @@ function counters() {
   })
 }
 
-function add(total: ReturnType<typeof counters>, value: unknown) {
+function add(total: ReturnType<typeof counters>, value: JsonValue | undefined) {
   const { inspection, preparation: prepared } = recordSchema.parse(value)
   invariant(
     isDeepStrictEqual(
@@ -430,7 +431,7 @@ async function inspect(edition: Edition) {
 
   const emit = async (
     member: z.infer<typeof memberSchema>,
-    inspection: unknown,
+    inspection: JsonValue | undefined,
     prepared: z.infer<typeof legalPreparationInspectionSchema>[]
   ) => {
     scanned.update(JSON.stringify(member) + "\n")

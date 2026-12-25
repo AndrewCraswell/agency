@@ -1,6 +1,7 @@
 import { Button, MessageBar, MessageBarActions, MessageBarBody } from "@fluentui/react-components"
 import { LockClosed20Regular } from "@fluentui/react-icons"
 import type { Conversation } from "../../../../../review/model.ts"
+import { squareOutline } from "../../../geometry.ts"
 import { useMe } from "../../../hooks/useMe.ts"
 import { useConversationActions } from "../useConversationActions.ts"
 import { useConversationStripStyles } from "./ConversationStrip.styles.ts"
@@ -22,7 +23,7 @@ export function ConversationStrip({ runId, conversation, onMove }: ConversationS
 
   if (resolved) {
     return (
-      <MessageBar shape="square" intent="success" layout="singleline" className={classes.strip}>
+      <MessageBar {...squareOutline} intent="success" layout="singleline" className={classes.strip}>
         <MessageBarBody>{nameOf(resolved.by)} resolved this</MessageBarBody>
         <MessageBarActions>
           <Button size="small" onClick={reopen}>
@@ -35,7 +36,7 @@ export function ConversationStrip({ runId, conversation, onMove }: ConversationS
 
   if (isPartMissing) {
     return (
-      <MessageBar shape="square" intent="warning" layout="multiline" className={classes.strip}>
+      <MessageBar {...squareOutline} intent="warning" layout="multiline" className={classes.strip}>
         <MessageBarBody>{place?.part ?? "This part"} isn’t in the newest picture.</MessageBarBody>
         <MessageBarActions>
           {place && oldPicture && <OldPictureDialog conversation={conversation} place={place} picture={oldPicture} />}
@@ -52,7 +53,7 @@ export function ConversationStrip({ runId, conversation, onMove }: ConversationS
   return (
     isBlocking && (
       <MessageBar
-        shape="square"
+        {...squareOutline}
         intent="warning"
         layout="singleline"
         icon={<LockClosed20Regular />}

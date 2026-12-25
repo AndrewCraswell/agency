@@ -307,11 +307,8 @@ export const normalizeOpenStatesEvent = withParsedInput(
         timezone: source.timezone,
         upstreamIds: {
           openstates: source.id,
-          ...(noticeIdentity === undefined
-            ? source.upstream_id === undefined
-              ? {}
-              : { provider: source.upstream_id }
-            : { ncNoticeDocument: noticeIdentity.noticeId })
+          ...(noticeIdentity === undefined && source.upstream_id !== undefined && { provider: source.upstream_id }),
+          ...(noticeIdentity !== undefined && { ncNoticeDocument: noticeIdentity.noticeId })
         },
         virtualAccess: source.location?.url === undefined ? undefined : { url: source.location.url }
       },

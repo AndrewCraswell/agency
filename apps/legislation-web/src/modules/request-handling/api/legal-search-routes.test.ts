@@ -1,6 +1,7 @@
 import { LegislationApiClient } from "@repo/legislation-core/api-client/client"
+import type { JsonValue } from "@repo/legislation-core/input"
 import pg from "pg"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { createLegalSearch } from "./legal-search-read"
 import { createLegalSearchApiHandler } from "./legal-search-routes"
 import { executeNextHttpApiHandler } from "./next/node-handler"
@@ -25,7 +26,7 @@ const search = vi.fn<ReturnType<typeof createLegalSearch>>(async () => ({
   }
 }))
 
-const request = (body: unknown, path = "/api/search/legal") =>
+const request = (body: JsonValue | undefined, path = "/api/search/legal") =>
   new Request(`https://api.example${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },

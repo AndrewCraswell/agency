@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest"
+import { describe, expect, test } from "vite-plus/test"
 import { AzureDocumentIntelligenceError, OcrNoUsableTextError } from "./ocr-client.js"
 import { ocrStatusForFailure } from "./ocr-jobs.js"
 import { classifyOcrFailure } from "./ocr-retry.js"

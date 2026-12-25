@@ -49,7 +49,7 @@ export type RailwayMaintenanceConfig = {
 type Dependencies = {
   run: (arguments_: readonly string[]) => Promise<string>
   request: (url: URL, init: RequestInit) => Promise<Response>
-  sleep: (milliseconds: number) => Promise<unknown>
+  sleep: (milliseconds: number) => Promise<void>
   attempts: number
   interval: number
 }

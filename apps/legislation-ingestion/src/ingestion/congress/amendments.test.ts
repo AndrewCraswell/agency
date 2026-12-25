@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { normalizeCongressAmendmentBundle } from "./amendments.js"
 
 describe("Congress amendment normalization", () => {

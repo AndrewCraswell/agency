@@ -7,7 +7,7 @@ import {
   supportingMaterialSections
 } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, count, eq, gt, gte, lte, or, sql, type SQL } from "drizzle-orm"
 import type { PgColumn } from "drizzle-orm/pg-core"
@@ -23,7 +23,7 @@ export type ProcessingStatus = "failed" | "pending" | "processed" | "processing"
 
 export type OcrStatus = "failed" | "not-required" | "pending" | "processed" | "processing" | "unsupported"
 
-export interface BillDocumentListInput {
+export type BillDocumentListInput = {
   billId: string
   classification?: DocumentClassification
   cursor?: string
@@ -32,7 +32,7 @@ export interface BillDocumentListInput {
   versionCode?: string
 }
 
-export interface DocumentSectionListInput {
+export type DocumentSectionListInput = {
   cursor?: string
   documentId: string
   heading?: string
@@ -41,12 +41,12 @@ export interface DocumentSectionListInput {
   pageTo?: number
 }
 
-export interface DocumentSectionDetailInput {
+export type DocumentSectionDetailInput = {
   documentId: string
   sectionId: string
 }
 
-export interface SupportingMaterialSectionListInput {
+export type SupportingMaterialSectionListInput = {
   cursor?: string
   heading?: string
   limit?: number
@@ -65,7 +65,7 @@ export interface DocumentPage<T> {
  * Canonical read facts deliberately keep internal blob paths out of the HTTP
  * projection. A blob path identifies storage, not a public artifact URL.
  */
-export interface CanonicalDocumentRead {
+export type CanonicalDocumentRead = {
   billId: string
   byteSize: null
   classification: DocumentClassification
@@ -87,7 +87,7 @@ export interface CanonicalDocumentRead {
   versionCode: string | null
 }
 
-export interface CanonicalDocumentDetailRead extends CanonicalDocumentRead {
+export type CanonicalDocumentDetailRead = CanonicalDocumentRead & {
   sectionCount: number
   textCharacterCount: number
 }
@@ -113,7 +113,7 @@ export type DocumentPersistenceRead = Pick<
   | "versionCode"
 >
 
-export interface CanonicalDocumentSectionRead {
+export type CanonicalDocumentSectionRead = {
   document: {
     billId: string
     createdAt: Date
@@ -148,7 +148,7 @@ export type DocumentSectionPersistenceRead = Pick<
   | "text"
 >
 
-export interface CanonicalSupportingMaterialSectionRead {
+export type CanonicalSupportingMaterialSectionRead = {
   material: {
     createdAt: Date
     id: string
@@ -742,6 +742,7 @@ function documentClassification(value: string): DocumentClassification {
     case "supplemental":
     case "version":
       return value
+    case null:
     default:
       throw new LegislationError("unprocessable", "Document classification is not canonical")
   }
@@ -755,6 +756,7 @@ function processingStatus(value: string): ProcessingStatus {
     case "processing":
     case "unsupported":
       return value
+    case null:
     default:
       throw new LegislationError("unprocessable", "Document processing status is not canonical")
   }
@@ -769,6 +771,7 @@ function ocrStatus(value: string | null, documentProcessingStatus: string): OcrS
     case "processing":
     case "unsupported":
       return value
+    case null:
     default:
       if (value === null && documentProcessingStatus === "processed") {
         return "not-required"
@@ -840,19 +843,19 @@ function requiredHash(value: string, field: string): string {
   return value
 }
 
-function encodeCursor(value: object): string {
+function encodeCursor(value: JsonFields): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url")
 }
 
-function sameScope(value: unknown, expected: object): boolean {
+function sameScope(value: JsonValue | undefined, expected: JsonFields): boolean {
   return isRecord(value) && JSON.stringify(value) === JSON.stringify(expected)
 }
 
-function isPositiveInteger(value: unknown): value is number {
+function isPositiveInteger<Input>(value: Input): value is Input & number {
   return isNumber(value) && Number.isSafeInteger(value) && value > 0
 }
 
-function isNonnegativeInteger(value: unknown): value is number {
+function isNonnegativeInteger<Input>(value: Input): value is Input & number {
   return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
@@ -864,6 +867,6 @@ function isString(value: unknown): value is string {
   return checkIsString(value)
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }

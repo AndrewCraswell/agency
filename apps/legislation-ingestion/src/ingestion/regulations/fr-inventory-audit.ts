@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { validateManifest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
 import { planRegulatoryBackfill } from "./backfill-plan.js"
@@ -6,7 +7,7 @@ import { isSupportedFrMetadataType } from "./fr-metadata-contract.js"
 import { replayFrMetadata } from "./fr-metadata.js"
 
 /** Compare independently replayed inventories. Agreement is not document or calendar completeness. */
-export async function auditFrInventory(manifestValue: unknown, metadataValue: unknown) {
+export async function auditFrInventory(manifestValue: JsonValue | undefined, metadataValue: JsonValue | undefined) {
   const manifest = validateManifest(manifestValue)
   const metadata = await replayFrMetadata(metadataValue)
   const parentScope = manifest.scope.federalRegister

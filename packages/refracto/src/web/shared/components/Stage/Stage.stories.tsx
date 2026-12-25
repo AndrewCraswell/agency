@@ -8,6 +8,7 @@ const button = sampleShot("button--primary")
 const table = sampleShot("table--default")
 const card = { ...sampleIgnoringShot(), ...sampleIgnoringShot().compared }
 const LONGER_PAGE = { width: 308, height: 384 }
+
 /** The same card on a dark page. Its title is white in both pictures, so only the line below it differs. */
 const darkCard = {
   ...card,
@@ -15,7 +16,9 @@ const darkCard = {
   after: { ...card.after!, url: "/pictures/card-elevated--dark-d--compared.png", background: "#292929" },
   before: { ...card.before!, url: "/pictures/card-elevated--color--dark-d--compared.png", background: "#292929" }
 }
+
 const conversation = sampleConversation("t2")
+
 const comments = {
   list: [],
   parts: button.parts,
@@ -26,6 +29,7 @@ const comments = {
   onMove: fn(),
   renderNew: () => null
 }
+
 /** Conversations in several places, and two of them in the same one. */
 const conversations = [
   [0.2, 0.3],
@@ -50,6 +54,7 @@ async function pointAtCorner(
   const coords = { clientX: left + width * CORNER.x, clientY: top + height * CORNER.y }
   await user.pointer({ target: document.elementFromPoint(coords.clientX, coords.clientY) ?? picture, coords })
 }
+
 const CORNER = { x: 0.8, y: 0.35 }
 
 const meta = {

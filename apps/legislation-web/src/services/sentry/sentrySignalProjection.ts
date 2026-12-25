@@ -34,9 +34,9 @@ const nativeError = z.enum([
   "ZodError"
 ])
 
-const list = (value: unknown, maximum: number) => (Array.isArray(value) ? value.slice(-maximum) : [])
+const list = <Item>(value: Item, maximum: number) => (Array.isArray(value) ? value.slice(-maximum) : [])
 
-export function projectSentryBreadcrumb(value: unknown, policy: SentryPayloadPolicy): Breadcrumb | null {
+export function projectSentryBreadcrumb<Input>(value: Input, policy: SentryPayloadPolicy): Breadcrumb | null {
   const crumb = payloadRecord(value)
 
   if (!isString(crumb.message) || !isTelemetryEventName(crumb.message)) {
@@ -53,7 +53,7 @@ export function projectSentryBreadcrumb(value: unknown, policy: SentryPayloadPol
   }
 }
 
-export function projectSentrySpan(value: unknown, policy: SentryPayloadPolicy): SpanJSON | null {
+export function projectSentrySpan<Input>(value: Input, policy: SentryPayloadPolicy): SpanJSON | null {
   const input = payloadRecord(value)
 
   const identity = z
@@ -84,7 +84,7 @@ export function projectSentrySpan(value: unknown, policy: SentryPayloadPolicy): 
   }
 }
 
-function traceContext(value: unknown, policy: SentryPayloadPolicy) {
+function traceContext<Input>(value: Input, policy: SentryPayloadPolicy) {
   const input = payloadRecord(value)
 
   const identity = z
@@ -107,7 +107,7 @@ function traceContext(value: unknown, policy: SentryPayloadPolicy) {
   }
 }
 
-export function projectSentryEvent(input: unknown, policy: SentryPayloadPolicy): ErrorEvent | TransactionEvent {
+export function projectSentryEvent<Input>(input: Input, policy: SentryPayloadPolicy): ErrorEvent | TransactionEvent {
   const event = readPayloadField(z.record(z.string(), z.unknown()), input)
 
   if (!event) {
@@ -141,7 +141,7 @@ export function projectSentryEvent(input: unknown, policy: SentryPayloadPolicy):
     tags: projectSentryMetadata(
       {
         ...payloadRecord(event.tags),
-        ...(correlation.success ? correlation.data : {})
+        ...(correlation.success && correlation.data)
       },
       policy
     ),

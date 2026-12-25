@@ -9,7 +9,7 @@ export function useSend() {
   const notify = useNotify()
   const [status, setStatus] = useState<SendStatus | null>(null)
 
-  async function send(request: () => Promise<unknown>): Promise<boolean> {
+  async function send<Result>(request: () => Promise<Result>): Promise<boolean> {
     setStatus("sending")
 
     try {

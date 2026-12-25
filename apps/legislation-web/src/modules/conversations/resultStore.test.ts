@@ -1,9 +1,10 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import {
   prepareResultPage,
   readResultPage,
   researchResultByteLimit
 } from "@repo/legislation-core/research/result-pages"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { entityCardSchema, projectEntityResult, ResultExpiredError } from "./entityResults"
 import { createResultStore, type RetainedResult, type ResultPersistence } from "./resultStore"
 
@@ -20,7 +21,7 @@ describe("result recovery", () => {
     const raw = { items: [bill], nextCursor: "upstream" }
     expect(Buffer.byteLength(JSON.stringify(raw))).toBeGreaterThan(researchResultByteLimit)
 
-    const load = vi.fn<(cursor: string) => Promise<unknown>>(async (cursor) => {
+    const load = vi.fn<(cursor: string) => Promise<JsonValue>>(async (cursor) => {
       if (cursor === "start") {
         return prepareResultPage("search_bills", input, raw, 0)
       }

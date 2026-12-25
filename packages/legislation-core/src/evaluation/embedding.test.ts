@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { rankingMetrics, type RelevanceJudgment } from "./embedding"
 
 const judgments: RelevanceJudgment[] = Array.from({ length: 12 }, (_, index) => ({

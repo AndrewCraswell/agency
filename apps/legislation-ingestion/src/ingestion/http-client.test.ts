@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { ProviderHttpError, readBounded, RetryingHttpClient } from "./http-client.js"
 
 describe("RetryingHttpClient", () => {

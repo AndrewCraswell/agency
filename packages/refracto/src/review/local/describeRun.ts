@@ -112,6 +112,7 @@ function describeReviewer({ review }: RunRecord, me: Person, outcome: RunOutcome
 function pickPreview(run: RunRecord): StoryResult[][] {
   const largestFirst = orderBy(listChangedStories(run), [measureChange], ["desc"])
   const seen = new Set<string>()
+
   const ranked = largestFirst.map((story) => {
     const { id } = describeStory(story[0]!)
     const isRepeat = seen.has(id)

@@ -30,8 +30,6 @@ export const regulatoryArtifactReceiptSchema = z.union([receiptSchema, currentRe
 
 type RegulatoryArtifactUnit = AcquisitionUnit | LegalDiscoveryUnit
 
-type RegulatoryArtifactReceipt = z.infer<typeof receiptSchema> | z.infer<typeof currentReceiptSchema>
-
 type ReceiptSchema = typeof receiptSchema | typeof currentReceiptSchema
 
 function isMissing(cause: unknown) {
@@ -91,7 +89,7 @@ async function cachedReceipt(directory: string, unit: RegulatoryArtifactUnit, sc
     throw error
   }
 
-  const receipt = schema.parse(JSON.parse(raw)) as RegulatoryArtifactReceipt
+  const receipt = schema.parse(JSON.parse(raw))
 
   if (receipt.unit.key !== unit.key || receipt.unit.sourceUrl !== unit.sourceUrl) {
     throw new Error("Cached acquisition receipt belongs to another unit")
@@ -221,7 +219,7 @@ async function acquireUnit(
       await rm(receiptTemp, { force: true })
     }
 
-    return { ...(receipt as RegulatoryArtifactReceipt), reused: false }
+    return { ...receipt, reused: false }
   } finally {
     await reader.cancel().catch(() => undefined)
     await handle?.close()

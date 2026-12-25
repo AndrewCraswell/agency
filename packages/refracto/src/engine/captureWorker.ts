@@ -62,6 +62,7 @@ export async function startCaptureWorker(
 ): Promise<QueueWorker<StoryIdentity, StoryResult>> {
   const { accessibility: checks, blobs, modes, session, siteUrl, stabilizers, timeoutMs } = options
   let currentKey = ""
+
   const openPage = async () =>
     openStoryPage({
       browser: await session.connect(),
@@ -72,6 +73,7 @@ export async function startCaptureWorker(
       onExternalRequest: (host) => options.onExternalRequest(host, currentKey),
       onUnreachableHost: options.onUnreachableHost
     })
+
   let storyPage: StoryPage = await openPage()
 
   async function replacePage() {
@@ -181,9 +183,11 @@ export async function startCaptureWorker(
 
       return { accessibility, content: taken.content, ...(await describeTest(identity, taken)) }
     }
+
     const approved: StoredLook | null = baseline?.image
       ? { image: baseline.image, ignored: baseline.ignored }
       : previous
+
     let look = createLook(first.image, first.ignored)
     let details = await examine(first, look)
 
@@ -211,6 +215,7 @@ export async function startCaptureWorker(
 
       return { status: "captured", visual, ...details, ...(ignored && { ignored }) }
     }
+
     const { image } = look.stored
     const comparison = approved && (await compareLooks(options, approved, look))
 
@@ -240,6 +245,7 @@ export async function startCaptureWorker(
       currentKey = identity.key
       const known = options.findBaseline(identity.key)
       const outcome = await captureOutcome(identity, known)
+
       const result: StoryResult = {
         ...identity,
         durationMs: Math.round(performance.now() - startedAt),
@@ -249,6 +255,7 @@ export async function startCaptureWorker(
         outcome,
         decisions: { image: null, violations: null }
       }
+
       options.onResult?.(result)
 
       return result
@@ -257,6 +264,6 @@ export async function startCaptureWorker(
   }
 }
 
-function describeError(error: unknown): string {
+function describeError<Input>(error: Input): string {
   return error instanceof Error ? error.message : String(error)
 }

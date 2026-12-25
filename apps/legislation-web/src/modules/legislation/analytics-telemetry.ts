@@ -3,12 +3,13 @@ import { normalizeLegislationError, postgresErrorCode } from "@repo/legislation-
 import { sanitizeTelemetry } from "@repo/legislation-core/observability/sanitize-telemetry"
 import type { Telemetry } from "@repo/legislation-core/observability/telemetry"
 import * as Sentry from "@sentry/core"
-import { isNumber } from "es-toolkit"
+import { isNumber, isString } from "es-toolkit"
 import { z } from "zod"
 import { currentTelemetryCorrelation } from "../../services/sentry/requestTelemetry"
 
 export function createAnalyticsTelemetry(): Telemetry {
-  const safeMetadata = (metadata: unknown) => z.record(z.string(), z.unknown()).parse(sanitizeTelemetry(metadata))
+  const safeMetadata = <Metadata>(metadata: Metadata) =>
+    z.record(z.string(), z.unknown()).parse(sanitizeTelemetry(metadata))
 
   return {
     observe: async (name, metadata, operation) =>
@@ -20,8 +21,8 @@ export function createAnalyticsTelemetry(): Telemetry {
               name,
               op: "db.analytics",
               attributes: {
-                "analytics.dataset": String(metadata.dataset ?? ""),
-                "analytics.query_hash": String(metadata.queryHash ?? ""),
+                "analytics.dataset": isString(metadata.dataset) ? metadata.dataset : "",
+                "analytics.query_hash": isString(metadata.queryHash) ? metadata.queryHash : "",
                 ...currentTelemetryCorrelation()
               }
             },
@@ -48,7 +49,7 @@ export function createAnalyticsTelemetry(): Telemetry {
                 const durationMs = Math.round(performance.now() - startedAt)
                 span.setAttributes({
                   "analytics.duration_ms": durationMs,
-                  "analytics.query_hash": String(metadata.queryHash ?? "")
+                  "analytics.query_hash": isString(metadata.queryHash) ? metadata.queryHash : ""
                 })
 
                 for (const [field, attribute] of Object.entries({
@@ -82,7 +83,7 @@ export function createAnalyticsTelemetry(): Telemetry {
           operation: name,
           stage: String(metadata.stage),
           category,
-          queryHash: String(metadata.queryHash ?? ""),
+          queryHash: isString(metadata.queryHash) ? metadata.queryHash : "",
           ...currentTelemetryCorrelation(),
           databaseCode: postgresErrorCode(error) ?? ""
         },

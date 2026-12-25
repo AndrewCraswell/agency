@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { countSteps, findFailedStep } from "./testResults.ts"
 
 const step = (label: string, status: "passed" | "failed" | "skipped", depth = 0) => ({
@@ -7,6 +7,7 @@ const step = (label: string, status: "passed" | "failed" | "skipped", depth = 0)
   depth,
   durationMs: null
 })
+
 const steps = [
   step("Open the dialog", "failed"),
   step("Click “Name”", "passed", 1),

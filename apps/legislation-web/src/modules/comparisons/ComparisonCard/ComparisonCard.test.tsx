@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { pendingDocuments, stateWordingExample, unchangedExample } from "../comparisonTestExamples"
 import { renderComparison as render } from "../comparisonTestUtils"
 import { ComparisonCard } from "./ComparisonCard"

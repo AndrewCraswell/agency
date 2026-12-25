@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import { prepareApp } from "../../testing/prepareApp.ts"
 import { withManyWaiting } from "../../testing/sources.ts"

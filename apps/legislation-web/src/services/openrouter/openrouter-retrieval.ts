@@ -10,6 +10,7 @@ import {
   type EmbeddingSearchTool
 } from "@repo/legislation-core/embeddings/embedding-routing"
 import { OpenRouterEmbeddingClient } from "@repo/legislation-core/embeddings/openrouter-embeddings"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { z } from "zod"
 
 const rerankResponseSchema = z.object({
@@ -164,7 +165,7 @@ export class OpenRouterRetrievalClient implements RetrievalModelClient, ChatComp
     return { content, model: parsed.model ?? input.model }
   }
 
-  async #request(endpoint: "rerank" | "chat/completions", input: unknown) {
+  async #request(endpoint: "rerank" | "chat/completions", input: JsonValue | undefined) {
     const body = JSON.stringify(input)
     const operation = endpoint === "rerank" ? "rerank request" : "research generation"
 

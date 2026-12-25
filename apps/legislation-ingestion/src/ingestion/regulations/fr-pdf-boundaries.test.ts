@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { auditFrPdfBoundaries } from "./fr-pdf-boundaries.js"
 
 describe("FR PDF publication boundary evidence", () => {

@@ -16,8 +16,8 @@ import {
   type HttpApiHandler
 } from "./http"
 
-export function createAnalyticsHandler(
-  analyze: (input: AnalyticsQuery) => Promise<unknown>,
+export function createAnalyticsHandler<Result>(
+  analyze: (input: AnalyticsQuery) => Promise<Result>,
   telemetry?: Telemetry
 ): HttpApiHandler {
   return async (request, response) => {

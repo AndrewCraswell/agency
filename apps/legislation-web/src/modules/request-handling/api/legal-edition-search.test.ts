@@ -3,7 +3,7 @@ import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { requireRights } from "@repo/legislation-core/legal-text/rights"
 import { isString } from "es-toolkit"
 import pg from "pg"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { createLegalEditionSearch } from "./legal-edition-search"
 
 vi.mock("@repo/legislation-core/legal-text/rights", () => ({ requireRights: vi.fn<() => Promise<void>>() }))

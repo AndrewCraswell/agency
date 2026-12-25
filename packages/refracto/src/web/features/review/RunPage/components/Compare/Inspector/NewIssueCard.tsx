@@ -13,6 +13,7 @@ import { Copy16Regular, Open12Regular } from "@fluentui/react-icons"
 import { useClipboard } from "@mantine/hooks"
 import type { Issue } from "../../../../../../../review/model.ts"
 import { levels } from "../../../../../../shared/components/IssueLevel/levels.tsx"
+import { roundedOutline } from "../../../../../../shared/geometry.ts"
 import { useNotify } from "../../../../../../shared/hooks/useNotify.tsx"
 import { CodeLine } from "./CodeLine.tsx"
 import { IgnoreIssueDialog } from "./IgnoreIssueDialog.tsx"
@@ -48,7 +49,7 @@ export function NewIssueCard({ issue, isActive, onSelect, onIgnore }: NewIssueCa
         <Body1Strong>{title}</Body1Strong>
       </span>
       <span className={classes.facts}>
-        <Badge appearance="tint" shape="rounded" color={levels[level].badgeColor}>
+        <Badge appearance="tint" {...roundedOutline} color={levels[level].badgeColor}>
           {level}
         </Badge>
         <Text font="monospace" size={200} className={classes.rule}>

@@ -13,6 +13,7 @@ export function ReviewerPicker({ search }: ReviewerPickerProps) {
   function handleSelect(value: string | undefined) {
     if (value === TRY_AGAIN) {
       search.retry()
+
       return
     }
 

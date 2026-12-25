@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import { northCarolinaPeopleSource } from "./people-repository.js"
 import { archivePeoplePilot, readArchivedPeoplePilot } from "./pilot-archive.js"

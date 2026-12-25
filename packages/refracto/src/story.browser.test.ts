@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { stripTypeScriptTypes } from "node:module"
 import { chromium } from "playwright"
-import { expect, it, onTestFinished } from "vitest"
+import { expect, it, onTestFinished } from "vite-plus/test"
 import { serveSite } from "./engine/siteServer.ts"
 import { createFakeStorybook } from "./fixtures/fakeStorybook.ts"
 import { openStories } from "./fixtures/openStories.ts"
@@ -11,6 +11,7 @@ import { isRefracto } from "./story.ts"
 async function createStories(): Promise<Record<string, string>> {
   const code = stripTypeScriptTypes(await readFile(new URL("story.ts", import.meta.url), "utf8"))
   const address = JSON.stringify(`data:text/javascript,${encodeURIComponent(code)}`)
+
   const intro = `
     const { isRefracto } = await import(${address})
     document.body.innerHTML = "<h1>" + (isRefracto() ? "Still" : "Playing") + "</h1>"`

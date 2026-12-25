@@ -1,12 +1,13 @@
 import { spawn, type ChildProcess } from "node:child_process"
 import { createHash } from "node:crypto"
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises"
-import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
+import { createInterface } from "node:readline"
 import { fileURLToPath } from "node:url"
 import { isString } from "es-toolkit"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
+import { z } from "zod"
 
 const applicationDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 let serverProcess: ChildProcess | undefined
@@ -38,41 +39,6 @@ const expectedPlannedMappings = {
   "SABRE-07": ["sabre.control-break-diagnostic-boundaries"]
 } as const
 
-async function availablePort(): Promise<number> {
-  const server = createServer()
-  await new Promise<void>((resolveReady, reject) => {
-    server.once("error", reject)
-    server.listen(0, "127.0.0.1", resolveReady)
-  })
-  const address = server.address()
-
-  if (!(address instanceof Object)) {
-    throw new Error("Unable to allocate observatory test port")
-  }
-
-  await new Promise<void>((resolveClosed, reject) => server.close((error) => (error ? reject(error) : resolveClosed())))
-
-  return address.port
-}
-
-async function waitForServer(url: string, acceptUnavailable = false): Promise<Response> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    try {
-      const response = await fetch(url)
-
-      if (response.ok || (acceptUnavailable && response.status === 503)) {
-        return response
-      }
-    } catch {
-      // The child is still starting.
-    }
-
-    await new Promise((resolveDelay) => setTimeout(resolveDelay, 50))
-  }
-
-  throw new Error("Observatory server did not become ready")
-}
-
 function simulatorHtml(assetName: string): string {
   return `<!doctype html><html><head><script type="module" src="/assets/${assetName}"></script></head><body><div id="root"></div></body></html>`
 }
@@ -86,28 +52,34 @@ async function writeSimulatorBuild(directory: string, assetName: string, asset: 
 }
 
 async function startObservatory(simulatorDirectory?: string): Promise<{ origin: string; process: ChildProcess }> {
-  const port = await availablePort()
-
   const serverProcess = spawn(
     process.execPath,
     [
       resolve(applicationDirectory, "scripts/serve-scenario-observatory.mjs"),
-      `--port=${port}`,
+      "--port=0",
       ...(simulatorDirectory === undefined ? [] : [`--simulator-directory=${simulatorDirectory}`])
     ],
-    { cwd: applicationDirectory, stdio: "ignore" }
+    { cwd: applicationDirectory, stdio: ["ignore", "pipe", "inherit"] }
   )
 
-  const origin = `http://127.0.0.1:${port}`
+  const output = createInterface({ input: serverProcess.stdout, signal: AbortSignal.timeout(15000) })
 
   try {
-    await waitForServer(origin, simulatorDirectory !== undefined)
+    for await (const line of output) {
+      const match = /^Scoring simulator: (http:\/\/127\.0\.0\.1:\d+)\/$/.exec(line)
+
+      if (match?.[1]) {
+        return { origin: match[1], process: serverProcess }
+      }
+    }
+
+    throw new Error("The observatory stopped or timed out before reporting its address")
   } catch (error) {
     serverProcess.kill()
     throw error
+  } finally {
+    output.close()
   }
-
-  return { origin, process: serverProcess }
 }
 
 describe("scenario observatory module integration", () => {
@@ -115,7 +87,7 @@ describe("scenario observatory module integration", () => {
     const server = await startObservatory()
     origin = server.origin
     serverProcess = server.process
-  }, 10_000)
+  }, 20_000)
 
   afterAll(() => {
     serverProcess?.kill()
@@ -187,18 +159,30 @@ describe("scenario observatory module integration", () => {
     const body = await response.text()
     const repeatedBody = await (await fetch(`${origin}/api/run`)).text()
 
-    const report = JSON.parse(body) as {
-      cases: {
-        evidence?: { reason?: unknown; status?: unknown }
-        scenario: { ruleRevision?: unknown; scenarioId?: unknown; scenarioIds?: unknown; traceabilityId?: unknown }
-        status: string
-      }[]
-      summary: {
-        executable: { failed: number; passed: number; total: number }
-        plannedRequirements: number
-      }
-      reportId: string
-    }
+    // Keep server key order for the byte-sensitive report digest.
+    const wire = z.record(z.string(), z.json()).parse(JSON.parse(body))
+
+    const report = z
+      .looseObject({
+        cases: z.array(
+          z.looseObject({
+            evidence: z.looseObject({ reason: z.string().optional(), status: z.string().optional() }).optional(),
+            scenario: z.looseObject({
+              ruleRevision: z.string().optional(),
+              scenarioId: z.string().optional(),
+              scenarioIds: z.array(z.string()).optional(),
+              traceabilityId: z.string().optional()
+            }),
+            status: z.string()
+          })
+        ),
+        summary: z.looseObject({
+          executable: z.looseObject({ failed: z.number(), passed: z.number(), total: z.number() }),
+          plannedRequirements: z.number()
+        }),
+        reportId: z.string()
+      })
+      .parse(wire)
 
     expect(response.status).toBe(200)
     expect(repeatedBody).toBe(body)
@@ -211,7 +195,7 @@ describe("scenario observatory module integration", () => {
     })
     expect(report.reportId).toBe(
       `sha256:${createHash("sha256")
-        .update(JSON.stringify({ cases: report.cases, summary: report.summary }))
+        .update(JSON.stringify({ cases: wire.cases, summary: wire.summary }))
         .digest("hex")}`
     )
     const parsedFailed = report.cases.filter(({ status }) => status === "failed").length

@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, readdir, writeFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import type { JsonValue } from "@repo/legislation-core/input"
 import {
   canonicalScope,
   digest,
@@ -9,7 +10,7 @@ import {
   type AcquisitionUnit,
   type InventoryEvidence
 } from "@repo/legislation-core/legal-text/contracts"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { acquireRegulatoryBackfill } from "./artifact-backfill.js"
 import { planRegulatoryBackfill } from "./backfill-plan.js"
 import { RegulatorySourceClient } from "./source-client.js"
@@ -42,7 +43,7 @@ function titles() {
   }
 }
 
-function evidence(sourceId: AcquisitionUnit["sourceId"], url: string, value: unknown): InventoryEvidence {
+function evidence(sourceId: AcquisitionUnit["sourceId"], url: string, value: JsonValue | undefined): InventoryEvidence {
   const body = JSON.stringify(value)
 
   return {

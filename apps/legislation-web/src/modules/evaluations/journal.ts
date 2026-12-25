@@ -54,7 +54,7 @@ export async function withEvaluationLock<Result>(
   }
 }
 
-export async function writeArtifact(file: string, value: unknown) {
+export async function writeArtifact<Input>(file: string, value: Input) {
   assertSafeArtifact(value)
   const temporary = `${file}.${crypto.randomUUID()}.tmp`
   await mkdir(path.dirname(file), { recursive: true })
@@ -72,9 +72,9 @@ export async function writeArtifact(file: string, value: unknown) {
 
 export function createStageJournal(directory: string) {
   return {
-    async stage<Value>(
+    async stage<Value, Identity>(
       name: string,
-      identity: unknown,
+      identity: Identity,
       schema: z.ZodType<Value>,
       operation: () => Promise<Value>,
       protectDispatch = false

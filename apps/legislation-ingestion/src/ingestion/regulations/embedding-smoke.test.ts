@@ -1,5 +1,6 @@
+import { requestText } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { compareRegulatoryEmbeddingSmoke } from "./embedding-smoke.js"
 
@@ -29,7 +30,7 @@ describe("regulatory embedding smoke", () => {
         {
           apiKey: "fixture",
           fetch: async (_url, init) => {
-            const request = requestSchema.parse(JSON.parse(String(init?.body)))
+            const request = requestSchema.parse(JSON.parse(requestText(init?.body)))
             const dimensions = request.model.startsWith("openai/") ? 1536 : 1024
 
             return Response.json({
@@ -81,7 +82,7 @@ describe("regulatory embedding smoke", () => {
       {
         apiKey: "fixture",
         fetch: async (_url, init) => {
-          const request = requestSchema.parse(JSON.parse(String(init?.body)))
+          const request = requestSchema.parse(JSON.parse(requestText(init?.body)))
           lengths.push(request.input.length)
           const dimensions = request.model.startsWith("openai/") ? 1536 : 1024
 
@@ -106,7 +107,7 @@ describe("regulatory embedding smoke", () => {
     const result = await compareRegulatoryEmbeddingSmoke(manifest, {
       apiKey: "fixture",
       fetch: async (_url, init) => {
-        const request = requestSchema.parse(JSON.parse(String(init?.body)))
+        const request = requestSchema.parse(JSON.parse(requestText(init?.body)))
         requests.push(request)
         const dimensions = request.model.startsWith("openai/") ? 1536 : 1024
 

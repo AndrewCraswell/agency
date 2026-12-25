@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { frPdfFixture } from "./fixtures/pdf-fixture.js"
 import { frPdfTextExtractorHash, stageFrPdfText } from "./fr-pdf-text.js"
 

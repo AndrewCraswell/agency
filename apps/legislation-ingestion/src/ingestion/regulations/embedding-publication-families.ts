@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
 import { z } from "zod"
@@ -6,7 +7,7 @@ import { correctionTarget } from "./fr-reconciliation.js"
 import { projectFrSourceReferences } from "./fr-source-references.js"
 
 /** Conservative evaluation coassignment hints, never canonical proceeding identities. */
-export function groupRegulatoryEvaluationPublications(value: unknown) {
+export function groupRegulatoryEvaluationPublications(value: JsonValue | undefined) {
   const input = z
     .array(
       z.strictObject({

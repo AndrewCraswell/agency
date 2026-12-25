@@ -182,9 +182,15 @@ export async function readStoredFingerprint(shopDomain: string): Promise<StoreFi
     .where(and(eq(tenantResources.tenantId, tenant.tenantId), eq(tenantResources.isActive, true)))
     .groupBy(tenantResources.resourceType)
 
-  const fingerprint = Object.fromEntries(
-    FINGERPRINTED_RESOURCE_TYPES.map((resourceType) => [resourceType, { count: 0, latestUpdate: null }])
-  ) as StoreFingerprint
+  const emptyResource = () => ({ count: 0, latestUpdate: null })
+
+  const fingerprint: StoreFingerprint = {
+    product: emptyResource(),
+    collection: emptyResource(),
+    article: emptyResource(),
+    page: emptyResource(),
+    blog: emptyResource()
+  }
 
   for (const row of grouped) {
     const resourceType = FINGERPRINTED_RESOURCE_TYPES.find((candidate) => candidate === row.resourceType)

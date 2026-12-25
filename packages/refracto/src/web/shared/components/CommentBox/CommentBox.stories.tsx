@@ -18,12 +18,14 @@ function WritingBox({ draft: start, ...props }: Omit<CommentBoxProps, "onChange"
 const picture = sampleShot("button--primary").after!
 const isaac = { id: "isaac", name: "Isaac Fielder", email: "isaac.fielder@contoso.com", isInvited: false }
 const daniel = { id: "daniel2", name: "Daniel Rivera", email: "daniel.rivera2@contoso.com", isInvited: false }
+
 const mentioning = (...guests: CommentDraft["guests"]): CommentDraft => ({
   ...EMPTY_COMMENT,
   text: `Can you check this, ${guests.map(({ name }) => `@${name}`).join(" and ")}`,
   mentions: guests.map(({ id, name }) => ({ id, name, memberCount: null })),
   guests
 })
+
 const words = { ...EMPTY_COMMENT, text: "Is the text bigger on purpose?" }
 
 const meta = {

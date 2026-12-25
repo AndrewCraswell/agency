@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import {
   acquisitionUnitSchema,
@@ -66,7 +66,7 @@ const pageSchema = z
 
 type Json = z.infer<ReturnType<typeof z.json>>
 
-function normalizedJson(value: unknown): Json {
+function normalizedJson<Input>(value: Input): Json {
   const parsed = z.json().parse(value)
 
   if (Array.isArray(parsed)) {
@@ -80,9 +80,11 @@ function normalizedJson(value: unknown): Json {
           if (left < right) {
             return -1
           }
+
           if (left > right) {
             return 1
           }
+
           return 0
         })
         .map(([key, item]) => [key, normalizedJson(item)])
@@ -92,11 +94,11 @@ function normalizedJson(value: unknown): Json {
   return parsed
 }
 
-function encoded(value: unknown) {
+function encoded(value: JsonValue | undefined) {
   return JSON.stringify(normalizedJson(value))
 }
 
-export function legalDiscoveryPayloadHash(value: unknown) {
+export function legalDiscoveryPayloadHash(value: JsonValue | undefined) {
   return digest(encoded(value))
 }
 
@@ -196,7 +198,7 @@ export async function startLegalDiscoveryAttempt(pool: pg.Pool, value: z.input<t
 }
 
 /** Atomically registers every unit in one bounded page before advancing the source cursor. */
-export async function commitLegalDiscoveryPage(pool: pg.Pool, value: unknown) {
+export async function commitLegalDiscoveryPage(pool: pg.Pool, value: JsonValue | undefined) {
   const input = pageSchema.parse(value)
   const scope = legalDiscoveryScope(input.sourceId, input.query)
 

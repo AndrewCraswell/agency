@@ -133,6 +133,7 @@ async function ignoreLocalData(): Promise<void> {
 function createProgress() {
   let done = 0
   let total = 0
+
   const show = () => {
     if (process.stdout.isTTY) {
       process.stdout.write(`\r${done} of ${total}`)
@@ -144,7 +145,7 @@ function createProgress() {
       total = count
       show()
     },
-    advance() {
+    advance(this: void) {
       done += 1
       show()
     },

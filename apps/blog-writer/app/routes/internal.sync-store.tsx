@@ -60,7 +60,7 @@ export const loader = () => new Response(null, { status: 404 })
  * happens next — belongs to the workflow, which is why this takes a single shop and reports what it did rather than
  * deciding anything.
  */
-export const action = async ({ request }: ActionFunctionArgs) => {
+export const action = async ({ request }: Pick<ActionFunctionArgs, "request">) => {
   if (request.method !== "POST") {
     return new Response(null, { status: 405 })
   }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const { handleDocumentResourceRequest } = vi.hoisted(() => ({
   handleDocumentResourceRequest: vi.fn<(request: Request) => Promise<Response>>()
@@ -11,6 +11,8 @@ vi.mock("../../../../modules/request-handling/next/document-resource-route-handl
 import * as route from "./route"
 
 type Method = "DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "POST" | "PUT"
+
+const routeModule: RouteModule = route
 
 type RouteModule = Readonly<{
   DELETE: (request: Request) => Promise<Response>
@@ -41,7 +43,7 @@ describe("document resource resource batch route handler", () => {
       method: "POST"
     })
 
-    const response = await (route as RouteModule).POST(request)
+    const response = await route.POST(request)
 
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual({ delegatedUrl: staticUrl })
@@ -50,7 +52,6 @@ describe("document resource resource batch route handler", () => {
   })
 
   it("exports node runtime and the exact documented method surface", () => {
-    const routeModule = route as RouteModule
     expect(routeModule.runtime).toBe("nodejs")
     expect(Object.keys(routeModule).sort()).toEqual([...methods, "runtime"].sort())
   })
@@ -60,7 +61,7 @@ describe("document resource resource batch route handler", () => {
     async (method) => {
       const correlationId = `unsupported-${method.toLowerCase()}`
       const request = new Request(staticUrl, { headers: { "x-correlation-id": correlationId }, method })
-      const response = await (route as RouteModule)[method](request)
+      const response = await routeModule[method](request)
 
       expect(response.status).toBe(404)
       expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")
@@ -87,7 +88,7 @@ describe("document resource resource batch route handler", () => {
   it("passes a trailing slash on the static path unchanged to the document resource handler", async () => {
     const trailingSlashUrl = `${staticUrl}/?limit=25`
     const request = new Request(trailingSlashUrl, { method: "POST" })
-    const response = await (route as RouteModule).POST(request)
+    const response = await route.POST(request)
 
     expect(response.status).toBe(200)
     expect(handleDocumentResourceRequest).toHaveBeenCalledOnce()

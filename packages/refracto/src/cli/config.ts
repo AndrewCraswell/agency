@@ -22,9 +22,10 @@ export type ResolvedConfig = Required<Omit<RefractoConfig, "storybooks" | "worke
   }
 
 const adapter = <T extends { name: string }>() =>
-  z.custom<T>((value) => typeof value === "object" && value !== null && "name" in value, "Expected an adapter object.")
+  z.custom<T>((value) => value instanceof Object && "name" in value, "Expected an adapter object.")
 
 const viewportSchema = z.object({ width: z.int().positive(), height: z.int().positive() })
+
 const modeSchema = z.object({
   viewport: viewportSchema,
   colorScheme: z.enum(["light", "dark"]).optional(),
@@ -38,11 +39,12 @@ export const modesSchema = z.record(z.string(), modeSchema)
 const moment = <Name extends keyof Stabilizer>() =>
   z
     .custom<NonNullable<Stabilizer[Name]>>(
-      (value) => typeof value === "function" && writeFunction(value) !== null,
+      (value) => value instanceof Function && writeFunction(value) !== null,
       // Without `abort: false`, the union below replaces this message with "Invalid input".
       { message: "Expected a function that the browser can run on its own.", abort: false }
     )
     .optional()
+
 const stabilizerSchema = z.strictObject({
   beforePage: moment<"beforePage">(),
   whenFinished: moment<"whenFinished">(),
@@ -98,16 +100,18 @@ const configSchema = z.strictObject({
 
 /** Loads the project's `refracto.config` file, if it has one, and fills in the defaults. */
 export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
-  const importFile = async (file: string): Promise<unknown> => {
-    const loaded = (await import(pathToFileURL(file).href)) as { default?: unknown }
+  const importFile = async (file: string) => {
+    const loaded: { default?: z.input<typeof configSchema> } = await import(pathToFileURL(file).href)
 
     return loaded.default
   }
+
   const found = await lilconfig("refracto", {
     loaders: { ".js": importFile, ".mjs": importFile, ".ts": importFile, ".mts": importFile },
     searchPlaces: ["refracto.config.ts", "refracto.config.mts", "refracto.config.js", "refracto.config.mjs"],
     stopDir: projectDir
   }).search(projectDir)
+
   const parsed = configSchema.safeParse(found?.config ?? {})
 
   if (!parsed.success) {
@@ -137,7 +141,7 @@ export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
 async function readPackageName(projectDir: string): Promise<string> {
   const file = path.join(projectDir, "package.json")
   const content = await readFile(file, "utf8").catch(() => null)
-  const name = content === null ? null : (JSON.parse(content) as { name?: string }).name
+  const name = content === null ? null : z.object({ name: z.string().optional() }).parse(JSON.parse(content)).name
 
   return name ?? path.basename(projectDir)
 }

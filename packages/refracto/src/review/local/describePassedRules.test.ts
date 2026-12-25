@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { createRun } from "../../fixtures/results.ts"
 import { describePassedRules } from "./describePassedRules.ts"
 

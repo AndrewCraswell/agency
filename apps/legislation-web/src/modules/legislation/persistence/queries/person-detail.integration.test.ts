@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { projectPersonDetailRead } from "../../../request-handling/api/person-detail-read-routes"
 import { getPersonDetailRead } from "./person-detail-read"
 
@@ -15,7 +15,7 @@ if (databaseUrl !== undefined && new URL(databaseUrl).pathname !== "/legislation
   throw new Error("LEGISLATION_TEST_DATABASE_URL must target the legislation_test database")
 }
 
-describe.skipIf(databaseUrl === undefined).sequential("canonical person detail projection", () => {
+describe.skipIf(databaseUrl === undefined)("canonical person detail projection", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 })
   const database = drizzle(pool, { schema })
   const prefix = `reader:${randomUUID()}`

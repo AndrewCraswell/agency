@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   DEFAULT_REMOTE_GESTURE_TIMINGS,
   INITIAL_REMOTE_GESTURE_STATE,
@@ -42,7 +42,13 @@ describe("remote button gesture interpreter", () => {
     } as const
 
     for (const [button, command] of Object.entries(expected)) {
-      const result = reduceRemoteButtonSignals(tap(button as RemoteButton))
+      const control = REMOTE_BUTTONS.find((candidate) => candidate === button)
+
+      if (!control) {
+        throw new Error("Unknown button in gesture test")
+      }
+
+      const result = reduceRemoteButtonSignals(tap(control))
 
       if (button === "loadTime") {
         continue
@@ -311,9 +317,8 @@ describe("remote button gesture interpreter", () => {
       const result = reduceRemoteButtonSignals(tap(button))
       expect(result.state.lastAtMs).toBe(11)
 
-      if (button.startsWith("digit")) {
-        expect(result.intents.every((intent) => intent.kind !== "command")).toBe(true)
-      }
+      const digitCommands = result.intents.filter((intent) => button.startsWith("digit") && intent.kind === "command")
+      expect(digitCommands).toEqual([])
     }
   })
 })

@@ -1,6 +1,6 @@
 import { cp, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { expect, it, onTestFinished, vi } from "vitest"
+import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import { localFiles } from "../adapters/localFiles.ts"
 import { localFolder } from "../adapters/localFolder.ts"
 import { runsIn } from "../adapters/objectStorage.ts"
@@ -84,6 +84,7 @@ async function startFollowing({
   let saves = 0
   const addArtifact = (name: string) => github.artifacts.push({ name, created_at: NOW })
   const finish = (conclusion: string) => Object.assign(github.run, { status: "completed", conclusion })
+
   const following = followRun({
     config: {
       ...(await loadConfig(project)),
@@ -148,7 +149,7 @@ async function startFollowing({
     addStorybook: () => addArtifact("refracto-storybook-shop"),
     addResults,
     /** Hands over the results as the other workflow does, and ends it. */
-    async finishWith(result: typeof changed, planned?: string[]) {
+    async finishWith(this: void, result: typeof changed, planned?: string[]) {
       await addResults(result, planned)
       finish("failure")
     }
@@ -215,9 +216,11 @@ it("says so when no story changed", async () => {
 
 it("shows the review without waiting for a slow Storybook, and adds the link later", async () => {
   const upload = Promise.withResolvers<void>()
+
   const { addStorybook, comments, finishWith, following, runs, statuses } = await startFollowing({
     saveStorybook: () => upload.promise
   })
+
   addStorybook()
   await finishWith(changed)
   await expect.poll(() => comments[0]?.body).toContain("to review")
@@ -239,6 +242,7 @@ it("still shows the review when the Storybook can't be uploaded", async () => {
   const { addStorybook, comments, finishWith, following, links, statuses } = await startFollowing({
     saveStorybook: () => Promise.reject(new Error("R2 is busy."))
   })
+
   addStorybook()
   await expect.poll(() => statuses["Refracto Storybook"]).toBe("error, The upload failed. Open the log to see why.")
 
@@ -329,6 +333,7 @@ it("never publishes the Storybook of a fork", async () => {
   const { addStorybook, comments, finishWith, following, runs, save, statuses } = await startFollowing({
     branch: "ada:buttons"
   })
+
   addStorybook()
   await expect.poll(() => statuses).toEqual({ "Refracto dashboard": "pending, Taking pictures" })
 
@@ -348,6 +353,7 @@ it("publishes the Storybook of a fork when each run has an address of its own", 
     branch: "ada:buttons",
     takesForks: true
   })
+
   addStorybook()
   await expect.poll(() => comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
   finish("cancelled")
@@ -421,6 +427,7 @@ it("still offers the review when only the progress can't be saved, and links to 
   const { addStorybook, comments, finishWith, following, links, runs, statuses } = await startFollowing({
     refused: "save 2"
   })
+
   addStorybook()
   await expect.poll(() => comments[0]?.body).toContain("Taking pictures")
   await finishWith(changed)
@@ -453,6 +460,7 @@ it("says on the pull request when the config can't open the storage", async () =
   process.chdir(project)
   onTestFinished(() => process.chdir(startFolder))
   onTestFinished(() => void vi.unstubAllEnvs())
+
   const run = {
     id: 5,
     run_attempt: 1,
@@ -463,8 +471,10 @@ it("says on the pull request when the config can't open the storage", async () =
     head_repository: { full_name: "shop/web", owner: { login: "shop" } },
     head_commit: null
   }
+
   await writeFile("event.json", JSON.stringify({ repository: { full_name: "shop/web" }, workflow_run: run }))
   await writeFile("refracto.config.mjs", `throw new Error("R2_SECRET_ACCESS_KEY is missing.")`)
+
   const environment = {
     GITHUB_API_URL: github.api.apiUrl,
     GITHUB_EVENT_PATH: path.join(project, "event.json"),
@@ -475,6 +485,7 @@ it("says on the pull request when the config can't open the storage", async () =
     GITHUB_WORKSPACE: project,
     REFRACTO_ADDRESS: DASHBOARD
   }
+
   Object.entries(environment).forEach(([name, value]) => vi.stubEnv(name, value))
 
   await expect(follow()).rejects.toThrow("R2_SECRET_ACCESS_KEY is missing.")

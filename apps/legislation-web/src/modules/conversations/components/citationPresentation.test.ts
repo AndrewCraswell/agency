@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { EvidenceSnapshot } from "../evidence"
 import { malformedCitationFixtures } from "./citationEvidenceFixtures"
 import { createCitationPresentation } from "./citationPresentation"

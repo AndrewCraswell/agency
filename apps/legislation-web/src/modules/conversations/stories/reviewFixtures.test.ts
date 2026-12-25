@@ -1,5 +1,5 @@
 import { safeValidateUIMessages } from "ai"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { entityKindSchema, projectEntityResult } from "../entityResults"
 import { researchToolLabels } from "../researchTools"
 import { reviewMaterialIds, reviewMeetingIds } from "./reviewData"

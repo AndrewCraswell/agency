@@ -23,7 +23,7 @@ export const stateContentControllerPayload = stateContentPayload.extend({
 })
 
 /** An explicit handoff must never start a second chain in a different or still-active scope. */
-export function stateContentPredecessorReady(value: unknown, state: string, session: string | undefined) {
+export function stateContentPredecessorReady<Input>(value: Input, state: string, session: string | undefined) {
   const predecessor = z
     .object({
       taskIdentifier: z.literal("openstates-content-controller"),

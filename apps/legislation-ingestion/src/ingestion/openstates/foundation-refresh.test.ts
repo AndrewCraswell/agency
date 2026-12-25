@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { acquireFoundationCommitteeInventory, foundationSourcesUnchanged } from "./foundation-refresh.js"
 import { peopleRoleReviewDigest } from "./people-role-review.js"
 

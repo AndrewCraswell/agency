@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { AccessibilityResult, FailureReason, StoryResult } from "../../contracts/runRecord.ts"
 import type { TestRecord } from "../../contracts/testRecord.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
@@ -7,6 +7,7 @@ import { describeChange } from "./describeChanges.ts"
 
 async function describeFailed(reason: FailureReason) {
   const message = "First line\n    at Button.tsx:4"
+
   const failed = createResult({
     hasTest: true,
     outcome: { status: "failed", reason, message, image: null, content: null }
@@ -36,6 +37,7 @@ describe("the steps of an interaction test", () => {
     { name: "Expect “Success”", depth: 1, status: "failed", durationMs: 5 },
     { name: "Reset the form", status: "skipped", durationMs: null }
   ] as const
+
   const failure = {
     error: "AssertionError",
     expected: "Success",
@@ -43,11 +45,13 @@ describe("the steps of an interaction test", () => {
     stack: ["at play (src/Button.stories.tsx:42)"],
     line: 42
   }
+
   const failed = (test?: TestRecord) =>
     createResult({
       hasTest: true,
       outcome: { status: "failed", reason: "play", message: "No", image: null, content: null, test }
     })
+
   const describeTestOf = async (result: StoryResult) =>
     (await describeChange(createRun([result]), [result], async () => null)).shots[0]?.test
 
@@ -98,6 +102,7 @@ describe("the steps of an interaction test", () => {
         test: { renderMs: 1, durationMs: 2, steps }
       }
     })
+
     const change = await describeChange(createRun([result]), [result], async () => null)
 
     expect(change).toMatchObject({
@@ -108,6 +113,7 @@ describe("the steps of an interaction test", () => {
 
   it("are those of each mode", async () => {
     const [, passed] = steps
+
     const other = createResult({
       hasTest: true,
       outcome: {
@@ -118,6 +124,7 @@ describe("the steps of an interaction test", () => {
         test: { renderMs: 1, durationMs: 2, steps: [passed] }
       }
     })
+
     const results = [failed({ renderMs: 1, durationMs: 2, steps, failure }), other, createResult()]
     const { shots } = await describeChange(createRun(results), results, async () => null)
 
@@ -140,7 +147,9 @@ describe("the accessibility check of a mode", () => {
         content: null
       }
     })
+
   const checked = { status: "checked", reused: false, strict: false, violations: [] } as const
+
   const describeShotsOf = async (results: StoryResult[], others: StoryResult[] = []) =>
     (await describeChange(createRun([...results, ...others]), results, async () => null)).shots
 

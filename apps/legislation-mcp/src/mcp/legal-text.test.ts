@@ -31,7 +31,7 @@ import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { buildLegalTextProjection, readLegalTextWindow } from "@repo/legislation-core/legal-text/reader-text"
 import { isString } from "es-toolkit"
 import { generateKeyPair, SignJWT } from "jose"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { createMcpApplication } from "../application.js"
 import { readFragmentedResult } from "./fragment-test-helper.js"
@@ -134,6 +134,7 @@ async function setup(
       }
     }
   }
+
   const read = vi.fn<typeof readText>(readText)
 
   const searchPage = async (): Promise<{
@@ -159,6 +160,7 @@ async function setup(
       }
     }
   }
+
   const search = vi.fn<typeof searchPage>(searchPage)
 
   const edition = legalEditionSchema.parse({

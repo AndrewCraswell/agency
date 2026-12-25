@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { Someone } from "../../../../review/model.ts"
 import { describeSomeone, followMentions, keepMentioned, splitMentions } from "./MentionText.utils.ts"
 
@@ -34,8 +34,10 @@ describe("finding the names in a message", () => {
 
 describe("keeping each name with its person while someone edits", () => {
   const both = { text: "@Kat Larsson, @Kat Larsson", mentions: [kat, otherKat] }
-  const idsIn = (text: string, mentions: readonly { id: string }[]) =>
-    splitMentions(text, mentions as never).flatMap(({ mention }) => mention?.id ?? [])
+
+  const idsIn = (text: string, mentions: Parameters<typeof splitMentions>[1]) =>
+    splitMentions(text, mentions).flatMap(({ mention }) => mention?.id ?? [])
+
   const cut = { text: "@Kat Larsson", caret: 0 }
 
   it("mentions the person who was picked last after the name before was taken out", () => {
@@ -43,6 +45,7 @@ describe("keeping each name with its person while someone edits", () => {
       text: "",
       mentions: followMentions({ text: "@Kat Larsson", mentions: [kat] }, { text: "", caret: 0 })
     }
+
     const mentions = followMentions(empty, { text: "@Kat Larsson ", caret: 13 }, { start: 0, mention: otherKat })
 
     expect(keepMentioned("@Kat Larsson ", mentions)).toEqual([otherKat])
@@ -96,7 +99,7 @@ describe("saying why someone is a good person to ask", () => {
   }
 
   it("names what they own in this run before anything else", () => {
-    const run = { author: null, changes: [{ title: "Dialog" }] } as never
+    const run = { author: null, changes: [{ title: "Dialog" }] }
 
     expect(describeSomeone(someone, run)).toBe("Owns Dialog")
     expect(describeSomeone(someone)).toBe("Owns Button and 1 more")

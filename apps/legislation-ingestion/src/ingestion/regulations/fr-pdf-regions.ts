@@ -4,6 +4,7 @@ import { readFile, writeFile, mkdir, stat, link, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify, isDeepStrictEqual } from "node:util"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
 import { z } from "zod"
@@ -220,7 +221,7 @@ export async function stageReviewedFrPdfRegions(path: string, output: string) {
   const target = join(output, `${generation}.json`)
   const storedSchema = z.strictObject({ generation: hash, implementationHash: hash, result: resultSchema })
 
-  const validate = (value: unknown) => {
+  const validate = (value: JsonValue | undefined) => {
     const stored = storedSchema.parse(value)
     invariant(
       stored.generation === generation &&

@@ -1,5 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { TaskStub } from "./task-stub.js"
+
+type TaskDefinition = {
+  run: (
+    raw: JsonValue | undefined,
+    context: { ctx: { run: { id: string }; deployment?: { version: string } } }
+  ) => Promise<JsonValue>
+  queue: { concurrencyLimit: number }
+  retry: { maxAttempts: number }
+}
 
 const mocks = vi.hoisted(() => ({
   advance:
@@ -29,16 +39,7 @@ const mocks = vi.hoisted(() => ({
       database: Partial<ReturnType<typeof import("../../config/config.js").loadConfig>["database"]>
     }
   >(),
-  register: vi.fn<
-    (definition: {
-      run: (
-        raw: unknown,
-        context: { ctx: { run: { id: string }; deployment?: { version: string } } }
-      ) => Promise<unknown>
-      queue: { concurrencyLimit: number }
-      retry: { maxAttempts: number }
-    }) => unknown
-  >((definition) => definition)
+  register: vi.fn<(definition: TaskDefinition) => TaskDefinition>((definition) => definition)
 }))
 
 vi.mock("@trigger.dev/sdk", () => ({

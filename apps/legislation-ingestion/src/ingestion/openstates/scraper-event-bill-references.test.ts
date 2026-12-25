@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { scraperEventBillReferences } from "./scraper-event-bill-references.js"
 
 const scope = { state: "wa", session: "2025-2026", identifier: /^HB \d+$/ }

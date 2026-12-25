@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises"
 import path from "node:path"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { fingerprintViteBuild } from "../adapters/viteBuild.ts"
 import { identifySettings } from "../engine/captureSettings.ts"
 import { createExternalFileLog } from "../engine/externalFiles.ts"
@@ -33,12 +33,14 @@ it("counts every story in every mode when it divides a run", async () => {
 it("counts only the stories that a run with the same flag would capture", async () => {
   const stories = (text: string) =>
     Object.fromEntries(Array.from({ length: 500 }, (_value, index) => [`story-${index}`, index < 10 ? text : ""]))
+
   const before = await createFakeViteStorybook(stories("before"))
   const after = await createFakeViteStorybook(stories("after"))
   const project = await createRunProject()
   const image = hashBytes("image")
   const keys = Object.keys(stories("")).map((id) => `${id}/default`)
   await project.saveBaselines(Object.fromEntries(keys.map((key) => [key, { image, violations: {} }])))
+
   const captures = saveCaptures({
     run: createRun(
       keys.map((key) =>
@@ -64,6 +66,7 @@ it("counts only the stories that a run with the same flag would capture", async 
     externalFiles: createExternalFileLog(),
     surprising: new Set()
   })
+
   await writeCaptures(path.join(project.directory, ".refracto"), captures!)
 
   expect((await project.refracto("parts", "--build-dir", after)).output).toBe('["1/4","2/4","3/4","4/4"]\n')

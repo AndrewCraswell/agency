@@ -1,6 +1,6 @@
 import { readdir, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { summarizeRun } from "./gate.ts"
@@ -32,6 +32,7 @@ describe("accessibility", () => {
   it("follows the story's own accessibility settings", async () => {
     const project = await createProject()
     const withSettings = (settings: string) => `story.parameters.a11y = ${settings}; ${faintText}`
+
     const run = await project.run({
       off: withSettings(`{ test: "off" }`),
       disabled: withSettings(`{ disable: true }`),
@@ -41,6 +42,7 @@ describe("accessibility", () => {
       "rule-off": withSettings(`{ config: { rules: [{ id: "color-contrast", enabled: false }] } }`),
       "option-off": withSettings(`{ options: { rules: { "color-contrast": { enabled: false } } } }`)
     })
+
     const violationsOf = (id: string) => {
       const outcome = outcomeOf(run, `${id}/default`)
 
@@ -80,10 +82,12 @@ describe("accessibility", () => {
 
     it("counts the elements of each rule that nothing breaks", async () => {
       const project = await createProject()
+
       const run = await project.run({
         story: `${faintText}; root.innerHTML += "<button>One</button><button>Two</button>"`,
         reporter: `story.parameters.a11y = { options: { reporter: "no-passes" } }; root.innerHTML = "<h1>Title</h1>"`
       })
+
       const accessibility = accessibilityOf(run, "story")
 
       expect(accessibility).toMatchObject({

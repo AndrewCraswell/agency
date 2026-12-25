@@ -1,5 +1,5 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { AmendmentSearchApi } from "./amendment-search"
 import type { CivicSearchApi } from "./civic-search"
 import type { PassageSearchApi } from "./passage-search"

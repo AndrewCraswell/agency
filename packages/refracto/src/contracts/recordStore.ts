@@ -8,14 +8,14 @@ export interface RecordStore extends RunStore, BaselineStore {}
 /** Keeps the records of runs, and what people decided about them. */
 export interface RunStore {
   name: string
-  saveRun(run: RunRecord): Promise<void>
+  saveRun(this: void, run: RunRecord): Promise<void>
   /**
    * Changes a saved run and returns the result. When two changes overlap, the second one starts from what the first one
    * saved. Saves nothing if `change` rejects. Rejects if the run doesn't exist.
    */
   updateRun(id: string, change: (run: RunRecord) => Promise<RunRecord>): Promise<RunRecord>
   /** Without an ID, returns the latest run. */
-  loadRun(id?: string): Promise<RunRecord | null>
+  loadRun(this: void, id?: string): Promise<RunRecord | null>
   /** Returns up to `limit` runs, the newest first. */
   listRuns(limit: number): Promise<readonly RunRecord[]>
   /** Only a store that several machines use has this. */

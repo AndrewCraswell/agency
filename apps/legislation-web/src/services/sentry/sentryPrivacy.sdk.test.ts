@@ -1,6 +1,6 @@
 import type { Envelope, Integration } from "@sentry/core"
 import { NodeClient, defaultStackParser, logger, metrics, startSpan, withScope } from "@sentry/nextjs"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { sentryOptions } from "./sentryOptions"
 import { createSentryPrivacy } from "./sentryPrivacy"
 
@@ -174,19 +174,18 @@ it("projects streamed AI child spans and drops recordings, attachments and unkno
   }
 
   try {
-    await Reflect.apply(client.sendEnvelope, client, [
+    await client.sendEnvelope([
+      { sent_at: "2026-09-19T00:00:00Z", private: secret },
       [
-        { sent_at: "2026-09-19T00:00:00Z", private: secret },
         [
-          [
-            { type: "span", content_type: "application/vnd.sentry.items.span.v2+json", item_count: 999 },
-            { items: [span], private: secret }
-          ],
-          [{ type: "attachment", filename: secret, length: 3 }, new Uint8Array([1, 2, 3])],
-          [{ type: "replay_event" }, { urls: [secret], user: { email: "alice@example.com" } }],
-          [{ type: "replay_recording" }, { private: secret }],
-          [{ type: "unknown_future_type" }, { private: secret }]
-        ]
+          { type: "span", content_type: "application/vnd.sentry.items.span.v2+json", item_count: 999 },
+          // @ts-expect-error Span attributes may not include private fields.
+          { items: [span], private: secret }
+        ],
+        [{ type: "attachment", filename: secret, length: 3 }, new Uint8Array([1, 2, 3])],
+        [{ type: "replay_event" }, { urls: [secret], user: { email: "alice@example.com" } }],
+        [{ type: "replay_recording" }, { private: secret }],
+        [{ type: "unknown_future_type" }, { private: secret }]
       ]
     ])
     const items = envelopes.flatMap<Envelope[1][number]>((envelope) => envelope[1])
@@ -214,37 +213,37 @@ it("applies final typed-attribute byte limits and rejects malformed SDK containe
   const { client, envelopes, onDiagnostic } = clientFixture()
 
   try {
-    await Reflect.apply(client.sendEnvelope, client, [
+    await client.sendEnvelope([
+      {},
       [
-        {},
         [
-          [
-            { type: "trace_metric", item_count: 1 },
-            {
-              items: [
-                {
-                  trace_id: traceId,
-                  timestamp: 1,
-                  name: "rostra.chat.duration",
-                  type: "distribution",
-                  unit: "millisecond",
-                  value: 1,
-                  attributes: {
-                    environment: { type: "string", value: "production" },
-                    runtime: { type: "string", value: "node" },
-                    content_mode: { type: "string", value: "live" },
-                    origin: { type: "string", value: "server" },
-                    outcome: { type: "string", value: "completed" },
-                    private: { type: "string", value: secret.repeat(1000) }
-                  }
+          // @ts-expect-error Exercise a trace metric with out-of-contract attributes.
+          { type: "trace_metric", item_count: 1 },
+          {
+            items: [
+              {
+                trace_id: traceId,
+                timestamp: 1,
+                name: "rostra.chat.duration",
+                type: "distribution",
+                unit: "millisecond",
+                value: 1,
+                attributes: {
+                  environment: { type: "string", value: "production" },
+                  runtime: { type: "string", value: "node" },
+                  content_mode: { type: "string", value: "live" },
+                  origin: { type: "string", value: "server" },
+                  outcome: { type: "string", value: "completed" },
+                  private: { type: "string", value: secret.repeat(1000) }
                 }
-              ]
-            }
-          ],
-          [{ type: "log", item_count: 1 }, { items: [{ body: secret }] }],
-          [{ type: "span" }, { start_timestamp: 1, timestamp: 2, description: secret }],
-          [{ type: "trace_metric" }, { items: secret }]
-        ]
+              }
+            ]
+          }
+        ],
+        // @ts-expect-error Exercise the SDK with a malformed log payload.
+        [{ type: "log", item_count: 1 }, { items: [{ body: secret }] }],
+        [{ type: "span" }, { start_timestamp: 1, timestamp: 2, description: secret }],
+        [{ type: "trace_metric" }, { items: secret }]
       ]
     ])
     const items = envelopes.flatMap<Envelope[1][number]>((envelope) => envelope[1])

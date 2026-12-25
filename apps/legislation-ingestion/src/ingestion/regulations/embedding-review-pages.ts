@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { withParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
@@ -104,7 +105,10 @@ export const extractRegulatoryJudgmentReviewPage = withParsedInput(
 )
 
 /** Applies only reviewed fields from one page after exact packet/evidence replay checks. */
-export function applyRegulatoryJudgmentReviewPage(packetInput: unknown, pageInput: unknown) {
+export function applyRegulatoryJudgmentReviewPage(
+  packetInput: JsonValue | undefined,
+  pageInput: JsonValue | undefined
+) {
   const packet = regulatoryJudgmentPacketSchema.parse(packetInput)
   const page = pageSchema.parse(pageInput)
   invariant(digest(JSON.stringify(packet)) === page.packetHash, "regulatory_review_page_stale_packet")

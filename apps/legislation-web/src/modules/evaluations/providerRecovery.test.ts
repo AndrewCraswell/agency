@@ -1,5 +1,5 @@
 import { APICallError, StreamProviderError } from "ai"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { providerFailure, recoverProviderCall, type ProviderAttempt } from "./providerRecovery"
 
 function rejection(status: number, reason?: string) {

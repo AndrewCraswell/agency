@@ -1,5 +1,5 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { loadConfig } from "../../config/config.js"
 import { executeGovInfoCommitteeSynchronization } from "../../ingestion/govinfo/committee-directory-sync.js"
 import { createJobCounts } from "../../ingestion/job-result.js"

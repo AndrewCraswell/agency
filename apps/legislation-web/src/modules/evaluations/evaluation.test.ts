@@ -1,7 +1,8 @@
 import type { LanguageModelV4 } from "@openrouter/ai-sdk-provider"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { MockLanguageModelV4 } from "ai/test"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { checkRun } from "./checks"
 import {
@@ -26,13 +27,13 @@ const { observations } = vi.hoisted(() => {
 })
 
 vi.mock("@langfuse/tracing", () => ({
-  propagateAttributes: (_attributes: unknown, operation: () => unknown) => operation(),
+  propagateAttributes: <Attributes, Result>(_attributes: Attributes, operation: () => Result) => operation(),
   startActiveObservation: (
     name: string,
-    operation: (observation: { id: string; traceId: string; update: ReturnType<typeof vi.fn> }) => unknown,
-    options: unknown
+    operation: (observation: { id: string; traceId: string; update: ReturnType<typeof vi.fn> }) => JsonValue,
+    options: JsonValue | undefined
   ) => {
-    const update = vi.fn<(attributes: unknown) => void>()
+    const update = vi.fn<(attributes: JsonValue | undefined) => void>()
     observations.push({ name, type: options, update })
 
     return operation({ id: `turn-${observations.length}`, traceId: "trace-test", update })

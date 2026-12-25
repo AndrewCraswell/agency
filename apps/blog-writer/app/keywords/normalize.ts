@@ -115,7 +115,7 @@ function collectFreshness(keywordData: z.infer<typeof KeywordDataSchema>) {
  * and there is nothing to record without one. A keyword the provider repeats is kept at its best position, so a
  * domain contributes one row per term and the primary key holds without silently discarding the stronger placement.
  */
-export function normalizeRankedKeywords(result: unknown, domain: string): NormalizedDomainKeywords {
+export function normalizeRankedKeywords<Input>(result: Input, domain: string): NormalizedDomainKeywords {
   const parsed = RankedKeywordsResultSchema.parse(result)
   const byKeyword = new Map<string, KeywordObservation>()
   let domainRank: number | null = null

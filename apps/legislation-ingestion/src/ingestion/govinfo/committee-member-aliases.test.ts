@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest"
+import { requestUrl } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { RetryingHttpClient } from "../http-client.js"
 import { getGovInfoCommitteeMemberAliases } from "./committee-member-aliases.js"
 
@@ -286,7 +287,7 @@ describe("same-directory committee member aliases", () => {
     ])
 
     expect(await run()).toHaveLength(2)
-    expect(String(request.mock.calls[1]?.[0])).toBe(`${base}/${advertisedId}/summary`)
+    expect(requestUrl(request.mock.calls[1]?.[0])).toBe(`${base}/${advertisedId}/summary`)
   })
 
   it.each([{ congress: "116" }, { chamber: "S" }, { state: "PA" }])(

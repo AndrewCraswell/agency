@@ -10,6 +10,7 @@ import { isForkBranch } from "./githubBaselines.ts"
 
 /** Refracto finds its own comment by this line, which GitHub doesn't show. */
 const MARK = "<!-- refracto -->"
+
 /** Who writes with the token that GitHub gives to a workflow. */
 const AUTHOR = "github-actions[bot]"
 const PAGE_SIZE = 100
@@ -28,6 +29,7 @@ const TAGS = {
 }
 
 const pullRequestsSchema = z.array(z.object({ number: z.int(), head: z.object({ sha: z.string() }) }))
+
 const commentsSchema = z.array(
   z.object({
     id: z.int(),
@@ -158,6 +160,7 @@ export function describeReview(
 function showPictures(stories: readonly StoryToReview[], address: string, dashboardUrl: string): string {
   const rows = stories.flatMap((story) => {
     const { before, after, areas } = story.pictures!
+
     const show = (hash: string, label: string) => {
       const source = `${dashboardUrl}${describeCommentPicture(hash, areas)}`
 
@@ -186,6 +189,7 @@ function listStories(
   isOnlyList: boolean
 ): string {
   const rest = stories.length - MOST_LISTED
+
   const table = [
     "<table>",
     ...stories.slice(0, MOST_LISTED).map((story) => describeStory(story, address, dashboardUrl)),
@@ -215,7 +219,7 @@ function describeStory(story: StoryToReview, address: string, dashboardUrl: stri
 }
 
 function listTags({ reasons, unstable }: StoryToReview): (keyof typeof TAGS)[] {
-  const tags = Object.keys(TAGS) as (keyof typeof TAGS)[]
+  const tags = Object.keys(TAGS).filter((key): key is keyof typeof TAGS => Object.hasOwn(TAGS, key))
 
   return tags.filter((tag) => (tag === "flaky" ? unstable : reasons.includes(tag)))
 }
@@ -249,7 +253,7 @@ function image(dashboardUrl: string, name: string, label: string, height: number
 
 /** Names come from the pull request. As character codes, nothing in them turns into a link, formatting, or a mention. */
 function toText(name: string): string {
-  const characters = [...name]
+  const characters = Array.from(new Intl.Segmenter().segment(name), ({ segment }) => segment)
   const short = characters.length > LONGEST_NAME ? [...characters.slice(0, LONGEST_NAME), "…"] : characters
 
   return short

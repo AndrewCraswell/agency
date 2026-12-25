@@ -1,4 +1,4 @@
-export const researchToolLabels: Readonly<Record<string, string>> = {
+export const researchToolLabels = {
   search_web: "Search the web",
   read_web_page: "Read webpage",
   describe_analytics: "Explore data relationships",
@@ -38,6 +38,10 @@ export const researchToolLabels: Readonly<Record<string, string>> = {
   search_changes: "Search recorded changes"
 }
 
-export function isResearchTool(name: string) {
+export function researchToolLabel(name: string) {
+  return isResearchTool(name) ? researchToolLabels[name] : undefined
+}
+
+export function isResearchTool(name: string): name is keyof typeof researchToolLabels {
   return Object.hasOwn(researchToolLabels, name)
 }

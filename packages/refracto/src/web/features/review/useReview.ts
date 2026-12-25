@@ -106,6 +106,7 @@ export function useReview(run: RunDetails) {
   }
 
   const byGroup: Partial<Record<ReviewGroupId, readonly Change[]>> = groupBy([...run.changes], findGroup)
+
   const groups: ReviewGroup[] = GROUPS.flatMap((group) => {
     const changes = byGroup[group.id]
 

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
-import { describe, expect, it } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { describe, expect, it } from "vite-plus/test"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import { archiveScraperAttempt, assertSuccessfulScraperAttempt, readArchivedScraperAttempt } from "./scraper-archive.js"
 
@@ -66,7 +67,7 @@ function fixture() {
 
   source.objects.set(path, bytes)
 
-  function save(value: unknown = attempt) {
+  function save(value: JsonValue | undefined = attempt) {
     source.objects.set("attempt.json", Buffer.from(JSON.stringify(value)))
   }
 

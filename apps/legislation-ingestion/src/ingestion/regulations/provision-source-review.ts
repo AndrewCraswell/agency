@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { regulatoryParserContract } from "@repo/legislation-core/legal-text/parser-contract"
 import { storedLegalSourceBlocks } from "@repo/legislation-core/legal-text/reader-text"
@@ -65,7 +66,7 @@ const canonicalRowSchema = z.strictObject({
   policy_hash: sha256
 })
 
-async function validateLegalProvisionSourceReview(client: pg.PoolClient, requestInput: unknown) {
+async function validateLegalProvisionSourceReview(client: pg.PoolClient, requestInput: JsonValue | undefined) {
   const request = legalProvisionSourceReviewRequestSchema.parse(requestInput)
   invariant(
     request.disposition !== "quarantined_source_gap" || request.derivedPassagesAllowed === false,
@@ -149,7 +150,7 @@ async function validateLegalProvisionSourceReview(client: pg.PoolClient, request
 }
 
 /** Validate a proposed review against one stable database snapshot without writing it. */
-export async function inspectLegalProvisionSourceReview(pool: pg.Pool, requestInput: unknown) {
+export async function inspectLegalProvisionSourceReview(pool: pg.Pool, requestInput: JsonValue | undefined) {
   const client = await pool.connect()
 
   try {
@@ -170,7 +171,7 @@ export async function inspectLegalProvisionSourceReview(pool: pg.Pool, requestIn
  * Persist an operator-reviewed table disposition only while every canonical and publisher identity still matches.
  * The review never mutates canonical source text or borrows corroborating text into passage inputs.
  */
-export async function registerLegalProvisionSourceReview(pool: pg.Pool, requestInput: unknown) {
+export async function registerLegalProvisionSourceReview(pool: pg.Pool, requestInput: JsonValue | undefined) {
   const client = await pool.connect()
 
   try {

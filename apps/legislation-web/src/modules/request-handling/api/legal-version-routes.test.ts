@@ -1,8 +1,9 @@
 import { LegislationApiClient } from "@repo/legislation-core/api-client/client"
 import { legalVersionDetailSchema } from "@repo/legislation-core/api-client/legal-version-contract"
 import { createWorkosAuthenticator } from "@repo/legislation-core/auth/workos"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { generateKeyPair, SignJWT } from "jose"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { loadConfig } from "../../configuration/config"
 import { executeAuthenticatedApiRequest } from "../next/authenticated-api-request"
 import { createLegalVersionApiHandler } from "./legal-version-routes"
@@ -26,7 +27,7 @@ const version = legalVersionDetailSchema.parse({
   selectedContext: null
 })
 
-const readVersion = vi.fn<(id: string, input: unknown) => Promise<typeof version>>(async () => version)
+const readVersion = vi.fn<(id: string, input: JsonValue | undefined) => Promise<typeof version>>(async () => version)
 const pair = await generateKeyPair("RS256")
 const issuer = "https://auth.example"
 

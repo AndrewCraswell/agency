@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { RetryingHttpClient } from "../http-client.js"
 import { OpenStatesClient } from "./client.js"
 

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
-import { describe, expect, it } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { describe, expect, it } from "vite-plus/test"
 import { applyReviewedPeopleRoles, peopleRoleReviewDigest } from "./people-role-review.js"
 
 const role = {
@@ -36,11 +37,12 @@ const review = {
   ]
 }
 
-const apply = (data: unknown = [review], input = file) => applyReviewedPeopleRoles(input, "wa", review.revision, data)
+const apply = (data: JsonValue | undefined = [review], input = file) =>
+  applyReviewedPeopleRoles(input, "wa", review.revision, data)
 
 describe("source-bound people role reviews", () => {
   it("fingerprints relevant review changes without invalidating unrelated states or revisions", () => {
-    const digest = (data: unknown) => peopleRoleReviewDigest("wa", review.revision, data)
+    const digest = (data: JsonValue | undefined) => peopleRoleReviewDigest("wa", review.revision, data)
     expect(digest([review])).not.toBe(digest([]))
     const unrelated = { ...review, state: "nc" }
     expect(digest([review, unrelated])).toBe(digest([unrelated, review]))

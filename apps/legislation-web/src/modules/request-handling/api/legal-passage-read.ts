@@ -5,6 +5,7 @@ import {
 } from "@repo/legislation-core/api-client/legal-passage-contract"
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { requireLegalCopyReceiptRevisions } from "@repo/legislation-core/legal-text/copy-receipt-revisions"
 import { legalTransferRowSchema } from "@repo/legislation-core/legal-text/passage-contract"
@@ -340,7 +341,7 @@ export function createLegalPassageReader(
   }
 
   return {
-    listPassages: async (value: string, unparsed: unknown) => {
+    listPassages: async (value: string, unparsed: JsonValue | undefined) => {
       const identity = authorize()
       const versionId = z.uuid().parse(value)
       const input = legalPassagesRequestSchema.parse(unparsed)

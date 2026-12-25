@@ -1,6 +1,6 @@
 import { createDatabase, type LegislationDatabase } from "@repo/legislation-core/database/database"
 import { billDocuments, bills } from "@repo/legislation-core/database/schema/schema"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue, QueryResult } from "@repo/legislation-core/input"
 import { idempotencyKeys, logger, queue, task, wait } from "@trigger.dev/sdk"
 import { and, asc, eq, lt, sql } from "drizzle-orm"
 import { isString } from "es-toolkit"
@@ -624,7 +624,7 @@ export const embeddingIndexMaintenance = task({
   id: "embedding-index-maintenance",
   maxDuration: 86_400,
   queue: { concurrencyLimit: 1, name: "legislation-embedding-index-maintenance" },
-  run: async (unparsedPayload: unknown) => {
+  run: async (unparsedPayload: JsonValue | undefined) => {
     const payload = baseWorkerSchema.strict().parse(unparsedPayload)
     await withDerivedBackfillDatabase("embeddings", async (_database, pool) => {
       const client = await pool.connect()
@@ -728,7 +728,7 @@ export function documentEmbeddingClassificationBackfillStatements() {
 }
 
 interface DocumentEmbeddingClassificationMaintenanceClient {
-  query(statement: string): Promise<unknown>
+  query(statement: string): Promise<QueryResult | void>
 }
 
 export async function prepareDocumentEmbeddingClassificationBackfill(

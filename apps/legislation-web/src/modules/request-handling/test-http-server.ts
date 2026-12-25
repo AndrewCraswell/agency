@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http"
 import { runWithRequestContext, type RequestIdentity } from "@repo/legislation-core/auth/request-context"
 import { AuthenticationError } from "@repo/legislation-core/auth/workos"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { errorContext, type Logger } from "@repo/legislation-core/observability/logger"
 import { isString } from "es-toolkit"
 import { prepareApiResponse, sendApiError, type HttpApiHandler } from "./api/http"
@@ -23,7 +23,7 @@ export function createLegislationServer(dependencies: ServerDependencies): Serve
     const correlationId = isString(supplied) ? supplied : randomUUID()
     response.setHeader("x-correlation-id", correlationId)
 
-    const sendJson = (status: number, body: unknown) => {
+    const sendJson = (status: number, body: JsonValue | undefined) => {
       response.writeHead(status, { "content-type": "application/json; charset=utf-8" })
       response.end(JSON.stringify(body))
     }

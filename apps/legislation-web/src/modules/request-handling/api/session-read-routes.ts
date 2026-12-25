@@ -233,6 +233,6 @@ function requiredText(value: string | null, name: string): string {
   return value
 }
 
-function isNonemptyString(value: unknown): value is string {
+function isNonemptyString<Input>(value: Input): value is Input & string {
   return isString(value) && value.trim().length > 0
 }

@@ -1,5 +1,6 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
-import { afterAll, describe, expect, it } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { afterAll, describe, expect, it } from "vite-plus/test"
 import { loadConfig } from "../../config/config.js"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import { createJobCounts } from "../job-result.js"
@@ -217,7 +218,7 @@ describe("Trigger backfill services", () => {
   })
 })
 
-function manifestStore(manifest: unknown): ArtifactStore {
+function manifestStore(manifest: JsonValue | undefined): ArtifactStore {
   const bytes = new TextEncoder().encode(JSON.stringify(manifest))
 
   return {

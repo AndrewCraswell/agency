@@ -11,12 +11,11 @@ The tools we reach for **first**. Prefer them before introducing an alternative 
 ## Developer experience
 
 - ✅ **pnpm** — package manager (workspaces, catalog, hoisted linker).
-- ✅ **Turborepo** — task runner + caching.
+- ✅ **Vite+** — workspace tasks and Git hooks.
 - ✅ **Vite** — bundler / dev server.
 - ✅ **oxlint** — linter · **oxfmt** — formatter.
 - ✅ **knip** — unused files / deps / exports.
 - ✅ **npm-run-all2** — script orchestration (`run-s` / `run-p`).
-- ✅ **lefthook** — git hooks.
 - ✅ **Dependabot** — dependency update PRs.
 - ✅ **beachball** — versioning + changelogs (`pnpm change` to add change files; `pnpm release` to bump + publish).
 

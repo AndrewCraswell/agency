@@ -1,5 +1,5 @@
 import { PNG } from "pngjs"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { imagesIn } from "../adapters/objectStorage.ts"
 import type { IgnoredElements } from "../contracts/ignoredElements.ts"
 import type { StoryOutcome, VisualResult } from "../contracts/runRecord.ts"
@@ -10,6 +10,7 @@ import { measurePictures } from "./measurePictures.ts"
 const { environment } = createRun([])
 const comparison = { status: "unavailable" } as const
 const without = (image: string) => ({ areas: [], image })
+
 const captured = (visual: VisualResult, ignored?: IgnoredElements): StoryOutcome => ({
   status: "captured",
   ignored,
@@ -20,6 +21,7 @@ const captured = (visual: VisualResult, ignored?: IgnoredElements): StoryOutcome
 
 it("measures every picture that a review shows, and leaves out the ones that are gone", async () => {
   const blobs = imagesIn(memoryObjects())
+
   const saved = [
     "same",
     "after",
@@ -32,6 +34,7 @@ it("measures every picture that a review shows, and leaves out the ones that are
     "restBefore",
     "restPrevious"
   ]
+
   await Promise.all(
     saved.map((hash, index) => blobs.write(hash, PNG.sync.write(new PNG({ width: 10 + index, height: 8 }))))
   )

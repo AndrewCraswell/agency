@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest"
-import type { JsonFields } from "./input.js"
+import { describe, expect, it } from "vite-plus/test"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import {
   SCORING_GLOSSARY,
@@ -14,11 +14,13 @@ import {
   validateScoringQuantity
 } from "./scoring-glossary-and-units.js"
 
-function mutableGlossary(): {
+type MutableGlossary = {
   revision: string
   terms: Array<JsonFields>
   units: Array<JsonFields>
-} {
+}
+
+function mutableGlossary(): MutableGlossary {
   return {
     revision: SCORING_GLOSSARY.revision,
     terms: SCORING_GLOSSARY.terms.map((term) => ({ ...term, aliases: [...term.aliases] })),
@@ -26,7 +28,7 @@ function mutableGlossary(): {
   }
 }
 
-function expectImmutable(value: unknown): void {
+function expectImmutable(value: JsonValue | undefined): void {
   expect(Object.isFrozen(value)).toBe(true)
 
   if (isDataObject(value)) {
@@ -182,6 +184,12 @@ describe("M0-02 scoring glossary and units", () => {
 })
 
 describe("glossary input boundaries", () => {
+  it("identifies non-string revision values", () => {
+    expect(() => validateScoringGlossary({ ...SCORING_GLOSSARY, revision: 42 })).toThrow(
+      "Unsupported scoring glossary revision: 42"
+    )
+  })
+
   it("rejects malformed containers and property descriptors without invoking accessors", () => {
     for (const value of [
       null,
@@ -220,7 +228,7 @@ describe("glossary input boundaries", () => {
     })) {
       const candidate = mutableGlossary()
       candidate.units[0]![field] = value
-      expect(() => validateScoringGlossary(candidate), field).toThrow(Error)
+      expect(() => validateScoringGlossary(candidate)).toThrow(Error)
     }
 
     for (const [field, value] of Object.entries({
@@ -232,7 +240,7 @@ describe("glossary input boundaries", () => {
     })) {
       const candidate = mutableGlossary()
       candidate.terms[0]![field] = value
-      expect(() => validateScoringGlossary(candidate), field).toThrow(Error)
+      expect(() => validateScoringGlossary(candidate)).toThrow(Error)
     }
 
     const missingUnit = mutableGlossary()

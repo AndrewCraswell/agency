@@ -19,6 +19,7 @@ export async function serveReview(options: {
   port: number
 }): Promise<ReviewServer> {
   const { source, appDir, port } = options
+
   const server = createServer((request, response) => {
     const pathname = readPathname(request.url)
 
@@ -45,7 +46,7 @@ export async function serveReview(options: {
   const address = server.address()
 
   return {
-    url: `http://localhost:${typeof address === "object" && address ? address.port : port}`,
+    url: `http://localhost:${address instanceof Object && address ? address.port : port}`,
     async close() {
       const closed = new Promise<void>((resolve) => server.close(() => resolve()))
       server.closeAllConnections()
@@ -59,11 +60,13 @@ async function sendAppFile(appDir: string, pathname: string, response: ServerRes
   const root = path.resolve(appDir)
   const file = path.join(root, pathname)
   const asset = file.startsWith(root + path.sep) ? await readFile(file).catch(() => null) : null
+
   const body =
     asset ?? (path.extname(pathname) ? null : await readFile(path.join(root, "index.html")).catch(() => null))
 
   if (!body) {
     response.writeHead(404).end()
+
     return
   }
 

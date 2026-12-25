@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { testRecordStore } from "../contract-tests/recordStoreContract.ts"
 import type { BaselineScope } from "../contracts/baselines.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"

@@ -307,6 +307,7 @@ export function createSentryPrivacy(options: PrivacyOptions = {}) {
 
     const writableEnvelope: [ReturnType<typeof payloadRecord>, Array<[ReturnType<typeof payloadRecord>, unknown]>] =
       envelope
+
     writableEnvelope[0] = projectedHeader
     writableEnvelope[1] = items
   }

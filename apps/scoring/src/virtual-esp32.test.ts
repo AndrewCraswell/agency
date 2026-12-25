@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { DECISION_RECORD_SCHEMA_VERSION, type DecisionRecord, type DecisionRecordOutcome } from "./decision-record.js"
 import * as transport from "./transport-frame.js"
 import { encodeTransportFrame } from "./transport-frame.js"
@@ -44,6 +44,7 @@ function decisionRecord(recordId: string, decisionAtUs: number): DecisionRecord 
 
 function recordForOutcome(recordId: string, outcome: DecisionRecordOutcome): DecisionRecord {
   let decisionAtUs
+
   if (outcome.disposition === "qualified-hit" || outcome.disposition === "off-target") {
     decisionAtUs = outcome.qualifiedAtUs
   } else if (outcome.disposition === "rejected-contact") {
@@ -403,9 +404,12 @@ describe("virtual ESP32 authority guard", () => {
       reason: "sequence-exhausted"
     })
 
-    expect(() => createVirtualEsp32(null as never)).toThrow(new TypeError("Virtual ESP32 options must be an object"))
-    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: "no" as never })).toThrow(Error)
-    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), extra: true } as never)).toThrow(
+    // @ts-expect-error Receiver options cannot be null.
+    expect(() => createVirtualEsp32(null)).toThrow(new TypeError("Virtual ESP32 options must be an object"))
+    // @ts-expect-error The decoder must be callable.
+    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: "no" })).toThrow(Error)
+    // @ts-expect-error Receiver options reject extra fields.
+    expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), extra: true })).toThrow(
       new TypeError("Virtual ESP32 options have unrecognized fields")
     )
     expect(() => createVirtualEsp32({ decodeDecisionRecordPayload: decoder(records), expectedSequence: -1 })).toThrow(
@@ -425,7 +429,10 @@ describe("virtual ESP32 authority guard", () => {
     const baseline = decisionRecord("record-hostile", 50)
     const holeyReferences: unknown[] = []
     holeyReferences.length = 1
-    const cycle: { self?: unknown } = {}
+
+    type CyclicPayload = { self?: CyclicPayload }
+
+    const cycle: CyclicPayload = {}
     cycle.self = cycle
     const accessorRecord = { ...baseline }
     Object.defineProperty(accessorRecord, "extra", { enumerable: true, get: () => "not data" })
@@ -436,6 +443,7 @@ describe("virtual ESP32 authority guard", () => {
     Reflect.defineProperty(thenableFunction, ["th", "en"].join(""), { value: () => undefined })
 
     const hostileValues: readonly unknown[] = [
+      { ...baseline, outcome: { ...baseline.outcome, disposition: null } },
       { ...baseline, outcome: { ...baseline.outcome, qualifiedAtUs: Number.NaN } },
       { ...baseline, recordId: "x".repeat(4_097) },
       { ...baseline, rawCaptureRefs: {} },
@@ -458,6 +466,7 @@ describe("virtual ESP32 authority guard", () => {
     ]
 
     for (const value of hostileValues) {
+      // @ts-expect-error Hostile decoders may violate the synchronous JSON contract.
       const receiver = createVirtualEsp32({ decodeDecisionRecordPayload: () => value, expectedSequence: 0 })
       expect(receiver.receive(delivered(decisionFrame(0, 1)))).toMatchObject({
         outcome: "rejected",
@@ -513,20 +522,22 @@ describe("virtual ESP32 authority guard", () => {
       reason: "delivery",
       sequence: null
     })
-    const missingWireBytes: VirtualLinkAttempt = { ...secondGenuine, wireBytes: null as never }
+    // @ts-expect-error A delivered attempt requires wire bytes.
+    const missingWireBytes: VirtualLinkAttempt = { ...secondGenuine, wireBytes: null }
     expect(secondReceiver.receive(missingWireBytes)).toMatchObject({
       outcome: "rejected",
       reason: "delivery",
       sequence: null
     })
     const proxyWireBytes = new Proxy(secondGenuine.wireBytes, {})
-    const unexpectedDecoderFailure: VirtualLinkAttempt = { ...secondGenuine, wireBytes: proxyWireBytes as Uint8Array }
+    const unexpectedDecoderFailure: VirtualLinkAttempt = { ...secondGenuine, wireBytes: proxyWireBytes }
     expect(secondReceiver.receive(unexpectedDecoderFailure)).toMatchObject({
       outcome: "rejected",
       reason: "delivery",
       sequence: null
     })
-    expect(secondReceiver.receive(null as never)).toMatchObject({
+    // @ts-expect-error Delivery attempts cannot be null.
+    expect(secondReceiver.receive(null)).toMatchObject({
       outcome: "rejected",
       reason: "delivery",
       sequence: null
@@ -535,8 +546,8 @@ describe("virtual ESP32 authority guard", () => {
 
   it("rejects reentrant application decoder calls without accepting a decision", () => {
     const frame = delivered(decisionFrame(0, 1))
-    let receiver: ReturnType<typeof createVirtualEsp32>
-    receiver = createVirtualEsp32({
+
+    const receiver: ReturnType<typeof createVirtualEsp32> = createVirtualEsp32({
       decodeDecisionRecordPayload: () => receiver.receive(frame),
       expectedSequence: 0
     })

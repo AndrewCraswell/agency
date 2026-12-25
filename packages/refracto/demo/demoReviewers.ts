@@ -23,6 +23,7 @@ export function createDemoReviewers(
 
   function set(runId: string, personId: string, change: Partial<Reviewer>) {
     const isKnown = of(runId).some(({ person }) => person.id === personId)
+
     const asked: Reviewer = {
       person: findPerson(personId),
       state: "waiting",
@@ -30,6 +31,7 @@ export function createDemoReviewers(
       isOptional: false,
       reason: null
     }
+
     const list = isKnown ? of(runId) : [...of(runId), asked]
     reviewers.set(
       runId,

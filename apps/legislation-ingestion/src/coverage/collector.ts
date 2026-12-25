@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import {
   billDocuments,
@@ -7,6 +6,7 @@ import {
   ingestionRuns,
   syncCheckpoints
 } from "@repo/legislation-core/database/schema/schema"
+import { sql } from "drizzle-orm"
 
 export interface CoverageReport {
   checkpoints: Array<{
@@ -130,9 +130,7 @@ export function compareCoverageReports(previous: CoverageReport, current: Covera
     delta: (currentScopes.get(scope.sessionId) ?? 0) - scope.bills,
     sessionId: scope.sessionId
   }))
-  const currentFederal = new Map(
-    current.federalBillTypes.map((row) => [`${row.congress}:${row.billType}`, row.bills])
-  )
+  const currentFederal = new Map(current.federalBillTypes.map((row) => [`${row.congress}:${row.billType}`, row.bills]))
   const federalBillChanges = previous.federalBillTypes.map((row) => ({
     billType: row.billType,
     congress: row.congress,

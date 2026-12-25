@@ -38,7 +38,7 @@ const actionSchema = z.object({
 })
 
 /** Only fill provenance when the entire persisted timeline matches retained source evidence. */
-export function planActionProvenance(expectedInput: unknown, storedInput: unknown) {
+export function planActionProvenance<Expected, Stored>(expectedInput: Expected, storedInput: Stored) {
   const expected = z.array(actionSchema).min(1).parse(expectedInput)
   const stored = z.array(actionSchema).parse(storedInput)
   const byId = new Map(expected.map((action) => [action.id, action]))

@@ -1,6 +1,6 @@
 import { isNumber, isString } from "es-toolkit"
 import type { Weapon } from "./bout-state.js"
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 /**
  * RC-05 through RC-10 authoritative reducer for the application-owned bout workflow.
@@ -10,6 +10,8 @@ import { isDataObject } from "./input.js"
  * authenticated scoring-core response supplies its immutable correlation id.
  */
 import {
+  isControllerAuthority,
+  isSourceCommandIdentity,
   isRemoteCommand,
   parseBoutWorkflowSnapshot,
   type BoutStateEvent,
@@ -145,7 +147,7 @@ function isIdentifier(value: unknown): value is string {
 }
 
 /** Verifies descriptors before any untrusted scoring-core field is read. */
-function isStrictPlainRecord(value: unknown): value is JsonFields {
+function isStrictPlainRecord<Input>(value: Input): value is Input & JsonFields {
   if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     return false
   }
@@ -373,32 +375,27 @@ function adjustedClockDuration(snapshot: BoutWorkflowSnapshot): number {
   return snapshot.clock.remainingDurationCentiseconds < 1_000 ? 1 : 100
 }
 
+const scores = new Map<string, { direction: -1 | 1; side: "left" | "right" }>([
+  ["score.increment.left", { direction: 1, side: "left" }],
+  ["score.increment.right", { direction: 1, side: "right" }],
+  ["score.decrement.left", { direction: -1, side: "left" }],
+  ["score.decrement.right", { direction: -1, side: "right" }]
+])
+
 function scoreCommand(command: RemoteCommand): Readonly<{ direction: -1 | 1; side: "left" | "right" }> | null {
-  switch (command.command) {
-    case "score.increment.left":
-      return { direction: 1, side: "left" }
-    case "score.increment.right":
-      return { direction: 1, side: "right" }
-    case "score.decrement.left":
-      return { direction: -1, side: "left" }
-    case "score.decrement.right":
-      return { direction: -1, side: "right" }
-    default:
-      return null
-  }
+  return scores.get(command.command) ?? null
 }
 
 function awardedSide(command: RemoteCommand): "left" | "right" | null {
-  switch (command.command) {
-    case "penalty.award.left":
-    case "passivityPenalty.award.left":
-      return "left"
-    case "penalty.award.right":
-    case "passivityPenalty.award.right":
-      return "right"
-    default:
-      return null
+  if (command.command === "penalty.award.left" || command.command === "passivityPenalty.award.left") {
+    return "left"
   }
+
+  if (command.command === "penalty.award.right" || command.command === "passivityPenalty.award.right") {
+    return "right"
+  }
+
+  return null
 }
 
 function opposingSide(side: "left" | "right"): "left" | "right" {
@@ -467,7 +464,7 @@ function isNewBoutConfiguration(value: unknown, current: BoutWorkflowSnapshot): 
 }
 
 /** Strictly authenticates the shape and authority asserted by a new-bout scoring-core result. */
-export function parseScoringCoreBoutResetResult(value: unknown): ScoringCoreBoutResetResult {
+export function parseScoringCoreBoutResetResult(value: JsonValue | undefined): ScoringCoreBoutResetResult {
   if (
     !isStrictPlainRecord(value) ||
     !hasExactlyKeys(value, ["authority", "requestId", "result", "stm32RecordId", "type"]) ||
@@ -507,7 +504,7 @@ export function parseScoringCoreBoutResetResult(value: unknown): ScoringCoreBout
 }
 
 /** Strictly authenticates a correlated scoring-core rearm, weapon, or safe-idle response. */
-export function parseScoringCoreWorkflowResult(value: unknown): ScoringCoreWorkflowResult {
+export function parseScoringCoreWorkflowResult(value: JsonValue | undefined): ScoringCoreWorkflowResult {
   if (
     !isStrictPlainRecord(value) ||
     !hasExactlyKeys(value, ["authority", "operation", "requestId", "result", "stm32RecordId", "type"]) ||
@@ -551,7 +548,10 @@ export function parseScoringCoreWorkflowResult(value: unknown): ScoringCoreWorkf
   }
 }
 
-function parseCommandAction(value: unknown, current: BoutWorkflowSnapshot): BoutWorkflowCommandAction | null {
+function parseCommandAction(
+  value: JsonValue | undefined,
+  current: BoutWorkflowSnapshot
+): BoutWorkflowCommandAction | null {
   if (
     !isStrictPlainRecord(value) ||
     value.type !== "command" ||
@@ -585,9 +585,11 @@ function nextWeapon(weapon: Weapon): Weapon {
   if (weapon === "epee") {
     return "foil"
   }
+
   if (weapon === "foil") {
     return "sabre"
   }
+
   return "epee"
 }
 
@@ -691,25 +693,27 @@ function freshFromPending(
 }
 
 /** Creates the complete, explicit state used for boot or a test fixture. */
-export function createFreshBoutWorkflowSnapshot(input: FreshBoutWorkflowInput): BoutWorkflowSnapshot {
+export function assertFreshBoutInput<Input>(input: Input): asserts input is Input & FreshBoutWorkflowInput {
   if (
+    !isStrictPlainRecord(input) ||
+    !isControllerAuthority(input.authority) ||
     !isIdentifier(input.apparatusId) ||
     !isIdentifier(input.boutId) ||
     !isPositiveInteger(input.clockDurationCentiseconds) ||
     !isIdentifier(input.timingConfigurationRevision) ||
     !isNonnegativeInteger(input.boutRevision ?? 0) ||
     !isNonnegativeInteger(input.eventRevision ?? 0) ||
-    !isIdentifier(input.sourceCommandIdentity.apparatusId) ||
+    !isSourceCommandIdentity(input.sourceCommandIdentity) ||
     input.sourceCommandIdentity.apparatusId !== input.apparatusId ||
-    !isIdentifier(input.sourceCommandIdentity.commandId) ||
-    !isIdentifier(input.sourceCommandIdentity.controllerId) ||
-    !isNonnegativeInteger(input.sourceCommandIdentity.counter) ||
-    (input.sourceCommandIdentity.remoteId !== null && !isIdentifier(input.sourceCommandIdentity.remoteId)) ||
     (input.weapon !== "epee" && input.weapon !== "foil" && input.weapon !== "sabre") ||
     !isKnownCompetition(input.initialCompetition)
   ) {
     throw new TypeError("Fresh bout workflow input is incomplete or invalid")
   }
+}
+
+export function createFreshBoutWorkflowSnapshot(input: FreshBoutWorkflowInput): BoutWorkflowSnapshot {
+  assertFreshBoutInput(input)
 
   const snapshot = {
     apparatusId: input.apparatusId,
@@ -746,7 +750,7 @@ export function createFreshBoutWorkflowSnapshot(input: FreshBoutWorkflowInput): 
 }
 
 /** Creates a reducer state only from a full, strictly parseable snapshot. */
-export function createBoutWorkflowReducerState(snapshot: unknown): BoutWorkflowReducerState {
+export function createBoutWorkflowReducerState(snapshot: BoutWorkflowSnapshot): BoutWorkflowReducerState {
   const parsed = parseBoutWorkflowSnapshot(snapshot)
 
   if (!isKnownFormatAuthority(parsed.competitionFormatAuthority)) {
@@ -769,7 +773,10 @@ export function createBoutWorkflowReducerState(snapshot: unknown): BoutWorkflowR
  * Commands outside the implemented RC-05 through RC-10 slices intentionally receive
  * a rejection event until their dedicated workflow slice is implemented.
  */
-export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: BoutWorkflowAction): BoutWorkflowReduction {
+export function reduceBoutWorkflow(
+  state: BoutWorkflowReducerState,
+  action: JsonValue | undefined
+): BoutWorkflowReduction {
   const safeCommandAction = parseCommandAction(action, state.snapshot)
   let safeAction: BoutWorkflowAction
 
@@ -876,6 +883,7 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
     }
 
     let cause: "scoring.rearm.result" | "weapon.request.result" | "device.sleep.result"
+
     if (pending.operation === "scoring-rearm") {
       cause = "scoring.rearm.result"
     } else if (pending.operation === "weapon-request") {
@@ -1108,13 +1116,15 @@ export function reduceBoutWorkflow(state: BoutWorkflowReducerState, action: Bout
       return reject(state, command, "out-of-bounds")
     }
 
-    function resolvePassivity() {
+    const resolvePassivity = () => {
       if (state.snapshot.clock.mode === "bout" && state.snapshot.passivity !== null) {
         return { ...structuredClone(state.snapshot.passivity), status }
       }
+
       if (state.snapshot.passivity === null) {
         return null
       }
+
       return structuredClone(state.snapshot.passivity)
     }
 

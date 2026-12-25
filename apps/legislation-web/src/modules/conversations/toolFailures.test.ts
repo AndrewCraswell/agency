@@ -1,5 +1,5 @@
 import { captureException } from "@sentry/core"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { ResearchFailure } from "./researchFailure"
 import { researchToolMeasurementSchema, type ResearchToolMeasurement } from "./researchMeasurement"
 import { createToolFailureReporter } from "./toolFailures"

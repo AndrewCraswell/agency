@@ -100,7 +100,7 @@ export function createConversationDiagnostics(now = () => performance.now()) {
         finish("failed")
       }
     },
-    link(metadata: unknown) {
+    link<Metadata>(metadata: Metadata) {
       const parsed = z.object({ correlation: telemetryCorrelationSchema }).safeParse(metadata)
 
       if (current && parsed.success && parsed.data.correlation.browser_request_id === current.id) {

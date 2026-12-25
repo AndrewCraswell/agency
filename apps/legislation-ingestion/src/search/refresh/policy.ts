@@ -1,4 +1,6 @@
-export type RefreshPolicy = "copy" | "clear" | "exclude" | "rebuild"
+const policies = ["copy", "clear", "exclude", "rebuild"] as const
+
+export type RefreshPolicy = (typeof policies)[number]
 
 const copy = [
   "jurisdictions",
@@ -129,7 +131,9 @@ export const copyTriggeredOperationalTables = [
 export function classifyRefreshTables(tables: readonly string[]): Map<string, RefreshPolicy> {
   const configured = new Map<string, RefreshPolicy>()
 
-  for (const [policy, names] of Object.entries(refreshPolicy) as [RefreshPolicy, readonly string[]][]) {
+  for (const policy of policies) {
+    const names = refreshPolicy[policy]
+
     for (const name of names) {
       if (configured.has(name)) {
         throw new Error(`Refresh policy assigns legislation.${name} more than once`)

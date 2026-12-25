@@ -30,7 +30,7 @@ try {
   await writeFile(output, `${JSON.stringify(report, null, 2)}\n`, { flag: "wx" })
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
 
-  if (!report.tokenizerQualified || !report.tableShapeAccounted) {
+  if (!report.tokenizerQualified || !report.tableBlocksAccountedFor) {
     process.exitCode = 1
   }
 } catch (error) {

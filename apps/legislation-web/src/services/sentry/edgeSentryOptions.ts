@@ -5,7 +5,7 @@ import { sentryOptions } from "./sentryOptions"
 import { telemetryPropagationTarget } from "./telemetryPropagation"
 
 export function assertEdgeTelemetryRuntime() {
-  if (!isFunction(Reflect.get(globalThis, "AsyncLocalStorage"))) {
+  if (!isFunction("AsyncLocalStorage" in globalThis ? globalThis.AsyncLocalStorage : undefined)) {
     throw new Error("Edge telemetry requires platform AsyncLocalStorage for request isolation")
   }
 }

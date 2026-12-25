@@ -1,5 +1,7 @@
+import { isNumber } from "es-toolkit"
 import { Eye } from "lucide-react"
-import { delay, http, HttpResponse } from "msw"
+import { http, HttpResponse } from "msw/http"
+import { delay } from "msw/utils/delay"
 import { useState, type ReactNode } from "react"
 import invariant from "tiny-invariant"
 import { z } from "zod"
@@ -35,8 +37,7 @@ export function drawerSelection(kind: "vote" | "meeting", selected: number | str
     ({ record, resultId }) => record.kind === kind && reviewData.details[`${resultId}/${record.id}`]
   )
 
-  const capture =
-    typeof selected === "number" ? captures[selected] : captures.find(({ record }) => record.id === selected)
+  const capture = isNumber(selected) ? captures[selected] : captures.find(({ record }) => record.id === selected)
   invariant(capture, `Missing captured ${kind} drawer ${selected}`)
 
   return { resultId: capture.resultId, recordId: capture.record.id }

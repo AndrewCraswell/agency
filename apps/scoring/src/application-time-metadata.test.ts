@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   MAX_APPLICATION_TIME_ANCHORS,
   MAX_APPLICATION_TIME_ENTRIES,
@@ -307,7 +307,8 @@ describe("application time metadata", () => {
   })
 
   it("bounds construction, anchors, and retained timeline metadata", () => {
-    expect(() => createApplicationTimeMetadata(null as never)).toThrow("options")
+    // @ts-expect-error Options cannot be null.
+    expect(() => createApplicationTimeMetadata(null)).toThrow("options")
     expect(() => createApplicationTimeMetadata({ applicationBootId: "x", maximumDriftPpm: -1 })).toThrow("drift")
     expect(() => createApplicationTimeMetadata({ applicationBootId: "x", maximumDriftPpm: 0, maxAnchors: 0 })).toThrow(
       "capacity"
@@ -320,7 +321,8 @@ describe("application time metadata", () => {
       })
     ).toThrow("capacity")
     expect(() =>
-      createApplicationTimeMetadata({ applicationBootId: "x", maximumDriftPpm: 0, unexpected: true } as never)
+      // @ts-expect-error Options have a closed set of fields.
+      createApplicationTimeMetadata({ applicationBootId: "x", maximumDriftPpm: 0, unexpected: true })
     ).toThrow("unknown property")
     const accessorOptions = { applicationBootId: "x", maximumDriftPpm: 0 }
     Object.defineProperty(accessorOptions, "maxEntries", { enumerable: true, get: () => 1 })
@@ -347,13 +349,14 @@ describe("application time metadata", () => {
     expect(() =>
       time.synchronize({
         anchorId: "anchor-unknown",
+        // @ts-expect-error Anchors reject extra fields.
         extra: true,
         sampledAtUs: 1,
         scoringBootId: "stm32-boot-a",
         source: "rtc",
         uncertaintyUs: 0,
         wallClockAtUs: 1
-      } as never)
+      })
     ).toThrow("unknown property")
     expect(() =>
       time.synchronize({
@@ -371,9 +374,11 @@ describe("application time metadata", () => {
   })
 
   it("rejects malformed public inputs and invalid time bounds before accepting metadata", () => {
-    expect(() => createApplicationTimeMetadata("invalid" as never)).toThrow("plain object")
-    expect(() => createApplicationTimeMetadata([] as never)).toThrow("plain object")
-    expect(() => createApplicationTimeMetadata(Object.create(null) as never)).toThrow("plain object")
+    // @ts-expect-error Options must be a record.
+    expect(() => createApplicationTimeMetadata("invalid")).toThrow("plain object")
+    // @ts-expect-error Arrays are not options.
+    expect(() => createApplicationTimeMetadata([])).toThrow("plain object")
+    expect(() => createApplicationTimeMetadata(Object.create(null))).toThrow("plain object")
     expect(() => createApplicationTimeMetadata({ applicationBootId: "", maximumDriftPpm: 0 })).toThrow("identifier")
     expect(() => createApplicationTimeMetadata({ applicationBootId: "x".repeat(129), maximumDriftPpm: 0 })).toThrow(
       "identifier"
@@ -400,23 +405,25 @@ describe("application time metadata", () => {
 
     const time = model()
     expect(() =>
+      // @ts-expect-error A synchronization source is required.
       time.synchronize({
         anchorId: "missing-source",
         sampledAtUs: 0,
         scoringBootId: "stm32-boot-a",
         uncertaintyUs: 0,
         wallClockAtUs: 0
-      } as never)
+      })
     ).toThrow("requires source")
     expect(() =>
       time.synchronize({
         anchorId: "invalid-source",
         sampledAtUs: 0,
         scoringBootId: "stm32-boot-a",
+        // @ts-expect-error GPS is not a supported source.
         source: "gps",
         uncertaintyUs: 0,
         wallClockAtUs: 0
-      } as never)
+      })
     ).toThrow("source")
     expect(() =>
       time.synchronize({

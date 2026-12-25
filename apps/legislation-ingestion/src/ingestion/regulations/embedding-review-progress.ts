@@ -17,7 +17,7 @@ function candidateHumanState(candidate: {
 }
 
 /** Reports review progress without treating automated suggestions as human evidence or scoring an incomplete packet. */
-export function auditRegulatoryJudgmentProgress(input: unknown) {
+export function auditRegulatoryJudgmentProgress<Input>(input: Input) {
   const packet = regulatoryJudgmentPacketSchema.parse(input)
   let candidates = 0
   let automatedReviewedCandidates = 0

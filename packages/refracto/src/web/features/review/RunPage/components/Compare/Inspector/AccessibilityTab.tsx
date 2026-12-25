@@ -62,6 +62,7 @@ export function AccessibilityTab(props: AccessibilityTabProps) {
     { id: "ignored", label: "Ignored", issues: ignored, noteOf: reasonOf },
     { id: "known", label: "Already on main", issues: known, noteOf: () => null }
   ].filter((section) => section.issues.length > 0)
+
   const isAllPassed = issues.length === 0
   const hasChecks = checks !== null && checks.length > 0
 

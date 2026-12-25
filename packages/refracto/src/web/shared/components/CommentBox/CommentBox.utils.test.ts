@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { reviewRun, sampleChange, sampleConversation, sampleSearch } from "../../../testing/samples.ts"
 import { completeMention, findMentionQuery, groupCandidates, insertText, splitName } from "./CommentBox.utils.ts"
 
@@ -41,6 +41,7 @@ describe("who to suggest", () => {
       conversation: sampleConversation("t1"),
       change: sampleChange("button--primary")
     }
+
     const labels = groupCandidates(await sampleSearch(""), "", context).map(({ label }) => label)
 
     expect(labels[0]).toBe("In this conversation")

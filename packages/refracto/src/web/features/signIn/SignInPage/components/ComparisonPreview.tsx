@@ -6,8 +6,10 @@ import { FLIGHTS, SamplePage } from "./SamplePage.tsx"
 
 const RADIUS = 176
 const ZOOM = 1.45
+
 /** Where the lens lies until someone moves it: over the buttons, which are at the right edge of the sample page. */
 const REST = { right: 182, top: 588 }
+
 /** Between these widths, the sample page has its own size. Beyond them, it grows or shrinks with the window. */
 const NARROWEST = 772
 const WIDEST = 1080

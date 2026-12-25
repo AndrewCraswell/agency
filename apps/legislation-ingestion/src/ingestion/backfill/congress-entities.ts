@@ -1,4 +1,5 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
+import type { JsonValue } from "@repo/legislation-core/input"
 import type { LegislationConfig } from "../../config/config.js"
 import { replaceEntitySnapshot } from "../../persistence/entities.js"
 import { CongressClient } from "../congress/client.js"
@@ -8,7 +9,7 @@ import { createJobCounts } from "../job-result.js"
 import { runIngestionJob, type JobResult } from "../job.js"
 
 interface CongressEntityClient {
-  getMember(bioguideId: string): Promise<unknown>
+  getMember(bioguideId: string): Promise<JsonValue>
   members(congress: number): AsyncIterable<readonly unknown[]>
 }
 

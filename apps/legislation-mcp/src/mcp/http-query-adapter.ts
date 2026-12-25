@@ -23,22 +23,26 @@ import { requestSignals } from "../request-signal.js"
 
 export type ApiAccessTokenProvider = () => Promise<string | undefined> | string | undefined
 
-const votePositionSchema = z.looseObject({
-  id: z.string().min(1),
-  type: z.literal("vote-position"),
-  voteId: z.string().min(1)
-})
-
-const voteDetailSchema = z.looseObject({
-  id: z.string().min(1),
-  type: z.literal("vote"),
-  positions: z.array(votePositionSchema),
-  positionsPageInfo: z.object({
-    limit: z.number().int().positive(),
-    nextCursor: z.string().min(1).nullable(),
-    truncated: z.boolean()
+const votePositionSchema = z
+  .object({
+    id: z.string().min(1),
+    type: z.literal("vote-position"),
+    voteId: z.string().min(1)
   })
-})
+  .catchall(z.json())
+
+const voteDetailSchema = z
+  .object({
+    id: z.string().min(1),
+    type: z.literal("vote"),
+    positions: z.array(votePositionSchema),
+    positionsPageInfo: z.object({
+      limit: z.number().int().positive(),
+      nextCursor: z.string().min(1).nullable(),
+      truncated: z.boolean()
+    })
+  })
+  .catchall(z.json())
 
 export type McpHttpQueryAdapterOptions = Readonly<{
   apiBaseUrl: string
@@ -101,7 +105,7 @@ export function createMcpHttpQueryAdapter(options: McpHttpQueryAdapterOptions): 
     }
   }
 
-  async function completeVotePositions(data: unknown, request: ApiRequestOptions, expectedId?: string) {
+  async function completeVotePositions(data: JsonValue, request: ApiRequestOptions, expectedId?: string) {
     const parsed = voteDetailSchema.safeParse(data)
 
     if (!parsed.success) {
@@ -511,7 +515,9 @@ function searchData(response: SearchPageResponse) {
   }
 }
 
-function query(input: object, names: Readonly<Record<string, string>> = {}): Query {
+type RequestFields = Readonly<Record<string, JsonValue | Date | undefined>>
+
+function query(input: RequestFields, names: Readonly<Record<string, string>> = {}): Query {
   const result: Record<string, QueryValue> = {}
 
   for (const [name, value] of Object.entries(input)) {
@@ -525,7 +531,7 @@ function query(input: object, names: Readonly<Record<string, string>> = {}): Que
   return result
 }
 
-function body(input: object, names: Readonly<Record<string, string>> = {}): JsonFields {
+function body(input: RequestFields, names: Readonly<Record<string, string>> = {}): JsonFields {
   const result: JsonFields = {}
 
   for (const [name, value] of Object.entries(input)) {
@@ -539,11 +545,11 @@ function body(input: object, names: Readonly<Record<string, string>> = {}): Json
   return result
 }
 
-function amendmentListQuery(input: object): Query {
+function amendmentListQuery(input: RequestFields): Query {
   return query(without(input, ["mode"]), { billId: "billId", sponsorPersonId: "sponsorPersonId" })
 }
 
-function amendmentSearchBody(input: object): ApiRequestBody {
+function amendmentSearchBody(input: RequestFields): ApiRequestBody {
   return bodyWithArrayFields(input, {
     billId: "billIds",
     jurisdictionId: "jurisdictionIds",
@@ -551,11 +557,11 @@ function amendmentSearchBody(input: object): ApiRequestBody {
   })
 }
 
-function supportingMaterialListQuery(input: object): Query {
+function supportingMaterialListQuery(input: RequestFields): Query {
   return query(without(input, ["mode"]), { eventId: "meetingId" })
 }
 
-function supportingMaterialSearchBody(input: object): ApiRequestBody {
+function supportingMaterialSearchBody(input: RequestFields): ApiRequestBody {
   return bodyWithArrayFields(input, {
     amendmentId: "amendmentIds",
     billId: "billIds",
@@ -566,11 +572,11 @@ function supportingMaterialSearchBody(input: object): ApiRequestBody {
   })
 }
 
-function passageSearchBody(input: object): ApiRequestBody {
+function passageSearchBody(input: RequestFields): ApiRequestBody {
   return body(input)
 }
 
-function bodyWithArrayFields(input: object, names: Readonly<Record<string, string>>): ApiRequestBody {
+function bodyWithArrayFields(input: RequestFields, names: Readonly<Record<string, string>>): ApiRequestBody {
   const result = body(input, names)
 
   for (const target of Object.values(names)) {
@@ -584,11 +590,11 @@ function bodyWithArrayFields(input: object, names: Readonly<Record<string, strin
   return result
 }
 
-function without(input: object, omitted: readonly string[]): JsonFields {
+function without(input: RequestFields, omitted: readonly string[]): RequestFields {
   return Object.fromEntries(Object.entries(input).filter(([name]) => !omitted.includes(name)))
 }
 
-function toQueryValue(value: unknown): QueryValue {
+function toQueryValue(value: JsonValue | Date | undefined): QueryValue {
   if (value === undefined || value === null) {
     return undefined
   }

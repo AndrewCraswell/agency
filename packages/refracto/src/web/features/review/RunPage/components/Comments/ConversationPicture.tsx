@@ -13,6 +13,7 @@ export interface ConversationPictureProps {
 
 const WIDTH = 64
 const HEIGHT = 52
+
 const PLACES = [
   { left: "50%", top: "62%", width: 36, height: 31, rotation: 0 },
   { left: "32%", top: "36%", width: 36, height: 31, rotation: -6 },

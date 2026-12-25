@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 
 describe("Open States foundation Trigger contract", () => {
   it("serializes immutable archive replays and refreshes exact upstream revisions", async () => {

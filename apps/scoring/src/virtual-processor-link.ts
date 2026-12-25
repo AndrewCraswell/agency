@@ -60,8 +60,8 @@ export type VirtualLinkSendReceipt = Readonly<{
 export type VirtualProcessorLinkOptions = Readonly<{
   clock?: VirtualClock
   faultScript?: readonly VirtualLinkFault[]
-  onAttempt?: (attempt: VirtualLinkAttempt) => unknown
-  onDelivery?: (attempt: VirtualLinkAttempt) => unknown
+  onAttempt?: (attempt: VirtualLinkAttempt) => void
+  onDelivery?: (attempt: VirtualLinkAttempt) => void
   queueCapacity?: number
 }>
 
@@ -116,17 +116,17 @@ type MutableAttempt = {
   fault: VirtualLinkFault | null
 }
 
-function isSafeNonnegativeInteger(value: unknown): value is number {
+function isSafeNonnegativeInteger<Input>(value: Input): value is Input & number {
   return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
-function assertSafeNonnegativeInteger(value: unknown, description: string): asserts value is number {
+function assertSafeNonnegativeInteger<Input>(value: Input, description: string): asserts value is Input & number {
   if (!isSafeNonnegativeInteger(value)) {
     throw new RangeError(`${description} must be a non-negative safe integer`)
   }
 }
 
-function assertEndpoint(value: unknown): asserts value is ProcessorEndpoint {
+function assertEndpoint<Input>(value: Input): asserts value is Input & ProcessorEndpoint {
   if (value !== "esp32" && value !== "stm32") {
     throw new TypeError("Virtual processor link endpoint must be stm32 or esp32")
   }
@@ -220,7 +220,7 @@ function cloneAttempt(attempt: MutableAttempt): VirtualLinkAttempt {
  * callback. Plain objects, cloned attempts, and attempts merely observed in
  * diagnostics have no delivery capability.
  */
-export function resolveVirtualProcessorLinkDelivery(value: unknown): VirtualLinkAttempt | null {
+export function resolveVirtualProcessorLinkDelivery<Input>(value: Input): VirtualLinkAttempt | null {
   if (!isDataObject(value)) {
     return null
   }
@@ -237,7 +237,7 @@ export function resolveVirtualProcessorLinkDelivery(value: unknown): VirtualLink
       }
 }
 
-function assertFrameBytes(frameBytes: unknown): asserts frameBytes is Uint8Array {
+function assertFrameBytes<Input>(frameBytes: Input): asserts frameBytes is Input & Uint8Array {
   if (!(frameBytes instanceof Uint8Array)) {
     throw new TypeError("Virtual processor link frames must be Uint8Array values")
   }
@@ -500,7 +500,7 @@ export function createVirtualProcessorLink(options: VirtualProcessorLinkOptions 
       throw new RangeError("Virtual processor link delay exceeds the safe timestamp range")
     }
 
-    let wireBytes = frameBytes.slice()
+    const wireBytes = frameBytes.slice()
 
     if (scriptedFault?.kind === "corruption") {
       Atomics.xor(wireBytes, scriptedFault.offset, scriptedFault.xor)

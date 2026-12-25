@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import type { JsonValue } from "@repo/legislation-core/input"
 
 const correlations = new WeakMap<Request, string>()
 
@@ -18,7 +19,7 @@ export function correlationId(request: Request): string {
 export function jsonResponse(
   request: Request,
   status: number,
-  body: unknown,
+  body: JsonValue,
   options: { headers?: Record<string, string> } = {}
 ): Response {
   const headers = new Headers(options.headers)

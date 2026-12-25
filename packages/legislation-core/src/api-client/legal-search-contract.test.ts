@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { legalSearchPageSchema, legalSearchRequestSchema } from "./legal-search-contract"
 
 const generation = "a".repeat(64)

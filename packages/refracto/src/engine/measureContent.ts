@@ -15,18 +15,26 @@ export function measureContent(): Box | null {
   }
 
   const { scrollWidth, scrollHeight } = document.documentElement
+
   const page: Edges = {
     left: -scrollX,
     top: -scrollY,
     right: scrollWidth - scrollX,
     bottom: scrollHeight - scrollY
   }
+
   const pictures = "img, svg, canvas, video, iframe, input, select, textarea"
   const sides = ["Top", "Right", "Bottom", "Left"] as const
-  let content: Edges | null = null
+
+  interface Bounds {
+    content: Edges | null
+  }
+
+  const bounds: Bounds = { content: null }
 
   // Browsers write it as `rgba(0, 0, 0, 0)`, or as `oklch(0 0 0 / 0)` in newer color spaces.
   const isTransparent = (color: string) => /^rgba\(.*, 0\)$|\/ 0\)$/.test(color)
+
   const cut = (edges: Edges, visible: Edges): Edges => ({
     left: Math.max(edges.left, visible.left),
     top: Math.max(edges.top, visible.top),
@@ -42,11 +50,11 @@ export function measureContent(): Box | null {
       return
     }
 
-    content = {
-      left: Math.min(left, content?.left ?? left),
-      top: Math.min(top, content?.top ?? top),
-      right: Math.max(right, content?.right ?? right),
-      bottom: Math.max(bottom, content?.bottom ?? bottom)
+    bounds.content = {
+      left: Math.min(left, bounds.content?.left ?? left),
+      top: Math.min(top, bounds.content?.top ?? top),
+      right: Math.max(right, bounds.content?.right ?? right),
+      bottom: Math.max(bottom, bounds.content?.bottom ?? bottom)
     }
   }
 
@@ -115,7 +123,7 @@ export function measureContent(): Box | null {
   }
 
   // The closure above assigns it, which TypeScript can't see.
-  const found = content as Edges | null
+  const found = bounds.content
 
   if (!found) {
     return null

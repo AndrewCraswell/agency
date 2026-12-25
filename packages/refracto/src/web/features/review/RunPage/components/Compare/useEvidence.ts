@@ -25,6 +25,7 @@ export function useEvidence(current: Screenshot, block: Block | null, newIssues:
   const { change, shot } = current
   const blockedTab = block && block.tab !== "comments" ? block.tab : null
   const firstTab: EvidenceTab = change.needsDecision ? "visual" : "tests"
+
   const start: Choice = {
     changeId: change.id,
     shotId: shot.id,
@@ -32,6 +33,7 @@ export function useEvidence(current: Screenshot, block: Block | null, newIssues:
     tab: blockedTab ?? firstTab,
     activeIssueId: null
   }
+
   const [choice, setChoice] = useState(start)
 
   if (choice.changeId !== change.id) {
@@ -45,6 +47,7 @@ export function useEvidence(current: Screenshot, block: Block | null, newIssues:
 
   const { tab } = choice
   const activeIssue = newIssues.find(({ id }) => id === choice.activeIssueId) ?? newIssues[0]
+
   const marks: Mark[] | undefined =
     tab === "accessibility" && newIssues.length > 0
       ? newIssues.map((issue) => ({
@@ -54,6 +57,7 @@ export function useEvidence(current: Screenshot, block: Block | null, newIssues:
           boxes: issue.boxes[shot.id] ?? []
         }))
       : undefined
+
   const showsFailure = tab === "tests" && shot.after !== null && shot.hasFailed
 
   return {

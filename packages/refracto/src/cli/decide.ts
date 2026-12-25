@@ -152,6 +152,7 @@ async function recordFailures(selection: Selection): Promise<void> {
     selection.selected.filter(canRecordFailure),
     ({ outcome }) => outcome.status === "failed"
   )
+
   await save(
     selection,
     [...failed, ...fixed].map(({ key }) => ({ key, part: "failure", decision: "accepted" }))
@@ -186,6 +187,7 @@ function looksDifferentAfterUpgrade(result: StoryResult): boolean {
 /** Whether nobody can see what changed, because the approved image wasn't on this machine during the run. */
 function isUncompared(result: StoryResult): boolean {
   const { outcome } = result
+
   const comparison =
     outcome.status === "captured" && outcome.visual.status === "changed"
       ? outcome.visual.comparison

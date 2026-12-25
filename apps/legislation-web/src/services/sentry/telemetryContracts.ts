@@ -1,4 +1,4 @@
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { isTelemetryEventName, telemetryEvents, type TelemetryEventName } from "./telemetryEvents"
 import {
@@ -68,7 +68,7 @@ export type TelemetryMetricRecord = Readonly<{
   attributes: Readonly<Record<string, TelemetryScalar>>
 }>
 
-export function checkTelemetryWireSize(signal: TelemetrySignal, serializedRecord: unknown): void {
+export function checkTelemetryWireSize<Input>(signal: TelemetrySignal, serializedRecord: Input): void {
   let bytes: number
 
   try {
@@ -88,7 +88,7 @@ export function checkTelemetryWireSize(signal: TelemetrySignal, serializedRecord
   }
 }
 
-export function parseTelemetryContext(value: unknown): TelemetryContext {
+export function parseTelemetryContext<Input>(value: Input): TelemetryContext {
   const parsed = telemetryContextSchema.safeParse(value)
 
   if (!parsed.success || resolveTelemetryRoute(parsed.data.route_template).surface !== parsed.data.surface) {
@@ -142,7 +142,7 @@ function checkOutcome(name: TelemetryEventName, values: Readonly<Record<string, 
 }
 
 export function prepareTelemetryEvent(
-  input: unknown,
+  input: JsonValue | undefined,
   context: TelemetryContext,
   clock: () => Date,
   randomId: () => string
@@ -187,7 +187,7 @@ export function prepareTelemetryEvent(
   return record
 }
 
-export function prepareTelemetryMetric(input: unknown, context: TelemetryContext): TelemetryMetricRecord {
+export function prepareTelemetryMetric(input: JsonValue | undefined, context: TelemetryContext): TelemetryMetricRecord {
   const parsed = inputMetricSchema.safeParse(input)
 
   if (!parsed.success || !isTelemetryMetricName(parsed.data.name)) {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { projectSupportingMaterialSearchHit, projectSupportingMaterialSearchHits } from "./canonical-material-search"
 import { CanonicalProjectionError } from "./canonical-projection"
 

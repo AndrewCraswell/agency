@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { createMemoryRouter, RouterProvider } from "react-router"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { ArticleDetailPage } from "./ArticleDetailPage"
 
 afterEach(cleanup)
@@ -8,7 +8,13 @@ afterEach(cleanup)
 // jsdom answers no media queries at all, so the title bar breakpoint needs a stand-in it can read.
 function matchMedia(matches: boolean) {
   window.matchMedia = (media: string) =>
-    Object.assign(new EventTarget(), { matches, media }) as unknown as MediaQueryList
+    Object.assign(new EventTarget(), {
+      matches,
+      media,
+      onchange: null,
+      addListener: vi.fn<MediaQueryList["addListener"]>(),
+      removeListener: vi.fn<MediaQueryList["removeListener"]>()
+    })
 }
 
 beforeEach(() => {
@@ -360,7 +366,7 @@ describe("ArticleDetailPage", () => {
     ).toBeInTheDocument()
     expect(container.querySelector('s-text-field[label="Page title"]')).not.toBeInTheDocument()
 
-    fireEvent.click(container.querySelector('s-button[accessibilitylabel="Edit search engine listing"]') as Element)
+    fireEvent.click(container.querySelector('s-button[accessibilitylabel="Edit search engine listing"]')!)
 
     expect(container.querySelector('s-text-field[label="Page title"]')).toHaveAttribute(
       "details",

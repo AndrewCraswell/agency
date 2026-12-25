@@ -1,9 +1,11 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import type { PoolConfig } from "pg"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { ZodError } from "zod"
 import { runRegulatoryPreparationDispatch } from "./regulatory-preparation-dispatch.js"
 
 const mocks = vi.hoisted(() => ({
-  pool: vi.fn<(options: unknown) => void>(),
+  pool: vi.fn<(options: PoolConfig) => void>(),
   end: vi.fn<() => Promise<void>>(),
   query: vi.fn<() => Promise<{ rows: { name: string }[] }>>(),
   submit: vi.fn<typeof import("../../ingestion/regulations/preparation-dispatch.js").submitLegalPreparation>(),
@@ -12,13 +14,14 @@ const mocks = vi.hoisted(() => ({
   plan: vi.fn<typeof import("../../ingestion/regulations/preparation-plan.js").planLegalPreparationPage>(),
   recover: vi.fn<typeof import("../../ingestion/regulations/preparation-recovery.js").recoverLegalPreparationPage>(),
   key: vi.fn<(key: string, options: { scope: string }) => Promise<string>>(),
-  trigger: vi.fn<(task: string, payload: unknown, options: unknown) => Promise<{ id: string }>>()
+  trigger:
+    vi.fn<(task: string, payload: JsonValue | undefined, options: JsonValue | undefined) => Promise<{ id: string }>>()
 }))
 
 vi.mock("pg", () => ({
   default: {
     Pool: class {
-      constructor(options: unknown) {
+      constructor(options: PoolConfig) {
         mocks.pool(options)
       }
       query = mocks.query
@@ -28,7 +31,7 @@ vi.mock("pg", () => ({
 }))
 
 vi.mock("@trigger.dev/sdk", () => ({
-  task: (value: unknown) => value,
+  task: <Task>(value: Task) => value,
   tasks: { trigger: mocks.trigger },
   idempotencyKeys: { create: mocks.key }
 }))

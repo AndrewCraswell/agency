@@ -15,6 +15,7 @@ export function PullRequestLink(props: PullRequestLinkProps) {
   const { pullRequest, isOnColor = false, hasIcon = false } = props
   const classes = usePullRequestLinkStyles()
   const { number, url } = pullRequest
+
   const words = (
     <>
       {hasIcon && <BranchRequest20Regular className={classes.icon} />}

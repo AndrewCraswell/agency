@@ -39,6 +39,7 @@ export function InviteDialog({ isPrimary = false }: InviteDialogProps) {
 
     if (!isValid) {
       setWasTried(true)
+
       return
     }
 

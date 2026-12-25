@@ -1,18 +1,11 @@
-import type { JsonFields } from "@repo/legislation-core/input"
 import { captureException, startSpan } from "@sentry/core"
-import type pg from "pg"
-import { afterEach, expect, it, vi } from "vitest"
+import pg from "pg"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { createDatabaseQueryObserver } from "./databaseQueryTelemetry"
 
-vi.mock("@sentry/core", () => ({
+vi.mock("@sentry/core", async (importOriginal) => ({
   captureException: vi.fn<typeof captureException>(),
-  startSpan: vi.fn<typeof startSpan>((_options, operation) =>
-    operation({
-      setAttribute: vi.fn<(name: string, value: unknown) => void>(),
-      setAttributes: vi.fn<(attributes: JsonFields) => void>(),
-      setStatus: vi.fn<(status: { code: number; message?: string }) => void>()
-    } as never)
-  )
+  startSpan: vi.fn<typeof startSpan>((await importOriginal<typeof import("@sentry/core")>()).startSpan)
 }))
 
 afterEach(() => {
@@ -20,12 +13,10 @@ afterEach(() => {
 })
 
 it("records a stable query identity and bounded pool measurements", async () => {
-  const pool = {
-    idleCount: 2,
-    options: { max: 5 },
-    totalCount: 3,
-    waitingCount: 1
-  } as pg.Pool
+  const pool = new pg.Pool({ max: 5 })
+  vi.spyOn(pool, "idleCount", "get").mockReturnValue(2)
+  vi.spyOn(pool, "totalCount", "get").mockReturnValue(3)
+  vi.spyOn(pool, "waitingCount", "get").mockReturnValue(1)
 
   const observe = createDatabaseQueryObserver({ canonical: pool })
 

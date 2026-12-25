@@ -27,7 +27,7 @@ const { values } = parseArgs({
   }
 })
 
-const path = (value: unknown) => resolve(z.string().min(1).parse(value))
+const path = (value: string | undefined) => resolve(z.string().min(1).parse(value))
 const metadataRoot = path(values.metadataRoot)
 const pdfDirectory = path(values.directory)
 const acquisitionsDirectory = path(values.acquisitions)

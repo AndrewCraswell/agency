@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
-import type { LegislationDatabase } from "@repo/legislation-core/database/database"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
+import { createMockDatabase } from "../../../tests/database.js"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import { normalizeAlaskaScraperEvent } from "./scraper-event-batch.js"
 import {
@@ -84,7 +84,7 @@ describe("Alaska event cloud cycle", () => {
     const promote = vi.fn<() => Promise<undefined>>(async () => undefined)
 
     const result = await executeAlaskaEventCloudBatch(
-      {} as LegislationDatabase,
+      createMockDatabase(),
       {
         store,
         planPath: "plan.json",
@@ -114,7 +114,7 @@ describe("Alaska event cloud cycle", () => {
     const release = vi.fn<() => Promise<boolean>>(async () => true)
     await expect(
       executeAlaskaEventCloudBatch(
-        {} as LegislationDatabase,
+        createMockDatabase(),
         {
           store: new Store(),
           planPath: "plan.json",
@@ -145,8 +145,10 @@ describe("Alaska event cloud cycle", () => {
       async () => ({ events: 1, billLinks: 0, organizationLinks: 1 })
     )
 
+    const database = createMockDatabase()
+
     const result = await reconcileAlaskaEventCycleBatch(
-      {} as LegislationDatabase,
+      database,
       {
         store: new Store(),
         planPath: "plan.json",
@@ -168,6 +170,6 @@ describe("Alaska event cloud cycle", () => {
     )
 
     expect(result).toMatchObject({ status: "reconciled", batchIndex: 0, totalBatches: 1, organizationLinks: 1 })
-    expect(reconcile).toHaveBeenCalledWith({}, [snapshot()], { refreshReadiness: true })
+    expect(reconcile).toHaveBeenCalledWith(database, [snapshot()], { refreshReadiness: true })
   })
 })

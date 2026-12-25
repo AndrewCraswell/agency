@@ -1,12 +1,13 @@
 import type { LookupAddress } from "node:dns"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
+import { requestText } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { describeAnalytics } from "@repo/legislation-core/research/analytics-catalog"
 import { researchResultByteLimit, researchResultFragmentSchema } from "@repo/legislation-core/research/result-pages"
 import type { LegislationQueryApi } from "@repo/legislation-core/research/tools"
 import { dynamicTool, isStepCount, streamText } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { runResearchAgent } from "./agent"
 import { createCitationPresentation } from "./components/citationPresentation"
@@ -25,9 +26,9 @@ const { lookupMock, applicationQueryService, runtimeRun, analyticsObserve } = vi
   runtimeRun: vi.fn<() => Promise<never>>(async () => {
     throw new Error("Unexpected database runtime call")
   }),
-  analyticsObserve: vi.fn<(name: string, metadata: unknown, operation: () => Promise<unknown>) => Promise<unknown>>(
-    async (_name, _metadata, operation) => operation()
-  )
+  analyticsObserve: vi.fn<
+    (name: string, metadata: JsonValue | undefined, operation: () => Promise<JsonValue>) => Promise<JsonValue>
+  >(async (_name, _metadata, operation) => operation())
 }))
 
 vi.mock("node:dns/promises", () => ({ lookup: lookupMock }))
@@ -43,7 +44,7 @@ vi.mock("../legislation/analytics-telemetry", () => ({
 }))
 
 vi.mock("@langfuse/tracing", () => ({
-  propagateAttributes: (_attributes: unknown, operation: () => unknown) => operation()
+  propagateAttributes: <Attributes, Result>(_attributes: Attributes, operation: () => Result) => operation()
 }))
 
 const webEnvironment: NodeJS.ProcessEnv = {
@@ -66,7 +67,12 @@ function webTools(signal = new AbortController().signal, canResearch = () => tru
   return createResearchTools(environment, signal, canResearch, vi.fn<() => void>())
 }
 
-async function callWebTool(name: string, input: unknown, tools = webTools(), toolCallId: string = crypto.randomUUID()) {
+async function callWebTool(
+  name: string,
+  input: JsonValue | undefined,
+  tools = webTools(),
+  toolCallId: string = crypto.randomUUID()
+) {
   const definition = (await tools)[name]
 
   if (definition?.type !== "dynamic" || !definition.execute) {
@@ -171,8 +177,8 @@ it("retries an empty tag selection on the same public page without discarding av
     evidence: [{ content: { state: "available", quote: "Official bill text" } }],
     data: { sourceLocator: null, truncated: false }
   })
-  const first = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))
-  const second = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))
+  const first = JSON.parse(requestText(fetchMock.mock.calls[0]?.[1]?.body))
+  const second = JSON.parse(requestText(fetchMock.mock.calls[1]?.[1]?.body))
   expect(first).toMatchObject({ url: "https://example.org/bill", includeTags: ["main"] })
   expect(second).toMatchObject({ url: "https://example.org/bill", skipTlsVerification: false })
   expect(second).not.toHaveProperty("includeTags")
@@ -364,9 +370,9 @@ it("uses separate configured search and read deadlines with the existing default
   await callWebTool("read_web_page", { url: "https://example.org" }, tools)
   await callWebTool("search_web", { query: "policy" })
   expect(timeout.mock.calls.map(([milliseconds]) => milliseconds)).toEqual([45000, 90000, 30000])
-  expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toHaveProperty("timeout", 40000)
-  expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toHaveProperty("timeout", 85000)
-  expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toHaveProperty("timeout", 25000)
+  expect(JSON.parse(requestText(fetchMock.mock.calls[0]?.[1]?.body))).toHaveProperty("timeout", 40000)
+  expect(JSON.parse(requestText(fetchMock.mock.calls[1]?.[1]?.body))).toHaveProperty("timeout", 85000)
+  expect(JSON.parse(requestText(fetchMock.mock.calls[2]?.[1]?.body))).toHaveProperty("timeout", 25000)
 })
 
 it.each([408, 429, 500, 502, 503, 504])("recovers a transient web HTTP %s response", async (status) => {
@@ -536,7 +542,7 @@ it("requests provider-supported selected content and marks its coverage incomple
     maxPdfPages: 1
   })
 
-  expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
+  expect(JSON.parse(requestText(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
     formats: ["markdown"],
     onlyMainContent: true,
     includeTags: ["article"],

@@ -912,14 +912,16 @@ function getActionMessage(actionResult: ActionResult) {
     return "That action didn't finish. Try again."
   }
 
-  const messages: Record<string, string> = {
-    generateIdeas: "3 ideas added to your backlog.",
-    selectIdea: "Idea added to the backlog.",
-    dismissIdea: "Idea removed.",
-    generateDraft: "Draft is ready for review."
-  }
+  const messages = new Map(
+    Object.entries({
+      generateIdeas: "3 ideas added to your backlog.",
+      selectIdea: "Idea added to the backlog.",
+      dismissIdea: "Idea removed.",
+      generateDraft: "Draft is ready for review."
+    })
+  )
 
-  return messages[actionResult.intent] ?? "Action completed."
+  return messages.get(actionResult.intent) ?? "Action completed."
 }
 
 export function PlanPage({ ideas, actionResult }: PlanPageProps) {

@@ -1,4 +1,5 @@
 import { Body1, Button, Skeleton, SkeletonItem } from "@fluentui/react-components"
+import { roundPlaceholder } from "../../../geometry.ts"
 import { SkeletonLine } from "../../skeletons/SkeletonLine.tsx"
 import { useCardPlaceholderStyles } from "./CardPlaceholder.styles.ts"
 
@@ -20,7 +21,7 @@ export function CardPlaceholder({ hasFailed, onRetry }: CardPlaceholderProps) {
     </div>
   ) : (
     <Skeleton aria-label="Loading" className={classes.loading}>
-      <SkeletonItem shape="circle" size={56} />
+      <SkeletonItem {...roundPlaceholder} size={56} />
       <SkeletonLine width="60%" height={16} />
       <SkeletonLine width="80%" />
     </Skeleton>

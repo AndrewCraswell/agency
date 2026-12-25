@@ -14,7 +14,7 @@ export function SettingsTabs({ page, onOpen }: SettingsTabsProps) {
   const classes = useSettingsTabsStyles()
   const isPhone = useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false })
 
-  function handleSelect(value: unknown) {
+  function handleSelect<Input>(value: Input) {
     const next = SETTINGS_PAGES.find((name) => name === value)
 
     if (next) {

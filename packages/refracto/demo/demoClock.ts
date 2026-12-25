@@ -1,3 +1,5 @@
+import { isString } from "es-toolkit"
+
 const TIME_FIELDS = new Set(["answeredAt", "approvedAt", "changedAt", "createdAt", "resolvedAt", "startedAt", "week"])
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
@@ -23,10 +25,10 @@ export function createDemoClock(demoNow: string) {
 
   return {
     /** Moves every time in a value so that the demo's day becomes today. */
-    toNow<T>(value: T): T {
-      return JSON.parse(JSON.stringify(value), (key, field: unknown) =>
-        TIME_FIELDS.has(key) && typeof field === "string" ? move(field) : field
-      ) as T
+    toNow<T>(this: void, value: T): T {
+      return JSON.parse(JSON.stringify(value), <Field>(key: string, field: Field) =>
+        TIME_FIELDS.has(key) && isString(field) ? move(field) : field
+      )
     },
     toDemoTime: (time: Date) => new Date(time.getTime() - Date.now() + start).toISOString()
   }

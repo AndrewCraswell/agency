@@ -1,4 +1,5 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { task } from "@trigger.dev/sdk"
 import { z } from "zod"
@@ -37,7 +38,7 @@ export const ocrPageRangeRepair = task({
   machine: "medium-1x",
   maxDuration: 3_600,
   queue: { concurrencyLimit: 4, name: "legislation-ocr-page-range-repair" },
-  run: async (payload: unknown) => {
+  run: async (payload: JsonValue | undefined) => {
     const config = loadConfig()
 
     if (config.azure.storageAccount === undefined || config.ocr.endpoint === undefined) {

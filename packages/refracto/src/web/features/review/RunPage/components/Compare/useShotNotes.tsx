@@ -23,6 +23,7 @@ export function useShotNotes({ run, change, shot, panel }: ShotNotesOptions) {
   const [movingId, setMovingId] = useState<string | null>(null)
 
   const target = { changeId: change.id, shotId: shot.id }
+
   const list = conversations.filter(
     ({ id, place, resolved }) =>
       place?.changeId === change.id && place.shotId === shot.id && (!resolved || id === panel.openId)

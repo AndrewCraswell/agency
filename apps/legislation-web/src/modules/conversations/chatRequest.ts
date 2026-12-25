@@ -46,47 +46,48 @@ export function isClarificationSubmission(message: UIMessage) {
 }
 
 export function conversationTextMessages(messages: readonly UIMessage[]) {
-  return messages
-    .map((message) => {
-      const metadata = z.object({ runId: z.uuid() }).safeParse(message.metadata)
+  return messages.flatMap((message) => {
+    const metadata = z.object({ runId: z.uuid() }).safeParse(message.metadata)
 
-      return {
-        id: message.id,
-        role: message.role,
-        ...(message.role === "assistant" && metadata.success && { researchRunId: metadata.data.runId }),
-        parts: message.parts.flatMap((part) => {
-          if (part.type === "text") {
-            return [{ type: "text", text: part.text }]
+    const entry = {
+      id: message.id,
+      role: message.role,
+      ...(message.role === "assistant" && metadata.success && { researchRunId: metadata.data.runId }),
+      parts: message.parts.flatMap((part) => {
+        if (part.type === "text") {
+          return [{ type: "text", text: part.text }]
+        }
+
+        if (part.type === "data-presentation") {
+          const text = presentationHistoryText(part.data)
+
+          return text ? [{ type: "text", text }] : []
+        }
+
+        if (
+          part.type === "dynamic-tool" &&
+          part.toolName === "ask_clarification" &&
+          part.state === "output-available"
+        ) {
+          const parsed = z.object({ clarification: clarificationRequestSchema }).safeParse(part.output)
+
+          if (parsed.success) {
+            return [{ type: "text", text: parsed.data.clarification.input.question }]
           }
+        }
 
-          if (part.type === "data-presentation") {
-            const text = presentationHistoryText(part.data)
+        return []
+      })
+    }
 
-            return text ? [{ type: "text", text }] : []
-          }
+    if (entry.parts.length > 0) {
+      return [entry]
+    }
 
-          if (
-            part.type === "dynamic-tool" &&
-            part.toolName === "ask_clarification" &&
-            part.state === "output-available"
-          ) {
-            const parsed = z.object({ clarification: clarificationRequestSchema }).safeParse(part.output)
-
-            if (parsed.success) {
-              return [{ type: "text", text: parsed.data.clarification.input.question }]
-            }
-          }
-
-          return []
-        })
-      }
-    })
-    .filter((message) => message.parts.length > 0 || message.researchRunId)
-    .map((message) =>
-      message.parts.length > 0
-        ? message
-        : { ...message, parts: [{ type: "text", text: "The previous research turn produced no text answer." }] }
-    )
+    return entry.researchRunId
+      ? [{ ...entry, parts: [{ type: "text", text: "The previous research turn produced no text answer." }] }]
+      : []
+  })
 }
 
 export const clarificationAnswerRequestSchema = z.strictObject({

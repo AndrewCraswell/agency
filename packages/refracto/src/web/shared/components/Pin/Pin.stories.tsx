@@ -20,11 +20,13 @@ type Story = StoryObj<typeof meta>
 export const OneComment: Story = {}
 export const Unread: Story = { args: { conversations: [{ ...open, isBlocking: false, isUnread: true }] } }
 export const Blocking: Story = { args: { conversations: [{ ...plain, isBlocking: true }] } }
+
 export const Resolved: Story = {
   args: {
     conversations: [{ ...plain, resolved: { by: plain.messages[0]!.author, resolvedAt: plain.messages[0]!.createdAt } }]
   }
 }
+
 export const PartMissing: Story = { args: { conversations: [{ ...plain, isPartMissing: true }] } }
 export const Open: Story = { args: { isOpen: true } }
 export const Turned: Story = { args: { isTurned: true } }

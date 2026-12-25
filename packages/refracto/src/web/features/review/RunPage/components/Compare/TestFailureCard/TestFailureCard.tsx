@@ -31,6 +31,7 @@ export function TestFailureCard({ message, details }: TestFailureCardProps) {
   const step = details && findFailedStep(details.steps)
   const { error, expected = null, received = null, stack = [], file = null, line = null } = details?.failure ?? {}
   const [problem = "", ...rest] = message.details.split("\n")
+
   const values = [
     { label: "Expected", value: expected, className: classes.expected },
     { label: "Received", value: received, className: classes.received }

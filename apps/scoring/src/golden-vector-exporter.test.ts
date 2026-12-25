@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   assertCurrentGoldenVectorExport,
   createGoldenVectorExport,
@@ -9,9 +9,10 @@ import {
   GOLDEN_VECTOR_EXPORT_SCHEMA_VERSION,
   serializeGoldenVectorExport
 } from "./golden-vector-exporter.js"
+import type { JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 
-function canonicalize(value: unknown): unknown {
+function canonicalize(value: JsonValue | undefined): JsonValue | undefined {
   if (Array.isArray(value)) {
     return value.map(canonicalize)
   }
@@ -124,8 +125,9 @@ describe("golden-vector exporter", () => {
     const altered = {
       ...current,
       timingTableRevision: "timing-2"
-    } as unknown as typeof current
+    }
 
+    // @ts-expect-error A stale timing revision cannot be serialized.
     expect(() => serializeGoldenVectorExport(altered)).toThrow(new RangeError("Golden-vector export digest mismatch"))
   })
 
@@ -135,8 +137,9 @@ describe("golden-vector exporter", () => {
     const malformed = {
       ...current,
       vectors: undefined
-    } as unknown as typeof current
+    }
 
+    // @ts-expect-error The vector collection is required.
     expect(() => serializeGoldenVectorExport(malformed)).toThrow(
       new TypeError("Golden-vector export contains a non-JSON value")
     )
@@ -157,7 +160,7 @@ describe("golden-vector exporter", () => {
       digest: `sha256:${createHash("sha256")
         .update(JSON.stringify(canonicalize(unsigned)), "utf8")
         .digest("hex")}`
-    } as unknown as typeof current
+    }
 
     expect(() => assertCurrentGoldenVectorExport(repaired)).toThrow(new RangeError("Stale golden-vector export"))
   })

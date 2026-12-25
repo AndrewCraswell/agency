@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { validateSenateCoverage, type SenateCoverageRow } from "./senate-corpus-validation.js"
 
 const completeRow = {

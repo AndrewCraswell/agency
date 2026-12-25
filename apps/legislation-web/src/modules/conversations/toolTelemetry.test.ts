@@ -1,6 +1,6 @@
 import { getActiveSpan, startSpan, spanToJSON } from "@sentry/core"
 import invariant from "tiny-invariant"
-import { afterAll, beforeAll, expect, it } from "vitest"
+import { afterAll, beforeAll, expect, it } from "vite-plus/test"
 import { startNodeTelemetry } from "../../services/sentry/nodeTelemetry"
 import { observeTool, recordToolMeasurement } from "./toolTelemetry"
 

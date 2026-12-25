@@ -185,7 +185,7 @@ export function createResearchEvidenceProjector(
 
   let nextReference = nextCitationOrdinal([...previousReferences, ...references.values()])
 
-  return (data: unknown, preview = false) => {
+  return <Data>(data: Data, preview = false) => {
     const projectionRenditions = preview ? new Map(retained) : retained
     const projectionReferences = preview ? new Map(references) : references
     let projectionReference = nextReference

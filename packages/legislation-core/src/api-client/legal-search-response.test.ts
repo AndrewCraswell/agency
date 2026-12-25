@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { validateLegalSearchResponse, type LegalSearchRequest } from "./legal-search-contract"
 
 const hash = "a".repeat(64)

@@ -60,6 +60,7 @@ export async function describeComponent(
 
   const openRun = runs.find((run) => findComponentsInReview([run]).has(id))
   const openChange = openRun && listChangedStories(openRun).find(([first]) => first && describeStory(first).id === id)
+
   const [summary, stories, versions] = await Promise.all([
     summarizeComponent({
       id,
@@ -116,6 +117,7 @@ async function describeStories(
   return Promise.all(
     Object.values(groupBy(results, ({ storyId }) => storyId)).map(async (modes) => {
       const [first] = modes
+
       const pictures = await Promise.all(
         modes.map(async (result) => [result.mode, await findApprovedPicture(run, result, findPicture)] as const)
       )

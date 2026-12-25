@@ -7,7 +7,7 @@
  */
 
 import { isNumber, isString } from "es-toolkit"
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import type { RemoteCommand } from "./remote-control.js"
 import { isRemoteIdentifier } from "./remote-identifier.js"
@@ -108,8 +108,8 @@ export type AuthorityReceipt =
     }>
 
 export type RemoteControlAuthority = Readonly<{
-  receive: (request: unknown) => AuthorityReceipt
-  receiveScoringCoreResponse: (response: unknown) => AuthorityReceipt
+  receive: (request: JsonValue | undefined) => AuthorityReceipt
+  receiveScoringCoreResponse: (response: JsonValue | undefined) => AuthorityReceipt
   readonly state: AuthorityState
 }>
 
@@ -124,7 +124,7 @@ const MAX_PENDING_SCORING_CORE_REQUESTS = 32
 const MAX_REMEMBERED_REQUEST_IDS = 256
 
 /** Verifies all own descriptors before a parser reads even a discriminant. */
-function isStrictPlainRecord(value: unknown): value is JsonFields {
+function isStrictPlainRecord<Input>(value: Input): value is Input & JsonFields {
   if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     return false
   }
@@ -162,7 +162,7 @@ function assertRevision(value: unknown): asserts value is number {
   }
 }
 
-function parseControllerIdentity(value: unknown): ControllerIdentity {
+function parseControllerIdentity(value: JsonValue | undefined): ControllerIdentity {
   if (!isStrictPlainRecord(value) || !hasExactlyKeys(value, ["controllerId", "kind", "permission"])) {
     throw new TypeError("Controllers must contain only controllerId, kind, and permission")
   }
@@ -193,7 +193,7 @@ function parseCommonRequest(value: JsonFields, type: string) {
 }
 
 /** Strictly parses only the RC-01 request shapes; every unknown field fails closed. */
-export function parseAuthorityRequest(value: unknown): AuthorityRequest {
+export function parseAuthorityRequest(value: JsonValue | undefined): AuthorityRequest {
   if (!isStrictPlainRecord(value)) {
     throw new TypeError("Authority requests must be plain objects with a supported type")
   }
@@ -291,7 +291,7 @@ export function mapApprovedWeaponCommand(command: RemoteCommand): AuthorityReque
 }
 
 /** Strictly parses a result emitted by the portable scoring authority. */
-export function parseScoringCoreAuthorityResponse(value: unknown): ScoringCoreAuthorityResponse {
+export function parseScoringCoreAuthorityResponse(value: JsonValue | undefined): ScoringCoreAuthorityResponse {
   if (!isStrictPlainRecord(value) || !hasExactlyKeys(value, ["authority", "requestId", "result"])) {
     throw new TypeError("Scoring-core authority responses have an invalid shape")
   }
@@ -321,7 +321,7 @@ function copyState(
   }
 }
 
-function assertPositiveBound(value: unknown, fallback: number, description: string): number {
+function assertPositiveBound(value: JsonValue | undefined, fallback: number, description: string): number {
   if (value === undefined) {
     return fallback
   }
@@ -409,7 +409,7 @@ export function createRemoteControlAuthority(options: RemoteControlAuthorityOpti
     rememberedRequestIds.add(requestId)
   }
 
-  function receive(rawRequest: unknown): AuthorityReceipt {
+  function receive(rawRequest: JsonValue | undefined): AuthorityReceipt {
     let request: AuthorityRequest
 
     try {
@@ -492,7 +492,7 @@ export function createRemoteControlAuthority(options: RemoteControlAuthorityOpti
     }
   }
 
-  function receiveScoringCoreResponse(rawResponse: unknown): AuthorityReceipt {
+  function receiveScoringCoreResponse(rawResponse: JsonValue | undefined): AuthorityReceipt {
     let response: ScoringCoreAuthorityResponse
 
     try {

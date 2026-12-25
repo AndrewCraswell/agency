@@ -33,6 +33,7 @@ export function githubActions(): CiProvider {
       const event: unknown = environment.GITHUB_EVENT_PATH
         ? JSON.parse(await readFile(environment.GITHUB_EVENT_PATH, "utf8"))
         : null
+
       const pullRequest = pullRequestEvent.safeParse(event)
 
       // A fork's own `main` isn't the project's main branch, so a fork's branches keep the owner's name.
@@ -85,7 +86,9 @@ export function describeRun(run: RunRecord, summary: RunSummary): string {
     ["Already failing on main", summary.knownFailures],
     ["Accessibility", summary.accessibilityFailures]
   ] as const
+
   const shown = counts.filter(([label, count]) => count > 0 || label === "Unchanged")
+
   const list = (heading: string, matches: (result: StoryResult) => boolean) => {
     const labels = run.results.filter(matches).map(describeStory)
     const more = labels.length - LIST_LIMIT
@@ -94,7 +97,9 @@ export function describeRun(run: RunRecord, summary: RunSummary): string {
       ? []
       : [`### ${heading}`, "", ...labels.slice(0, LIST_LIMIT), ...(more > 0 ? [`- And ${more} more`] : []), ""]
   }
+
   const unchangedResults = describeUnchangedResults(run)
+
   const isVisual =
     (status: VisualResult["status"]) =>
     ({ isFlaky, outcome }: StoryResult) =>

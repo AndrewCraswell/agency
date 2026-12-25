@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { App } from "./App"
 import { fetchSimulatorReport } from "./simulator-api"
@@ -122,7 +122,7 @@ describe("Scoring simulator", () => {
     renderApp()
 
     expect(await screen.findByRole("heading", { name: "Epee valid touch" })).toBeTruthy()
-    expect(screen.getByRole("img", { name: /authoritative result available/i })).toBeTruthy()
+    expect(screen.getByRole("figure", { name: /authoritative result available/i })).toBeTruthy()
     expect(screen.queryByText("ARMED")).toBeNull()
     expect(screen.queryByRole("columnheader", { name: "Actual result" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Next left output" })).toBeNull()
@@ -198,7 +198,7 @@ describe("Scoring simulator", () => {
 
     await user.click(screen.getByRole("button", { name: /rejected scenario/i }))
     expect(screen.getByText("Failed", { selector: "span" })).toBeTruthy()
-    expect(screen.getByRole("img", { name: /authoritative result unavailable/i })).toBeTruthy()
+    expect(screen.getByRole("figure", { name: /authoritative result unavailable/i })).toBeTruthy()
 
     expect(screen.getByRole("button", { name: "Next mismatch" }).hasAttribute("disabled")).toBe(true)
     await user.click(screen.getByRole("button", { name: /Rejection: Authoritative result unavailable/ }))

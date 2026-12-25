@@ -61,7 +61,7 @@ export type IdentityReview = z.infer<typeof editionSchema> & {
 }
 
 /** Load trusted, repository-reviewed data, never a source-supplied override. */
-export function loadCommitteeReviewData(input: unknown) {
+export function loadCommitteeReviewData<Input>(input: Input) {
   const datasets = z.array(datasetSchema).parse(input)
   const identities: IdentityReview[] = []
   const historicalAssignments: IdentityReview[] = []

@@ -44,6 +44,7 @@ export function compareImages(
     includeAA: true,
     threshold: 0
   })
+
   const sizeChanged = beforeImage.width !== afterImage.width || beforeImage.height !== afterImage.height
 
   // An ignored area that reaches the edge can make the whole image larger without changing anything else.
@@ -70,6 +71,7 @@ export function isEmptyBeyond(picture: Uint8Array, size: ImageSize): boolean {
   const row = width * 4
   const rows = Array.from({ length: height }, (_, y) => y * row)
   const isRowRepeated = (y: number) => data.compare(data, (y - 1) * row, y * row, y * row, (y + 1) * row) === 0
+
   const isColumnRepeated = (x: number) =>
     rows.every((start) => data.readUInt32LE(start + x * 4) === data.readUInt32LE(start + (x - 1) * 4))
 

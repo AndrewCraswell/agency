@@ -1,11 +1,12 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { Message } from "../../../../review/model.ts"
 import { sampleConversation } from "../../../testing/samples.ts"
 import { describeEmail, describeReplies, foldMessages, headingOf, linkToConversation } from "./Conversation.utils.ts"
 
 const pinned = sampleConversation("t1")
 const general = sampleConversation("t5")
-const [message] = pinned.messages as readonly [Message]
+const message = pinned.messages[0]!
+
 const kat = { id: "kat", name: "Kat Larsson", memberCount: null }
 const systems = { id: "systems", name: "Design systems", memberCount: 6 }
 

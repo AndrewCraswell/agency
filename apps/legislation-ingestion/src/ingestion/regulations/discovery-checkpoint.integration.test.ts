@@ -3,7 +3,7 @@ import { digest, unitIdentity } from "@repo/legislation-core/legal-text/contract
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test"
 import {
   commitLegalDiscoveryPage,
   legalDiscoveryScope,
@@ -43,7 +43,7 @@ function unit(title: number) {
   return legalDiscoveryUnitSchema.parse({ ...values, key: unitIdentity(values) })
 }
 
-describe.skipIf(databaseUrl === undefined).sequential("durable regulatory discovery checkpoints", () => {
+describe.skipIf(databaseUrl === undefined)("durable regulatory discovery checkpoints", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 })
   beforeAll(async () => {
     await migrate(drizzle(pool), {

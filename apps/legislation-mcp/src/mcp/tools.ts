@@ -2,6 +2,7 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server"
 import { errorContext, type Logger } from "@repo/legislation-core/observability/logger"
 import type { Telemetry } from "@repo/legislation-core/observability/telemetry"
 import { createLegislationResearchTools, type LegislationQueryApi } from "@repo/legislation-core/research/tools"
+import { z } from "zod"
 
 export function createLegislationMcpHandler(service: LegislationQueryApi, logger: Logger, telemetry?: Telemetry) {
   return createMcpHandler(
@@ -17,7 +18,7 @@ export function createLegislationMcpHandler(service: LegislationQueryApi, logger
             outputSchema: definition.outputSchema,
             ...(definition.annotations && { annotations: definition.annotations })
           },
-          (input) => definition.execute(input)
+          (input) => definition.execute(z.json().parse(input))
         )
       }
 

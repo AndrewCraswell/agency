@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { migrateDatabase } from "./migrate"
 import * as schema from "./schema/schema"
 
@@ -14,7 +14,7 @@ if (databaseUrl) {
   }
 }
 
-describe.skipIf(!databaseUrl).sequential("canonical PostgreSQL baseline", () => {
+describe.skipIf(!databaseUrl)("canonical PostgreSQL baseline", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 })
   const database = drizzle(pool, { schema })
 

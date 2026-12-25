@@ -19,6 +19,7 @@ export interface SamplePageProps {
 
 const LINKS = ["Flights", "My trips", "Check in"]
 const CHOSEN_DAY = "Thu 14"
+
 const DAYS = [
   { day: "Tue 12", price: 702 },
   { day: "Wed 13", price: 688 },
@@ -27,6 +28,7 @@ const DAYS = [
   { day: "Sat 16", price: 790 },
   { day: "Sun 17", price: 655 }
 ]
+
 export const FLIGHTS = [
   { leaves: "10:25", arrives: "14:00", duration: "10 h 35 min", stops: "Direct", price: 648 },
   { leaves: "11:50", arrives: "15:30", duration: "10 h 40 min", stops: "Direct", price: 731 },

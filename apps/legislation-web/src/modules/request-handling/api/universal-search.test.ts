@@ -1,8 +1,8 @@
 import { createServer, type Server } from "node:http"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import {
   createUniversalSearchApiHandler,
   type UniversalProductSearchInput,
@@ -68,7 +68,7 @@ async function start(api: UniversalSearchApi): Promise<string> {
   return `http://127.0.0.1:${address.port}`
 }
 
-async function search(baseUrl: string, body: unknown, suffix = "") {
+async function search(baseUrl: string, body: JsonValue | undefined, suffix = "") {
   return await fetch(`${baseUrl}/api/search/all${suffix}`, {
     body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
@@ -91,14 +91,14 @@ function isSearchResponse(value: unknown): value is SearchResponse {
     return false
   }
 
-  const data = Reflect.get(value, "data")
-  const meta = Reflect.get(value, "meta")
+  const data = "data" in value ? value.data : undefined
+  const meta = "meta" in value ? value.meta : undefined
 
   if (!Array.isArray(data) || !isDataObject(meta)) {
     return false
   }
 
-  const nextCursor = Reflect.get(meta, "nextCursor")
+  const nextCursor = "nextCursor" in meta ? meta.nextCursor : undefined
 
   return isString(nextCursor) || nextCursor === null
 }

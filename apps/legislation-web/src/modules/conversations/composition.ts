@@ -236,7 +236,7 @@ export type PresentationBlock = z.infer<typeof presentationBlockSchema>
 
 export type PresentationReference = z.infer<typeof presentationReferenceSchema>
 
-export function presentationEvidence(value: unknown) {
+export function presentationEvidence<Input>(value: Input) {
   const parsed = presentationBlockSchema.safeParse(value)
 
   if (parsed.success && parsed.data.state === "ready" && parsed.data.content?.kind === "evidence") {
@@ -246,7 +246,7 @@ export function presentationEvidence(value: unknown) {
   return undefined
 }
 
-export function presentationCitation(value: unknown) {
+export function presentationCitation<Input>(value: Input) {
   const evidence = presentationEvidence(value)
 
   return evidence ? `#citation-${evidence.citationRef ?? evidence.id}` : undefined
@@ -256,7 +256,7 @@ export function recordMentionHref(reference: PresentationReference) {
   return `#record-${reference.resultId}/${encodeURIComponent(reference.recordId)}`
 }
 
-export function presentationText(value: unknown) {
+export function presentationText<Input>(value: Input) {
   const parsed = presentationBlockSchema.safeParse(value)
 
   if (!parsed.success || parsed.data.state !== "ready") {
@@ -335,7 +335,7 @@ export function answerPlainText(message: UIMessage) {
     .join("\n\n")
 }
 
-export function presentationHistoryText(value: unknown) {
+export function presentationHistoryText<Input>(value: Input) {
   const parsed = presentationBlockSchema.safeParse(value)
 
   if (!parsed.success || parsed.data.state !== "ready") {

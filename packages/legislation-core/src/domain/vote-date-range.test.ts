@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { validateVoteDateRange, voteDateRangeSchema } from "./vote-date-range"
 
 describe("vote date range", () => {

@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event"
 import type { UIMessage } from "ai"
 import { StickToBottom } from "use-stick-to-bottom"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { presentationBlockSchema } from "../composition"
 import type { EvidenceSnapshot } from "../evidence"
 import type { ContentComponent, PresentationContent } from "../presentationContent"

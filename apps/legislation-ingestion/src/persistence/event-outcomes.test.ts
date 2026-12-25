@@ -1,5 +1,5 @@
-import type { LegislationDatabase } from "@repo/legislation-core/database/database"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
+import { createMockDatabase } from "../../tests/database.js"
 import { normalizeCanonicalEventOutcome, upsertCanonicalEventOutcomes } from "./event-outcomes.js"
 
 function canonicalOutcome() {
@@ -25,7 +25,7 @@ function canonicalOutcome() {
 
 describe("canonical event outcome ingestion", () => {
   it("does not touch persistence for an empty canonical batch", async () => {
-    await expect(upsertCanonicalEventOutcomes({} as LegislationDatabase, [])).resolves.toBeUndefined()
+    await expect(upsertCanonicalEventOutcomes(createMockDatabase(), [])).resolves.toBeUndefined()
   })
 
   it("retains only explicit, complete canonical facts", () => {

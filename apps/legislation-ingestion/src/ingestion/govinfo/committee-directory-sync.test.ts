@@ -1,6 +1,6 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
 import type { JsonFields } from "@repo/legislation-core/input"
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { loadConfig } from "../../config/config.js"
 import type { replaceEntitySnapshot } from "../../persistence/entities.js"
 import type { runIngestionJob } from "../job.js"

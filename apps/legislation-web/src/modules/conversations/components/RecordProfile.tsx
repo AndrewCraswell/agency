@@ -18,13 +18,15 @@ import * as styles from "./RecordProfile.css"
 const date = (value: string) =>
   new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`))
 
-const materialStates: Record<string, string> = {
-  pending: "Text is waiting to be processed.",
-  processing: "Text is being prepared.",
-  failed: "Text processing failed. The original source may still be available.",
-  unsupported: "This format cannot be previewed here.",
-  processed: "No readable text was returned."
-}
+const materialStates = new Map(
+  Object.entries({
+    pending: "Text is waiting to be processed.",
+    processing: "Text is being prepared.",
+    failed: "Text processing failed. The original source may still be available.",
+    unsupported: "This format cannot be previewed here.",
+    processed: "No readable text was returned."
+  })
+)
 
 export function RecordProfile({
   kind,
@@ -228,7 +230,7 @@ export function RecordProfile({
                     ))
                   ) : (
                     <p>
-                      {materialStates[details.processingStatus ?? ""] ?? "Text is not available for this material."}
+                      {materialStates.get(details.processingStatus ?? "") ?? "Text is not available for this material."}
                     </p>
                   )}
                 </div>

@@ -21,6 +21,7 @@ export interface BoxFieldProps {
 }
 
 const LINE_HEIGHT = 20
+
 /** Keeps the height of a line that is still empty. */
 const EMPTY_LINE = "\u200B"
 

@@ -1,10 +1,10 @@
 # Agency monorepo
 
-A Turborepo and pnpm monorepo for the agency's applications and shared packages.
+A Vite+ and pnpm monorepo for the agency's applications and shared packages.
 
 ## What's inside?
 
-This Turborepo includes the following packages and apps:
+The workspace includes the following packages and apps.
 
 ### Apps and Packages
 
@@ -15,7 +15,7 @@ This Turborepo includes the following packages and apps:
 - [@repo/legislation-core](packages/legislation-core/README.md): shared contracts, database schema and primitives
 - [@better-apps/refracto](packages/refracto/README.md): visual regression testing for Storybook
 - `scoring`: fencing scoring application and supporting tools
-- `@repo/oxlint-config`: shared [oxlint](https://oxc.rs) configuration
+- [Outstand](apps/outstand/): social media management for agencies
 - `@repo/storybook-config`: shared [Storybook](https://storybook.js.org) configuration
 - `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
 
@@ -31,15 +31,14 @@ pnpm install
 For legislation setup, including local credentials after the workspace moves, see the
 [runtime guide](apps/legislation-web/docs/operations/development.md). From the repository root,
 `pnpm verify:legislation` runs the five-package legislation verification suite, including the diffing package.
-`pnpm verify` currently delegates to that same legislation-only gate; it is not a full monorepo check. Database release
-commands are owned by web and delegate to core. `pnpm verify:refracto` runs every check for Refracto.
+`pnpm verify` checks formatting, lint, types, unused code and workspace coverage. Database release commands are owned by
+web and delegate to core. `pnpm verify:refracto` runs every check for Refracto.
 
 ### Utilities
 
-This Turborepo has some additional tools already setup for you:
+Vite+ runs workspace tasks and manages the hooks in `.vite-hooks/`.
 
 - [TypeScript](https://www.typescriptlang.org/) for static type checking
 - [oxlint](https://oxc.rs) for code linting
 - [oxfmt](https://oxc.rs) for code formatting
 - [Vitest](https://vitest.dev) for testing
-- [Lefthook](https://lefthook.dev) for Git hooks

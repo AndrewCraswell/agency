@@ -12,6 +12,7 @@ export interface StorybookButtonProps {
 export function StorybookButton({ runId }: StorybookButtonProps) {
   const { storybookProblem, openStorybook } = useOpenStory(runId)
   const hasProblem = storybookProblem !== null
+
   const button = (
     <Button
       icon={<StorybookLogo isMuted={hasProblem} />}

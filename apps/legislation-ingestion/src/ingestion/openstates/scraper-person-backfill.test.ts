@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { type ScraperPersonBackfillPlan, scraperPersonBackfillPlanSha256 } from "./scraper-person-backfill.js"
 
 function plan(): ScraperPersonBackfillPlan {

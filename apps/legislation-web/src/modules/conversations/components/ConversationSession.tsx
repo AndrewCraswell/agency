@@ -120,7 +120,7 @@ function createChatSession(snapshot?: DevelopmentConversation, ownerKey?: string
         return {
           ...current,
           metadata: {
-            ...(metadata.success ? metadata.data : {}),
+            ...(metadata.success && metadata.data),
             responseObservation: {
               finishReason: finishReason ?? null,
               isAbort,
@@ -393,7 +393,7 @@ export function ConversationSession({ children }: ConversationSessionProps) {
             ? {
                 ...message,
                 metadata: {
-                  ...(metadata.success ? metadata.data : {}),
+                  ...(metadata.success && metadata.data),
                   responseObservation: { isCancelled: true }
                 }
               }

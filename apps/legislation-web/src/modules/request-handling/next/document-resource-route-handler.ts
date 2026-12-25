@@ -147,10 +147,10 @@ function createMeetingDetailReadApi(
   const meetingRepository = createMeetingReadRepository(database)
 
   return {
-    getMeetingRead: meetingRepository.getMeetingRead,
+    getMeetingRead: meetingRepository.getMeetingRead.bind(meetingRepository),
     listMeetingAgenda: async (input) => await listMeetingAgenda(database, input),
     listMeetingDocuments: async (input) => await listMeetingDocuments(database, input),
-    listMeetingOrganizations: meetingRepository.listMeetingOrganizations,
+    listMeetingOrganizations: meetingRepository.listMeetingOrganizations.bind(meetingRepository),
     listMeetingParticipants: async (input) => await listMeetingParticipants(database, input)
   }
 }

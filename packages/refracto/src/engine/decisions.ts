@@ -72,6 +72,7 @@ function changeResults(
   // Approvals that waited for a rejected story count from the moment that nothing is rejected any more.
   const endsWait = holdsBackApprovals(run) && !holdsBackApprovals({ ...run, results: changed })
   const results = endsWait ? changed.map((result) => setHeld(result, [])) : changed
+
   const changes = run.results.flatMap((result, index) => {
     const next = results[index]!
 
@@ -164,12 +165,15 @@ export async function saveFlakyMark(
   return records.updateRun(run.id, (latest) =>
     updateApproved(records, latest, (current, baselines) => {
       const approved = [baselines, ...earlier.map(({ entries }) => entries)]
+
       // Nobody has to look at a flaky story, so without an approved image one that never worked would pass.
       const canBeFlaky = ({ key, outcome }: StoryResult) =>
         outcome.status !== "removed" && approved.some((entries) => Boolean(entries[key]?.image))
+
       const marked = current.results.filter(
         (result) => storyIds.includes(result.storyId) && (!isFlaky || canBeFlaky(result))
       )
+
       const refused = isFlaky && storyIds.find((id) => !marked.some(({ storyId }) => storyId === id))
 
       if (refused) {
@@ -205,6 +209,7 @@ export async function saveReview(
         decision === "rejected" &&
         latest.results.some((result) => result.key === key && result.decisions[part] === "accepted")
     )
+
     const current = takenBack.length > 0 ? await updateApproved(records, latest, decide(takenBack)) : latest
     const reviewed = { ...applyDecisions(current, decisions).run, review }
 
@@ -311,6 +316,7 @@ function findReplacedEntry(result: StoryResult, current: BaselineEntry | null): 
   const released = setHeld(result, [])
   const choices = [null, "accepted"] as const
   const recorded = [{}, { failure: "accepted" }] as const
+
   const isOwn = choices.some((image) =>
     choices.some((violations) =>
       recorded.some((failure) =>

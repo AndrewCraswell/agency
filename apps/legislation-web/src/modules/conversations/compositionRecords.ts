@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { presentationReferenceSchema, type PresentationReference } from "./composition"
 import type { EntityPage } from "./entityResults"
 import { contentReferenceSchema, presentationContentSchema, type PresentationContent } from "./presentationContent"
@@ -18,7 +19,7 @@ export function createPresentationRecords(sessionKey: string, store = resultStor
         contents.set(item.id, presentationContentSchema.parse(item))
       }
     },
-    resolveContent(reference: unknown) {
+    resolveContent(reference: JsonValue | undefined) {
       const { contentId } = contentReferenceSchema.parse(reference)
       const content = contents.get(contentId)
 
@@ -50,7 +51,7 @@ export function createPresentationRecords(sessionKey: string, store = resultStor
 
       return { ...reference, resultId }
     },
-    resolve(reference: unknown) {
+    resolve(reference: JsonValue | undefined) {
       const selection = presentationReferenceSchema.parse(reference)
 
       if (!resultIds.has(selection.resultId)) {

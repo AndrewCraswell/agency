@@ -14,14 +14,16 @@ const inputSchema = z
   .max(128)
 
 /** Candidate coassignment evidence only; lexical similarity cannot establish semantic independence. */
-export function screenRegulatoryNearDuplicates(value: unknown) {
+export function screenRegulatoryNearDuplicates<Input>(value: Input) {
   const input = inputSchema.parse(value).sort((a, b) => {
     if (a.versionId < b.versionId) {
       return -1
     }
+
     if (a.versionId > b.versionId) {
       return 1
     }
+
     return 0
   })
 

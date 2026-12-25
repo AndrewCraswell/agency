@@ -17,6 +17,7 @@ export interface AppProvidersProps {
 
 /** Beside the rail. */
 const TOAST_OFFSET = { vertical: 20, horizontal: 100 }
+
 /** In a small window, messages come from the top, because the picture and its buttons fill the rest of it. */
 const SMALL_TOAST_OFFSET = { vertical: 0 }
 

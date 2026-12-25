@@ -5,7 +5,7 @@ import {
   researchResultByteLimit,
   researchResultFragmentSchema
 } from "@repo/legislation-core/research/result-pages"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { z } from "zod"
 
 const pageSchema = z.object({
@@ -120,7 +120,7 @@ describe("shared research results", () => {
     })
 
     const collected: unknown[] = []
-    let request: JsonFields = { id: document.billId, documentId: document.id }
+    const request: JsonFields = { id: document.billId, documentId: document.id }
 
     for (let count = 0; count < 26; count++) {
       const selection = readResultPage("get_bill_text", request)
@@ -137,7 +137,7 @@ describe("shared research results", () => {
         break
       }
 
-      request = { ...request, cursor: result.nextCursor }
+      request.cursor = result.nextCursor
     }
 
     expect(collected).toEqual(items)

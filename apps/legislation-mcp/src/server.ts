@@ -104,7 +104,7 @@ function requestBody(request: IncomingMessage): ReadableStream<Uint8Array> {
           controller.enqueue(value)
         }
       },
-      async cancel(reason: unknown) {
+      async cancel(reason) {
         try {
           await reader.cancel(reason)
         } finally {

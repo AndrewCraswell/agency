@@ -3,6 +3,7 @@ import {
   validateLegalCitationResponse
 } from "@repo/legislation-core/api-client/legal-citation-contract"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonValue } from "@repo/legislation-core/input"
 import {
   apiResource,
   assertAllowedQueryParameters,
@@ -13,7 +14,9 @@ import {
   type HttpApiHandler
 } from "./http"
 
-export function createLegalCitationApiHandler(resolve: (input: unknown) => Promise<unknown>): HttpApiHandler {
+export function createLegalCitationApiHandler<Result>(
+  resolve: (input: JsonValue | undefined) => Promise<Result>
+): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
 

@@ -25,6 +25,7 @@ const TABS: readonly { value: Show; label: string; includes: (run: RunSummary) =
   },
   { value: "main", label: "On main", includes: ({ isOnMain }) => isOnMain }
 ]
+
 const params = {
   show: parseAsStringLiteral(TABS.map(({ value }) => value)).withDefault("all"),
   filter: parseAsString.withDefault("")
@@ -54,7 +55,13 @@ export function AllRuns({ runs }: AllRunsProps) {
       <TabList
         selectedValue={show}
         className={classes.tabs}
-        onTabSelect={(_, { value }) => setParams({ show: value as Show })}
+        onTabSelect={(_, { value }) => {
+          const tab = TABS.find((option) => option.value === value)
+
+          if (tab) {
+            void setParams({ show: tab.value })
+          }
+        }}
       >
         {TABS.map(({ value, label }) => (
           <Tab key={value} value={value}>

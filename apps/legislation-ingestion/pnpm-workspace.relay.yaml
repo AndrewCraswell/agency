@@ -10,16 +10,24 @@ packageExtensions:
   "circuit-json@0.0.465":
     dependencies:
       zod: 3.25.76
+# Versions locked once for the whole monorepo. Reference them with "catalog:".
 catalog:
   "@types/node": 24.13.2
   typescript: 7.0.1-rc
+  vite: npm:@voidzero-dev/vite-plus-core@1.4.0
+  vitest: 5.0.5
+  vite-plus: 1.4.0
+  "@vitest/browser-playwright": 5.0.5
+  "@vitest/coverage-v8": 5.0.5
+# React and React DOM must resolve to one exact, identical version: react-dom throws on a
+# mismatch.
 overrides:
   react: 19.2.7
   react-dom: 19.2.7
+  vite@*: "catalog:"
+  vitest@*: "catalog:"
 allowBuilds:
-  "@sentry/cli": false
   esbuild: true
-  lefthook: true
   msw: true
   "@parcel/watcher": true
   "@prisma/client": true
@@ -30,6 +38,18 @@ allowBuilds:
   sharp: true
   "@depot/cli": true
   "@swc/core": true
+  "@sentry/cli": false
+  "@scarf/scarf": false
+  workerd: false
 minimumReleaseAgeExclude:
+  - rulesync@43.5.0
+  - skills@1.7.6
   - vite@8.1.3
   - chromatic@18.0.1
+peerDependencyRules:
+  allowAny:
+    - vite
+    - vitest
+  allowedVersions:
+    vite: "*"
+    vitest: "*"

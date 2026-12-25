@@ -2,7 +2,7 @@ import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { regulatoryParserContract, regulatoryRecordSchema } from "@repo/legislation-core/legal-text/parser-contract"
 import { buildLegalTextProjection } from "@repo/legislation-core/legal-text/reader-text"
 import { officialFederalRights } from "@repo/legislation-core/legal-text/storage-contract"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { verifyEvaluationPublicationSnapshot } from "./embedding-canonical-publication.js"
 
 function snapshot(html = false) {

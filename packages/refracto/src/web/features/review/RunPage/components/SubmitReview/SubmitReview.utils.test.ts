@@ -1,19 +1,23 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { Reviewer, RunSummary } from "../../../../../../review/model.ts"
 import { sampleRun } from "../../../../../testing/samples.ts"
 import { describeNextStep, describeResult, findStanding } from "./SubmitReview.utils.ts"
 
 const run = sampleRun("1042")
 const [someone] = run.reviewers
+
 const reviewer = (name: string, state: Reviewer["state"], isOptional = false): Reviewer => ({
   ...someone!,
   person: { ...someone!.person, id: name, name: `${name} Smith` },
   state,
   isOptional
 })
+
 const withReviewers = (...reviewers: Reviewer[]): RunSummary => ({ ...run, neededApprovals: 2, reviewers })
+
 const next = (reviewed: RunSummary, isRejecting = false) =>
   describeNextStep(reviewed, isRejecting, findStanding(reviewed, "Me"))
+
 const result = (reviewed: RunSummary) => describeResult(reviewed, false, findStanding(reviewed, "Me"))
 const me = reviewer("Me", "waiting")
 

@@ -4,15 +4,17 @@ import { findContainerTool, runTool } from "./containerTools.ts"
 import { prepareImage } from "./prepareImage.ts"
 import { findPublishedImage } from "./publishedImage.ts"
 
-const COMMANDS: Record<string, () => Promise<string>> = {
-  name: captureImageName,
-  fetch: fetchImage,
-  build,
-  published
-}
+const COMMANDS = new Map(
+  Object.entries({
+    name: captureImageName,
+    fetch: fetchImage,
+    build,
+    published
+  } satisfies Record<string, () => Promise<string>>)
+)
 
 const [name = ""] = process.argv.slice(2)
-const command = COMMANDS[name]
+const command = COMMANDS.get(name)
 
 if (command) {
   try {

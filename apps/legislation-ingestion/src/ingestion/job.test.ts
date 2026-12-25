@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { ingestionLeaseHandoffAt } from "./job.js"
 
 describe("ingestion lease handoff", () => {

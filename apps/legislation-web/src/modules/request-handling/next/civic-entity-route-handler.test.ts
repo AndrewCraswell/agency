@@ -1,6 +1,6 @@
-import { isFunction } from "es-toolkit"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import type { HttpApiHandler } from "../api/http"
+import { type CompositeHandler, invoke, executeRoute } from "./route-test-driver"
 
 type HandlerFactory = (...arguments_: readonly unknown[]) => HttpApiHandler
 
@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
   return {
     calendarHandler: vi.fn<HandlerFactory>(handler),
     civicScopedHandler: vi.fn<HandlerFactory>(handler),
-    createComposite: vi.fn<(handlers: readonly HttpApiHandler[]) => HttpApiHandler>((handlers) =>
+    createComposite: vi.fn<(handlers: readonly HttpApiHandler[]) => CompositeHandler>((handlers) =>
       Object.assign(
         vi.fn<HttpApiHandler>(async (request, response) => {
           for (const routeHandler of handlers) {
@@ -86,10 +86,10 @@ vi.mock("../api/person-membership-read-routes.js", () => ({
 vi.mock("../api/vote-read-routes.js", () => ({ createVoteReadApiHandler: mocks.voteHandler }))
 
 vi.mock("../../legislation/runtime/runtime.js", () => ({
-  getNextLegislationApplication: vi.fn<() => unknown>(() => ({
+  getNextLegislationApplication: () => ({
     config: { auth: { mode: "disabled" }, server: { publicApiBaseUrl: "https://api.example.test" } },
     database: {}
-  }))
+  })
 }))
 
 import { createCivicEntityRequestHandler, handleCivicEntityRequest } from "./civic-entity-route-handler"
@@ -100,16 +100,7 @@ afterEach(() => {
 
 describe("civic entity Next composition", () => {
   it("composes exactly the fourteen civic entity operations with one handler owner each", async () => {
-    mocks.execute.mockImplementation(async (request, handler) => {
-      const url = new URL(request.url)
-
-      const handled = await Reflect.apply(handler, undefined, [
-        { method: request.method, url: `${url.pathname}${url.search}` },
-        {}
-      ])
-
-      return new Response(JSON.stringify({ handled }))
-    })
+    mocks.execute.mockImplementation(executeRoute)
 
     await handleCivicEntityRequest(new Request("https://api.example.test/api/people"))
 
@@ -133,13 +124,13 @@ describe("civic entity Next composition", () => {
 
     expect(mocks.organizationDetailHandler).toHaveBeenCalledWith(expect.any(Object))
 
-    const composition = mocks.createComposite.mock.results[0]?.value
+    const composition = mocks.createComposite.mock.results[0]
 
-    if (!isFunction(composition)) {
+    if (composition?.type !== "return") {
       throw new Error("Expected civic entity routes to create a composite handler")
     }
 
-    const handlers = Reflect.get(composition, "handlers")
+    const handlers = composition.value.handlers
 
     if (!Array.isArray(handlers)) {
       throw new Error("Expected the composite handler to receive route handlers")
@@ -205,9 +196,7 @@ describe("civic entity Next composition", () => {
 })
 
 async function matchedHandlerCount(handlers: readonly HttpApiHandler[], method: string, url: string): Promise<number> {
-  const results = await Promise.all(
-    handlers.map(async (handler) => await Reflect.apply(handler, undefined, [{ method, url }, {}]))
-  )
+  const results = await Promise.all(handlers.map(async (handler) => await invoke(handler, method, url)))
 
   return results.filter(Boolean).length
 }
