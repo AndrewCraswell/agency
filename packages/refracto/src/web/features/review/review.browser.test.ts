@@ -1003,6 +1003,10 @@ describe("a story with an ignored element", () => {
   const PAGE_COLOR = [255, 240, 200]
   const TITLE_HEIGHT = 40
   const ELEMENT_WIDTH = 200
+  const STRIPE_COLOR = [196, 43, 28]
+
+  /** Wide enough for two lines, on the screen. */
+  const STRIPES_SIZE = 16
 
   /** A page with a color of its own. When the green element is high, the page is larger than the window. */
   const office = (color: string, height: number, content = "", titleHeight = TITLE_HEIGHT) => `
@@ -1037,14 +1041,39 @@ describe("a story with an ignored element", () => {
 
   const stripesOf = (page: Page) => stageOf(page).locator("[data-custom='ignored area']")
 
-  /** Reads the color at a place on the picture, in the picture's own pixels. The stripes say where the picture is. */
-  async function readColor(page: Page, stripes: Locator, left: number, top: number) {
+  /**
+   * Reads the colors of a square on the screen. It starts at a place on the picture, in the picture's own pixels. The
+   * stripes say where the picture is.
+   */
+  async function readColors(page: Page, stripes: Locator, [left, top]: readonly [number, number], size: number) {
     const box = (await stripes.boundingBox())!
     const scale = box.width / ELEMENT_WIDTH
-    const spot = { x: box.x + left * scale, y: box.y + (top - TITLE_HEIGHT) * scale, width: 1, height: 1 }
-    const { data } = PNG.sync.read(await page.screenshot({ clip: spot }))
+    const square = { x: box.x + left * scale, y: box.y + (top - TITLE_HEIGHT) * scale, width: size, height: size }
+    const { data } = PNG.sync.read(await page.screenshot({ clip: square }))
 
-    return [...data.subarray(0, 3)]
+    return Array.from({ length: data.length / 4 }, (_, pixel) => [...data.subarray(pixel * 4, pixel * 4 + 3)])
+  }
+
+  const readColor = async (page: Page, stripes: Locator, left: number, top: number) =>
+    (await readColors(page, stripes, [left, top], 1))[0]!
+
+  /**
+   * How much of each pixel in the stripes is red, from 0 to 1. The rest of it has to be the page, as it looks beside the
+   * stripes. So this fails when anything else shows through.
+   */
+  async function readRedShares(page: Page, stripes: Locator) {
+    const paper = await readColor(page, stripes, ELEMENT_WIDTH + 10, 100)
+
+    return (await readColors(page, stripes, [170, 100], STRIPES_SIZE)).map((color) => {
+      const share = (paper[1]! - color[1]!) / (paper[1]! - STRIPE_COLOR[1]!)
+
+      for (const [channel, value] of color.entries()) {
+        const expected = paper[channel]! + (STRIPE_COLOR[channel]! - paper[channel]!) * share
+        expect(Math.abs(value - expected)).toBeLessThan(3)
+      }
+
+      return share
+    })
   }
 
   it("has stripes on an empty area in every view, wherever the element ends", async () => {
@@ -1058,10 +1087,12 @@ describe("a story with an ignored element", () => {
     ] as const) {
       await page.getByRole("radio", { name: view }).click()
       await expect.poll(() => stripesOf(page).count()).toBe(count)
-      const [red = 0, green = 0, blue = 0] = await readColor(page, stripesOf(page).last(), 180, 100)
+      const shares = await readRedShares(page, stripesOf(page).last())
 
-      expect(red - green).toBeGreaterThan(40)
-      expect(red - blue).toBeGreaterThan(40)
+      // Strong lines, and a weaker red between them.
+      expect(Math.max(...shares)).toBeGreaterThan(0.7)
+      expect(Math.min(...shares)).toBeGreaterThan(0.1)
+      expect(Math.min(...shares)).toBeLessThan(0.4)
     }
 
     // Only the title differs. The page doesn't, although the element made it larger.

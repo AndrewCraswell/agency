@@ -12,6 +12,6 @@ export const useIgnoredAreasStyles = makeStyles({
     boxSizing: "border-box",
     border: `1px solid ${LINE}`,
     borderRadius: tokens.borderRadiusSmall,
-    background: `${LINES} border-box, ${fade(IGNORED_COLOR, 50)}`
+    background: `${LINES} border-box, ${fade(IGNORED_COLOR, 20)}`
   }
 })

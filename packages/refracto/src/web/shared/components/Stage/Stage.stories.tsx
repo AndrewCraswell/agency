@@ -1,22 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { fn, type userEvent, type within } from "storybook/test"
-import { sampleConversation, sampleIgnoringShot, sampleShot } from "../../../testing/samples.ts"
+import { sampleConversation, sampleShot } from "../../../testing/samples.ts"
 import { withSpace } from "../../../testing/withSpace.tsx"
 import { Stage } from "./Stage.tsx"
 
 const button = sampleShot("button--primary")
 const table = sampleShot("table--default")
-const card = { ...sampleIgnoringShot(), ...sampleIgnoringShot().compared }
-const LONGER_PAGE = { width: 308, height: 384 }
-
-/** The same card on a dark page. Its title is white in both pictures, so only the line below it differs. */
-const darkCard = {
-  ...card,
-  areas: card.areas.slice(1),
-  after: { ...card.after!, url: "/pictures/card-elevated--dark-d--compared.png", background: "#292929" },
-  before: { ...card.before!, url: "/pictures/card-elevated--color--dark-d--compared.png", background: "#292929" }
-}
-
 const conversation = sampleConversation("t2")
 
 const comments = {
@@ -84,32 +73,6 @@ export const Slider: Story = { args: { view: "slider" } }
 export const Overlay: Story = { args: { view: "overlay" } }
 
 export const Difference: Story = { args: { view: "difference" } }
-
-export const IgnoredElement: Story = { args: { pictures: card, label: "Card elevated" } }
-
-export const IgnoredElementInSlider: Story = {
-  args: { pictures: darkCard, label: "Card elevated", view: "slider" }
-}
-
-export const IgnoredElementInOverlay: Story = {
-  args: { pictures: card, label: "Card elevated", view: "overlay" }
-}
-
-export const IgnoredElementInDifference: Story = {
-  args: { pictures: darkCard, label: "Card elevated", view: "difference" }
-}
-
-/** A list that got longer, so the page did too. Without the list, the picture is as large as the window. */
-export const IgnoredElementBelowThePicture: Story = {
-  args: {
-    pictures: {
-      ...darkCard,
-      after: { ...darkCard.after, ignored: [[24, 204, 260, 180]], page: LONGER_PAGE },
-      before: { ...darkCard.before, ignored: [[24, 204, 260, 90]], page: LONGER_PAGE }
-    },
-    label: "Card elevated"
-  }
-}
 
 export const NothingToCompareWith: Story = { args: { pictures: { ...button, before: null, areas: [] } } }
 
