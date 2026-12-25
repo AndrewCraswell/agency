@@ -9,6 +9,7 @@
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
+
 export const DECISION_RECORD_SCHEMA_VERSION = 1
 export const MAX_RAW_CAPTURE_REFERENCES = 8
 export const MAX_DECISION_RECORD_ID_LENGTH = 128
@@ -213,7 +214,7 @@ export type DecisionRecord = Readonly<{
   schemaVersion: typeof DECISION_RECORD_SCHEMA_VERSION
 }>
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype
 }
 
@@ -476,7 +477,7 @@ function outcomeDecisionAtUs(outcome: DecisionRecordOutcome): number {
   }
 }
 
-function isStrictPlainData(value: unknown, seen = new WeakSet<object>()): boolean {
+function isStrictPlainData<Input>(value: Input, seen = new WeakSet<object>()): boolean {
   if (value === null || isString(value) || isBoolean(value)) {
     return true
   }
@@ -542,7 +543,7 @@ function deepFreeze<T>(value: T): T {
   return value
 }
 
-export function isDecisionRecord(value: unknown): value is DecisionRecord {
+export function isDecisionRecord<Input>(value: Input): value is Input & DecisionRecord {
   if (
     !(
       isStrictPlainData(value) &&
@@ -587,7 +588,7 @@ export function isDecisionRecord(value: unknown): value is DecisionRecord {
 }
 
 /** Rejects an incompatible schema revision or an incomplete decision payload. */
-export function parseDecisionRecord(value: unknown): DecisionRecord {
+export function parseDecisionRecord<Input>(value: Input): DecisionRecord {
   if (!isDecisionRecord(value)) {
     throw new TypeError("Unsupported or invalid decision record")
   }

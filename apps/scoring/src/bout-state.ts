@@ -1,7 +1,7 @@
 import { isNumber, isString } from "es-toolkit"
 import { createEpeeResistanceScoringState, type EpeeResistanceScoringState } from "./epee-resistance.js"
 import { createFoilScoringState, type FoilScoringState } from "./foil.js"
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import { createSabreScoringState, type SabreScoringState } from "./sabre.js"
 
@@ -66,7 +66,7 @@ function isWeapon(value: unknown): value is Weapon {
   return value === "epee" || value === "foil" || value === "sabre"
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value)
 }
 
@@ -116,7 +116,7 @@ export function createFreshBoutState(input: FreshBoutInput): BoutState {
  * Validates a request received from the supervisor path. Authorization
  * transport and authentication are outside this state-only contract.
  */
-export function parseBoutTransition(value: unknown): BoutTransition {
+export function parseBoutTransition(value: JsonValue | undefined): BoutTransition {
   if (!isRecord(value)) {
     throw new TypeError("Bout transitions must be objects")
   }

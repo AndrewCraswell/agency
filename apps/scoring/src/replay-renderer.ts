@@ -669,11 +669,8 @@ function serializedByteLength(value: ReplayRenderModel): number {
   return bytes
 }
 
-/**
- * Validates and renders one stored authoritative record. No samples are fed
- * into a scorer and no decision is recomputed.
- */
-export function renderReplayRecord(value: ReplayRenderInput): ReplayRenderModel {
+/** Check stored JSON before constructing a render model. */
+export function parseReplayInput(value: JsonValue | undefined) {
   const input = objectWithOptionalFields(value, ["applicationTime", "record"], ["record"], "Replay renderer input")
   const record = validateRecord(input.record)
 
@@ -681,6 +678,16 @@ export function renderReplayRecord(value: ReplayRenderInput): ReplayRenderModel 
     !Object.hasOwn(input, "applicationTime") || input.applicationTime === null
       ? null
       : validateApplicationTime(input.applicationTime, record)
+
+  return { record, applicationTime }
+}
+
+/**
+ * Validates and renders one stored authoritative record. No samples are fed
+ * into a scorer and no decision is recomputed.
+ */
+export function renderReplayRecord(value: ReplayRenderInput): ReplayRenderModel {
+  const { record, applicationTime } = parseReplayInput(value)
 
   const model = deepFreeze<ReplayRenderModel>({
     applicationTime: applicationTime === null ? null : cloneApplicationTime(applicationTime),

@@ -531,6 +531,10 @@ function deepFreeze<const Value>(value: Value): Value {
   return value
 }
 
+function describeInput(value: JsonValue | undefined) {
+  return isString(value) ? value : JSON.stringify(value)
+}
+
 /**
  * Validates and returns a deeply immutable glossary. Canonical names and
  * aliases share one namespace, so a duplicate or ambiguous alias fails closed.
@@ -540,9 +544,7 @@ export function validateScoringGlossary(value: JsonValue | undefined): ScoringGl
   requireExactKeys(glossary, ["revision", "terms", "units"], "glossary")
 
   if (glossary.revision !== SCORING_GLOSSARY_REVISION) {
-    throw new RangeError(
-      `Unsupported scoring glossary revision: ${isString(glossary.revision) ? glossary.revision : JSON.stringify(glossary.revision)}`
-    )
+    throw new RangeError(`Unsupported scoring glossary revision: ${describeInput(glossary.revision)}`)
   }
 
   if (!Array.isArray(glossary.units) || glossary.units.length === 0) {
@@ -637,7 +639,7 @@ export function resolveScoringGlossaryUnit(
   glossary: ScoringGlossary = SCORING_GLOSSARY
 ): GlossaryUnit {
   if (!isUnitCode(code)) {
-    throw new RangeError(`Unknown scoring glossary unit: ${isString(code) ? code : JSON.stringify(code)}`)
+    throw new RangeError(`Unknown scoring glossary unit: ${describeInput(code)}`)
   }
 
   const checkedGlossary = validateScoringGlossary(glossary)
@@ -683,9 +685,7 @@ export function validateScoringQuantity(fieldName: JsonValue | undefined, value:
   const term = resolveScoringGlossaryTerm(fieldName)
 
   if (term.kind !== "quantity" || term.unit === null) {
-    throw new TypeError(
-      `${isString(fieldName) ? fieldName : JSON.stringify(fieldName)} is not a measurable glossary field`
-    )
+    throw new TypeError(`${describeInput(fieldName)} is not a measurable glossary field`)
   }
 
   if (term.unit === "us") {

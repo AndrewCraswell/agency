@@ -10,7 +10,7 @@
 
 import { isBoolean, isFunction, isNumber, isString } from "es-toolkit"
 import { parseDecisionRecord, type DecisionRecord } from "./decision-record.js"
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import { TransportFrameError, decodeTransportFrame, type TransportFrameErrorCode } from "./transport-frame.js"
 import { resolveVirtualProcessorLinkDelivery, type VirtualLinkAttempt } from "./virtual-processor-link.js"
@@ -27,7 +27,7 @@ const MAX_UINT32 = 0xffff_ffff
  * M2-05 deliberately keeps a decision-record payload opaque. Its canonical
  * codec is therefore injected by the owning M0-05/M3 implementation.
  */
-export type AuthoritativeDecisionPayloadDecoder = (payload: Uint8Array) => unknown
+export type AuthoritativeDecisionPayloadDecoder = (payload: Uint8Array) => JsonValue
 
 export type VirtualEsp32RejectionReason =
   | "backpressure"
@@ -61,7 +61,7 @@ export type VirtualEsp32 = Readonly<{
   receive: (delivery: VirtualLinkAttempt) => VirtualEsp32Receipt
 }>
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value)
 }
 
@@ -79,7 +79,7 @@ function assertUint32(value: unknown, description: string): asserts value is num
   }
 }
 
-function assertOptions(value: unknown): asserts value is VirtualEsp32Options {
+function assertOptions<Input>(value: Input): asserts value is Input & VirtualEsp32Options {
   if (!isRecord(value)) {
     throw new TypeError("Virtual ESP32 options must be an object")
   }
@@ -107,7 +107,7 @@ function assertOptions(value: unknown): asserts value is VirtualEsp32Options {
   }
 }
 
-function assertSynchronous(value: unknown, description: string): void {
+function assertSynchronous<Result>(value: Result, description: string): void {
   if (
     (isDataObject(value) && "then" in value && isFunction(value.then)) ||
     (isFunction(value) && "then" in value && isFunction(value.then))
@@ -116,7 +116,7 @@ function assertSynchronous(value: unknown, description: string): void {
   }
 }
 
-function assertPlainDataObject(value: unknown, description: string): asserts value is JsonFields {
+function assertPlainDataObject<Input>(value: Input, description: string): asserts value is Input & JsonFields {
   if (!isRecord(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError(`${description} must be a plain object`)
   }
@@ -136,11 +136,11 @@ function assertPlainDataObject(value: unknown, description: string): asserts val
   }
 }
 
-function assertExactDataObject(
-  value: unknown,
+function assertExactDataObject<Input>(
+  value: Input,
   keys: readonly string[],
   description: string
-): asserts value is JsonFields {
+): asserts value is Input & JsonFields {
   assertPlainDataObject(value, description)
   const actualKeys = Reflect.ownKeys(value)
 
@@ -149,7 +149,7 @@ function assertExactDataObject(
   }
 }
 
-function assertCanonicalDataArray(value: unknown, description: string): asserts value is unknown[] {
+function assertCanonicalDataArray(value: unknown, description: string): asserts value is JsonValue[] {
   if (!Array.isArray(value)) {
     throw new TypeError(`${description} must be an array`)
   }
@@ -170,11 +170,11 @@ function assertCanonicalDataArray(value: unknown, description: string): asserts 
   }
 }
 
-function assertSignalFields(value: unknown): void {
+function assertSignalFields(value: JsonValue | undefined): void {
   assertExactDataObject(value, ["audible", "latched", "visual"], "Decision record signal")
 }
 
-function assertRawCaptureReferenceFields(value: unknown): void {
+function assertRawCaptureReferenceFields(value: JsonValue | undefined): void {
   assertExactDataObject(
     value,
     [
@@ -192,9 +192,13 @@ function assertRawCaptureReferenceFields(value: unknown): void {
   )
 }
 
-function assertOutcomeFields(value: unknown): void {
+function assertOutcomeFields(value: JsonValue | undefined): void {
   assertPlainDataObject(value, "Decision record outcome")
   const disposition = value.disposition
+
+  if (!isString(disposition)) {
+    throw new TypeError("Decision record outcome has an unrecognized disposition")
+  }
 
   switch (disposition) {
     case "qualified-hit":
@@ -274,7 +278,7 @@ function assertOutcomeFields(value: unknown): void {
 }
 
 /** Rejects non-v1 fields before a decoder result can cross into ESP32 storage. */
-function assertDecisionRecordFields(value: unknown): void {
+function assertDecisionRecordFields(value: JsonValue | undefined): void {
   assertExactDataObject(
     value,
     ["captureWindow", "decisionAtUs", "outcome", "provenance", "rawCaptureRefs", "recordId", "schemaVersion"],
@@ -316,7 +320,7 @@ type CloneContext = {
   seen: WeakSet<object>
 }
 
-function cloneRecordValue(value: unknown, context: CloneContext, depth: number): unknown {
+function cloneRecordValue(value: JsonValue | undefined, context: CloneContext, depth: number): JsonValue {
   /* v8 ignore start -- assertExactDecisionRecordShape has already rejected these defensive invalid-data branches. */
   if (value === null || isBoolean(value)) {
     return value
@@ -362,7 +366,7 @@ function cloneRecordValue(value: unknown, context: CloneContext, depth: number):
         throw new TypeError("Authoritative decision record arrays must use canonical data indices only")
       }
 
-      const cloned: unknown[] = []
+      const cloned: JsonValue[] = []
 
       for (let index = 0; index < value.length; index += 1) {
         const descriptor = Object.getOwnPropertyDescriptor(value, String(index))
@@ -420,11 +424,11 @@ function cloneRecordValue(value: unknown, context: CloneContext, depth: number):
   /* v8 ignore stop */
 }
 
-function cloneDecisionRecord(value: unknown): DecisionRecord {
+function cloneDecisionRecord(value: JsonValue | undefined): DecisionRecord {
   return parseDecisionRecord(cloneRecordValue(value, { entries: 1, seen: new WeakSet() }, 0))
 }
 
-function assertDeliveredStm32Attempt(value: unknown): asserts value is VirtualLinkAttempt {
+function assertDeliveredStm32Attempt<Input>(value: Input): asserts value is Input & VirtualLinkAttempt {
   /* v8 ignore start -- resolveVirtualProcessorLinkDelivery returns only private registry-issued delivered attempts with byte arrays. */
   if (!isRecord(value)) {
     throw new TypeError("Virtual ESP32 deliveries must be virtual processor-link attempts")

@@ -6,7 +6,8 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isString } from "es-toolkit"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
+import { z } from "zod"
 
 const applicationDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 let serverProcess: ChildProcess | undefined
@@ -187,18 +188,30 @@ describe("scenario observatory module integration", () => {
     const body = await response.text()
     const repeatedBody = await (await fetch(`${origin}/api/run`)).text()
 
-    const report = JSON.parse(body) as {
-      cases: {
-        evidence?: { reason?: unknown; status?: unknown }
-        scenario: { ruleRevision?: unknown; scenarioId?: unknown; scenarioIds?: unknown; traceabilityId?: unknown }
-        status: string
-      }[]
-      summary: {
-        executable: { failed: number; passed: number; total: number }
-        plannedRequirements: number
-      }
-      reportId: string
-    }
+    // Keep server key order for the byte-sensitive report digest.
+    const wire = z.record(z.string(), z.json()).parse(JSON.parse(body))
+
+    const report = z
+      .looseObject({
+        cases: z.array(
+          z.looseObject({
+            evidence: z.looseObject({ reason: z.string().optional(), status: z.string().optional() }).optional(),
+            scenario: z.looseObject({
+              ruleRevision: z.string().optional(),
+              scenarioId: z.string().optional(),
+              scenarioIds: z.array(z.string()).optional(),
+              traceabilityId: z.string().optional()
+            }),
+            status: z.string()
+          })
+        ),
+        summary: z.looseObject({
+          executable: z.looseObject({ failed: z.number(), passed: z.number(), total: z.number() }),
+          plannedRequirements: z.number()
+        }),
+        reportId: z.string()
+      })
+      .parse(wire)
 
     expect(response.status).toBe(200)
     expect(repeatedBody).toBe(body)
@@ -211,7 +224,7 @@ describe("scenario observatory module integration", () => {
     })
     expect(report.reportId).toBe(
       `sha256:${createHash("sha256")
-        .update(JSON.stringify({ cases: report.cases, summary: report.summary }))
+        .update(JSON.stringify({ cases: wire.cases, summary: wire.summary }))
         .digest("hex")}`
     )
     const parsedFailed = report.cases.filter(({ status }) => status === "failed").length

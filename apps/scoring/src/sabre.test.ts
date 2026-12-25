@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   SABRE_EXTERNAL_PATH_MAXIMUM_MILLI_OHMS,
   SABRE_RULES,

@@ -12,10 +12,11 @@
 
 import { isFunction } from "es-toolkit"
 import { isDataObject } from "./input.js"
+
 const DEFAULT_MAX_STEPS = 100_000
 const MAX_SAFE_MICROSECONDS = Number.MAX_SAFE_INTEGER
 
-export type VirtualClockCallback = (atUs: number) => unknown
+export type VirtualClockCallback = (atUs: number) => void
 
 export type VirtualClockOptions = {
   maxSteps?: number
@@ -59,7 +60,7 @@ function assertCallback(callback: VirtualClockCallback): void {
   }
 }
 
-function isThenable(value: unknown): value is PromiseLike<unknown> {
+function isThenable<Input>(value: Input): value is Input & PromiseLike<unknown> {
   if (!isDataObject(value) && !isFunction(value)) {
     return false
   }
@@ -67,7 +68,7 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
   return "then" in value && isFunction(value.then)
 }
 
-function assertSynchronousResult(value: unknown): void {
+function assertSynchronousResult<Result>(value: Result): void {
   if (isThenable(value)) {
     throw new TypeError("Virtual clock callbacks must complete synchronously")
   }

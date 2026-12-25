@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   advanceEpeeResistanceScoring,
   createEpeeResistanceScoringState,
@@ -15,7 +15,7 @@ import {
   type TimingBoundarySide,
   type TimingBoundaryVector
 } from "./timing-boundary.js"
-import { loadTimingTable, type TimingTable } from "./timing-table.js"
+import { loadTimingTable } from "./timing-table.js"
 
 const table = loadTimingTable("timing-1")
 const vectors = generateTimingBoundaryVectors(table)
@@ -121,6 +121,7 @@ function expectContactBoundary(vector: TimingBoundaryVector) {
   const qualifies = vector.position !== "below"
 
   let state
+
   if (vector.weapon === "epee") {
     state = replayEpee([epeeSample(0, vector.side, EPEE_HIT), epeeSample(vector.elapsedUs, vector.side, EPEE_HIT)])
   } else if (vector.weapon === "foil") {
@@ -135,7 +136,7 @@ function expectContactBoundary(vector: TimingBoundaryVector) {
     ])
   }
 
-  expect(state.hits, vector.id).toHaveLength(qualifies ? 1 : 0)
+  expect(state.hits).toHaveLength(qualifies ? 1 : 0)
 }
 
 function expectEpeeLockout(vector: TimingBoundaryVector) {
@@ -150,7 +151,7 @@ function expectEpeeLockout(vector: TimingBoundaryVector) {
     epeeSample(opposingStartUs + table.epee.contactMinimumUs, vector.side, EPEE_HIT)
   ])
 
-  expect(state.hits, vector.id).toHaveLength(vector.position === "above" ? 1 : 2)
+  expect(state.hits).toHaveLength(vector.position === "above" ? 1 : 2)
 }
 
 function expectFoilLockout(vector: TimingBoundaryVector) {
@@ -165,7 +166,7 @@ function expectFoilLockout(vector: TimingBoundaryVector) {
     foilSample(opposingStartUs + table.foil.contactBreakMinimumUs, vector.side, FOIL_ON_TARGET)
   ])
 
-  expect(state.hits, vector.id).toHaveLength(vector.position === "below" ? 2 : 1)
+  expect(state.hits).toHaveLength(vector.position === "below" ? 2 : 1)
 }
 
 function expectSabreBladeRegistration(vector: TimingBoundaryVector) {
@@ -178,7 +179,7 @@ function expectSabreBladeRegistration(vector: TimingBoundaryVector) {
     sabreSample(vector.elapsedUs, vector.side, SABRE_BLADE_TARGET)
   ])
 
-  expect(state.hits, vector.id).toHaveLength(vector.position === "above" ? 0 : 1)
+  expect(state.hits).toHaveLength(vector.position === "above" ? 0 : 1)
 }
 
 function expectSabreBladeRecovery(vector: TimingBoundaryVector) {
@@ -189,7 +190,7 @@ function expectSabreBladeRecovery(vector: TimingBoundaryVector) {
     sabreSample(vector.elapsedUs + table.sabre.minimumContactUs, vector.side, SABRE_READY)
   ])
 
-  expect(state.hits, vector.id).toHaveLength(vector.position === "below" ? 0 : 1)
+  expect(state.hits).toHaveLength(vector.position === "below" ? 0 : 1)
 }
 
 function expectSabreControlBreak(vector: TimingBoundaryVector) {
@@ -200,8 +201,8 @@ function expectSabreControlBreak(vector: TimingBoundaryVector) {
     sabreSample(vector.elapsedUs, vector.side, controlBreak)
   ])
 
-  expect(state.hits, vector.id).toEqual([])
-  expect(state[vector.side].whiteDiagnostic, vector.id).toBe(vector.position === "below" ? "white-off" : "white-on")
+  expect(state.hits).toEqual([])
+  expect(state[vector.side].whiteDiagnostic).toBe(vector.position === "below" ? "white-off" : "white-on")
 }
 
 function expectSabreLockout(vector: TimingBoundaryVector) {
@@ -216,7 +217,7 @@ function expectSabreLockout(vector: TimingBoundaryVector) {
     sabreSample(opposingStartUs + table.sabre.minimumContactUs, vector.side, SABRE_READY)
   ])
 
-  expect(state.hits, vector.id).toHaveLength(vector.position === "below" ? 2 : 1)
+  expect(state.hits).toHaveLength(vector.position === "below" ? 2 : 1)
 }
 
 function assertRuntimeVector(vector: TimingBoundaryVector): void {
@@ -280,11 +281,8 @@ describe("generated timing boundary vectors", () => {
 
   it("rejects numeric and forged explicit timing arguments before scoring", () => {
     expect(() =>
-      advanceEpeeResistanceScoring(
-        createEpeeResistanceScoringState(),
-        epeeSample(0, "left", EPEE_OPEN),
-        42 as unknown as TimingTable
-      )
+      // @ts-expect-error Timing tables must be objects.
+      advanceEpeeResistanceScoring(createEpeeResistanceScoringState(), epeeSample(0, "left", EPEE_OPEN), 42)
     ).toThrow(new TypeError("Timing table must be an object"))
 
     const forged = {
@@ -320,6 +318,7 @@ describe("generated timing boundary vectors", () => {
   })
 
   it.each(runtimeVectors)("executes $id against the loaded table", (vector) => {
+    expect.hasAssertions()
     assertRuntimeVector(vector)
   })
 

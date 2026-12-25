@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { JsonFields } from "./input.js"
-import { createVirtualClock, type VirtualClockCallback } from "./virtual-clock.js"
+import { createVirtualClock } from "./virtual-clock.js"
 
 describe("virtual scoring clock", () => {
   it("starts at zero and exposes the current time during callbacks", () => {
@@ -142,7 +142,8 @@ describe("virtual scoring clock", () => {
       )
     }
 
-    expect(() => clock.scheduleAt(0, "not a callback" as unknown as VirtualClockCallback)).toThrow(
+    // @ts-expect-error Timers require a callable callback.
+    expect(() => clock.scheduleAt(0, "not a callback")).toThrow(
       new TypeError("Virtual clock callbacks must be functions")
     )
     expect(() => clock.scheduleAt(0, callback)).not.toThrow()
@@ -201,21 +202,23 @@ describe("virtual scoring clock", () => {
     const clock = createVirtualClock()
     const thenProperty = String.fromCharCode(116, 104, 101, 110)
 
-    const withThen = (thenValue: unknown) => {
+    const withThen = (thenValue: number | (() => void)) => {
       const value: JsonFields = {}
       Object.defineProperty(value, thenProperty, { value: thenValue })
 
       return value
     }
 
-    const asyncCallback = (() => Promise.resolve()) as VirtualClockCallback
-    const thenableCallback = (() => withThen(() => undefined)) as VirtualClockCallback
-    const objectCallback = (() => ({})) as VirtualClockCallback
-    const functionCallback = (() =>
+    const asyncCallback = () => Promise.resolve()
+    const thenableCallback = () => withThen(() => undefined)
+    const objectCallback = () => ({})
+
+    const functionCallback = () =>
       function returnedFunction() {
         return
-      }) as VirtualClockCallback
-    const nonFunctionThenCallback = (() => withThen(1)) as VirtualClockCallback
+      }
+
+    const nonFunctionThenCallback = () => withThen(1)
 
     clock.scheduleAt(1, asyncCallback)
     expect(() => clock.advanceTo(1)).toThrow(new TypeError("Virtual clock callbacks must complete synchronously"))

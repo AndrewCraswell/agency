@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import type { ScenarioDisplayProjection } from "../../../src/scenario-display-projection"
 import { DeveloperDisplay } from "./DeveloperDisplay"
 
@@ -32,7 +32,7 @@ describe("Developer display", () => {
   it("renders the Pencil lamps, ground indicators, and whip-over status", () => {
     const { container } = render(<DeveloperDisplay projection={projection} />)
 
-    expect(screen.getByRole("img", { name: /authoritative result available/i })).toBeTruthy()
+    expect(screen.getByRole("figure", { name: /authoritative result available/i })).toBeTruthy()
     expect(container.querySelector(".score-lamp-left.is-active")).toBeTruthy()
     expect(container.querySelector(".score-lamp-off-target.is-active")).toBeTruthy()
     expect(container.querySelectorAll(".status-indicator")).toHaveLength(3)
@@ -63,7 +63,7 @@ describe("Developer display", () => {
 
     const { container } = render(<DeveloperDisplay projection={inactive} />)
 
-    expect(screen.getByRole("img", { name: /authoritative result unavailable/i })).toBeTruthy()
+    expect(screen.getByRole("figure", { name: /authoritative result unavailable/i })).toBeTruthy()
     expect(container.querySelector(".score-lamp-right.is-active")).toBeTruthy()
     expect(container.querySelectorAll(".status-indicator.is-warning")).toHaveLength(0)
   })

@@ -285,6 +285,7 @@ export function generateNoHitSafetyCorpus(seed: number = DEFAULT_PROPERTY_SEED):
   return SAFETY_CASES.map((unsafeCase, index) => {
     const atUs = random.nextInt(4_000)
     let elapsedUs
+
     if (unsafeCase.weapon === "epee") {
       elapsedUs = 10_000
     } else if (unsafeCase.weapon === "foil") {

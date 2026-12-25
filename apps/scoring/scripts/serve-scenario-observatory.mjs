@@ -50,28 +50,26 @@ async function loadScenario(entry) {
   return JSON.parse(await readFile(resolve(applicationDirectory, "docs", entry.path), "utf8"))
 }
 
+function plannedWeapon(id) {
+  if (id.startsWith("FOIL")) {
+    return "foil"
+  }
+
+  return id.startsWith("SABRE") ? "sabre" : "epee"
+}
+
 function timingForScenario(scenario) {
   try {
     const timingTable = loadTimingTableForRuleRevision(scenario.ruleRevision)
 
-    function resolveContactMinimumUs() {
-      if (scenario.weapon === "epee") {
-        return timingTable.epee.contactMinimumUs
-      }
-      if (scenario.weapon === "foil") {
-        return timingTable.foil.contactBreakMinimumUs
-      }
-      return timingTable.sabre.minimumContactUs
+    const timings = {
+      epee: { contactMinimumUs: timingTable.epee.contactMinimumUs, lockoutUs: timingTable.epee.doubleHitWindowUs },
+      foil: { contactMinimumUs: timingTable.foil.contactBreakMinimumUs, lockoutUs: timingTable.foil.lockoutUs },
+      sabre: { contactMinimumUs: timingTable.sabre.minimumContactUs, lockoutUs: timingTable.sabre.lockoutUs }
     }
 
     return {
-      contactMinimumUs: resolveContactMinimumUs(),
-      lockoutUs:
-        scenario.weapon === "epee"
-          ? timingTable.epee.doubleHitWindowUs
-          : scenario.weapon === "foil"
-            ? timingTable.foil.lockoutUs
-            : timingTable.sabre.lockoutUs,
+      ...timings[scenario.weapon],
       status: "available"
     }
   } catch (error) {
@@ -122,11 +120,7 @@ async function executeReport(selectedScenarioId) {
             description: entry.description ?? "Full requirement evidence is pending.",
             scenarioIds: [...entry.scenarioIds],
             traceabilityId: entry.traceabilityId,
-            weapon: entry.traceabilityId.startsWith("FOIL")
-              ? "foil"
-              : entry.traceabilityId.startsWith("SABRE")
-                ? "sabre"
-                : "epee"
+            weapon: plannedWeapon(entry.traceabilityId)
           },
           status: "planned-requirement"
         }))

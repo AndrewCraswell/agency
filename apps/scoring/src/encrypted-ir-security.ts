@@ -7,7 +7,7 @@ import { isNumber, isString } from "es-toolkit"
  * command, or authorize operational use. A reviewed target crypto adapter is
  * the only future component permitted to invoke the replay transition helper.
  */
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import { REMOTE_PRESS_KINDS, type RemotePressKind } from "./remote-control.js"
 
@@ -168,7 +168,7 @@ const ZERO_COUNTER = "0000000000000000"
 const MAX_COUNTER = "00000000ffffffff"
 const RATE_WINDOW_US = 1_000_000
 
-function isStrictPlainRecord(value: unknown): value is JsonFields {
+function isStrictPlainRecord<Input>(value: Input): value is Input & JsonFields {
   if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     return false
   }
@@ -208,11 +208,11 @@ function hasExactlyKeys(value: JsonFields, expected: readonly string[]): boolean
   return actual.length === expected.length && actual.every((key) => isString(key) && expected.includes(key))
 }
 
-function isHex(value: unknown, length: number): value is string {
+function isHex<Input>(value: Input, length: number): value is Input & string {
   return isString(value) && value.length === length && /^[0-9a-f]+$/u.test(value)
 }
 
-function isIdentity(value: unknown): value is string {
+function isIdentity<Input>(value: Input): value is Input & string {
   return isHex(value, ID_HEX_LENGTH)
 }
 
@@ -226,7 +226,7 @@ function isBoundedCiphertext(value: unknown): value is string {
   )
 }
 
-function isCounter(value: unknown, permitZero: boolean): value is string {
+function isCounter<Input>(value: Input, permitZero: boolean): value is Input & string {
   return (
     isHex(value, COUNTER_HEX_LENGTH) &&
     (permitZero || value !== ZERO_COUNTER) &&
@@ -234,7 +234,7 @@ function isCounter(value: unknown, permitZero: boolean): value is string {
   )
 }
 
-function isEpoch(value: unknown): value is number {
+function isEpoch<Input>(value: Input): value is Input & number {
   return isNumber(value) && Number.isSafeInteger(value) && value > 0 && value <= 0xffff_ffff
 }
 
@@ -242,7 +242,7 @@ function isPressKind(value: unknown): value is RemotePressKind {
   return REMOTE_PRESS_KINDS.some((pressKind) => pressKind === value)
 }
 
-function isNonnegativeSafeInteger(value: unknown): value is number {
+function isNonnegativeSafeInteger<Input>(value: Input): value is Input & number {
   return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
@@ -253,9 +253,11 @@ function compareCounters(left: string, right: string): number {
   if (leftValue === rightValue) {
     return 0
   }
+
   if (leftValue < rightValue) {
     return -1
   }
+
   return 1
 }
 
@@ -291,7 +293,7 @@ function freezeThrottleState(
 }
 
 /** Derives the fixed 96-bit GCM nonce without ever exposing a traffic key. */
-export function deriveIrAeadNonce(keyEpoch: unknown, counter: unknown): string {
+export function deriveIrAeadNonce(keyEpoch: JsonValue | undefined, counter: JsonValue | undefined): string {
   if (!isEpoch(keyEpoch) || !isCounter(counter, false)) {
     throw new TypeError("IR nonce requires a nonzero supported epoch and counter")
   }
@@ -342,7 +344,7 @@ function pressKindFromCode(code: number): RemotePressKind {
 }
 
 /** Serializes the exact 70-byte v1 header used as AES-GCM AAD. */
-export function serializeIrCanonicalAad(value: unknown): Uint8Array {
+export function serializeIrCanonicalAad(value: JsonValue | undefined): Uint8Array {
   const envelope = parseIrSecureEnvelope(value)
   const header = new Uint8Array(IR_WIRE_HEADER_BYTES)
   header.set(hexToBytes(IR_WIRE_MAGIC_HEX), 0)
@@ -362,7 +364,7 @@ export function serializeIrCanonicalAad(value: unknown): Uint8Array {
 }
 
 /** Serializes one complete v1 wire frame; it performs no cryptography. */
-export function serializeIrSecureFrame(value: unknown): Uint8Array {
+export function serializeIrSecureFrame(value: JsonValue | undefined): Uint8Array {
   const envelope = parseIrSecureEnvelope(value)
   const header = serializeIrCanonicalAad(envelope)
   const ciphertext = hexToBytes(envelope.ciphertext)
@@ -376,7 +378,7 @@ export function serializeIrSecureFrame(value: unknown): Uint8Array {
 }
 
 /** Strictly parses one canonical v1 wire frame; it does not verify the GCM tag. */
-export function parseIrSecureFrame(value: unknown): IrSecureEnvelope {
+export function parseIrSecureFrame<Input>(value: Input): IrSecureEnvelope {
   if (!(value instanceof Uint8Array) || Object.getPrototypeOf(value) !== Uint8Array.prototype) {
     throw new TypeError("IR wire frame must be a plain Uint8Array")
   }
@@ -448,7 +450,11 @@ const IR_SECURE_ENVELOPE_KEYS = [
 ]
 
 /** Parses and freezes the protocol metadata common to envelopes and replay candidates. */
-function parseIrMetadata(value: unknown, expectedKeys: readonly string[], errorMessage: string): IrReplayCandidate {
+function parseIrMetadata(
+  value: JsonValue | undefined,
+  expectedKeys: readonly string[],
+  errorMessage: string
+): IrReplayCandidate {
   if (
     !isStrictPlainRecord(value) ||
     !hasExactlyKeys(value, expectedKeys) ||
@@ -477,7 +483,7 @@ function parseIrMetadata(value: unknown, expectedKeys: readonly string[], errorM
 }
 
 /** Strictly parses a fixed-suite envelope before the selected AES-GCM adapter receives it. */
-export function parseIrSecureEnvelope(value: unknown): IrSecureEnvelope {
+export function parseIrSecureEnvelope(value: JsonValue | undefined): IrSecureEnvelope {
   const metadata = parseIrMetadata(
     value,
     IR_SECURE_ENVELOPE_KEYS,
@@ -508,11 +514,11 @@ export function parseIrSecureEnvelope(value: unknown): IrSecureEnvelope {
   })
 }
 
-function parseIrReplayCandidate(value: unknown): IrReplayCandidate {
+function parseIrReplayCandidate(value: JsonValue | undefined): IrReplayCandidate {
   return parseIrMetadata(value, IR_REPLAY_CANDIDATE_KEYS, "IR replay candidate has an invalid or unsupported shape")
 }
 
-function isIrPairingRecord(value: unknown): value is IrPairingRecord {
+function isIrPairingRecord<Input>(value: Input): value is Input & IrPairingRecord {
   return (
     isStrictPlainRecord(value) &&
     hasExactlyKeys(value, ["apparatusIdentity", "keyEpoch", "remoteIdentity", "status"]) &&
@@ -545,7 +551,7 @@ function replayStateMatchesPairing(state: IrReplayState, pairing: IrPairingRecor
   )
 }
 
-function isIrReplayState(value: unknown): value is IrReplayState {
+function isIrReplayState<Input>(value: Input): value is Input & IrReplayState {
   if (
     !isStrictPlainRecord(value) ||
     !hasExactlyKeys(value, [
@@ -605,7 +611,7 @@ function rejected(
 }
 
 /** Creates an empty, pair-bound durable replay baseline; counter zero is never transmitted. */
-export function createIrReplayState(pairing: unknown): IrReplayState {
+export function createIrReplayState(pairing: JsonValue | undefined): IrReplayState {
   if (!isIrPairingRecord(pairing)) {
     throw new TypeError("IR replay state requires a valid pairing identity")
   }
@@ -618,9 +624,9 @@ export function createIrReplayState(pairing: unknown): IrReplayState {
  * It cannot prove authentication or authorize/dispatch a command.
  */
 export function calculateIrReplayTransition(
-  pairing: unknown,
-  replayState: unknown,
-  candidateMetadata: unknown
+  pairing: JsonValue | undefined,
+  replayState: JsonValue | undefined,
+  candidateMetadata: JsonValue | undefined
 ): IrReplayTransitionReceipt {
   if (!isIrReplayState(replayState)) {
     return rejected("state-unavailable", null)
@@ -716,7 +722,7 @@ function isRemoteWindowCount(value: unknown): value is Readonly<{ count: number;
   )
 }
 
-function isIrIngressThrottleState(value: unknown): value is IrIngressThrottleState {
+function isIrIngressThrottleState<Input>(value: Input): value is Input & IrIngressThrottleState {
   if (
     !isStrictPlainRecord(value) ||
     !hasExactlyKeys(value, ["globalWindowCount", "queuedFrameCount", "remoteWindowCounts", "windowStartedAtUs"]) ||
@@ -746,7 +752,7 @@ function isIrIngressThrottleState(value: unknown): value is IrIngressThrottleSta
 }
 
 /** Creates an empty in-memory ingress queue/rate state for a monotonic microsecond clock. */
-export function createIrIngressThrottleState(windowStartedAtUs: unknown): IrIngressThrottleState {
+export function createIrIngressThrottleState(windowStartedAtUs: JsonValue | undefined): IrIngressThrottleState {
   if (!isNonnegativeSafeInteger(windowStartedAtUs)) {
     throw new TypeError("IR ingress state requires a nonnegative monotonic microsecond clock")
   }
@@ -763,9 +769,9 @@ function rejectIngress(
 
 /** Applies the bounded queue and fixed one-second ingress rate before crypto work starts. */
 export function admitIrIngress(
-  throttleState: unknown,
-  remoteIdentity: unknown,
-  observedAtUs: unknown
+  throttleState: JsonValue | undefined,
+  remoteIdentity: JsonValue | undefined,
+  observedAtUs: JsonValue | undefined
 ): IrIngressAdmission {
   if (!isIrIngressThrottleState(throttleState)) {
     return rejectIngress("invalid-ingress", null)
@@ -826,7 +832,7 @@ export function admitIrIngress(
 }
 
 /** Releases one queue slot after every decode attempt; rate counts remain immutable for their window. */
-export function releaseIrIngressSlot(throttleState: unknown): IrIngressAdmission {
+export function releaseIrIngressSlot(throttleState: JsonValue | undefined): IrIngressAdmission {
   if (!isIrIngressThrottleState(throttleState) || throttleState.queuedFrameCount === 0) {
     return rejectIngress("invalid-ingress", null)
   }

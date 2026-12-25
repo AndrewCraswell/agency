@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createFreshBoutState, transitionBoutState, type BoutState, type Weapon } from "./bout-state.js"
 import {
   advanceEpeeResistanceScoring,
@@ -213,7 +213,7 @@ function firstSample(input: ScoringPropertyCase): EpeeResistanceSample | FoilSam
   return sample
 }
 
-function expectMonotonicFailure(input: ScoringPropertyCase): void {
+function backdatedCase(input: ScoringPropertyCase) {
   if (input.weapon === "epee") {
     const sample = input.samples.at(-1)
 
@@ -223,11 +223,11 @@ function expectMonotonicFailure(input: ScoringPropertyCase): void {
 
     const state = replayEpee(input.samples)
     const backdated = { ...sample, atUs: sample.atUs - 1 }
-    expect(() => advanceEpeeResistanceScoring(state, backdated)).toThrow(
-      new RangeError("Epee resistance samples must use monotonic timestamps")
-    )
 
-    return
+    return {
+      advance: () => advanceEpeeResistanceScoring(state, backdated),
+      error: new RangeError("Epee resistance samples must use monotonic timestamps")
+    }
   }
 
   if (input.weapon === "foil") {
@@ -239,11 +239,11 @@ function expectMonotonicFailure(input: ScoringPropertyCase): void {
 
     const state = replayFoil(input.samples)
     const backdated = { ...sample, atUs: sample.atUs - 1 }
-    expect(() => advanceFoilScoring(state, backdated)).toThrow(
-      new RangeError("Foil samples must use monotonic timestamps")
-    )
 
-    return
+    return {
+      advance: () => advanceFoilScoring(state, backdated),
+      error: new RangeError("Foil samples must use monotonic timestamps")
+    }
   }
 
   const sample = input.samples.at(-1)
@@ -254,9 +254,11 @@ function expectMonotonicFailure(input: ScoringPropertyCase): void {
 
   const state = replaySabre(input.samples)
   const backdated = { ...sample, atUs: sample.atUs - 1 }
-  expect(() => advanceSabreScoring(state, backdated)).toThrow(
-    new RangeError("Sabre samples must use monotonic timestamps")
-  )
+
+  return {
+    advance: () => advanceSabreScoring(state, backdated),
+    error: new RangeError("Sabre samples must use monotonic timestamps")
+  }
 }
 
 function makeGeneratedVolatileBout(input: ScoringPropertyCase, index: number): BoutState {
@@ -393,7 +395,10 @@ describe("bounded seeded scoring properties", () => {
     const corpus = generateScoringPropertyCorpus(PROPERTY_SEED)
 
     for (const input of corpus.cases) {
-      runSeededProperty(PROPERTY_SEED, input.id, () => expectMonotonicFailure(input))
+      runSeededProperty(PROPERTY_SEED, input.id, () => {
+        const { advance, error } = backdatedCase(input)
+        expect(advance).toThrow(error)
+      })
     }
   })
 
@@ -403,7 +408,7 @@ describe("bounded seeded scoring properties", () => {
     expect(safetyCorpus).toHaveLength(27)
 
     for (const input of safetyCorpus) {
-      runSeededProperty(PROPERTY_SEED, input.id, () => expect(replay(input).hits, input.id).toEqual([]))
+      runSeededProperty(PROPERTY_SEED, input.id, () => expect(replay(input).hits).toEqual([]))
     }
   })
 

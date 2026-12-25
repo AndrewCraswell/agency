@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   MAX_NORMALIZED_DECISIONS,
   NORMALIZED_SCORING_SCHEMA_VERSION,
@@ -59,10 +59,12 @@ const sabreSide = () => ({
   target: "target"
 })
 
+const makeSide = { epee: epeeSide, foil: foilSide, sabre: sabreSide }
+
 const sample = (weapon: "epee" | "foil" | "sabre") => ({
   ...commonSample(),
-  left: weapon === "epee" ? epeeSide() : weapon === "foil" ? foilSide() : sabreSide(),
-  right: weapon === "epee" ? epeeSide() : weapon === "foil" ? foilSide() : sabreSide(),
+  left: makeSide[weapon](),
+  right: makeSide[weapon](),
   weapon
 })
 
@@ -86,39 +88,42 @@ const sideState = () => ({ candidate: "pending", candidateSinceUs: "1", register
 
 const state = (weapon: "epee" | "foil" | "sabre") => ({
   ...stateBase(),
-  left:
-    weapon === "epee"
-      ? sideState()
-      : weapon === "foil"
-        ? { ...sideState(), candidateClassification: "on-target", insulation: "within-range", observation: "ready" }
-        : {
-            ...sideState(),
-            bladeHistory: { interruptionCount: 1, lastBlade: "present", startedAtUs: "1", state: "active" },
-            controlBreak: { sinceUs: "2", state: "active" },
-            observation: "ready",
-            white: "white-off",
-            yellow: "yellow-off"
-          },
-  right:
-    weapon === "epee"
-      ? sideState()
-      : weapon === "foil"
-        ? {
-            candidate: "none",
-            candidateClassification: "none",
-            candidateSinceUs: "0",
-            insulation: "unavailable",
-            observation: "unavailable",
-            registered: "no"
-          }
-        : {
-            ...sideState(),
-            bladeHistory: { state: "none" },
-            controlBreak: { state: "inactive" },
-            observation: "non-conductive-surface",
-            white: "unavailable",
-            yellow: "unavailable"
-          },
+  left: {
+    epee: sideState,
+    foil: () => ({
+      ...sideState(),
+      candidateClassification: "on-target",
+      insulation: "within-range",
+      observation: "ready"
+    }),
+    sabre: () => ({
+      ...sideState(),
+      bladeHistory: { interruptionCount: 1, lastBlade: "present", startedAtUs: "1", state: "active" },
+      controlBreak: { sinceUs: "2", state: "active" },
+      observation: "ready",
+      white: "white-off",
+      yellow: "yellow-off"
+    })
+  }[weapon](),
+  right: {
+    epee: sideState,
+    foil: () => ({
+      candidate: "none",
+      candidateClassification: "none",
+      candidateSinceUs: "0",
+      insulation: "unavailable",
+      observation: "unavailable",
+      registered: "no"
+    }),
+    sabre: () => ({
+      ...sideState(),
+      bladeHistory: { state: "none" },
+      controlBreak: { state: "inactive" },
+      observation: "non-conductive-surface",
+      white: "unavailable",
+      yellow: "unavailable"
+    })
+  }[weapon](),
   weapon
 })
 
@@ -161,6 +166,7 @@ const resultForState = (stateName: NormalizedResult["state"]) => {
   }
 
   let errorCode
+
   if (stateName === "capacity") {
     errorCode = "capacity"
   } else if (stateName === "exhausted") {
@@ -447,9 +453,7 @@ describe("CW-03 normalized scoring schema", () => {
     const parsed = parseNormalizedScoringInput(sample("epee"))
     expect(Object.isFrozen(parsed)).toBe(true)
 
-    if (parsed.kind === "sample") {
-      expect(Object.isFrozen(parsed.left)).toBe(true)
-    }
+    expect(parsed.kind === "sample" && Object.isFrozen(parsed.left)).toBe(true)
   })
 
   it("publishes the fixed-width contract", () => {
