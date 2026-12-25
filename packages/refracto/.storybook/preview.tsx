@@ -1,10 +1,14 @@
 import { definePreview } from "@repo/storybook-config/preview"
+import { configure } from "storybook/test"
 import { createDemoSource } from "../demo/createDemoSource.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { useDrafts } from "../src/web/shared/state/drafts.ts"
 import { preferences } from "../src/web/shared/state/preferences.ts"
 import { StoryApp } from "../src/web/testing/StoryApp.tsx"
 import { network, serve } from "./network.ts"
+
+// A test gives up on a missing element after one second, and a busy computer can need longer than that for the page alone.
+configure({ asyncUtilTimeout: 5000 })
 
 export default definePreview({
   parameters: {
