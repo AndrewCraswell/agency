@@ -13,6 +13,7 @@ import { prepareImage } from "./prepareImage.ts"
 import { connectWhenReady, ContainerStoppedError, startAgain } from "./startAgain.ts"
 
 const START_LIMIT_MS = 30_000
+
 /** The container also stops by itself once nobody uses it, so a run doesn't wait long for a tool that is stuck. */
 const STOP_LIMIT_MS = 10_000
 
@@ -33,6 +34,7 @@ export function containerRunner(options: { workersPerBrowser?: number } = {}): C
 
       try {
         await checkDrawing(browser)
+
         const browsers = shareBrowsers({
           workersPerBrowser,
           async launch() {
@@ -80,6 +82,7 @@ async function startContainer() {
   const secret = randomUUID()
   const port = await findFreePort()
   const connection = planConnection(port)
+
   const startArgs = [
     "run",
     ...tool.platformArgs,
@@ -92,6 +95,7 @@ async function startContainer() {
     `REFRACTO_SECRET=${secret}`,
     image
   ]
+
   const { code, output } = await runTool(tool.command, startArgs, { limitMs: START_LIMIT_MS })
 
   if (code !== 0) {
@@ -128,7 +132,7 @@ async function findFreePort(): Promise<number> {
   const address = server.address()
   await new Promise((resolve) => server.close(resolve))
 
-  if (!address || typeof address === "string") {
+  if (!(address instanceof Object)) {
     throw new Error("This computer has no free port for the container.")
   }
 

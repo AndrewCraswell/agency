@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { sampleChange } from "../testing/samples.ts"
 import { pickDifferent } from "./pickDifferent.ts"
 

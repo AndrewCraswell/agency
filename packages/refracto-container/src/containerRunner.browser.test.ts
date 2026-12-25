@@ -1,6 +1,6 @@
 import { testCaptureRunner } from "@better-apps/refracto/contract-tests/captureRunnerContract"
 import { chromium, type Browser } from "playwright"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { checkDrawing } from "./checkDrawing.ts"
 import { containerRunner } from "./containerRunner.ts"
 

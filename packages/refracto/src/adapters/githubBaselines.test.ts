@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto"
 import { createServer } from "node:http"
-import type { AddressInfo } from "node:net"
 import { json } from "node:stream/consumers"
-import { expect, it, onTestFinished } from "vitest"
+import { isString } from "es-toolkit"
+import { expect, it, onTestFinished } from "vite-plus/test"
+import { z } from "zod"
 import { testRecordStore } from "../contract-tests/recordStoreContract.ts"
 import type { BaselineScope } from "../contracts/baselines.ts"
 import { memoryObjects } from "../fixtures/memoryObjects.ts"
@@ -10,12 +11,14 @@ import { githubBaselines } from "./githubBaselines.ts"
 import { runsIn } from "./objectStorage.ts"
 
 const PREFIX = "/repos/ada/shop/"
+
 const scope: BaselineScope = {
   project: "shop",
   branch: "feature/buttons",
   commit: "abc",
   environment: { id: "linux-a", os: "linux", browser: "chromium", browserVersion: "151" }
 }
+
 const added = { key: "button/default", from: null, to: { image: "one", violations: {} } }
 
 /** Stands in for GitHub: keeps the files of each branch in memory, and refuses a change to an outdated file. */
@@ -25,12 +28,14 @@ async function startFakeGithub() {
   const blobs = new Map<string, string>()
   const commits: string[] = []
   const shaOf = (content: string) => createHash("sha1").update(content).digest("hex")
+
   const server = createServer(async (request, response) => {
     const { method = "", url = "", headers } = request
     const { pathname, searchParams } = new URL(url, "http://localhost")
     const path = decodeURIComponent(pathname.slice(PREFIX.length))
-    const send = (status: number, body: object | string) =>
-      response.writeHead(status).end(typeof body === "string" ? body : JSON.stringify(body))
+
+    const send = <Body>(status: number, body: Body) =>
+      response.writeHead(status).end(isString(body) ? body : JSON.stringify(body))
 
     if (headers.authorization !== "Bearer token-of-ada") {
       send(401, { message: "Bad credentials" })
@@ -38,7 +43,10 @@ async function startFakeGithub() {
       const content = blobs.get(path.slice("git/blobs/".length))
       send(content === undefined ? 404 : 200, content ?? { message: "Not Found" })
     } else if (method === "PUT") {
-      const body = (await json(request)) as Record<string, string>
+      const body = z
+        .object({ branch: z.string(), content: z.string(), sha: z.string().optional(), message: z.string() })
+        .parse(await json(request))
+
       const files = branches.get(body.branch!) ?? new Map<string, string>()
       const current = files.get(path)
 
@@ -59,14 +67,22 @@ async function startFakeGithub() {
       )
     }
   })
+
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  const address = server.address()
+
+  if (!(address instanceof Object)) {
+    throw new Error("Expected a listening TCP server")
+  }
+
   onTestFinished(() => void server.close())
+
   const connect = (token = "token-of-ada") =>
     githubBaselines({
       repository: "ada/shop",
       folder: "apps/shop/.refracto/baselines",
       readToken: async () => token,
-      apiUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+      apiUrl: `http://127.0.0.1:${address.port}`
     })
 
   return { commits, connect }
@@ -101,10 +117,10 @@ it("says in the commit when stories were only marked as flaky", async () => {
   const baselines = connect()
   const approved = { image: "one", violations: {} }
   const marked = { ...approved, flaky: true } as const
-  const [light, dark] = ["button/light", "button/dark"].map((key) => ({ key, from: null, to: approved })) as [
-    typeof added,
-    typeof added
-  ]
+
+  const light = { key: "button/light", from: null, to: approved }
+  const dark = { ...light, key: "button/dark" }
+
   await baselines.updateBaselines(scope, [light, dark])
   await baselines.updateBaselines(
     scope,

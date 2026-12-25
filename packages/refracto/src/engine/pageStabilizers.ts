@@ -37,8 +37,12 @@ export function prepareStabilizers(settings: StabilizerSettings): PreparedStabil
 
   const stabilizers = Object.entries(listStabilizers(own)).filter(([name]) => settings[name] !== false)
   const parts = stabilizers.map(([name, stabilizer]) => `${JSON.stringify(name)}: ${writeStabilizer(name, stabilizer)}`)
-  const script = `(${startStabilizers})({\n${parts.join(",\n")}\n})`
-  const screenshot: ScreenshotSettings = Object.assign({}, ...stabilizers.map(([, { screenshot }]) => screenshot))
+  const script = `(${startStabilizers.toString()})({\n${parts.join(",\n")}\n})`
+
+  const screenshot: ScreenshotSettings = Object.assign(
+    {},
+    ...stabilizers.map(([, stabilizer]) => ("screenshot" in stabilizer ? stabilizer.screenshot : undefined))
+  )
 
   return { id: hashBytes(JSON.stringify([script, screenshot])), script, screenshot }
 }
@@ -54,7 +58,7 @@ export function writeFunction(run: Function): string | null {
 
 function writeStabilizer(name: string, stabilizer: Stabilizer): string {
   const moments = Object.entries(stabilizer).flatMap(([moment, run]) => {
-    if (typeof run !== "function") {
+    if (!(run instanceof Function)) {
       return []
     }
 
@@ -88,7 +92,7 @@ function startStabilizers(stabilizers: Readonly<Record<string, Stabilizer>>) {
   let running: string | null = null
   let problem: Error | null = null
 
-  const explain = (name: string, error: unknown) =>
+  const explain = <Failure>(name: string, error: Failure) =>
     new Error(`The stabilizer "${name}" failed: ${error instanceof Error ? error.message : String(error)}`)
 
   for (const [name, stabilizer] of entries) {

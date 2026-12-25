@@ -74,3 +74,11 @@ export const passedSummary: RunSummary = {
   accessibilityFailures: 0,
   toReview: []
 }
+
+export function capturedOutcome({ outcome }: StoryResult) {
+  if (outcome.status !== "captured") {
+    throw new Error("Expected a captured story")
+  }
+
+  return outcome
+}

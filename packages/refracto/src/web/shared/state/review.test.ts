@@ -1,5 +1,5 @@
 import { mapValues } from "es-toolkit"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { Change, Shot, Verdict } from "../../../review/model.ts"
 import { isOpenIssue, listScreenshots, NO_DECISIONS, type Decisions } from "../../../review/verdicts.ts"
 import { sampleChange, sampleRun } from "../../testing/samples.ts"
@@ -114,6 +114,7 @@ describe("what holds back an approval", () => {
 
   it("is only an issue that is new in the same mode", () => {
     const [light, dark] = withIssues.shots
+
     const inDark = {
       ...withIssues,
       issues: withIssues.issues.map((issue) => ({
@@ -215,6 +216,7 @@ describe("a flaky story", () => {
 
 describe("a changed story whose approved picture isn’t on this computer", () => {
   const [shot] = plain.shots
+
   const uncompared = {
     ...plain,
     shots: [
@@ -251,10 +253,12 @@ describe("a story that already fails on main", () => {
 
   it("doesn’t hold back a change in another mode, which is the one to show first", () => {
     const [shot] = failed.shots
+
     const shots = [
       { ...shot!, toDecide: null },
       { ...shot!, id: "phone", hasFailed: false }
     ]
+
     const changedToo = { ...failed, shots, issues: [], failsOnMain: true, needsDecision: true }
 
     expect(groupOf(changedToo, NO_DECISIONS)).toBe("change")

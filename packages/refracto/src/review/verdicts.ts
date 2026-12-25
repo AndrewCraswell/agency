@@ -41,6 +41,7 @@ export function verdictOfShot({ change, shot }: Screenshot, decisions: Decisions
   }
 
   const decision = decisions.verdicts[change.id]?.[shot.id]
+
   const isSettled =
     shot.toDecide === "issues" &&
     change.issues.some(({ id, states }) => states[shot.id] === "new" && isIgnored(change, id, decisions)) &&

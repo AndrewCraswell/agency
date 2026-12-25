@@ -45,10 +45,12 @@ export async function checkAccessibility(options: {
   const { page, imageHash, axe, cache, timeoutMs } = options
   const fingerprint = cache ? await waitForStabilizers(page, page.evaluate(fingerprintPage), timeoutMs) : null
   const viewport = page.viewportSize()
+
   const key =
     fingerprint && !fingerprint.isPartial
       ? hashBytes(JSON.stringify([CACHE_FORMAT, axe.version, viewport, imageHash, fingerprint.hash]))
       : null
+
   const known = key ? await cache?.read(key) : null
 
   if (known) {
@@ -106,7 +108,7 @@ export function createFileCache(directory: string): CheckCache {
 
 /** An older Refracto only kept the violations. Used today, such a result would look as if no rule had passed. */
 function isCheckedPage(saved: unknown): saved is CheckedPage {
-  return typeof saved === "object" && saved !== null && "violations" in saved && "passes" in saved
+  return saved instanceof Object && "violations" in saved && "passes" in saved
 }
 
 /** Reads what axe says about rules that stories pass. A story can bring rules of its own, which aren't here. */

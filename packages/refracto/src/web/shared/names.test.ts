@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { joinNames } from "./names.ts"
 
 it("lists names the way people say them", () => {

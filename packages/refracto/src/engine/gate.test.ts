@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import type { StoryOutcome, Violation } from "../contracts/runRecord.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { summarizeRun } from "./gate.ts"
@@ -24,6 +24,7 @@ function changed(differentPixels: number, violations?: FoundViolation[]) {
 
 it("sets a flaky story aside when it changes or fails, but still asks about its new violations", () => {
   const failed = { status: "failed", reason: "play", message: "No button", image: null, content: null } as const
+
   const stories = [
     story("changes", changed(20)),
     story("fails", failed),
@@ -31,6 +32,7 @@ it("sets a flaky story aside when it changes or fails, but still asks about its 
     story("rests"),
     story("breaks-main", { ...failed, isKnown: true })
   ].map((result) => ({ ...result, isFlaky: true }))
+
   const inaccessible = { ...story("inaccessible", changed(20, [{ ...contrast, isNew: true }])), isFlaky: true }
   const removed = { ...story("removed", { status: "removed" }), isFlaky: true }
   const boxes = contrast.elements.flatMap(({ box }) => (box ? [box] : []))
@@ -63,6 +65,7 @@ it("sets a flaky story aside when it changes or fails, but still asks about its 
 
 it("counts a flaky story like any other once someone decided on its picture", () => {
   const flaky = { ...story("changes", changed(20)), isFlaky: true }
+
   const decideOn = (image: "accepted" | "rejected") =>
     summarizeRun(createRun([{ ...flaky, decisions: { image, violations: null } }]))
 
@@ -77,6 +80,7 @@ it("counts a flaky story like any other once someone decided on its picture", ()
 
 it("lists the stories to review, the most urgent and the largest change first", () => {
   const accepted = story("accepted", changed(900))
+
   const run = createRun([
     story("new", captured({ status: "new", image: "a", previous: null, unstable: true })),
     story("small", changed(1)),

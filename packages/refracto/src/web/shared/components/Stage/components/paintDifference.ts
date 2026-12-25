@@ -9,9 +9,11 @@ export interface DifferenceOptions {
 }
 
 const MARK = [216, 0, 132] as const
+
 /** The least that a pixel's colors can differ by and still count, at full sensitivity. */
 const LOWEST_LIMIT = 5
 const LIMIT_STEP = 2.3
+
 /** How much of the original picture shows through behind the marks. */
 const PICTURE_SHARE = 0.26
 
@@ -28,7 +30,11 @@ export async function paintDifference(
     return
   }
 
-  const [left, top, width, height] = frame.map((length) => length * after.scale) as [number, number, number, number]
+  const [x, y, w, h] = frame
+  const left = x * after.scale
+  const top = y * after.scale
+  const width = w * after.scale
+  const height = h * after.scale
   canvas.width = width
   canvas.height = height
 
@@ -39,6 +45,7 @@ export async function paintDifference(
 
     return context.getImageData(0, 0, width, height)
   }
+
   const paper = readPaper(context, after.background)
   const { data: old } = read(images[0])
   const output = read(images[1])
@@ -49,8 +56,10 @@ export async function paintDifference(
     const red = data[index]!
     const green = data[index + 1]!
     const blue = data[index + 2]!
+
     const difference =
       Math.abs(old[index]! - red) + Math.abs(old[index + 1]! - green) + Math.abs(old[index + 2]! - blue)
+
     const gray = red * 0.3 + green * 0.59 + blue * 0.11
 
     for (const channel of [0, 1, 2] as const) {

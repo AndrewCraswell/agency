@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { Box, Picture } from "../../review/model.ts"
 import { findCardFrame, findFrame, moveInto } from "./frame.ts"
 

@@ -58,17 +58,17 @@ export type StoryCapture =
 export interface StoryPage {
   page: Page
   /** With `settle`, it also waits for changes that a story makes after it has finished, such as a list that opens late. */
-  capture(identity: StoryIdentity, mode: CaptureMode, options?: { settle?: boolean }): Promise<StoryCapture>
+  capture(this: void, identity: StoryIdentity, mode: CaptureMode, options?: { settle?: boolean }): Promise<StoryCapture>
   close(): Promise<void>
 }
 
 export interface RequestWatcher {
   /** Called when a story asks for a file of the Storybook, with its path. */
-  onSiteFile(file: string): void
+  onSiteFile(this: void, file: string): void
   /** Called when a story asks another host for a file. The result is called when the browser has the file. */
-  onExternalRequest(host: string): (answer: ExternalAnswer) => void
+  onExternalRequest(this: void, host: string): (answer: ExternalAnswer) => void
   /** Called when a file from another host didn't load. */
-  onUnreachableHost(host: string): void
+  onUnreachableHost(this: void, host: string): void
 }
 
 export async function openStoryPage(
@@ -180,11 +180,13 @@ export async function openStoryPage(
       await draw()
       const takePicture = () => takeScreenshot(page, timeoutMs, stabilizers.screenshot)
       const image = await takePicture()
+
       // The page answers in this order, so it is measured before anything is hidden.
       const [content, ignored] = await Promise.all([
         page.evaluate(measureContent),
         captureWithoutIgnored(page, takePicture)
       ])
+
       const { accessibility, test } = readiness
 
       return { status: "captured", image, content, ignored, accessibility, test }
@@ -239,10 +241,10 @@ function watchRequests(page: Page, origin: string, watcher: RequestWatcher) {
   const { onExternalRequest, onSiteFile, onUnreachableHost } = watcher
   const readAnswer = createAnswerReader()
   const external = new WeakMap<Request, (answer: ExternalAnswer) => void>()
-  const pending = new Set<unknown>()
+  const pending = new Set<Request>()
   let notify: (() => void) | undefined
 
-  const finish = (request: unknown) => {
+  const finish = (request: Request) => {
     pending.delete(request)
 
     if (pending.size === 0) {

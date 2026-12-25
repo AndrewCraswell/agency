@@ -3,6 +3,7 @@ import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import { contentTypeOf } from "@better-apps/refracto/engine/contentTypes"
 
 const PASS = "refracto-pass"
+
 /** As long as a session in the dashboard. */
 const PASS_LIFE_SECONDS = 7.5 * 60 * 60
 
@@ -10,6 +11,7 @@ const PASS_LIFE_SECONDS = 7.5 * 60 * 60
 export const START_PAGE = "index.html"
 
 const RUN_ID = /^\d{4}-\d\d-\d\dT[\d-]+Z$/
+
 /** An address inside a run's Storybook: the run's ID, then the file. */
 const IN_STORYBOOK = /^\/(\d{4}-\d\d-\d\dT[\d-]+Z)\/(.*)$/
 
@@ -61,7 +63,7 @@ export interface StorybookSite {
   /** Whether the run has a complete Storybook. */
   has(runId: string): Promise<boolean>
   /** The address of a page for someone who may see it. It lets their browser in. */
-  letIn(runId: string, page: string): Promise<string>
+  letIn(this: void, runId: string, page: string): Promise<string>
   answer(request: Request): Promise<Response>
 }
 
@@ -95,6 +97,7 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
     false,
     ["sign", "verify"]
   )
+
   const describePass = (runId: string, endsAt: number | string) => new TextEncoder().encode(`${runId}.${endsAt}`)
 
   async function isValid(pass: string, runId: string): Promise<boolean> {
@@ -176,7 +179,7 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
       const stored = await objects.read(storybookFolder(project, runId) + name)
 
       return stored
-        ? new Response(stored.bytes as Uint8Array<ArrayBuffer>, {
+        ? new Response(stored.bytes.slice(), {
             headers: {
               ...KEEPS_OTHERS_OUT,
               "cache-control": "private, max-age=31536000, immutable",

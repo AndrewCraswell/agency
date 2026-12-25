@@ -1,4 +1,4 @@
-import { escapeRegExp } from "es-toolkit"
+import { escapeRegExp, isString } from "es-toolkit"
 
 export interface LabelledStep {
   name: string
@@ -105,7 +105,7 @@ function readText(source: string): string | null {
       `"${text.replaceAll(/\\(['`$])/g, "$1").replaceAll(/(?<!\\)"/g, String.raw`\"`)}"`
     )
 
-    return typeof parsed === "string" ? parsed : null
+    return isString(parsed) ? parsed : null
   } catch {
     return null
   }

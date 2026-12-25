@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { describeStep } from "./describeStep.ts"
 import type { RecordedCall, RecordedValue } from "./testRecorder.ts"
 
@@ -12,6 +12,7 @@ const call = (method: string, args: RecordedValue[] = [], path: RecordedCall["pa
   durationMs: 1,
   failedCallId: null
 })
+
 const resultOf = ({ id }: RecordedCall) => ({ __callId__: id })
 const pattern = (source: string) => ({ __regexp__: { source, flags: "i" } })
 const element = (localName: string, innerText = "") => ({ __element__: { localName, innerText } })

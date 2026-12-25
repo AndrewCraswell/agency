@@ -1,7 +1,7 @@
 import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterAll, beforeAll, expect, it, vi } from "vitest"
+import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test"
 import { runCommand } from "../src/cli/processes.ts"
 import { PUBLIC_FILES, publishAction } from "./publishAction.ts"
 
@@ -50,6 +50,7 @@ it.concurrent("moves the tag of the major version, and leaves the exact one alon
 
 it.concurrent("changes nothing when the version is already there, or in a trial", async () => {
   const before = await git(published, "show-ref")
+
   const outcomes = await Promise.all([
     publishAction({ remote: published, version: "1.2.3" }),
     publishAction({ remote: published, version: "2.0.0", isTrial: true })

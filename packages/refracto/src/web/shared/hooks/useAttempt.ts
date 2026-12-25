@@ -5,7 +5,7 @@ import { useNotify } from "./useNotify.tsx"
 export function useAttempt() {
   const notify = useNotify()
 
-  return async (request: () => Promise<unknown>): Promise<boolean> => {
+  return async <Result>(request: () => Promise<Result>): Promise<boolean> => {
     try {
       await request()
 

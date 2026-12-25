@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises"
 import path from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { localFolder } from "../adapters/localFolder.ts"
 import { writeBlob } from "../engine/blobs.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
@@ -19,6 +19,7 @@ it("carries the results and only the new images to the machine that joins the pa
   await writeBlob(part.blobs, bytes("approved"))
   const outcome = { status: "failed", reason: "play", message: "No button", image: drawn, content: null } as const
   const run = createRun([createResult({ baseline: { image: approved, violations: {} }, outcome })])
+
   const captures = {
     commit: "abc",
     settings: "settings",
@@ -39,6 +40,7 @@ it("carries the results and only the new images to the machine that joins the pa
       }
     }
   } as const
+
   await part.save(run, ["button--primary/default"], captures)
 
   const other = localFolder(path.join(await createTemporaryFolder(), "images"))
@@ -58,9 +60,11 @@ it("carries the small copies of new images, but doesn't trust any other", async 
   const dataDir = await createTemporaryFolder()
   const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))
   const preview = bytes("RIFF....WEBP")
+
   const [added, page, known] = await Promise.all(
     ["added", "page", "known"].map((image) => writeBlob(part.blobs, bytes(image)))
   )
+
   await part.blobs.previews?.write(added!, preview)
   await part.blobs.previews?.write(page!, bytes("<script>alert(1)</script>"))
   await part.blobs.previews?.write(known!, preview)

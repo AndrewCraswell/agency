@@ -23,6 +23,7 @@ import type { FindPicture } from "./pictures.ts"
 const REVIEW_PARTS = ["image", "violations"] as const
 
 const TEST_FAILURE_TITLE = "The interaction test failed"
+
 const STORY_FAILURES: Record<Exclude<FailureReason, "play">, Omit<StoryFailure, "details">> = {
   missing: { label: "Didn’t load", title: "Storybook couldn’t load this story" },
   render: { label: "Didn’t render", title: "The story didn’t render" },
@@ -70,6 +71,7 @@ export async function describeChange(
   const failsOnMain = newFailures.length === 0 && knownFailures.length > 0
   const failures = failsOnMain ? knownFailures : newFailures
   const shots = await Promise.all(results.map((result) => describeShot(run, result, findPicture)))
+
   // Another branch can add a mode without the mark. When that one needs a review, so does the story, until someone marks it.
   const hasUnmarkedChange = results.some(
     (result, index) => isChange(result) && !result.isFlaky && canBeFlaky(shots[index]!)
@@ -108,7 +110,7 @@ export function findVerdict(run: RunRecord, result: StoryResult): Verdict | null
     return null
   }
 
-  const decisions = REVIEW_PARTS.filter((part) => needsReview(result, part)).map((part) => result.decisions[part])
+  const decisions = REVIEW_PARTS.flatMap((part) => (needsReview(result, part) ? [result.decisions[part]] : []))
   const isBlocked = hasNewFailure(result) || hasFailedAccessibility(result)
 
   if (decisions.includes("rejected") || (isBlocked && run.review)) {
@@ -129,16 +131,20 @@ function findSubject(result: StoryResult): Shot["toDecide"] {
 
 async function describeShot(run: RunRecord, result: StoryResult, findPicture: FindPicture): Promise<Shot> {
   const background = backgroundOf(run, result.mode)
+
   const find = async (hash: string | null | undefined): Promise<Picture | null> =>
     hash ? findPicture(hash, background) : null
+
   const images = findImages(result)
   const comparison = findComparison(result)
   const areas = findChangedAreas(result)
+
   const [before, after, cannotCompare] = await Promise.all([
     find(images.before),
     find(images.after),
     isUncompared(result, findPicture)
   ])
+
   const content = frameContent(findContent(result), areas, {
     width: Math.max(before?.width ?? 0, after?.width ?? 0),
     height: Math.max(before?.height ?? 0, after?.height ?? 0)
@@ -171,7 +177,7 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
 }
 
 /** Finds the hashes of the pictures to compare. Without an approved picture there is no `before`. */
-export function findImages({ baseline, outcome }: StoryResult): { before: string | null; after: string | null } {
+export function findImages({ baseline, outcome }: StoryResult) {
   if (outcome.status !== "captured") {
     return { before: baseline?.image ?? null, after: outcome.status === "failed" ? outcome.image : null }
   }

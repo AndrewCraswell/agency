@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import type { StoryToReview } from "../contracts/reporter.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { startFakeGithub, type FakeComment } from "../fixtures/fakeGithub.ts"
@@ -43,6 +43,7 @@ const subject: CommentSubject = { ...ownRun, id: "run-1", dashboardUrl: page, ha
 /** Comments on a pull request with the branch `buttons`, whose newest commit is `new`. */
 async function openPullRequest(label: string, earlier: FakeComment[] = []) {
   const { api, comments } = await startFakeGithub(label, earlier)
+
   const write = (text: string, { isOnlyUpdate = false, commit = "new", branch = "buttons" } = {}) =>
     commentOnPullRequest({ branch, commit }, text, { ...api, isOnlyUpdate })
 
@@ -176,6 +177,7 @@ it("finds a fork's pull request, and doesn't take someone else's comment for its
     user: index === 0 ? null : { login: "eve" },
     body: "<!-- refracto -->"
   }))
+
   const { comments, report } = await openPullRequest("ada:buttons", others)
   await report({ ...ownRun, branch: "ada:buttons" })
   await report({ ...ownRun, branch: "ada:buttons", id: "run-2" })
@@ -188,6 +190,7 @@ it("finds a fork's pull request, and doesn't take someone else's comment for its
 
 it("says when GitHub refuses", async () => {
   const { api } = await openPullRequest("shop:buttons")
+
   const comment = commentOnPullRequest(ownRun, "Text", {
     ...api,
     readToken: async () => "expired",

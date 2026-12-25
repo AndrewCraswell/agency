@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { findSourceLine, leaveOutStorybook, readStack } from "./storyStack.ts"
 
 describe("reading a stack", () => {
@@ -46,7 +46,9 @@ export const SentTwice: Story = {
   }
 }
 `
+
   const playFunction = `async({step:t})=>{await e(1).toBe(1),await t(\`Send\`,async()=>{await e(2).toBe(3)});throw Error(\`No\`)}`
+
   const built = `import"./a.js";
 var a={play:async({step:t})=>{await e(1).toBe(1)}},b={play:${playFunction}};`
 

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
-import { expect, it, onTestFinished, vi } from "vitest"
+import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import type { ImageComparison, RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createRunProject, newStory, unstable, upgradedRun } from "../fixtures/runProject.ts"
@@ -15,7 +15,7 @@ async function createRepository(run: RunRecord, branch = run.branch) {
   await runCommand("git", ["init", `--initial-branch=${branch}`], project.directory)
   const runFile = path.join(project.directory, ".refracto", "runs", run.id, "run.json")
 
-  return { ...project, readRun: async (): Promise<unknown> => JSON.parse(await readFile(runFile, "utf8")) }
+  return { ...project, readRun: async (): Promise<RunRecord> => JSON.parse(await readFile(runFile, "utf8")) }
 }
 
 function changedStory(storyId: string, comparison: ImageComparison): StoryResult {
@@ -80,6 +80,7 @@ it("counts an issue once for every mode of a story, and only mentions those that
 
 it("leaves out only the stories that look different when accepting everything after a browser upgrade", async () => {
   const run = upgradedRun()
+
   const changed = changedStory("changed", {
     status: "different",
     differentPixels: 9,
@@ -88,10 +89,12 @@ it("leaves out only the stories that look different when accepting everything af
     areas: [],
     diffImage: "diff"
   })
+
   const project = await createRepository({
     ...run,
     results: [...run.results, newStory("added"), newStory("missing-image", { status: "unavailable" }), changed]
   })
+
   await project.saveBaselines({ "changed/default": changed.baseline! })
   const { output } = await project.refracto("accept", "--all")
 
@@ -160,11 +163,13 @@ it("accepts a new story whose two captures disagreed only when someone names it"
 
 it("records the failures on main, and takes fixed stories off the list", async () => {
   const known = { reason: "render", message: "No theme." } as const
+
   const fixed = createResult({
     key: "fixed/default",
     storyId: "fixed",
     baseline: { image: "old", violations: {}, failure: known }
   })
+
   const project = await createRepository(createRun([failedStory("dialog"), failedStory("menu"), fixed]))
   await project.saveBaselines({ "fixed/default": fixed.baseline! })
   const failure = { reason: "play", message: "No button." }
@@ -215,7 +220,7 @@ it.each(["accept", "reject"])("doesn't %s stories from a branch that isn't check
 it("says how the run stands without colors for another program, and ends with the code that fits", async () => {
   // In a terminal and in CI, the output has colors.
   vi.stubEnv("CI", "")
-  vi.stubEnv("FORCE_COLOR", "")
+  vi.stubEnv("FORCE_COLOR", undefined)
   onTestFinished(() => void vi.unstubAllEnvs())
   const project = await createRepository(createRun([newStory("button")]))
   const before = await project.refracto("status")

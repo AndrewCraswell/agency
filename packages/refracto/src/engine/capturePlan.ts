@@ -19,7 +19,7 @@ export function planCaptures(stories: readonly Story[], modes: CaptureModes): St
     .toSorted((a, b) => compareText(a.key, b.key))
 }
 
-export function parseKey(key: string): { storyId: string; mode: string } {
+export function parseKey(key: string) {
   const [storyId = "", mode = ""] = key.split("/", 2)
 
   return { storyId, mode }

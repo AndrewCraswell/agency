@@ -1,11 +1,12 @@
 import { rm } from "node:fs/promises"
 import path from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { createFakeStorybook } from "../fixtures/fakeStorybook.ts"
 import { createRunProject } from "../fixtures/runProject.ts"
 import { runCommand } from "./processes.ts"
 
 const heading = `root.innerHTML = "<h1>Card</h1>"`
+
 /** A play function that fails, with an error that names a generated class. */
 const hidden = (className: string, element = "output") =>
   `emit("playFunctionThrewException", new Error('Received element is not visible:\\n  <${element}\\n  class="${className}"\\n/>'))`
@@ -13,8 +14,10 @@ const hidden = (className: string, element = "output") =>
 it("blocks a branch only for failures that aren't on main yet", { timeout: 240_000 }, async () => {
   const project = await createRunProject()
   const git = (...args: string[]) => runCommand("git", args, project.directory)
+
   const capture = async (stories: Record<string, string>) =>
     project.refracto("run", "--build-dir", await createFakeStorybook(stories))
+
   await git("init", "--initial-branch=main")
 
   const onMain = await capture({ card: heading, broken: hidden("_16o2x99d") })

@@ -3,8 +3,10 @@ import { useSize } from "../../hooks/useSize.ts"
 
 /** Below this width there is no room for the list and the details at the same time. */
 const NARROW = 1120
+
 /** Below this width there is no room beside the pictures at all. */
 const SMALL = 640
+
 /** From this width on, the bar over the pictures has its full size, with a word on every decision. */
 const ROOMY = 720
 const LIST_WIDTH = 268
@@ -38,7 +40,7 @@ export function useDetailsPanel(side?: SideContent) {
     showsList,
     isRoomy: room > ROOMY,
     /** Hides whatever is on the right, or shows the details. */
-    toggle() {
+    toggle(this: void) {
       if (isCovered) {
         side?.close()
       }

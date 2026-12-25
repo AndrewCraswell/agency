@@ -52,6 +52,7 @@ export function Compare({ run, change, shot }: CompareProps) {
   const evidence = useEvidence(current, review.findBlock(current))
   const { marks, singleLabel, setTab } = evidence
   const notes = useShotNotes({ run, change, shot, panel: comments })
+
   const actions = useCompareActions({
     run,
     current,

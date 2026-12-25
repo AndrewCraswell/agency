@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { reviewRun, sampleConversation } from "../../../../../testing/samples.ts"
 import { bundleComments, groupComments } from "./Comments.utils.ts"
 
 const all = ["t1", "t2", "t3", "t4", "t6"].map(sampleConversation)
+
 const show = (options: Partial<Parameters<typeof groupComments>[2]>) =>
   groupComments(reviewRun, all, { filter: "open", search: "", meId: "ada", ...options }).map(
     ({ label, conversations }) => [label, conversations.map(({ id }) => id)]

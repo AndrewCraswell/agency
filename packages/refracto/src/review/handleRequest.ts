@@ -136,7 +136,7 @@ async function done(work: Promise<void>): Promise<Response> {
   return Response.json({})
 }
 
-function jsonOrMissing(value: object | null): Response {
+function jsonOrMissing<Input>(value: Input | null): Response {
   return value ? Response.json(value) : sendProblem(404, "It doesn’t exist.")
 }
 

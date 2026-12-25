@@ -14,6 +14,7 @@ export interface SpotPictureProps {
 }
 
 const LARGEST_SCALE = 3
+
 /** Space for the pin, which can stick out of the picture. */
 const SIDE_SPACE = 72
 const TOP_SPACE = 96

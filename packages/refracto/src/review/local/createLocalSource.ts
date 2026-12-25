@@ -22,6 +22,7 @@ import { toDecisions } from "./toDecisions.ts"
 /** Enough history for the eight weeks that the accessibility page shows, in a project that runs a few times a day. */
 const MANY_RUNS = 200
 const HASH = /^[\da-f]{64}$/
+
 /** More than a team captures at the same time. */
 const MOST_STARTED_RUNS = 20
 
@@ -47,14 +48,17 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const { project, projectDir, blobs, records, mostRuns = MANY_RUNS, readCheckout, findStorybook } = options
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
   const { find: findPicture, learnSizes } = createPictureFinder(blobs)
+
   const loadRuns = async () => {
     const runs = await records.listRuns(mostRuns)
     runs.forEach(learnSizes)
 
     return runs
   }
+
   /** The ID comes from a web address and can become part of a file path. */
   const isRunId = (id: string) => /^[\w-]+$/.test(id)
+
   const findRun = async (id: string) => {
     const run = isRunId(id) ? await records.loadRun(id) : null
 
@@ -64,6 +68,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
     return run
   }
+
   const findRunToChange = async (id: string) => {
     const run = await findRun(id)
 
@@ -73,6 +78,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
     return run
   }
+
   const loadApprovedState = async () =>
     (await loadRuns()).map((run) => ({ ...run, results: run.results.map(withoutHeldApprovals) }))
 
@@ -176,11 +182,13 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     },
     async submitReview(runId, submission) {
       const run = await findRunToChange(runId)
+
       const review = {
         reviewer: options.me,
         submittedAt: new Date().toISOString(),
         note: submission.note
       }
+
       // Looks for each approved picture itself, because one that a run has the size of can be gone by now.
       const decisions = await toDecisions(run, submission, createPictureFinder(blobs).find)
       await saveReview(records, run, decisions, review, await readCheckout(run))

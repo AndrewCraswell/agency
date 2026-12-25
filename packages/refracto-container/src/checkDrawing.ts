@@ -8,6 +8,7 @@ import type { Browser } from "playwright"
 const EXPECTED = "85ade02a9931e396e8d3a60e0ba55dc8181247088e42cb2a88e616b006d86f47"
 
 const FAMILIES = ["sans-serif", "serif", "monospace"]
+
 const SQUARES =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='97' height='97'%3E%3Cpath d='M0 0h48v48H0zM48 48h49v49H48z' fill='%2305c'/%3E%3Ccircle cx='60' cy='30' r='23' fill='%23e40'/%3E%3C/svg%3E"
 
@@ -28,6 +29,7 @@ export async function checkDrawing(browser: Browser, expected: string = EXPECTED
 
   try {
     await page.setContent(TEST_PAGE)
+
     const found = createHash("sha256")
       .update(await page.screenshot())
       .digest("hex")

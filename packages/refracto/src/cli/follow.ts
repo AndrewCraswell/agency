@@ -57,6 +57,7 @@ export async function follow(): Promise<void> {
 
     return value
   }
+
   const repository = read("GITHUB_REPOSITORY")
   const token = read("GITHUB_TOKEN")
   const folder = path.relative(read("GITHUB_WORKSPACE"), process.cwd())
@@ -70,7 +71,9 @@ export async function follow(): Promise<void> {
   await followRun({
     ...place,
     // The config opens the storage, so this fails when a key is missing.
-    config: await loadConfig(process.cwd()).catch((error: unknown) => failOnPullRequest(error, "this run", place)),
+    config: await loadConfig(process.cwd()).catch(<Failure>(error: Failure) =>
+      failOnPullRequest(error, "this run", place)
+    ),
     // The workflow that captures names its artifacts the same way.
     artifactId: folder.split(path.sep).join("-") || "root",
     dashboardUrl: read("REFRACTO_ADDRESS")
@@ -90,11 +93,12 @@ export async function followRun(options: FollowOptions): Promise<void> {
   const { id, branch, commit, title, author, startedAt, workflowRun } = run
   let stage: Stage = { name: "capturing" }
   /** The first thing that went wrong. The workflow fails with it, so that someone can start it again. */
-  let failure: unknown = null
-  let storageFailure: unknown = null
+  const asFailure = <Cause>(cause: Cause) => (cause instanceof Error ? cause : new Error(String(cause), { cause }))
+  let failure: Error | null = null
+  let storageFailure: Error | null = null
   let lastComment: Promise<void> = Promise.resolve()
 
-  const failOnStorage = (error: unknown) =>
+  const failOnStorage = <Failure>(error: Failure) =>
     failOnPullRequest(error, stage.name === "finished" ? "everything" : "this run", options)
 
   // After a failure, someone can start this again. It then does what is missing, and keeps a saved run with its reviews.
@@ -103,6 +107,7 @@ export async function followRun(options: FollowOptions): Promise<void> {
   const watcher = watchGithubRun(run, github)
   const storybookArtifact = `refracto-storybook-${artifactId}`
   const store = storybooks?.takesForks === true || !isForkBranch(branch) ? storybooks : undefined
+
   const started = {
     id,
     project: config.project,
@@ -121,6 +126,7 @@ export async function followRun(options: FollowOptions): Promise<void> {
 
   const fetchArtifact = (name: string, folder: string) =>
     download({ repository: github.repository, workflowRun, name, folder })
+
   const show = (status: GithubStatus) => showStatus(commit, status, github)
 
   /** Writes how things stand now. One comment waits for the other, so that an old one never replaces a newer one. */
@@ -135,6 +141,7 @@ export async function followRun(options: FollowOptions): Promise<void> {
           isOnlyUpdate: stage.name === "stopped" || (stage.name === "finished" && stage.summary.passed && !hasStorybook)
         })
       })
+
     lastComment = next
 
     return next
@@ -153,7 +160,7 @@ export async function followRun(options: FollowOptions): Promise<void> {
     try {
       await records.started?.save(started)
     } catch (error) {
-      storageFailure ??= error
+      storageFailure ??= asFailure(error)
     }
   }
 
@@ -165,7 +172,7 @@ export async function followRun(options: FollowOptions): Promise<void> {
       print("The Storybook can be opened now.")
     } catch (error) {
       // The pictures can still be reviewed.
-      failure = error
+      failure = asFailure(error)
     }
 
     started.isUploadingStorybook = false
@@ -226,13 +233,15 @@ export async function followRun(options: FollowOptions): Promise<void> {
     const text = (await watcher.waitForEnd()) ? describeEnd(subject, false) : describeStopped(subject, run.url)
     await commentOnPullRequest(run, text, { ...github, isOnlyUpdate: true })
     print("There is nothing to save.")
+
     return
   }
 
   await records.started?.save(started).catch(failOnStorage)
+
   const [uploading, announcing] = [store && publishStorybook(store), saved ? null : showStage()].map((task) =>
-    task?.catch((error: unknown) => {
-      failure ??= error
+    task?.catch(<Failure>(error: Failure) => {
+      failure ??= asFailure(error)
     })
   )
 
@@ -245,12 +254,12 @@ export async function followRun(options: FollowOptions): Promise<void> {
   } catch (error) {
     // The reason can quote the results, which anyone can write. So it stays in the log, and the pull request links there.
     stage = { name: "stopped", reason: "Refracto couldn’t save this run. Open the log to see why.", logUrl }
-    failure = error
+    failure = asFailure(error)
   }
 
   await announcing
-  await showStage().catch((error: unknown) => {
-    failure ??= error
+  await showStage().catch(<Failure>(error: Failure) => {
+    failure ??= asFailure(error)
   })
   await uploading
 
@@ -269,8 +278,8 @@ export async function followRun(options: FollowOptions): Promise<void> {
 }
 
 /** Says on the pull request that `what` couldn't be saved. The reason stays in the log, where "Details" leads. */
-async function failOnPullRequest(
-  error: unknown,
+async function failOnPullRequest<Failure>(
+  error: Failure,
   what: "everything" | "this run",
   { run, github, logUrl }: Pick<FollowOptions, "github" | "logUrl" | "run">
 ): Promise<never> {

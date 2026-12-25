@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises"
 import path from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { TEST_LIMITS } from "../contracts/testRecord.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { summarizeTest, type TestedStory } from "./summarizeTest.ts"
@@ -21,6 +21,7 @@ const step = (id: string, changes: Partial<RecordedCall> = {}): RecordedCall => 
   failedCallId: null,
   ...changes
 })
+
 const recorded = (calls: RecordedCall[], changes: Partial<RecordedTest> = {}): RecordedTest => ({
   renderMs: 12.4,
   durationMs: 34.5,
@@ -30,6 +31,7 @@ const recorded = (calls: RecordedCall[], changes: Partial<RecordedTest> = {}): R
   code: "",
   ...changes
 })
+
 const error = (changes: Partial<RecordedError> = {}): RecordedError => ({
   callId: null,
   name: "Error",
@@ -64,6 +66,7 @@ it("blames only the steps that the error went through", async () => {
     step("Send", { failedCallId: "Click" }),
     step("Click", { parentId: "Send", failedCallId: "Click" })
   ]
+
   const { steps } = await summarizeTest(recorded(calls, { error: error({ callId: "Click" }) }), failed)
 
   expect(steps.map(({ depth = 0, name, status }) => [depth, name, status])).toEqual([
@@ -87,6 +90,7 @@ it("leaves out steps that passed first, and never the one that failed", async ()
 it("keeps every text within its limit, on one line and without color codes", async () => {
   const long = "a".repeat(5000)
   const place = `    at ${long} (http://127.0.0.1/${long}.js:1:1)`
+
   const { failure, steps } = await summarizeTest(
     recorded([step("Send", { args: [`\u001B[31mSend\u001B[39m\n${long}`] })], {
       error: error({

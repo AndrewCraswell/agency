@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { createDemoSource } from "../../demo/createDemoSource.ts"
 import { handleReviewRequest } from "./handleRequest.ts"
 import { notImplemented } from "./notImplemented.ts"
@@ -9,7 +9,7 @@ async function ask(path: string, options: { method?: string; body?: object; sour
   const request = new Request(`http://localhost${path}`, { method, ...(body && { body: JSON.stringify(body) }) })
   const response = await handleReviewRequest({ ...createDemoSource(), ...source }, request)
 
-  return { status: response.status, body: (await response.json()) as unknown }
+  return { status: response.status, body: await response.json() }
 }
 
 describe("answering the review app", () => {
@@ -21,11 +21,13 @@ describe("answering the review app", () => {
   it("sends the small copy of a picture, or the picture itself when there is none", async () => {
     const picture = new Uint8Array([1])
     const preview = new Uint8Array([2])
+
     const source = {
       ...createDemoSource(),
       readPicture: async () => picture,
       readPreview: async (id: string) => (id === "wide" ? preview : null)
     }
+
     const load = async (id: string) => {
       const response = await handleReviewRequest(source, new Request(`http://localhost/api/previews/${id}`))
 
@@ -63,9 +65,11 @@ describe("answering the review app", () => {
     expect(await ask("/api/settings/reviews/rules", { method: "POST", body: rule, source })).toMatchObject({
       status: 200
     })
+
     const added = (await source.loadReviewSettings()).rules.find(
       (candidate) => candidate.reviewer.kind === "person" && candidate.reviewer.person.id === "kat"
     )
+
     expect(added).toMatchObject({ condition: "issues", isOptional: false })
 
     const url = `/api/settings/reviews/rules/${added?.id}`

@@ -44,7 +44,9 @@ export function ViewControls({ mode, labels, mix, sensitivity, onMix, onSensitiv
           />
         </Card>
       )
-    default:
+    case "one":
+    case "side":
+    case "slider":
       return null
   }
 }

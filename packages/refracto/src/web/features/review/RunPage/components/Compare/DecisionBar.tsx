@@ -47,6 +47,7 @@ export function DecisionBar(props: DecisionBarProps) {
   const screenshots = plural(change.size ?? 1, "screenshot")
   const decision = describeDecision(shot, verdict)
   const isFlaky = change.flaky !== null
+
   const rejectAll = (
     <Button appearance="subtle" size={size} icon={<DismissCircle20Regular />} className={classes.action}>
       {isRoomy && "Reject all"}

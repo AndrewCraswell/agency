@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished, vi } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import type { StoryResult, VisualResult } from "../contracts/runRecord.ts"
 import { summarizeRun } from "../engine/gate.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
@@ -23,6 +23,7 @@ function storyWith(name: string, visual: VisualResult): StoryResult {
 
 it("says how it knows that a story is unstable", () => {
   const change = { status: "changed", image: "new", baseline: "old", comparison: { status: "unavailable" } } as const
+
   const output = printed([
     storyWith("Now", { ...change, unstable: true }),
     storyWith("Before", { ...change, unstable: true, unstableInRun: "run-0" }),
@@ -61,6 +62,7 @@ it("lists what flaky stories did apart, and leaves nothing to do", () => {
   const comparison = { status: "different", differentPixels: 4, totalPixels: 100, areas: [], diffImage: "d" } as const
   const visual = { status: "changed", image: "new", baseline: "old", unstable: false } as const
   const failed = { status: "failed", reason: "play", message: "No button.", image: null, content: null } as const
+
   const output = printed([
     { ...storyWith("Clock", { ...visual, comparison: { ...comparison, sizeChanged: false } }), isFlaky: true },
     createResult({ name: "Menu", isFlaky: true, outcome: failed })
@@ -78,11 +80,13 @@ describe("a story that fails", () => {
   const command = "refracto accept --failures --all"
   const failure = { reason: "play", message: "No button." } as const
   const failed = { status: "failed", ...failure, image: null, content: null } as const
+
   const known = createResult({
     name: "Old",
     baseline: { image: "old", violations: {}, failure },
     outcome: { ...failed, isKnown: true }
   })
+
   const fresh = createResult({ name: "Fresh", outcome: { ...failed, isKnown: false } })
 
   it("is listed and counted apart when it already fails on main", () => {

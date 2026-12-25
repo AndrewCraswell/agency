@@ -14,6 +14,7 @@ import { AppRoot } from "./AppRoot.tsx"
 import { NotFoundPage } from "./NotFoundPage.tsx"
 
 const rootRoute = createRootRoute({ component: AppRoot })
+
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
@@ -21,6 +22,7 @@ const homeRoute = createRoute({
     throw redirect({ to: "/runs", replace: true })
   }
 })
+
 const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sign-in", component: SignInPage })
 const frameRoute = createRoute({ getParentRoute: () => rootRoute, id: "frame", component: AppFrame })
 const inFrame = { getParentRoute: () => frameRoute } as const

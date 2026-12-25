@@ -16,8 +16,10 @@ import { parseStorybookPath, type StorybookSite } from "./storybookSite.ts"
 /** Enough for a few weeks, and few enough for the memory and the time that a Worker has. */
 const MOST_RUNS = 30
 const ACCESS_LIFE_MS = 5 * 60_000
+
 /** The images in Refracto's comments on pull requests. GitHub loads them without signing in. */
 const COMMENT_IMAGES = "/comment/"
+
 /** The dashboard's addresses that lead to Storybooks. */
 const STORYBOOKS = "/storybooks"
 const GITHUB_IS_SILENT = "GitHub isn’t answering right now. Try again in a minute."
@@ -80,7 +82,7 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
       return null
     }
 
-    const body = (await response.json().catch(() => null)) as { permissions?: { push?: boolean } } | null
+    const body: { permissions?: { push?: boolean } } | null = await response.json().catch(() => null)
     const access = { canRead: response.ok, canReview: response.ok && body?.permissions?.push === true }
     known.set(token, { access, checkedAt: Date.now() })
 

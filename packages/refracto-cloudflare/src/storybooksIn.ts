@@ -6,8 +6,10 @@ import { contentTypeOf } from "@better-apps/refracto/engine/contentTypes"
 import { START_PAGE, storybookFolder } from "./storybookSite.ts"
 
 const UPLOADS_AT_ONCE = 32
+
 /** Storybook writes this with `--stats-json`. It lists the project's source files, and no page needs it. */
 const STATS_FILE = "preview-stats.json"
+
 /** Far more than a Storybook needs. Storage costs money, and anyone's pull request can bring one. */
 const MOST_BYTES = 500_000_000
 const MOST_FILES = 20_000
@@ -46,6 +48,7 @@ export function storybooksIn(
           path.relative(buildDir, file).split(path.sep).map(encodeURIComponent).join("/"),
           "http://a"
         )
+
         await objects.write(folder + pathname.slice(1), await readFile(file), {
           contentType: contentTypeOf(file),
           isImmutable: true
@@ -71,8 +74,9 @@ export function storybooksIn(
  */
 async function listFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true })
+
   const files = await Promise.all(
-    entries.map((entry) => {
+    entries.map(async (entry) => {
       const file = path.join(directory, entry.name)
 
       if (entry.isDirectory()) {

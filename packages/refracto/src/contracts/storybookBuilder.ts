@@ -8,12 +8,12 @@ export interface StoryFingerprints {
   /** Changes whenever something changes that every story loads. Each story's own fingerprint then changes too. */
   shared: string
   /** Whether a file of the build is already part of the fingerprints, or can't affect a story. */
-  covers(file: string): boolean
+  covers(this: void, file: string): boolean
   /**
    * Whether a story may ask for this file. When it asks for a built file that its fingerprint leaves out, such as one whose
    * address it puts together itself, a change to that file would go unnoticed.
    */
-  expects(storyId: string, file: string): boolean
+  expects(this: void, storyId: string, file: string): boolean
 }
 
 /** Produces a static Storybook. */
@@ -26,5 +26,5 @@ export interface StorybookBuilder {
    * Fingerprints every story of a finished build, so that a run can leave out the ones that can't have changed. Returns
    * null unless it is certain what each story loads. Every story is captured then, and also without this method.
    */
-  fingerprintStories?(buildDir: string): Promise<StoryFingerprints | null>
+  fingerprintStories?(this: void, buildDir: string): Promise<StoryFingerprints | null>
 }

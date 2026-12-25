@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { createServer, type RequestListener } from "node:http"
 import { PNG } from "pngjs"
-import { expect, it, onTestFinished } from "vitest"
+import { expect, it, onTestFinished } from "vite-plus/test"
 import { createProject, outcomeOf } from "../../fixtures/fakeProject.ts"
 import { createFakeStorybook } from "../../fixtures/fakeStorybook.ts"
 import { openStories } from "../../fixtures/openStories.ts"
@@ -18,6 +18,7 @@ const files = new URL("../../fixtures/videos/", import.meta.url)
 const red = [254, 0, 0]
 const lime = [0, 255, 0]
 const gray = [230, 230, 230]
+
 const poster = `data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns='http://www.w3.org/2000/svg' width='160' height='90'><rect width='160' height='90' fill='lime'/></svg>`
 )}`
@@ -56,7 +57,7 @@ async function serve(listener: RequestListener): Promise<string> {
   })
   const address = server.address()
 
-  return `http://127.0.0.1:${typeof address === "object" ? address?.port : ""}`
+  return `http://127.0.0.1:${address instanceof Object ? address?.port : ""}`
 }
 
 /** The color of one point of a picture, near the edge of the video and away from its controls and the play icon. */
@@ -86,6 +87,7 @@ it("shows a video's poster, else its first frame, else a gray area with a play i
   const cornerPoster = `${show(`src='colors.webm' poster=\\"${poster}\\"`)}
     video.style.objectFit = "none"
     video.style.objectPosition = "0 0"`
+
   const captureTwice = await openTwice({
     poster: show(`src='colors.webm' poster=\\"${poster}\\"`),
     "poster-autoplay": `${show(`src='colors.webm' autoplay muted poster=\\"${poster}\\"`)} await on("playing"); await pause(150)`,
@@ -136,6 +138,7 @@ it("shows a video's poster, else its first frame, else a gray area with a play i
 
 it("draws a video and its controls the same, whatever the video did before", async () => {
   const play = (attributes: string, wait: string) => `${show(`src='colors.webm' controls muted ${attributes}`)} ${wait}`
+
   const captureTwice = await openTwice({
     rests: play("", ""),
     // The browser fades the controls out after about a second.
@@ -152,6 +155,7 @@ it("draws a video and its controls the same, whatever the video did before", asy
           "<video width='320' height='180' style='display: block' src='colors.webm' controls muted autoplay></video>"
         await pause(300)`
   })
+
   const rests = await captureTwice("rests")
 
   expect(colorAt(rests)).toEqual(red)
@@ -194,9 +198,11 @@ it("doesn't wait long for a video that never loads, or for all of a long one", a
   rest.writeUInt32BE(rest.length)
   rest.write("free", 4)
   const video = Buffer.concat([await readFile(new URL("colors.mp4", files)), rest])
+
   const address = await serve((_request, response) => {
     response.writeHead(200, { "content-type": "video/mp4", "content-length": video.length }).end(video)
   })
+
   const { capture } = await openStories(
     {
       first: show("src='colors.mp4'"),
@@ -205,11 +211,13 @@ it("doesn't wait long for a video that never loads, or for all of a long one", a
     },
     { files }
   )
+
   const time = async (id: string) => {
     const startedAt = performance.now()
 
     return { color: colorAt(await capture(id)), ms: performance.now() - startedAt }
   }
+
   // A new browser can need seconds for its first page.
   await capture("first")
   const long = await time("long")
@@ -224,16 +232,19 @@ it("doesn't wait long for a video that never loads, or for all of a long one", a
 it("keeps the gray area when the video arrives after all", async () => {
   const video = await readFile(new URL("colors.webm", files))
   const waiting: (() => void)[] = []
+
   const address = await serve((request, response) => {
     if (request.url === "/send") {
       waiting.forEach((send) => send())
       response.end()
+
       return
     }
 
     response.writeHead(200, { "content-type": "video/webm", "content-length": video.length }).flushHeaders()
     waiting.push(() => response.end(video))
   })
+
   const { page, capture } = await openStories({
     late: `${show(`src='${address}'`)} ${whenDrawn(`fetch("${address}/send", { mode: "no-cors" })`)}`
   })
@@ -248,6 +259,7 @@ it("checks accessibility on the page as it was, without waiting for a video that
     broken: show("src='data:video/webm,no' autoplay controls preload='none' loading='lazy'"),
     fine: `root.innerHTML = "<p style='color: #ccc'>Too light</p><video src='data:video/webm,no' autoplay></video>"`
   }
+
   const { page, capture } = await openStories(stories, { files })
   await capture("broken")
   const held = await page.locator("video").evaluate((video) => video.outerHTML)

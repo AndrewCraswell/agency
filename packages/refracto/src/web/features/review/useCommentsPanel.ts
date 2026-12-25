@@ -10,10 +10,12 @@ export type CommentsPanel = ReturnType<typeof useCommentsPanel>
  */
 export function useCommentsPanel() {
   const isCovering = useMediaQuery(COVERING_QUERY, false, { getInitialValueInEffect: false })
+
   const [{ comments, comment }, setAddress] = useQueryStates({
     comments: parseAsStringLiteral(["open"]),
     comment: parseAsString
   })
+
   const isOpen = comments === "open" || comment !== null
 
   return {

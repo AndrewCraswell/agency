@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, truncate, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os"
 import path from "node:path"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
-import { expect, it, onTestFinished, vi } from "vitest"
+import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { r2Binding } from "./r2Binding.ts"
 import { storybooksIn } from "./storybooksIn.ts"
@@ -12,6 +12,7 @@ const SITE = "https://storybooks.example.com"
 const DASHBOARD = "https://refracto.example.com"
 const RUN = "2026-01-07T12-00-00-000Z"
 const OTHER_RUN = "2026-01-08T12-00-00-000Z"
+
 /** Here each run has an address of its own. */
 const SITES = "https://*.storybooks.example"
 const RUN_SITE = "https://2026-01-07t12-00-00-000z.storybooks.example"
@@ -27,6 +28,7 @@ async function openSite(siteUrl = SITE) {
   const objects = r2Binding(memoryBucket())
   const site = storybookSite({ objects, project: "shop", dashboardUrl: DASHBOARD, siteUrl, secret: "secret" })
   await storybooksIn(objects, "shop").save(RUN, directory)
+
   const open = (url: string, cookie = "", headers = {}) =>
     site.answer(new Request(new URL(url, siteUrl), { headers: { cookie, ...headers } }))
 
@@ -34,7 +36,7 @@ async function openSite(siteUrl = SITE) {
     open,
     letIn: site.letIn,
     /** Follows the dashboard's link, and returns the cookie that the browser keeps. */
-    async enter(runId: string) {
+    async enter(this: void, runId: string) {
       const response = await open(await site.letIn(runId, "?path=/story/button--primary"))
 
       return { cookie: response.headers.get("set-cookie")!.split(";")[0]!, location: response.headers.get("location") }
@@ -47,6 +49,7 @@ it("leaves out links, because they could point to any file on the computer that 
     mkdtemp(path.join(tmpdir(), "refracto-")),
     mkdtemp(path.join(tmpdir(), "refracto-"))
   ])
+
   onTestFinished(() => rm(directory, { recursive: true }))
   onTestFinished(() => rm(elsewhere, { recursive: true }))
   await writeFile(path.join(directory, "index.html"), "")
@@ -83,6 +86,7 @@ it("has no Storybook when only a part of it arrived", async () => {
   await expect(publish(objects)).rejects.toThrow("it has no index.html")
 
   await writeFile(path.join(directory, "index.html"), "")
+
   const failing: ObjectStore = {
     ...objects,
     write: (name, ...rest) =>

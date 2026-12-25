@@ -1,5 +1,5 @@
 import { readdir, rm } from "node:fs/promises"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
@@ -11,6 +11,7 @@ const showInTurn = (...pages: string[]) => `
   const turn = Number(window.name)
   window.name = String(turn + 1)
   root.innerHTML = ${JSON.stringify(pages)}[turn]`
+
 const show = (page: string) => `root.innerHTML = ${JSON.stringify(page)}`
 
 /** An office with the time it was updated at, on a line of its own. */
@@ -159,8 +160,10 @@ it("still checks a marked element for accessibility, and saves the picture with 
 it("still leaves out a marked element after someone marked its story as flaky, and approved it again", async () => {
   const { project } = await approve(office("9:41 AM"))
   const tacoma = (time: string) => office(time, { title: "Tacoma" })
+
   const mark = (run: RunRecord, isFlaky: boolean) =>
     saveFlakyMark(project.records, run, { storyIds: ["office"], isFlaky }, run)
+
   await mark(await project.run({ office: show(office("9:42 AM")) }), true)
 
   const changed = await project.run({ office: show(tacoma("9:43 AM")) })

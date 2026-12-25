@@ -6,7 +6,7 @@ const ATTEMPTS = 3
 
 /** Takes a screenshot of the whole page. On a busy machine, Chromium sometimes refuses the first request. */
 export async function takeScreenshot(
-  page: Page,
+  page: Pick<Page, "screenshot">,
   timeoutMs: number,
   settings: ScreenshotSettings = {}
 ): Promise<Uint8Array> {

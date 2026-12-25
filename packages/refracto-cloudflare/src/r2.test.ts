@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto"
 import { createServer } from "node:http"
-import type { AddressInfo } from "node:net"
 import { testObjectStore } from "@better-apps/refracto/contract-tests/objectStoreContract"
-import { expect, it, onTestFinished } from "vitest"
+import { expect, it, onTestFinished } from "vite-plus/test"
 import { r2 } from "./r2.ts"
 
 const FOLDER = "/shop/"
@@ -13,11 +12,13 @@ async function startFakeBucket() {
   const objects = new Map<string, Buffer>()
   const headers: (string | undefined)[] = []
   const versionOf = (bytes: Buffer) => `"${createHash("md5").update(bytes).digest("hex")}"`
+
   const server = createServer(async (request, response) => {
     const { method = "", url = "" } = request
     const { pathname, searchParams } = new URL(url, "http://localhost")
     const key = decodeURIComponent(pathname.slice(FOLDER.length))
     const stored = objects.get(key)
+
     const refuse = (status: number, code: string) =>
       response
         .writeHead(status, { "content-type": "application/xml" })
@@ -38,9 +39,11 @@ async function startFakeBucket() {
       }
     } else if (searchParams.has("list-type")) {
       const after = searchParams.get("continuation-token") ?? ""
+
       const matching = [...objects.keys()]
         .filter((name) => name.startsWith(searchParams.get("prefix") ?? "") && name > after)
         .toSorted()
+
       const listed = matching.slice(0, Math.min(Number(searchParams.get("max-keys")), MOST_LISTED))
       const next = listed.length < matching.length ? listed.at(-1) : undefined
       response
@@ -58,9 +61,16 @@ async function startFakeBucket() {
       refuse(404, "NoSuchKey")
     }
   })
+
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   onTestFinished(() => void server.close())
-  const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const address = server.address()
+
+  if (!(address instanceof Object)) {
+    throw new Error("Expected a listening TCP server")
+  }
+
+  const endpoint = `http://127.0.0.1:${address.port}`
 
   return {
     headers,

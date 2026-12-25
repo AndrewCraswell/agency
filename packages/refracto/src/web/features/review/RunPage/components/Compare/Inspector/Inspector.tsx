@@ -1,7 +1,6 @@
 import { Tab, TabList } from "@fluentui/react-components"
 import type { Issue, RunDetails, Shot } from "../../../../../../../review/model.ts"
 import type { Screenshot } from "../../../../../../../review/verdicts.ts"
-import type { EvidenceTab } from "../../../../../../shared/state/review.ts"
 import type { Review } from "../../../../useReview.ts"
 import type { Evidence } from "../useEvidence.ts"
 import { AccessibilityTab } from "./AccessibilityTab.tsx"
@@ -39,7 +38,11 @@ export function Inspector({ run, current, review, evidence, onShot, onIgnoreIssu
       <TabList
         selectedValue={tab}
         className={classes.tabs}
-        onTabSelect={(_, { value }) => setTab(value as EvidenceTab)}
+        onTabSelect={(_, { value }) => {
+          if (value === "tests" || value === "visual" || value === "accessibility") {
+            setTab(value)
+          }
+        }}
       >
         <Tab value="visual">Visual</Tab>
         <Tab value="accessibility">{newIssues.length > 0 ? `Accessibility ${newIssues.length}` : "Accessibility"}</Tab>

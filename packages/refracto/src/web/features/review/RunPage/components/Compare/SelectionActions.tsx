@@ -23,12 +23,15 @@ export interface SelectionActionsProps {
 export function SelectionActions({ selection, review, onDecide, onMarkFlaky }: SelectionActionsProps) {
   const { changes, screenshots, clear } = selection
   const classes = useSelectionActionsStyles()
+
   const approveProblem = findProblem(
     screenshots,
     ({ change }) => change,
     (screenshot) => review.findBlock(screenshot)?.reason ?? null
   )
+
   const rejectProblem = screenshots.every(review.canReject) ? null : "A story failed, so there’s no picture to reject"
+
   const flakyProblem = changes.every(({ flaky }) => flaky !== null)
     ? "Already marked as flaky"
     : findProblem(changes, (change) => change, describeFlakyProblem)

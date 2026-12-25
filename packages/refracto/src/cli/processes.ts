@@ -27,6 +27,7 @@ export async function runCommand(
     process.platform === "win32"
       ? spawn([command, ...args].map(quoteForWindows).join(" "), { cwd, shell: true, windowsHide: true })
       : spawn(command, args, { cwd })
+
   const chunks: string[] = []
   child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk.toString()))
   child.stderr.on("data", (chunk: Buffer) => chunks.push(chunk.toString()))

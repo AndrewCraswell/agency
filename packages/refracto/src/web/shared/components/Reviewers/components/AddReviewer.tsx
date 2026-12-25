@@ -30,6 +30,7 @@ export function AddReviewer({ run, onDone }: AddReviewerProps) {
   const changes = "changes" in run ? run.changes : run.preview
   const ownsSome = ({ owns }: Someone) => changes.some(({ title }) => owns.includes(title))
   const isAsked = ({ id }: Someone) => id === run.author?.id || run.reviewers.some(({ person }) => person.id === id)
+
   const candidates = sortBy(found?.people.filter((person) => person.canOpenProject && !isAsked(person)) ?? [], [
     (person) => (ownsSome(person) ? 0 : 1)
   ]).slice(0, MOST_PEOPLE)
@@ -41,6 +42,7 @@ export function AddReviewer({ run, onDone }: AddReviewerProps) {
   function handlePick(personId: string | undefined) {
     if (personId === TRY_AGAIN) {
       void refetch()
+
       return
     }
 

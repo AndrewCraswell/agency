@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { imagesIn, runsIn } from "../../adapters/objectStorage.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
 import { memoryObjects } from "../../fixtures/memoryObjects.ts"
@@ -26,6 +26,7 @@ const capturing = (changes: Partial<StartedRun> = {}): StartedRun => ({
 function openProject(storybook: RunStorybook = { state: "missing" }) {
   const objects = memoryObjects()
   const runs = runsIn(objects, "shop")
+
   const source = createLocalSource({
     project: "shop",
     projectDir: ".",

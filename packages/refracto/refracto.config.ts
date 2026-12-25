@@ -24,6 +24,7 @@ async function openCloud() {
     import("../refracto-cloudflare/src/r2.ts"),
     import("../refracto-cloudflare/src/storybooksIn.ts")
   ])
+
   const objects = r2FromEnvironment(process.env)
 
   return {

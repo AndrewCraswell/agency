@@ -10,7 +10,7 @@ export type FindPicture = (hash: string, background: string) => Promise<Picture 
 export interface PictureFinder {
   find: FindPicture
   /** Saves reading the pictures that the run already has the sizes of. */
-  learnSizes(run: RunRecord): void
+  learnSizes(this: void, run: RunRecord): void
 }
 
 export function createPictureFinder(blobs: BlobStore): PictureFinder {

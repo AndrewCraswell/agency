@@ -89,6 +89,7 @@ function hideIgnoredElements(selector: string): Box[] {
     right: Math.min(edges.right, visible.right),
     bottom: Math.min(edges.bottom, visible.bottom)
   })
+
   const isInside = (inner: Edges, outer: Edges) =>
     inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom
 
@@ -195,6 +196,7 @@ function hideIgnoredElements(selector: string): Box[] {
 
     const visible = hasBox ? selectWindow(style, around.windows) : around.windows.flow
     const isShown = isIgnored && style.visibility === "visible"
+
     const inner: Surroundings = {
       windows: hasBox ? findInnerWindows(element, style, around.windows) : around.windows,
       isIgnored,
@@ -257,12 +259,14 @@ function hideIgnoredElements(selector: string): Box[] {
   }
 
   const { scrollWidth, scrollHeight } = document.documentElement
+
   const page: Edges = {
     left: -scrollX,
     top: -scrollY,
     right: scrollWidth - scrollX,
     bottom: scrollHeight - scrollY
   }
+
   const windows = { flow: page, absolute: page, fixed: page }
 
   hideMarked(document)

@@ -1,5 +1,5 @@
 import type { Page } from "playwright"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import { notImplemented } from "../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../review/source.ts"
@@ -22,7 +22,8 @@ const listRules = async (source: ReviewSource, isOptional: boolean) =>
           return `${reviewer.group.name}: ${condition}`
         case "person":
           return `${reviewer.person.name}: ${condition}`
-        default:
+        case "added":
+        case "owners":
           return reviewer.kind
       }
     })

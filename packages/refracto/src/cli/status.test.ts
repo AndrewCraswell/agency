@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { stripVTControlCharacters } from "node:util"
-import { describe, expect, it, onTestFinished, vi } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { localFolder } from "../adapters/localFolder.ts"
 import type { AccessibilityResult, RunRecord, StoryResult, VisualResult } from "../contracts/runRecord.ts"
 import { writeBlob } from "../engine/blobs.ts"
@@ -85,6 +85,7 @@ const isNew = captured({ status: "new", image: "new", previous: null })
 describe("for people", () => {
   it("lists what is wrong, counts what changed, and says how much is left", async () => {
     const message = "\u001B[31mexpected 'Submit form?' to equal 'Success'\u001B[39m\n\nReceived:\n  Submit form?"
+
     const run = createRun([
       story("unchanged"),
       story("dialog", { title: "Dialog", name: "Default", ...failed(message) }),
@@ -95,6 +96,7 @@ describe("for people", () => {
       story("added", isNew),
       story("gone", { outcome: { status: "removed" } })
     ])
+
     const { code, output } = await readStatus({ ...run, branch: "user/lydia/dialog-buttons" })
 
     expect(output).toBe(`
@@ -186,6 +188,7 @@ it("leaves out what a flaky story does on its own, but not its new violations or
       story("map", { mode: "dark", outcome: { status: "removed" } })
     ].map((result) => ({ ...result, isFlaky: true }))
   )
+
   const people = await readStatus(run)
   const { code, report } = await readJson(run)
   const onlyFlaky = await readStatus({ ...run, results: run.results.slice(0, 3) })
@@ -227,11 +230,14 @@ describe("for scripts", () => {
       story("wide", changed(1, hashes)),
       story("dialog", { baseline: null, ...failed("No button.", { image: hashOf("failure") }) })
     ])
+
     const { code, report, readPicture } = await readJson(run, ["before", "after", "failure"])
+
     const pictures = (name: string) => ({
       before: `${folder}/${name}/before.png`,
       after: `${folder}/${name}/after.png`
     })
+
     const wide = { id: "wide", status: ["changed"], rejected: [], review: null }
     const dialog = { id: "dialog", mode: "light", status: ["failed"], rejected: [], share: null, review: null }
 
@@ -253,6 +259,7 @@ describe("for scripts", () => {
 
   it("lists every problem that nobody accepted, and which ones someone rejected", async () => {
     const both = changed(643, hashes, lowContrast(1))
+
     const { report } = await readJson(
       createRun([
         story("open", both),
@@ -262,6 +269,7 @@ describe("for scripts", () => {
         story("picture-accepted", { ...both, decisions: { image: "accepted", violations: null } })
       ])
     )
+
     const status = ["changed", "accessibility"]
 
     expect(report).toMatchObject({
@@ -317,6 +325,7 @@ describe("for scripts", () => {
       story("tall", { ...changed(), decisions: accepted }),
       story("form", breaksContrast(1))
     ])
+
     const { report } = await readJson(run)
     const { counts } = await summarizeForReview(run, { id: "ada", name: "Ada", email: null }, async () => null)
 

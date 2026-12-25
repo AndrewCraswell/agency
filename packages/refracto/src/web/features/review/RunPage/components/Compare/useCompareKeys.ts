@@ -24,21 +24,24 @@ export function useCompareKeys({ run, shot, actions, onView, onToggleDetails }: 
     }
 
     const choice = views.find((candidate) => candidate.key === key)
-    const handlers: Readonly<Record<string, () => void>> = {
-      j: () => actions.move(1),
-      k: () => actions.move(-1),
-      a: () => actions.decide("approved"),
-      r: () => actions.decide("rejected"),
-      f: () => void actions.toggleFlaky(),
-      s: () => openStorybook(shot.storyId),
-      v: () => openEditor(shot.file),
-      i: onToggleDetails
-    }
+
+    const handlers = new Map(
+      Object.entries({
+        j: () => actions.move(1),
+        k: () => actions.move(-1),
+        a: () => actions.decide("approved"),
+        r: () => actions.decide("rejected"),
+        f: () => void actions.toggleFlaky(),
+        s: () => openStorybook(shot.storyId),
+        v: () => openEditor(shot.file),
+        i: onToggleDetails
+      } satisfies Record<string, () => void>)
+    )
 
     if (choice) {
       onView(choice.view)
     } else {
-      handlers[key]?.()
+      handlers.get(key)?.()
     }
   })
 }

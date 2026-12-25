@@ -1,9 +1,9 @@
 import { createServer, type IncomingHttpHeaders, type IncomingMessage, type OutgoingHttpHeaders } from "node:http"
-import type { AddressInfo } from "node:net"
-import { describe, expect, it, onTestFinished } from "vitest"
+import { describe, expect, it, onTestFinished } from "vite-plus/test"
 import { askAgain, createExternalFileLog, findSameAnswers, type ExternalAnswer } from "./externalFiles.ts"
 
 const FONT = "https://fonts.example/a.woff2"
+
 const answerWith = (changes: Partial<ExternalAnswer> = {}): ExternalAnswer => ({
   url: FONT,
   request: { "user-agent": "Chrome" },
@@ -56,7 +56,9 @@ describe("findSameAnswers", () => {
       picture: answerWith({ request: { accept: "image/webp" } }),
       gone: answerWith({ url: "https://photos.example/1.jpg" })
     }
+
     const asked: ExternalAnswer[] = []
+
     const same = await findSameAnswers(["font", "picture", "font", "gone", "unknown"], answers, async (answer) => {
       asked.push(answer)
 
@@ -77,12 +79,19 @@ describe("askAgain", () => {
       const { headers = {}, body = "", status = 200 } = answer(request)
       response.writeHead(status, headers).end(body)
     })
+
     await new Promise<void>((resolve) => {
       server.listen(0, "127.0.0.1", resolve)
     })
     onTestFinished(() => void server.close())
 
-    return `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+    const address = server.address()
+
+    if (!(address instanceof Object)) {
+      throw new Error("Expected a listening TCP server")
+    }
+
+    return `http://127.0.0.1:${address.port}/`
   }
 
   it("asks with what the browser asked with", async () => {
@@ -92,25 +101,32 @@ describe("askAgain", () => {
       referer: "http://page.test/",
       "user-agent": "Chrome"
     }
+
     let headers: IncomingHttpHeaders = {}
+
     const host = await startHost((received) => {
       headers = received.headers
 
       return {}
     })
+
     await askAgain({ url: host, request })
 
     expect(headers).toMatchObject(request)
   })
 
   it("notices another file, and headers that decide whether a browser may use it", async () => {
-    let answer: { headers: OutgoingHttpHeaders; body: string } = { headers: {}, body: "" }
+    type TestAnswer = { headers: OutgoingHttpHeaders; body: string }
+
+    let answer: TestAnswer = { headers: {}, body: "" }
     const host = await startHost(() => answer)
+
     const hashOf = (headers: OutgoingHttpHeaders, body = "font") => {
       answer = { headers, body }
 
       return askAgain({ url: host, request: {} })
     }
+
     const allowed = { "access-control-allow-origin": "*", "content-type": "font/ttf" }
     const hash = await hashOf(allowed)
 
@@ -122,6 +138,7 @@ describe("askAgain", () => {
 
   it("accepts a host that allows whichever page asks", async () => {
     const host = await startHost(({ headers }) => ({ headers: { "access-control-allow-origin": headers.origin } }))
+
     const [first, second] = await Promise.all(
       ["http://127.0.0.1:5001", "http://127.0.0.1:5002"].map((origin) => askAgain({ url: host, request: { origin } }))
     )

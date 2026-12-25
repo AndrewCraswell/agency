@@ -40,6 +40,7 @@ export function filterNotices(
 
 export function groupNotices(notices: readonly Notice[], now: Date): readonly NoticeGroup[] {
   const isDay = notices.length <= MOST_BY_DAY
+
   const describe = ({ createdAt, run }: Notice) => {
     const day = formatDay(createdAt, now)
 

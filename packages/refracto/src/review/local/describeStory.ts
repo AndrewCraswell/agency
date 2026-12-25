@@ -1,7 +1,7 @@
 import type { StoryIdentity } from "../../contracts/runRecord.ts"
 
 /** Splits a Storybook title such as `Components/Actions/Button` into the component and its group. */
-export function describeStory({ storyId, title }: StoryIdentity): { id: string; component: string; kind: string } {
+export function describeStory({ storyId, title }: StoryIdentity) {
   const parts = title.split("/").map((part) => part.trim())
 
   return {

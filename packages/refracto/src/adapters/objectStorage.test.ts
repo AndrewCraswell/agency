@@ -1,5 +1,5 @@
 import path from "node:path"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { testBlobStore } from "../contract-tests/blobStoreContract.ts"
 import { testObjectStore } from "../contract-tests/objectStoreContract.ts"
 import { testRecordStore } from "../contract-tests/recordStoreContract.ts"
@@ -10,7 +10,9 @@ import { localFiles } from "./localFiles.ts"
 import { imagesIn, runsIn } from "./objectStorage.ts"
 
 testObjectStore("memoryObjects", async () => memoryObjects())
+
 testBlobStore("imagesIn", async () => imagesIn(memoryObjects()))
+
 testRecordStore("runsIn", async () => ({
   ...localFiles({ baselines: path.join(await createTemporaryFolder(), "baselines") }),
   ...runsIn(memoryObjects(), "shop")
@@ -46,6 +48,7 @@ it("keeps the runs of projects apart, and reads a run again only after it change
 it("keeps runs that have started apart from the finished ones", async () => {
   const objects = memoryObjects()
   const shop = runsIn(objects, "shop")
+
   const start = (id: string) => ({
     id,
     project: "shop",
@@ -57,6 +60,7 @@ it("keeps runs that have started apart from the finished ones", async () => {
     isUploadingStorybook: true,
     hasStopped: false
   })
+
   await shop.started.save(start("2026-01-01"))
   await shop.started.save(start("2026-01-02"))
   await shop.started.save({ ...start("2026-01-01"), hasStopped: true })

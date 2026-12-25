@@ -85,6 +85,7 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
   async function handleSubmit() {
     if (isNoteMissing) {
       setWasTried(true)
+
       return
     }
 
@@ -212,7 +213,7 @@ function describeAction(isRejecting: boolean, isSending: boolean): string {
   return isRejecting ? "Request changes" : "Approve run"
 }
 
-function describeSubmitProblem(error: unknown): string {
+function describeSubmitProblem<Input>(error: Input): string {
   const { message, isAnswered } = describeError(error)
 
   return isAnswered ? `${message} Your decisions are saved.` : "Your decisions are saved. Try again."

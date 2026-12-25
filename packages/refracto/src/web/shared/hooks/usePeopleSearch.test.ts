@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import { keepFitting } from "./usePeopleSearch.ts"
 
 const everyone = await createDemoSource().findPeople("")
+
 const namesOf = (text: string) => {
   const { people, groups } = keepFitting(everyone, text)
 

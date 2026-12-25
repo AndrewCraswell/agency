@@ -46,6 +46,7 @@ export async function fingerprintViteBuild(buildDir: string): Promise<StoryFinge
     // After a change to how this file reads a build, no fingerprint may match one from before.
     readFile(import.meta.filename, "utf8")
   ])
+
   const parsedIndex = indexSchema.safeParse(JSON.parse(index))
 
   if (!parsedIndex.success) {
@@ -66,6 +67,7 @@ export async function fingerprintViteBuild(buildDir: string): Promise<StoryFinge
 
   function readPart(text: string): Part {
     const files: string[] = []
+
     // A name that isn't found keeps the hash in it, too. At worst, the story is captured without need.
     const content = text.replaceAll(fileName, (name) => {
       const found = filesByName.get(name)
@@ -79,8 +81,10 @@ export async function fingerprintViteBuild(buildDir: string): Promise<StoryFinge
 
   function loadPart(file: string): Part {
     const text = list!.texts.get(file)
+
     const part =
       parts.get(file) ?? (text === undefined ? { hash: hashBytes(assets.get(file)!), files: [] } : readPart(text))
+
     parts.set(file, part)
 
     return part
@@ -88,16 +92,33 @@ export async function fingerprintViteBuild(buildDir: string): Promise<StoryFinge
 
   const pagePart = readPart(page)
   const shared = followFiles([pagePart], loadPart)
+
   const ownFiles = new Map(
     [...list.lines].map(([storyFile, line]) => [storyFile, followFiles([pagePart, readPart(line)], loadPart)] as const)
   )
+
   // Nobody knows who loads a file that no name leads to, so it counts for every story. Its path counts too, because a
   // story that puts the address together itself gets something else when two of these files change places.
   const reached = new Set([shared, ...ownFiles.values()].flatMap(({ files }) => [...files]))
-  const unexplained = [...assets]
-    .filter(([file]) => !reached.has(file))
-    .map(([file, bytes]) => [file, hashBytes(bytes)])
-  const everyStory = hashBytes(JSON.stringify([ownCode, shared.hash, unexplained.toSorted()]))
+
+  const unexplained = [...assets].flatMap(([file, bytes]) =>
+    reached.has(file) ? [] : [[file, hashBytes(bytes)] as const]
+  )
+
+  const everyStory = hashBytes(
+    JSON.stringify([
+      ownCode,
+      shared.hash,
+      unexplained.toSorted(([left], [right]) => {
+        if (left === right) {
+          return 0
+        }
+
+        return left < right ? -1 : 1
+      })
+    ])
+  )
+
   const importPaths = new Map(entries.map(({ id, importPath }) => [id, importPath]))
 
   return {
@@ -121,7 +142,9 @@ async function readAssets(buildDir: string): Promise<Map<string, Uint8Array>> {
   const entries = await readdir(path.join(buildDir, ASSETS_DIR), { recursive: true, withFileTypes: true }).catch(
     () => []
   )
+
   const files = entries.filter((entry) => entry.isFile()).map((entry) => path.join(entry.parentPath, entry.name))
+
   const assets = await Promise.all(
     files.map(async (file) => {
       const name = path.relative(buildDir, file).split(path.sep).join("/")
@@ -136,7 +159,11 @@ async function readAssets(buildDir: string): Promise<Map<string, Uint8Array>> {
 /** Matches anything that could be the name of one of these files. */
 function matchFileNames(files: Iterable<string>): RegExp {
   const endings = new Set(
-    [...files].map((file) => path.posix.extname(file).slice(1)).filter((ending) => /^\w+$/.test(ending))
+    [...files].flatMap((file) => {
+      const ending = path.posix.extname(file).slice(1)
+
+      return /^\w+$/.test(ending) ? [ending] : []
+    })
   )
 
   // Without the first part, it would start again at each letter of every word, and take ten times as long.
@@ -257,7 +284,7 @@ function findEndOfValue(text: string, start: number): number | null {
 }
 
 /** Follows names from one file to the next. Files count by content and by who loads them, whatever their names are. */
-function followFiles(start: readonly Part[], load: (file: string) => Part): { hash: string; files: Set<string> } {
+function followFiles(start: readonly Part[], load: (file: string) => Part) {
   const numbers = new Map<string, number>()
   const found: [hash: string, files: number[]][] = []
 
@@ -268,6 +295,7 @@ function followFiles(start: readonly Part[], load: (file: string) => Part): { ha
 
       return isNew
     })
+
     found.push([hash, files.map((file) => numbers.get(file)!)])
     files.filter((_file, index) => isFirstUse[index]).forEach((file) => follow(load(file)))
   }
