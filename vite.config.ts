@@ -3,7 +3,7 @@ import { defineConfig } from "vite-plus"
 export default defineConfig({
   staged: {
     "*": [
-      "node node_modules/vite-plus/bin/vp fmt",
+      "node node_modules/vite-plus/bin/vp fmt --no-error-on-unmatched-pattern",
       "node node_modules/vite-plus/bin/vp lint --fix --no-error-on-unmatched-pattern"
     ]
   },

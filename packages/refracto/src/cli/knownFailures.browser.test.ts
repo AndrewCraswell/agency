@@ -2,6 +2,7 @@ import { rm } from "node:fs/promises"
 import path from "node:path"
 import { expect, it } from "vite-plus/test"
 import { createFakeStorybook } from "../fixtures/fakeStorybook.ts"
+import { initTestRepository } from "../fixtures/gitRepository.ts"
 import { createRunProject } from "../fixtures/runProject.ts"
 import { runCommand } from "./processes.ts"
 
@@ -18,7 +19,7 @@ it("blocks a branch only for failures that aren't on main yet", { timeout: 240_0
   const capture = async (stories: Record<string, string>) =>
     project.refracto("run", "--build-dir", await createFakeStorybook(stories))
 
-  await git("init", "--initial-branch=main")
+  initTestRepository(project.directory)
 
   const onMain = await capture({ card: heading, broken: hidden("_16o2x99d") })
 

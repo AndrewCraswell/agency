@@ -2,9 +2,9 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import type { ImageComparison, RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import { initTestRepository } from "../fixtures/gitRepository.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createRunProject, newStory, unstable, upgradedRun } from "../fixtures/runProject.ts"
-import { runCommand } from "./processes.ts"
 
 // Each command starts a new Node process, which takes seconds on a busy machine.
 vi.setConfig({ testTimeout: 30_000 })
@@ -12,7 +12,7 @@ vi.setConfig({ testTimeout: 30_000 })
 /** Creates a project with this run, in a git repository that has the branch checked out. */
 async function createRepository(run: RunRecord, branch = run.branch) {
   const project = await createRunProject(run)
-  await runCommand("git", ["init", `--initial-branch=${branch}`], project.directory)
+  initTestRepository(project.directory, { branch })
   const runFile = path.join(project.directory, ".refracto", "runs", run.id, "run.json")
 
   return { ...project, readRun: async (): Promise<RunRecord> => JSON.parse(await readFile(runFile, "utf8")) }

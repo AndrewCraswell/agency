@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test"
 import { runCommand } from "../src/cli/processes.ts"
+import { initTestRepository } from "../src/fixtures/gitRepository.ts"
 import { PUBLIC_FILES, publishAction } from "./publishAction.ts"
 
 // Every step starts git, which takes seconds in total on a busy machine. So the tests share the first version, and run at
@@ -17,7 +18,7 @@ beforeAll(async () => {
   directory = await mkdtemp(path.join(tmpdir(), "refracto-"))
   published = path.join(directory, "published")
   await mkdir(published)
-  await git(published, "init", "--bare", "--initial-branch=main")
+  initTestRepository(published, { bare: true })
   isNew = await publishAction({ remote: published, version: "1.2.3" })
 })
 
