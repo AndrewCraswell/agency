@@ -1,0 +1,143 @@
+import { Button } from "@buildkitgg/shadcn/button"
+import { Tabs, TabsList, TabsTrigger } from "@buildkitgg/shadcn/tabs"
+import { History } from "lucide-react"
+import { useState } from "react"
+import { workspaceQueue } from "../application/reviewQueue"
+import { useOrganization } from "../context"
+import { isGuest, exitGuest } from "../guest/session"
+import { VerificationCard } from "../guest/VerificationCard"
+import { AccountMenu } from "../shell/AccountMenu"
+import { Face } from "../ui/Face"
+import { ClientCalendar } from "./ClientCalendar"
+import { ClientDecisions } from "./ClientDecisions"
+import { ClientResults } from "./ClientResults"
+import { reviewMoment } from "./reviewState"
+import { ReviewWorkspace } from "./ReviewWorkspace"
+
+export function ClientReview() {
+  const { id, draft, workspace, nameOf, queries, data, go, account } = useOrganization()
+  const reviewer = account.session?.access === "Reviewer"
+  const subject = reviewer ? workspace.id : draft.workspaceId
+  const name = nameOf(subject)
+  const queue = workspaceQueue(queries.posts, subject)
+  const verification = !reviewer && id === "07.05"
+  const guest = isGuest() || verification || (!reviewer && id === "07.06")
+  const [history, showHistory] = useState(false)
+
+  const decisions = reviewer
+    ? queries.posts.filter(
+        (p) =>
+          p.workspaceId === subject &&
+          (p.status === "Changes requested" || p.approvals?.some((v) => v.role === "Reviewer"))
+      )
+    : []
+
+  const historyButton = !!decisions.length && !!queue.length && (
+    <Button variant="ghost" size="sm" aria-pressed={history} onClick={() => showHistory(!history)}>
+      <History /> {history ? "Back to approvals" : "Review history"}
+    </Button>
+  )
+
+  return (
+    <main className="min-h-screen">
+      <header
+        className={
+          "flex items-center gap-3 " +
+          (verification
+            ? "h-[106px] px-[42px] bg-muted [&_span]:first:size-[42px]"
+            : "border-b bg-card h-20 px-[34px] grid grid-cols-[1fr_auto_1fr]")
+        }
+      >
+        <div className="flex items-center gap-[14px] [&>span]:size-[38px] [&_svg]:size-5">
+          <Face name={name} large />
+          <h2 className={verification ? "text-xl" : "grow"}>{name}</h2>
+        </div>
+        {!guest && (
+          <Tabs
+            value={["07.07", "07.12"].includes(id) ? id : "07.08"}
+            onValueChange={(value) => {
+              showHistory(false)
+              go(value)
+            }}
+          >
+            <TabsList
+              variant="line"
+              aria-label="Client navigation"
+              className="h-12 gap-[78px] mr-[74px] [&_[data-active]]:text-primary [&_[data-active]]:after:bg-primary"
+            >
+              <TabsTrigger value="07.07">Calendar</TabsTrigger>
+              <TabsTrigger value="07.08">Approvals</TabsTrigger>
+              {(!reviewer || data.reports.length > 0) && <TabsTrigger value="07.12">Results</TabsTrigger>}
+            </TabsList>
+          </Tabs>
+        )}
+        {!verification && !guest && (
+          <div className="justify-self-end flex items-center gap-3">
+            {historyButton}
+            <AccountMenu
+              trigger={
+                <Button
+                  aria-label={reviewer ? "Reviewer account" : "Private preview account"}
+                  variant="secondary"
+                  className="rounded-full"
+                  size="icon-lg"
+                >
+                  {data.displayName
+                    .split(" ")
+                    .map((s) => s[0])
+                    .join("")
+                    .slice(0, 2)}
+                </Button>
+              }
+            />
+          </div>
+        )}
+        {guest && !verification && (
+          <>
+            <div className="col-span-2 flex justify-end items-center gap-4">
+              {historyButton}
+              {account.guestExpires && <small>Link expires {reviewMoment(account.guestExpires)}</small>}
+              <small className="truncate">{reviewer ? account.email : "Private preview"}</small>
+              <Button size="sm" variant="outline" onClick={() => (reviewer ? exitGuest() : go("07.01"))}>
+                {reviewer ? "Exit review" : "Exit preview"}
+              </Button>
+            </div>
+          </>
+        )}
+      </header>
+      {verification && (
+        <VerificationCard
+          count={queue.length}
+          organizationName={data.name}
+          preview={() => go("07.06")}
+          exit={() => go("07.01")}
+        />
+      )}
+      {!guest && !history && id === "07.07" && <ClientCalendar />}
+      {!guest && !history && id === "07.12" && <ClientResults workspaceId={subject} />}
+      {(reviewer
+        ? history || guest || !["07.12", "07.07"].includes(id)
+        : ["07.06", "07.08", "07.09", "07.13"].includes(id)) &&
+        (reviewer && (!queue.length || history) ? (
+          <ClientDecisions
+            posts={decisions}
+            guest={guest}
+            pending={!!queue.length}
+            onReturn={() => {
+              showHistory(false)
+
+              if (!guest) {
+                go(queue.length ? "07.08" : "07.07")
+              } else if (!queue.length) {
+                void exitGuest()
+              }
+            }}
+          />
+        ) : (
+          <div className="px-[21px]">
+            <ReviewWorkspace clientView />
+          </div>
+        ))}
+    </main>
+  )
+}

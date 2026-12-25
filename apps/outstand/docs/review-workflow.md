@@ -1,0 +1,51 @@
+# Client review in a local sample
+
+Open **Settings** and choose **Approvals** for the client. New clients start with internal review. Select the channels that need client sign-off or choose them on the post. A post can include text, images or an article.
+
+- **In order** sends work to the team first. After an internal approval, the selected versions appear in the client queue.
+- **One step** goes straight to client review when a client decision is required.
+- **Off** skips the approval steps. Contributors still need a team member to approve their submissions.
+
+Choose how many people must approve each channel. **Everyone listed** uses the reviewer list saved for that round. Each email address counts once per channel. A reviewer can approve Instagram now and return to a different version later.
+
+## Choose which posts need client approval
+
+In **Settings**, open **Approvals** and choose **Applies to**. With **Selected accounts**, turn on the accounts that need client approval. If none are selected, all channels need approval. Accounts on the same platform share one version. If any destination on that platform needs approval, the decision covers the whole version.
+
+With **Selected labels**, enter up to 40 labels separated by commas. Matching ignores capitalization. A match on a label, article tag, hashtag or format includes every channel on the post. Save the changes before starting a review. Reviews already in progress keep their steps.
+
+## Set a deadline or skip a step
+
+Choose **Send for review** in the composer. Check the channels and choose **Guest access**. **Workspace members only** prevents sharing that round by link. You can leave **Review by** blank. A deadline uses the workspace time zone and must be in the future. If you schedule automatically, the deadline must come before publication. Choose a different time if the clock change skips or repeats the hour.
+
+Admins can select **Skip this step** for internal review or clear a required channel. Enter the reason for the exception. The audit log records the person, post version, change and reason. Starting another review applies the workspace rules again.
+
+## Try the guest experience
+
+1. In a fresh sample, choose Northwind Coffee. Send a post with two versions for review and approve it internally.
+2. In **Approvals**, open **Shared links** and choose **Share selected posts**. Enter `jordan@example.com`, select the post and choose **Create review link**.
+3. Open **Test inbox**. The invitation and six-digit code arrive as separate local messages. Choose **Open guest review** and enter the code. Both messages stay in the sandbox. This does not verify ownership of a real address.
+4. Approve one version. Check that the other still needs a decision. Review the remaining version and inspect the decision history. Repeat with `alex@example.com` to meet the sample’s two-reviewer requirement.
+5. Revoke the link in the organization. Reload the guest page to check that access has ended. Recorded decisions stay in the history.
+
+A code lasts ten minutes and permits five attempts. Each successful verification starts a session of up to eight hours. Issuing a new code ends the previous session. Links expire after 7, 14 or 30 days, with 14 days as the default. Revocation and expiry end access even during a session.
+
+Reopening the same invitation in a verified browser resumes the review while its session is active. If the code has expired, ask the team for another one, then choose **Check for a new code**. In **Shared links**, an admin can see when a code has expired and choose **New code**. A new code leaves the link’s expiry unchanged.
+
+## Compare versions and check progress
+
+Choose **Compare versions** to read the captions and first comments for the channels awaiting your approval. Signed-in reviewers can also compare a revised caption with the last one they personally approved for that channel. A guest link only shows the current versions on that invitation. Private draft history stays with the team.
+
+In the queue, J and K move between posts. A and R focus the approval and change controls. Press Enter to open the selected dialog. These shortcuts stay off while you type feedback.
+
+**Review history** shows decisions and shared comments on the latest versions, including how many approvals each channel has received. Comments stay with the revision, review round and channels they were written for. A comment covering several channels appears only when the reviewer can see them all.
+
+In **With clients**, check **Client reminders** for the next reminder and any listed reviewers still needed. **Add reminder** records an in-app reminder. It sends no email.
+
+To test a failed invitation in the sample, select **Simulate a delivery failure** before creating the link. No message appears in the test inbox and the link stays inactive. Reopen **Shared links** and choose **Retry delivery**. The same link becomes usable with a new code. If the review has changed or expired, share the current versions in a new link instead.
+
+## Revisions and scheduling
+
+The link covers only the selected versions. If the team edits a post, refresh the queue and share the new revision. A stale decision cannot approve a replacement. Requesting changes returns the post to the team. **Keep previous approvals** retains eligible votes only for unchanged versions when the team resubmits.
+
+**Schedule after approval** adds the post to the local calendar once all required decisions are in. The post needs a valid future time and no conflicts on its accounts. Paused clients and posts that fail validation stay approved for follow-up. No content is sent to a platform.

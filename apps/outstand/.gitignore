@@ -1,0 +1,7 @@
+/.cloudflare/
+/.wrangler/
+/.dev.vars
+/.tanstack/
+/dist/
+/node_modules/
+/tests/results/
