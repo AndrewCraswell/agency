@@ -8,6 +8,6 @@ export const useIssueMarksStyles = makeStyles({
     borderRadius: tokens.borderRadiusMedium,
     boxSizing: "border-box"
   },
-  active: { border: "3px solid currentColor", boxShadow: `0 0 0 4px ${fade("currentColor", 20)}` },
+  active: { border: "2px solid currentColor", background: fade("currentColor", 8) },
   number: { position: "absolute", left: "-11px", top: "-13px", color: "#fff" }
 })
