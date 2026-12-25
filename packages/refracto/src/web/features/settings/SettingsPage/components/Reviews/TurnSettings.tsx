@@ -17,6 +17,7 @@ const editors = [
   { value: "author", label: "Only the author" },
   { value: "nobody", label: "Nobody" }
 ] as const
+
 const renewals = [
   { value: "always", label: "Always" },
   { value: "changed", label: "Only if theirs changed" },

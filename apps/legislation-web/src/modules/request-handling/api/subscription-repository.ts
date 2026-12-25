@@ -1,13 +1,15 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import * as schema from "@repo/legislation-core/database/schema/schema"
+import type { JsonValue } from "@repo/legislation-core/input"
 import type { JsonFields } from "@repo/legislation-core/input"
-import { isDataObject } from "@repo/legislation-core/input"
+import { isDataObject, isMember } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, isNull, lt, lte, ne, or, sql } from "drizzle-orm"
 import type { ExtractTablesWithRelations } from "drizzle-orm"
 import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres/session"
 import type { PgTransaction } from "drizzle-orm/pg-core"
 import { isBoolean, isNumber, isString } from "es-toolkit"
+import { subscriptionEvents, webhookStatuses } from "./subscriptions"
 import {
   type Delivery,
   type RepositoryPage,
@@ -25,7 +27,6 @@ import {
   type UpdateWebhookInput,
   type Webhook,
   type WebhookRepository,
-  type WebhookStatus,
   EncryptedWebhookSecret
 } from "./subscriptions"
 
@@ -45,22 +46,7 @@ type SubscriptionDeliveryRow = typeof schema.subscriptionDeliveries.$inferSelect
 
 type WebhookRow = typeof schema.webhooks.$inferSelect
 
-const subscriptionEventTypes = new Set<SubscriptionEventType>([
-  "action-added",
-  "amendment-added",
-  "document-added",
-  "meeting-cancelled",
-  "meeting-rescheduled",
-  "meeting-scheduled",
-  "query-match",
-  "record-created",
-  "record-updated",
-  "relationship-changed",
-  "status-changed",
-  "vote-added"
-])
-
-const subscriptionRecordTypes = new Set([
+const subscriptionRecordTypes = [
   "amendment",
   "bill",
   "calendar",
@@ -68,14 +54,14 @@ const subscriptionRecordTypes = new Set([
   "organization",
   "person",
   "supporting-material"
-])
+] as const
 
-const subscriptionSearchTypes = new Set(["all", "amendments", "bills", "passages", "supporting-materials"])
+const subscriptionSearchTypes = ["all", "amendments", "bills", "passages", "supporting-materials"] as const
 
-const subscriptionFrequencies = new Set(["daily", "hourly", "immediate"])
-const subscriptionStatuses = new Set(["active", "cancelled", "paused"])
-const deliveryChannels = new Set(["email", "in-app", "webhook"])
-const deliveryStatuses = new Set(["delivered", "failed", "pending", "processing", "suppressed"])
+const subscriptionFrequencies = ["daily", "hourly", "immediate"] as const
+const subscriptionStatuses = ["active", "cancelled", "paused"] as const
+const deliveryChannels = ["email", "in-app", "webhook"] as const
+const deliveryStatuses = ["delivered", "failed", "pending", "processing", "suppressed"] as const
 
 export class SubscriptionRepositoryError extends Error {
   readonly category: "conflict" | "invalid_cursor" | "invalid_persistence" | "idempotency_conflict"
@@ -134,10 +120,9 @@ export type IdempotentResponse<T> = Readonly<{
   statusCode: number
 }>
 
-export type IdempotencyResult<T> = Readonly<{
-  response: IdempotentResponse<T>
-  replayed: boolean
-}>
+export type IdempotencyResult<T> =
+  | Readonly<{ response: IdempotentResponse<T>; replayed: false }>
+  | Readonly<{ response: IdempotentResponse<unknown>; replayed: true }>
 
 export type SubscriptionMutationExecutor = Readonly<{
   execute<T>(
@@ -953,6 +938,10 @@ export class PostgresSubscriptionRepository
       )
       .orderBy(asc(schema.webhookSigningKeys.createdAt), asc(schema.webhookSigningKeys.id))
 
+    if (!isMember(webhookStatuses, row.status)) {
+      throw new SubscriptionRepositoryError("invalid_persistence", `Webhook ${row.id} has an invalid status.`)
+    }
+
     return {
       activeKeyIds: keys.map((key) => key.id),
       cancelledAt: row.cancelledAt,
@@ -966,7 +955,7 @@ export class PostgresSubscriptionRepository
       owner: { organizationId: row.ownerOrganizationId, userId: row.ownerUserId },
       revision: row.revision,
       secretLastFour: row.secretLastFour,
-      status: row.status as WebhookStatus,
+      status: row.status,
       updatedAt: row.updatedAt,
       url: row.url
     }
@@ -1014,7 +1003,7 @@ export class SubscriptionIdempotencyTransaction implements PreflightSubscription
     const { expiresAt, now } = this.#validatedTiming(request)
 
     return await this.#database.transaction(async (transaction) => {
-      const replay = await this.#replay<T>(transaction, request, now)
+      const replay = await this.#replay(transaction, request, now)
 
       if (replay !== undefined) {
         return replay
@@ -1036,7 +1025,7 @@ export class SubscriptionIdempotencyTransaction implements PreflightSubscription
     const { expiresAt, now } = this.#validatedTiming(request)
 
     return await this.#database.transaction(async (transaction) => {
-      const replay = await this.#replay<T>(transaction, request, now)
+      const replay = await this.#replay(transaction, request, now)
 
       if (replay !== undefined) {
         return replay
@@ -1062,11 +1051,11 @@ export class SubscriptionIdempotencyTransaction implements PreflightSubscription
     return { expiresAt, now }
   }
 
-  async #replay<T>(
+  async #replay(
     transaction: LegislationTransaction,
     request: IdempotencyRequest,
     now: Date
-  ): Promise<IdempotencyResult<T> | undefined> {
+  ): Promise<IdempotencyResult<never> | undefined> {
     const lockKey = `${request.principalScope}:${request.method}:${request.canonicalPath}:${request.key}`
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`)
     await transaction
@@ -1108,7 +1097,7 @@ export class SubscriptionIdempotencyTransaction implements PreflightSubscription
       )
     }
 
-    return { replayed: true, response: await decryptResponse<T>(this.#cipher, stored) }
+    return { replayed: true, response: await decryptResponse(this.#cipher, stored) }
   }
 
   async #store<T>(
@@ -1138,10 +1127,10 @@ export class SubscriptionIdempotencyTransaction implements PreflightSubscription
   }
 }
 
-async function decryptResponse<T>(
+async function decryptResponse(
   cipher: EncryptedIdempotencyCipher,
   row: IdempotencyRow
-): Promise<IdempotentResponse<T>> {
+): Promise<IdempotentResponse<JsonValue | undefined>> {
   const plaintext = await cipher.decrypt(row.responseCiphertext)
   let parsed: unknown
 
@@ -1156,7 +1145,7 @@ async function decryptResponse<T>(
   }
 
   return {
-    body: parsed.body as T,
+    body: parsed.body,
     headers: stringRecord(parsed.headers),
     statusCode: parsed.statusCode
   }
@@ -1314,7 +1303,7 @@ function toSubscription(row: SubscriptionRow): Subscription {
   const target = parseTarget(row.target)
   const delivery = parseDelivery(row.delivery)
 
-  if (!subscriptionFrequencies.has(row.frequency) || !subscriptionStatuses.has(row.status)) {
+  if (!isMember(subscriptionFrequencies, row.frequency) || !isMember(subscriptionStatuses, row.status)) {
     throw new SubscriptionRepositoryError("invalid_persistence", `Subscription ${row.id} contains an invalid status.`)
   }
 
@@ -1325,12 +1314,12 @@ function toSubscription(row: SubscriptionRow): Subscription {
     createdAt: row.createdAt,
     delivery,
     eventTypes,
-    frequency: row.frequency as Subscription["frequency"],
+    frequency: row.frequency,
     id: row.id,
     name: row.name,
     owner: { organizationId: row.ownerOrganizationId, userId: row.ownerUserId },
     revision: row.revision,
-    status: row.status as Subscription["status"],
+    status: row.status,
     target,
     timezone: row.timezone,
     updatedAt: row.updatedAt
@@ -1354,20 +1343,20 @@ function toSubscriptionEvent(row: SubscriptionEventRow): SubscriptionEvent {
 }
 
 function toDelivery(row: SubscriptionDeliveryRow): Delivery {
-  if (!deliveryChannels.has(row.channel) || !deliveryStatuses.has(row.status)) {
+  if (!isMember(deliveryChannels, row.channel) || !isMember(deliveryStatuses, row.status)) {
     throw new SubscriptionRepositoryError("invalid_persistence", `Delivery ${row.id} contains an invalid enum.`)
   }
 
   return {
     attemptCount: row.attemptCount,
-    channel: row.channel as Delivery["channel"],
+    channel: row.channel,
     createdAt: row.createdAt,
     deliveredAt: row.deliveredAt,
     destinationId: row.destinationId,
     failureCategory: row.failureCategory,
     id: row.id,
     nextAttemptAt: row.nextAttemptAt,
-    status: row.status as Delivery["status"],
+    status: row.status,
     subscriptionEventIds: [...row.subscriptionEventIds],
     subscriptionId: row.subscriptionId
   }
@@ -1378,11 +1367,11 @@ function parseTarget(value: JsonFields): SubscriptionTarget {
     value.type === "record" &&
     isString(value.recordId) &&
     isString(value.recordType) &&
-    subscriptionRecordTypes.has(value.recordType)
+    isMember(subscriptionRecordTypes, value.recordType)
   ) {
     return {
       recordId: value.recordId,
-      recordType: value.recordType as Extract<SubscriptionTarget, { type: "record" }>["recordType"],
+      recordType: value.recordType,
       type: "record"
     }
   }
@@ -1390,12 +1379,12 @@ function parseTarget(value: JsonFields): SubscriptionTarget {
   if (
     value.type === "query" &&
     isString(value.searchType) &&
-    subscriptionSearchTypes.has(value.searchType) &&
+    isMember(subscriptionSearchTypes, value.searchType) &&
     isRecord(value.request)
   ) {
     return {
       request: value.request,
-      searchType: value.searchType as Extract<SubscriptionTarget, { type: "query" }>["searchType"],
+      searchType: value.searchType,
       type: "query"
     }
   }
@@ -1407,35 +1396,41 @@ function parseDelivery(value: readonly JsonFields[]): readonly SubscriptionDeliv
   return value.map((item) => {
     if (
       !isString(item.channel) ||
-      !deliveryChannels.has(item.channel) ||
+      !isMember(deliveryChannels, item.channel) ||
       !isBoolean(item.isEnabled) ||
       (item.destinationId !== null && !isString(item.destinationId))
     ) {
       throw new SubscriptionRepositoryError("invalid_persistence", "Subscription delivery is not canonical JSON.")
     }
 
-    if (item.channel === "in-app" && item.destinationId !== null) {
-      throw new SubscriptionRepositoryError("invalid_persistence", "In-app delivery must not have a destination.")
+    const { channel, destinationId, isEnabled } = item
+
+    if (channel === "in-app") {
+      if (destinationId !== null) {
+        throw new SubscriptionRepositoryError("invalid_persistence", "In-app delivery must not have a destination.")
+      }
+
+      return { channel, destinationId, isEnabled }
     }
 
-    if (item.channel === "webhook" && (!isString(item.destinationId) || item.destinationId.length === 0)) {
-      throw new SubscriptionRepositoryError("invalid_persistence", "Webhook delivery must have a destination.")
+    if (channel === "webhook") {
+      if (!isString(destinationId) || destinationId.length === 0) {
+        throw new SubscriptionRepositoryError("invalid_persistence", "Webhook delivery must have a destination.")
+      }
+
+      return { channel, destinationId, isEnabled }
     }
 
-    return {
-      channel: item.channel as SubscriptionDeliveryPreference["channel"],
-      destinationId: item.destinationId as string | null,
-      isEnabled: item.isEnabled
-    } as SubscriptionDeliveryPreference
+    return { channel, destinationId, isEnabled }
   })
 }
 
 function parseEventType(value: string): SubscriptionEventType {
-  if (!subscriptionEventTypes.has(value as SubscriptionEventType)) {
+  if (!isMember(subscriptionEvents, value)) {
     throw new SubscriptionRepositoryError("invalid_persistence", `Unsupported subscription event type: ${value}.`)
   }
 
-  return value as SubscriptionEventType
+  return value
 }
 
 function isRecord(value: unknown): value is JsonFields {
@@ -1445,11 +1440,11 @@ function isRecord(value: unknown): value is JsonFields {
 function stringRecord(value: JsonFields): Record<string, string> {
   const entries = Object.entries(value)
 
-  if (entries.some(([, entry]) => !isString(entry))) {
+  if (!entries.every((pair): pair is [string, string] => isString(pair[1]))) {
     throw new SubscriptionRepositoryError("invalid_persistence", "Stored idempotency headers are invalid.")
   }
 
-  return Object.fromEntries(entries) as Record<string, string>
+  return Object.fromEntries(entries)
 }
 
 function requireRow<T>(row: T | undefined, message: string): T {

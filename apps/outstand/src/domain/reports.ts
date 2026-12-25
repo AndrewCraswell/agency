@@ -123,27 +123,3 @@ export function metricsCsv(rows: Organization["metrics"]) {
     )
   ].join("\r\n")
 }
-
-export function reachByDate(metrics: Organization["metrics"], cumulative: boolean) {
-  const daily = new Map<string, number>()
-
-  for (const metric of metrics) {
-    for (const [date, value] of Object.entries(metric.dailyReach ?? {})) {
-      daily.set(date, (daily.get(date) ?? 0) + value)
-    }
-  }
-
-  let total = 0
-  const chart = []
-
-  for (const date of Array.from(daily.keys()).sort()) {
-    const value = daily.get(date) ?? 0
-    total += value
-    chart.push({
-      date: new Date(date + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-      reach: cumulative ? total : value
-    })
-  }
-
-  return chart
-}

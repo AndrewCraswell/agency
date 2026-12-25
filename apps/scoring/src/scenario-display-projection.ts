@@ -1,6 +1,7 @@
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import type { JsonFields } from "./input.js"
 import { isDataObject } from "./input.js"
+
 export type DisplayWeapon = "epee" | "foil" | "sabre"
 
 export type DisplaySide = "left" | "right"
@@ -180,6 +181,7 @@ export function createScenarioDisplayTimeline(testCase: ScenarioDisplayCase): re
       const unprocessed = rejectedInputIndex < 0 || inputIndex > rejectedInputIndex
 
       let label
+
       if (movesBackward) {
         label = `Input-order violation at declared input ${inputIndex + 1}: ${input.id} moves backward from ${previousInput.atUs} us to ${input.atUs} us`
       } else if (unprocessed) {
@@ -504,6 +506,7 @@ export function projectScenarioDisplay(
   const currentEvent = timeline[eventIndex]
 
   let currentSignal
+
   if (currentEvent?.kind === "output" && isScenarioDisplayDecision(currentEvent.value)) {
     currentSignal = currentEvent.value.signal
   } else if (currentEvent?.kind === "diagnostic" && isScenarioDisplayDiagnostic(currentEvent.value)) {

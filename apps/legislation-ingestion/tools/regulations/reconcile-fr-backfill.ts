@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { createInterface } from "node:readline"
 import { parseArgs } from "node:util"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest, validateManifest, type AcquisitionUnit } from "@repo/legislation-core/legal-text/contracts"
 import {
   parserLimits,
@@ -34,7 +35,7 @@ const { values } = parseArgs({
   }
 })
 
-const required = (value: unknown) => resolve(z.string().min(1).parse(value))
+const required = (value: string | undefined) => resolve(z.string().min(1).parse(value))
 const manifest = validateManifest(JSON.parse(await readFile(required(values.manifest), "utf8")))
 const rawRoot = required(values.raw)
 const normalizedRoot = required(values.normalized)
@@ -55,7 +56,7 @@ await mkdir(join(outputRoot, "issues"), { recursive: true })
 
 const parserCodeHash = digest(await readFile(new URL("../../python/regulations/parse_xml.py", import.meta.url)))
 
-async function writeReplayStable(path: string, value: unknown) {
+async function writeReplayStable(path: string, value: JsonValue | undefined) {
   const body = `${JSON.stringify(value, null, 2)}\n`
 
   try {

@@ -87,7 +87,7 @@ export async function extractGovInfoCommitteePdfText(bytes: Uint8Array): Promise
       let previousHeight: number | undefined
       pages.push(
         rows
-          .map((row) => {
+          .flatMap((row) => {
             const distance = previousY === undefined ? 0 : previousY - row.y
 
             const isWrappedHeading =
@@ -101,9 +101,10 @@ export async function extractGovInfoCommitteePdfText(bytes: Uint8Array): Promise
             previousY = row.y
             previousHeight = row.height
 
-            return blank + row.text
+            const line = blank + row.text
+
+            return !/VerDate|with \$\$_JOB|LOCATORS/.test(line) && !/^\s*\d+\s*$/.test(line) ? [line] : []
           })
-          .filter((line) => !/VerDate|with \$\$_JOB|LOCATORS/.test(line) && !/^\s*\d+\s*$/.test(line))
           .filter(
             (line) =>
               !/^\s*(?:\d+\s+)?(?:Congressional Directory|Committees of the (?:Senate|House))(?:\s+\d+)?\s*$/.test(line)

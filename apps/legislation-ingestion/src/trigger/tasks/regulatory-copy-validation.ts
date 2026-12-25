@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { task, tasks } from "@trigger.dev/sdk"
 import pg from "pg"
@@ -13,7 +14,7 @@ export const regulatoryCopyValidation = task({
   id: "regulatory-copy-validation",
   maxDuration: 180,
   queue: { name: "regulatory-copy-validation", concurrencyLimit: 2 },
-  run: async (value: unknown, { ctx }) => continueRegulatoryCopyValidation(value, ctx.run.id)
+  run: async (value: JsonValue | undefined, { ctx }) => continueRegulatoryCopyValidation(value, ctx.run.id)
 })
 
 const inputSchema = z.union([

@@ -1,5 +1,5 @@
 import { analyticsQuerySchema } from "@repo/legislation-core/research/analytics-contract"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { analyticsMetricProjection } from "./analyticsChecks"
 
 const bindings = [

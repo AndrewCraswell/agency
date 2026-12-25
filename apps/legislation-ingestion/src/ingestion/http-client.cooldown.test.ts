@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { requestUrl } from "@repo/legislation-core/input"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { RetryingHttpClient } from "./http-client.js"
 
 afterEach(() => {
@@ -13,7 +14,7 @@ describe("RetryingHttpClient shared cooldown", () => {
     let limitedAttempts = 0
 
     const request = vi.fn<typeof fetch>(async (input) => {
-      const path = new URL(String(input)).pathname
+      const path = new URL(requestUrl(input)).pathname
       requests.push(path)
 
       if (path === "/limited" && limitedAttempts++ === 0) {

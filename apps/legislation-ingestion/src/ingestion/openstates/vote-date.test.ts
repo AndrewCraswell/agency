@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { parseVoteDate } from "./vote-date.js"
 
 it("retains a date-only vote without inventing an instant", () => {

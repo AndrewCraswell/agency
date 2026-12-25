@@ -23,7 +23,7 @@ export const billProgressSchema = z.strictObject({
   hasMore: z.boolean()
 })
 
-export function projectBillProgress(data: unknown, page: EntityPage) {
+export function projectBillProgress<Data>(data: Data, page: EntityPage) {
   const record = page.items[0]
 
   if (!record || record.kind !== "bill") {
@@ -63,7 +63,7 @@ export function projectBillProgress(data: unknown, page: EntityPage) {
 
   const { bill, progressTruncated } = parsed.data
   const progressActions = parsed.data.progressActions.map((action) => normalizeBillAction(action, bill.jurisdictionId))
-  const chambers: Record<string, string> = { lower: "House floor", upper: "Senate", unicameral: "Legislature" }
+  const chambers = new Map(Object.entries({ lower: "House floor", upper: "Senate", unicameral: "Legislature" }))
 
   const stages: z.infer<typeof billProgressSchema>["stages"] = [
     {
@@ -74,7 +74,7 @@ export function projectBillProgress(data: unknown, page: EntityPage) {
       sourceUrl: bill.introducedAt ? bill.sourceUrl : undefined
     },
     { id: "committee", label: "Committee", state: "unknown" },
-    { id: "first", label: chambers[bill.chamber ?? ""] ?? "First chamber", state: "unknown" }
+    { id: "first", label: chambers.get(bill.chamber ?? "") ?? "First chamber", state: "unknown" }
   ]
 
   if (bill.chamber !== "unicameral") {

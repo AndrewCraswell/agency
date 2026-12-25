@@ -1,6 +1,6 @@
-import { isFunction } from "es-toolkit"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import type { HttpApiHandler } from "../api/http"
+import { type CompositeHandler, invoke, executeRoute } from "./route-test-driver"
 
 type HandlerFactory = (...arguments_: readonly unknown[]) => HttpApiHandler
 
@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
   return {
     changeHandler: vi.fn<HandlerFactory>(handler),
     coreHandler: vi.fn<HandlerFactory>(handler),
-    createComposite: vi.fn<(handlers: readonly HttpApiHandler[]) => HttpApiHandler>((handlers) =>
+    createComposite: vi.fn<(handlers: readonly HttpApiHandler[]) => CompositeHandler>((handlers) =>
       Object.assign(
         vi.fn<HttpApiHandler>(async (request, response) => {
           for (const routeHandler of handlers) {
@@ -57,11 +57,11 @@ vi.mock("../api/supporting-material-section-read-routes.js", () => ({
 }))
 
 vi.mock("../../legislation/runtime/runtime.js", () => ({
-  getNextLegislationApplication: vi.fn<() => unknown>(() => ({
+  getNextLegislationApplication: () => ({
     config: { auth: { mode: "disabled" }, server: { publicApiBaseUrl: "https://api.example.test" } },
     database: {},
     queryService: {}
-  }))
+  })
 }))
 
 import { createDocumentResourceRequestHandler, handleDocumentResourceRequest } from "./document-resource-route-handler"
@@ -72,16 +72,7 @@ afterEach(() => {
 
 describe("document resource route handler", () => {
   it("composes exactly the ten operations with one handler owner each", async () => {
-    mocks.execute.mockImplementation(async (request, handler) => {
-      const url = new URL(request.url)
-
-      const handled = await Reflect.apply(handler, undefined, [
-        { method: request.method, url: `${url.pathname}${url.search}` },
-        {}
-      ])
-
-      return new Response(JSON.stringify({ handled }))
-    })
+    mocks.execute.mockImplementation(executeRoute)
 
     await handleDocumentResourceRequest(new Request("https://api.example.test/api/documents/document-1"))
 
@@ -105,13 +96,13 @@ describe("document resource route handler", () => {
     })
     expect(mocks.resourceBatchHandler).toHaveBeenCalledWith("resource-batch-repository")
 
-    const composition = mocks.createComposite.mock.results[0]?.value
+    const composition = mocks.createComposite.mock.results[0]
 
-    if (!isFunction(composition)) {
+    if (composition?.type !== "return") {
       throw new Error("Expected the handler to create a composite handler")
     }
 
-    const handlers = Reflect.get(composition, "handlers")
+    const handlers = composition.value.handlers
 
     if (!Array.isArray(handlers)) {
       throw new Error("Expected the composite handler to receive route handlers")
@@ -183,9 +174,7 @@ describe("document resource route handler", () => {
 })
 
 async function matchedHandlerCount(handlers: readonly HttpApiHandler[], method: string, url: string): Promise<number> {
-  const results = await Promise.all(
-    handlers.map(async (handler) => await Reflect.apply(handler, undefined, [{ method, url }, {}]))
-  )
+  const results = await Promise.all(handlers.map(async (handler) => await invoke(handler, method, url)))
 
   return results.filter(Boolean).length
 }

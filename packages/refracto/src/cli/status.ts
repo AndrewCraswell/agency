@@ -72,9 +72,11 @@ export async function status({ json = false }: StatusFlags): Promise<number> {
 function findStanding(run: RunRecord): Standing {
   const { passed, toReview } = summarizeRun(run)
   const stories = Map.groupBy(run.results, ({ storyId }) => storyId)
+
   const verdicts = listChangedStories(run).map((results) =>
     results.filter(isChange).map((result) => findVerdict(run, result))
   )
+
   const rejected = verdicts.filter((modes) => modes.includes("rejected")).length
 
   return {
@@ -90,6 +92,7 @@ function findStanding(run: RunRecord): Standing {
 async function describeStories(config: ResolvedConfig, run: RunRecord, { open }: Standing): Promise<StoryStatus[]> {
   // Only the workflow that saves runs for the dashboard has this address.
   const dashboardUrl = process.env.REFRACTO_ADDRESS
+
   const describe = limitAsync(async (result: StoryResult): Promise<StoryStatus | null> => {
     const status = listReasons(result)
 
@@ -98,11 +101,13 @@ async function describeStories(config: ResolvedConfig, run: RunRecord, { open }:
     }
 
     const images = findImages(result)
+
     const find = async (name: "before" | "after") => {
       const hash = images[name]
 
       return hash === null ? null : exportPicture(config.blobs, run, result, name, hash)
     }
+
     const [before, after] = await Promise.all([find("before"), find("after")])
 
     return {
@@ -140,11 +145,13 @@ function measureShare(result: StoryResult): number | null {
 
 function describeStatus(run: RunRecord, standing: Standing, now: Date): string {
   const { stories, open } = standing
+
   const count = (heading: string, matches: (result: StoryResult) => boolean) => {
     const { length } = stories.filter((results) => results.some(matches))
 
     return length === 0 ? [] : [`${heading}  ${colors.dim(plural(length, "story", "stories"))}`]
   }
+
   const sections = [
     ...listProblems(colors.red("Failed"), open, "failed", ({ outcome }) =>
       outcome.status === "failed" ? outcome.message : null
@@ -218,6 +225,7 @@ function describeOutcome({ left, rejected }: Standing): string {
     [left, "left to review"],
     [rejected, "rejected"]
   ] as const
+
   const open = counts.filter(([count]) => count > 0)
 
   return open.length === 0

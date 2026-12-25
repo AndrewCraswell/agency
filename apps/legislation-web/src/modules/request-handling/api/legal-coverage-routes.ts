@@ -3,6 +3,7 @@ import {
   validateLegalCoverageResponse
 } from "@repo/legislation-core/api-client/legal-coverage-contract"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonValue } from "@repo/legislation-core/input"
 import {
   apiPage,
   assertAllowedQueryParameters,
@@ -20,7 +21,9 @@ type LegalCoveragePage = Readonly<{
   warnings?: readonly string[]
 }>
 
-export function createLegalCoverageApiHandler(reader: (input: unknown) => Promise<LegalCoveragePage>): HttpApiHandler {
+export function createLegalCoverageApiHandler(
+  reader: (input: JsonValue | undefined) => Promise<LegalCoveragePage>
+): HttpApiHandler {
   return async (request, response) => {
     const url = requestUrl(request)
 

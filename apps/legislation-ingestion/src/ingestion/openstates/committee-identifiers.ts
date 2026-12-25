@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 /** Publisher chamber/code, never a committee-name inference. */
-export function washingtonCommitteeIdentifiers(input: unknown, chamber: string | null) {
+export function washingtonCommitteeIdentifiers<Input>(input: Input, chamber: string | null) {
   const links = z.array(z.object({ url: z.string() }).passthrough()).safeParse(input)
 
   if (!links.success) {
@@ -37,6 +37,7 @@ export function washingtonCommitteeIdentifiers(input: unknown, chamber: string |
 
     const code = match?.[2] ?? jointMatch?.[1]
     let expectedChamber
+
     if (sourceChamber === "house") {
       expectedChamber = "lower"
     } else if (sourceChamber === "senate") {
@@ -64,7 +65,7 @@ export function washingtonCommitteeIdentifiers(input: unknown, chamber: string |
 }
 
 /** Exact publisher URLs bind a source organization to a session/code, not a name match. */
-export function alaskaCommitteeIdentifiers(input: unknown, chamber: string | null) {
+export function alaskaCommitteeIdentifiers<Input>(input: Input, chamber: string | null) {
   const links = z.array(z.object({ url: z.string() }).passthrough()).safeParse(input)
 
   if (!links.success) {
@@ -108,7 +109,7 @@ export function alaskaCommitteeIdentifiers(input: unknown, chamber: string | nul
 }
 
 /** NC committee type and numeric ID are explicit in the publisher URL; names are never identity evidence. */
-export function northCarolinaCommitteeIdentifiers(input: unknown) {
+export function northCarolinaCommitteeIdentifiers<Input>(input: Input) {
   const links = z.array(z.object({ url: z.string() }).passthrough()).safeParse(input)
 
   if (!links.success) {

@@ -1,14 +1,19 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import {
   digest,
   manifestIdentity,
   validateManifest,
   type InventoryEvidence
 } from "@repo/legislation-core/legal-text/contracts"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { planRegulatoryBackfill, replayRegulatoryBackfill } from "./backfill-plan.js"
 import { planRegulatoryDelivery } from "./delivery-plan.js"
 
-function evidence(sourceId: InventoryEvidence["sourceId"], url: string, value: unknown): InventoryEvidence {
+function evidence(
+  sourceId: InventoryEvidence["sourceId"],
+  url: string,
+  value: JsonValue | undefined
+): InventoryEvidence {
   const body = JSON.stringify(value)
 
   return {

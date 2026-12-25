@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
@@ -55,10 +56,10 @@ export const regulatoryPreparationDispatch = task({
   maxDuration: 300,
   queue: { name: "regulatory-preparation-dispatch", concurrencyLimit: 1 },
   retry: { maxAttempts: 4, minTimeoutInMs: 125_000, maxTimeoutInMs: 180_000, factor: 1.5, randomize: true },
-  run: async (payload: unknown) => runRegulatoryPreparationDispatch(payload)
+  run: async (payload: JsonValue | undefined) => runRegulatoryPreparationDispatch(payload)
 })
 
-export const runRegulatoryPreparationDispatch = runWithParsedInput(schema, async (input): Promise<unknown> => {
+export const runRegulatoryPreparationDispatch = runWithParsedInput(schema, async (input): Promise<JsonValue> => {
   if ("controller" in input) {
     const planned = plannedPageSchema.parse(await runRegulatoryPreparationDispatch({ plan: input.controller }))
 

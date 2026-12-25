@@ -15,10 +15,7 @@ interface ItemProps {
 }
 
 /** The checkbox over an item's picture. The space bar selects the item too, and Enter still opens it. */
-export function useItemCheckbox(
-  name: string,
-  selection: ItemSelection | undefined
-): { itemProps: ItemProps; selectedClass: string | undefined } {
+export function useItemCheckbox(name: string, selection: ItemSelection | undefined) {
   const classes = useItemCheckboxStyles()
 
   if (!selection) {
@@ -26,6 +23,7 @@ export function useItemCheckbox(
   }
 
   const { isSelected, onSelect } = selection
+
   const itemProps: ItemProps = {
     checkmark: {
       checked: isSelected,

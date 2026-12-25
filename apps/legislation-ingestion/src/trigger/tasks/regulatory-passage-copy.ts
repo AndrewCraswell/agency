@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
 import pg from "pg"
@@ -12,7 +13,7 @@ export const regulatoryPassageCopy = task({
   id: "regulatory-passage-copy",
   maxDuration: 180,
   queue: { name: "regulatory-passage-copy", concurrencyLimit: 2 },
-  run: async (payload: unknown, { ctx }) => continueRegulatoryPassageCopy(payload, ctx.run.id)
+  run: async (payload: JsonValue | undefined, { ctx }) => continueRegulatoryPassageCopy(payload, ctx.run.id)
 })
 
 export const continueRegulatoryPassageCopy = runWithParsedInput(

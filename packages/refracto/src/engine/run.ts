@@ -71,7 +71,7 @@ export interface RunOptions {
   records: RecordStore
   onStart?(plan: RunPlan): void
   /** Receives each result as it finishes, before the run looks for stories that earlier runs found unstable. */
-  onResult?(result: StoryResult): void
+  onResult?(this: void, result: StoryResult): void
   /**
    * Receives the saved run before the browsers close. Chromium closes with low-priority threads, so when other programs
    * use the whole processor, that can take longer than the captures. `captures` is what later runs can start from, or
@@ -105,6 +105,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     identifySettings(options),
     options.fingerprintStories?.(options.buildDir) ?? null
   ])
+
   const stabilizers = prepareStabilizers(options.stabilizers)
   const site = await serveSite(options.buildDir, { [AXE_PATH]: axe.source })
   const comparisons = createComparisonPool()
@@ -119,6 +120,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const manifest = await records.loadBaselines(scope)
     const conditions = { settings, environment, rendererId: openSession.rendererId ?? null }
     const share = part ? takePart(wholePlan, part) : wholePlan
+
     // Each machine decides about its own share only. Another website can answer one of them and not the other.
     const selection: StorySelection =
       since === undefined
@@ -133,6 +135,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
             readFile: (file) => readSiteFile(options.buildDir, file),
             askAgain
           })
+
     const plan = selection.toCapture
     const needsPrevious = plan.some(({ key }) => !manifest?.entries[key]?.image)
     const earlier = needsPrevious ? await records.findPreviousBaselines(scope) : []
@@ -198,6 +201,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       // Every part knows the whole plan, so one of them can report these for all.
       ...(!part || part.index === 1 ? findRemovedStories(manifest, wholePlan) : [])
     ]
+
     const allResults = [...results, ...others].map(leaveOutDetails).toSorted((a, b) => compareText(a.key, b.key))
 
     const run: RunRecord = {
@@ -235,6 +239,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
             surprising
           })
         : null
+
     await options.onFinish?.(run, captures)
 
     return run

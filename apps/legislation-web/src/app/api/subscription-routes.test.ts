@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const { handleSubscriptionRequest } = vi.hoisted(() => ({
   handleSubscriptionRequest: vi.fn<(request: Request) => Promise<Response>>()

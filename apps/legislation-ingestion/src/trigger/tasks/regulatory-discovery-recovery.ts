@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { idempotencyKeys, runs, task, tasks } from "@trigger.dev/sdk"
@@ -25,7 +26,7 @@ export const regulatoryDiscoveryRecovery = task({
   maxDuration: 300,
   queue: { name: "regulatory-discovery-controller", concurrencyLimit: 1 },
   retry: { maxAttempts: 3, minTimeoutInMs: 125_000, maxTimeoutInMs: 180_000, factor: 1.5, randomize: true },
-  run: async (payload: unknown) => runRegulatoryDiscoveryRecovery(payload)
+  run: async (payload: JsonValue | undefined) => runRegulatoryDiscoveryRecovery(payload)
 })
 
 export const runRegulatoryDiscoveryRecovery = runWithParsedInput(legalDiscoveryRecoverySchema, async (input) => {

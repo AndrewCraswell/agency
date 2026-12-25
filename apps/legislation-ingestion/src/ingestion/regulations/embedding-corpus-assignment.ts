@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
 import { z } from "zod"
@@ -64,7 +65,10 @@ const allocation = new Map([
 ])
 
 /** Validates declared assignments, not the authenticity of source or human review evidence. */
-export function validateRegulatoryCorpusAssignment(manifestInput: unknown, assignmentInput: unknown) {
+export function validateRegulatoryCorpusAssignment(
+  manifestInput: JsonValue | undefined,
+  assignmentInput: JsonValue | undefined
+) {
   const manifest = regulatoryEmbeddingSmokeSchema.parse(manifestInput)
   const assignment = assignmentSchema.parse(assignmentInput)
   invariant(assignment.protocolHash === protocolHash, "regulatory_corpus_protocol_mismatch")

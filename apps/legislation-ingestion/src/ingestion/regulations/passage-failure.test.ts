@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { legalPassagePreparationBlocker } from "./passage-failure.js"
 
 it.each(["passage_table_unresolved_ditto", "legal_reader_invalid_span", "passage_context_exhausts_budget"])(

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { test } from "vitest"
+import { test } from "vite-plus/test"
 import { browserSmokeOrigin } from "./smoke-browser.mjs"
 
 test("requires a credential-free HTTPS browser smoke origin", () => {

@@ -1,5 +1,6 @@
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isMember } from "@repo/legislation-core/input"
 import {
   assertAllowedQueryParameters,
   apiPage,
@@ -11,29 +12,13 @@ import {
   type HttpApiHandler
 } from "./http"
 import { SubscriptionRepositoryError } from "./subscription-repository"
-import type { SubscriptionEventType, Webhook, WebhookStatus } from "./subscriptions"
+import { subscriptionEvents, webhookStatuses } from "./subscriptions"
+import type { Webhook } from "./subscriptions"
 import {
   assertWebhookReadModel,
   type WebhookReadListInput,
   type WebhookReadRepository
 } from "./webhook-read-repository"
-
-const eventTypes = new Set<SubscriptionEventType>([
-  "action-added",
-  "amendment-added",
-  "document-added",
-  "meeting-cancelled",
-  "meeting-rescheduled",
-  "meeting-scheduled",
-  "query-match",
-  "record-created",
-  "record-updated",
-  "relationship-changed",
-  "status-changed",
-  "vote-added"
-])
-
-const statuses = new Set<WebhookStatus>(["active", "cancelled", "paused", "pending-verification"])
 
 export function createWebhookReadApiHandler(
   repository: WebhookReadRepository,
@@ -92,9 +77,9 @@ function listInput(url: URL): Omit<WebhookReadListInput, "owner"> {
 
   return {
     cursor: singleOptional(url, "cursor"),
-    eventType: enumQuery(url, "eventType", eventTypes),
+    eventType: enumQuery(url, "eventType", subscriptionEvents),
     limit: queryInteger(url, "limit", 20),
-    status: enumQuery(url, "status", statuses)
+    status: enumQuery(url, "status", webhookStatuses)
   }
 }
 
@@ -113,11 +98,11 @@ function enumQuery<Value extends string>(url: URL, name: string, values: Readonl
     return undefined
   }
 
-  if (!values.has(value as Value)) {
+  if (!isMember(values, value)) {
     throw new LegislationError("invalid_request", `${name} is invalid.`)
   }
 
-  return value as Value
+  return value
 }
 
 function singleOptional(url: URL, name: string): string | undefined {
@@ -149,7 +134,7 @@ function pathId(rawValue: string): string {
     throw new LegislationError("invalid_request", "webhookId is invalid.")
   }
 
-  if (value.length === 0 || value.trim() !== value || [...value].length > 256) {
+  if (value.length === 0 || value.trim() !== value || Array.from(value).length > 256) {
     throw new LegislationError("invalid_request", "webhookId is invalid.")
   }
 

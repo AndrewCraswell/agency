@@ -6,14 +6,17 @@ const TOP = 60
 const SIDE = 28
 const LABEL_SPACE = 26
 const BAR_SPACE = 64
+
 /** On phones the bar has two rows. */
 const TALL_BAR_SPACE = 108
+
 /** Stack the pictures only when that makes them clearly larger. */
 const STACKING_GAIN = 1.08
 const LARGEST_FIT = 3
 const SMALLEST_FIT = 0.05
+
 /** From this shape on, a whole page would be too small to read. It fills the width instead, and people move along it. */
-const LONG_PAGE_SHAPE = 3
+const LONG_PAGE_RATIO = 3
 
 export interface Size {
   width: number
@@ -48,21 +51,24 @@ export function layOut(
   /** Where to start on a long page. */
   firstArea?: Box
 ): StageLayout {
-  const isLong = sheet.height > sheet.width * LONG_PAGE_SHAPE
+  const isLong = sheet.height > sheet.width * LONG_PAGE_RATIO
   const barSpace = hasTallBar ? TALL_BAR_SPACE : BAR_SPACE
   const bottom = barSpace + SIDE
   const half = (stage.height - barSpace) / 2
   const fitBeside = Math.min((stage.width / 2 - SIDE * 1.5) / sheet.width, (stage.height - TOP - bottom) / sheet.height)
   const fitStacked = Math.min((stage.width - SIDE * 2) / sheet.width, (half - TOP - LABEL_SPACE) / sheet.height)
   const isStacked = mode === "side" && !isLong && fitStacked > fitBeside * STACKING_GAIN
+
   const pane = {
     width: mode === "side" && !isStacked ? stage.width / 2 : stage.width,
     height: isStacked ? half : stage.height
   }
+
   const free = {
     width: pane.width - SIDE * 1.7,
     height: isStacked ? pane.height - TOP - LABEL_SPACE : stage.height - TOP - bottom
   }
+
   const fitWidth = free.width / sheet.width
   const fit = isLong ? Math.min(1, fitWidth) : Math.min(LARGEST_FIT, fitWidth, free.height / sheet.height)
 

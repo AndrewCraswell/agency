@@ -1,63 +1,25 @@
 import { mapValues, omit, orderBy, partition, uniqBy } from "es-toolkit"
 import { plural } from "../src/plural.ts"
-import type {
-  Change,
-  ComponentDetails,
-  Issue,
-  NamedPart,
-  Notice,
-  Picture,
-  Problem,
-  Project,
-  Reviewer,
-  ReviewSubmission,
-  RunDetails,
-  RunSummary,
-  Shot
-} from "../src/review/model.ts"
+import type { Issue, Notice, ReviewSubmission, RunDetails, RunSummary, Shot } from "../src/review/model.ts"
 import { notImplemented } from "../src/review/notImplemented.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { countScreenshots, isOpenIssue, isShotWaiting, NO_DECISIONS } from "../src/review/verdicts.ts"
-import collaboration from "./collaboration.json" with { type: "json" }
-import crowd from "./crowd.json" with { type: "json" }
-import data from "./data.json" with { type: "json" }
+import collaboration from "./collaboration.ts"
+import crowd from "./crowd.ts"
+import data from "./data.ts"
 import { createDemoClock } from "./demoClock.ts"
-import { createDemoConversations, type DemoConversation } from "./demoConversations.ts"
+import { createDemoConversations } from "./demoConversations.ts"
 import { createDemoPeople } from "./demoPeople.ts"
 import { createDemoReviewers } from "./demoReviewers.ts"
 import { createDemoSettings } from "./demoSettings.ts"
-
-type DemoRun = Omit<
-  RunDetails,
-  | "browser"
-  | "canChangeReview"
-  | "changes"
-  | "comparedWith"
-  | "counts"
-  | "isOnMain"
-  | "neededApprovals"
-  | "notCaptured"
-  | "preview"
-  | "reviewers"
-  | "storybook"
-> & { changes: readonly DemoChange[] }
-type DemoChange = Omit<Change, "failsOnMain" | "failure" | "issues" | "needsDecision" | "shots"> & {
-  issues: readonly DemoIssue[]
-  shots: readonly DemoShot[]
-}
-/** In the demo, an issue is the same in every mode that has it. */
-type DemoIssue = Omit<Issue, "states"> & { isNew: boolean; isIgnored?: boolean }
-type DemoShot = Omit<Shot, "hasFailed" | "parts" | "toDecide">
-type DemoNotice = Omit<Notice, "about" | "run" | "text"> & { runId: string }
-type DemoComponent = Omit<ComponentDetails, "hasFlakyStory" | "openChange" | "stories"> & {
-  stories: { id: string; name: string; file: string; pictures: Record<string, Picture> }[]
-}
+import type { DemoChange, DemoShot, DemoIssue, DemoRun, DemoComponent, DemoNotice } from "./fixtures.ts"
 
 const PREVIEW_SIZE = 4
 const MAIN_BRANCH = "main"
 const BROWSER = "Chromium 151"
 const RUN_IN_REVIEW = "1042"
 const RUN_IN_PROGRESS = "1044"
+
 /** The end of the ID of every mode with a desktop's width, which is where the parts were measured. */
 const DESKTOP = "-d"
 
@@ -73,11 +35,12 @@ export interface DemoOptions {
 export function createDemoSource({ isCrowded = false }: DemoOptions = {}): ReviewSource {
   const { toDemoTime, toNow } = createDemoClock(data.now)
   const now = () => toDemoTime(new Date())
-  const project = structuredClone(data.project) as unknown as Project
-  const runs = structuredClone(
-    isCrowded ? orderBy([...crowd.runs, ...data.runs], ["startedAt"], ["desc"]) : data.runs
-  ) as unknown as DemoRun[]
-  const components = data.components as unknown as DemoComponent[]
+  const project = structuredClone(data.project)
+
+  const runs = structuredClone(isCrowded ? orderBy([...crowd.runs, ...data.runs], ["startedAt"], ["desc"]) : data.runs)
+
+  const components = data.components
+
   const teamSettings = createDemoSettings(
     uniqBy(
       components.flatMap(({ owner }) => owner ?? []),
@@ -85,25 +48,29 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     ),
     isCrowded
   )
+
   const reviewers = createDemoReviewers(
-    { ...collaboration.reviewers, ...(isCrowded && crowd.reviewers) } as unknown as Record<string, Reviewer[]>,
+    { ...collaboration.reviewers, ...(isCrowded && crowd.reviewers) },
     now,
     teamSettings.neededApprovals
   )
+
   const conversations = createDemoConversations(
-    [...collaboration.conversations, ...(isCrowded ? crowd.conversations : [])] as unknown as DemoConversation[],
+    [...collaboration.conversations, ...(isCrowded ? crowd.conversations : [])],
     project.me,
     now
   )
-  let notices = (isCrowded ? crowd.notices : collaboration.notices) as unknown as readonly DemoNotice[]
-  const parts = collaboration.parts as unknown as Readonly<Record<string, readonly NamedPart[]>>
+
+  let notices = isCrowded ? crowd.notices : collaboration.notices
+  const parts = collaboration.parts
   const submitted = new Set<string>()
-  const problems = data.problems as unknown as Problem[]
+  const problems = data.problems
   const evidence: Readonly<Record<string, string>> = data.flakyEvidence
   const flaky = new Set(Object.keys(evidence))
   let settings = project.settings
 
   const myReviewOf = (runId: string) => reviewers.of(runId).find(({ person }) => person.id === project.me.id)
+
   const describeShot = (shot: DemoShot, { test, issues }: DemoChange): Shot => {
     const hasFailed = test?.hasFailed ?? false
     const undecided = issues.some(({ isNew, boxes }) => isNew && boxes[shot.id]) ? "issues" : null
@@ -116,6 +83,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       parts: shot.modeId.endsWith(DESKTOP) ? (parts[shot.storyId] ?? []) : []
     }
   }
+
   const describeFlaky = (id: string) => (flaky.has(id) ? { evidence: evidence[id] ?? null } : null)
 
   function describe(run: DemoRun): RunDetails {
@@ -131,6 +99,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
     const hasAnswered = (myReviewOf(run.id)?.state ?? "waiting") !== "waiting"
     const isOnMain = run.branch === MAIN_BRANCH
+
     const [waiting, others] = partition(changes, (change) =>
       change.shots.some((shot) => isShotWaiting({ change, shot }, NO_DECISIONS))
     )
@@ -204,9 +173,8 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     loadProject: async () => ({ ...project, settings }),
     listRuns: async () =>
       toNow(
-        runs.map(
-          (run): RunSummary =>
-            omit(describe(run), ["changes", "notCaptured", "progress", "failure", "storybook", "canChangeReview"])
+        runs.map((run): RunSummary =>
+          omit(describe(run), ["changes", "notCaptured", "progress", "failure", "storybook", "canChangeReview"])
         )
       ),
     async loadRun(id) {
@@ -223,12 +191,14 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       }
 
       const { modes, versions, stories } = component
+
       const openRun = runs.find(
         ({ id: runId, outcome, changes }) =>
           outcome === "review" &&
           myReviewOf(runId)?.state === "waiting" &&
           changes.some(({ title }) => title === component.name)
       )
+
       const openChange = openRun?.changes.find(({ title }) => title === component.name)
 
       return toNow({

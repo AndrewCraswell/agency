@@ -1,13 +1,14 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { buildPeopleListQuery } from "./people-read"
 
 const pool = new pg.Pool({ connectionString: "postgresql://people-read-test.invalid/legislation" })
 const database = drizzle(pool, { schema })
 
-function cursor(scope: object, sort: "name-asc" | "updated-desc" = "name-asc"): string {
+function cursor(scope: JsonFields, sort: "name-asc" | "updated-desc" = "name-asc"): string {
   return Buffer.from(
     JSON.stringify(
       sort === "name-asc"

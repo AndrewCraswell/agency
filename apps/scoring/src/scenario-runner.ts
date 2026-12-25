@@ -13,6 +13,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { basename, dirname, extname, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { Ajv2020 } from "ajv/dist/2020.js"
+import { isNumber } from "es-toolkit"
 import {
   advanceEpeeResistanceScoring,
   createEpeeResistanceScoringState,
@@ -66,7 +67,13 @@ type Weapon = "epee" | "foil" | "sabre"
 
 type Side = "left" | "right"
 
+type Manifest = JsonObject & {
+  scenarios: ManifestScenario[]
+  coverage: { traceabilityId: string; scenarioIds: string[] }[]
+}
+
 type Scenario = JsonObject & {
+  sources: { id: string }[]
   schemaVersion: "1.0.0" | "1.1.0" | "1.2.0"
   scenarioId: string
   weapon: Weapon
@@ -194,7 +201,7 @@ export type ScenarioRun = Readonly<{
   exitCode: 0 | 1 | 2
 }>
 
-function isObject(value: unknown): value is JsonObject {
+function isObject(value: JsonValue | undefined): value is JsonObject {
   return isDataObject(value) && !Array.isArray(value)
 }
 
@@ -202,9 +209,11 @@ function compareText(a: string, b: string): number {
   if (a < b) {
     return -1
   }
+
   if (a > b) {
     return 1
   }
+
   return 0
 }
 
@@ -261,7 +270,7 @@ function fail(path: string): never {
   throw new TypeError(`${path} is invalid`)
 }
 
-function assertSafeTimestampFields(value: unknown, fieldPath: string): void {
+function assertSafeTimestampFields(value: JsonValue | undefined, fieldPath: string): void {
   if (Array.isArray(value)) {
     value.forEach((child, index) => assertSafeTimestampFields(child, `${fieldPath}[${index}]`))
 
@@ -275,7 +284,7 @@ function assertSafeTimestampFields(value: unknown, fieldPath: string): void {
   for (const [key, child] of Object.entries(value)) {
     const childPath = `${fieldPath}.${key}`
 
-    if (key.endsWith("Us") && (!Number.isSafeInteger(child) || (child as number) < 0)) {
+    if (key.endsWith("Us") && (!isNumber(child) || !Number.isSafeInteger(child) || child < 0)) {
       throw new ScenarioTimestampError(childPath)
     }
 
@@ -285,22 +294,22 @@ function assertSafeTimestampFields(value: unknown, fieldPath: string): void {
 
 const schemaDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "../docs")
 
-const scenarioValidator = new Ajv2020({ allErrors: true, strict: false }).compile(
+const scenarioValidator = new Ajv2020({ allErrors: true, strict: false }).compile<Scenario>(
   JSON.parse(readFileSync(resolve(schemaDirectory, "golden-scenario.schema.json"), "utf8"))
 )
 
-const manifestValidator = new Ajv2020({ allErrors: true, strict: false }).compile(
+const manifestValidator = new Ajv2020({ allErrors: true, strict: false }).compile<Manifest>(
   JSON.parse(readFileSync(resolve(schemaDirectory, "golden-scenario-manifest.schema.json"), "utf8"))
 )
 
-function validateScenarioDocument(value: unknown): Scenario {
+function validateScenarioDocument(value: JsonValue): Scenario {
   if (!scenarioValidator(value)) {
     fail("scenario")
   }
 
-  const scenario = value as Scenario
+  const scenario = value
   assertSafeTimestampFields(scenario, "scenario")
-  const sources = scenario.sources as unknown[]
+  const sources = scenario.sources
 
   if (sources.length > MAX_SOURCE_RECORDS || scenario.lineModel.names.length > MAX_LINE_NAMES) {
     fail("scenario.bounds")
@@ -318,7 +327,7 @@ function validateScenarioDocument(value: unknown): Scenario {
 
   const inputIds = scenario.inputs.map(({ id }) => id)
   const lineNames = new Set(scenario.lineModel.names)
-  const sourceIds = sources.map((source) => (source as JsonObject).id)
+  const sourceIds = sources.map((source) => source.id)
 
   if (new Set(sourceIds).size !== sourceIds.length || new Set(inputIds).size !== inputIds.length) {
     fail("scenario.ids")
@@ -415,7 +424,7 @@ function validateScenarioDocument(value: unknown): Scenario {
   }
 
   for (const decision of scenario.expect.decisions) {
-    const record = decision as JsonObject
+    const record = decision
     const timestamp = record.decisionAtUs
 
     for (const key of ["qualifiedAtUs", "detectedAtUs", "resetAtUs", "observedAtUs", "performedAtUs"]) {
@@ -432,21 +441,20 @@ function validateScenarioDocument(value: unknown): Scenario {
   return scenario
 }
 
-function validateManifestDocument(value: unknown): JsonObject {
+function validateManifestDocument(value: JsonValue): Manifest {
   if (!manifestValidator(value)) {
     fail("manifest")
   }
 
-  const manifest = value as JsonObject
-  const scenarios = manifest.scenarios as unknown[]
-  const coverage = manifest.coverage as unknown[]
+  const manifest = value
+  const { scenarios, coverage } = manifest
 
   if (scenarios.length > MAX_MANIFEST_ENTRIES || coverage.length > MAX_MANIFEST_COVERAGE_ENTRIES) {
     fail("manifest.bounds")
   }
 
   for (const entry of scenarios) {
-    const sourceIds = (entry as JsonObject).sourceIds as unknown[]
+    const sourceIds = entry.sourceIds
 
     if (sourceIds.length > MAX_SOURCE_IDS_PER_ENTRY) {
       fail("manifest.sourceIds")
@@ -454,7 +462,7 @@ function validateManifestDocument(value: unknown): JsonObject {
   }
 
   for (const entry of coverage) {
-    if (((entry as JsonObject).scenarioIds as unknown[]).length > MAX_COVERAGE_SCENARIO_IDS) {
+    if (entry.scenarioIds.length > MAX_COVERAGE_SCENARIO_IDS) {
       fail("manifest.coverage")
     }
   }
@@ -462,7 +470,7 @@ function validateManifestDocument(value: unknown): JsonObject {
   return manifest
 }
 
-function parseJsonFile(filePath: string, kind: "scenario" | "manifest"): JsonObject {
+function parseJsonFile<Document>(filePath: string, validate: (value: JsonValue) => Document): Document {
   if (!existsSync(filePath)) {
     throw new RunnerInputError("path-not-found", filePath)
   }
@@ -471,7 +479,7 @@ function parseJsonFile(filePath: string, kind: "scenario" | "manifest"): JsonObj
     throw new RunnerInputError("input-too-large", filePath)
   }
 
-  let parsed: unknown
+  let parsed: JsonValue
 
   try {
     parsed = JSON.parse(readFileSync(filePath, "utf8"))
@@ -480,11 +488,7 @@ function parseJsonFile(filePath: string, kind: "scenario" | "manifest"): JsonObj
   }
 
   try {
-    if (kind === "scenario") {
-      validateScenarioDocument(parsed)
-    } else {
-      validateManifestDocument(parsed)
-    }
+    return validate(parsed)
   } catch (error) {
     if (error instanceof ScenarioTimestampError) {
       throw new RunnerInputError("timestamp-out-of-range", filePath)
@@ -492,8 +496,6 @@ function parseJsonFile(filePath: string, kind: "scenario" | "manifest"): JsonObj
 
     throw new RunnerInputError("invalid-schema", filePath)
   }
-
-  return parsed as JsonObject
 }
 
 function pathForReport(filePath: string): string {
@@ -557,6 +559,7 @@ function mapEpeeResistance(input: ScenarioInput, atUs = input.atUs): EpeeResista
     })
 
     let circuitComplete: EpeeResistanceContact["circuitComplete"]
+
     if (tip?.state === "open") {
       circuitComplete = "open"
     } else if (tip?.state === "indeterminate") {
@@ -568,6 +571,7 @@ function mapEpeeResistance(input: ScenarioInput, atUs = input.atUs): EpeeResista
     }
 
     let groundedMaterial: EpeeResistanceContact["groundedMaterial"]
+
     if (ground?.state === "grounded") {
       groundedMaterial = "grounded"
     } else if (ground?.state === "indeterminate") {
@@ -597,6 +601,7 @@ export function projectFoilScenarioInput(input: ScenarioInput, atUs = input.atUs
     const insulation = firstLine(input, side, ["insulation"])
 
     let integrity: "lameFault" | "weaponFault" | "unavailable" | "indeterminate" | "intact"
+
     if (target?.state === "shorted") {
       integrity = "lameFault"
     } else if (circuit?.state === "shorted") {
@@ -610,6 +615,7 @@ export function projectFoilScenarioInput(input: ScenarioInput, atUs = input.atUs
     }
 
     let circuitBreak: "open" | "unavailable" | "indeterminate" | "closed"
+
     if (circuit?.state === "open") {
       circuitBreak = "open"
     } else if (circuit?.state === "disconnected") {
@@ -621,6 +627,7 @@ export function projectFoilScenarioInput(input: ScenarioInput, atUs = input.atUs
     }
 
     let targetContext: "grounded" | "indeterminate" | "unavailable" | "target" | "nonTarget"
+
     if (target?.state === "grounded") {
       targetContext = "grounded"
     } else if (target?.state === "indeterminate") {
@@ -634,6 +641,7 @@ export function projectFoilScenarioInput(input: ScenarioInput, atUs = input.atUs
     }
 
     let insulationDiagnostic: "withinRange" | "indeterminate" | "unavailable" | "outsideRange"
+
     if (insulation?.state === "closed") {
       insulationDiagnostic = "withinRange"
     } else if (insulation?.state === "indeterminate") {
@@ -681,7 +689,7 @@ function actualDecisionFields(decision: ActualDecision): JsonFields {
   return Object.fromEntries(Object.entries(decision).sort(([left], [right]) => compareText(left, right)))
 }
 
-function diagnosticFields(diagnostic: SabreScenarioDiagnosticEvidence): JsonFields {
+function diagnosticFields(diagnostic: SabreScenarioDiagnosticEvidence) {
   return {
     atUs: diagnostic.atUs,
     audible: diagnostic.audible,
@@ -693,8 +701,11 @@ function diagnosticFields(diagnostic: SabreScenarioDiagnosticEvidence): JsonFiel
   }
 }
 
-function compareDiagnosticFields(left: JsonFields, right: JsonFields): number {
-  return (left.atUs as number) - (right.atUs as number) || compareText(left.side as string, right.side as string)
+function compareDiagnosticFields(
+  left: ReturnType<typeof diagnosticFields>,
+  right: ReturnType<typeof diagnosticFields>
+): number {
+  return left.atUs - right.atUs || compareText(left.side, right.side)
 }
 
 function requiredSabreSourceInputId(value: string | null): string {
@@ -901,6 +912,21 @@ function compareScenario(
   }
 }
 
+function createScenarioScorer(weapon: Weapon, useResistance: boolean) {
+  if (useResistance) {
+    return { kind: "resistance" as const, state: createEpeeResistanceScoringState() }
+  }
+
+  switch (weapon) {
+    case "epee":
+      return { kind: "epee" as const, state: createEpeeScoringState() }
+    case "foil":
+      return { kind: "foil" as const, state: createFoilScoringState() }
+    case "sabre":
+      return { kind: "sabre" as const, state: createSabreScoringState() }
+  }
+}
+
 function executeScenario(scenario: Scenario, path: string): ScenarioRunResult {
   let timingTable: TimingTable
 
@@ -927,21 +953,7 @@ function executeScenario(scenario: Scenario, path: string): ScenarioRunResult {
 
   const diagnostics: SabreScenarioDiagnosticEvidence[] = []
 
-  let scorer:
-    | ReturnType<typeof createEpeeScoringState>
-    | ReturnType<typeof createEpeeResistanceScoringState>
-    | ReturnType<typeof createFoilScoringState>
-    | ReturnType<typeof createSabreScoringState>
-
-  if (useResistance) {
-    scorer = createEpeeResistanceScoringState()
-  } else if (scenario.weapon === "epee") {
-    scorer = createEpeeScoringState()
-  } else if (scenario.weapon === "foil") {
-    scorer = createFoilScoringState()
-  } else {
-    scorer = createSabreScoringState()
-  }
+  const scorer = createScenarioScorer(scenario.weapon, useResistance)
 
   const hits: {
     side: Side
@@ -966,9 +978,9 @@ function executeScenario(scenario: Scenario, path: string): ScenarioRunResult {
       }
 
       clock.scheduleAt(input.atUs, (atUs) => {
-        if (scenario.weapon === "sabre") {
+        if (scorer.kind === "sabre") {
           const evidence = advanceSabreScenarioInput(
-            scorer as ReturnType<typeof createSabreScoringState>,
+            scorer.state,
             input,
             atUs,
             timingTable,
@@ -976,17 +988,13 @@ function executeScenario(scenario: Scenario, path: string): ScenarioRunResult {
             controlBreakInputIds
           )
 
-          scorer = evidence.state
+          scorer.state = evidence.state
           diagnostics.push(...evidence.diagnostics)
           hits.push(...evidence.state.hits.slice(hits.length).map((hit) => ({ ...hit })))
-        } else if (scenario.weapon === "epee" && useResistance) {
-          const previousDecisionCount = (scorer as ReturnType<typeof createEpeeResistanceScoringState>).decisions.length
-          scorer = advanceEpeeResistanceScoring(
-            scorer as ReturnType<typeof createEpeeResistanceScoringState>,
-            mapEpeeResistance(input, atUs),
-            timingTable
-          )
-          const resistanceState = scorer as ReturnType<typeof createEpeeResistanceScoringState>
+        } else if (scorer.kind === "resistance") {
+          const previousDecisionCount = scorer.state.decisions.length
+          scorer.state = advanceEpeeResistanceScoring(scorer.state, mapEpeeResistance(input, atUs), timingTable)
+          const resistanceState = scorer.state
 
           for (const decision of resistanceState.decisions.slice(previousDecisionCount)) {
             if (decision.disposition === "uncertainty") {
@@ -1000,21 +1008,13 @@ function executeScenario(scenario: Scenario, path: string): ScenarioRunResult {
           }
 
           hits.push(...resistanceState.hits.slice(hits.length).map((hit) => ({ ...hit })))
-        } else if (scenario.weapon === "epee") {
-          scorer = advanceEpeeScoring(
-            scorer as ReturnType<typeof createEpeeScoringState>,
-            mapSimpleEpee(input, atUs),
-            timingTable
-          )
-          const nextHits = (scorer as ReturnType<typeof createEpeeScoringState>).hits
+        } else if (scorer.kind === "epee") {
+          scorer.state = advanceEpeeScoring(scorer.state, mapSimpleEpee(input, atUs), timingTable)
+          const nextHits = scorer.state.hits
           hits.push(...nextHits.slice(hits.length).map((hit) => ({ ...hit })))
         } else {
-          scorer = advanceFoilScoring(
-            scorer as ReturnType<typeof createFoilScoringState>,
-            projectFoilScenarioInput(input, atUs),
-            timingTable
-          )
-          const nextHits = (scorer as ReturnType<typeof createFoilScoringState>).hits
+          scorer.state = advanceFoilScoring(scorer.state, projectFoilScenarioInput(input, atUs), timingTable)
+          const nextHits = scorer.state.hits
           hits.push(...nextHits.slice(hits.length).map((hit) => ({ ...hit })))
         }
       })
@@ -1026,8 +1026,8 @@ function executeScenario(scenario: Scenario, path: string): ScenarioRunResult {
     /* v8 ignore next */
     const message = caught instanceof Error ? caught.message : "scorer rejected input"
 
-    if (scenario.weapon === "sabre" && message.includes("monotonic")) {
-      scorer = createSabreScoringState()
+    if (scorer.kind === "sabre" && message.includes("monotonic")) {
+      scorer.state = createSabreScoringState()
       diagnostics.length = 0
       hits.length = 0
     }
@@ -1060,30 +1060,7 @@ function executeScenario(scenario: Scenario, path: string): ScenarioRunResult {
     }
   }))
 
-  let finalState
-  if (error !== null) {
-    finalState = null
-  } else if (scenario.weapon === "epee" && useResistance) {
-    finalState = {
-      hitCount: (scorer as ReturnType<typeof createEpeeResistanceScoringState>).hits.length,
-      isLocked: (scorer as ReturnType<typeof createEpeeResistanceScoringState>).isLocked
-    }
-  } else if (scenario.weapon === "epee") {
-    finalState = {
-      hitCount: (scorer as ReturnType<typeof createEpeeScoringState>).hits.length,
-      isLocked: (scorer as ReturnType<typeof createEpeeScoringState>).isLocked
-    }
-  } else if (scenario.weapon === "foil") {
-    finalState = {
-      hitCount: (scorer as ReturnType<typeof createFoilScoringState>).hits.length,
-      isLocked: (scorer as ReturnType<typeof createFoilScoringState>).isLocked
-    }
-  } else {
-    finalState = {
-      hitCount: (scorer as ReturnType<typeof createSabreScoringState>).hits.length,
-      isLocked: (scorer as ReturnType<typeof createSabreScoringState>).isLocked
-    }
-  }
+  const finalState = error === null ? { hitCount: scorer.state.hits.length, isLocked: scorer.state.isLocked } : null
 
   return compareScenario(scenario, path, {
     actualStatus,
@@ -1097,14 +1074,14 @@ function executeScenario(scenario: Scenario, path: string): ScenarioRunResult {
 }
 
 function runScenarioFile(filePath: string): ScenarioRunResult {
-  const parsed = parseJsonFile(filePath, "scenario") as Scenario
+  const parsed = parseJsonFile(filePath, validateScenarioDocument)
 
   return executeScenario(parsed, pathForReport(filePath))
 }
 
-function manifestScenarioPaths(manifest: JsonObject, manifestPath: string): string[] {
-  const scenarioEntries = manifest.scenarios as ManifestScenario[]
-  const ids = scenarioEntries.map((entry) => entry.scenarioId as string)
+function manifestScenarioPaths(manifest: Manifest, manifestPath: string): string[] {
+  const scenarioEntries = manifest.scenarios
+  const ids = scenarioEntries.map((entry) => entry.scenarioId)
 
   if (ids.some((id, index) => ids.indexOf(id) !== index)) {
     throw new RunnerInputError("manifest-duplicate", manifestPath)
@@ -1131,8 +1108,8 @@ function manifestScenarioPaths(manifest: JsonObject, manifestPath: string): stri
       continue
     }
 
-    const scenario = parseJsonFile(scenarioPath, "scenario") as Scenario
-    const scenarioSourceIds = (scenario.sources as unknown[]).map((source) => (source as JsonObject).id).sort()
+    const scenario = parseJsonFile(scenarioPath, validateScenarioDocument)
+    const scenarioSourceIds = scenario.sources.map((source) => source.id).sort(compareText)
     const manifestSourceIds = entry.sourceIds.slice().sort()
 
     if (
@@ -1152,8 +1129,8 @@ function manifestScenarioPaths(manifest: JsonObject, manifestPath: string): stri
     paths.push(scenarioPath)
   }
 
-  const coverage = manifest.coverage as JsonObject[]
-  const traceabilityIds = coverage.map((entry) => entry.traceabilityId as string)
+  const coverage = manifest.coverage
+  const traceabilityIds = coverage.map((entry) => entry.traceabilityId)
 
   if (new Set(traceabilityIds).size !== traceabilityIds.length) {
     throw new RunnerInputError("manifest-duplicate", manifestPath)
@@ -1162,7 +1139,7 @@ function manifestScenarioPaths(manifest: JsonObject, manifestPath: string): stri
   const scenarioIds = new Set(ids)
 
   for (const entry of coverage) {
-    for (const scenarioId of entry.scenarioIds as string[]) {
+    for (const scenarioId of entry.scenarioIds) {
       if (!scenarioIds.has(scenarioId)) {
         throw new RunnerInputError("manifest-path", manifestPath)
       }
@@ -1211,7 +1188,7 @@ export function runScenario(inputPath: string): ScenarioRun {
     }
 
     try {
-      const candidate = JSON.parse(readFileSync(resolvedPath, "utf8")) as unknown
+      const candidate: JsonValue = JSON.parse(readFileSync(resolvedPath, "utf8"))
 
       if (isObject(candidate) && candidate.format === "scoring-golden-corpus") {
         kind = "manifest"
@@ -1220,8 +1197,10 @@ export function runScenario(inputPath: string): ScenarioRun {
       // parseJsonFile below emits the stable invalid-json report.
     }
 
-    const raw = parseJsonFile(resolvedPath, kind)
-    const scenarioPaths = kind === "manifest" ? manifestScenarioPaths(raw, resolvedPath) : [resolvedPath]
+    const scenarioPaths =
+      kind === "manifest"
+        ? manifestScenarioPaths(parseJsonFile(resolvedPath, validateManifestDocument), resolvedPath)
+        : [resolvedPath]
 
     const scenarios = scenarioPaths
       .map(runScenarioFile)

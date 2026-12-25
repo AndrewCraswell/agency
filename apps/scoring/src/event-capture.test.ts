@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   type CapturableDecisionOutcome,
   createEventCapture,
@@ -237,12 +237,15 @@ describe("authoritative event capture", () => {
   })
 
   it("fails closed for absent or mismatched evidence, non-authoritative inputs, revision drift, and invalid limits", () => {
-    expect(() => createEventCapture(null as never)).toThrow(new TypeError("Event capture options must be an object"))
+    // @ts-expect-error Capture options cannot be null.
+    expect(() => createEventCapture(null)).toThrow(new TypeError("Event capture options must be an object"))
     expect(createEventCapture({ provenance, recordIdPrefix: "x" }).records).toEqual([])
-    expect(() => createEventCapture({ provenance, recordIdPrefix: "x", unknown: true } as never)).toThrow(
+    // @ts-expect-error Capture options reject unknown fields.
+    expect(() => createEventCapture({ provenance, recordIdPrefix: "x", unknown: true })).toThrow(
       new TypeError("Event capture options has unrecognized fields")
     )
-    expect(() => createEventCapture({ provenance: null, recordIdPrefix: "x" } as never)).toThrow(
+    // @ts-expect-error Capture requires provenance.
+    expect(() => createEventCapture({ provenance: null, recordIdPrefix: "x" })).toThrow(
       new TypeError("Event capture provenance must be an M0-05 provenance object")
     )
     expect(() =>
@@ -290,11 +293,13 @@ describe("authoritative event capture", () => {
     expect(() => capture.capture(outcome(0))).toThrow(
       new RangeError("Event capture requires current canonical evidence before an outcome")
     )
-    expect(() => capture.observe(null as never)).toThrow(new TypeError("Event capture samples must be objects"))
-    expect(() => capture.observe({ sequence: 0, snapshot: snapshot(0), extra: true } as never)).toThrow(
+    // @ts-expect-error Observations cannot be null.
+    expect(() => capture.observe(null)).toThrow(new TypeError("Event capture samples must be objects"))
+    // @ts-expect-error Observations reject extra fields.
+    expect(() => capture.observe({ sequence: 0, snapshot: snapshot(0), extra: true })).toThrow(
       new TypeError("Event capture samples has missing or unrecognized fields")
     )
-    expect(() => capture.observe({ sequence: -1, snapshot: snapshot(0) } as never)).toThrow(
+    expect(() => capture.observe({ sequence: -1, snapshot: snapshot(0) })).toThrow(
       new RangeError("Event capture sample sequences must be a non-negative safe integer")
     )
     capture.observe({ sequence: 1, snapshot: snapshot(1) })
@@ -304,7 +309,8 @@ describe("authoritative event capture", () => {
     expect(() => capture.observe({ sequence: 2, snapshot: snapshot(0) })).toThrow(
       new RangeError("Event capture samples must use monotonic timestamps")
     )
-    expect(() => capture.capture({ ...outcome(1), source: "application" } as never)).toThrow(
+    // @ts-expect-error Only the scorer can produce outcomes.
+    expect(() => capture.capture({ ...outcome(1), source: "application" })).toThrow(
       new TypeError("Event capture only accepts weapon-scorer outcomes")
     )
     expect(() =>
@@ -312,40 +318,46 @@ describe("authoritative event capture", () => {
         ...outcome(1),
         outcome: {
           cause: "operator",
+          // @ts-expect-error Reset is not a scoring disposition.
           disposition: "reset",
           resetAtUs: 1,
           scope: "stm32",
           signal: { audible: "none", latched: false, visual: "none" }
         }
-      } as never)
+      })
     ).toThrow(new TypeError("Event capture defers reset and calibration lifecycle records to their owning layers"))
     expect(() =>
       capture.capture({
         ...outcome(1),
         outcome: {
           calibrationId: "fixture-1",
+          // @ts-expect-error Calibration is not a scoring disposition.
           disposition: "calibration",
           performedAtUs: 1,
           signal: { audible: "none", latched: false, visual: "diagnostic" },
           status: "passed"
         }
-      } as never)
+      })
     ).toThrow(new TypeError("Event capture defers reset and calibration lifecycle records to their owning layers"))
-    expect(() => capture.capture(null as never)).toThrow(
+    // @ts-expect-error Outcomes cannot be null.
+    expect(() => capture.capture(null)).toThrow(
       new TypeError("Event capture outcomes must be STM32 authoritative outcomes")
     )
-    expect(() => capture.capture({ ...outcome(1), weapon: "other" } as never)).toThrow(
+    // @ts-expect-error Unknown weapons are invalid.
+    expect(() => capture.capture({ ...outcome(1), weapon: "other" })).toThrow(
       new TypeError("Event capture outcomes must identify an approved weapon")
     )
-    expect(() => capture.capture({ ...outcome(1), timingTableRevision: "timing-2" } as never)).toThrow(
+    // @ts-expect-error Only the active timing revision is accepted.
+    expect(() => capture.capture({ ...outcome(1), timingTableRevision: "timing-2" })).toThrow(
       new RangeError("Event capture outcomes must preserve the configured timing-table revision")
     )
     expect(() => capture.capture(outcome(2))).toThrow(
       new RangeError("Event capture outcomes must match the current canonical evidence timestamp")
     )
-    expect(() =>
-      capture.capture({ ...outcome(1), outcome: { ...outcome(1).outcome, weapon: "foil" } } as never)
-    ).toThrow(new RangeError("Event capture outcomes must preserve the STM32-selected weapon"))
+    // @ts-expect-error Nested outcomes cannot override the weapon.
+    expect(() => capture.capture({ ...outcome(1), outcome: { ...outcome(1).outcome, weapon: "foil" } })).toThrow(
+      new RangeError("Event capture outcomes must preserve the STM32-selected weapon")
+    )
   })
 
   it("bounds pending and completed records deterministically", () => {

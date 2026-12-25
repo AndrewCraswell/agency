@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto"
 import { createServer } from "node:http"
-import type { AddressInfo } from "node:net"
 import { json } from "node:stream/consumers"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
 import type { RunStorybook } from "@better-apps/refracto/review/model"
-import { expect, it, onTestFinished } from "vitest"
+import { expect, it, onTestFinished } from "vite-plus/test"
 import { createDashboard, type Reviewer } from "./dashboard.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { r2Binding } from "./r2Binding.ts"
@@ -33,6 +32,7 @@ const newStory: StoryResult = {
   },
   decisions: { image: null, violations: null }
 }
+
 const run: RunRecord = {
   formatVersion: 1,
   id: "2026-01-01",
@@ -56,14 +56,27 @@ const run: RunRecord = {
 async function startFakeGithub() {
   const commits: { branch: string; author: string; content: string }[] = []
   const trouble = { status: 0 }
+
   const server = createServer(async (request, response) => {
     const person = request.headers.authorization?.replace("Bearer token-of-", "") ?? ""
-    const send = (status: number, body: object) => response.writeHead(status).end(JSON.stringify(body))
+    const send = <Body>(status: number, body: Body) => response.writeHead(status).end(JSON.stringify(body))
 
     if (person === "eve") {
       send(404, { message: "Not Found" })
     } else if (request.method === "PUT") {
-      const { branch, content } = (await json(request)) as { branch: string; content: string }
+      const body = await json(request)
+
+      if (
+        !(body instanceof Object) ||
+        !("branch" in body) ||
+        !("content" in body) ||
+        body.content?.constructor !== String ||
+        body.branch?.constructor !== String
+      ) {
+        throw new Error("Invalid commit request")
+      }
+
+      const { branch, content } = body
       commits.push({ branch, author: person, content: Buffer.from(content, "base64").toString() })
       send(200, {})
     } else if (trouble.status) {
@@ -74,10 +87,17 @@ async function startFakeGithub() {
       send(404, { message: "Not Found" })
     }
   })
+
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   onTestFinished(() => void server.close())
 
-  return { commits, trouble, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` }
+  const address = server.address()
+
+  if (!(address instanceof Object)) {
+    throw new Error("Expected a listening TCP server")
+  }
+
+  return { commits, trouble, url: `http://127.0.0.1:${address.port}` }
 }
 
 /** Opens a dashboard with one run, and signs people in by the name in a header. */
@@ -86,6 +106,7 @@ async function openDashboard({ isolatesRuns = false } = {}) {
   const objects = r2Binding(memoryBucket())
   await imagesIn(objects).write(image, picture)
   await runsIn(objects, "shop").saveRun(run)
+
   const answer = createDashboard({
     assets: { fetch: async () => new Response("<!doctype html>", { headers: { "content-type": "text/html" } }) },
     objects,
@@ -108,14 +129,19 @@ async function openDashboard({ isolatesRuns = false } = {}) {
     folder: "apps/shop",
     githubUrl: github.url
   })
+
   const send = (path: string, person?: string, init: RequestInit = {}) =>
     answer(
-      new Request(`${ORIGIN}${path}`, { ...init, headers: { ...init.headers, ...(person && { "x-person": person }) } })
+      new Request(`${ORIGIN}${path}`, {
+        ...init,
+        headers: { ...Object.fromEntries(new Headers(init.headers)), ...(person && { "x-person": person }) }
+      })
     )
+
   const approve = async (person: string, { origin = ORIGIN } = {}) => {
-    const detail = (await (await send(`/api/runs/${run.id}`, "ada")).json()) as {
-      changes: { id: string; shots: { id: string }[] }[]
-    }
+    const detail: { changes: { id: string; shots: { id: string }[] }[] } = await (
+      await send(`/api/runs/${run.id}`, "ada")
+    ).json()
 
     return send(`/api/runs/${run.id}/review`, person, {
       method: "POST",
@@ -179,7 +205,7 @@ it("shows the images of the pull request comment without a sign-in, because GitH
 
 it("shows runs and pictures to people who can see the repository", async () => {
   const { send } = await openDashboard()
-  const runs = (await (await send("/api/runs", "bob")).json()) as { id: string }[]
+  const runs: { id: string }[] = await (await send("/api/runs", "bob")).json()
 
   expect(runs.map(({ id }) => id)).toEqual([run.id])
   expect(new Uint8Array(await (await send(`/api/pictures/${image}`, "bob")).arrayBuffer())).toEqual(picture)
@@ -219,7 +245,7 @@ it("links every run to its own Storybook, if it has one", async () => {
   const { saveRun, send } = await openDashboard()
   const other = "2026-01-07T12-00-00-000Z"
   await saveRun({ ...run, id: other, branch: "main" })
-  const read = async (path: string) => (await (await send(path, "bob")).json()) as { storybook: RunStorybook }
+  const read = async (path: string): Promise<{ storybook: RunStorybook }> => await (await send(path, "bob")).json()
 
   expect((await read(`/api/runs/${run.id}`)).storybook).toEqual({ state: "missing" })
   expect((await read(`/api/runs/${other}`)).storybook).toEqual({ state: "ready", url: `/storybooks/${other}` })
@@ -279,7 +305,7 @@ it("still opens and approves a run that is too old for the list, because its pul
   const { approve, commits, saveRun, send } = await openDashboard()
   const newer = Array.from({ length: 40 }, (_value, index) => ({ ...run, id: `2027-01-01T00-00-${10 + index}-000Z` }))
   await Promise.all(newer.map(saveRun))
-  const listed = (await (await send("/api/runs", "ada")).json()) as { id: string }[]
+  const listed: { id: string }[] = await (await send("/api/runs", "ada")).json()
 
   expect(listed.map(({ id }) => id)).not.toContain(run.id)
   expect((await approve("ada")).status).toBe(200)

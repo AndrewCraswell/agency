@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { ZodError } from "zod"
 
 const mocks = vi.hoisted(() => ({
@@ -6,7 +7,10 @@ const mocks = vi.hoisted(() => ({
   end: vi.fn<() => Promise<void>>(),
   page: vi.fn<typeof import("../../ingestion/regulations/passage-copy-readiness.js").verifyLegalPassageCopyPage>(),
   finalize: vi.fn<typeof import("../../ingestion/regulations/passage-copy-readiness.js").finalizeLegalPassageCopy>(),
-  trigger: vi.fn<(id: string, payload: unknown, options: { idempotencyKey: string }) => Promise<{ id: string }>>()
+  trigger:
+    vi.fn<
+      (id: string, payload: JsonValue | undefined, options: { idempotencyKey: string }) => Promise<{ id: string }>
+    >()
 }))
 
 vi.mock("pg", () => ({
@@ -20,7 +24,7 @@ vi.mock("pg", () => ({
   }
 }))
 
-vi.mock("@trigger.dev/sdk", () => ({ task: (value: unknown) => value, tasks: { trigger: mocks.trigger } }))
+vi.mock("@trigger.dev/sdk", () => ({ task: <Task>(value: Task) => value, tasks: { trigger: mocks.trigger } }))
 
 vi.mock("../../ingestion/regulations/passage-copy-readiness.js", async (original) => ({
   ...(await original<typeof import("../../ingestion/regulations/passage-copy-readiness.js")>()),

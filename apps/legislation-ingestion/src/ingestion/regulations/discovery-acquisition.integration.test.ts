@@ -6,7 +6,7 @@ import { unitIdentity } from "@repo/legislation-core/legal-text/contracts"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { LocalArtifactStore } from "../documents/artifact-store.js"
 import { acquireLegalDiscoveryArtifact } from "./discovery-acquisition.js"
@@ -44,7 +44,7 @@ if (databaseUrl !== undefined) {
   }
 }
 
-describe.skipIf(databaseUrl === undefined).sequential("current discovery acquisition and parsing", () => {
+describe.skipIf(databaseUrl === undefined)("current discovery acquisition and parsing", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 3 })
   const directories: string[] = []
   beforeAll(async () => {

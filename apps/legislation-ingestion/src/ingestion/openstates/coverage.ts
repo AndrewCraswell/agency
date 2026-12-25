@@ -154,3 +154,7 @@ export function createOpenStatesCoverageManifest(archives: OpenStatesArchive[], 
     version: 1
   } as const
 }
+
+export function isOpenStatesJurisdiction(code: string): code is keyof typeof openStatesJurisdictionNames {
+  return Object.hasOwn(openStatesJurisdictionNames, code)
+}

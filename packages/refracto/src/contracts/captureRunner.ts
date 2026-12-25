@@ -1,6 +1,7 @@
 import type { Browser } from "playwright"
 
 export type BrowserName = "chromium"
+
 export type OperatingSystem = "windows" | "linux" | "macos"
 
 /** Decides where browsers run. */

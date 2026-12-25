@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { DocumentExtractionError } from "./extract.js"
 import { classifyDocumentFailure, ocrStatusForDocumentFailure } from "./process.js"
 

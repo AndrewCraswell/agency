@@ -1,18 +1,19 @@
-import { type ChildProcessWithoutNullStreams } from "node:child_process"
 import { EventEmitter } from "node:events"
 import { PassThrough } from "node:stream"
-import { describe, expect, it, vi } from "vitest"
+import type { JsonFields } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { createBulkCopyEngine } from "./copy-engine.js"
 
 function processFixture(code = 0, output = "") {
-  const child = new EventEmitter() as ChildProcessWithoutNullStreams
   const stdout = new PassThrough()
-  Object.assign(child, {
+
+  const child = Object.assign(new EventEmitter(), {
     stdin: new PassThrough(),
     stdout,
     stderr: new PassThrough(),
     kill: vi.fn<(signal?: NodeJS.Signals) => boolean>()
   })
+
   queueMicrotask(() => {
     stdout.end(output)
     child.emit("close", code)
@@ -31,7 +32,7 @@ const request = {
 describe("refresh bulk copy", () => {
   it("loads each table with transactional index and trigger restoration and reports row counts", async () => {
     const calls: { arguments_: readonly string[]; environment: NodeJS.ProcessEnv }[] = []
-    const logger = vi.fn<(event: string, details: object) => void>()
+    const logger = vi.fn<(event: string, details: JsonFields) => void>()
 
     const engine = createBulkCopyEngine((_command, arguments_, environment) => {
       calls.push({ arguments_, environment })
@@ -66,7 +67,7 @@ describe("refresh bulk copy", () => {
   })
 
   it("kills both subprocesses and stops instead of replaying the database after failure", async () => {
-    const children: ChildProcessWithoutNullStreams[] = []
+    const children: ReturnType<typeof processFixture>[] = []
 
     const engine = createBulkCopyEngine(() => {
       const child = processFixture(children.length === 0 ? 1 : 0)
@@ -77,7 +78,7 @@ describe("refresh bulk copy", () => {
 
     await expect(engine.copy(request)).rejects.toThrow("Bulk copy of legislation.bills failed")
     expect(children).toHaveLength(2)
-    expect(children.every((child) => vi.mocked(child.kill).mock.calls.length > 0)).toBe(true)
+    expect(children.every((child) => child.kill.mock.calls.length > 0)).toBe(true)
   })
 
   it("does not accept a success-shaped process without a COPY count", async () => {

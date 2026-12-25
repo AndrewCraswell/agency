@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { buildClusters, fingerprintKeywords, isEditorialUrl, isQuestion, positionOf } from "./clusters"
 import { observation } from "./fixtures/observations"
 

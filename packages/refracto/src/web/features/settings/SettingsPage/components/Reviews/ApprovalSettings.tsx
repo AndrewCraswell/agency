@@ -13,6 +13,7 @@ export interface ApprovalSettingsProps {
 }
 
 const COUNTS = [1, 2, 3]
+
 const approvers = ["Kat Larsson", "Mona Kane", "Daisy Phillips"].map((name) => ({
   id: name,
   name,

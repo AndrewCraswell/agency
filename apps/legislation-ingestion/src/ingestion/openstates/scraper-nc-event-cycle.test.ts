@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import { drizzle } from "drizzle-orm/node-postgres"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import { archiveScraperAttempt } from "./scraper-archive.js"
 import { executeNorthCarolinaEventCloudCycle } from "./scraper-nc-event-cycle.js"

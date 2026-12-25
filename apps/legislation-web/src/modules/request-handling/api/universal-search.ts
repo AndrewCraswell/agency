@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
+import { isNumber } from "es-toolkit"
 import { isString } from "es-toolkit"
 import { z } from "zod"
 import {
@@ -276,7 +277,7 @@ export function createUniversalSearchApiHandler(service: UniversalSearchApi): Ht
 
       sendApiJson(response, 200, {
         ...page,
-        meta: { ...(page.meta as JsonFields), groups }
+        meta: { ...page.meta, groups }
       })
     } catch (error) {
       sendApiError(
@@ -353,7 +354,12 @@ function filtersForType(filters: Request["filters"], type: UniversalRecordType):
   switch (type) {
     case "supporting-material":
       return filters?.supportingMaterial
-    default:
+    case "amendment":
+    case "bill":
+    case "meeting":
+    case "organization":
+    case "passage":
+    case "person":
       return filters?.[type]
   }
 }
@@ -396,10 +402,14 @@ function isCursor(value: unknown): value is Cursor {
   return (
     isDataObject(value) &&
     !Array.isArray(value) &&
-    Reflect.get(value, "version") === 1 &&
-    isString(Reflect.get(value, "scope")) &&
-    Number.isSafeInteger(Reflect.get(value, "offset")) &&
-    (Reflect.get(value, "offset") as number) >= 0
+    "version" in value &&
+    "scope" in value &&
+    "offset" in value &&
+    isNumber(value.offset) &&
+    value.version === 1 &&
+    isString(value.scope) &&
+    Number.isSafeInteger(value.offset) &&
+    value.offset >= 0
   )
 }
 

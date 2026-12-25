@@ -1,6 +1,6 @@
 import type { JsonFields } from "@repo/legislation-core/input"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { PostgresProviderRequestAdmissionStore } from "./provider-request-admission.js"
 
 const databaseUrl = process.env.REGULATORY_DESTRUCTIVE_TEST_DATABASE_URL

@@ -9,13 +9,14 @@ export interface MessageEditorProps {
   run: RunDetails
   conversation: Conversation
   message: Message
-  onSave: (change: MessageChange) => Promise<unknown>
+  onSave: (change: MessageChange) => Promise<void>
   onClose: () => void
 }
 
 /** Lets people correct what they said. */
 export function MessageEditor({ run, conversation, message, onSave, onClose }: MessageEditorProps) {
   const { status, send } = useSend()
+
   const [draft, setDraft] = useState<CommentDraft>({
     ...EMPTY_COMMENT,
     text: message.text,

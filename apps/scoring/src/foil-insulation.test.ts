@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { isNumber, isString } from "es-toolkit"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { fixtureObject } from "./fixture-data.js"
 import {
   evaluateFoilAntiBlockingInsulation,
@@ -235,10 +235,10 @@ describe("foil anti-blocking insulation decisions", () => {
         )
       )
 
-      expect(result.left.scoring.disposition, vector.id).toBe(vector.expected.scoring)
-      expect(result.left.diagnostic.disposition, vector.id).toBe(vector.expected.diagnostic)
-      expect(result.right.scoring.disposition, vector.id).toBe(vector.expected.scoring)
-      expect(result.right.diagnostic.disposition, vector.id).toBe(vector.expected.diagnostic)
+      expect(result.left.scoring.disposition).toBe(vector.expected.scoring)
+      expect(result.left.diagnostic.disposition).toBe(vector.expected.diagnostic)
+      expect(result.right.scoring.disposition).toBe(vector.expected.scoring)
+      expect(result.right.diagnostic.disposition).toBe(vector.expected.diagnostic)
     }
   })
 

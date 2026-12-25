@@ -1,9 +1,8 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import type { RecordedFailure } from "../contracts/baselines.ts"
-import type { FailureReason } from "../contracts/runRecord.ts"
 import { isSameFailure, toRecordedFailure } from "./knownFailures.ts"
 
-const play = (message: string) => ({ reason: "play" as FailureReason, message })
+const play = (message: string) => ({ reason: "play" as const, message })
 
 /** Compares a later failure with one that went through the baselines, as in a run on another branch. */
 function happensAgain(recorded: RecordedFailure, later: RecordedFailure): boolean {
@@ -12,8 +11,10 @@ function happensAgain(recorded: RecordedFailure, later: RecordedFailure): boolea
 
 const invisible = (className: string) =>
   `expect(element).toBeVisible()\n\nReceived element is not visible:\n  <output\n  class="${className}"\n/>`
+
 const missingButton = (name: string, page: string) =>
   `Unable to find an accessible element with the role "button" and name "${name}"\n\nHere are the accessible roles:\n\n  heading:\n\n  Name "${page}":\n  <h1 />\n\n  --------------------------------------------------\n\nIgnored nodes: comments, script, style\n\u001B[36m<main>\u001B[39m\n  ${page}\n\u001B[36m</main>\u001B[39m`
+
 const chunk = (port: number, hash: string) =>
   `Failed to fetch dynamically imported module: http://127.0.0.1:${port}/assets/Button.stories-${hash}.js`
 

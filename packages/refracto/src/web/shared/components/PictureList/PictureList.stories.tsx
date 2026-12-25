@@ -6,18 +6,16 @@ import { leadShot } from "../../state/review.ts"
 import { StatusIcon } from "../StatusIcon/StatusIcon.tsx"
 import { PictureList, type PictureListEntry } from "./PictureList.tsx"
 
-const items = reviewRun.changes.map(
-  (change, index): PictureListEntry => ({
-    id: change.id,
-    picture: leadShot(change)?.after ?? null,
-    kind: change.kind,
-    title: change.title,
-    subtitle: change.subtitle,
-    isCurrent: index === 1,
-    status: index < 3 ? <StatusIcon status="warning" /> : undefined,
-    onOpen: fn()
-  })
-)
+const items = reviewRun.changes.map((change, index): PictureListEntry => ({
+  id: change.id,
+  picture: leadShot(change)?.after ?? null,
+  kind: change.kind,
+  title: change.title,
+  subtitle: change.subtitle,
+  isCurrent: index === 1,
+  status: index < 3 ? <StatusIcon status="warning" /> : undefined,
+  onOpen: fn()
+}))
 
 const meta = {
   title: "Shared/PictureList",

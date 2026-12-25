@@ -4,7 +4,7 @@ import { expect, within } from "storybook/test"
 import invariant from "tiny-invariant"
 import { ResearchActivity } from "../components/ResearchActivity"
 import type { ResearchFailureCode } from "../researchFailure"
-import { researchToolLabels } from "../researchTools"
+import { researchToolLabel } from "../researchTools"
 import { activityPart, activityStates, capturedCards, failureCodes, toolCaptures } from "./reviewFixtures"
 import * as styles from "./ReviewGallery.css"
 
@@ -34,8 +34,8 @@ const meta = {
     }
 
     return (
-      <section aria-label={`${researchToolLabels[toolName]} states`}>
-        <h2 className={styles.groupHeading}>{researchToolLabels[toolName]}</h2>
+      <section aria-label={`${researchToolLabel(toolName)} states`}>
+        <h2 className={styles.groupHeading}>{researchToolLabel(toolName)}</h2>
         <div className={styles.grid}>
           {(toolName === "search_events" || toolName === "search_changes") && (
             <section className={styles.sample} aria-label="With filters">

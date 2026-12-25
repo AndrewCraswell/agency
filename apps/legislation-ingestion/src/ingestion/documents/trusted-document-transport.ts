@@ -353,7 +353,7 @@ async function fetchHttpsWithAgent(url: URL, init: RequestInit, agent: HttpsAgen
       }
 
       resolve(
-        new Response(Readable.toWeb(response) as ReadableStream<Uint8Array>, {
+        new Response(Readable.toWeb(response), {
           headers: responseHeaders,
           status: response.statusCode ?? 200,
           statusText: response.statusMessage ?? ""

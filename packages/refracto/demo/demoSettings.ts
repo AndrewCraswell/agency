@@ -31,6 +31,7 @@ const fewRules: readonly RuleEntry[] = [
   ["group", "accessibility-crew", "look", false],
   ["person", "elvia", "new", true]
 ]
+
 /** Enough rules that the lists show only the first ones. */
 const manyRules: readonly RuleEntry[] = [
   ...fewRules,
@@ -48,19 +49,23 @@ export function createDemoSettings(owners: readonly Person[], isCrowded: boolean
   let emails: EmailSettings = { topics: ["mention", "review", "outcome"], pace: "now" }
   let reviews: Omit<ReviewSettings, "rules"> = { neededApprovals: 2, reviewerEditors: "team", renewal: "always" }
   let ruleCount = 0
+
   const ownerRule: ReviewRule = {
     id: "owners",
     reviewer: { kind: "owners", people: owners },
     condition: "always",
     isOptional: false
   }
+
   const addedRule: ReviewRule = { id: "added", reviewer: { kind: "added" }, condition: "always", isOptional: true }
+
   const createRule = ({ reviewer, condition, isOptional }: NewReviewRule): ReviewRule => ({
     id: `rule-${++ruleCount}`,
     reviewer: describeReviewer(reviewer),
     condition,
     isOptional
   })
+
   let rules: readonly ReviewRule[] = [
     ownerRule,
     ...(isCrowded ? manyRules : fewRules).map(([kind, id, condition, isOptional]) =>

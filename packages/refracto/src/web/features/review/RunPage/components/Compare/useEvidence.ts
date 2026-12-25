@@ -20,6 +20,7 @@ export type Evidence = ReturnType<typeof useEvidence>
 export function useEvidence({ change, shot }: Screenshot, block: Block | null) {
   const blockedTab = block && block.tab !== "comments" ? block.tab : null
   const firstTab: EvidenceTab = change.needsDecision ? "visual" : "tests"
+
   const start: Choice = {
     changeId: change.id,
     shotId: shot.id,
@@ -27,6 +28,7 @@ export function useEvidence({ change, shot }: Screenshot, block: Block | null) {
     tab: blockedTab ?? firstTab,
     activeIssueId: null
   }
+
   const [choice, setChoice] = useState(start)
 
   if (choice.changeId !== change.id) {
@@ -40,6 +42,7 @@ export function useEvidence({ change, shot }: Screenshot, block: Block | null) {
 
   const { tab, activeIssueId } = choice
   const issues = change.issues.filter(({ states }) => states[shot.id])
+
   const marks: Mark[] | undefined =
     tab === "accessibility" && issues.length > 0
       ? issues
@@ -51,6 +54,7 @@ export function useEvidence({ change, shot }: Screenshot, block: Block | null) {
             boxes: boxes[shot.id] ?? []
           }))
       : undefined
+
   const failureLabel = tab === "tests" && shot.after && shot.hasFailed ? describeFailedPicture(change) : undefined
 
   return {

@@ -106,6 +106,7 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
   const captured = run.results.flatMap((result) =>
     result.outcome.status === "captured" ? [{ result, ...result.outcome }] : []
   )
+
   const environmentChange = describeEnvironmentChange(run)
 
   if (environmentChange) {
@@ -130,11 +131,13 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
         : []
     )
   )
+
   const added = captured.flatMap(({ result, visual }) =>
     visual.status === "new" && hasPicture(result, "new")
       ? [{ label: storyLabel(result), note: describeUnstable(visual) }]
       : []
   )
+
   // A first run can list hundreds of new stories, so the unstable ones come first. The rest may be cut off.
   printList(colors.cyan("New"), [
     ...added.flatMap(({ label, note }) => (note ? [`${label}\n    ${note}`] : [])),
@@ -174,9 +177,9 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
     [summary.flaky, "flaky"],
     [summary.knownFailures, "already failing on main"]
   ] as const
+
   const outcome = counts
-    .filter(([count]) => count > 0)
-    .map(([count, label]) => `${count.toLocaleString("en-US")} ${label}`)
+    .flatMap(([count, label]) => (count > 0 ? [`${count.toLocaleString("en-US")} ${label}`] : []))
     .join(", ")
 
   print(`\n${plural(summary.total, "result")}: ${outcome}.`)

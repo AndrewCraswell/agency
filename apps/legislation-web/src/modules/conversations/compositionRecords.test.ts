@@ -1,5 +1,5 @@
 import invariant from "tiny-invariant"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createPresentationRecords } from "./compositionRecords"
 import { contentOptions, projectPresentationContents } from "./presentationContent"
 import { createResultStore } from "./resultStore"

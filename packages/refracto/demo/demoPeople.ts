@@ -1,9 +1,10 @@
 import type { ComponentReference, PeopleGroupDetails, Someone } from "../src/review/model.ts"
 import type { ReviewSource } from "../src/review/source.ts"
-import collaboration from "./collaboration.json" with { type: "json" }
+import collaboration from "./collaboration.ts"
 
 const people: readonly Someone[] = collaboration.people
 const groups: readonly PeopleGroupDetails[] = collaboration.groups
+
 /** The company has more people than the demo knows by name. */
 const COMPANY_SIZE = 412
 const MOST_PEOPLE = 20

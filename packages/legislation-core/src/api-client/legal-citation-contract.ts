@@ -1,3 +1,4 @@
+import { withParsedInput } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { resourceSchema } from "./envelopes"
 
@@ -72,24 +73,26 @@ export const legalCitationResolutionSchema = z.discriminatedUnion("status", [
 
 export const legalCitationResponseSchema = resourceSchema.extend({ data: legalCitationResolutionSchema })
 
-export function validateLegalCitationResponse(value: unknown, request: LegalCitationRequest) {
-  const input = legalCitationRequestSchema.parse(request)
-  const response = legalCitationResponseSchema.parse(value)
-  const result = response.data
-  const returned = result.status === "resolved" ? [result.match] : result.candidates
+export const validateLegalCitationResponse = withParsedInput(
+  legalCitationResponseSchema,
+  (response, request: LegalCitationRequest) => {
+    const input = legalCitationRequestSchema.parse(request)
+    const result = response.data
+    const returned = result.status === "resolved" ? [result.match] : result.candidates
 
-  if (
-    result.input !== input.citation ||
-    returned.some(
-      (candidate) =>
-        candidate.jurisdictionId !== input.jurisdictionId ||
-        (input.codeId !== undefined && candidate.codeId !== input.codeId) ||
-        (input.editionId !== undefined && candidate.editionId !== input.editionId) ||
-        candidate.textUrl !== `/api/legal/versions/${candidate.versionId}/text?editionId=${candidate.editionId}`
-    )
-  ) {
-    throw new Error("legal_citation_response_mismatch")
+    if (
+      result.input !== input.citation ||
+      returned.some(
+        (candidate) =>
+          candidate.jurisdictionId !== input.jurisdictionId ||
+          (input.codeId !== undefined && candidate.codeId !== input.codeId) ||
+          (input.editionId !== undefined && candidate.editionId !== input.editionId) ||
+          candidate.textUrl !== `/api/legal/versions/${candidate.versionId}/text?editionId=${candidate.editionId}`
+      )
+    ) {
+      throw new Error("legal_citation_response_mismatch")
+    }
+
+    return response
   }
-
-  return response
-}
+)

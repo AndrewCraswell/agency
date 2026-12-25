@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { RepresentativeLookupResult } from "../contracts"
 import { RepresentativeLookup } from "./RepresentativeLookup"
 
@@ -245,7 +245,7 @@ describe("RepresentativeLookup", () => {
     vi.useFakeTimers()
     render(<RepresentativeLookup />)
     fireEvent.click(screen.getByRole("button", { name: "Use my location" }))
-    act(() => vi.advanceTimersByTime(10_000))
+    await act(() => vi.advanceTimersByTime(10_000))
     expect(screen.getByRole("alert").textContent).toContain("Finding your location took too long.")
     await act(async () => getCurrentPosition.mock.calls[0]?.[0](createPosition()))
     expect(fetcher).not.toHaveBeenCalled()
@@ -386,7 +386,7 @@ describe("RepresentativeLookup", () => {
     await act(async () => getCurrentPosition.mock.calls[0]?.[0](createPosition()))
     const signal = fetcher.mock.calls[0]?.[1]?.signal
     expect(signal?.aborted).toBe(false)
-    act(() => vi.advanceTimersByTime(20_000))
+    await act(() => vi.advanceTimersByTime(20_000))
     expect(signal?.aborted).toBe(true)
     expect(screen.getByRole("alert").textContent).toBe("The representative lookup took too long. Try again.")
     await act(async () => pending.resolve(Response.json({ data: matchedResult })))

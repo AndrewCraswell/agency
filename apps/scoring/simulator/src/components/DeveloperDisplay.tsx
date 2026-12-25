@@ -31,7 +31,7 @@ function groundIndicatorClass(yellow: "off" | "on", white: "off" | "on", hasFaul
 }
 
 export function DeveloperDisplay({ projection }: DeveloperDisplayProps) {
-  const viewportReference = useRef<HTMLDivElement>(null)
+  const viewportReference = useRef<HTMLElement>(null)
   const [scale, setScale] = useState(1)
 
   useEffect(() => {
@@ -55,11 +55,10 @@ export function DeveloperDisplay({ projection }: DeveloperDisplayProps) {
   }, [])
 
   return (
-    <div
+    <figure
       aria-label={`${projection.accessibleLabel}; score, clock, cards, period, and priority not recorded`}
       className="score-viewport"
       ref={viewportReference}
-      role="img"
     >
       <div aria-hidden="true" className="machine-bezel" style={{ transform: `scale(${scale})` }}>
         <div className="score-face">
@@ -130,6 +129,6 @@ export function DeveloperDisplay({ projection }: DeveloperDisplayProps) {
           </div>
         </div>
       </div>
-    </div>
+    </figure>
   )
 }

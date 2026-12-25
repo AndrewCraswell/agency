@@ -100,12 +100,21 @@ const limitsSchema = z.strictObject({
   timeoutMs: limitSchema(DEFAULT_COMPARISON_LIMITS.timeoutMs)
 })
 
-const optionsSchema = z.strictObject({
-  left: documentSchema,
-  right: documentSchema,
-  granularity: z.enum(["paragraph", "word"]).default("paragraph"),
-  limits: limitsSchema.prefault({})
-})
+const optionsSchema = z
+  .strictObject({
+    left: documentSchema,
+    right: documentSchema,
+    granularity: z.enum(["paragraph", "word"]).default("paragraph"),
+    limits: limitsSchema.prefault({})
+  })
+  .catch(() => {
+    throw new DocumentDiffError(
+      "invalid_input",
+      "Expected text documents, paragraph or word granularity, and finite integer limits within the supported caps."
+    )
+  })
+
+export const parseComparisonOptions = optionsSchema.parse.bind(optionsSchema)
 
 type ComparisonContext = {
   limits: ComparisonLimits
@@ -271,16 +280,7 @@ function describeSource(document: ComparisonDocument): ComparisonSource {
 
 export function compareDocuments(options: CompareDocumentsOptions): DocumentComparison {
   const startedAt = Date.now()
-  const parsed = optionsSchema.safeParse(options)
-
-  if (!parsed.success) {
-    throw new DocumentDiffError(
-      "invalid_input",
-      "Expected text documents, paragraph or word granularity, and finite integer limits within the supported caps."
-    )
-  }
-
-  const { left, right, granularity, limits } = parsed.data
+  const { left, right, granularity, limits } = parseComparisonOptions(options)
 
   if (left.text.length > limits.maxDocumentCharacters || right.text.length > limits.maxDocumentCharacters) {
     throw new DocumentDiffError("resource_limit", "A document exceeds the character limit.")

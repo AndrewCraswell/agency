@@ -11,6 +11,7 @@ import {
 import type { ObjectStore, ObjectVersion } from "@better-apps/refracto/contracts/objectStore"
 
 const VERSION_CHANGED = 412
+
 /** The most that R2 lists at once. */
 const PAGE_SIZE = 1000
 
@@ -47,12 +48,14 @@ export function r2FromEnvironment(environment: Readonly<Record<string, string | 
 /** Keeps files in a Cloudflare R2 bucket, from anywhere outside Cloudflare. */
 export function r2({ accountId, bucket, accessKeyId, secretAccessKey, ...options }: R2Options): ObjectStore {
   const { endpoint = `https://${accountId}.r2.cloudflarestorage.com` } = options
+
   const client = new S3Client({
     region: "auto",
     endpoint,
     forcePathStyle: true,
     credentials: { accessKeyId, secretAccessKey }
   })
+
   const locate = (key: string) => ({ Bucket: bucket, Key: key })
 
   return {
@@ -119,6 +122,7 @@ export function r2({ accountId, bucket, accessKeyId, secretAccessKey, ...options
             ContinuationToken: next
           })
         )
+
         found.push(...(page.Contents ?? []).map(({ Key, ETag }) => ({ key: Key!, version: ETag! })))
         next = page.NextContinuationToken
       } while (next && found.length < limit)

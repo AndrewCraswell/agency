@@ -19,10 +19,12 @@ const NARROW_WIDTH = 900
 export function SettingsPage() {
   const classes = useSettingsPageStyles()
   const [ref, { width }] = useSize<HTMLDivElement>()
+
   const [page, setPage] = useQueryState(
     "tab",
     parseAsStringLiteral(SETTINGS_PAGES).withDefault("preferences").withOptions({ history: "push" })
   )
+
   const isNarrow = width > 0 && width < NARROW_WIDTH
   useDocumentTitle("Settings - Refracto")
 

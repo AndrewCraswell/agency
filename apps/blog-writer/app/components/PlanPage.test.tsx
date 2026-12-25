@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { createMemoryRouter, RouterProvider } from "react-router"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { PlanPage } from "./PlanPage"
 
 afterEach(cleanup)
@@ -194,9 +194,9 @@ describe("PlanPage", () => {
 
     // The pinned clock puts today on the first, so the closed day this drop aims at is today itself.
     const closedDay = screen.getByLabelText(`${closedDayLabel}, today, closed for planning`)
-    const badges = container.querySelectorAll(".editorial-calendar__day-number--today")
+    const badges = container.querySelectorAll<HTMLElement>(".editorial-calendar__day-number--today")
     expect(badges).toHaveLength(1)
-    expect(closedDay).toContainElement(badges[0] as HTMLElement)
+    expect(closedDay).toContainElement(badges.item(0))
 
     fireEvent.click(container.querySelector('s-button[accessibilitylabel="Edit Selected guide"]')!)
     fireEvent.change(Object.assign(modal.querySelector('s-date-field[label="Scheduled date"]')!, { value: closedDate }))

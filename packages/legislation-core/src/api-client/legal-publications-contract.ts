@@ -1,3 +1,4 @@
+import { withParsedInput } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { legalAgencyReferenceSchema } from "../legal-text/reader-contract"
 import { pageSchema, resourceSchema } from "./envelopes"
@@ -99,71 +100,73 @@ function validateSummary(row: z.infer<typeof legalPublicationSummarySchema>) {
   )
 }
 
-export function validateLegalPublicationsResponse(value: unknown, request: LegalPublicationsRequest) {
-  const input = legalPublicationsRequestSchema.parse(request)
-  const response = legalPublicationsResponseSchema.parse(value)
+export const validateLegalPublicationsResponse = withParsedInput(
+  legalPublicationsResponseSchema,
+  (response, request: LegalPublicationsRequest) => {
+    const input = legalPublicationsRequestSchema.parse(request)
 
-  if (
-    response.meta.limit !== input.limit ||
-    response.data.length > input.limit ||
-    response.meta.truncated !== (response.meta.nextCursor !== null) ||
-    (response.links.next === null) !== (response.meta.nextCursor === null) ||
-    new Set(response.data.map((row) => row.sourceObservationId)).size !== response.data.length ||
-    response.data.some(
-      (row) =>
-        !validateSummary(row) ||
-        (input.jurisdictionId !== undefined && row.jurisdictionId !== input.jurisdictionId) ||
-        (input.sourceId !== undefined && row.sourceId !== input.sourceId) ||
-        (input.kind !== undefined && row.publicationKind !== input.kind) ||
-        (input.publishedFrom !== undefined && row.publishedOn < input.publishedFrom) ||
-        (input.publishedTo !== undefined && row.publishedOn > input.publishedTo) ||
-        (input.sourceAgencyId !== undefined &&
-          !row.agencies.some((agency) => agency.sourceAgencyId === input.sourceAgencyId)) ||
-        (input.agencyId !== undefined && !row.agencies.some((agency) => agency.organizationId === input.agencyId)) ||
-        (input.updatedSince !== undefined && Date.parse(row.updatedAt) < Date.parse(input.updatedSince))
-    )
-  ) {
-    throw new Error("legal_publications_response_mismatch")
+    if (
+      response.meta.limit !== input.limit ||
+      response.data.length > input.limit ||
+      response.meta.truncated !== (response.meta.nextCursor !== null) ||
+      (response.links.next === null) !== (response.meta.nextCursor === null) ||
+      new Set(response.data.map((row) => row.sourceObservationId)).size !== response.data.length ||
+      response.data.some(
+        (row) =>
+          !validateSummary(row) ||
+          (input.jurisdictionId !== undefined && row.jurisdictionId !== input.jurisdictionId) ||
+          (input.sourceId !== undefined && row.sourceId !== input.sourceId) ||
+          (input.kind !== undefined && row.publicationKind !== input.kind) ||
+          (input.publishedFrom !== undefined && row.publishedOn < input.publishedFrom) ||
+          (input.publishedTo !== undefined && row.publishedOn > input.publishedTo) ||
+          (input.sourceAgencyId !== undefined &&
+            !row.agencies.some((agency) => agency.sourceAgencyId === input.sourceAgencyId)) ||
+          (input.agencyId !== undefined && !row.agencies.some((agency) => agency.organizationId === input.agencyId)) ||
+          (input.updatedSince !== undefined && Date.parse(row.updatedAt) < Date.parse(input.updatedSince))
+      )
+    ) {
+      throw new Error("legal_publications_response_mismatch")
+    }
+
+    return response
   }
+)
 
-  return response
-}
+export const validateLegalPublicationResponse = withParsedInput(
+  legalPublicationResponseSchema,
+  (response, documentId: string, versionId?: string) => {
+    const id = z.uuid().parse(documentId)
+    const version = versionId === undefined ? undefined : z.uuid().parse(versionId)
 
-export function validateLegalPublicationResponse(value: unknown, documentId: string, versionId?: string) {
-  const id = z.uuid().parse(documentId)
-  const version = versionId === undefined ? undefined : z.uuid().parse(versionId)
-  const response = legalPublicationResponseSchema.parse(value)
+    if (
+      response.data.id !== id ||
+      (version !== undefined && response.data.versionId !== version) ||
+      !validateSummary(response.data)
+    ) {
+      throw new Error("legal_publication_response_mismatch")
+    }
 
-  if (
-    response.data.id !== id ||
-    (version !== undefined && response.data.versionId !== version) ||
-    !validateSummary(response.data)
-  ) {
-    throw new Error("legal_publication_response_mismatch")
+    return response
   }
+)
 
-  return response
-}
+export const validateLegalPublicationVersionsResponse = withParsedInput(
+  legalPublicationVersionsResponseSchema,
+  (response, documentId: string, request: LegalPublicationVersionsRequest) => {
+    const id = z.uuid().parse(documentId)
+    const input = legalPublicationVersionsRequestSchema.parse(request)
 
-export function validateLegalPublicationVersionsResponse(
-  value: unknown,
-  documentId: string,
-  request: LegalPublicationVersionsRequest
-) {
-  const id = z.uuid().parse(documentId)
-  const input = legalPublicationVersionsRequestSchema.parse(request)
-  const response = legalPublicationVersionsResponseSchema.parse(value)
+    if (
+      response.meta.limit !== input.limit ||
+      response.data.length > input.limit ||
+      response.meta.truncated !== (response.meta.nextCursor !== null) ||
+      (response.links.next === null) !== (response.meta.nextCursor === null) ||
+      new Set(response.data.map((row) => row.sourceObservationId)).size !== response.data.length ||
+      response.data.some((row) => row.id !== id || !validateSummary(row))
+    ) {
+      throw new Error("legal_publication_versions_response_mismatch")
+    }
 
-  if (
-    response.meta.limit !== input.limit ||
-    response.data.length > input.limit ||
-    response.meta.truncated !== (response.meta.nextCursor !== null) ||
-    (response.links.next === null) !== (response.meta.nextCursor === null) ||
-    new Set(response.data.map((row) => row.sourceObservationId)).size !== response.data.length ||
-    response.data.some((row) => row.id !== id || !validateSummary(row))
-  ) {
-    throw new Error("legal_publication_versions_response_mismatch")
+    return response
   }
-
-  return response
-}
+)

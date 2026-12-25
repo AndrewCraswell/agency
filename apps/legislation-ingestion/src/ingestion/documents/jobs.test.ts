@@ -1,6 +1,7 @@
 import type { SQL } from "drizzle-orm"
 import { PgDialect } from "drizzle-orm/pg-core"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
+import { createMockDatabase } from "../../../tests/database.js"
 import {
   DOCUMENT_REMEDIATION_COHORTS,
   documentStatusForFailure,
@@ -47,16 +48,16 @@ describe("document jobs", () => {
 
     const queries: SQL[] = []
 
-    const database = {
+    const database = Object.assign(createMockDatabase(), {
       execute: async (query: SQL) => {
         queries.push(query)
 
         return { rows: [{ identifiers: [], prepared: 0 }] }
       }
-    }
+    })
 
     for (const cohort of expectedCohorts) {
-      await prepareDocumentRemediation(database as never, cohort, 25)
+      await prepareDocumentRemediation(database, cohort, 25)
     }
 
     const dialect = new PgDialect()

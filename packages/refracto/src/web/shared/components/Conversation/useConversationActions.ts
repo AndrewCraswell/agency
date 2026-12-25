@@ -16,6 +16,7 @@ export function useConversationActions(runId: string, conversation: Conversation
   const target = { runId, conversationId: conversation.id }
 
   const change = (next: ConversationChange) => updateConversation({ ...target, change: next }).unwrap()
+
   const changeMessage = ({ id }: Message, next: MessageChange) =>
     updateMessage({ ...target, messageId: id, change: next }).unwrap()
 
@@ -23,7 +24,7 @@ export function useConversationActions(runId: string, conversation: Conversation
 
   return {
     reopen,
-    async resolve() {
+    async resolve(this: void) {
       const isSaved = await save("The comment wasn’t resolved", () => change({ isResolved: true }))
 
       if (isSaved) {
@@ -33,7 +34,7 @@ export function useConversationActions(runId: string, conversation: Conversation
       return isSaved
     },
     setBlocking: (isBlocking: boolean) => save("The change wasn’t saved", () => change({ isBlocking })),
-    async copyLink() {
+    async copyLink(this: void) {
       const { href } = router.buildLocation(linkToConversation(runId, conversation))
       const link = new URL(href, window.location.origin).href
 
@@ -44,7 +45,7 @@ export function useConversationActions(runId: string, conversation: Conversation
     react: (message: Message, emoji: string, isOn: boolean) =>
       save("Your reaction wasn’t saved", () => changeMessage(message, { reaction: { emoji, isOn } })),
     editMessage: changeMessage,
-    async deleteMessage(message: Message) {
+    async deleteMessage(this: void, message: Message) {
       const setDeleted = (isDeleted: boolean) => changeMessage(message, { isDeleted })
 
       if (await save("Your comment wasn’t deleted", () => setDeleted(true))) {

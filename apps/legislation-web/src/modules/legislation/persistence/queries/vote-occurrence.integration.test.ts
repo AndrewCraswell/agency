@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import { createDatabase } from "@repo/legislation-core/database/database"
 import { votes } from "@repo/legislation-core/database/schema/schema"
 import { asc, desc, eq, sql } from "drizzle-orm"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vite-plus/test"
 import { voteOccurrence, voteSortTimestamp } from "./vote-occurrence"
 import { listVoteReads } from "./vote-reads"
 

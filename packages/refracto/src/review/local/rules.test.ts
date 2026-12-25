@@ -1,5 +1,5 @@
 import axe from "axe-core"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { describePassedRule, describeRule } from "./rules.ts"
 
 const LONGEST_TITLE = 36

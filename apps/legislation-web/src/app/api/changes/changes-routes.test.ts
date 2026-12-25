@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const { handleDocumentResourceRequest } = vi.hoisted(() => ({
   handleDocumentResourceRequest: vi.fn<(request: Request) => Promise<Response>>()
@@ -11,6 +11,8 @@ vi.mock("../../../modules/request-handling/next/document-resource-route-handler"
 import * as route from "./route"
 
 type Method = "DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "POST" | "PUT"
+
+const routeModule: RouteModule = route
 
 type RouteModule = Readonly<{
   DELETE: (request: Request) => Promise<Response>
@@ -36,7 +38,7 @@ beforeEach(() => {
 describe("document resource changes route handler", () => {
   it("delegates the documented static GET path and Request unchanged", async () => {
     const request = new Request(staticUrl, { headers: { "x-correlation-id": "route-test" } })
-    const response = await (route as RouteModule).GET(request)
+    const response = await route.GET(request)
 
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual({ delegatedUrl: staticUrl })
@@ -45,7 +47,6 @@ describe("document resource changes route handler", () => {
   })
 
   it("exports node runtime and the exact documented method surface", () => {
-    const routeModule = route as RouteModule
     expect(routeModule.runtime).toBe("nodejs")
     expect(Object.keys(routeModule).sort()).toEqual([...methods, "runtime"].sort())
   })
@@ -55,7 +56,7 @@ describe("document resource changes route handler", () => {
     async (method) => {
       const correlationId = `unsupported-${method.toLowerCase()}`
       const request = new Request(staticUrl, { headers: { "x-correlation-id": correlationId }, method })
-      const response = await (route as RouteModule)[method](request)
+      const response = await routeModule[method](request)
 
       expect(response.status).toBe(404)
       expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")
@@ -82,7 +83,7 @@ describe("document resource changes route handler", () => {
   it("passes a trailing slash on the static path unchanged to the document resource handler", async () => {
     const trailingSlashUrl = "https://legislation.test/api/changes/?limit=1"
     const request = new Request(trailingSlashUrl)
-    const response = await (route as RouteModule).GET(request)
+    const response = await route.GET(request)
 
     expect(response.status).toBe(200)
     expect(handleDocumentResourceRequest).toHaveBeenCalledOnce()

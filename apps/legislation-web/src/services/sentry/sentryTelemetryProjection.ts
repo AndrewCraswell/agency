@@ -118,7 +118,7 @@ export function projectSentryMetric(input: Metric, policy: SentryPayloadPolicy):
   )
 }
 
-export function decodeSentryAttributes(input: unknown): JsonFields {
+export function decodeSentryAttributes<Input>(input: Input): JsonFields {
   const values = payloadRecord(input)
 
   const scalar = z.discriminatedUnion("type", [
@@ -139,7 +139,7 @@ export function decodeSentryAttributes(input: unknown): JsonFields {
   )
 }
 
-export function encodeSentryAttributes(input: unknown) {
+export function encodeSentryAttributes<Input>(input: Input) {
   const attributes: Record<
     string,
     | { type: "string"; value: string }

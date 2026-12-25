@@ -175,11 +175,11 @@ function canonicalOrganizationClassification(
   return parsed.success ? parsed.data : null
 }
 
-function rawObjectHasOwn(input: unknown, key: string): boolean {
+function rawObjectHasOwn<Input>(input: Input, key: string): boolean {
   return isDataObject(input) && Object.hasOwn(input, key)
 }
 
-function profileFactsWereSupplied(input: unknown): boolean {
+function profileFactsWereSupplied<Input>(input: Input): boolean {
   return ["contact", "description", "terms_of_reference", "website", "website_url"].some((key) =>
     rawObjectHasOwn(input, key)
   )
@@ -193,7 +193,7 @@ function isHttpsUrl(value: string | undefined): value is string {
   return value !== undefined && value.startsWith("https://")
 }
 
-function membershipFactsWereSupplied(input: unknown): boolean {
+function membershipFactsWereSupplied<Input>(input: Input): boolean {
   return rawObjectHasOwn(input, "memberships")
 }
 

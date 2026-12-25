@@ -66,7 +66,7 @@ export const profileDetailsSchema = z.object({
 
 export type ProfileDetails = z.infer<typeof profileDetailsSchema>
 
-export function projectProfileDetails(kind: "person" | "organization" | "material", data: unknown): ProfileDetails {
+export function projectProfileDetails<Data>(kind: "person" | "organization" | "material", data: Data): ProfileDetails {
   const toolNames = { person: "get_person", organization: "get_organization", material: "get_supporting_material" }
   const record = projectEntityResult(toolNames[kind], data)?.items[0]
 
@@ -132,7 +132,7 @@ export function projectProfileDetails(kind: "person" | "organization" | "materia
   })
 }
 
-export function projectMeetingDetails(data: unknown): MeetingDetails {
+export function projectMeetingDetails<Input>(data: Input): MeetingDetails {
   const input = z
     .object({
       event: z.object({ description: z.string().nullish() }),
@@ -204,7 +204,7 @@ const voteInputSchema = z.object({
     .max(1000)
 })
 
-export function projectVoteDetails(data: unknown): VoteDetails {
+export function projectVoteDetails<Input>(data: Input): VoteDetails {
   const input = voteInputSchema.parse(data)
   const record = projectEntityResult("get_vote", data)?.items[0]
 

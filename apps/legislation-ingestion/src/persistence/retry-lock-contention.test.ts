@@ -1,13 +1,15 @@
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { retryLockContention } from "./retry-lock-contention.js"
 
 it("retries only rolled-back lock timeouts with bounded backoff", async () => {
   const locked = Object.assign(new Error("lock timeout"), { code: "55P03" })
+
   const operation = vi
     .fn<() => Promise<string>>()
     .mockRejectedValueOnce(locked)
     .mockRejectedValueOnce(locked)
     .mockResolvedValue("done")
+
   const wait = vi.fn<(milliseconds: number) => Promise<void>>(async () => undefined)
   await expect(retryLockContention(operation, wait)).resolves.toBe("done")
   expect(operation).toHaveBeenCalledTimes(3)

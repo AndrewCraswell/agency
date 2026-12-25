@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite"
 import Fuse from "fuse.js"
-import { delay, http, HttpResponse } from "msw"
+import { http, HttpResponse } from "msw/http"
+import { delay } from "msw/utils/delay"
 import { useRef, useState } from "react"
 import { expect, waitFor, within } from "storybook/test"
 import { network } from "../../../../.storybook/mocks"

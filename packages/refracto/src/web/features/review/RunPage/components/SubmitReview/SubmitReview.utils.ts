@@ -58,7 +58,7 @@ export function describeResult(
   { author, pullRequest }: ReviewedRun,
   isRejecting: boolean,
   { against, quiet, missingCount }: Standing
-): { title: string; body: string } {
+) {
   if (isRejecting) {
     return {
       title: "Changes requested",

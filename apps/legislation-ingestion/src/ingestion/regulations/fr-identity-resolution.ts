@@ -74,12 +74,16 @@ export function planFrIdentityResolution(input: { texts: unknown[]; metadata: un
 
   return {
     resolutions,
-    ambiguousAliases: [...groups.entries()]
-      .filter(([, indices]) => indices.length > 1)
-      .map(([key, indices]) => ({
-        alias: key,
-        sourceObservationKeys: indices.map((index) => resolutions[index]?.sourceObservationKey)
-      })),
+    ambiguousAliases: [...groups.entries()].flatMap(([key, indices]) =>
+      indices.length > 1
+        ? [
+            {
+              alias: key,
+              sourceObservationKeys: indices.map((index) => resolutions[index]?.sourceObservationKey)
+            }
+          ]
+        : []
+    ),
     matched: resolutions.filter((row) => row.status === "matched").length,
     unresolved: resolutions.filter((row) => row.status !== "matched").length,
     canonicalWrites: false,

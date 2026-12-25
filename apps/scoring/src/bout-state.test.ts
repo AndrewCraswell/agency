@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   createFreshBoutState,
   parseBoutTransition,
@@ -8,6 +8,7 @@ import {
 } from "./bout-state.js"
 import { advanceEpeeResistanceScoring, type EpeeResistanceContact } from "./epee-resistance.js"
 import { advanceFoilScoring, type FoilContact } from "./foil.js"
+import type { JsonValue } from "./input.js"
 import { advanceSabreScoring, SABRE_RULES, type SabreContact } from "./sabre.js"
 
 const EPEE_OPEN: EpeeResistanceContact = {
@@ -123,28 +124,15 @@ function expectActiveScoringState(state: BoutState) {
   expect(state.scoring.hits).not.toEqual([])
   expect(state.scoring.isLocked).toBe(true)
 
-  switch (state.weapon) {
-    case "epee":
-      expect(state.scoring.decisions).toContainEqual(
-        expect.objectContaining({ disposition: "grounded-material-rejection" })
-      )
-
-      return
-    case "foil":
-      expect(state.scoring.left.insulationDiagnostic).toBe("outsideRange")
-
-      return
-    case "sabre":
-      expect(state.scoring.left).toMatchObject({ whiteDiagnostic: "white-on", yellowDiagnostic: "yellow-on" })
+  const expected = {
+    epee: {
+      decisions: expect.arrayContaining([expect.objectContaining({ disposition: "grounded-material-rejection" })])
+    },
+    foil: { left: { insulationDiagnostic: "outsideRange" } },
+    sabre: { left: { whiteDiagnostic: "white-on", yellowDiagnostic: "yellow-on" } }
   }
-}
 
-function callCreateFreshBoutState(input: unknown): BoutState {
-  return Reflect.apply(createFreshBoutState, undefined, [input])
-}
-
-function callTransitionBoutState(state: unknown, transition: unknown): BoutState {
-  return Reflect.apply(transitionBoutState, undefined, [state, transition])
+  expect(state.scoring).toMatchObject(expected[state.weapon])
 }
 
 describe("bout state transitions", () => {
@@ -197,17 +185,8 @@ describe("bout state transitions", () => {
       nextBoutId: `candidate-cleared-${weapon}`
     })
 
-    switch (original.weapon) {
-      case "epee":
-        expect(original.scoring.left.candidateSinceUs).toBe(0)
-        break
-      case "foil":
-        expect(original.scoring.left.candidate).toMatchObject({ startedAtUs: 0 })
-        break
-      case "sabre":
-        expect(original.scoring.left.candidateSinceUs).toBe(0)
-        break
-    }
+    const expectedCandidate = original.weapon === "foil" ? { candidate: { startedAtUs: 0 } } : { candidateSinceUs: 0 }
+    expect(original.scoring.left).toMatchObject(expectedCandidate)
 
     expect(next).toEqual({
       ...createFreshBoutState({ boutId: `candidate-cleared-${weapon}`, weapon }),
@@ -251,7 +230,7 @@ describe("bout state transitions", () => {
   })
 
   it("rejects malformed, unauthorized, and lifecycle-like transition requests", () => {
-    const malformedTransitions: readonly unknown[] = [
+    const malformedTransitions: readonly JsonValue[] = [
       null,
       { authorization: "operator", cause: "bout-reset", nextBoutId: "next" },
       { authorization: "operator", cause: "weapon-change", nextBoutId: "next", weapon: "foil" },
@@ -337,19 +316,21 @@ describe("bout state transitions", () => {
       })
     ).toThrow(new RangeError("Bout revisions cannot exceed the safe integer range"))
 
-    expect(() => callCreateFreshBoutState({ boutId: "weapon-check", weapon: "swordfish" })).toThrow(
+    // @ts-expect-error Swordfish is outside the supported weapon set.
+    expect(() => createFreshBoutState({ boutId: "weapon-check", weapon: "swordfish" })).toThrow(
       new TypeError("Bouts must select epee, foil, or sabre")
     )
 
     expect(() =>
-      callTransitionBoutState(
+      transitionBoutState(
         { ...first, boutRevision: -1 },
         { authorization: "supervisor-authorized", cause: "bout-reset", nextBoutId: "negative-revision" }
       )
     ).toThrow(new RangeError("Bout revisions must be non-negative safe integers"))
 
     expect(() =>
-      callTransitionBoutState(
+      transitionBoutState(
+        // @ts-expect-error A forged state cannot introduce an unsupported weapon.
         { ...first, weapon: "swordfish" },
         { authorization: "supervisor-authorized", cause: "bout-reset", nextBoutId: "unknown-weapon" }
       )

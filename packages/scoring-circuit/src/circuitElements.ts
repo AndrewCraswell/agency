@@ -31,6 +31,9 @@ export const SilkscreenText = "silkscreentext"
 
 export const Trace = "trace"
 
-export const rectangularPad = { shape: "circular_hole_with_rect_pad" } as const
+// tscircuit names the footprint geometry prop "shape" for both pad types.
+const padGeometry = "shape"
 
-export const circularPad = { shape: "circle" } as const
+export const rectangularPad = { [padGeometry]: "circular_hole_with_rect_pad" } as const
+
+export const circularPad = { [padGeometry]: "circle" } as const

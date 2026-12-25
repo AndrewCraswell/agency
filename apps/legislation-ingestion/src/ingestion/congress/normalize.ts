@@ -8,6 +8,7 @@ import {
   personId
 } from "@repo/legislation-core/domain/identifiers"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { withParsedInput } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
@@ -38,7 +39,7 @@ const textVersionSchema = z.object({
   type: z.string().min(1)
 })
 
-function normalizeRelationshipDetails(value: unknown) {
+function normalizeRelationshipDetails(value: JsonValue | undefined) {
   if (!Array.isArray(value)) {
     return value
   }

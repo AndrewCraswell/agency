@@ -36,6 +36,7 @@ function findChangedCells(before: Uint8Array, after: Uint8Array, width: number, 
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const start = (y * width + x) * 4
+
       const isSame =
         before[start] === after[start] &&
         before[start + 1] === after[start + 1] &&

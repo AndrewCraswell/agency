@@ -30,10 +30,12 @@ export async function describeAccessibility(
   }
 
   const byRule = Object.values(groupBy(findOpenViolations(run), ({ violation }) => violation.rule))
+
   const [described, stopped] = await Promise.all([
     Promise.all(byRule.map((violations) => describeProblem(run, violations, findPicture))),
     describeStopped(runs, findPicture)
   ])
+
   const problems = described
     .filter(({ issues }) => issues.length > 0)
     .toSorted((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || b.issues.length - a.issues.length)
@@ -54,8 +56,10 @@ async function describeProblem(
   const { violation } = violations[0]!
   const { rule, help, helpUrl, impact, tags } = violation
   const { title, kind, affects } = describeRule(violation)
+
   const required = violations.flatMap(({ violation: { elements } }) => elements).find(({ contrast }) => contrast)
     ?.contrast?.required
+
   const issues = await Promise.all(violations.map((violation) => describeOpenIssue(run, violation, findPicture)))
 
   return {
@@ -130,6 +134,7 @@ async function describeStopped(
     const stories = listChangedStories(run).filter((results) =>
       results.every(({ decisions }) => decisions.violations === null)
     )
+
     const changes = await Promise.all(stories.map((results) => describeChange(run, results, findPicture)))
     const stopped = changes.filter(({ issues }) => issues.some(isOpenIssue))
     const shot = stopped[0]?.shots.find(({ after }) => after)

@@ -1,9 +1,11 @@
-import { expect, it, vi } from "vitest"
+import pg from "pg"
+import { expect, it, vi } from "vite-plus/test"
 import { inspectLegalPassageBackfillStart, requireLegalPassageBackfillApply } from "./passage-backfill-start.js"
 
 const editionId = "00000000-0000-4000-8000-000000000001"
 const waveId = "00000000-0000-4000-8000-000000000002"
 const catalogHash = "a".repeat(64)
+
 const mocks = vi.hoisted(() => ({
   audit: vi.fn<typeof import("./passage-manifest-admission.js").auditLegalPassageManifestAdmission>()
 }))
@@ -40,7 +42,7 @@ const input = {
 
 it("builds one immutable controller payload from the re-audited catalog", async () => {
   mocks.audit.mockResolvedValue(admission)
-  const report = await inspectLegalPassageBackfillStart({} as never, input)
+  const report = await inspectLegalPassageBackfillStart(new pg.Pool(), input)
 
   expect(report).toMatchObject({
     status: "planned",
@@ -62,12 +64,12 @@ it("builds one immutable controller payload from the re-audited catalog", async 
     }
   })
   expect(report.planId).toMatch(/^[a-f0-9]{64}$/)
-  expect(await inspectLegalPassageBackfillStart({} as never, input)).toEqual(report)
+  expect(await inspectLegalPassageBackfillStart(new pg.Pool(), input)).toEqual(report)
 })
 
 it("requires the exact preview, deployment environment and trusted selected model before apply", async () => {
   mocks.audit.mockResolvedValue(admission)
-  const report = await inspectLegalPassageBackfillStart({} as never, input)
+  const report = await inspectLegalPassageBackfillStart(new pg.Pool(), input)
 
   expect(
     requireLegalPassageBackfillApply(report, {
@@ -88,7 +90,7 @@ it("requires the exact preview, deployment environment and trusted selected mode
 
 it("rejects a catalog whose admitted owner kind does not match the requested source", async () => {
   mocks.audit.mockResolvedValue(admission)
-  await expect(inspectLegalPassageBackfillStart({} as never, { ...input, source: "govinfo-fr" })).rejects.toThrow(
+  await expect(inspectLegalPassageBackfillStart(new pg.Pool(), { ...input, source: "govinfo-fr" })).rejects.toThrow(
     "legal_passage_backfill_scope_mismatch"
   )
 })

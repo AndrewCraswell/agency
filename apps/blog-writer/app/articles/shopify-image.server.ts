@@ -1,12 +1,11 @@
 import { z } from "zod"
-
-type Graphql = (query: string, options?: { variables?: Record<string, unknown> }) => Promise<Response>
+import type { Graphql } from "./shopify-article.server"
 
 /** Shopify rejects anything larger, and a featured image this size already costs a reader real bandwidth. */
 const maximumImageBytes = 20 * 1024 * 1024
 
 /** The formats Shopify Files accepts, mapped to the extension a downloaded image is named with. */
-const imageExtensions: Record<string, string> = {
+const imageExtensions = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/gif": "gif",

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { splitEmbeddingText } from "./embedding-preparation"
 import { embeddingTokenizer, validateEmbeddingTokenBudget } from "./embedding-tokenizer"
 import voyageReference from "./tokenizers/voyage-reference-counts.json" with { type: "json" }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { normalizeOpenStatesEvent } from "./events.js"
 
 describe("Open States event normalization", () => {

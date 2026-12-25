@@ -10,7 +10,7 @@ import {
 } from "../../src/ingestion/regulations/fr-source-references.js"
 
 const { values } = parseArgs({ options: { metadata: { type: "string" }, output: { type: "string" } } })
-const path = (value: unknown) => resolve(z.string().min(1).parse(value))
+const path = (value: string | undefined) => resolve(z.string().min(1).parse(value))
 const metadata = await replayFrMetadata(JSON.parse(await readFile(path(values.metadata), "utf8")))
 
 const records = metadata.records

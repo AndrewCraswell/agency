@@ -21,7 +21,7 @@ const { values } = parseArgs({
   }
 })
 
-const required = (value: unknown) => z.string().min(1).parse(value)
+const required = (value: string | undefined) => z.string().min(1).parse(value)
 
 if (!values.apply) {
   process.stdout.write(

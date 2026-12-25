@@ -3,7 +3,7 @@ import type { JsonFields } from "@repo/legislation-core/input"
 import { getTableColumns } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
-import { afterAll, describe, expect, it, vi } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { LegislationQueryService } from "./query-service"
 
@@ -14,7 +14,8 @@ const sourceUrl = "https://www.govinfo.gov/content/pkg/report/pdf/report.pdf"
 
 vi.mock("./analytics-telemetry", () => ({
   createAnalyticsTelemetry: () => ({
-    observe: async (_name: string, _metadata: unknown, operation: () => Promise<unknown>) => operation(),
+    observe: async <Metadata, Result>(_name: string, _metadata: Metadata, operation: () => Promise<Result>) =>
+      operation(),
     shutdown: async () => undefined
   })
 }))

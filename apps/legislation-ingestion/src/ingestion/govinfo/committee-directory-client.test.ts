@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest"
+import { requestUrl } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { RetryingHttpClient } from "../http-client.js"
 import { GovInfoCommitteeDirectoryClient } from "./committee-directory-client.js"
 
@@ -60,11 +61,11 @@ describe("GovInfoCommitteeDirectoryClient", () => {
     })
 
     expect(await client.discover(105)).toHaveLength(1)
-    expect(new URL(String(request.mock.calls[0]?.[0])).pathname).toBe("/collections/CDIR/1970-01-01T00:00:00Z")
+    expect(new URL(requestUrl(request.mock.calls[0]?.[0])).pathname).toBe("/collections/CDIR/1970-01-01T00:00:00Z")
   })
   it("discovers CDIR packages with header authentication and downloads bounded plain text", async () => {
     const request = vi.fn<typeof fetch>().mockImplementation((input) => {
-      const url = new URL(String(input))
+      const url = new URL(requestUrl(input))
 
       if (url.hostname === "api.govinfo.gov") {
         return Promise.resolve(
@@ -95,10 +96,10 @@ describe("GovInfoCommitteeDirectoryClient", () => {
     await expect(client.getText(packages[0]!)).resolves.toContain("STANDING COMMITTEES OF THE HOUSE")
     const apiCall = request.mock.calls[0]
     const contentCall = request.mock.calls[1]
-    expect(new URL(String(apiCall?.[0])).searchParams.has("api_key")).toBe(false)
-    expect(new URL(String(apiCall?.[0])).searchParams.get("congress")).toBe("119")
+    expect(new URL(requestUrl(apiCall?.[0])).searchParams.has("api_key")).toBe(false)
+    expect(new URL(requestUrl(apiCall?.[0])).searchParams.get("congress")).toBe("119")
     expect(new Headers(apiCall?.[1]?.headers).get("X-Api-Key")).toBe("test-key")
-    expect(String(contentCall?.[0])).toBe(
+    expect(requestUrl(contentCall?.[0])).toBe(
       "https://www.govinfo.gov/content/pkg/CDIR-2026-02-20/text/CDIR-2026-02-20.txt"
     )
   })

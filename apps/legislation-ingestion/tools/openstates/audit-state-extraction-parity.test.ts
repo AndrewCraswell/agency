@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 
 const mocks = vi.hoisted(() => ({
-  reference: [] as unknown[],
-  target: [] as unknown[],
+  reference: new Array<JsonValue>(),
+  target: new Array<JsonValue>(),
   query: vi.fn<(sql: string) => void>(),
   bytes: Buffer.alloc(0),
   corrupt: false
@@ -45,15 +46,19 @@ vi.mock("pg", () => ({
               if (sql.includes("transaction_timestamp")) {
                 return [{ observed_at: "2026-09-17" }]
               }
+
               if (sql.includes("from legislation.bill_documents")) {
                 if (this.options.connectionString === "reference") {
                   return mocks.reference
                 }
+
                 return mocks.target
               }
+
               if (sql.includes("from legislation.bills")) {
                 return [{ id: "bill:ak:34:hb:1" }]
               }
+
               return []
             }
 

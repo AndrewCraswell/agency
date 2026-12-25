@@ -1,5 +1,5 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
-import { afterAll, describe, expect, it, vi } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vite-plus/test"
 import { loadConfig } from "../../config/config.js"
 import {
   createCongressSynchronizationIdentity,
@@ -8,6 +8,7 @@ import {
   formatSynchronizationIdentity,
   type SynchronizationIdentity
 } from "../../trigger/identities.js"
+import type { CongressClient } from "../congress/client.js"
 import { createJobCounts } from "../job-result.js"
 import { runIngestionJob, type JobResult } from "../job.js"
 import {
@@ -18,6 +19,11 @@ import {
 
 const config = loadConfig({ CONGRESS_API_KEY: "congress-key", NODE_ENV: "test", OPENSTATES_API_KEY: "openstates-key" })
 const { database, pool } = createDatabase(config.database)
+
+function unexpectedProviderCall(): never {
+  throw new Error("Unexpected provider request")
+}
+
 const fixedNow = new Date("2026-08-18T12:00:00.000Z")
 
 afterAll(async () => {
@@ -183,6 +189,9 @@ describe("executeSynchronization", () => {
     })
 
     const openStatesClient = {
+      committees: unexpectedProviderCall,
+      events: unexpectedProviderCall,
+      people: unexpectedProviderCall,
       async *bills() {
         yield [
           {
@@ -199,7 +208,7 @@ describe("executeSynchronization", () => {
     await expect(
       executeSynchronization(executionInput(createOpenStatesSynchronizationIdentity("bills", "ak")), {
         openStatesBillsFrom: new Date("2026-09-17T08:00:00.000Z"),
-        openStatesClient: openStatesClient as never,
+        openStatesClient,
         runIngestionJob: createJobRunner([]),
         sourceStore: { put }
       })
@@ -217,7 +226,7 @@ describe("executeSynchronization", () => {
   it("hydrates and persists Congress member detail through the default daily entity route", async () => {
     const replaceSnapshot = vi.fn<() => Promise<void>>(async () => undefined)
 
-    const getMember = vi.fn<(bioguideId: string) => Promise<unknown>>(async (bioguideId) => ({
+    const getMember = vi.fn<CongressClient["getMember"]>(async (bioguideId) => ({
       bioguideId,
       currentMember: true,
       directOrderName: "Daily Example",
@@ -234,6 +243,18 @@ describe("executeSynchronization", () => {
     }))
 
     const congressClient = {
+      amendments: unexpectedProviderCall,
+      committeeMeetings: unexpectedProviderCall,
+      committeeReports: unexpectedProviderCall,
+      getAmendmentBundle: unexpectedProviderCall,
+      getBillBundle: unexpectedProviderCall,
+      getCommitteeMeeting: unexpectedProviderCall,
+      getCommitteeReportBundle: unexpectedProviderCall,
+      getHearing: unexpectedProviderCall,
+      getHouseVoteBundle: unexpectedProviderCall,
+      hearings: unexpectedProviderCall,
+      houseVotes: unexpectedProviderCall,
+      listUpdated: unexpectedProviderCall,
       getMember,
       async *members() {
         yield [
@@ -250,8 +271,8 @@ describe("executeSynchronization", () => {
     const result = await executeSynchronization(
       executionInput(createCongressSynchronizationIdentity("entities", 119)),
       {
-        congressClient: congressClient as never,
-        replaceEntitySnapshot: replaceSnapshot as never,
+        congressClient,
+        replaceEntitySnapshot: replaceSnapshot,
         runIngestionJob: createJobRunner([])
       }
     )

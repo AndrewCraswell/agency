@@ -1,5 +1,6 @@
 import { isDataObject } from "@repo/legislation-core/input"
 import { isPrimitive, isBoolean, isFunction, isNumber, isString, isSymbol } from "es-toolkit"
+
 const levelPriority = {
   debug: 10,
   error: 40,
@@ -9,7 +10,18 @@ const levelPriority = {
 
 export type LogLevel = "debug" | "info" | "warn" | "error"
 
-type LogValue = string | boolean | number | bigint | null | undefined | object
+export type LogValue =
+  | string
+  | boolean
+  | number
+  | bigint
+  | null
+  | undefined
+  | Date
+  | Error
+  | readonly LogValue[]
+  | { readonly [key: string]: LogValue }
+
 export type LogContext = Readonly<Record<string, LogValue>>
 
 const sensitiveKey = /token|secret|password|api[-_]?key|authorization|cookie/i
@@ -109,12 +121,33 @@ export function createLogger(options: LoggerOptions): Logger {
 }
 
 function errorKind(cause: unknown) {
-  if (cause === undefined) return "undefined"
-  if (isString(cause)) return "string"
-  if (isNumber(cause)) return "number"
-  if (isBoolean(cause)) return "boolean"
-  if (isFunction(cause)) return "function"
-  if (isSymbol(cause)) return "symbol"
-  if (cause !== null && isPrimitive(cause)) return "bigint"
+  if (cause === undefined) {
+    return "undefined"
+  }
+
+  if (isString(cause)) {
+    return "string"
+  }
+
+  if (isNumber(cause)) {
+    return "number"
+  }
+
+  if (isBoolean(cause)) {
+    return "boolean"
+  }
+
+  if (isFunction(cause)) {
+    return "function"
+  }
+
+  if (isSymbol(cause)) {
+    return "symbol"
+  }
+
+  if (cause !== null && isPrimitive(cause)) {
+    return "bigint"
+  }
+
   return "object"
 }

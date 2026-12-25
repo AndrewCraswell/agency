@@ -2,7 +2,7 @@
 import { compareDocuments } from "@repo/legislation-diffing/comparison"
 import { cleanup, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   chapterCollisionExample,
   pendingDocuments,

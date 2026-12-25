@@ -1,5 +1,6 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
-import { afterAll, describe, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { afterAll, describe, expect, it, vi } from "vite-plus/test"
 import { loadConfig } from "../../config/config.js"
 import { createJobCounts } from "../job-result.js"
 import { runIngestionJob as runIngestionJobType } from "../job.js"
@@ -69,7 +70,7 @@ describe("Congress entity range backfill", () => {
       ]
     })
 
-    const getMember = vi.fn<(bioguideId: string) => Promise<unknown>>(async (bioguideId) => ({
+    const getMember = vi.fn<(bioguideId: string) => Promise<JsonValue>>(async (bioguideId) => ({
       bioguideId,
       currentMember: true,
       terms: [
@@ -108,16 +109,16 @@ describe("Congress entity range backfill", () => {
 
     await executeCongressEntityRangeBackfill(
       {
-        config: { ingestion: {} } as never,
+        config,
         correlationId: "test",
-        database: {} as never,
+        database,
         endCongress: 119,
         startCongress: 118
       },
       {
         client: { getMember, members },
         replaceEntitySnapshot,
-        runIngestionJob: runIngestionJob as never
+        runIngestionJob
       }
     )
     expect(members).toHaveBeenCalledTimes(2)

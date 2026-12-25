@@ -176,7 +176,7 @@ export type EvalTurn = {
 
 export type EvalScore = { name: string; value: number | null; detail: string }
 
-export function canonicalJson(value: unknown): string {
+export function canonicalJson<Input>(value: Input): string {
   if (value instanceof Date) {
     return JSON.stringify(value.toISOString())
   }
@@ -196,18 +196,18 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? "null"
 }
 
-export function digest(value: unknown) {
+export function digest<Input>(value: Input) {
   return createHash("sha256").update(canonicalJson(value)).digest("hex")
 }
 
-export function assertSafeArtifact(value: unknown) {
+export function assertSafeArtifact<Input>(value: Input) {
   const text = canonicalJson(value)
 
   if (/sk-or-v1-[a-z0-9]{16,}|sk-lf-[a-z0-9-]{16,}|Bearer\s+\S+|Basic\s+[a-z0-9+/=]{16,}/i.test(text)) {
     throw new Error("Evaluation artifact contains a credential pattern; remove it before capture.")
   }
 
-  function visit(item: unknown): void {
+  function visit<Item>(item: Item): void {
     if (isString(item) && /^https?:\/\//i.test(item)) {
       const url = new URL(item)
 

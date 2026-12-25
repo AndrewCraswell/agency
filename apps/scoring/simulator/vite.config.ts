@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url"
 import babel from "@rolldown/plugin-babel"
 import tailwindcss from "@tailwindcss/vite"
 import react, { reactCompilerPreset } from "@vitejs/plugin-react"
-import { defineConfig } from "vitest/config"
+import { defineConfig } from "vite-plus"
 
 const simulatorDirectory = dirname(fileURLToPath(import.meta.url))
 const scoringDirectory = resolve(simulatorDirectory, "..")

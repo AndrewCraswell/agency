@@ -1,7 +1,8 @@
 import { createServer, request as sendRequest } from "node:http"
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
 import type { JsonFields } from "@repo/legislation-core/input"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
+import { z } from "zod"
 import { executeNextHttpApiHandler } from "./next/node-handler"
 import type {
   IdempotentResponse,
@@ -14,7 +15,6 @@ import {
   createWebhookSecretProtector,
   type EncryptedWebhookSecret,
   SubscriptionService,
-  type SubscriptionRepository,
   type Webhook,
   type WebhookRepository
 } from "./subscriptions"
@@ -39,6 +39,8 @@ afterEach(async () => {
   )
   servers.clear()
 })
+
+const webhookEnvelope = z.object({ data: z.object({ webhook: z.object({ id: z.string(), revision: z.string() }) }) })
 
 function mutationRepository(): SubscriptionTransaction & WebhookRepository & WebhookVerificationRepository {
   const webhooks = new Map<string, Webhook>()
@@ -149,7 +151,7 @@ function executor(repository: SubscriptionTransaction): PreflightSubscriptionMut
       throw new SubscriptionRepositoryError("idempotency_conflict", "idempotency conflict")
     }
 
-    return { replayed: true, response: value.response as IdempotentResponse<never> }
+    return { replayed: true as const, response: value.response }
   }
 
   return {
@@ -190,7 +192,7 @@ async function start(
   const repository = mutationRepository()
 
   const service = new SubscriptionService(
-    repository as SubscriptionRepository & WebhookRepository,
+    repository,
     createWebhookSecretProtector(
       async (secret) => `cipher:${secret}`,
       async (ciphertext) => ciphertext.slice("cipher:".length)
@@ -255,7 +257,7 @@ describe("webhook mutation routes", () => {
     const repository = mutationRepository()
 
     const service = new SubscriptionService(
-      repository as SubscriptionRepository & WebhookRepository,
+      repository,
       createWebhookSecretProtector(
         async (secret) => `cipher:${secret}`,
         async (ciphertext) => ciphertext.slice("cipher:".length)
@@ -281,7 +283,7 @@ describe("webhook mutation routes", () => {
 
     const created = await execute(createRequest)
     expect(created.status).toBe(201)
-    const createdBody = (await created.json()) as { data: { webhook: { id: string; revision: string } } }
+    const createdBody = webhookEnvelope.parse(await created.json())
     const path = `https://api.example.test/api/webhooks/${encodeURIComponent(createdBody.data.webhook.id)}`
 
     const patch = await execute(
@@ -297,7 +299,7 @@ describe("webhook mutation routes", () => {
     )
 
     expect(patch.status).toBe(200)
-    const patchedBody = (await patch.json()) as { data: { revision: string } }
+    const patchedBody = z.object({ data: z.object({ revision: z.string() }) }).parse(await patch.json())
 
     const duplicateCreate = new Request("https://api.example.test/api/webhooks", {
       body: JSON.stringify({ eventTypes: [], name: "Duplicate", url: "https://webhooks.example.test/hooks" }),
@@ -305,7 +307,7 @@ describe("webhook mutation routes", () => {
       method: "POST"
     })
 
-    const createForEach = duplicateCreate.headers.forEach
+    const createForEach = duplicateCreate.headers.forEach.bind(duplicateCreate.headers)
     vi.spyOn(duplicateCreate.headers, "forEach").mockImplementation((callback, thisArg) => {
       createForEach.call(duplicateCreate.headers, callback, thisArg)
       callback("webhook-duplicate-key-second", "idempotency-key", duplicateCreate.headers)
@@ -324,7 +326,7 @@ describe("webhook mutation routes", () => {
       method: "PATCH"
     })
 
-    const patchForEach = duplicatePatch.headers.forEach
+    const patchForEach = duplicatePatch.headers.forEach.bind(duplicatePatch.headers)
     vi.spyOn(duplicatePatch.headers, "forEach").mockImplementation((callback, thisArg) => {
       patchForEach.call(duplicatePatch.headers, callback, thisArg)
       callback("revision:duplicate", "if-match", duplicatePatch.headers)
@@ -435,7 +437,7 @@ describe("webhook mutation routes", () => {
     )
 
     expect(created.statusCode).toBe(201)
-    const webhook = JSON.parse(created.body).data.webhook as Readonly<{ id: string; revision: string }>
+    const webhook = webhookEnvelope.parse(JSON.parse(created.body)).data.webhook
     resolverCalls = 0
     const path = `/api/webhooks/${encodeURIComponent(webhook.id)}`
 
@@ -495,7 +497,7 @@ describe("webhook mutation routes", () => {
     const repository = mutationRepository()
 
     const service = new SubscriptionService(
-      repository as SubscriptionRepository & WebhookRepository,
+      repository,
       createWebhookSecretProtector(
         async (secret) => `cipher:${secret}`,
         async (ciphertext) => ciphertext.slice("cipher:".length)

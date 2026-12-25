@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { type CopyEngine } from "./copy-engine.js"
 import { refreshPolicy } from "./policy.js"
 import {
@@ -127,15 +127,12 @@ describe("staging refresh", () => {
     )
   })
 
-  it.each(Object.keys(passingValidation) as (keyof RefreshValidation)[])(
-    "keeps staging unavailable when %s validation fails",
-    async (gate) => {
-      const fixture = fixtures({ ...passingValidation, [gate]: false })
-      await expect(refreshStaging({ endpoints, ...fixture })).rejects.toThrow(gate)
-      expect(fixture.maintenance).toEqual([true, true])
-      expect(fixture.hooks.alert).toHaveBeenCalledOnce()
-    }
-  )
+  it.each(Object.keys(passingValidation))("keeps staging unavailable when %s validation fails", async (gate) => {
+    const fixture = fixtures({ ...passingValidation, [gate]: false })
+    await expect(refreshStaging({ endpoints, ...fixture })).rejects.toThrow(gate)
+    expect(fixture.maintenance).toEqual([true, true])
+    expect(fixture.hooks.alert).toHaveBeenCalledOnce()
+  })
 
   it("refuses unknown tables before destructive copy", async () => {
     const fixture = fixtures()

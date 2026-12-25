@@ -7,6 +7,7 @@
  */
 
 import { isString } from "es-toolkit"
+
 const unavailable = "Images can only be chosen from inside the Shopify admin."
 const failed = "That image could not be chosen. Try again."
 

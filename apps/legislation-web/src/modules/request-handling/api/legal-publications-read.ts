@@ -7,7 +7,10 @@ import {
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
-import { projectFederalRegisterAgencyReferences } from "@repo/legislation-core/legal-text/federal-register-agencies"
+import {
+  federalRegisterAgencyEvidenceSchema,
+  projectFederalRegisterAgencyReferences
+} from "@repo/legislation-core/legal-text/federal-register-agencies"
 import { assertRights } from "@repo/legislation-core/legal-text/storage-contract"
 import type pg from "pg"
 import invariant from "tiny-invariant"
@@ -32,7 +35,7 @@ const rowSchema = z.strictObject({
   publicationKind: z.enum(["proposed_rule", "final_rule", "notice", "other"]),
   publishedOn: z.iso.date(),
   effectiveOn: z.iso.date().nullable(),
-  agencyEvidence: z.array(z.unknown()),
+  agencyEvidence: z.array(federalRegisterAgencyEvidenceSchema),
   sourceLocator: z.string().min(1),
   sourceUrl: z.url(),
   contentHash: z.string().regex(/^[a-f0-9]{64}$/),

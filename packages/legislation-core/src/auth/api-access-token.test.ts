@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { ApiAccessTokenError, createApiAccessTokenProvider } from "./api-access-token"
 
 const issuer = "https://authkit.example"
@@ -36,14 +36,14 @@ describe("API access token provider", () => {
 
     expect(calls).toHaveLength(2)
     const first = calls[0]
-    expect(String(first?.input)).toBe("https://authkit.example/oauth2/token")
+    expect(first?.input instanceof URL ? first.input.href : first?.input).toBe("https://authkit.example/oauth2/token")
     expect(first?.init).toMatchObject({
       headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
       method: "POST",
       redirect: "error"
     })
     expect(first?.init?.headers).not.toHaveProperty("authorization")
-    expect(first?.init?.body?.toString()).toBe(
+    expect(first?.init?.body instanceof URLSearchParams ? first.init.body.toString() : first?.init?.body).toBe(
       "client_id=client_test&client_secret=m2m-secret-value&grant_type=client_credentials"
     )
   })

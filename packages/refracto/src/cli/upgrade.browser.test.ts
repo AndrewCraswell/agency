@@ -1,6 +1,6 @@
 import { readdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { createFakeStorybook } from "../fixtures/fakeStorybook.ts"
 import { createRunProject } from "../fixtures/runProject.ts"
 
@@ -22,8 +22,10 @@ it(
   async () => {
     const project = await createRunProject()
     const baselines = path.join(project.directory, ".refracto", "baselines")
+
     const capture = async (stories: Record<string, string>) =>
       project.refracto("run", "--build-dir", await createFakeStorybook(stories))
+
     const readApproved = async () => {
       const file = (await readdir(baselines)).find((name) => name !== "windows-older.json")
 
@@ -32,7 +34,7 @@ it(
 
     await capture({ same: heading("Same"), edited: heading("Before"), faint: faint("Before") })
     await project.refracto("accept", "--all")
-    await project.refracto("accept", "--all", "--violations")
+    await project.refracto("ignore", "--all", "--reason", "Fix is planned")
     await upgradeChromium(baselines)
 
     const after = { same: heading("Same"), edited: heading("After"), faint: faint("After") }

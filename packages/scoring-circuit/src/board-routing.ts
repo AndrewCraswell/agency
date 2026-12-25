@@ -1,5 +1,13 @@
 import { isString } from "es-toolkit"
-type CircuitElement = Readonly<{ readonly type: string; readonly [property: string]: unknown }>
+
+type CircuitElement = Readonly<{
+  readonly type: string
+  source_port_id?: string
+  subcircuit_connectivity_map_key?: string
+  pcb_port_id?: string
+  connectsTo?: readonly string[]
+  pcb_pad_ids?: readonly string[]
+}>
 
 const placementErrorTypes = new Set([
   "pcb_courtyard_overlap_error",
@@ -12,14 +20,14 @@ export function isRoutingError(element: CircuitElement): boolean {
   return element.type.startsWith("pcb_") && element.type.endsWith("_error") && !placementErrorTypes.has(element.type)
 }
 
-function stringProperty(element: CircuitElement, property: string): string | undefined {
-  const value = Reflect.get(element, property)
+function stringProperty(element: CircuitElement, property: keyof CircuitElement): string | undefined {
+  const value = element[property]
 
   return isString(value) ? value : undefined
 }
 
-function stringArrayProperty(element: CircuitElement, property: string): readonly string[] {
-  const value = Reflect.get(element, property)
+function stringArrayProperty(element: CircuitElement, property: keyof CircuitElement): readonly string[] {
+  const value = element[property]
 
   return Array.isArray(value) && value.every((entry) => isString(entry)) ? value : []
 }

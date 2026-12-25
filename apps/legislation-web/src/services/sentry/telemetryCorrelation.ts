@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { z } from "zod"
 
@@ -26,8 +27,8 @@ export type CorrelationDiagnostic =
 
 const propagatedHeaders = ["sentry-trace", "traceparent", "tracestate", "baggage", "x-rostra-request-id"] as const
 
-export function readTelemetryHeaders(
-  get: (name: string) => unknown,
+export function readTelemetryHeaders<Header>(
+  get: (name: string) => Header,
   onDiagnostic: (reason: CorrelationDiagnostic) => void,
   allowSampled = false
 ) {
@@ -113,7 +114,7 @@ export function createOpaqueTelemetryIds(
   const ids = new Map<string, string>()
 
   return {
-    get(source: unknown) {
+    get(source: JsonValue | undefined) {
       if (!isString(source) || !source || source.length > 4096) {
         onDiagnostic("invalid_provider_id")
 

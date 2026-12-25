@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises"
 import path from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { loadConfig } from "./config.ts"
 
@@ -45,6 +45,7 @@ it("keeps a project's own stabilizers, and which built-in ones are off", async (
     "refracto.config.ts": `
       export default { stabilizers: { videos: false, clock: { beforePicture(): void { document.title = "" } } } }`
   })
+
   const { stabilizers } = await loadConfig(directory)
 
   expect(stabilizers).toEqual({ videos: false, clock: { beforePicture: expect.any(Function) } })

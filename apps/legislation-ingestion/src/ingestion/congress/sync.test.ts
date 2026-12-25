@@ -1,6 +1,6 @@
-import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import type { JsonFields } from "@repo/legislation-core/input"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { createMockDatabase } from "../../../tests/database.js"
 import { ProviderHttpError } from "../http-client.js"
 import type { CongressBillReference } from "./client.js"
 import { CongressRequestBudgetExhaustedError } from "./request-budget.js"
@@ -138,9 +138,11 @@ describe("Congress bill scan continuation", () => {
     const harness = createDatabaseHarness()
     const failedReference = reference("2")
     let records = [failedReference]
+
     const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<JsonFields>>(async (record) =>
       bundle(record)
     )
+
     getBillBundle.mockRejectedValueOnce(new Error("Source unavailable"))
 
     const client = {
@@ -173,9 +175,11 @@ describe("Congress bill scan continuation", () => {
     vi.setSystemTime(to)
     const harness = createDatabaseHarness()
     let records = [reference("2")]
+
     const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<JsonFields>>(async (record) =>
       bundle(record)
     )
+
     getBillBundle.mockRejectedValueOnce(new Error("Source unavailable"))
 
     const client = {
@@ -204,9 +208,11 @@ describe("Congress bill scan continuation", () => {
     const harness = createDatabaseHarness()
     const old = reference("2")
     const changed = reference("2", "2026-09-01T12:00:00Z")
+
     const getBillBundle = vi.fn<(record: CongressBillReference) => Promise<JsonFields>>(async (record) =>
       bundle(record)
     )
+
     getBillBundle.mockRejectedValueOnce(new Error("Source unavailable"))
 
     const client = {
@@ -334,14 +340,11 @@ describe("Congress bill synchronization gap isolation", () => {
   })
 })
 
-function createDatabaseHarness(): {
-  cursors: Array<JsonFields>
-  database: LegislationDatabase
-} {
+function createDatabaseHarness() {
   let checkpoint: { cursor: JsonFields; watermark: Date } | undefined
   const cursors: Array<JsonFields> = []
 
-  const database = {
+  const database = Object.assign(createMockDatabase(), {
     insert: () => ({
       values: (value: { cursor: JsonFields; watermark: Date }) => ({
         onConflictDoUpdate: async () => {
@@ -351,7 +354,7 @@ function createDatabaseHarness(): {
       })
     }),
     query: { syncCheckpoints: { findFirst: async () => checkpoint } }
-  } as unknown as LegislationDatabase
+  })
 
   return { cursors, database }
 }

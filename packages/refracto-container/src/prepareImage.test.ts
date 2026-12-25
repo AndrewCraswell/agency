@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { captureImageName } from "./captureImage.ts"
 import type { ContainerTool } from "./containerTools.ts"
 import { prepareImage } from "./prepareImage.ts"
@@ -8,6 +8,7 @@ const ADDRESS = "registry.example/refracto-capture@sha256:abc"
 const ownName = await captureImageName()
 
 beforeEach(() => void vi.spyOn(console, "warn").mockReturnValue(undefined))
+
 afterEach(() => void vi.restoreAllMocks())
 
 /** Acts like a computer that has these images, and records which images were downloaded or built. */

@@ -60,6 +60,7 @@ function connect(environment: Environment): (request: Request) => Promise<Respon
   const { ADDRESS: address, STORYBOOK_ADDRESS: siteUrl, PROJECT: project, SIGN_IN_SECRET: secret } = environment
   const objects = r2Binding(environment.BUCKET)
   const storybooks = storybookSite({ objects, project, dashboardUrl: address, siteUrl, secret })
+
   const dashboard = createDashboard({
     assets: environment.ASSETS,
     objects,

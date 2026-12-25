@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import type { QueryResult } from "@repo/legislation-core/input"
 import { and, asc, eq, getTableColumns, sql } from "drizzle-orm"
 import { z } from "zod"
 import type { LegislationDatabase } from "../database/database"
@@ -175,7 +176,7 @@ export async function readRecordCollection(database: LegislationDatabase, value:
 
   const isSection = input.collection === "document-sections" || input.collection === "material-sections"
   const limit = input.limit ?? (isSection ? 1 : 25)
-  let items: unknown[]
+  let items: QueryResult[]
 
   if (input.collection === "document-sections" || input.collection === "material-sections") {
     const table = input.collection === "document-sections" ? documentSections : supportingMaterialSections

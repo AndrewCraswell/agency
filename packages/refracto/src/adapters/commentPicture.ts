@@ -4,15 +4,19 @@ import { readPngSize } from "../pngSize.ts"
 
 /** Where the dashboard shows the pictures in Refracto's comments. */
 export const COMMENT_PICTURES = "/comment/pictures/"
+
 /** Two of them fill the width of a comment on GitHub. */
 const WIDTH = 360
 const HEIGHT = 150
+
 /** A picture that is still easy to see at this size is shown whole. A larger one is zoomed in on what to look at. */
 const SMALLEST_WHOLE = 0.5
 const LARGEST_ZOOM = 1.5
+
 /** Some space around what to look at, and between it and its outline. */
 const SPACE = 32
 const GAP = 6
+
 /** One change often has many parts, such as words. Those closer together than this in the frame share an outline. */
 const NEARBY = 96
 const MOST_AREAS = 20
@@ -52,6 +56,7 @@ export function drawCommentPicture(png: Uint8Array, areas: readonly Box[]): stri
   }
 
   const { x, y, scale } = findView(size, areas)
+
   const outlines = joinNearby(areas, NEARBY / scale).map((area) => {
     const left = Math.max(area[0] - GAP, 1)
     const top = Math.max(area[1] - GAP, 1)

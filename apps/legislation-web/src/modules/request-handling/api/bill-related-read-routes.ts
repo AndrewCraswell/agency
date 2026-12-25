@@ -1,4 +1,5 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isMember } from "@repo/legislation-core/input"
 import {
   BILL_RELATION_CLASSIFICATIONS,
   projectBillRelatedRead,
@@ -116,9 +117,7 @@ function queryClassifications(url: URL): BillRelationClassification[] | undefine
     throw new LegislationError("invalid_request", "classification values must be between 1 and 32 characters")
   }
 
-  const unsupported = normalized.find((value) => !(BILL_RELATION_CLASSIFICATIONS as readonly string[]).includes(value))
-
-  if (unsupported !== undefined) {
+  if (!normalized.every((value) => isMember(BILL_RELATION_CLASSIFICATIONS, value))) {
     throw new LegislationError("invalid_request", "classification is not a supported bill relation classification")
   }
 
@@ -126,7 +125,7 @@ function queryClassifications(url: URL): BillRelationClassification[] | undefine
     throw new LegislationError("invalid_request", "classification values must be unique")
   }
 
-  return normalized as BillRelationClassification[]
+  return normalized
 }
 
 function queryMode(url: URL): BillRelatedMode {

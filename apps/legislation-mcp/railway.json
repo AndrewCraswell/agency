@@ -6,7 +6,7 @@
     "watchPatterns": [
       "/apps/legislation-mcp/**",
       "/packages/legislation-core/**",
-      "/packages/oxlint-config/**",
+      "/vite.config.ts",
       "/packages/typescript-config/**",
       "/package.json",
       "/pnpm-lock.yaml",

@@ -1,6 +1,6 @@
 import { cp } from "node:fs/promises"
 import { chromium } from "playwright"
-import { onTestFinished } from "vitest"
+import { onTestFinished } from "vite-plus/test"
 import type { StabilizerSettings } from "../contracts/stabilizer.ts"
 import { prepareStabilizers } from "../engine/pageStabilizers.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "../engine/renderingProfile.ts"
@@ -29,6 +29,7 @@ export async function openStories(
     await browser.close()
     await site.close()
   }, 60_000)
+
   const { page, capture } = await openStoryPage({
     browser,
     siteUrl: site.url,

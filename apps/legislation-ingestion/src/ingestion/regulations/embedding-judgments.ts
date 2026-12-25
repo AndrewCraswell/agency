@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
 import { z } from "zod"
@@ -16,7 +17,11 @@ const systemsSchema = z
   .max(12)
 
 /** Pools evidence for blind review; it neither changes frozen labels nor supplies human judgments. */
-export function buildRegulatoryJudgmentPool(input: unknown, systemsInput: unknown, depth = 10) {
+export function buildRegulatoryJudgmentPool(
+  input: JsonValue | undefined,
+  systemsInput: JsonValue | undefined,
+  depth = 10
+) {
   const manifest = regulatoryEmbeddingSmokeSchema.parse(input)
   const systems = systemsSchema.parse(systemsInput)
   z.int().min(1).max(25).parse(depth)

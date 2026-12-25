@@ -5,7 +5,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/legislation-mcp ./apps/legislation-mcp
 COPY packages/legislation-core ./packages/legislation-core
 COPY packages/typescript-config ./packages/typescript-config
-COPY packages/oxlint-config ./packages/oxlint-config
+COPY vite.config.ts ./
 RUN pnpm --filter legislation-mcp... install --frozen-lockfile --ignore-scripts
 RUN pnpm --filter legislation-mcp build
 

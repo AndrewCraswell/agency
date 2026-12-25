@@ -34,6 +34,9 @@ Exit code `0` means the selected expectations passed, `1` means a result differe
 was invalid. Scenario success is software evidence; it does not prove analog thresholds, board timing, or FIE
 homologation.
 
+Run `pnpm observe:scenarios -- --port=0` to start the simulator on an available local port. The server prints its URL
+once it is listening. The default port is 4178.
+
 ## Verification
 
 Use the package scripts in `package.json`. In particular, `pnpm test:c-coverage` enforces 100% line, function, and

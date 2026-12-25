@@ -37,6 +37,7 @@ export function PictureList(props: PictureListProps) {
   const list = useRef<HTMLDivElement>(null)
   const [search, setSearch] = useState("")
   const text = search.trim().toLowerCase()
+
   const shown = groups
     .map((group) => ({
       ...group,
@@ -45,6 +46,7 @@ export function PictureList(props: PictureListProps) {
       )
     }))
     .filter(({ items }) => items.length > 0)
+
   const items = groups.flatMap((group) => group.items)
   const currentId = items.find(({ isCurrent }) => isCurrent)?.id
   const isSelecting = items.some(({ selection }) => selection?.isSelected)

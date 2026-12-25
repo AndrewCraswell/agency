@@ -21,8 +21,7 @@ export function memoryObjects(): ObjectStore {
     },
     async list(prefix, limit) {
       return [...objects]
-        .filter(([key]) => key.startsWith(prefix))
-        .map(([key, { version }]) => ({ key, version }))
+        .flatMap(([key, { version }]) => (key.startsWith(prefix) ? [{ key, version }] : []))
         .toSorted((a, b) => (a.key < b.key ? -1 : 1))
         .slice(0, limit)
     }

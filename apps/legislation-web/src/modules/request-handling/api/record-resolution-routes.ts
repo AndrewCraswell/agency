@@ -7,8 +7,8 @@ import {
 } from "@repo/legislation-core/research/record-contracts"
 import { apiResource, readJsonBody, requestUrl, sendApiError, sendApiJson, type HttpApiHandler } from "./http"
 
-export function createRecordResolutionHandler(
-  resolve: (input: RecordResolutionInput) => Promise<unknown>
+export function createRecordResolutionHandler<Result>(
+  resolve: (input: RecordResolutionInput) => Promise<Result>
 ): HttpApiHandler {
   return async (request, response) => {
     if (request.method !== "POST" || requestUrl(request).pathname !== "/api/records/resolve") {
@@ -31,8 +31,8 @@ export function createRecordResolutionHandler(
   }
 }
 
-export function createRecordCollectionHandler(
-  read: (input: RecordCollectionInput) => Promise<unknown>
+export function createRecordCollectionHandler<Result>(
+  read: (input: RecordCollectionInput) => Promise<Result>
 ): HttpApiHandler {
   return async (request, response) => {
     if (request.method !== "POST" || requestUrl(request).pathname !== "/api/records/collection") {

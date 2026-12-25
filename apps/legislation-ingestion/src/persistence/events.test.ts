@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { agendaItemLinkRows, type EventAgendaItemSnapshot } from "./events.js"
 
 function agendaItem(): EventAgendaItemSnapshot {

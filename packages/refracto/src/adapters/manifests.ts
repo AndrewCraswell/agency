@@ -77,6 +77,7 @@ export function pickPreviousManifests(
 /** Puts each entry on a line of its own in a fixed order, so git can merge approvals from different branches. */
 export function formatManifest({ entries, ...details }: BaselineManifest): string {
   const header = JSON.stringify(details, null, 2).slice(0, -2)
+
   const lines = Object.keys(entries)
     .toSorted()
     .map((key) => `    ${JSON.stringify(key)}: ${formatEntry(entries[key]!)}`)

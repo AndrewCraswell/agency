@@ -1,5 +1,5 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { OrganizationMembersRepository } from "./organization-members-read-repository"
 
 const input = {

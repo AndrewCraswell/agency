@@ -1,8 +1,9 @@
 import { LegislationApiClient } from "@repo/legislation-core/api-client/client"
 import { legalAgencyDirectoryEntrySchema } from "@repo/legislation-core/api-client/legal-agencies-contract"
 import { createWorkosAuthenticator } from "@repo/legislation-core/auth/workos"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { generateKeyPair, SignJWT } from "jose"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { loadConfig } from "../../configuration/config"
 import { executeAuthenticatedApiRequest } from "../next/authenticated-api-request"
 import { createLegalAgenciesApiHandler } from "./legal-agencies-routes"
@@ -51,9 +52,9 @@ async function token(audience = "rostra-api") {
     .sign(pair.privateKey)
 }
 
-const read = vi.fn<(input: unknown) => Promise<{ items: (typeof agency)[]; truncated: false; warnings: string[] }>>(
-  async () => ({ items: [agency], truncated: false, warnings: [] })
-)
+const read = vi.fn<
+  (input: JsonValue | undefined) => Promise<{ items: (typeof agency)[]; truncated: false; warnings: string[] }>
+>(async () => ({ items: [agency], truncated: false, warnings: [] }))
 
 const execute = (request: Request) =>
   executeAuthenticatedApiRequest(request, createLegalAgenciesApiHandler(read), {

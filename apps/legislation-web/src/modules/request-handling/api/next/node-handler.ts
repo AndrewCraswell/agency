@@ -309,6 +309,6 @@ function abortError(signal: AbortSignal): Error {
   return toError(signal.reason ?? new DOMException("The request was aborted", "AbortError"))
 }
 
-function toError(value: unknown): Error {
+function toError<Reason>(value: Reason): Error {
   return value instanceof Error ? value : new DOMException("The request was aborted", "AbortError")
 }

@@ -1,6 +1,7 @@
 import { mergeClasses, Nav, NavSectionHeader, Persona } from "@fluentui/react-components"
 import { PeopleTeam20Regular } from "@fluentui/react-icons"
 import { useGetProjectQuery } from "../../../../shared/api/reviewApi.ts"
+import { squareOutline } from "../../../../shared/geometry.ts"
 import { PERSONAL_PAGES, TEAM_PAGES, type SettingsPageName } from "../settingsPages.tsx"
 import { useSettingsNavStyles } from "./SettingsNav.styles.ts"
 import { SettingsNavItem } from "./SettingsNavItem.tsx"
@@ -36,7 +37,7 @@ export function SettingsNav({ page, onOpen }: SettingsNavProps) {
             name={project?.name}
             secondaryText="Everyone on the team"
             avatar={{
-              shape: "square",
+              ...squareOutline,
               color: "brand",
               icon: <PeopleTeam20Regular />,
               initials: null,

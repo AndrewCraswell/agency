@@ -1,13 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { TaskStub } from "./task-stub.js"
 
+type TaskDefinition = {
+  id: string
+  run: (raw: JsonValue | undefined, context: { ctx: { deployment: { version: string } } }) => Promise<JsonValue>
+}
+
 const mocks = vi.hoisted(() => ({
-  register: vi.fn<
-    (definition: {
-      id: string
-      run: (raw: unknown, context: { ctx: { deployment: { version: string } } }) => Promise<unknown>
-    }) => unknown
-  >((definition) => definition),
+  register: vi.fn<(definition: TaskDefinition) => TaskDefinition>((definition) => definition),
   trigger: vi.fn<() => Promise<{ id: string }>>(async () => ({ id: "child" })),
   inspect:
     vi.fn<
@@ -78,6 +79,7 @@ describe("pinned bill pipeline continuation", () => {
       { id: "a".repeat(64), billIds: ["HB 1"] },
       { id: "b".repeat(64), billIds: ["HB 2"] }
     ]
+
     mocks.inspect.mockResolvedValue({
       available: batches,
       pending: batches,

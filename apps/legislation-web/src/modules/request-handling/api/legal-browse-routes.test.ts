@@ -7,8 +7,9 @@ import {
   legalProvisionVersionSummarySchema
 } from "@repo/legislation-core/api-client/legal-browse-contract"
 import { createWorkosAuthenticator } from "@repo/legislation-core/auth/workos"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { generateKeyPair, SignJWT } from "jose"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { loadConfig } from "../../configuration/config"
 import { executeAuthenticatedApiRequest } from "../next/authenticated-api-request"
 import { createLegalBrowseApiHandler } from "./legal-browse-routes"
@@ -63,7 +64,9 @@ const provision = legalProvisionDetailSchema.parse({
   previewTruncated: false
 })
 
-const getProvision = vi.fn<(id: string, input: unknown) => Promise<typeof provision>>(async () => provision)
+const getProvision = vi.fn<(id: string, input: JsonValue | undefined) => Promise<typeof provision>>(
+  async () => provision
+)
 
 const version = legalProvisionVersionSummarySchema.parse({
   ...provision.selectedVersion,
@@ -87,7 +90,7 @@ const membership = legalProvisionEditionMembershipSchema.parse({
 const listProvisionVersions = vi.fn<
   (
     id: string,
-    input: unknown
+    input: JsonValue | undefined
   ) => Promise<{
     items: (typeof version)[]
     truncated: boolean
@@ -102,7 +105,7 @@ const listProvisionVersions = vi.fn<
 const listProvisionEditions = vi.fn<
   (
     id: string,
-    input: unknown
+    input: JsonValue | undefined
   ) => Promise<{
     items: (typeof membership)[]
     truncated: boolean
@@ -114,7 +117,7 @@ const listProvisionEditions = vi.fn<
   warnings: ["Published source memberships only."]
 }))
 
-const unreachableBrowse = vi.fn<(id: string, input: unknown) => Promise<never>>(async () => {
+const unreachableBrowse = vi.fn<(id: string, input: JsonValue | undefined) => Promise<never>>(async () => {
   throw new Error("Unexpected browse call")
 })
 

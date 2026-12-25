@@ -56,9 +56,11 @@ export function PlacingSurface({ parts, writer, sheet, scale, onPlace }: Placing
     }
 
     const spot = findSpot(event)
+
     const place: StagePlace = area
       ? { x: area[0] + area[2], y: area[1], area, part: null }
       : { ...spot, area: null, part: findPart(parts, spot, sheet)?.name ?? null }
+
     start.current = null
     setArea(null)
     // The click itself comes after this, and the new box would take it for a click beside it.

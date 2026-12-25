@@ -9,6 +9,7 @@ export function describeNotCaptured({ results }: Pick<RunRecord, "results">): No
   const stories = Object.values(groupBy(results, ({ storyId }) => storyId))
     .filter((modes) => modes.every(({ unchangedSince }) => unchangedSince !== undefined))
     .map(([first]) => first!)
+
   const [first] = stories
 
   if (!first) {

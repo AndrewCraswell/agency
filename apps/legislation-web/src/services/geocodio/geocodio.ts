@@ -230,6 +230,7 @@ function projectResult(result: z.infer<typeof resultSchema>): GeocodioLookup {
   const codes = new Set(
     allDistricts.flatMap((district) => {
       const code = stateCode(district.ocd_id)
+
       return code !== undefined ? [code] : []
     })
   )

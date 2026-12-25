@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { Reporter } from "../contracts/reporter.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 
@@ -49,6 +49,7 @@ export function testReporter(name: string, reporter: Reporter, createDirectory: 
   describe(`${name} as a reporter`, () => {
     it("writes one file inside the output folder that names each story", async () => {
       const directory = path.join(await createDirectory(), "not-created-yet")
+
       const summary = {
         passed: false,
         total: 1,
@@ -64,6 +65,7 @@ export function testReporter(name: string, reporter: Reporter, createDirectory: 
         accessibilityFailures: 0,
         toReview: []
       }
+
       const file = await reporter.write(run, summary, directory)
 
       expect(path.dirname(path.resolve(file))).toBe(path.resolve(directory))

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { drainPassageChanges, enqueuePassageBackfill } from "./passage-search-queue.js"
 import { replicatePassageDocuments } from "./passage-search-replication.js"
 
@@ -59,9 +59,10 @@ describe.skipIf(!hasDatabase)("passage search database synchronization", () => {
         .split(/(?=^--\n-- Name: )/m)
         .filter((block) => /^--\n-- Name: [^\n]*(?:passage_search|capture_passage)/.test(block))
 
-      expect(objects.some((block) => block.includes("CREATE FUNCTION legislation.capture_passage_search_change"))).toBe(
-        true
-      )
+      if (!objects.some((block) => block.includes("CREATE FUNCTION legislation.capture_passage_search_change"))) {
+        throw new Error("Missing passage search change trigger function")
+      }
+
       await source.query(objects.join("\n"))
       await source.query("commit")
     }

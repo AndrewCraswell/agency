@@ -14,7 +14,7 @@ export interface StoryCode {
   playFunction: string
   storyId: string
   /** Reads a file of the finished Storybook as text. */
-  readBuiltFile(file: string): Promise<string | null>
+  readBuiltFile(this: void, file: string): Promise<string | null>
   /** The content of the file that defines the story, or null when it's unknown. */
   source: string | null
 }
@@ -46,6 +46,7 @@ export function readStack(stack: string): StackPlace[] {
 export function leaveOutStorybook(places: readonly StackPlace[]): readonly StackPlace[] {
   const runner =
     places.find(({ name }) => /\brunPhase$/.test(name)) ?? places.find(({ name }) => name.endsWith(".track"))
+
   const own = places.filter(({ file }) => file !== runner?.file)
 
   return own.length > 0 ? own : places
@@ -103,6 +104,7 @@ function listLandmarks(code: string, position: number): { pattern: RegExp; posit
   const { name = "", owner = "", text } = call.groups
   const nameAt = position + call[0].indexOf(owner + name) + owner.length
   const isMethod = code[nameAt - 1] === "."
+
   const landmarks = [
     isMethod
       ? { pattern: new RegExp(String.raw`(?<=\.\s*)${escapeRegExp(name)}\b`, "g"), position: nameAt }

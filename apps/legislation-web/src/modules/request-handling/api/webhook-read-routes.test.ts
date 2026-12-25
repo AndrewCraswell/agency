@@ -1,6 +1,6 @@
 import { createServer } from "node:http"
 import { runWithRequestContext, type RequestIdentity } from "@repo/legislation-core/auth/request-context"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { SubscriptionRepositoryError } from "./subscription-repository"
 import type { Webhook } from "./subscriptions"
 import type { WebhookReadRepository } from "./webhook-read-repository"

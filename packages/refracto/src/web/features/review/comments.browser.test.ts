@@ -2,7 +2,7 @@ import { randomFillSync } from "node:crypto"
 import { delay } from "es-toolkit"
 import type { Page } from "playwright"
 import { PNG } from "pngjs"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, prepareApp } from "../../testing/prepareApp.ts"
@@ -68,7 +68,7 @@ async function holdFrames(page: Page) {
     window.requestAnimationFrame = (callback) => held.push(callback)
 
     return {
-      release() {
+      release(this: void) {
         window.requestAnimationFrame = original
         held.forEach((callback) => callback(performance.now()))
       }
@@ -115,6 +115,7 @@ describe("commenting on a picture", () => {
   it("mentions the second of two people with the same name after the first was taken out", async () => {
     const { page, source } = await openApp(ON_A_CHECKBOX)
     await pointAt(page, 0.55, 0.36)
+
     const pick = async (job: RegExp) => {
       await boxOf(page).pressSequentially("@daniel r")
       await page.getByRole("option", { name: job }).click()
@@ -263,6 +264,7 @@ describe("commenting on a picture", () => {
     const invite = vi.fn<ReviewSource["invite"]>().mockResolvedValue()
     const { page, source } = await openApp(ON_A_CHECKBOX, { source: { invite } })
     await pointAt(page, 0.55, 0.36)
+
     const mentionBoth = async () => {
       await boxOf(page).pressSequentially("@isaac")
       await page.getByRole("option", { name: /Isaac Fielder/ }).click()
@@ -270,6 +272,7 @@ describe("commenting on a picture", () => {
       await page.getByRole("option", { name: /Marketing manager/ }).click()
       await page.getByText("Isaac and Daniel can’t open this project.").waitFor()
     }
+
     await mentionBoth()
 
     await page.getByRole("button", { name: "Invite", exact: true }).click()
@@ -389,11 +392,13 @@ describe("a conversation", () => {
   it("lets people take the words out of a comment that has a picture", async () => {
     const source = createDemoSource()
     const picture = { url: TINY_PICTURE, width: 1, height: 1, scale: 1, background: "#fff" }
+
     const { conversationId } = await source.startConversation("1041", {
       place: null,
       isBlocking: false,
       message: { text: "Like this", mentions: [], pictures: [picture] }
     })
+
     const { page } = await openApp("/runs/1041?comments=open", { source })
     await page.getByText("Like this").click()
 
@@ -506,9 +511,11 @@ describe("the comments beside a run", () => {
 
   it("says when they don’t load, and tries again", async () => {
     let isBroken = true
+
     const { page } = await openApp("/runs/1041?comments=open", {
       source: { listConversations: () => (isBroken ? failsToAnswer() : Promise.resolve([])) }
     })
+
     await page.getByText("Comments didn’t load").waitFor()
 
     isBroken = false
@@ -520,6 +527,7 @@ describe("the comments beside a run", () => {
 describe("reviewers", () => {
   it("asks someone else, and lets the run wait for them", async () => {
     const { page, source } = await openApp("/runs/1042")
+
     const findDaniela = async () => {
       const run = await source.loadRun("1042")
 

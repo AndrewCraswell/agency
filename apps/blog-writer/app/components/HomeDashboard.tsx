@@ -27,24 +27,28 @@ const ATTENTION_LIMIT = 5
 const DECISION_LIMIT = 3
 const PUBLISHED_LIMIT = 3
 
-const JOB_LABELS: Record<string, string> = {
-  onboarding: "Setup",
-  catalog_sync: "Store sync",
-  content_sync: "Store sync",
-  indexing: "Store indexing",
-  reconciliation: "Store sync",
-  idea_generation: "Idea generation",
-  draft_generation: "Draft generation",
-  crosslinks: "Storefront link suggestions",
-  further_reading: "Further reading suggestions"
-}
+const JOB_LABELS = new Map(
+  Object.entries({
+    onboarding: "Setup",
+    catalog_sync: "Store sync",
+    content_sync: "Store sync",
+    indexing: "Store indexing",
+    reconciliation: "Store sync",
+    idea_generation: "Idea generation",
+    draft_generation: "Draft generation",
+    crosslinks: "Storefront link suggestions",
+    further_reading: "Further reading suggestions"
+  })
+)
 
-const JOB_DESTINATIONS: Record<string, string> = {
-  idea_generation: "/app/plan",
-  draft_generation: "/app/plan",
-  crosslinks: "/app/articles",
-  further_reading: "/app/articles"
-}
+const JOB_DESTINATIONS = new Map(
+  Object.entries({
+    idea_generation: "/app/plan",
+    draft_generation: "/app/plan",
+    crosslinks: "/app/articles",
+    further_reading: "/app/articles"
+  })
+)
 
 function countLabel(count: number, singular: string, plural: string) {
   return `${count} ${count === 1 ? singular : plural}`
@@ -166,12 +170,12 @@ function buildAttentionItems({ syncStatus, lastSynchronizedAt, overview }: HomeD
       id: `job-${job.jobId}`,
       badge: "Failed",
       tone: "critical",
-      title: `${JOB_LABELS[job.jobType] ?? "A background task"} didn't finish`,
+      title: `${JOB_LABELS.get(job.jobType) ?? "A background task"} didn't finish`,
       detail:
         job.lastErrorCode === null
           ? `It stopped ${formatRelative(job.failedAt)}. Start it again.`
           : `It stopped ${formatRelative(job.failedAt)} with the error ${job.lastErrorCode}. Start it again.`,
-      href: JOB_DESTINATIONS[job.jobType] ?? "/app/settings"
+      href: JOB_DESTINATIONS.get(job.jobType) ?? "/app/settings"
     })
   }
 

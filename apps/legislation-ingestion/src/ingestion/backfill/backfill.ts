@@ -9,7 +9,7 @@ import { GovInfoClient } from "../govinfo/client.js"
 import { importGovInfoPackages } from "../govinfo/import.js"
 import { RetryingHttpClient } from "../http-client.js"
 import { runIngestionJob, type JobResult } from "../job.js"
-import { openStatesJurisdictionNames } from "../openstates/coverage.js"
+import { isOpenStatesJurisdiction, openStatesJurisdictionNames } from "../openstates/coverage.js"
 import { importOpenStatesRecords, type OpenStatesImportResult } from "../openstates/import.js"
 import { parseOpenStatesManifest, type OpenStatesManifest } from "../openstates/manifest.js"
 import type { ProviderRequestAdmission } from "../provider-request-admission.js"
@@ -280,9 +280,7 @@ function normalizeJurisdiction(value: string | undefined): string | undefined {
 }
 
 function jurisdictionNameFor(code: string): string | undefined {
-  return Object.hasOwn(openStatesJurisdictionNames, code)
-    ? openStatesJurisdictionNames[code as keyof typeof openStatesJurisdictionNames]
-    : undefined
+  return isOpenStatesJurisdiction(code) ? openStatesJurisdictionNames[code] : undefined
 }
 
 function normalizeGovInfoScope(input: GovInfoHistoricalImportInput) {

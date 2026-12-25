@@ -3,7 +3,7 @@ import { request as httpRequest, type Server } from "node:http"
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
 import { isString } from "es-toolkit"
 import { generateKeyPair, SignJWT } from "jose"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { createMcpApplication } from "./application.js"
 import { close, createMcpServer, listen } from "./server.js"
 
@@ -82,7 +82,7 @@ async function token(audience = environment.WORKOS_MCP_AUDIENCE) {
 
 async function start() {
   const upstream = vi.fn<typeof fetch>(async (url) => {
-    if (String(url).endsWith("/oauth2/token")) {
+    if ((url instanceof Request ? url.url : new URL(url).href).endsWith("/oauth2/token")) {
       return Response.json({ access_token: "api-token", token_type: "Bearer", expires_in: 3600 })
     }
 
@@ -126,7 +126,7 @@ describe("standalone Node MCP host", () => {
       const body = await response.json()
 
       if (path.startsWith("/.well-known")) {
-        expect(body.resource).toBe(environment.WORKOS_MCP_AUDIENCE)
+        assert.equal(body.resource, environment.WORKOS_MCP_AUDIENCE)
       }
     }
 
@@ -212,7 +212,9 @@ describe("standalone Node MCP host", () => {
       expect(result.isError).not.toBe(true)
       expect(result.structuredContent).toEqual({ data: { id: "bill:us:119:hr:1" } })
       const [url, init] = upstream.mock.calls[1] ?? []
-      expect(String(url)).toContain("https://api.example.test/api/bills/")
+      assert.ok(url)
+
+      expect(url instanceof Request ? url.url : new URL(url).href).toContain("https://api.example.test/api/bills/")
       expect(new Headers(init?.headers).get("authorization")).toBe("Bearer api-token")
       expect(JSON.stringify(upstream.mock.calls)).not.toContain(incoming)
     } finally {

@@ -3,15 +3,15 @@ import { z } from "zod"
 
 const chamberSelector = z.strictObject({ classification: z.enum(["lower", "upper"]) })
 
-function chamber(value: unknown) {
+function chamber<Input>(value: Input) {
   const selector = z.string().startsWith("~").parse(value)
 
   return chamberSelector.parse(JSON.parse(selector.slice(1))).classification
 }
 
 /** Only verified scraper archives may supply this source-specific evidence. No majority inference. */
-export function washingtonVoteEvidence(
-  value: unknown,
+export function washingtonVoteEvidence<Input>(
+  value: Input,
   bill: { identifier: string; actions: readonly { date?: string; description?: string; organization_id?: string }[] }
 ) {
   const vote = z
@@ -102,8 +102,10 @@ export function washingtonVoteEvidence(
       if (outcomes[0] === "passed") {
         return "pass" as const
       }
+
       return "fail" as const
     }
+
     return "unknown" as const
   }
 

@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { importOpenStatesRecords } from "../ingestion/openstates/import.js"
 import { normalizeOpenStatesBill } from "../ingestion/openstates/normalize.js"
 import { upsertBillAggregate } from "./bill-aggregates.js"
@@ -16,7 +16,7 @@ if (databaseUrl !== undefined && new URL(databaseUrl).pathname !== "/legislation
   throw new Error("LEGISLATION_TEST_DATABASE_URL must target the legislation_test database")
 }
 
-describePostgres.sequential("OpenStates bill organization import ordering", () => {
+describePostgres("OpenStates bill organization import ordering", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 })
   const database = drizzle(pool, { schema })
   const context = { jurisdictionCode: "wa", jurisdictionName: "Washington" }

@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { LocalArtifactStore } from "../documents/artifact-store.js"
 import { crawlNcDocumentLibrary } from "./nc-document-library-crawl.js"
 

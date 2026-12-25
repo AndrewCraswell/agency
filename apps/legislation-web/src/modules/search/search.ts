@@ -75,18 +75,18 @@ export interface SearchInput extends SearchFilters {
   query: string
 }
 
-export interface SearchPage<T> {
+export type SearchPage<T> = {
   items: T[]
   nextCursor?: string
   truncated: boolean
 }
 
-export interface SearchModelUsage {
+export type SearchModelUsage = {
   model: string
   purpose: "embedding" | "reranking"
 }
 
-export interface BillSearchResultPage extends SearchPage<BillSearchCandidate> {
+export type BillSearchResultPage = SearchPage<BillSearchCandidate> & {
   warnings?: string[]
   search: {
     isReranked: boolean
@@ -99,7 +99,7 @@ export interface BillSearchResultPage extends SearchPage<BillSearchCandidate> {
  * canonical bill summary. Search never infers a source, status, or action
  * timestamp that is absent from the database.
  */
-export interface BillSearchCandidate {
+export type BillSearchCandidate = {
   classification: string[]
   createdAt: Date
   distance?: number
@@ -746,7 +746,7 @@ export interface PassageSearchInput extends SearchInput {
  * records alongside a ranked section prevents the HTTP projection from
  * manufacturing document OCR state, bill provenance, or source offsets.
  */
-export interface PassageSearchCandidate {
+export type PassageSearchCandidate = {
   bill: {
     classification: string[]
     createdAt: Date
@@ -806,7 +806,7 @@ export interface PassageSearchCandidate {
   snippet: string | null
 }
 
-export interface PassageSearchResultPage extends SearchPage<PassageSearchCandidate> {
+export type PassageSearchResultPage = SearchPage<PassageSearchCandidate> & {
   search: {
     isReranked: boolean
     models: SearchModelUsage[]

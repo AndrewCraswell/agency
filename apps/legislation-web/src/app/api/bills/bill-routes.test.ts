@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const { handleBillAmendmentVoteRequest } = vi.hoisted(() => ({
   handleBillAmendmentVoteRequest: vi.fn<(request: Request) => Promise<Response>>()
@@ -30,8 +30,6 @@ type RouteModule = Readonly<{
 }>
 
 const unsupportedMethods = ["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const
-
-type UnsupportedMethod = (typeof unsupportedMethods)[number]
 
 const routes: readonly [string, RouteModule, string][] = [
   ["collection", collection, "https://legislation.test/api/bills?limit=1"],
@@ -74,7 +72,7 @@ describe("bill, amendment, and vote bill route handlers", () => {
       for (const method of unsupportedMethods) {
         const correlationId = `unsupported-${method.toLowerCase()}`
         const request = new Request(url, { headers: { "x-correlation-id": correlationId }, method })
-        const response = await route[method as UnsupportedMethod](request)
+        const response = await route[method](request)
 
         expect(response.status).toBe(404)
         expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8")

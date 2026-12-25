@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { screenRegulatoryNearDuplicates } from "./embedding-near-duplicates.js"
 
 const row = (versionId: string, body: string, split: "development" | "held-out" = "development") => ({

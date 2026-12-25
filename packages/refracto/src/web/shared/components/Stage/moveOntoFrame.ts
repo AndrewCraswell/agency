@@ -15,24 +15,29 @@ export function moveOntoFrame(props: OnPicture, frame: Box): OnPicture {
   const [left, top, width, height] = frame
 
   const move = (box: Box) => moveInto(frame, box)
+
   const moveSpot = ({ x, y }: Spot): Spot => ({
     x: (x * wholeWidth - left) / width,
     y: (y * wholeHeight - top) / height
   })
+
   const moveSpotBack = ({ x, y }: Spot): Spot => ({
     x: (x * width + left) / wholeWidth,
     y: (y * height + top) / wholeHeight
   })
+
   const movePlace = <T extends StagePlace>(place: T): T => ({
     ...place,
     ...moveSpot(place),
     area: place.area && resize(moveCorner(place.area, moveSpot), wholeWidth / width, wholeHeight / height)
   })
+
   const movePlaceBack = (place: StagePlace): StagePlace => ({
     ...place,
     ...moveSpotBack(place),
     area: place.area && resize(moveCorner(place.area, moveSpotBack), width / wholeWidth, height / wholeHeight)
   })
+
   const moveRings = (evidence: Evidence): Evidence => ({
     ...evidence,
     rings: evidence.rings.map((ring) => ({ ...ring, box: move(ring.box) }))

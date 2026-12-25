@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { prepareActionProvenanceEvidence, selectActionProvenanceBatch } from "./action-provenance-cycle.js"
 
 function archive(...identifiers: string[]) {

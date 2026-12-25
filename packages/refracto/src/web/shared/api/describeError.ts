@@ -15,7 +15,7 @@ export interface RequestProblem {
 }
 
 /** Explains why a request failed, from what RTK Query threw or kept. */
-export function describeError(error: unknown): RequestProblem {
+export function describeError<Input>(error: Input): RequestProblem {
   const { data: answer } = answerSchema.safeParse(error)
 
   return {

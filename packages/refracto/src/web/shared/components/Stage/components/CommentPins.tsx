@@ -39,6 +39,7 @@ export function CommentPins(props: CommentPinsProps) {
   const [body, setBody] = useState<HTMLElement | null>(null)
   const shown = { width: sheet.width * scale, height: sheet.height * scale }
   const open = list.find(({ id }) => id === openId)
+
   // People write beside the picture or over the details, never over the page's header.
   const positioning: PositioningShorthand = {
     position: isNarrow ? "below" : "after",
@@ -48,11 +49,13 @@ export function CommentPins(props: CommentPinsProps) {
     flipBoundary: body,
     overflowBoundary: body
   }
+
   const placePin = ({ x, y }: StagePlace) => {
     const left = x * shown.width
 
     return { left, top: y * shown.height, isTurned: sheetEnd - shown.width + left > paneWidth - TURNING_SPACE }
   }
+
   const draftPart = draftPlace && !draftPlace.area ? findPart(parts, draftPlace, sheet) : null
 
   return (

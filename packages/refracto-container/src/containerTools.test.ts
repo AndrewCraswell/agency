@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { findContainerTool, runTool, type CommandResult } from "./containerTools.ts"
 
 /** Pretends that only the given programs are installed. The rest can't start. */

@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http"
-import { afterEach, describe, expect, it } from "vitest"
+import type { JsonFields } from "@repo/legislation-core/input"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { createAmendmentSearchApiHandler, type AmendmentSearchApi } from "./amendment-search"
 import { createCivicSearchApiHandler, type CivicSearchApi } from "./civic-search"
 import { createPassageSearchApiHandler, type PassageSearchApi } from "./passage-search"
@@ -26,7 +27,7 @@ afterEach(async () => {
 async function start(overrides: Partial<CivicSearchApi> = {}) {
   const received: object[] = []
 
-  async function collect(input: object) {
+  async function collect<Filters extends object>(input: Filters) {
     received.push(input)
 
     return { items: [], search: { isReranked: false as const, models: [] }, truncated: false, warnings: [] }
@@ -70,7 +71,7 @@ async function start(overrides: Partial<CivicSearchApi> = {}) {
   return {
     received,
     retriever: createCanonicalResearchEvidenceRetriever({ ...service, searchAmendments: collect }, options.apiBaseUrl),
-    search: async (endpoint: string, filters: object) =>
+    search: async (endpoint: string, filters: JsonFields) =>
       await fetch(`http://127.0.0.1:${address.port}/api/search/${endpoint}`, {
         body: JSON.stringify({ query: "housing", ...(endpoint === "all" && { recordTypes }), ...filters }),
         headers: { "content-type": "application/json" },

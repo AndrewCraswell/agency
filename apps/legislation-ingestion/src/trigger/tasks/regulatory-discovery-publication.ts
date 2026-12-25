@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
@@ -32,10 +33,10 @@ export const regulatoryDiscoveryPublication = task({
   maxDuration: 900,
   queue: { name: "regulatory-source-publication", concurrencyLimit: 2 },
   retry: { maxAttempts: 3, minTimeoutInMs: 60_000, maxTimeoutInMs: 600_000, factor: 2, randomize: true },
-  run: async (payload: unknown) => continueRegulatoryDiscoveryPublication(payload)
+  run: async (payload: JsonValue | undefined) => continueRegulatoryDiscoveryPublication(payload)
 })
 
-export async function continueRegulatoryDiscoveryPublication(value: unknown) {
+export async function continueRegulatoryDiscoveryPublication(value: JsonValue | undefined) {
   const result = await runRegulatoryDiscoveryPublication(value)
 
   if (result.state === "renditions_pending" || result.state === "annual_publication_pending") {

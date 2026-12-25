@@ -1,5 +1,5 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import {
@@ -31,7 +31,7 @@ import {
   type VoteSummary
 } from "./canonical-projection"
 
-export interface SourceDocument {
+export type SourceDocument = {
   createdAt: Date | string
   id: string
   sourceUpdatedAt?: Date | string | null
@@ -40,7 +40,7 @@ export interface SourceDocument {
   upstreamIds?: Record<string, string>
 }
 
-export interface DocumentSectionRecord {
+export type DocumentSectionRecord = {
   contentHash: string
   heading: string | null
   id: string
@@ -52,7 +52,7 @@ export interface DocumentSectionRecord {
   text: string
 }
 
-export interface SupportingMaterialSectionRecord {
+export type SupportingMaterialSectionRecord = {
   contentHash: string
   heading: string | null
   id: string
@@ -67,17 +67,17 @@ export interface SupportingMaterialSectionRecord {
  * shape. An unclassified source retains its persisted hostname as its provider
  * identity and is never elevated to an official publisher.
  */
-export interface DocumentSectionRead {
+export type DocumentSectionRead = {
   document: SourceDocument & { billId: string }
   section: DocumentSectionRecord
 }
 
-export interface SupportingMaterialSectionRead {
+export type SupportingMaterialSectionRead = {
   material: SourceDocument
   section: SupportingMaterialSectionRecord
 }
 
-export interface SupportingMaterialRead extends SourceDocument {
+export type SupportingMaterialRead = SourceDocument & {
   amendmentIds: readonly string[]
   billIds: readonly string[]
   classification: string
@@ -90,7 +90,7 @@ export interface SupportingMaterialRead extends SourceDocument {
   title: string
 }
 
-export interface SupportingMaterialDetailRead extends SupportingMaterialRead {
+export type SupportingMaterialDetailRead = SupportingMaterialRead & {
   linksTruncated: boolean
   byteSize: null
   pageCount: null
@@ -99,7 +99,7 @@ export interface SupportingMaterialDetailRead extends SupportingMaterialRead {
   textCharacterCount: number
 }
 
-export interface BillSummaryRead extends SourceDocument {
+export type BillSummaryRead = SourceDocument & {
   classification: readonly string[]
   identifier: string
   introducedAt: Date | string | null
@@ -117,7 +117,7 @@ export interface BillSummaryRead extends SourceDocument {
  * shared child cursor, incomplete relationship provenance, or an inferred OCR
  * state cannot be represented as a BillDetail without changing its meaning.
  */
-export interface BillDetailRead {
+export type BillDetailRead = {
   abstract: string | null
   amendments: readonly AmendmentSummary[]
   bill: BillSummaryRead
@@ -150,7 +150,7 @@ export function projectDocumentSectionRead(value: Readonly<DocumentSectionRead>,
     {
       ...value.section,
       billId: value.document.billId,
-      documentId: requiredString(value.document, "id", "document ID"),
+      documentId: requiredString(value.document.id, "document ID"),
       endOffset: value.section.sourceEndOffset,
       pageEnd: value.section.pageEnd ?? null,
       pageStart: value.section.pageStart ?? null,
@@ -168,7 +168,7 @@ export function projectSupportingMaterialSectionRead(
   return projectSupportingMaterialSection(
     {
       ...value.section,
-      materialId: requiredString(value.material, "id", "supporting material ID"),
+      materialId: requiredString(value.material.id, "supporting material ID"),
       pageEnd: value.section.pageEnd ?? null,
       pageStart: value.section.pageStart ?? null,
       sourceUrl: value.material.sourceUrl
@@ -185,16 +185,16 @@ export function projectSupportingMaterialSummaryRead(
     {
       amendmentIds: value.amendmentIds,
       billIds: value.billIds,
-      classification: requiredString(value, "classification", "supporting material classification"),
+      classification: requiredString(value.classification, "supporting material classification"),
       documentDate: value.documentDate,
-      id: requiredString(value, "id", "supporting material ID"),
-      jurisdictionId: requiredString(value, "jurisdictionId", "supporting material jurisdiction ID"),
+      id: requiredString(value.id, "supporting material ID"),
+      jurisdictionId: requiredString(value.jurisdictionId, "supporting material jurisdiction ID"),
       meetingIds: value.meetingIds,
       mimeType: value.contentType,
       organizationIds: value.organizationIds,
       processingStatus: supportingMaterialProcessingStatus(value.processingStatus),
-      sourceUrl: requiredString(value, "sourceUrl", "supporting material source URL"),
-      title: requiredString(value, "title", "supporting material title")
+      sourceUrl: requiredString(value.sourceUrl, "supporting material source URL"),
+      title: requiredString(value.title, "supporting material title")
     },
     projectionContext(value, apiBaseUrl)
   )
@@ -210,20 +210,20 @@ export function projectSupportingMaterialDetailRead(
       billIds: value.billIds,
       byteSize: value.byteSize,
       linksTruncated: value.linksTruncated,
-      classification: requiredString(value, "classification", "supporting material classification"),
+      classification: requiredString(value.classification, "supporting material classification"),
       documentDate: value.documentDate,
-      id: requiredString(value, "id", "supporting material ID"),
-      jurisdictionId: requiredString(value, "jurisdictionId", "supporting material jurisdiction ID"),
+      id: requiredString(value.id, "supporting material ID"),
+      jurisdictionId: requiredString(value.jurisdictionId, "supporting material jurisdiction ID"),
       meetingIds: value.meetingIds,
       mimeType: value.contentType,
       organizationIds: value.organizationIds,
       pageCount: value.pageCount,
       processingStatus: supportingMaterialProcessingStatus(value.processingStatus),
       sectionCount: value.sectionCount,
-      sourceUrl: requiredString(value, "sourceUrl", "supporting material source URL"),
+      sourceUrl: requiredString(value.sourceUrl, "supporting material source URL"),
       storedUrl: value.storedUrl,
       textCharacterCount: value.textCharacterCount,
-      title: requiredString(value, "title", "supporting material title")
+      title: requiredString(value.title, "supporting material title")
     },
     projectionContext(value, apiBaseUrl)
   )
@@ -241,7 +241,7 @@ export function projectBillSummaryRead(value: Readonly<BillSummaryRead>, apiBase
   )
 }
 
-export function projectBillDetailRead(value: unknown, apiBaseUrl: string): BillDetail {
+export function projectBillDetailRead<Input>(value: Input, apiBaseUrl: string): BillDetail {
   if (!isBillDetailRead(value)) {
     throw new CanonicalProjectionError("bill detail is incomplete or does not preserve canonical child provenance")
   }
@@ -269,7 +269,7 @@ export function projectBillDetailRead(value: unknown, apiBaseUrl: string): BillD
  * them in a Page envelope, so an incomplete historical action/vote row cannot
  * masquerade as a public TimelineItem.
  */
-export function projectBillTimelineRead(value: unknown): BillTimelineItem {
+export function projectBillTimelineRead<Input>(value: Input): BillTimelineItem {
   if (!isBillTimelineItem(value)) {
     throw new CanonicalProjectionError("bill timeline item is incomplete or has an invalid branch")
   }
@@ -295,7 +295,7 @@ export function toProjectionLegislationError(cause: unknown): Error {
  * retrieval time from a request or storage location.
  */
 export function sourceProjectionContext(source: SourceDocument, apiBaseUrl: string): ProjectionContext {
-  const sourceUrl = requiredString(source, "sourceUrl", "source URL")
+  const sourceUrl = requiredString(source.sourceUrl, "source URL")
 
   const provenance: ProjectionSourceInput = {
     isOfficial: isOfficialSource(sourceUrl),
@@ -343,7 +343,7 @@ function supportingMaterialProcessingStatus(
   }
 }
 
-function isBillDetailRead(value: unknown): value is BillDetailRead {
+function isBillDetailRead<Input>(value: Input): value is Input & BillDetailRead {
   if (!isRecord(value) || !isBillSummaryRead(value.bill) || !isNullableString(value.abstract)) {
     return false
   }
@@ -372,7 +372,7 @@ function isBillDetailRead(value: unknown): value is BillDetailRead {
   )
 }
 
-function isBillTimelineItem(value: unknown): value is BillTimelineItem {
+function isBillTimelineItem<Input>(value: Input): value is Input & BillTimelineItem {
   if (
     !isRecord(value) ||
     !isNonEmptyString(value.id) ||
@@ -383,6 +383,10 @@ function isBillTimelineItem(value: unknown): value is BillTimelineItem {
     !isNonEmptyString(value.description) ||
     !isSourceReferences(value.sources)
   ) {
+    return false
+  }
+
+  if (!isString(value.type)) {
     return false
   }
 
@@ -621,7 +625,7 @@ function isChildPageInfo(value: unknown): value is ChildCollectionPageInfo {
   )
 }
 
-function isVoteCounts(value: unknown): boolean {
+function isVoteCounts(value: JsonValue | undefined): boolean {
   if (!isRecord(value)) {
     return false
   }
@@ -646,7 +650,7 @@ function isSourceReference(value: unknown): value is SourceReference {
   )
 }
 
-function isProcessingStatus(value: unknown): boolean {
+function isProcessingStatus(value: JsonValue | undefined): boolean {
   return (
     value === "pending" ||
     value === "processing" ||
@@ -656,7 +660,7 @@ function isProcessingStatus(value: unknown): boolean {
   )
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
@@ -751,9 +755,7 @@ function sourceHost(sourceUrl: string): string {
   }
 }
 
-function requiredString(value: object, key: string, label: string): string {
-  const candidate = Reflect.get(value, key)
-
+function requiredString(candidate: string | undefined | null, label: string): string {
   if (!isString(candidate) || candidate.trim().length === 0) {
     throw new CanonicalProjectionError(`${label} is required`)
   }

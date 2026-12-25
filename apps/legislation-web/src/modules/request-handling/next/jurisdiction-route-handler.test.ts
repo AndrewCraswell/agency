@@ -1,6 +1,7 @@
 import { isFunction } from "es-toolkit"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import type { HttpApiHandler } from "../api/http"
+import { type CompositeHandler, executeRoute } from "./route-test-driver"
 
 type HandlerFactory = (...arguments_: readonly unknown[]) => HttpApiHandler
 
@@ -9,7 +10,7 @@ type NextHttpApiExecutor = (request: Request, handler: HttpApiHandler) => Promis
 const mocks = vi.hoisted(() => {
   return {
     coreHandler: vi.fn<HandlerFactory>(() => vi.fn<HttpApiHandler>(async () => true)),
-    createComposite: vi.fn<(handlers: readonly HttpApiHandler[]) => HttpApiHandler>((handlers) =>
+    createComposite: vi.fn<(handlers: readonly HttpApiHandler[]) => CompositeHandler>((handlers) =>
       Object.assign(
         vi.fn<HttpApiHandler>(async () => false),
         { handlers }
@@ -75,11 +76,11 @@ vi.mock("../api/session-read-repository.js", () => ({
 vi.mock("../api/session-read-routes.js", () => ({ createSessionReadApiHandler: mocks.sessionHandler }))
 
 vi.mock("../../legislation/runtime/runtime.js", () => ({
-  getNextLegislationApplication: vi.fn<() => unknown>(() => ({
+  getNextLegislationApplication: () => ({
     config: { auth: { mode: "disabled" }, server: { publicApiBaseUrl: "https://api.example.test" } },
     database: {},
     queryService: {}
-  }))
+  })
 }))
 
 import { createJurisdictionRequestHandler, handleJurisdictionRequest } from "./jurisdiction-route-handler"
@@ -90,16 +91,7 @@ afterEach(() => {
 
 describe("jurisdiction route composition", () => {
   it("composes only the six handler families needed by the eleven routes", async () => {
-    mocks.execute.mockImplementation(async (request, handler) => {
-      const url = new URL(request.url)
-
-      const handled = await Reflect.apply(handler, undefined, [
-        { method: request.method, url: `${url.pathname}${url.search}` },
-        {}
-      ])
-
-      return new Response(JSON.stringify({ handled }))
-    })
+    mocks.execute.mockImplementation(executeRoute)
     await handleJurisdictionRequest(new Request("https://api.example.test/api/jurisdictions"))
 
     expect(mocks.jurisdictionCollectionHandler).toHaveBeenCalledWith("jurisdiction-collection-repository", {
@@ -126,13 +118,13 @@ describe("jurisdiction route composition", () => {
     ])
     expect(mocks.execute).toHaveBeenCalledWith(expect.any(Request), expect.any(Function))
 
-    const composition = mocks.createComposite.mock.results[0]?.value
+    const composition = mocks.createComposite.mock.results[0]
 
-    if (!isFunction(composition)) {
+    if (composition?.type !== "return") {
       throw new Error("Expected jurisdiction routes to create a composite handler")
     }
 
-    const composedHandlers = Reflect.get(composition, "handlers")
+    const composedHandlers = composition.value.handlers
 
     if (!Array.isArray(composedHandlers)) {
       throw new Error("Expected the composite handler to receive route handlers")

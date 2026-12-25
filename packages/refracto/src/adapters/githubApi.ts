@@ -14,7 +14,7 @@ export function githubApi({ repository, readToken, apiUrl = "https://api.github.
     {
       accept = "application/vnd.github+json",
       ...init
-    }: RequestInit & { accept?: string; headers?: Record<string, string> } = {}
+    }: Omit<RequestInit, "headers"> & { accept?: string; headers?: Record<string, string> } = {}
   ): Promise<Response> =>
     fetch(`${apiUrl}/repos/${repository}/${path}`, {
       ...init,
@@ -37,5 +37,6 @@ export async function checkAnswer(response: Response): Promise<void> {
     .object({ message: z.string() })
     .catch({ message: "no details" })
     .parse(await response.json().catch(() => null))
+
   throw new Error(`GitHub answered with ${response.status} (${message}).`)
 }

@@ -1,4 +1,5 @@
 import { isSymbol } from "es-toolkit"
+import type { JsonValue } from "./input.js"
 /**
  * RC-04 handheld hardware-selection contract.
  *
@@ -7,9 +8,10 @@ import { isSymbol } from "es-toolkit"
  * physical evidence exists.
  */
 import { isDataObject } from "./input.js"
-type DataRecord = Record<PropertyKey, unknown>
 
-function isPlainRecord(value: unknown): value is DataRecord {
+type DataRecord = { [key: string]: JsonValue | undefined }
+
+function isPlainRecord<Input>(value: Input): value is Input & DataRecord {
   return isDataObject(value) && Object.getPrototypeOf(value) === Object.prototype
 }
 
@@ -27,8 +29,8 @@ function deepFreeze<T>(value: T): T {
 }
 
 function sameDataGraph(
-  actual: unknown,
-  expected: unknown,
+  actual: JsonValue | undefined,
+  expected: JsonValue | undefined,
   actualSeen = new WeakSet<object>(),
   expectedSeen = new WeakSet<object>()
 ): boolean {
@@ -466,7 +468,7 @@ const definition = {
 export const remoteControlHardwareSelection = deepFreeze(definition)
 
 /** Rejects substitutions, evidence relaxation, and accidental release authority. */
-export function validateRemoteControlHardwareSelection(value: unknown): true {
+export function validateRemoteControlHardwareSelection(value: JsonValue | undefined): true {
   if (!sameDataGraph(value, remoteControlHardwareSelection)) {
     throw new RangeError("RC-04 must exactly match the reviewed handheld hardware-selection contract")
   }

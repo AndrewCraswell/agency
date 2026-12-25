@@ -87,7 +87,7 @@ export function createCallBudget(
     stop() {
       blocked = true
     },
-    claim(input: unknown) {
+    claim<RunInput>(input: RunInput) {
       if (used >= maximum || canonicalJson(input).length > maximumInputCharacters) {
         blocked = true
         throw new Error("Evaluation call or input budget exhausted.")
@@ -205,24 +205,24 @@ export async function executeCase(options: {
                 firstTextMs ??= Math.round(performance.now() - started)
                 text += chunk.text
               } else if (chunk.type === "tool-call" || chunk.type === "tool-result" || chunk.type === "tool-error") {
-                let type: EvalEvent["type"] = "error"
-                let value: unknown = { message: null, code: null, reference: null }
+                const base = { turn, step, tool: chunk.toolName, callId: chunk.toolCallId }
 
                 if (chunk.type === "tool-call") {
-                  type = "call"
-                  value = chunk.input
+                  events.push({ ...base, type: "call", value: chunk.input })
                 } else if (chunk.type === "tool-result") {
-                  type = "result"
-                  value = chunk.output
-                } else if (chunk.error instanceof ResearchFailure) {
-                  value = {
-                    message: chunk.error.toString(),
-                    code: chunk.error.code,
-                    reference: chunk.error.reference
-                  }
+                  events.push({ ...base, type: "result", value: chunk.output })
+                } else {
+                  const failure = chunk.error instanceof ResearchFailure ? chunk.error : null
+                  events.push({
+                    ...base,
+                    type: "error",
+                    value: {
+                      message: failure?.toString() ?? null,
+                      code: failure?.code ?? null,
+                      reference: failure?.reference ?? null
+                    }
+                  })
                 }
-
-                events.push({ turn, step, type, tool: chunk.toolName, callId: chunk.toolCallId, value })
               } else if (chunk.type === "finish-step") {
                 const cost = z
                   .object({ usage: z.object({ cost: z.number().nonnegative() }) })

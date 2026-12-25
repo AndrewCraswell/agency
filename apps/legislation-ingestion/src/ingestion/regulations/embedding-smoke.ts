@@ -8,6 +8,7 @@ import {
   OpenRouterEmbeddingClient
 } from "@repo/legislation-core/embeddings/openrouter-embeddings"
 import { rankingMetrics } from "@repo/legislation-core/evaluation/embedding"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import invariant from "tiny-invariant"
 import { z } from "zod"
@@ -45,7 +46,7 @@ export const regulatoryEmbeddingSmokeSchema = z.strictObject({
 
 /** Bounded diagnostic only. It cannot promote a model or write production embeddings. */
 export async function compareRegulatoryEmbeddingSmoke(
-  input: unknown,
+  input: JsonValue | undefined,
   options: { apiKey: string; fetch?: typeof fetch; cacheDirectory?: string }
 ) {
   const manifest = regulatoryEmbeddingSmokeSchema.parse(input)
@@ -124,6 +125,7 @@ export async function compareRegulatoryEmbeddingSmoke(
     })
 
     const started = performance.now()
+
     // Shared-client validation remains in place; the single attempt keeps this diagnostic's retry cost bounded.
     type EmbeddingSamples = { embeddings: number[][]; totalTokens: number | undefined }
 

@@ -1,6 +1,6 @@
 import { orderBy } from "es-toolkit"
 import type { PicturesToReview, ReviewReason, RunSummary, StoryToReview } from "../contracts/reporter.ts"
-import type { RunRecord, StoryResult, VisualResult } from "../contracts/runRecord.ts"
+import type { RunRecord, StoryResult, Violation, VisualResult } from "../contracts/runRecord.ts"
 
 export type ReviewPart = "image" | "violations"
 
@@ -64,7 +64,7 @@ export function hasKnownFailure({ decisions, outcome }: StoryResult): boolean {
 
 /** Why a result doesn't pass, the most urgent reason first. Empty when it passes. */
 export function listReasons(result: StoryResult): ReviewReason[] {
-  return REASONS.filter(([, applies]) => applies(result)).map(([reason]) => reason)
+  return REASONS.flatMap(([reason, applies]) => (applies(result) ? [reason] : []))
 }
 
 export function passes(result: StoryResult): boolean {
@@ -100,13 +100,15 @@ export function hasFailedAccessibility({ outcome }: StoryResult): boolean {
   )
 }
 
-export function hasNewViolations({ outcome }: StoryResult): boolean {
-  return (
-    outcome.status === "captured" &&
-    outcome.accessibility.status === "checked" &&
-    !outcome.accessibility.strict &&
-    outcome.accessibility.violations.some(({ isNew }) => isNew)
-  )
+export function hasNewViolations(result: StoryResult): boolean {
+  return listNewViolations(result).length > 0
+}
+
+/** Lists the new violations that someone can ignore. A story that allows none has no such violations. */
+export function listNewViolations({ outcome }: StoryResult): Violation[] {
+  return outcome.status === "captured" && outcome.accessibility.status === "checked" && !outcome.accessibility.strict
+    ? outcome.accessibility.violations.filter(({ isNew }) => isNew)
+    : []
 }
 
 export function summarizeRun(run: RunRecord): RunSummary {
@@ -146,6 +148,7 @@ function listStoriesToReview(results: readonly StoryResult[]): StoryToReview[] {
     results.filter((result) => !passes(result)),
     ({ storyId }) => storyId
   )
+
   const stories = [...byStory.values()].map((open): StoryToReview => {
     const modes = orderBy(open, [(result) => measureDifference(result) ?? 0], ["desc"])
     const { storyId, title, name } = modes[0]!
@@ -154,12 +157,13 @@ function listStoriesToReview(results: readonly StoryResult[]): StoryToReview[] {
       storyId,
       title,
       name,
-      reasons: REASONS.filter(([, applies]) => modes.some(applies)).map(([reason]) => reason),
+      reasons: REASONS.flatMap(([reason, applies]) => (modes.some(applies) ? [reason] : [])),
       difference: measureDifference(modes[0]!),
       unstable: modes.some((result) => result.isFlaky || isUnstable(result)),
       pictures: modes.map(findPictures).find((pictures) => pictures !== null) ?? null
     }
   })
+
   const urgency = REASONS.map(([reason]) => reason)
 
   return orderBy(

@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
 import { isString } from "es-toolkit"
@@ -42,7 +43,7 @@ export const regulatoryPassagePreparation = task({
   queue: { name: "regulatory-passage-preparation", concurrencyLimit: 2 },
   // A killed worker can retain its source lease for 120 seconds. Retries must outlive that lease.
   retry: { maxAttempts: 4, minTimeoutInMs: 125_000, maxTimeoutInMs: 180_000, factor: 1.5, randomize: true },
-  run: async (payload: unknown, { ctx }) => continueRegulatoryPassagePreparation(payload, ctx.run.id)
+  run: async (payload: JsonValue | undefined, { ctx }) => continueRegulatoryPassagePreparation(payload, ctx.run.id)
 })
 
 export const continueRegulatoryPassagePreparation = runWithParsedInput(

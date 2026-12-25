@@ -3,9 +3,10 @@ import {
   runWithRequestContext,
   type RequestIdentity
 } from "@repo/legislation-core/auth/request-context"
-import { isFunction } from "es-toolkit"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import type { HttpApiHandler } from "../api/http"
+import { createMockDatabase } from "../mock-database.test-support"
+import { type CompositeHandler, invoke } from "./route-test-driver"
 
 type HandlerFactory = (...arguments_: readonly unknown[]) => HttpApiHandler
 
@@ -23,7 +24,7 @@ const mocks = vi.hoisted(() => {
     })
 
   return {
-    createComposite: vi.fn<(handlers: readonly HttpApiHandler[]) => HttpApiHandler>((handlers) =>
+    createComposite: vi.fn<(handlers: readonly HttpApiHandler[]) => CompositeHandler>((handlers) =>
       Object.assign(
         vi.fn<HttpApiHandler>(async (request, response) => {
           for (const routeHandler of handlers) {
@@ -53,7 +54,7 @@ vi.mock("../api/subscription-routes.js", () => ({
 }))
 
 vi.mock("../../legislation/runtime/runtime.js", () => ({
-  getNextLegislationApplication: vi.fn<() => unknown>(() => application(encryptionKey))
+  getNextLegislationApplication: () => application(encryptionKey)
 }))
 
 import {
@@ -75,13 +76,13 @@ describe("subscription route composition", () => {
     expect(mocks.readHandler).toHaveBeenCalledWith(expect.any(Object), options)
     expect(mocks.mutationHandler).toHaveBeenCalledWith(expect.any(Object), expect.any(Object), options)
 
-    const composition = mocks.createComposite.mock.results[0]?.value
+    const composition = mocks.createComposite.mock.results[0]
 
-    if (!isFunction(composition)) {
+    if (composition?.type !== "return") {
       throw new Error("Expected subscription routes to create a composite handler")
     }
 
-    const handlers = Reflect.get(composition, "handlers")
+    const handlers = composition.value.handlers
 
     if (!Array.isArray(handlers)) {
       throw new Error("Expected the composite handler to receive route handlers")
@@ -125,8 +126,8 @@ describe("subscription route composition", () => {
 
     expect(mocks.readHandler).toHaveBeenCalledOnce()
     expect(mocks.mutationHandler).not.toHaveBeenCalled()
-    const composition = mocks.createComposite.mock.results[0]?.value
-    expect(Reflect.get(composition!, "handlers")).toHaveLength(1)
+    const composition = mocks.createComposite.mock.results[0]
+    expect(composition?.type === "return" && composition.value.handlers).toHaveLength(1)
   })
 
   it("injects an explicit test identity without installing a production identity", async () => {
@@ -196,8 +197,8 @@ function application(idempotencyEncryptionKey: string | undefined) {
       security: { idempotencyEncryptionKey },
       server: { publicApiBaseUrl: "https://api.example.test" }
     },
-    database: {}
-  } as never
+    database: createMockDatabase()
+  }
 }
 
 async function matchedHandlerCount(handlers: readonly HttpApiHandler[], method: string, url: string): Promise<number> {
@@ -208,8 +209,4 @@ async function matchedHandlerCount(handlers: readonly HttpApiHandler[], method: 
 
 async function runHandler(handler: HttpApiHandler, method: string, url: string): Promise<boolean> {
   return await runWithRequestContext({ correlationId: "route-test" }, async () => await invoke(handler, method, url))
-}
-
-async function invoke(handler: HttpApiHandler, method: string, url: string): Promise<boolean> {
-  return await Reflect.apply(handler, undefined, [{ method, url }, {}])
 }

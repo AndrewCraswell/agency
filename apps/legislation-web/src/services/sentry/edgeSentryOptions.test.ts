@@ -1,5 +1,5 @@
 import type { winterCGFetchIntegration } from "@sentry/nextjs"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { assertEdgeTelemetryRuntime, createEdgeSentryOptions } from "./edgeSentryOptions"
 
 function fixture(environment: Record<string, string | undefined>) {

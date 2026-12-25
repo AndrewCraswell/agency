@@ -353,7 +353,7 @@ function run() {
     }
   }
 
-  const expectedSources = collectFirstPartySources(firmwareRoot).sort()
+  const expectedSources = collectFirstPartySources(firmwareRoot).sort((a, b) => (a < b ? -1 : Number(a > b)))
   const failures = evaluateCoverage(expectedSources, measurements)
 
   for (const source of expectedSources) {

@@ -1,8 +1,9 @@
 import { propagateAttributes } from "@langfuse/tracing"
 import { createOpenRouter } from "@openrouter/ai-sdk-provider"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { APICallError, jsonSchema, streamText } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { createResearchModel, researchAgentSettings, researchModelId, runResearchAgent } from "./agent"
 
 const { chat } = vi.hoisted(() => ({ chat: vi.fn<() => string>(() => "test-model") }))
@@ -12,8 +13,8 @@ vi.mock("@openrouter/ai-sdk-provider", () => ({
 }))
 
 vi.mock("@langfuse/tracing", () => ({
-  propagateAttributes: vi.fn<(_attributes: unknown, operation: () => unknown) => unknown>((_attributes, operation) =>
-    operation()
+  propagateAttributes: vi.fn<(_attributes: JsonValue | undefined, operation: () => JsonValue) => JsonValue>(
+    (_attributes, operation) => operation()
   )
 }))
 

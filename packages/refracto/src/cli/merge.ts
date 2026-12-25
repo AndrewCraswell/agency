@@ -14,10 +14,12 @@ import { reportRun } from "./reportRun.ts"
 export async function merge(): Promise<number> {
   const config = await loadConfig(process.cwd())
   const ci = findCiProvider()
+
   const { run, parts } = await saveJoinedRun(config, {
     ...(await ci?.readChange(process.env)),
     id: createRunId(new Date())
   })
+
   const captures = joinSavedCaptures(parts.map((part) => part.captures))
 
   // On a person's computer, the parts are someone else's, and theirs shouldn't decide what is captured here.

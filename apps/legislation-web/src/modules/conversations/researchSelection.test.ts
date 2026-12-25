@@ -4,7 +4,7 @@ import {
   readResultPage,
   researchResultByteLimit
 } from "@repo/legislation-core/research/result-pages"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { z } from "zod"
 import { createResearchSelections } from "./researchSelection"
 

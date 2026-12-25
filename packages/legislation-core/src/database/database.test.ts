@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { createDatabase, withReadOnlyDatabase } from "./database"
 
 const pools: Array<ReturnType<typeof createDatabase>["pool"]> = []

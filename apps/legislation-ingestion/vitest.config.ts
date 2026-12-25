@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config"
+import { defineConfig } from "vite-plus"
 
 const databaseTests = ["src/**/*.integration.test.ts", "src/search/passage-search-database.test.ts"]
 

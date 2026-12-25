@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
+import type { JsonValue } from "@repo/legislation-core/input"
 import {
   acquisitionUnitSchema,
   canonicalScope,
@@ -43,7 +44,7 @@ const directory = z.object({
 })
 
 /** Reconstruct the requested inventory using retained evidence only; a self-consistent hash is not completeness proof. */
-export async function replayRegulatoryBackfill(value: unknown) {
+export async function replayRegulatoryBackfill<Input>(value: Input) {
   const manifest = validateManifest(value)
   const inventory = new Map(manifest.inventory.map((item) => [`${item.sourceId}:${item.url}`, item]))
 
@@ -65,7 +66,7 @@ export async function replayRegulatoryBackfill(value: unknown) {
 }
 
 export async function planRegulatoryBackfill(
-  input: unknown,
+  input: JsonValue | undefined,
   readInventory: (sourceId: AcquisitionUnit["sourceId"], url: string) => Promise<InventoryEvidence>
 ) {
   const scope = canonicalScope(input)

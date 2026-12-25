@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import collaboration from "./collaboration.json" with { type: "json" }
-import crowd from "./crowd.json" with { type: "json" }
-import data from "./data.json" with { type: "json" }
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
+import collaboration from "./collaboration.ts"
+import crowd from "./crowd.ts"
+import data from "./data.ts"
 import { createDemoClock } from "./demoClock.ts"
 
 const HALF_HOUR_MS = 30 * 60 * 1000
@@ -9,6 +9,7 @@ const HALF_HOURS_IN_TWO_DAYS = 96
 const demoStart = Date.parse(data.now)
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"] }))
+
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllEnvs()

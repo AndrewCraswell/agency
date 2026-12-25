@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { planConnection } from "./connection.ts"
 
 it("shares the network of a Linux build machine", () => {

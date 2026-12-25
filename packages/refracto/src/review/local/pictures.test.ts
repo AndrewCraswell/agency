@@ -1,5 +1,5 @@
 import { PNG } from "pngjs"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { imagesIn } from "../../adapters/objectStorage.ts"
 import { memoryObjects } from "../../fixtures/memoryObjects.ts"
 import { createRun } from "../../fixtures/results.ts"

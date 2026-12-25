@@ -1,5 +1,5 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
-import { afterAll, describe, expect, it, vi } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vite-plus/test"
 import { loadConfig } from "../../config/config.js"
 import { createJobCounts } from "../job-result.js"
 import { runIngestionJob, type JobResult } from "../job.js"

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { cluster, detectorContext } from "./fixtures/clusters"
 import { rankOpportunities, score } from "./opportunities"
 import type { Candidate } from "./types"

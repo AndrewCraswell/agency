@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createScraperPersonResolver } from "./scraper-person-resolution.js"
 import { sponsorObservationDate } from "./sponsor-observation-date.js"
 

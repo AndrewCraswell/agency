@@ -1,7 +1,14 @@
 import path from "node:path"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { localFiles } from "../adapters/localFiles.ts"
-import type { AccessibilityResult, RunRecord, StoryOutcome, StoryResult, VisualResult } from "../contracts/runRecord.ts"
+import type {
+  AccessibilityResult,
+  Decision,
+  RunRecord,
+  StoryOutcome,
+  StoryResult,
+  VisualResult
+} from "../contracts/runRecord.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { markNewViolations } from "./accessibility.ts"
@@ -17,6 +24,7 @@ import { summarizeRun } from "./gate.ts"
 
 const key = "button--primary/default"
 const unchanged: VisualResult = { status: "unchanged", image: "old", unstable: false }
+
 const changed: VisualResult = {
   status: "changed",
   image: "new",
@@ -24,6 +32,7 @@ const changed: VisualResult = {
   comparison: { status: "unavailable" },
   unstable: false
 }
+
 const added: VisualResult = { status: "new", image: "new", previous: null }
 
 function captured(
@@ -41,7 +50,9 @@ function captured(
   return { status: "captured", visual, accessibility, content: null }
 }
 
-const accept = (part: ReviewDecision["part"]): ReviewDecision => ({ key, part, decision: "accepted" })
+const accept = (part: "image" | "failure"): ReviewDecision => ({ key, part, decision: "accepted" })
+const reasons = { "color-contrast": "Fix is planned" }
+const ignore: ReviewDecision = { key, part: "violations", decision: "accepted", reasons }
 
 describe("accepting results", () => {
   it("updates the image without accepting a new violation", () => {
@@ -53,9 +64,9 @@ describe("accepting results", () => {
     expect(summarizeRun(run).passed).toBe(false)
   })
 
-  it("passes once the image and the violations are both accepted, one after the other", () => {
+  it("passes once the image is accepted and the violations are ignored, one after the other", () => {
     const first = applyDecisions(createRun([createResult({ outcome: captured(changed) })]), [accept("image")])
-    const second = applyDecisions(first.run, [accept("violations")])
+    const second = applyDecisions(first.run, [ignore])
 
     expect(second.changes).toEqual([
       { key, from: { image: "new", violations: {} }, to: { image: "new", violations: { "color-contrast": 2 } } }
@@ -95,6 +106,7 @@ describe("accepting results", () => {
       accessibility: { status: "off" },
       content: null
     }
+
     const result = createResult({ baseline: null, acceptedViolations: { "color-contrast": 2 }, outcome })
     const { changes } = applyDecisions(createRun([result]), [accept("image")])
 
@@ -104,6 +116,7 @@ describe("accepting results", () => {
   describe("of a story that ignores something", () => {
     const ignoring = (image: string) => ({ areas: [[0, 0, 10, 10]], image }) as const
     const baseline = { image: "old", ignored: ignoring("old-without"), violations: {} }
+
     const decide = (result: Partial<StoryResult>, ...decisions: ReviewDecision[]) =>
       applyDecisions(createRun([createResult({ baseline, ...result })]), decisions)
 
@@ -127,6 +140,7 @@ describe("accepting results", () => {
 
     it("leaves it alone when someone accepts only violations, or records a failure", () => {
       const outcome = { ...captured(changed), ignored: ignoring("new-without") }
+
       const failed: StoryOutcome = {
         status: "failed",
         reason: "play",
@@ -135,7 +149,7 @@ describe("accepting results", () => {
         content: null
       }
 
-      expect(decide({ outcome }, accept("violations")).changes[0]?.to).toEqual({
+      expect(decide({ outcome }, ignore).changes[0]?.to).toEqual({
         ...baseline,
         violations: { "color-contrast": 2 }
       })
@@ -143,14 +157,25 @@ describe("accepting results", () => {
     })
   })
 
+  it("keeps why a violation is ignored until someone rejects it", () => {
+    const ignored = applyDecisions(createRun([createResult({ outcome: captured(unchanged) })]), [ignore]).run
+    const rejected = applyDecisions(ignored, [{ key, part: "violations", decision: "rejected" }]).run
+
+    expect(ignored.results[0]).toMatchObject({ decisions: { violations: "accepted" }, ignoreReasons: reasons })
+    expect(rejected.results[0]).toMatchObject({ decisions: { violations: "rejected" } })
+    expect(rejected.results[0]).not.toHaveProperty("ignoreReasons")
+  })
+
   it("ignores decisions that nobody can make", () => {
     const failed = createResult({
       outcome: { status: "failed", reason: "play", message: "No button.", image: null, content: null }
     })
+
     const strict = createResult({ key: "strict/default", outcome: captured(unchanged, {}, true) })
+
     const { run, changes } = applyDecisions(createRun([failed, strict]), [
       accept("image"),
-      { key: "strict/default", part: "violations", decision: "accepted" }
+      { ...ignore, key: "strict/default" }
     ])
 
     expect(changes).toEqual([])
@@ -169,6 +194,7 @@ describe("recording failures", () => {
       baseline: { image: "old", violations: { label: 1 } },
       acceptedViolations: { label: 1 }
     })
+
     const { run, changes } = applyDecisions(createRun([result]), [record])
 
     expect(changes).toEqual([
@@ -218,6 +244,7 @@ describe("recording failures", () => {
 
   it("leaves the list alone when someone rejects the new picture", () => {
     const baseline = { image: "old", violations: {}, failure }
+
     const { changes } = applyDecisions(createRun([createResult({ outcome: captured(changed), baseline })]), [
       { key, part: "image", decision: "rejected" }
     ])
@@ -237,8 +264,9 @@ describe("recording failures", () => {
 })
 
 describe("deciding in the terminal after a review with a rejection", () => {
-  const review = { reviewer: null, submittedAt: "2026-01-02T00:00:00.000Z", note: "The icon is blurry", reasons: {} }
-  const decide = (story: string, decision: ReviewDecision["decision"]): ReviewDecision => ({
+  const review = { reviewer: null, submittedAt: "2026-01-02T00:00:00.000Z", note: "The icon is blurry" }
+
+  const decide = (story: string, decision: Decision): ReviewDecision => ({
     key: `${story}/default`,
     part: "image",
     decision
@@ -249,6 +277,7 @@ describe("deciding in the terminal after a review with a rejection", () => {
     const folder = await createTemporaryFolder()
     const records = localFiles({ baselines: path.join(folder, "baselines"), runs: path.join(folder, "runs") })
     const accessibility: AccessibilityResult = { status: "off" }
+
     const run = createRun(
       ["card", "icon"].map((storyId) =>
         createResult({
@@ -258,11 +287,13 @@ describe("deciding in the terminal after a review with a rejection", () => {
         })
       )
     )
+
     await records.saveRun(run)
     await records.updateBaselines(
       run,
       run.results.map(({ key, baseline }) => ({ key, from: null, to: baseline }))
     )
+
     const reviewed = await saveReview(
       records,
       run,
@@ -270,6 +301,7 @@ describe("deciding in the terminal after a review with a rejection", () => {
       review,
       run
     )
+
     const readImages = async () => {
       const { entries = {} } = (await records.loadBaselines(run)) ?? {}
 
@@ -302,12 +334,14 @@ describe("deciding in the terminal after a review with a rejection", () => {
   it("saves only the part that was decided when a review holds back both", async () => {
     const folder = await createTemporaryFolder()
     const records = localFiles({ baselines: path.join(folder, "baselines"), runs: path.join(folder, "runs") })
+
     const accessibility: AccessibilityResult = {
       status: "checked",
       reused: false,
       strict: false,
       violations: [{ ...contrast, isNew: true }]
     }
+
     const run = createRun(
       ["card", "icon"].map((storyId) =>
         createResult({
@@ -318,17 +352,11 @@ describe("deciding in the terminal after a review with a rejection", () => {
         })
       )
     )
-    const violations = (decision: ReviewDecision["decision"]) =>
-      ({ ...decide("card", decision), part: "violations" }) as const
+
+    const ignoreCard = { ...ignore, key: "card/default" }
     const readCard = async () => (await records.loadBaselines(run))?.entries["card/default"]
     await records.saveRun(run)
-    await saveReview(
-      records,
-      run,
-      [decide("card", "accepted"), violations("accepted"), decide("icon", "rejected")],
-      review,
-      run
-    )
+    await saveReview(records, run, [decide("card", "accepted"), ignoreCard, decide("icon", "rejected")], review, run)
 
     await saveDecisions(records, run, [decide("card", "rejected")], run)
     expect(await readCard()).toBeUndefined()
@@ -336,7 +364,7 @@ describe("deciding in the terminal after a review with a rejection", () => {
     await saveDecisions(records, run, [decide("card", "accepted")], run)
     expect(await readCard()).toEqual({ image: "new", violations: {} })
 
-    await saveDecisions(records, run, [violations("accepted")], run)
+    await saveDecisions(records, run, [ignoreCard], run)
     expect(await readCard()).toEqual({ image: "new", violations: { "color-contrast": 2 } })
   })
 
@@ -375,7 +403,8 @@ describe("deciding in the terminal after a review with a rejection", () => {
 })
 
 describe("marking a story as flaky", () => {
-  const review = { reviewer: null, submittedAt: "2026-01-02T00:00:00.000Z", note: "The icon is blurry", reasons: {} }
+  const review = { reviewer: null, submittedAt: "2026-01-02T00:00:00.000Z", note: "The icon is blurry" }
+
   const withoutViolations: StoryOutcome = {
     status: "captured",
     visual: changed,
@@ -405,6 +434,7 @@ describe("marking a story as flaky", () => {
 
   it("saves the mark with the baseline of every mode, and takes it away again", async () => {
     const dark = "button--primary/dark"
+
     const { mark, readEntries } = await startProject(
       createResult({ outcome: withoutViolations }),
       createResult({ key: dark, mode: "dark" }),
@@ -431,7 +461,7 @@ describe("marking a story as flaky", () => {
 
     expect(summarizeRun(marked)).toMatchObject({ passed: false, toReview: [{ reasons: ["accessibility"] }] })
 
-    await saveDecisions(records, earlier, [accept("violations")], run)
+    await saveDecisions(records, earlier, [ignore], run)
     expect(await readEntries()).toEqual({
       [key]: { image: "old", violations: { "color-contrast": 2 }, flaky: true }
     })
@@ -452,6 +482,7 @@ describe("marking a story as flaky", () => {
 
   it("keeps what the story ignores, whether someone marks it, approves it, or takes the mark away", async () => {
     const ignoring = (image: string) => ({ areas: [[0, 0, 10, 10]], image }) as const
+
     const { records, run, mark, readEntries } = await startProject(
       createResult({
         baseline: { image: "old", ignored: ignoring("old-without"), violations: {} },
@@ -479,6 +510,7 @@ describe("marking a story as flaky", () => {
     const ignored = { areas: [[0, 0, 10, 10]], image: "without" } as const
     const failure = { reason: "play", message: "No button." } as const
     const baseline = { image: "old", ignored, violations: {}, failure }
+
     const { mark, readEntries } = await startProject(
       createResult({ baseline, outcome: { status: "failed", ...failure, image: null, content: null, isKnown: true } })
     )
@@ -527,6 +559,7 @@ describe("marking a story as flaky", () => {
   it("covers only the modes that have an approved picture, so a new mode that fails still blocks", async () => {
     const dark = "button--primary/dark"
     const failure = { status: "failed", reason: "play", message: "No button", image: null, content: null } as const
+
     const { mark, readEntries } = await startProject(
       createResult({ outcome: withoutViolations }),
       createResult({ key: dark, mode: "dark", baseline: null, outcome: failure })
@@ -556,6 +589,7 @@ describe("marking a story as flaky", () => {
 
   it("remembers here that a story isn't flaky any more, when the mark is from before a browser upgrade", async () => {
     const acceptedViolations = { "color-contrast": 2 }
+
     const { records, run, mark, readEntries } = await startProject(
       createResult({
         baseline: null,
@@ -574,6 +608,7 @@ describe("marking a story as flaky", () => {
 
   it("deletes the mark together with a removed story", async () => {
     const baseline = { image: "old", violations: {}, flaky: true } as const
+
     const { records, run, readEntries } = await startProject(
       createResult({ baseline, isFlaky: true, outcome: { status: "removed" } })
     )
@@ -595,7 +630,7 @@ describe("marking a story as flaky", () => {
 })
 
 describe("reviewing a run where a story already fails on main", () => {
-  const review = { reviewer: null, submittedAt: "2026-01-02T00:00:00.000Z", note: "", reasons: {} }
+  const review = { reviewer: null, submittedAt: "2026-01-02T00:00:00.000Z", note: "" }
   const failed = { status: "failed", reason: "play", message: "No button.", image: null, content: null } as const
 
   it.each([
@@ -605,6 +640,7 @@ describe("reviewing a run where a story already fails on main", () => {
     const folder = await createTemporaryFolder()
     const records = localFiles({ baselines: path.join(folder, "baselines"), runs: path.join(folder, "runs") })
     const accessibility: AccessibilityResult = { status: "off" }
+
     const run = createRun([
       createResult({ baseline: null, outcome: { status: "captured", visual: added, accessibility, content: null } }),
       createResult({ key: "broken/default", storyId: "broken", outcome: { ...failed, isKnown } })

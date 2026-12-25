@@ -35,12 +35,15 @@ function findStoryBaseline(
   earlier: readonly BaselineManifest[]
 ): StoryBaseline {
   const baseline = manifest?.entries[key] ?? null
+
   const earlierEntries = earlier.flatMap(({ environment, entries }) => {
     const entry = entries[key]
 
     return entry ? [{ environment, ...entry }] : []
   })
+
   const newest = baseline ?? earlierEntries[0]
+
   const previous = earlierEntries.flatMap(({ environment, image, ignored }) =>
     image ? [{ environment, image, ...(ignored && { ignored }) }] : []
   )

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createJobCounts } from "../../ingestion/job-result.js"
 import type { JobResult } from "../../ingestion/job.js"
 import {

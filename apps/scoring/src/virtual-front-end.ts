@@ -8,7 +8,7 @@
  */
 
 import { isBoolean, isNumber, isString } from "es-toolkit"
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import { assertIntegerMicroseconds } from "./scoring-glossary-and-units.js"
 
@@ -320,7 +320,7 @@ function profileFor(phaseId: VirtualFrontEndPhaseId): VirtualFrontEndPhaseProfil
 }
 
 function conductorFor(side: VirtualFrontEndSide, label: "A" | "B" | "C"): VirtualFrontEndConductorId {
-  return `${side}.${label}` as VirtualFrontEndConductorId
+  return `${side}.${label}`
 }
 
 function otherSide(side: VirtualFrontEndSide): VirtualFrontEndSide {
@@ -336,9 +336,16 @@ function resolveEndpointTemplate(
       return "piste"
     }
 
-    const [owner, conductor] = endpoint.split(".") as ["own" | "opposing", "A" | "B" | "C"]
+    const opposite = otherSide(side)
 
-    return conductorFor(owner === "own" ? side : otherSide(side), conductor)
+    return {
+      "own.A": conductorFor(side, "A"),
+      "own.B": conductorFor(side, "B"),
+      "own.C": conductorFor(side, "C"),
+      "opposing.A": conductorFor(opposite, "A"),
+      "opposing.B": conductorFor(opposite, "B"),
+      "opposing.C": conductorFor(opposite, "C")
+    }[endpoint]
   }
 
   const first = resolve(template[0])
@@ -391,7 +398,7 @@ function assertNonNegativeSafeInteger(value: number, description: string): void 
   }
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value)
 }
 
@@ -412,7 +419,7 @@ function assertIdentifier(value: string, description: string): void {
   }
 }
 
-function isConductorId(value: unknown): value is VirtualFrontEndConductorId {
+function isConductorId<Input>(value: Input): value is Input & VirtualFrontEndConductorId {
   return isString(value) && VIRTUAL_FRONT_END_CONDUCTOR_IDS.some((conductorId) => conductorId === value)
 }
 
@@ -420,7 +427,7 @@ function isPhaseId(value: unknown): value is VirtualFrontEndPhaseId {
   return isString(value) && VIRTUAL_FRONT_END_PHASE_IDS.some((phaseId) => phaseId === value)
 }
 
-function isRelationState(value: unknown): value is VirtualFrontEndRelationState {
+function isRelationState<Input>(value: Input): value is Input & VirtualFrontEndRelationState {
   return (
     value === "open" ||
     value === "closed" ||
@@ -432,7 +439,7 @@ function isRelationState(value: unknown): value is VirtualFrontEndRelationState 
   )
 }
 
-function isFaultCode(value: unknown): value is VirtualFrontEndFaultCode {
+function isFaultCode<Input>(value: Input): value is Input & VirtualFrontEndFaultCode {
   return (
     value === "acquisition-gap" ||
     value === "cross-line" ||
@@ -706,7 +713,7 @@ function compareTransitionIds(left: VirtualFrontEndTransition, right: VirtualFro
   return 1
 }
 
-function valuesAreEqual(left: unknown, right: unknown): boolean {
+function valuesAreEqual(left: JsonValue | undefined, right: JsonValue | undefined): boolean {
   if (Object.is(left, right)) {
     return true
   }
@@ -724,8 +731,8 @@ function valuesAreEqual(left: unknown, right: unknown): boolean {
     return false
   }
 
-  const leftKeys = Reflect.ownKeys(left).sort()
-  const rightKeys = Reflect.ownKeys(right).sort()
+  const leftKeys = Reflect.ownKeys(left).sort((a, b) => String(a).localeCompare(String(b)))
+  const rightKeys = Reflect.ownKeys(right).sort((a, b) => String(a).localeCompare(String(b)))
 
   return (
     leftKeys.length === rightKeys.length &&
@@ -1018,7 +1025,7 @@ export function createVirtualFrontEndCycleState(): VirtualFrontEndCycleState {
   })
 }
 
-function plainDataRecord(value: unknown, expected: readonly string[], description: string): JsonFields {
+function plainDataRecord(value: JsonValue | undefined, expected: readonly string[], description: string): JsonFields {
   if (!isDataObject(value) || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new TypeError(`${description} must be a plain object`)
   }
@@ -1044,7 +1051,11 @@ function plainDataRecord(value: unknown, expected: readonly string[], descriptio
   return result
 }
 
-function plainDataArray(value: unknown, description: string, seen: WeakSet<object>): readonly unknown[] {
+function plainDataArray(
+  value: JsonValue | undefined,
+  description: string,
+  seen: WeakSet<object>
+): readonly (JsonValue | undefined)[] {
   if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || seen.has(value)) {
     throw new TypeError(`${description} must be an unaliased plain array`)
   }
@@ -1064,7 +1075,7 @@ function plainDataArray(value: unknown, description: string, seen: WeakSet<objec
     throw new TypeError(`${description} must be dense and have no extra properties`)
   }
 
-  const copied: unknown[] = []
+  const copied: (JsonValue | undefined)[] = []
 
   for (let index = 0; index < length; index += 1) {
     const descriptor = Object.getOwnPropertyDescriptor(value, String(index))
@@ -1079,7 +1090,7 @@ function plainDataArray(value: unknown, description: string, seen: WeakSet<objec
   return copied
 }
 
-function cloneCycleRelation(value: unknown, seen: WeakSet<object>): VirtualFrontEndRelationInput {
+function cloneCycleRelation(value: JsonValue | undefined, seen: WeakSet<object>): VirtualFrontEndRelationInput {
   if (isDataObject(value) && seen.has(value)) {
     throw new TypeError("Virtual front-end cycle relations cannot alias another command value")
   }
@@ -1114,18 +1125,36 @@ function cloneCycleRelation(value: unknown, seen: WeakSet<object>): VirtualFront
     "Virtual front-end cycle relation provenance"
   )
 
+  const [first, second] = endpoints
+  const { faultCode, id, resistanceMilliOhms, resistanceUncertaintyMilliOhms, state } = relation
+  const { observedAtUs, sourceId } = provenance
+
+  if (
+    !isConductorId(first) ||
+    !isConductorId(second) ||
+    !(faultCode === null || isFaultCode(faultCode)) ||
+    !isString(id) ||
+    !isString(sourceId) ||
+    !isNumber(observedAtUs) ||
+    !(resistanceMilliOhms === null || isNumber(resistanceMilliOhms)) ||
+    !(resistanceUncertaintyMilliOhms === null || isNumber(resistanceUncertaintyMilliOhms)) ||
+    !isRelationState(state)
+  ) {
+    throw new TypeError("Invalid virtual front-end cycle relation")
+  }
+
   return {
-    endpoints: [endpoints[0] as VirtualFrontEndConductorId, endpoints[1] as VirtualFrontEndConductorId],
-    faultCode: relation.faultCode as VirtualFrontEndFaultCode | null,
-    id: relation.id as string,
-    provenance: { observedAtUs: provenance.observedAtUs as number, sourceId: provenance.sourceId as string },
-    resistanceMilliOhms: relation.resistanceMilliOhms as number | null,
-    resistanceUncertaintyMilliOhms: relation.resistanceUncertaintyMilliOhms as number | null,
-    state: relation.state as VirtualFrontEndRelationState
+    endpoints: [first, second],
+    faultCode,
+    id,
+    provenance: { observedAtUs, sourceId },
+    resistanceMilliOhms,
+    resistanceUncertaintyMilliOhms,
+    state
   }
 }
 
-function validateCycleCommand(command: unknown): VirtualFrontEndCycleCommand {
+function validateCycleCommand(command: JsonValue | undefined): VirtualFrontEndCycleCommand {
   const values = plainDataRecord(
     command,
     ["atUs", "cycleId", "phaseId", "relations", "side", "source", "stage"],
@@ -1157,7 +1186,7 @@ function validateCycleCommand(command: unknown): VirtualFrontEndCycleCommand {
 
   const activeStage = values.stage === "select-source" || values.stage === "settle" || values.stage === "observe"
 
-  if (activeStage ? !isConductorId(values.source) : values.source !== null) {
+  if (!(activeStage && isConductorId(values.source)) && !(!activeStage && values.source === null)) {
     throw new TypeError("Virtual front-end cycle source witnesses must match their acquisition stage")
   }
 
@@ -1187,7 +1216,7 @@ function validateCycleCommand(command: unknown): VirtualFrontEndCycleCommand {
     phaseId: values.phaseId,
     relations,
     side: values.side,
-    source: values.source as VirtualFrontEndConductorId | null,
+    source: values.source,
     stage: values.stage
   }
 }
@@ -1253,7 +1282,7 @@ function faultDiagnostic(snapshot: VirtualFrontEndSnapshot): VirtualFrontEndCycl
  */
 export function advanceVirtualFrontEndCycle(
   state: VirtualFrontEndCycleState,
-  input: unknown
+  input: JsonValue | undefined
 ): Readonly<{ receipt: VirtualFrontEndCycleReceipt; state: VirtualFrontEndCycleState }> {
   const command = validateCycleCommand(input)
   const profile = profileFor(command.phaseId)

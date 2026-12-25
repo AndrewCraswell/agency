@@ -32,10 +32,12 @@ export async function failsToAnswer(): Promise<never> {
 export const withManyWaiting: SourceChange = (demo) => ({
   async listRuns() {
     const [runs, { me }] = await Promise.all([demo.listRuns(), demo.loadProject()])
+
     const waiting = runs.filter(
       ({ outcome, reviewers }) =>
         outcome === "review" && reviewers.some(({ person, state }) => person.id === me.id && state === "waiting")
     )
+
     const copies = Array.from({ length: COPIES }, (_, index) =>
       waiting.map((run) => ({ ...run, id: `${run.id}-${index + 1}` }))
     )
@@ -115,6 +117,7 @@ export const withKnownFailure: SourceChange = (demo) => ({
   async loadRun(id) {
     const [run, other] = await Promise.all([demo.loadRun(id), demo.loadRun("1042")])
     const failed = other?.changes.filter((change) => change.id === "dialog--default") ?? []
+
     const known = failed.map((change) => ({
       ...change,
       issues: [],
@@ -225,6 +228,7 @@ export const withNothingUnread: SourceChange = (demo) => ({
 export const withManyModes: SourceChange = (demo) => ({
   async loadProject() {
     const project = await demo.loadProject()
+
     const copies = [1, 2].flatMap((step) =>
       project.modes.map((mode) => ({ ...mode, id: `${mode.id}-${step}`, width: mode.width + step * 40 }))
     )

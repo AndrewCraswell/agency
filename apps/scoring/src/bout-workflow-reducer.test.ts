@@ -1,17 +1,18 @@
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   BOUT_WORKFLOW_COMMAND_ID_CAPACITY,
   COMPETITION_FORMAT_REGISTRY,
   createBoutWorkflowReducerState,
+  assertFreshBoutInput,
   createFreshBoutWorkflowSnapshot,
   parseScoringCoreBoutResetResult,
   parseScoringCoreWorkflowResult,
   reduceBoutWorkflow,
-  type BoutWorkflowReduction,
   type BoutWorkflowReducerState
 } from "./bout-workflow-reducer.js"
+import type { JsonFields } from "./input.js"
 import { isBoutStateEvent, parseRemoteCommand, type ControllerAuthority, type RemoteCommand } from "./remote-control.js"
 
 const authority: ControllerAuthority = {
@@ -46,8 +47,9 @@ function entropyReceipt(bit: 0 | 1, sampleId: string) {
   return { bit, ownerId: "priority-entropy-owner", ownerRevision: "priority-entropy-1", sampleId }
 }
 
-function command(commandName: RemoteCommand["command"], commandId: string, payload: object = {}): RemoteCommand {
+function command(commandName: RemoteCommand["command"], commandId: string, payload: JsonFields = {}): RemoteCommand {
   let pressKind
+
   if (
     commandName === "bout.new" ||
     commandName === "clock.configure" ||
@@ -85,7 +87,7 @@ function commandFrom(
   commandName: RemoteCommand["command"],
   commandId: string,
   commandAuthority: ControllerAuthority,
-  payload: object = {}
+  payload: JsonFields = {}
 ): RemoteCommand {
   const current = command(commandName, commandId, payload)
 
@@ -96,14 +98,10 @@ function commandFrom(
   })
 }
 
-function callReduce(stateValue: BoutWorkflowReducerState, action: unknown): BoutWorkflowReduction {
-  return Reflect.apply(reduceBoutWorkflow, undefined, [stateValue, action])
-}
-
 describe("RC-05 bout workflow reducer", () => {
   it("binds the frozen competition authority to the canonical registry artifact bytes", () => {
     const artifact = readFileSync(new URL("../docs/competition-format-rules-registry.json", import.meta.url), "utf8")
-    const parsed = JSON.parse(artifact) as unknown
+    const parsed: unknown = JSON.parse(artifact)
     expect(createHash("sha256").update(artifact, "utf8").digest("hex")).toBe(
       COMPETITION_FORMAT_REGISTRY.authority.registryDigest.slice("sha256:".length)
     )
@@ -269,7 +267,7 @@ describe("RC-05 bout workflow reducer", () => {
       weapon: "sabre"
     })
 
-    const attempt = (commandId: string, snapshot: object) =>
+    const attempt = (commandId: string, snapshot: JsonFields) =>
       reduceBoutWorkflow(current, {
         command: command("bout.snapshot.load", commandId, { snapshot }),
         nextBout: null,
@@ -306,13 +304,13 @@ describe("RC-05 bout workflow reducer", () => {
       clock: { ...initial.snapshot.clock, mode: "overtime", remainingDurationCentiseconds: 6_000, status: "running" },
       priority: "left",
       priorityEntropyReceipt: entropyReceipt(0, "loaded-priority")
-    }
+    } as const
 
     expect(() => createBoutWorkflowReducerState(archivalOvertime)).toThrow(
       "Live priority entropy requires the unavailable trusted issuer"
     )
     expect(
-      callReduce(initial, {
+      reduceBoutWorkflow(initial, {
         command: command("overtime.toggle", "overtime-untrusted"),
         nextBout: null,
         priorityEntropyReceipt: entropyReceipt(0, "forged-priority"),
@@ -408,7 +406,7 @@ describe("RC-05 bout workflow reducer", () => {
     const nonEnumerable = { ...valid }
     Object.defineProperty(nonEnumerable, "result", { enumerable: false, value: "accepted" })
 
-    const malformed: readonly unknown[] = [
+    const malformed = [
       null,
       { ...valid, authority: "application" },
       { ...valid, type: "scoring-reset-result" },
@@ -433,12 +431,12 @@ describe("RC-05 bout workflow reducer", () => {
 
     for (const response of malformed) {
       expect(() => parseScoringCoreBoutResetResult(response)).toThrow(TypeError)
-      const ignored = callReduce(pending.state, response)
+      const ignored = reduceBoutWorkflow(pending.state, response)
       expect(ignored).toMatchObject({ event: null, outcome: "ignored", reason: "malformed-action" })
       expect(ignored.state).toBe(pending.state)
     }
 
-    const unknown = callReduce(pending.state, { ...valid, requestId: "another-request" })
+    const unknown = reduceBoutWorkflow(pending.state, { ...valid, requestId: "another-request" })
     expect(unknown).toMatchObject({ event: null, outcome: "ignored", reason: "unknown-scoring-core-request" })
     expect(unknown.state).toBe(pending.state)
   })
@@ -568,7 +566,10 @@ describe("RC-05 bout workflow reducer", () => {
 
     for (const response of malformed) {
       expect(() => parseScoringCoreWorkflowResult(response)).toThrow(TypeError)
-      expect(callReduce(requested.state, response)).toMatchObject({ outcome: "ignored", reason: "malformed-action" })
+      expect(reduceBoutWorkflow(requested.state, response)).toMatchObject({
+        outcome: "ignored",
+        reason: "malformed-action"
+      })
     }
 
     expect(
@@ -1624,7 +1625,7 @@ describe("RC-05 bout workflow reducer", () => {
 })
 
 describe("bout workflow boundary guards", () => {
-  function withSnapshot(changes: object) {
+  function withSnapshot(changes: JsonFields) {
     return createBoutWorkflowReducerState({ ...state().snapshot, ...changes })
   }
 
@@ -1632,7 +1633,7 @@ describe("bout workflow boundary guards", () => {
     current: BoutWorkflowReducerState,
     key: RemoteCommand["command"],
     id: string = key,
-    payload: object = {}
+    payload: JsonFields = {}
   ) {
     return reduceBoutWorkflow(current, { type: "command", command: command(key, id, payload), nextBout: null })
   }
@@ -1676,7 +1677,7 @@ describe("bout workflow boundary guards", () => {
       "break.start.oneMinute",
       "overtime.toggle"
     ] as const) {
-      expect(dispatch(running, key).outcome, key).toBe("rejected")
+      expect(dispatch(running, key).outcome).toBe("rejected")
     }
 
     expect(dispatch(running, "clock.configure", "configure", { minutes: 1, seconds: 0 }).reason).toBe("clock-running")
@@ -1694,7 +1695,7 @@ describe("bout workflow boundary guards", () => {
       "score.increment.left",
       "penalty.award.left"
     ] as const) {
-      expect(dispatch(breakStopped, key, `again-${key}`).reason, key).toBe("invalid-mode")
+      expect(dispatch(breakStopped, key, `again-${key}`).reason).toBe("invalid-mode")
     }
 
     let medical = dispatch(state(), "medical.start").state
@@ -1712,7 +1713,7 @@ describe("bout workflow boundary guards", () => {
       const id = `rearm-${index}`
       current = dispatch(current, "scoring.autoRearm.advance", id).state
 
-      const applied = callReduce(current, {
+      const applied = reduceBoutWorkflow(current, {
         authority: "stm32-scoring",
         operation: "scoring-rearm",
         requestId: id,
@@ -1728,7 +1729,7 @@ describe("bout workflow boundary guards", () => {
     for (const [index, expected] of ["sabre", "epee", "foil"].entries()) {
       const id = `weapon-${index}`
       current = dispatch(current, "weapon.showOrAdvance", id).state
-      current = callReduce(current, {
+      current = reduceBoutWorkflow(current, {
         authority: "stm32-scoring",
         operation: "weapon-request",
         requestId: id,
@@ -1744,7 +1745,7 @@ describe("bout workflow boundary guards", () => {
     const pending = dispatch(state(), "scoring.rearm").state
     const exhausted = { ...pending, snapshot: { ...pending.snapshot, eventRevision: Number.MAX_SAFE_INTEGER } }
     expect(
-      callReduce(exhausted, {
+      reduceBoutWorkflow(exhausted, {
         authority: "stm32-scoring",
         operation: "scoring-rearm",
         requestId: "scoring.rearm",
@@ -1767,7 +1768,12 @@ describe("bout workflow boundary guards", () => {
 })
 
 it("bounds competition progression and rejects stale registry state", () => {
-  function send(current: BoutWorkflowReducerState, key: RemoteCommand["command"], id: string, payload: object = {}) {
+  function send(
+    current: BoutWorkflowReducerState,
+    key: RemoteCommand["command"],
+    id: string,
+    payload: JsonFields = {}
+  ) {
     return reduceBoutWorkflow(current, { type: "command", nextBout: null, command: command(key, id, payload) })
   }
 
@@ -1849,7 +1855,7 @@ it("rejects malformed fresh-bout and new-bout identities", () => {
     { initialCompetition: null },
     { sourceCommandIdentity: { ...snapshot.sourceCommandIdentity, remoteId: "" } }
   ]) {
-    expect(() => Reflect.apply(createFreshBoutWorkflowSnapshot, undefined, [{ ...fresh, ...change }])).toThrow(Error)
+    expect(() => assertFreshBoutInput({ ...fresh, ...change })).toThrow(Error)
   }
 
   const next = {
@@ -1862,14 +1868,22 @@ it("rejects malformed fresh-bout and new-bout identities", () => {
 
   for (const change of [{ weapon: "bad" }, { initialCompetition: null }]) {
     expect(
-      callReduce(state(), { type: "command", command: command("bout.new", "new"), nextBout: { ...next, ...change } })
-        .reason
+      reduceBoutWorkflow(state(), {
+        type: "command",
+        command: command("bout.new", "new"),
+        nextBout: { ...next, ...change }
+      }).reason
     ).toBe("malformed-action")
   }
 
-  const pending = callReduce(state(), { type: "command", command: command("bout.new", "new"), nextBout: next }).state
+  const pending = reduceBoutWorkflow(state(), {
+    type: "command",
+    command: command("bout.new", "new"),
+    nextBout: next
+  }).state
+
   expect(
-    callReduce(
+    reduceBoutWorkflow(
       { ...pending, snapshot: { ...pending.snapshot, boutRevision: Number.MAX_SAFE_INTEGER } },
       {
         authority: "stm32-scoring",
@@ -1885,12 +1899,16 @@ it("rejects malformed fresh-bout and new-bout identities", () => {
 it("rejects invalid pending requests and distinguishes snapshot and mode guards", () => {
   const initial = state()
   expect(
-    callReduce(initial, { type: "command", command: command("clock.toggle", "extra"), nextBout: null, extra: true })
-      .reason
+    reduceBoutWorkflow(initial, {
+      type: "command",
+      command: command("clock.toggle", "extra"),
+      nextBout: null,
+      extra: true
+    }).reason
   ).toBe("malformed-action")
   const loaded = { ...initial.snapshot, eventRevision: 1, sourceCommandDisposition: "rejected" }
   expect(
-    callReduce(initial, {
+    reduceBoutWorkflow(initial, {
       type: "command",
       command: command("bout.snapshot.load", "load", { snapshot: loaded }),
       nextBout: null

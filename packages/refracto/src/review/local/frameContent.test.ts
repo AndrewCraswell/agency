@@ -1,5 +1,4 @@
-import { describe, expect, it } from "vitest"
-import type { Box } from "../model.ts"
+import { describe, expect, it } from "vite-plus/test"
 import { frameContent } from "./frameContent.ts"
 
 const page = { width: 1280, height: 800 }
@@ -10,7 +9,7 @@ describe("picking the part of a screenshot to show", () => {
   })
 
   it("keeps everything that changed in view, even outside the component", () => {
-    const [left, top, width, height] = frameContent([100, 100, 300, 200], [[700, 500, 50, 40]], page) as Box
+    const [left, top, width, height] = frameContent([100, 100, 300, 200], [[700, 500, 50, 40]], page)!
 
     expect(left).toBeLessThanOrEqual(100)
     expect(top).toBeLessThanOrEqual(100)
@@ -24,7 +23,7 @@ describe("picking the part of a screenshot to show", () => {
   })
 
   it("gives a wide, low component some height", () => {
-    const [, , width, height] = frameContent([0, 300, 900, 20], [], page) as Box
+    const [, , width, height] = frameContent([0, 300, 900, 20], [], page)!
 
     expect(width / height).toBeLessThanOrEqual(3.01)
   })

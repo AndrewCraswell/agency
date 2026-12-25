@@ -1,7 +1,7 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vite-plus/test"
 import { buildBillTimelineOutcomeQuery } from "./bill-timeline-read"
 
 const pool = new pg.Pool({ connectionString: "postgresql://bill-timeline-read-test.invalid/legislation" })

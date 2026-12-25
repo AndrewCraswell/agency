@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { inspectPassageSearchReadiness } from "./passage-search-readiness.js"
 import { type ReplicationConnection } from "./passage-search-replication.js"
 
@@ -18,7 +19,7 @@ const targetState = {
   index_ready: true
 }
 
-function connection(row: unknown) {
+function connection(row: JsonValue | undefined) {
   return {
     query: vi.fn<ReplicationConnection["query"]>(async (query) => ({
       rows: query.startsWith("select statement_timestamp()") ? [row] : []

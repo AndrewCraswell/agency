@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { XMLParser } from "fast-xml-parser"
 import { z } from "zod"
@@ -137,7 +138,7 @@ function parseXml(bytes: Uint8Array) {
   return parser.parse(new TextDecoder().decode(bytes))
 }
 
-function hasXmlRoot(document: unknown, root: string): boolean {
+function hasXmlRoot(document: JsonValue | undefined, root: string): boolean {
   return isDataObject(document) && root in document
 }
 

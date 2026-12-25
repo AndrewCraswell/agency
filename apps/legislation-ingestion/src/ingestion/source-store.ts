@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises"
 import { resolve, sep } from "node:path"
 import type { JsonFields } from "@repo/legislation-core/input"
+import { z } from "zod"
 import type { ArtifactStore } from "./documents/artifact-store.js"
 
 export interface StoredSource {
@@ -72,9 +73,9 @@ export class LocalSourceStore implements SourceStore {
 
   async readMetadata(provider: string, scope: string, contentHash: string): Promise<JsonFields | undefined> {
     try {
-      return JSON.parse(
-        await readFile(resolve(this.#resolve(provider, scope), `${contentHash}.json`), "utf8")
-      ) as JsonFields
+      return z
+        .record(z.string(), z.json())
+        .parse(JSON.parse(await readFile(resolve(this.#resolve(provider, scope), `${contentHash}.json`), "utf8")))
     } catch {
       return undefined
     }

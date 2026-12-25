@@ -97,7 +97,7 @@ export async function ingestionJobHandoffRetryAt(
   return ingestionLeaseHandoffAt(result.rows[0]?.expires_at, now)
 }
 
-export function ingestionLeaseHandoffAt(expiresAt: unknown, now = new Date()): Date {
+export function ingestionLeaseHandoffAt<Input>(expiresAt: Input, now = new Date()): Date {
   let parsed: Date | undefined
 
   if (expiresAt instanceof Date) {
@@ -304,7 +304,7 @@ export async function runIngestionJob(
         eq(ingestionRuns.status, "running")
       )
     )
-  let heartbeatError: unknown
+  let heartbeatError: Error | undefined
   let heartbeatInFlight: Promise<void> | undefined
 
   const heartbeat = setInterval(() => {
@@ -326,7 +326,7 @@ export async function runIngestionJob(
         }
       })
       .catch((cause: unknown) => {
-        heartbeatError = cause
+        heartbeatError = cause instanceof Error ? cause : new Error("Unexpected failure", { cause: cause })
       })
       .finally(() => {
         heartbeatInFlight = undefined

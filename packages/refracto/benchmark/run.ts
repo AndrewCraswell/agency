@@ -2,6 +2,7 @@ import { cp, readFile, rm, writeFile } from "node:fs/promises"
 import { availableParallelism, cpus, release, totalmem, type } from "node:os"
 import path from "node:path"
 import { parseArgs } from "node:util"
+import type { z } from "zod"
 import { fileExists } from "../src/adapters/files.ts"
 import { localFiles } from "../src/adapters/localFiles.ts"
 import { localFolder } from "../src/adapters/localFolder.ts"
@@ -9,7 +10,6 @@ import { localRunner } from "../src/adapters/localRunner.ts"
 import { pnpm } from "../src/adapters/pnpm.ts"
 import { vite } from "../src/adapters/vite.ts"
 import { createRunBinary } from "../src/cli/processes.ts"
-import type { BaselineManifest } from "../src/contracts/baselines.ts"
 import type { RecordStore } from "../src/contracts/recordStore.ts"
 import type { RunRecord } from "../src/contracts/runRecord.ts"
 import { applyDecisions } from "../src/engine/decisions.ts"
@@ -23,6 +23,7 @@ const CASES = {
   reused: "every check reused",
   changed: "every image changed"
 }
+
 type Case = keyof typeof CASES
 
 const STORY_COUNT = 320
@@ -36,15 +37,22 @@ const { values } = parseArgs({
     workers: { type: "string", default: "8,16,24" }
   }
 })
+
 const storyCount = Number(values.stories)
 const workerCounts = values.workers.split(",").map(Number)
-const cases = values.cases.split(",") as Case[]
+const cases = values.cases.split(",")
+
+if (!cases.every((candidate): candidate is Case => Object.hasOwn(CASES, candidate))) {
+  throw new Error("Unknown benchmark case")
+}
+
 const records = localFiles({
   baselines: path.join(DATA_DIR, `baselines-${storyCount}`),
   runs: path.join(DATA_DIR, "runs")
 })
 
 const buildDir = await prepareStorybook(storyCount)
+
 await approveFirstRun()
 
 const measurements = []
@@ -59,8 +67,11 @@ for (let round = 0; round < Number(values.rounds); round += 1) {
 }
 
 print(`${cpus()[0]?.model.trim()}, ${availableParallelism()} threads, ${Math.round(totalmem() / 2 ** 30)} GB memory`)
+
 print(`${type()} ${release()}, Node ${process.versions.node}, ${storyCount} stories\n`)
+
 print("| Case | Workers | Stories per second | Each round | Other load before | Matched on the first try |")
+
 print("|---|---|---|---|---|---|")
 
 for (const name of cases) {
@@ -99,6 +110,7 @@ async function measure(name: Case, workers: number) {
 
   const load = await readLoad()
   let startedAt = 0
+
   const run = await capture({
     workers,
     accessibilityCacheDir: name === "fresh" || name === "reused" ? cacheDir : null,
@@ -107,8 +119,10 @@ async function measure(name: Case, workers: number) {
       startedAt = performance.now()
     }
   })
+
   const seconds = (performance.now() - startedAt) / 1000
   const { unchanged, unstable } = summarizeRun(run)
+
   const violations = JSON.stringify(
     run.results.map(({ key, outcome }) => [
       key,
@@ -168,13 +182,17 @@ async function prepareStorybook(count: number): Promise<string> {
 
   const smaller = path.join(DATA_DIR, `storybook-${count}`)
   await cp(full, smaller, { recursive: true })
-  const index = JSON.parse(await readFile(path.join(full, "index.json"), "utf8")) as {
-    entries: Record<string, unknown>
-  }
+
+  const index: { entries: Record<string, z.util.JSONType> } = JSON.parse(
+    await readFile(path.join(full, "index.json"), "utf8")
+  )
+
   const step = Math.floor(STORY_COUNT / count)
+
   const entries = Object.entries(index.entries)
     .filter((_entry, position) => position % step === 0)
     .slice(0, count)
+
   await writeFile(path.join(smaller, "index.json"), JSON.stringify({ ...index, entries: Object.fromEntries(entries) }))
 
   return smaller
@@ -183,12 +201,14 @@ async function prepareStorybook(count: number): Promise<string> {
 /** Approves every story once. Later benchmark runs compare with these images, however long ago they were made. */
 async function approveFirstRun(): Promise<void> {
   const run = await capture({ workers: 16, accessibilityCacheDir: null, records })
+
   const { changes } = applyDecisions(
     run,
     run.results
       .filter(({ baseline }) => baseline === null)
       .map(({ key }) => ({ key, part: "image", decision: "accepted" }))
   )
+
   const { project, branch, commit, environment } = run
   await records.updateBaselines({ project, branch, commit, environment }, changes)
 }
@@ -202,7 +222,7 @@ function withWrongImages(store: RecordStore): RecordStore {
       const keys = Object.keys(manifest?.entries ?? {})
       const entries = keys.map((key, position) => [key, manifest?.entries[keys[(position + 1) % keys.length]!]])
 
-      return manifest && ({ ...manifest, entries: Object.fromEntries(entries) } as BaselineManifest)
+      return manifest && { ...manifest, entries: Object.fromEntries(entries) }
     }
   }
 }
@@ -217,6 +237,7 @@ async function readLoad(): Promise<number> {
 
     return { idle: sum(times.map(({ idle }) => idle)), all: sum(times.map(({ all }) => all)) }
   }
+
   const before = read()
   await new Promise((resolve) => setTimeout(resolve, 500))
   const after = read()

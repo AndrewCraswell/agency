@@ -1,5 +1,6 @@
+import { requestUrl } from "@repo/legislation-core/input"
 import { zipSync } from "fflate"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { RetryingHttpClient } from "../http-client.js"
 import { GovInfoClient } from "./client.js"
 
@@ -28,7 +29,7 @@ describe("GovInfoClient", () => {
     })
 
     const request = vi.fn<typeof fetch>().mockImplementation((input) => {
-      const url = String(input)
+      const url = requestUrl(input)
 
       if (url.endsWith("/hjres/")) {
         return Promise.resolve(new Response("<html>No package links</html>"))

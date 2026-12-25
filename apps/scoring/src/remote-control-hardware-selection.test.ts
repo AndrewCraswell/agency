@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   remoteControlHardwareSelection,
   validateRemoteControlHardwareSelection
@@ -178,25 +178,25 @@ describe("RC-04 handheld hardware selection", () => {
 
 it("rejects noncanonical hardware-selection graphs", () => {
   for (const mutate of [
-    (value: object) => {
+    (value: typeof remoteControlHardwareSelection) => {
       Object.setPrototypeOf(value, null)
     },
-    (value: object) => {
+    (value: typeof remoteControlHardwareSelection) => {
       Reflect.deleteProperty(value, "architecture")
       Reflect.set(value, "replacement", {})
     },
-    (value: object) => {
+    (value: typeof remoteControlHardwareSelection) => {
       Reflect.set(value, "architecture", value)
     },
-    (value: object) => {
+    (value: typeof remoteControlHardwareSelection) => {
       Reflect.set(value, "requiredEvidenceBeforeRelease", {})
     },
-    (value: object) => {
-      const array = Reflect.get(value, "requiredEvidenceBeforeRelease")
+    (value: typeof remoteControlHardwareSelection) => {
+      const array = "requiredEvidenceBeforeRelease" in value ? value.requiredEvidenceBeforeRelease : undefined
       Object.setPrototypeOf(array, {})
     }
   ]) {
-    const candidate: object = structuredClone(remoteControlHardwareSelection)
+    const candidate = structuredClone(remoteControlHardwareSelection)
     mutate(candidate)
     expect(() => validateRemoteControlHardwareSelection(candidate)).toThrow(RangeError)
   }

@@ -125,12 +125,12 @@ function assertBoundedCount(value: unknown, description: string, maximum: number
   }
 }
 
-function assertPublicDataObject(
-  value: unknown,
+function assertPublicDataObject<Input>(
+  value: Input,
   description: string,
   allowedKeys: readonly string[],
   requiredKeys: readonly string[]
-): asserts value is JsonFields {
+): asserts value is Input & JsonFields {
   if (
     !isDataObject(value) ||
     value === null ||
@@ -161,7 +161,7 @@ function assertPublicDataObject(
   }
 }
 
-function assertAnchor(value: unknown): asserts value is WallClockAnchor {
+function assertAnchor<Input>(value: Input): asserts value is Input & WallClockAnchor {
   assertPublicDataObject(
     value,
     "Wall-clock anchor",
@@ -408,6 +408,7 @@ export function createApplicationTimeMetadata(options: ApplicationTimeMetadataOp
         : estimateFromAnchor(anchor, record.decisionAtUs, maxAnchorAgeUs, options.maximumDriftPpm)
 
     let relationToPreviousApplicationRecord: ApplicationTimelineEntry["ordering"]["relationToPreviousApplicationRecord"]
+
     if (previousApplication === undefined) {
       relationToPreviousApplicationRecord = "first"
     } else if (previousApplication.monotonic.scoringBootId === scoringBootId) {
@@ -417,6 +418,7 @@ export function createApplicationTimeMetadata(options: ApplicationTimeMetadataOp
     }
 
     let relationWithinScoringBoot: ApplicationTimelineEntry["ordering"]["relationWithinScoringBoot"]
+
     if (previousScoringBootEntry === undefined) {
       relationWithinScoringBoot = "first"
     } else if (comparison === 0) {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { OrganizationRow } from "../../legislation/persistence/queries/organization-relationships"
 import { projectOrganizationRow } from "./organization-summary-read-projection"
 

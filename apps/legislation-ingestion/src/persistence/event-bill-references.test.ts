@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { normalizeAlaskaScraperEvent } from "../ingestion/openstates/scraper-event-batch.js"
 import { resolveAgendaBillReferences } from "./event-bill-references.js"
 

@@ -21,6 +21,8 @@ import {
   uniqueIndex,
   uuid
 } from "drizzle-orm/pg-core"
+import type { z } from "zod"
+import type { Calibration } from "../keywords/types"
 
 export const blogWriterSchema = pgSchema("blog_writer")
 
@@ -123,7 +125,7 @@ export const keywordImports = blogWriterSchema.table(
     // The thresholds this run's recommendations were judged against, which are taken from the tenant's own results
     // rather than fixed. A merchant asking why a term missed the demand floor is asking about this row's numbers, and
     // they would otherwise be unrecoverable once the next import moved them.
-    calibration: jsonb("calibration").$type<Record<string, unknown>>(),
+    calibration: jsonb("calibration").$type<Calibration>(),
     requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     cost: numeric("cost", { precision: 12, scale: 6 }).notNull().default("0"),
@@ -420,7 +422,7 @@ export const tenantJobs = blogWriterSchema.table(
     jobType: text("job_type").notNull(),
     idempotencyKey: text("idempotency_key").notNull(),
     status: text("status").notNull().default("queued"),
-    cursor: jsonb("cursor").$type<Record<string, unknown>>(),
+    cursor: jsonb("cursor").$type<Record<string, z.util.JSONType>>(),
     attemptCount: integer("attempt_count").notNull().default(0),
     lastErrorCode: text("last_error_code"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -459,7 +461,7 @@ export const tenantResources = blogWriterSchema.table(
     locale: text("locale").notNull(),
     description: text("description").notNull().default(""),
     content: text("content").notNull().default(""),
-    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    metadata: jsonb("metadata").$type<Record<string, z.util.JSONType>>().notNull().default({}),
     isActive: boolean("is_active").notNull().default(true),
     isPublished: boolean("is_published").notNull().default(false),
     isAvailable: boolean("is_available").notNull().default(false),
@@ -776,7 +778,7 @@ export const blogRecommendations = blogWriterSchema.table(
     sectionLocator: text("section_locator").notNull(),
     anchorText: text("anchor_text").notNull(),
     rationale: text("rationale").notNull(),
-    evidence: jsonb("evidence").$type<Record<string, unknown>>().notNull().default({}),
+    evidence: jsonb("evidence").$type<Record<string, z.util.JSONType>>().notNull().default({}),
     ranker: text("ranker").notNull(),
     status: text("status").notNull().default("proposed"),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),

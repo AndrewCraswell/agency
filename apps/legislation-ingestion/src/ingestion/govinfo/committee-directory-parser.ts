@@ -185,18 +185,19 @@ function parseMembers(block: string, chamber: CongressionalChamber): GovInfoComm
 }
 
 function extractHeading(lines: readonly string[]): string | undefined {
-  const candidates = lines
-    .map((line) => line.trim())
-    .filter(
-      (line) =>
-        line.length > 2 &&
-        !line.startsWith("[") &&
-        !line.startsWith("(") &&
-        !/^[_-]+$/.test(line) &&
-        !line.startsWith("https://") &&
-        !/\bRoom\b|\(ph\)|\(f\)|The Capitol|Building|Majority:|Minority:/i.test(line) &&
-        !/^(SELECT AND SPECIAL COMMITTEES|JOINT COMMITTEES|OF THE|SUBCOMMITTEES)$/i.test(line)
-    )
+  const candidates = lines.flatMap((raw) => {
+    const line = raw.trim()
+
+    return line.length > 2 &&
+      !line.startsWith("[") &&
+      !line.startsWith("(") &&
+      !/^[_-]+$/.test(line) &&
+      !line.startsWith("https://") &&
+      !/\bRoom\b|\(ph\)|\(f\)|The Capitol|Building|Majority:|Minority:/i.test(line) &&
+      !/^(SELECT AND SPECIAL COMMITTEES|JOINT COMMITTEES|OF THE|SUBCOMMITTEES)$/i.test(line)
+      ? [line]
+      : []
+  })
 
   if (candidates.length === 0) {
     return undefined

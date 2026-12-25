@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { displayText } from "./displayText"
 
 it("only shortens display values and never cuts an astral character in half", () => {

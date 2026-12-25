@@ -8,6 +8,7 @@ import { changeManifest, formatManifest, parseManifest, pickPreviousManifests } 
 /** How often to start again when someone else commits to the same file. */
 const ATTEMPTS = 5
 const NOT_FOUND = 404
+
 /** GitHub's answers when the file isn't the one that the change started from. */
 const CONFLICTS = new Set([409, 422])
 
@@ -34,7 +35,7 @@ export function githubBaselines(options: GithubBaselinesOptions): BaselineStore 
   const send = githubApi(options)
 
   const addressOf = (name = "") =>
-    `contents/${[...folder.split("/"), name].filter(Boolean).map(encodeURIComponent).join("/")}`
+    `contents/${[...folder.split("/"), name].flatMap((part) => (part ? [encodeURIComponent(part)] : [])).join("/")}`
 
   async function listFiles(branch: string) {
     const response = await send(`${addressOf()}?ref=${encodeURIComponent(branch)}`)
@@ -83,6 +84,7 @@ export function githubBaselines(options: GithubBaselinesOptions): BaselineStore 
       for (let attempt = 1; ; attempt += 1) {
         const file = await findFile(branch, environment.id)
         const manifest = changeManifest(file && (await readManifest(file)), environment, changes)
+
         const response = await send(addressOf(`${environment.id}.json`), {
           method: "PUT",
           body: JSON.stringify({

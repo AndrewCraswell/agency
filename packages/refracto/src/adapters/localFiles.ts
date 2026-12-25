@@ -19,10 +19,12 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
 
   async function readRun(id: string): Promise<RunRecord | null> {
     const file = runFile(id)
+
     const changedAt = await stat(file).then(
       ({ mtimeMs }) => mtimeMs,
       () => null
     )
+
     const earlier = known.get(id)
 
     if (earlier && earlier.changedAt === changedAt) {
@@ -35,7 +37,7 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
       return null
     }
 
-    const run = JSON.parse(content) as RunRecord
+    const run: RunRecord = JSON.parse(content)
     known.set(id, { changedAt, run })
 
     return run
@@ -56,6 +58,7 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
 
   async function readManifests(): Promise<BaselineManifest[]> {
     const files = await listFolder(baselines)
+
     const manifests = await Promise.all(
       files.filter((file) => file.endsWith(".json")).map((file) => readManifest(path.join(baselines, file)))
     )
@@ -75,7 +78,7 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
       }
 
       return withFileLock(file, async () => {
-        const changed = await change(JSON.parse(await readFile(file, "utf8")) as RunRecord)
+        const changed = await change(JSON.parse(await readFile(file, "utf8")))
         await writeRun(changed)
 
         return changed

@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { describe, expect, it } from "vite-plus/test"
 import { normalizeCongressCommitteeMeeting, normalizeCongressHearing } from "./events.js"
 
 const context = { retrievedAt: new Date("2026-08-26T12:00:00.000Z") }
-const normalizeMeeting = (input: unknown) => normalizeCongressCommitteeMeeting(input, context)
+const normalizeMeeting = (input: JsonValue | undefined) => normalizeCongressCommitteeMeeting(input, context)
 
 describe("Congress event normalization", () => {
   it("normalizes a committee meeting with committees, witnesses, bills, and materials", () => {

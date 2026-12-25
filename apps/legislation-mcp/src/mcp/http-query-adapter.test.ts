@@ -1,20 +1,22 @@
+import assert from "node:assert/strict"
 import type { FetchLike } from "@repo/legislation-core/api-client/client"
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import { createLegislationResearchTools } from "@repo/legislation-core/research/tools"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { requestSignals } from "../request-signal.js"
 import { createMcpHttpQueryAdapter } from "./http-query-adapter.js"
 
 const correlationId = "mcp-correlation-id"
 
-function resourceResponse(data: unknown): Response {
+function resourceResponse(data: JsonValue): Response {
   return jsonResponse({ data, links: { self: "/api/resource" }, meta: { correlationId, warnings: [] } })
 }
 
-function pageResponse(data: readonly unknown[] = [], nextCursor: string | null = null, limit = 20): Response {
+function pageResponse(data: readonly JsonValue[] = [], nextCursor: string | null = null, limit = 20): Response {
   return jsonResponse({
     data,
     links: { next: null, self: "/api/page" },
@@ -49,7 +51,7 @@ function voteDetail(id = "vote:1", positions = votePositions(id)) {
   }
 }
 
-function searchResponse(data: readonly unknown[] = []): Response {
+function searchResponse(data: readonly JsonValue[] = []): Response {
   return jsonResponse({
     data,
     links: { next: null, self: "/api/search" },
@@ -66,7 +68,7 @@ function searchResponse(data: readonly unknown[] = []): Response {
   })
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(body: JsonValue, status = 200): Response {
   return new Response(JSON.stringify(body), {
     headers: { "content-type": "application/json", "x-correlation-id": correlationId },
     status
@@ -208,7 +210,7 @@ describe("createMcpHttpQueryAdapter", () => {
     expect(init?.method).toBe("POST")
     expect(new Headers(init?.headers).get("x-correlation-id")).toBe(correlationId)
     expect(new Headers(init?.headers).get("authorization")).toBe("Bearer api-token")
-    expect(JSON.parse(String(init?.body))).toMatchObject({ dataset: "bills", limit: 20 })
+    expect(JSON.parse(z.string().parse(init?.body))).toMatchObject({ dataset: "bills", limit: 20 })
   })
   it("gathers all 430 positions through the typed HTTP client and preserves published counts", async () => {
     const positions = votePositions()
@@ -508,7 +510,7 @@ describe("createMcpHttpQueryAdapter", () => {
       expect(page.truncated).toBe(cursor !== undefined)
 
       if (cursor !== undefined) {
-        expect(cursors.has(cursor)).toBe(false)
+        assert.ok(!cursors.has(cursor))
         cursors.add(cursor)
       }
 
@@ -890,7 +892,7 @@ describe("createMcpHttpQueryAdapter", () => {
     expect(new URL(String(url)).pathname).toBe(path)
     expect(init?.method).toBe(method)
     expect(Object.fromEntries(new URL(String(url)).searchParams)).toEqual(parameters)
-    expect(init?.body === undefined ? undefined : JSON.parse(String(init.body))).toEqual(body)
+    expect(init?.body === undefined ? undefined : JSON.parse(z.string().parse(init.body))).toEqual(body)
   })
 
   it.each([false, true])(
@@ -969,7 +971,7 @@ describe("createMcpHttpQueryAdapter", () => {
       const [url, init] = fetch.mock.calls[index] ?? []
       expect(new URL(String(url)).pathname).toBe("/api/records/collection")
       expect(init?.method).toBe("POST")
-      expect(JSON.parse(String(init?.body))).toEqual(expected)
+      expect(JSON.parse(z.string().parse(init?.body))).toEqual(expected)
     }
   })
 

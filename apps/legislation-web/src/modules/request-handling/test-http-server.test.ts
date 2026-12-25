@@ -4,7 +4,7 @@ import { AuthenticationError } from "@repo/legislation-core/auth/workos"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import { isString } from "es-toolkit"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { readJsonBody, sendApiJson } from "./api/http"
 import { close, createLegislationServer } from "./test-http-server"
 

@@ -105,7 +105,7 @@ function projectActivity(activity: PersonBillActivity, apiBaseUrl: string) {
   }
 }
 
-function isActivity(value: unknown): value is PersonBillActivity {
+function isActivity<Input>(value: Input): value is Input & PersonBillActivity {
   if (
     !isRecord(value) ||
     !isBillSummaryRead(value.bill) ||
@@ -242,7 +242,7 @@ function activityRole(value: string | undefined): BillActivityRole | undefined {
   throw new LegislationError("invalid_request", "role must be sponsor, cosponsor, author, or subject")
 }
 
-function isActivityRole(value: unknown): value is BillActivityRole {
+function isActivityRole<Input>(value: Input): value is Input & BillActivityRole {
   return value === "sponsor" || value === "cosponsor" || value === "author" || value === "subject"
 }
 
@@ -266,7 +266,7 @@ function queryText(url: URL, name: string, maximum: number): string | undefined 
   return value
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 

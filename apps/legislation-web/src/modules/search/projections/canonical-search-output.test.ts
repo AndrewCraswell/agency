@@ -1,5 +1,5 @@
 import { normalizeHttpBillSearchPage } from "@repo/legislation-core/research/canonical-search-output"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { normalizeDirectBillSearchPage, type DirectBillSearchPage } from "./canonical-search-output"
 
 function directPage(): DirectBillSearchPage {

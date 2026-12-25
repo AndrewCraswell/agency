@@ -1,4 +1,5 @@
 import { createDatabase } from "@repo/legislation-core/database/database"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { idempotencyKeys, runs, schedules, task, tasks, wait } from "@trigger.dev/sdk"
 import { loadConfig } from "../../config/config.js"
 import { AzureBlobArtifactStore } from "../../ingestion/documents/artifact-store.js"
@@ -24,7 +25,7 @@ export const stateContentWorker = task({
   retry: { outOfMemory: { machine: "large-2x" } },
   maxDuration: 7_200,
   queue: { name: "openstates-content", concurrencyLimit: 2 },
-  run: async (raw: unknown, { ctx }) => {
+  run: async (raw: JsonValue | undefined, { ctx }) => {
     const payload = stateContentPayload.parse(raw)
     requireStateContentActivation(payload.state, process.env.OPENSTATES_CONTENT_ENABLED_STATES)
     requireStateRepairScope(payload.state, payload.session, payload.extractionRepairs ?? [])
@@ -85,7 +86,7 @@ export const stateContentController = task({
   id: "openstates-content-controller",
   maxDuration: 14_400,
   queue: { name: "openstates-content-controller", concurrencyLimit: 2 },
-  run: async (raw: unknown, { ctx }) => {
+  run: async (raw: JsonValue | undefined, { ctx }) => {
     const payload = stateContentControllerPayload.parse(raw)
     requireStateContentActivation(payload.state, process.env.OPENSTATES_CONTENT_ENABLED_STATES)
 

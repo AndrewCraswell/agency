@@ -6,7 +6,7 @@ import { runCommand } from "../src/cli/processes.ts"
 const SOURCE = path.join(import.meta.dirname, "..", "..", "..")
 
 /** What the public repository holds, and where each file comes from. GitHub only runs workflows from one folder. */
-export const PUBLIC_FILES: Readonly<Record<string, string>> = {
+export const PUBLIC_FILES = {
   ".github/workflows/dashboard.yml": ".github/workflows/refracto-dashboard.yml",
   ".github/workflows/review.yml": ".github/workflows/refracto-review.yml",
   "README.md": "packages/refracto/action/README.md",
@@ -90,7 +90,7 @@ if (import.meta.main) {
   }
 
   const manifest = await readFile(path.join(SOURCE, "packages/refracto/package.json"), "utf8")
-  const { version } = JSON.parse(manifest) as { version: string }
+  const { version }: { version: string } = JSON.parse(manifest)
   const isTrial = option === "--dry-run"
   const isNew = await publishAction({ remote: `https://github.com/${repository}.git`, version, isTrial })
   const outcome = isTrial ? "would get" : "now has"

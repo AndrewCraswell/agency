@@ -33,7 +33,7 @@ if (!values.apply) {
     throw new Error("local_disposable_database_required")
   }
 
-  const required = (value: unknown) => z.string().min(1).parse(value)
+  const required = (value: string | undefined) => z.string().min(1).parse(value)
 
   const generation = z
     .string()

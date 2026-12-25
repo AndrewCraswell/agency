@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { ConnectionQueue } from "./connection-queue"
 
 describe("research connection queue", () => {
@@ -37,10 +37,9 @@ describe("research connection queue", () => {
     const caller = new AbortController()
     const cancellation = new Error("Stopped while waiting")
     const abandoned = queue.acquire(caller.signal)
-    const rejection = expect(abandoned).rejects.toBe(cancellation)
     const next = queue.acquire()
     caller.abort(cancellation)
-    await rejection
+    await expect(abandoned).rejects.toBe(cancellation)
     expect(queue.waitingCount).toBe(1)
     first()
     const releaseNext = await next

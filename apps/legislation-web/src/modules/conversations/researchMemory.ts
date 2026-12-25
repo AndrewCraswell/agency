@@ -46,7 +46,7 @@ export type ResearchObservation = {
 
 type HistoryMessage = { role: "user" | "assistant"; researchRunId?: string }
 
-function bytes(value: unknown) {
+function bytes<Payload>(value: Payload) {
   return Buffer.byteLength(JSON.stringify(value), "utf8")
 }
 

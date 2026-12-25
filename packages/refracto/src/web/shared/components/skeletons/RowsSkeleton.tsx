@@ -1,4 +1,5 @@
 import { Skeleton, SkeletonItem } from "@fluentui/react-components"
+import { roundPlaceholder } from "../../geometry.ts"
 import { SkeletonLine } from "./SkeletonLine.tsx"
 import { useSkeletonStyles } from "./skeletons.styles.ts"
 import { fadeOut, pickWidth, range } from "./skeletons.utils.ts"
@@ -23,7 +24,7 @@ export function RowsSkeleton({ label, count = 6 }: RowsSkeletonProps) {
           <span className={classes.rowStatus}>
             <SkeletonLine width="60%" />
           </span>
-          <SkeletonItem shape="circle" size={28} />
+          <SkeletonItem {...roundPlaceholder} size={28} />
           <span className={classes.rowEnd}>
             <SkeletonLine width="70%" />
           </span>

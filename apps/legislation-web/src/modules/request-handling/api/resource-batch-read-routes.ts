@@ -1,5 +1,5 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import {
@@ -150,7 +150,7 @@ function deduplicateRequestItems(items: readonly ResourceBatchRequestItem[]): Re
   })
 }
 
-function parseRequestItem(value: unknown, index: number): ResourceBatchRequestItem {
+function parseRequestItem(value: JsonValue | undefined, index: number): ResourceBatchRequestItem {
   if (!isRecord(value) || !hasExactKeys(value, ["type", "id"])) {
     throw new LegislationError("invalid_request", `items[${index}] must contain only type and id`)
   }
@@ -184,14 +184,14 @@ function matchesRequestedResource(value: unknown, item: ResourceBatchRequestItem
 }
 
 function isCanonicalResourceType(value: unknown): value is CanonicalResourceType {
-  return isString(value) && (CANONICAL_RESOURCE_TYPES as readonly string[]).includes(value)
+  return isString(value) && CANONICAL_RESOURCE_TYPES.some((candidate) => candidate === value)
 }
 
 function isResourceType(value: unknown): value is ResourceType {
-  return isString(value) && (RESOURCE_TYPES as readonly string[]).includes(value)
+  return isString(value) && RESOURCE_TYPES.some((candidate) => candidate === value)
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 

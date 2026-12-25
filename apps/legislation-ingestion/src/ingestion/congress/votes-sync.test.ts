@@ -1,12 +1,13 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { isNumber } from "es-toolkit"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { createMockDatabase } from "../../../tests/database.js"
 import type { CongressClient, CongressHouseVoteReference } from "./client.js"
 import type { CongressHouseVoteSnapshot } from "./votes.js"
 
 const mocks = vi.hoisted(() => ({
-  upsertFederalVote: vi.fn<(database: unknown, snapshot: CongressHouseVoteSnapshot) => Promise<void>>()
+  upsertFederalVote: vi.fn<(database: LegislationDatabase, snapshot: CongressHouseVoteSnapshot) => Promise<void>>()
 }))
 
 vi.mock("../../persistence/votes.js", () => ({
@@ -65,7 +66,7 @@ function createDatabaseHarness(initialOffset?: number) {
 
   const checkpointWrites: number[] = []
 
-  const database = {
+  const database = Object.assign(createMockDatabase(), {
     insert: () => ({
       values: (value: { cursor: JsonFields }) => ({
         onConflictDoUpdate: async () => {
@@ -84,7 +85,7 @@ function createDatabaseHarness(initialOffset?: number) {
     select: () => ({
       from: () => ({ where: () => ({ limit: async () => [] }) })
     })
-  } as unknown as LegislationDatabase
+  })
 
   return {
     checkpointWrites,

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterEach, expect, it } from "vitest"
+import { afterEach, expect, it } from "vite-plus/test"
 import { legalPassageLayoutContract } from "./passage-shapes.js"
 import { auditRegulatoryQualification } from "./qualification-audit.js"
 
@@ -169,7 +169,7 @@ it("verifies retained bytes and reports tokenizer readiness separately from tabl
     terminalIntegrity: true,
     tokenizerQualified: true,
     sourceReconstructionQualified: true,
-    tableShapeQualified: false,
+    tableBlocksQualified: false,
     totals: {
       editions: 1,
       records: 2,
@@ -207,8 +207,8 @@ it("accounts for an exact source-gap quarantine without claiming the table itsel
     tokenizerQualified: true,
     quarantinedSourceGapBlocks: 1,
     unresolvedTableBlocks: 0,
-    tableShapeAccounted: true,
-    tableShapeQualified: false,
+    tableBlocksAccountedFor: true,
+    tableBlocksQualified: false,
     sourceReviewHashes: [expect.stringMatching(/^[a-f0-9]{64}$/)]
   })
 })

@@ -55,23 +55,29 @@ export async function createFakeViteStorybook(
   { shared = "", files = {} }: { shared?: string; files?: Readonly<Record<string, string>> } = {}
 ): Promise<string> {
   const assets: Record<string, string> = {}
+
   const addAsset = (name: string, content: string) => {
     const file = `${name}-${hashBytes(content).slice(0, 8)}.js`
     assets[`assets/${file}`] = content
 
     return file
   }
+
   const sharedFile = addAsset("shared", shared)
+
   const storyFiles = Object.entries(stories).map(([id, script]) => ({
     id,
     importPath: `./src/${id}.stories.ts`,
     file: addAsset(id, `import "./${sharedFile}";export default async()=>{${script}\n}`)
   }))
+
   const early = [sharedFile, ...storyFiles.map(({ file }) => file)].map((file) => `./${file}`)
+
   const lines = storyFiles.map(
     ({ importPath, file }, index) =>
       `${JSON.stringify(importPath)}:()=>load(()=>import(\`./${file}\`),__vite__mapDeps([${index + 1},0]),import.meta.url)`
   )
+
   const main = addAsset(
     "iframe",
     `const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=${JSON.stringify(early)})))=>i.map(i=>d[i]);

@@ -59,12 +59,14 @@ try {
       [scope.jurisdictionId, scope.sessionId]
     )
 
+    const statuses: Record<string, number> = {}
+
     const report = {
       state: scope.state,
       session: scope.sessionId,
       bills: billRows.rows.length,
       bills_missing_routed_embeddings: 0,
-      document_statuses: {} as Record<string, number>,
+      document_statuses: statuses,
       ocr_processed: 0,
       unresolved_ocr: 0,
       processed_documents_without_sections: 0,

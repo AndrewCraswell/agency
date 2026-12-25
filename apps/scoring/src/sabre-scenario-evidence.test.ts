@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { Ajv2020 } from "ajv/dist/2020.js"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   projectSabreScenarioInput,
   runSabreScenarioEvidence,
@@ -62,6 +62,20 @@ function input(lines: readonly SabreScenarioLine[]): SabreScenarioInput {
   return { atUs: 0, id: "projection", lines }
 }
 
+function captureFailure(run: () => void) {
+  try {
+    run()
+  } catch (error) {
+    if (error instanceof SabreScenarioEvidenceError) {
+      return error
+    }
+
+    throw error
+  }
+
+  throw new Error("Expected non-monotonic Sabre evidence to fail")
+}
+
 describe("sabre golden-scenario evidence", () => {
   it("attributes scorer failures to the causal input and retains the cause", () => {
     const inputs: SabreScenarioInput[] = [
@@ -69,15 +83,12 @@ describe("sabre golden-scenario evidence", () => {
       { atUs: 9, id: "backward", lines: [] }
     ]
 
-    try {
-      runSabreScenarioEvidence(inputs)
-      throw new Error("Expected non-monotonic Sabre evidence to fail")
-    } catch (error) {
-      expect(error).toBeInstanceOf(SabreScenarioEvidenceError)
-      expect(error).toMatchObject({ inputId: "backward" })
-      expect((error as SabreScenarioEvidenceError).message).toContain("monotonic")
-      expect((error as SabreScenarioEvidenceError).cause).toBeInstanceOf(Error)
-    }
+    const error = captureFailure(() => runSabreScenarioEvidence(inputs))
+
+    expect(error).toBeInstanceOf(SabreScenarioEvidenceError)
+    expect(error).toMatchObject({ inputId: "backward" })
+    expect(error.message).toContain("monotonic")
+    expect(error.cause).toBeInstanceOf(Error)
   })
 
   it("normalizes a non-Error defensive cause", () => {

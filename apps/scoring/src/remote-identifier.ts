@@ -6,6 +6,7 @@
  * comparable without a lossy normalization step.
  */
 import { isString } from "es-toolkit"
+
 const REMOTE_IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/u
 
 /** Internal shared remote-identity predicate; this module is not package-exported. */

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest"
+import pg from "pg"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { planFrPublicationRecoveryPage, recordFrFinalizationFailure } from "./fr-publication-recovery.js"
 
 const scopeKey = "a".repeat(64)
@@ -39,7 +40,7 @@ describe("Federal Register publication recovery", () => {
       ]
     }))
 
-    const page = await planFrPublicationRecoveryPage({ query } as never, { scopeKey, limit: 2 })
+    const page = await planFrPublicationRecoveryPage(Object.assign(new pg.Pool(), { query }), { scopeKey, limit: 2 })
     expect(page).toMatchObject({
       selected: 2,
       exhausted: false,
@@ -58,7 +59,7 @@ describe("Federal Register publication recovery", () => {
   it("records a bounded diagnostic only while an issue remains ready", async () => {
     const query = vi.fn<() => Promise<{ rowCount: number; rows: never[] }>>(async () => ({ rowCount: 1, rows: [] }))
     await recordFrFinalizationFailure(
-      { query } as never,
+      Object.assign(new pg.Pool(), { query }),
       { manifestId, unitKey },
       new Error(`failure-${"x".repeat(300)}`)
     )

@@ -1,9 +1,12 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
+import { isBoolean, isNumber } from "es-toolkit"
 import { isString } from "es-toolkit"
-export function sanitizeTelemetry(value: unknown, key = "") {
+
+export function sanitizeTelemetry<Input>(value: Input, key = "") {
   const visited = new WeakSet<object>()
 
-  function visit(input: unknown, field: string, depth: number): unknown {
+  function visit<Value>(input: Value, field: string, depth: number): JsonValue | undefined {
     if (
       /token|secret|password|api[-_]?key|authorization|cookie|^headers$|^(billText|text|body|quote|sections|documents|responseBody)$/i.test(
         field
@@ -42,7 +45,11 @@ export function sanitizeTelemetry(value: unknown, key = "") {
     }
 
     if (!isDataObject(input)) {
-      return input
+      if (input === undefined) {
+        return undefined
+      }
+
+      return isBoolean(input) || isNumber(input) ? input : null
     }
 
     if (visited.has(input)) {

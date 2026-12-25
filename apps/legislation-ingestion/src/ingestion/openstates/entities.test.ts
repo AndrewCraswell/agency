@@ -1,5 +1,5 @@
 import { isOrganizationCivicFoundationComplete } from "@repo/legislation-core/domain/civic-foundation"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { mergeOpenStatesEntitySnapshots, normalizeOpenStatesCommittees, normalizeOpenStatesPeople } from "./entities.js"
 
 function organizationFoundationComplete(

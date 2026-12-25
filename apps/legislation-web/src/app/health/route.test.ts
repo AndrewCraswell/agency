@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT } from "./route"
 
 function request(method = "GET", correlationId?: string): NextRequest {

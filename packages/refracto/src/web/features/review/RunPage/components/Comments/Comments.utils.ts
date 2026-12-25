@@ -26,7 +26,7 @@ export function findChange({ changes }: RunDetails, { place }: Conversation): Ch
 }
 
 /** Says what a conversation is about, the way the list of changes does. */
-export function describeSubject(run: RunDetails, conversation: Conversation): { title: string; subtitle: string } {
+export function describeSubject(run: RunDetails, conversation: Conversation) {
   const { title, subtitle } = findChange(run, conversation) ?? { title: "Whole run", subtitle: "" }
 
   return { title, subtitle }
@@ -39,13 +39,16 @@ export function groupComments(
   { filter, search, meId, changeId }: CommentGroupOptions
 ): readonly CommentGroup[] {
   const text = search.trim().toLowerCase()
+
   const found = conversations.filter(
     (conversation) => fits(conversation, filter, meId) && describeAll(run, conversation).includes(text)
   )
+
   const blocking = found.filter(isHoldingUp)
   const others = found.filter((conversation) => !isHoldingUp(conversation))
   const here = others.filter(({ place }) => changeId !== undefined && place?.changeId === changeId)
   const rest = others.filter((conversation) => !here.includes(conversation))
+
   const groups: readonly CommentGroup[] = [
     { id: "blocking", label: "Has to be resolved first", conversations: blocking },
     { id: "here", label: "This story", conversations: here },

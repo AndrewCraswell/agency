@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { z } from "zod"
 
 it("filters actual native fetch propagation across two loopback origins", async () => {

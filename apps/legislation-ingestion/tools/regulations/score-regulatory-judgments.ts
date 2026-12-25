@@ -15,7 +15,7 @@ const { values } = parseArgs({
   }
 })
 
-async function load(value: unknown) {
+async function load<Input>(value: Input) {
   const path = resolve(z.string().min(1).parse(value))
   invariant((await stat(path)).size <= 32 * 1024 * 1024, "regulatory_review_input_byte_limit")
 

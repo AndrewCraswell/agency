@@ -16,17 +16,19 @@ import * as styles from "./VoteDetails.css"
 
 type Selection = Readonly<{ resultId: string; recordId: string }>
 
-const positionLabels: Record<string, string> = {
-  yes: "Yes",
-  no: "No",
-  absent: "Absent",
-  abstain: "Abstain",
-  "not-voting": "Not voting",
-  present: "Present",
-  proxy: "Proxy",
-  paired: "Paired",
-  other: "Other"
-}
+const positionLabels = new Map(
+  Object.entries({
+    yes: "Yes",
+    no: "No",
+    absent: "Absent",
+    abstain: "Abstain",
+    "not-voting": "Not voting",
+    present: "Present",
+    proxy: "Proxy",
+    paired: "Paired",
+    other: "Other"
+  })
+)
 
 export function VoteDetails({
   selection,
@@ -235,7 +237,7 @@ export function VoteDetails({
                           {position.name ?? "Name not published"}
                         </TableHead>
                         <TableCell className={styles.positionOption}>
-                          {positionLabels[position.option] ?? position.option}
+                          {positionLabels.get(position.option) ?? position.option}
                         </TableCell>
                       </TableRow>
                     ))}

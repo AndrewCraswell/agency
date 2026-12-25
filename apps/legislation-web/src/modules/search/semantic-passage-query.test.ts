@@ -1,7 +1,7 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vite-plus/test"
 import { buildSemanticPassageSearchQuery } from "./search"
 
 const pool = new pg.Pool({ connectionString: "postgresql://semantic-passage-query-test.invalid/legislation" })

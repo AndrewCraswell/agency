@@ -1,5 +1,5 @@
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { countEmbeddingIntegrity } from "./corpus.js"
 
 describe("embedding corpus validation", () => {

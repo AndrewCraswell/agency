@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { projectFederalRegisterAgencyReferences } from "./federal-register-agencies"
 
 it("uses publisher IDs and document-scoped identities without resolving organizations", () => {

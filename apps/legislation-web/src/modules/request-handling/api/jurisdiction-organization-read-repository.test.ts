@@ -1,7 +1,7 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import { drizzle } from "drizzle-orm/node-postgres"
 import pg from "pg"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vite-plus/test"
 import { buildJurisdictionOrganizationListQuery } from "../../legislation/persistence/queries/organization-relationships"
 import {
   buildJurisdictionExistenceQuery,
@@ -47,7 +47,7 @@ describe("jurisdiction organization repository", () => {
   })
 
   it("uses fixed classifications for commissions and committees", async () => {
-    const received: JurisdictionOrganizationListInput[] = []
+    const received: Array<JurisdictionOrganizationListInput & { classification: "commission" | "committee" }> = []
 
     const repository = new JurisdictionOrganizationRepository({
       jurisdictionExists: async () => true,
@@ -58,7 +58,7 @@ describe("jurisdiction organization repository", () => {
           classification,
           collection: classification === "commission" ? "commissions" : "committees",
           jurisdictionId
-        } as JurisdictionOrganizationListInput)
+        })
 
         return { items: [], truncated: false }
       }

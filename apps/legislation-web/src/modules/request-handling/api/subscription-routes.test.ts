@@ -3,7 +3,7 @@ import { runWithRequestContext } from "@repo/legislation-core/auth/request-conte
 import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import {
   type IdempotentResponse,
   type IdempotencyRequest,
@@ -168,7 +168,7 @@ function replayingMutationExecutor(
           )
         }
 
-        return { replayed: true, response: existing.response as IdempotentResponse<never> }
+        return { replayed: true, response: existing.response }
       }
 
       const response = await operation(repository)

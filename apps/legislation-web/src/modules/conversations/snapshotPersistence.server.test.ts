@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { researchSnapshotPersistence } from "./snapshotPersistence.server"
 
 const { createDatabase, withReadOnlyDatabase, configuration, pool } = vi.hoisted(() => {

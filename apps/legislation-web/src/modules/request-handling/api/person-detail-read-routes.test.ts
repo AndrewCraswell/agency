@@ -1,6 +1,6 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { createLogger } from "@repo/legislation-core/observability/logger"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import type { PersonDetailRead } from "../../legislation/persistence/queries/person-detail-read"
 import { close, createLegislationServer } from "../test-http-server"
 import { projectPersonRead } from "./people-read-routes"
@@ -234,9 +234,7 @@ describe("person detail read API handler", () => {
       meta: { correlationId: "person-detail", warnings: [] }
     })
 
-    await expect(
-      sourceResponse.json().then((body) => (body as { data: { sources: unknown } }).data.sources)
-    ).resolves.toEqual([
+    expect(await sourceResponse.json()).toHaveProperty("data.sources", [
       {
         isOfficial: true,
         provider: "congress",
@@ -254,9 +252,7 @@ describe("person detail read API handler", () => {
     ])
 
     const replay = await fetch(`${baseUrl}/api/people/person%3Aus%3Aalex-example`)
-    await expect(
-      replay.json().then((body) => (body as { data: { terms: [{ sources: unknown }] } }).data.terms[0].sources)
-    ).resolves.toEqual([
+    expect(await replay.json()).toHaveProperty("data.terms.0.sources", [
       {
         isOfficial: true,
         provider: "official-term-register",

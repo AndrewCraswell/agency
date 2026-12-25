@@ -1,6 +1,6 @@
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
 import pg from "pg"
-import { afterAll, beforeEach, expect, it, vi } from "vitest"
+import { afterAll, beforeEach, expect, it, vi } from "vite-plus/test"
 import { createLegalSearchCanary } from "./legal-search-canary"
 
 const mocks = vi.hoisted(() => ({

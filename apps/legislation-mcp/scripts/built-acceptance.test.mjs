@@ -242,7 +242,9 @@ async function waitForHealth(running, origin) {
       if (response.ok) {
         return
       }
-    } catch {}
+    } catch {
+      // The child may still be starting. Retry until the deadline.
+    }
 
     await delay(25)
   }
@@ -251,26 +253,18 @@ async function waitForHealth(running, origin) {
 }
 
 async function assertPublicRoutes(origin) {
-  for (const [path, expected] of [
-    ["/health", { commitSha: deploymentCommitSha, status: "ok" }],
-    ["/ready", { commitSha: deploymentCommitSha, status: "ready" }],
-    [
-      "/.well-known/oauth-protected-resource",
-      {
-        resource: environment.WORKOS_MCP_AUDIENCE,
-        authorization_servers: [environment.WORKOS_ISSUER],
-        bearer_methods_supported: ["header"]
-      }
-    ],
-    [
-      "/.well-known/oauth-protected-resource/mcp",
-      {
-        resource: environment.WORKOS_MCP_AUDIENCE,
-        authorization_servers: [environment.WORKOS_ISSUER],
-        bearer_methods_supported: ["header"]
-      }
-    ]
-  ]) {
+  const resource = {
+    resource: environment.WORKOS_MCP_AUDIENCE,
+    authorization_servers: [environment.WORKOS_ISSUER],
+    bearer_methods_supported: ["header"]
+  }
+
+  for (const [path, expected] of Object.entries({
+    "/health": { commitSha: deploymentCommitSha, status: "ok" },
+    "/ready": { commitSha: deploymentCommitSha, status: "ready" },
+    "/.well-known/oauth-protected-resource": resource,
+    "/.well-known/oauth-protected-resource/mcp": resource
+  })) {
     const response = await fetch(`${origin}${path}`, {
       headers: { "x-correlation-id": correlationId, "x-forwarded-host": "attacker.example.test" },
       signal: AbortSignal.timeout(5000)

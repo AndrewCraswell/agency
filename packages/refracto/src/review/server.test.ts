@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises"
 import { request } from "node:http"
 import path from "node:path"
 import { text } from "node:stream/consumers"
-import { describe, expect, it, onTestFinished, vi } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { createDemoSource } from "../../demo/createDemoSource.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { serveReview } from "./server.ts"
@@ -71,10 +71,12 @@ describe("the review server", () => {
   it("takes a comment with as many large pictures as it may have", async () => {
     const { send, origin } = await startServer()
     const picture = { width: 1600, height: 1600, scale: 1, background: "transparent" }
+
     const pictures = Array.from({ length: 6 }, () => ({
       ...picture,
       url: `data:image/webp;base64,${"A".repeat(3_000_000)}`
     }))
+
     const body = JSON.stringify({ place: null, isBlocking: false, message: { text: "", mentions: [], pictures } })
 
     expect(

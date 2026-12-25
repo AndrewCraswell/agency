@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { parseArgs } from "node:util"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { z } from "zod"
 import { createResearchModel, researchAgentSettings } from "../../src/modules/conversations/agent"
@@ -45,7 +46,7 @@ const { values } = parseArgs({
   }
 })
 
-async function save(file: string, value: unknown) {
+async function save(file: string, value: JsonValue | undefined) {
   assertSafeArtifact(value)
   await writeFile(file, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx" })
 }
@@ -76,7 +77,7 @@ const frozenManifestSchema = z.object({
 
 const candidateCheckpointSchema = z.object({ result: caseResultSchema, traceId: z.string(), observationId: z.string() })
 
-function print(value: unknown) {
+function print(value: JsonValue | undefined) {
   process.stdout.write(`${isString(value) ? value : JSON.stringify(value, null, 2)}\n`)
 }
 
@@ -599,7 +600,9 @@ async function main() {
   print({ directory, completed, modelCalls: budget.used, releaseApproved: false })
 }
 
-;(values.execute || values.resume ? withEvaluationLock(main) : main()).catch((cause: unknown) => {
+const completion = values.execute || values.resume ? withEvaluationLock(main) : main()
+
+completion.catch((cause: unknown) => {
   console.error(cause instanceof Error ? cause.message : "Evaluation failed.")
   process.exitCode = 1
 })

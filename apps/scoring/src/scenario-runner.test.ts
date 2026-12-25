@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isBoolean, isNumber, isString } from "es-toolkit"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { fixtureList, fixtureObject, fixtureRows } from "./fixture-data.js"
 import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
@@ -46,11 +46,11 @@ function temporaryDirectory(): string {
   return directory
 }
 
-function writeJson(path: string, value: unknown): void {
+function writeJson(path: string, value: JsonValue | undefined): void {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, "utf8")
 }
 
-function contentDigest(value: unknown): string {
+function contentDigest(value: JsonValue | undefined): string {
   return `sha256:${createHash("sha256")
     .update(`${JSON.stringify(value, null, 2)}\n`)
     .digest("hex")}`
@@ -60,7 +60,7 @@ function reportBytes(report: ScenarioRunReport): string {
   return serializeScenarioRunReport(report)
 }
 
-function invalidMutations(value: unknown): JsonValue[] {
+function invalidMutations(value: JsonValue | undefined): JsonValue[] {
   const mutations: JsonValue[] = []
 
   if (Array.isArray(value)) {
@@ -195,7 +195,7 @@ describe("golden scenario runner", () => {
       writeJson(path, scenario)
 
       const run = runScenario(path)
-      const inputs = scenario.inputs as { atUs: number; id: string }[]
+      const inputs = fixtureList(scenario.inputs).map((entry) => fixtureObject(entry))
       const actual = run.report.scenarios[0]?.classifications
 
       expect(run.exitCode).toBe(0)
@@ -1601,12 +1601,12 @@ describe("golden scenario runner", () => {
       "sabre.yellow-onset-clear"
     ])
 
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
-      coverage: { scenarioIds: string[]; status: string; traceabilityId: string }[]
-    }
+    const manifest = fixtureObject(JSON.parse(readFileSync(manifestPath, "utf8")))
 
     const coverage = (traceabilityId: string) =>
-      manifest.coverage.find((entry) => entry.traceabilityId === traceabilityId)
+      fixtureList(manifest.coverage)
+        .map((entry) => fixtureObject(entry))
+        .find((entry) => entry.traceabilityId === traceabilityId)
 
     expect(coverage("SABRE-02")).toMatchObject({
       status: "planned",

@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { ArtifactNotFoundError, AzureBlobArtifactStore, LocalArtifactStore } from "./artifact-store.js"
 
 const mocks = vi.hoisted(() => ({

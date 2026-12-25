@@ -1,10 +1,10 @@
 import path from "node:path"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { localFiles } from "../../adapters/localFiles.ts"
 import { localFolder } from "../../adapters/localFolder.ts"
 import type { ImageComparison, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import { saveDecisions, type Checkout } from "../../engine/decisions.ts"
-import { contrast, createResult, createRun } from "../../fixtures/results.ts"
+import { capturedOutcome, contrast, createResult, createRun } from "../../fixtures/results.ts"
 import { createTemporaryFolder } from "../../fixtures/temporaryFolder.ts"
 import { NotImplementedError } from "../notImplemented.ts"
 import { createLocalSource } from "./createLocalSource.ts"
@@ -15,6 +15,7 @@ async function openRun(run: RunRecord, checkout: Checkout = run) {
   const records = localFiles({ baselines: path.join(folder, "baselines"), runs: path.join(folder, "runs") })
   const blobs = localFolder(path.join(folder, "images"))
   await records.saveRun(run)
+
   const source = createLocalSource({
     project: "shop",
     projectDir: folder,
@@ -75,7 +76,11 @@ const failure = createResult({
 })
 
 /** The same failure, once it is recorded for the main branch. */
-const knownFailure = { ...failure, outcome: { ...failure.outcome, isKnown: true } } as StoryResult
+if (failure.outcome.status !== "failed") {
+  throw new Error("Expected a failed story")
+}
+
+const knownFailure: StoryResult = { ...failure, outcome: { ...failure.outcome, isKnown: true } }
 
 describe("showing a saved run", () => {
   it("uses the picture sizes that were saved with the run", async () => {
@@ -166,11 +171,13 @@ describe("a story that already fails on main", () => {
   it("doesn’t hold back its own change in another mode, but a new failure there does", async () => {
     const small = { key: "dialog--open/phone", mode: "phone" }
     const changedToo = createChange("dialog--open", small)
+
     const failsToo = createResult({
       ...failure,
       ...small,
       outcome: { status: "failed", reason: "render", message: "No theme.", image: null, content: null, isKnown: false }
     })
+
     const mixed = await openRun(createRun([knownFailure, changedToo]))
     const worse = await openRun(createRun([knownFailure, failsToo]))
     const approve = { verdicts: { "dialog--open": { phone: "approved" } }, acceptedIssues: {}, note: "" } as const
@@ -190,7 +197,7 @@ describe("a story that already fails on main", () => {
 
 describe("a flaky story", () => {
   const violations = [{ ...contrast, isNew: true }]
-  const { visual } = createEdit("card--default").outcome as Extract<StoryResult["outcome"], { status: "captured" }>
+  const { visual } = capturedOutcome(createEdit("card--default"))
 
   /** Opens a run whose stories still have the baselines that it compared them with, and whose pictures are all here. */
   async function openWithBaselines(...results: StoryResult[]) {
@@ -274,9 +281,11 @@ describe("a flaky story", () => {
 
   it("can have its new violations accepted without its picture becoming the baseline", async () => {
     const accessibility = { status: "checked", reused: false, strict: false, violations } as const
+
     const { source, readBaselines } = await openWithBaselines(
       createEdit("card--default", { outcome: { ...newOutcome, visual, accessibility } })
     )
+
     await source.setFlaky("run-1", ["card--default"], true)
     expect(await source.loadRun("run-1")).toMatchObject({ outcome: "review", counts: { open: 1 } })
 
@@ -298,6 +307,7 @@ describe("a flaky story", () => {
       mode: "phone",
       outcome: { status: "removed" }
     })
+
     const { source, readBaselines } = await openWithBaselines(createEdit("card--default"), removed)
     await source.setFlaky("run-1", ["card--default"], true)
     expect(await source.loadRun("run-1")).toMatchObject({
@@ -368,6 +378,7 @@ describe("a flaky story", () => {
       createEdit("card--default", { isFlaky: true }),
       createEdit("card--default", { key: "card--default/dark", mode: "dark" })
     )
+
     expect(await source.loadRun("run-1")).toMatchObject({
       outcome: "review",
       counts: { open: 1 },
@@ -518,12 +529,14 @@ describe("submitting a review", () => {
 
   it("decides on each mode of a story by itself", async () => {
     const dark = createEdit("card--default", { key: "card--default/dark", mode: "dark" })
-    const { visual } = createResult().outcome as Extract<StoryResult["outcome"], { status: "captured" }>
+    const { visual } = capturedOutcome(createResult())
+
     const same = createEdit("card--default", {
       key: "card--default/phone",
       mode: "phone",
       outcome: { ...newOutcome, visual }
     })
+
     const { source, records, blobs } = await openRun(createRun([createEdit("card--default"), dark, same]))
     await Promise.all([blobs.write(approvedImage, new Uint8Array(24)), blobs.write("new", new Uint8Array(24))])
     expect(await source.loadRun("run-1")).toMatchObject({
@@ -563,13 +576,15 @@ describe("submitting a review", () => {
   })
 
   it("settles a mode that only has new issues once each of them is ignored", async () => {
-    const { visual } = createResult().outcome as Extract<StoryResult["outcome"], { status: "captured" }>
+    const { visual } = capturedOutcome(createResult())
+
     const accessibility = {
       status: "checked",
       reused: false,
       strict: false,
       violations: [{ ...contrast, isNew: true }]
     } as const
+
     const run = createRun([createEdit("card--default", { outcome: { ...newOutcome, visual, accessibility } })])
     const { source, records } = await openRun(run)
     const baseline = { image: approvedImage, violations: {} }
@@ -586,6 +601,41 @@ describe("submitting a review", () => {
     })
 
     expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved", counts: { approved: 1, open: 0 } })
+    expect((await records.loadRun("run-1"))?.results).toMatchObject([
+      { ignoreReasons: { [contrast.rule]: "The brand needs this color" } }
+    ])
+  })
+
+  it("shows an issue that was ignored in the terminal, and keeps its reason when the picture is approved", async () => {
+    const { visual } = capturedOutcome(createEdit("card--default"))
+
+    const accessibility = {
+      status: "checked",
+      reused: false,
+      strict: false,
+      violations: [{ ...contrast, isNew: true }]
+    } as const
+
+    const run = createRun([createEdit("card--default", { outcome: { ...newOutcome, visual, accessibility } })])
+    const { source, records, blobs } = await openRun(run)
+    await blobs.write(approvedImage, new Uint8Array(24))
+    const { key, baseline } = run.results[0]!
+    await records.updateBaselines(run, [{ key, from: null, to: baseline }])
+    const reasons = { [contrast.rule]: "Fix is planned" }
+    await saveDecisions(records, run, [{ key, part: "violations", decision: "accepted", reasons }], run)
+
+    expect(await source.loadRun("run-1")).toMatchObject({
+      changes: [{ issues: [{ id: contrast.rule, states: { default: "ignored" } }] }]
+    })
+
+    await source.submitReview("run-1", {
+      verdicts: { "card--default": { default: "approved" } },
+      acceptedIssues: {},
+      note: ""
+    })
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved" })
+    expect((await records.loadRun("run-1"))?.results).toMatchObject([{ ignoreReasons: reasons }])
   })
 
   it("refuses a decision about a mode that the run doesn’t have", async () => {
@@ -605,6 +655,7 @@ describe("submitting a review", () => {
         accessibility: { status: "checked", reused: false, strict: false, violations: [{ ...contrast, isNew: true }] }
       }
     })
+
     const { source } = await openRun(createRun([withViolation]))
 
     await expect(
@@ -621,6 +672,7 @@ describe("submitting a review", () => {
         accessibility: { status: "checked", reused: false, strict: false, violations: [{ ...contrast, isNew: true }] }
       }
     })
+
     const { source, readBaselines } = await openRun(createRun([accepted]))
 
     await source.submitReview("run-1", {
@@ -661,7 +713,7 @@ describe("a changed story whose approved picture is on another computer", () => 
   it("can be approved once the picture is there", async () => {
     const run = createRun([createEdit("card--default")])
     const { source, records, blobs, readBaselines } = await openRun(run)
-    const [{ key, baseline }] = run.results as [StoryResult]
+    const { key, baseline } = run.results[0]!
     await records.updateBaselines(run, [{ key, from: null, to: baseline }])
     await blobs.write(approvedImage, new Uint8Array(24))
 
@@ -688,6 +740,7 @@ describe("a changed story whose approved picture is on another computer", () => 
 
   it("is different from a new story, and from one after a browser upgrade", async () => {
     const environment = { ...createRun([]).environment, id: "windows-old", browserVersion: "151" }
+
     const upgraded = createChange("card--default", {
       outcome: {
         ...newOutcome,
@@ -698,6 +751,7 @@ describe("a changed story whose approved picture is on another computer", () => 
         }
       }
     })
+
     const { source, readBaselines } = await openRun(createRun([upgraded, createChange("icon--new")]))
 
     expect((await source.loadRun("run-1"))?.changes).toMatchObject([

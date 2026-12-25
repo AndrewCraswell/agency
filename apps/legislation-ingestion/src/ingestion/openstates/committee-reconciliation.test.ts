@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { reconcileNorthCarolinaCommittees } from "./committee-reconciliation.js"
 
 const revision = "a".repeat(40)

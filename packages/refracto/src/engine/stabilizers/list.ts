@@ -1,4 +1,3 @@
-import type { Stabilizer } from "../../contracts/stabilizer.ts"
 import { animations } from "./animations.ts"
 import type { BuiltInStabilizer } from "./builtIn.ts"
 import { dates } from "./dates.ts"
@@ -14,9 +13,8 @@ import { videos } from "./videos.ts"
  * Everything that makes a picture repeatable. To add or remove a stabilizer, change its line here. In each moment, they
  * run in this order, and each one waits for the one before it.
  */
-export function listStabilizers(
-  own: Readonly<Record<string, Stabilizer>> = {}
-): Readonly<Record<string, BuiltInStabilizer>> {
+
+export function listStabilizers(own: Readonly<Record<string, BuiltInStabilizer>> = {}) {
   return {
     dates,
     randomness,
@@ -31,7 +29,7 @@ export function listStabilizers(
     ...own,
     // Last, because it draws the page again with everything that the others have changed.
     redraw
-  }
+  } satisfies Record<string, BuiltInStabilizer>
 }
 
 export function isBuiltIn(name: string): boolean {

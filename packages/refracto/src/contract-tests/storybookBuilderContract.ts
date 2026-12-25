@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { StorybookBuilder } from "../contracts/storybookBuilder.ts"
 
 /** Checks the promises that every Storybook builder makes. */

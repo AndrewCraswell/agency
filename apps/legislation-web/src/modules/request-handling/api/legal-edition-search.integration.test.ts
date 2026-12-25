@@ -7,7 +7,7 @@ import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
 import invariant from "tiny-invariant"
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test"
 import { z } from "zod"
 import { createLegalCoverageReader } from "./legal-coverage-read"
 import { createLegalEditionSearch } from "./legal-edition-search"
@@ -85,7 +85,7 @@ const fixtures = [0, 1].map((ordinal) => {
 
 const suite = sourceUrl === undefined || targetUrl === undefined ? describe.skip : describe
 
-suite.sequential("legal edition reader on real PostgreSQL", () => {
+suite("legal edition reader on real PostgreSQL", { concurrent: false }, () => {
   const source = new pg.Pool({ connectionString: sourceUrl, max: 2, connectionTimeoutMillis: 10_000 })
   const target = new pg.Pool({ connectionString: targetUrl, max: 2, connectionTimeoutMillis: 10_000 })
   const search = createLegalEditionSearch(source, target, [identity.organizationId])

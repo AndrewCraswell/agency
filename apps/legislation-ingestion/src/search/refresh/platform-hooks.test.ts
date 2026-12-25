@@ -1,5 +1,5 @@
 import { isAbsolute } from "node:path"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { railwayMaintenanceEnvironment, railwayServiceScale, stagingSchemaLeaseScriptPath } from "./platform-hooks.js"
 
 describe("refresh platform hooks", () => {

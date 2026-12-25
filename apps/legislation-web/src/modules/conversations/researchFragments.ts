@@ -1,10 +1,9 @@
 import { createHash } from "node:crypto"
 import { isDataObject } from "@repo/legislation-core/input"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { researchResultFragmentSchema } from "@repo/legislation-core/research/result-pages"
 import { z } from "zod"
 import { ResearchFailure } from "./researchFailure"
-
-type JsonValue = z.infer<ReturnType<typeof z.json>>
 
 type Assembly = { text: string; totalCharacters: number }
 
@@ -78,8 +77,8 @@ export function createResearchFragments() {
 
 export async function readCompleteResearchResult(
   tool: string,
-  initial: unknown,
-  load: (cursor: string, signal: AbortSignal) => Promise<unknown>,
+  initial: JsonValue | undefined,
+  load: (cursor: string, signal: AbortSignal) => Promise<JsonValue>,
   signal: AbortSignal
 ) {
   const fragments = createResearchFragments()

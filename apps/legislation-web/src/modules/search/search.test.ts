@@ -2,7 +2,7 @@ import { isDataObject } from "@repo/legislation-core/input"
 import { sql } from "drizzle-orm"
 import { PgDialect } from "drizzle-orm/pg-core"
 import { isString } from "es-toolkit"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   buildLexicalBillSearchQuery,
   buildLexicalBillVersionSnippetQuery,

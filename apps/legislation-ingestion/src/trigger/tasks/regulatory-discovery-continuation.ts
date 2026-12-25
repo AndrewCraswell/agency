@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { idempotencyKeys, tasks } from "@trigger.dev/sdk"
 import { z } from "zod"
@@ -13,9 +14,9 @@ const scopeSchema = z.strictObject({
 
 /** Replenishes a bounded source-stage window after canonical worker completion; it never registers a schedule. */
 export async function continueRegulatoryDiscoveryStage(
-  stageValue: unknown,
-  payloadValue: unknown,
-  scopeValue: unknown
+  stageValue: JsonValue | undefined,
+  payloadValue: JsonValue | undefined,
+  scopeValue: JsonValue | undefined
 ) {
   const stage = legalDiscoveryStageSchema.parse(stageValue)
   const payload = legalDiscoveryDispatchPayloadSchema.parse(payloadValue)

@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { readQueryStatistics, type QueryStatisticsClient } from "./query-statistics"
 
-function clientWithRows(extensionSchema: string | null): QueryStatisticsClient {
+function clientWithRows(extensionSchema: string | null) {
   return {
     query: vi
       .fn<QueryStatisticsClient["query"]>()
@@ -68,9 +68,9 @@ describe("readQueryStatistics", () => {
       statsReset: new Date("2026-09-20T12:00:00.000Z"),
       trackIoTiming: true
     })
-    expect(vi.mocked(client.query).mock.calls[2]?.[0]).not.toContain(" query,")
-    expect(vi.mocked(client.query).mock.calls[2]?.[0]).toContain("order by mean_exec_time desc")
-    expect(vi.mocked(client.query).mock.calls[2]?.[1]).toEqual([10])
+    expect(client.query.mock.calls[2]?.[0]).not.toContain(" query,")
+    expect(client.query.mock.calls[2]?.[0]).toContain("order by mean_exec_time desc")
+    expect(client.query.mock.calls[2]?.[1]).toEqual([10])
   })
 
   it("fails explicitly when the extension is unavailable", async () => {

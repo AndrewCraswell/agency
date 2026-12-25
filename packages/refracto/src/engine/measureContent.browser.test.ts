@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import type { Box } from "../contracts/runRecord.ts"
 import { createProject } from "../fixtures/fakeProject.ts"
 
@@ -6,6 +6,7 @@ it("finds the part of the page that a story draws on", async () => {
   const project = await createProject()
   const place = (style: string, content = "") => `<div style='position: absolute; ${style}'>${content}</div>`
   const show = (html: string) => `root.innerHTML = ${JSON.stringify(html)}`
+
   const { results } = await project.run({
     // The wrapper covers the whole page in its own color, as theme providers do.
     wrapped: show(
@@ -24,6 +25,7 @@ it("finds the part of the page that a story draws on", async () => {
     tall: show(place("left: 0; top: 2000px; width: 50px; height: 50px; background: green")),
     empty: ""
   })
+
   const content = Object.fromEntries(
     results.map(({ storyId, outcome }): [string, Box | null] => [
       storyId,

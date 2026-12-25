@@ -1,6 +1,6 @@
 [
   {
-    "shape": "html_blank_header",
+    "layout": "html_blank_header",
     "source": "ecfr",
     "editionId": "0c49cc90-ca79-48fb-87bf-355aecfe989c",
     "versionId": "22647649-463d-435a-91d4-8e370fbe939e",
@@ -19,7 +19,7 @@
     "sourceUrl": "https://www.ecfr.gov/api/versioner/v1/full/2026-09-09/title-7.xml"
   },
   {
-    "shape": "html_caption_only",
+    "layout": "html_caption_only",
     "source": "ecfr",
     "editionId": "ebeca63f-12e7-4371-ba01-cbf84568c710",
     "versionId": "47a1d1ae-2d6d-413f-a6e5-bd94228e73fd",
@@ -38,7 +38,7 @@
     "sourceUrl": "https://www.ecfr.gov/api/versioner/v1/full/2026-09-09/title-20.xml"
   },
   {
-    "shape": "gpo_blank_ruling_cell",
+    "layout": "gpo_blank_ruling_cell",
     "source": "annual",
     "editionId": "7691d5f9-b753-45ca-a3bd-3d94ee7fc1e2",
     "versionId": "35d671b9-f9dc-467b-b541-cc9b1829cf38",
@@ -57,7 +57,7 @@
     "sourceUrl": "https://www.govinfo.gov/bulkdata/CFR/2025/title-5/CFR-2025-title5-vol1.xml"
   },
   {
-    "shape": "html_blank_cells",
+    "layout": "html_blank_cells",
     "source": "ecfr",
     "editionId": "402c9c08-2f2f-4c0b-9ff6-98e75ce375a8",
     "versionId": "a2714615-9914-4415-ae44-8cedc254e7c1",

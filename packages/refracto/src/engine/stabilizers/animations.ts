@@ -19,26 +19,31 @@ export const animations: BuiltInStabilizer = {
     // same, because components wait for them.
     const frameMs = 1000 / 60
 
-    Element.prototype.animate = new Proxy(Element.prototype.animate, {
-      apply(animate, element: Element, args: Parameters<Element["animate"]>) {
-        const animation = Reflect.apply(animate, element, args)
-        // Chromium returns no animation for an element of a frame that is gone.
-        const effect = animation?.effect
-        const timing = effect?.getComputedTiming()
-        // One that runs backward, in part, or is cut short ends somewhere else.
-        const endsAtLastKeyframe =
-          timing?.direction === "normal" &&
-          timing.iterationStart === 0 &&
-          timing.iterations === 1 &&
-          timing.endDelay === 0
+    const { value: animate } = Object.getOwnPropertyDescriptor(Element.prototype, "animate") ?? {}
 
-        if (endsAtLastKeyframe && Number(timing.endTime) <= frameMs) {
-          effect?.updateTiming({ easing: "steps(1, jump-start)" })
-        }
+    if (!(animate instanceof Function)) {
+      return
+    }
 
-        return animation
+    Element.prototype.animate = function (...args) {
+      const animation: Animation = animate.apply(this, args)
+      // Chromium returns no animation for an element of a frame that is gone.
+      const effect = animation?.effect
+      const timing = effect?.getComputedTiming()
+
+      // One that runs backward, in part, or is cut short ends somewhere else.
+      const endsAtLastKeyframe =
+        timing?.direction === "normal" &&
+        timing.iterationStart === 0 &&
+        timing.iterations === 1 &&
+        timing.endDelay === 0
+
+      if (endsAtLastKeyframe && Number(timing.endTime) <= frameMs) {
+        effect?.updateTiming({ easing: "steps(1, jump-start)" })
       }
-    })
+
+      return animation
+    }
   },
   whenFinished() {
     /**
@@ -64,6 +69,7 @@ export const animations: BuiltInStabilizer = {
     /** Components also use animations as timers, for example for how long a message stays open. Those change nothing. */
     function isTimer({ effect }: Animation): boolean {
       const keyframes = effect instanceof KeyframeEffect ? effect.getKeyframes() : []
+
       const styles = keyframes.map(({ offset: _offset, computedOffset: _computed, easing: _easing, ...style }) =>
         JSON.stringify(style)
       )

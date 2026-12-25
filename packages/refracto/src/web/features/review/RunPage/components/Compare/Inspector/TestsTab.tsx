@@ -18,6 +18,7 @@ export interface TestsTabProps {
 
 export function TestsTab({ test, failure, isOldFailure = false }: TestsTabProps) {
   const classes = useTestsTabStyles()
+
   const note = isOldFailure && (
     <InlineMessage intent="info" title="Already failing on main.">
       It doesn’t block this change.
