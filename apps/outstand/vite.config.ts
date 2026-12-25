@@ -49,7 +49,7 @@ const include = [
 
 export default defineConfig({
   resolve: { dedupe: ["react", "react-dom", "@base-ui/react", "@buildkitgg/shadcn"] },
-  optimizeDeps: { include: [...include, "@drizzle-lab/visualizer", "drizzle-orm/sqlite-core"] },
+  optimizeDeps: { include: [...include, "@drizzle-lab/visualizer", "drizzle-orm", "drizzle-orm/sqlite-core"] },
   environments: {
     ssr: {
       optimizeDeps: {

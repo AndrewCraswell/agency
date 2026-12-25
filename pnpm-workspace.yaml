@@ -38,6 +38,8 @@ allowBuilds:
   "@depot/cli": true
   "@swc/core": true
   "@sentry/cli": false
+  "@scarf/scarf": false
+  workerd: false
 minimumReleaseAgeExclude:
   - rulesync@43.5.0
   - skills@1.7.6

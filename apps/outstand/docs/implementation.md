@@ -6,6 +6,8 @@ The Worker enables `fetch_redirect_error` so authenticated requests to Zernio, F
 
 ## Open a workspace
 
+On a fresh checkout, create `.dev.vars` in `apps/outstand`. Set `BETTER_AUTH_SECRET` to a new random value for this checkout. The local simulator needs no provider keys. Leave production credentials out of the file.
+
 Run `pnpm --filter outstand exec vp dev` from the Agency root. The development server uses [port 4137](http://127.0.0.1:4137/today). Postinstall generates the Base UI Vega package with BuildKit's shadcn-sync CLI. The generated files live under `node_modules`.
 
 - Open **Today** in a fresh browser context to get a private sample organization. The Worker seeds local D1 once for that browser. Dates use the week the sample was created.

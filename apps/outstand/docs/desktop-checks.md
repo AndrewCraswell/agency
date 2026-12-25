@@ -1,6 +1,7 @@
 # Desktop checks
 
-Start the sandbox with `pnpm exec vp dev` from the Outstand app directory. Run the checks below in a second terminal
+Follow the [local setup](implementation.md#open-a-workspace) to create a development secret. Start the sandbox with
+`pnpm exec vp dev` from the Outstand app directory. Run the checks below in a second terminal
 in the same directory. They require Chromium for the installed Playwright version. Set `OUTSTAND_BROWSER` to use
 a specific Chromium executable. The browser checks require the local simulator on 127.0.0.1 at port 4137.
 
