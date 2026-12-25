@@ -1,4 +1,4 @@
-import { Avatar } from "@fluentui/react-components"
+import { Avatar, Skeleton, SkeletonItem } from "@fluentui/react-components"
 import { useMediaQuery } from "@mantine/hooks"
 import type { ReactNode } from "react"
 import type { RunDetails, RunSummary } from "../../../../../review/model.ts"
@@ -13,14 +13,15 @@ import { useRunHeaderStyles } from "./RunHeader.styles.ts"
 import { RunMenu } from "./RunMenu.tsx"
 
 export interface RunHeaderProps {
-  run: RunDetails | RunSummary
+  /** Undefined while nothing is known about it yet. */
+  run: RunDetails | RunSummary | undefined
   /** Runs with nothing to decide have no comments and no reviewers. */
   isInReview?: boolean
   /** What is left to do for this person. */
   actions?: ReactNode
 }
 
-export const BACK_TO_RUNS = { to: "/runs", label: "Back to runs" } as const
+const BACK_TO_RUNS = { to: "/runs", label: "Back to runs" } as const
 
 const NARROW_QUERY = "(max-width: 1240px)"
 
@@ -29,6 +30,25 @@ export function RunHeader({ run, isInReview = false, actions }: RunHeaderProps) 
   const classes = useRunHeaderStyles()
   const ageOf = useAge()
   const isNarrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false })
+
+  if (!run) {
+    return (
+      <DetailHeader
+        back={BACK_TO_RUNS}
+        title={
+          <Skeleton aria-label="Loading the run" className={classes.loadingName}>
+            <SkeletonItem size={20} className={classes.nameLine} />
+          </Skeleton>
+        }
+        facts={
+          <Skeleton aria-hidden className={classes.loadingFacts}>
+            <SkeletonItem size={16} className={classes.factsLine} />
+          </Skeleton>
+        }
+      />
+    )
+  }
+
   const { author, pullRequest, startedAt } = run
 
   return (

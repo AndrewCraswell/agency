@@ -3,20 +3,20 @@ import { ArrowCounterclockwise20Regular } from "@fluentui/react-icons"
 import type { RunDetails } from "../../../../../../review/model.ts"
 import { useWithdrawReviewMutation } from "../../../../../shared/api/reviewApi.ts"
 import { useSave } from "../../../../../shared/hooks/useSave.ts"
-import type { Review } from "../../../useReview.ts"
+import { useReview } from "../../../useReview.ts"
 import { useSubmitReviewStyles } from "./SubmitReview.styles.ts"
 import { SubmitReviewDialog } from "./SubmitReviewDialog.tsx"
 
 export interface SubmitReviewProps {
   run: RunDetails
-  review: Review
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
 }
 
 /** Submits a review once nothing waits for a decision, or reopens the one that this person submitted. */
-export function SubmitReview({ run, review, isOpen, onOpenChange }: SubmitReviewProps) {
+export function SubmitReview({ run, isOpen, onOpenChange }: SubmitReviewProps) {
   const classes = useSubmitReviewStyles()
+  const review = useReview(run)
   const save = useSave()
   const [withdrawReview, { isLoading }] = useWithdrawReviewMutation()
 
