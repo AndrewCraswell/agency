@@ -1,20 +1,19 @@
-import { readFile } from "node:fs/promises"
-import path from "node:path"
 import { stripVTControlCharacters } from "node:util"
 import { memoize, isString } from "es-toolkit"
 import { TEST_LIMITS, type TestFailure, type TestRecord, type TestStep } from "../contracts/testRecord.ts"
 import { describeStep } from "./describeStep.ts"
-import { readSiteFile } from "./siteServer.ts"
+import type { ReadFile } from "./siteServer.ts"
 import { findSkippedSteps } from "./skippedSteps.ts"
 import { findSourceLine, leaveOutStorybook, readStack } from "./storyStack.ts"
 import type { RecordedCall, RecordedError, RecordedTest } from "./testRecorder.ts"
 
 export interface TestedStory {
   storyId: string
-  /** The file that defines the story, relative to `projectDir`. */
+  /** The file that defines the story. `readSource` reads it. */
   file: string | null
-  projectDir: string
-  buildDir: string
+  readSource: ReadFile
+  /** Reads a file of the finished Storybook. */
+  readSiteFile: ReadFile
   hasFailed: boolean
 }
 
@@ -114,15 +113,10 @@ function limitSteps(steps: readonly TestStep[]) {
 }
 
 async function describeFailure(error: RecordedError, playFunction: string, story: TestedStory): Promise<TestFailure> {
-  const { buildDir, projectDir, storyId } = story
+  const { readSiteFile, readSource, storyId } = story
   const places = leaveOutStorybook(readStack(error.stack))
-  const source = story.file && (await readFile(path.join(projectDir, story.file), "utf8").catch(() => null))
-
-  const readBuiltFile = memoize(async (file: string) => {
-    const bytes = await readSiteFile(buildDir, file)
-
-    return bytes && Buffer.from(bytes).toString("utf8")
-  })
+  const readBuiltFile = memoize(async (file: string) => decode(await readSiteFile(file)))
+  const source = story.file && decode(await readSource(story.file))
 
   const lines = await Promise.all(
     places.map((place) => findSourceLine(place, { playFunction, storyId, source, readBuiltFile }))
@@ -157,6 +151,10 @@ function readValues({ expected, message, received }: RecordedError): Pick<TestFa
   )?.groups
 
   return { expected: limit(values?.expected?.trim()), received: limit(values?.received?.trim()) }
+}
+
+function decode(bytes: Uint8Array | null): string | null {
+  return bytes && Buffer.from(bytes).toString("utf8")
 }
 
 /** Puts text on one line without the color codes of a terminal. */

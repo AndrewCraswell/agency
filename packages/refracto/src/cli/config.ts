@@ -15,8 +15,8 @@ import type { Stabilizer } from "../contracts/stabilizer.ts"
 import { writeFunction } from "../engine/pageStabilizers.ts"
 import { isBuiltIn, listStabilizers } from "../engine/stabilizers/list.ts"
 
-export type ResolvedConfig = Required<Omit<RefractoConfig, "storybooks" | "workers">> &
-  Pick<RefractoConfig, "storybooks" | "workers"> & {
+export type ResolvedConfig = Required<Omit<RefractoConfig, "farm" | "storybooks" | "workers">> &
+  Pick<RefractoConfig, "farm" | "storybooks" | "workers"> & {
     /** Relative to the project, or null when it has none. */
     configFile: string | null
   }
@@ -92,6 +92,8 @@ const configSchema = z.strictObject({
   builder: adapter<NonNullable<RefractoConfig["builder"]>>().optional(),
   packageManager: adapter<NonNullable<RefractoConfig["packageManager"]>>().optional(),
   runner: adapter<NonNullable<RefractoConfig["runner"]>>().optional(),
+  farm: adapter<NonNullable<RefractoConfig["farm"]>>().optional(),
+  machines: z.int().positive().optional(),
   blobs: adapter<NonNullable<RefractoConfig["blobs"]>>().optional(),
   records: adapter<NonNullable<RefractoConfig["records"]>>().optional(),
   storybooks: adapter<NonNullable<RefractoConfig["storybooks"]>>().optional(),
@@ -131,7 +133,9 @@ export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
     builder: config.builder ?? vite(),
     packageManager: config.packageManager ?? pnpm(),
     runner: config.runner ?? localRunner(),
-    blobs: config.blobs ?? localFolder(),
+    farm: config.farm,
+    machines: config.machines ?? 25,
+    blobs: config.blobs ?? config.farm?.images ?? localFolder(),
     records: config.records ?? localFiles(),
     storybooks: config.storybooks,
     reporters: config.reporters ?? [json(), junit()]

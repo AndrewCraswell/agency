@@ -33,6 +33,9 @@
     "./contract-tests/*": "./src/contract-tests/*.ts",
     "./contracts/*": "./src/contracts/*.ts",
     "./engine/contentTypes": "./src/engine/contentTypes.ts",
+    "./farm/answerObject": "./src/farm/answerObject.ts",
+    "./farm/coordinator": "./src/farm/coordinator.ts",
+    "./farm/farmAt": "./src/farm/farmAt.ts",
     "./hash": "./src/hash.ts",
     "./review/*": "./src/review/*.ts",
     "./story": "./src/story.ts"
@@ -129,6 +132,10 @@
       "./contracts/*": {
         "types": "./dist/contracts/*.d.ts",
         "default": "./dist/contracts/*.js"
+      },
+      "./farm/farmAt": {
+        "types": "./dist/farm/farmAt.d.ts",
+        "default": "./dist/farm/farmAt.js"
       },
       "./hash": {
         "types": "./dist/hash.d.ts",

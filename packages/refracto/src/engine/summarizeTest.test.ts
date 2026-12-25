@@ -3,10 +3,12 @@ import path from "node:path"
 import { expect, it } from "vite-plus/test"
 import { TEST_LIMITS } from "../contracts/testRecord.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
+import { readSiteFile } from "./siteServer.ts"
 import { summarizeTest, type TestedStory } from "./summarizeTest.ts"
 import type { RecordedCall, RecordedError, RecordedTest } from "./testRecorder.ts"
 
-const nowhere = { storyId: "dialog--open", file: null, projectDir: "", buildDir: "" }
+const nothing = async () => null
+const nowhere = { storyId: "dialog--open", file: null, readSource: nothing, readSiteFile: nothing }
 const passed: TestedStory = { ...nowhere, hasFailed: false }
 const failed: TestedStory = { ...nowhere, hasFailed: true }
 
@@ -139,7 +141,8 @@ it("finds the line in the story's file, and doesn't need the file", async () => 
     "export const Open = {\n  play: async () => {\n    await expect(1).toBe(2)\n  }\n}\n"
   )
   const test = recorded([], { code, error: error({ stack: "Error\n    at play (http://127.0.0.1/story.js:1:30)" }) })
-  const story = { ...failed, projectDir: folder, buildDir: folder, file: "Dialog.stories.tsx" }
+  const readFrom = (file: string) => readSiteFile(folder, file)
+  const story = { ...failed, readSource: readFrom, readSiteFile: readFrom, file: "Dialog.stories.tsx" }
 
   expect((await summarizeTest(test, story)).failure).toMatchObject({
     line: 3,

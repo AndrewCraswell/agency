@@ -10,7 +10,7 @@ export function projectFolder(project: string): string {
 }
 
 /** Keeps images in an object store. Projects share them, because an image's name comes from its content. */
-export function imagesIn(objects: ObjectStore): Required<BlobStore> {
+export function imagesIn(objects: Omit<ObjectStore, "list">): Required<BlobStore> {
   return {
     name: objects.name,
     ...filesIn(objects, (hash) => `images/${hash}.png`, "image/png"),
@@ -19,7 +19,7 @@ export function imagesIn(objects: ObjectStore): Required<BlobStore> {
 }
 
 function filesIn(
-  objects: ObjectStore,
+  objects: Omit<ObjectStore, "list">,
   keyFor: (hash: string) => string,
   contentType: string
 ): Pick<BlobStore, "read" | "write"> {

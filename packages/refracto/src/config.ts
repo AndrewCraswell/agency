@@ -1,4 +1,5 @@
 import type { BlobStore } from "./contracts/blobStore.ts"
+import type { CaptureFarm } from "./contracts/captureFarm.ts"
 import type { CaptureModes } from "./contracts/captureMode.ts"
 import type { CaptureRunner } from "./contracts/captureRunner.ts"
 import type { PackageManager } from "./contracts/packageManager.ts"
@@ -23,7 +24,13 @@ export interface RefractoConfig {
   stabilizers?: StabilizerSettings
   builder?: StorybookBuilder
   packageManager?: PackageManager
+  /** Opens the browsers of this machine. Defaults to the Chromium that Playwright installs. */
   runner?: CaptureRunner
+  /** Captures on many machines in the cloud instead of in the runner's browsers. */
+  farm?: CaptureFarm
+  /** How many of the farm's machines to use at most. Defaults to 25. A small run takes fewer. */
+  machines?: number
+  /** Where pictures are. With a farm, this has to be the place where the farm keeps them, which is also the default. */
   blobs?: BlobStore
   records?: RecordStore
   /** Where `refracto follow` saves the Storybook of each run. Without it, a dashboard can't open them. */

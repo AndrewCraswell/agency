@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 import { stripTypeScriptTypes } from "node:module"
 import { chromium } from "playwright"
 import { expect, it, onTestFinished } from "vite-plus/test"
-import { serveSite } from "./engine/siteServer.ts"
+import { readSiteFile, serveSite } from "./engine/siteServer.ts"
 import { createFakeStorybook } from "./fixtures/fakeStorybook.ts"
 import { openStories } from "./fixtures/openStories.ts"
 import { isRefracto } from "./story.ts"
@@ -37,7 +37,8 @@ it("tells a story that it is being captured", async () => {
 })
 
 it("is false in a normal Storybook, and without a browser", async () => {
-  const site = await serveSite(await createFakeStorybook(await createStories()))
+  const build = await createFakeStorybook(await createStories())
+  const site = await serveSite((file) => readSiteFile(build, file))
   const browser = await chromium.launch()
   onTestFinished(async () => {
     await browser.close()

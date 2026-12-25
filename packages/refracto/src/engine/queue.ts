@@ -1,30 +1,26 @@
-export interface QueueWorker<Item, Result> {
-  run(item: Item): Promise<Result>
+export interface QueueWorker<Item> {
+  run(item: Item): Promise<void>
   stop(): Promise<void>
 }
 
 /**
- * Shares items between workers, each taking the next item when it is free. Results keep the order of the items.
+ * Shares items between workers, each taking the next item when it is free. `next` returns null when there are none left.
  * If a worker rejects, the others finish their current item and stop.
  */
-export async function runQueue<Item, Result>(options: {
-  items: readonly Item[]
+export async function runQueue<Item>(options: {
+  next(this: void): Promise<Item | null>
   workers: number
-  startWorker(this: void): Promise<QueueWorker<Item, Result>>
-}): Promise<Result[]> {
-  const { items, startWorker } = options
-  const results: Result[] = []
-  let next = 0
+  startWorker(this: void): Promise<QueueWorker<Item>>
+}): Promise<void> {
+  const { next, startWorker, workers } = options
   let stopped = false
 
   async function work() {
     const worker = await startWorker()
 
     try {
-      while (!stopped && next < items.length) {
-        const index = next
-        next += 1
-        results[index] = await worker.run(items[index]!)
+      for (let item = await next(); item !== null && !stopped; item = await next()) {
+        await worker.run(item)
       }
     } catch (error) {
       stopped = true
@@ -34,13 +30,21 @@ export async function runQueue<Item, Result>(options: {
     }
   }
 
-  const count = Math.min(Math.max(1, options.workers), items.length)
-  const outcomes = await Promise.allSettled(Array.from({ length: count }, work))
+  const outcomes = await Promise.allSettled(Array.from({ length: workers }, work))
   const failure = outcomes.find((outcome) => outcome.status === "rejected")
 
   if (failure) {
     throw failure.reason
   }
+}
 
-  return results
+/** Hands out the items of a list, one at a time. */
+export function takeInTurn<Item>(items: readonly Item[]): () => Promise<Item | null> {
+  const left = items.values()
+
+  return async () => {
+    const { done, value } = left.next()
+
+    return done ? null : value
+  }
 }

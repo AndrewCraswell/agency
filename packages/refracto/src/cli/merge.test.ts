@@ -3,8 +3,8 @@ import { PNG } from "pngjs"
 import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import { localFolder } from "../adapters/localFolder.ts"
 import type { VisualResult } from "../contracts/runRecord.ts"
-import { createExternalFileLog } from "../engine/externalFiles.ts"
 import { saveCaptures } from "../engine/storySelection.ts"
+import { NOTHING_LOADED } from "../fixtures/nothingLoaded.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createRunProject } from "../fixtures/runProject.ts"
 import { hashBytes } from "../hash.ts"
@@ -82,8 +82,7 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
       expects: () => true
     },
     requestedFiles: new Map(),
-    externalFiles: createExternalFileLog(),
-    surprising: new Set()
+    traces: new Map([[button.key, NOTHING_LOADED]])
   })
 
   const mergeOnePart = async () => {

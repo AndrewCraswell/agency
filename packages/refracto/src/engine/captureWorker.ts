@@ -11,8 +11,8 @@ import type {
 import type { TestRecord } from "../contracts/testRecord.ts"
 import { checkAccessibility, markNewViolations, type AxeSource, type CheckCache } from "./accessibility.ts"
 import { writeBlob } from "./blobs.ts"
+import type { PlannedStory } from "./captureStories.ts"
 import type { ComparisonPool } from "./comparisonPool.ts"
-import type { ExternalAnswer } from "./externalFiles.ts"
 import { isSameFailure } from "./knownFailures.ts"
 import {
   compareLooks,
@@ -27,20 +27,21 @@ import {
 import { isStuck } from "./pageLimits.ts"
 import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import { savePreview } from "./previews.ts"
-import type { QueueWorker } from "./queue.ts"
+import type { ReadFile } from "./siteServer.ts"
 import type { StoredLook } from "./storedLook.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
-import { openStoryPage, type RequestWatcher, type StoryCapture, type StoryPage } from "./storyPage.ts"
+import { openStoryPage, type StoryCapture, type StoryPage } from "./storyPage.ts"
+import type { TraceLog } from "./storyTrace.ts"
 import { summarizeTest } from "./summarizeTest.ts"
 
 type StoryFailure = Extract<StoryCapture, { status: "failed" }>
 
-export interface CaptureWorkerOptions extends Pick<RequestWatcher, "onUnreachableHost"> {
+export interface CaptureWorkerOptions {
   session: CaptureSession
   siteUrl: string
-  /** Where the served Storybook and the project are, to find the line of a story that failed. */
-  buildDir: string
-  projectDir: string
+  /** Read the served Storybook and the project's stories, to find the line of a story that failed. */
+  readSiteFile: ReadFile
+  readSource: ReadFile
   modes: CaptureModes
   stabilizers: PreparedStabilizers
   timeoutMs: number
@@ -48,19 +49,18 @@ export interface CaptureWorkerOptions extends Pick<RequestWatcher, "onUnreachabl
   accessibility: { axe: AxeSource; cache: CheckCache | null } | null
   blobs: BlobStore
   comparisons: ComparisonPool
-  findBaseline(key: string): StoryBaseline
-  /** Called when the story with this key asks for a file of the Storybook, with its path. */
-  onSiteFile(file: string, key: string): void
-  /** Called when the story asks another host for a file. The result is called with what that host sent. */
-  onExternalRequest(host: string, key: string): (answer: ExternalAnswer) => void
-  onResult?(result: StoryResult): void
+  /** Notes what each story loads. */
+  trace: TraceLog
+}
+
+export interface CaptureWorker {
+  capture(this: void, story: PlannedStory): Promise<StoryResult>
+  stop(this: void): Promise<void>
 }
 
 /** Opens one browser page that captures stories one after another and compares each with its baseline. */
-export async function startCaptureWorker(
-  options: CaptureWorkerOptions
-): Promise<QueueWorker<StoryIdentity, StoryResult>> {
-  const { accessibility: checks, blobs, modes, session, siteUrl, stabilizers, timeoutMs } = options
+export async function startCaptureWorker(options: CaptureWorkerOptions): Promise<CaptureWorker> {
+  const { accessibility: checks, blobs, modes, session, siteUrl, stabilizers, timeoutMs, trace } = options
   let currentKey = ""
 
   const openPage = async () =>
@@ -69,9 +69,9 @@ export async function startCaptureWorker(
       siteUrl,
       stabilizers,
       timeoutMs,
-      onSiteFile: (file) => options.onSiteFile(file, currentKey),
-      onExternalRequest: (host) => options.onExternalRequest(host, currentKey),
-      onUnreachableHost: options.onUnreachableHost
+      onSiteFile: (file) => trace.addFile(currentKey, file),
+      onExternalRequest: (host) => trace.addExternalRequest(currentKey, host),
+      onUnreachableHost: (host) => trace.addUnreachableHost(currentKey, host)
     })
 
   let storyPage: StoryPage = await openPage()
@@ -82,7 +82,7 @@ export async function startCaptureWorker(
   }
 
   /** Captures a story. If the browser fails, a fresh page replaces the broken one, and the story gets one more try. */
-  async function capture(
+  async function openAndCapture(
     identity: StoryIdentity,
     mode: CaptureMode,
     options?: { settle: boolean }
@@ -137,10 +137,10 @@ export async function startCaptureWorker(
     { storyId, file }: StoryIdentity,
     { status, test }: StoryCapture
   ): Promise<{ test?: TestRecord }> {
-    const { buildDir, projectDir } = options
+    const { readSiteFile, readSource } = options
     const hasFailed = status === "failed"
 
-    return test ? { test: await summarizeTest(test, { storyId, file, projectDir, buildDir, hasFailed }) } : {}
+    return test ? { test: await summarizeTest(test, { storyId, file, readSource, readSiteFile, hasFailed }) } : {}
   }
 
   async function captureOutcome(
@@ -149,12 +149,12 @@ export async function startCaptureWorker(
   ): Promise<StoryOutcome> {
     const mode = modes[identity.mode]!
     const isKnown = (failure: StoryFailure) => knownFailure !== null && isSameFailure(knownFailure, failure)
-    let first = await capture(identity, mode)
+    let first = await openAndCapture(identity, mode)
     let unstable = false
 
-    // On a busy computer, a play function can give up too early. `capture` has already tried again if the browser failed.
+    // On a busy computer, a play function can give up too early. `openAndCapture` has already tried again if the browser failed.
     if (first.status === "failed" && first.reason !== "browser" && !isKnown(first)) {
-      const second = await capture(identity, mode, { settle: true })
+      const second = await openAndCapture(identity, mode, { settle: true })
 
       if (second.status === "captured") {
         unstable = true
@@ -193,7 +193,7 @@ export async function startCaptureWorker(
 
     // Once is enough for an approved look, even from another environment: it has already shown up twice.
     if (!unstable && !(approved && (await showsLook(options, approved, look)))) {
-      const second = await capture(identity, mode, { settle: true })
+      const second = await openAndCapture(identity, mode, { settle: true })
 
       if (second.status === "failed") {
         unstable = true
@@ -240,13 +240,12 @@ export async function startCaptureWorker(
   }
 
   return {
-    async run(identity: StoryIdentity): Promise<StoryResult> {
+    async capture({ identity, known }) {
       const startedAt = performance.now()
       currentKey = identity.key
-      const known = options.findBaseline(identity.key)
       const outcome = await captureOutcome(identity, known)
 
-      const result: StoryResult = {
+      return {
         ...identity,
         durationMs: Math.round(performance.now() - startedAt),
         baseline: known.baseline,
@@ -255,10 +254,6 @@ export async function startCaptureWorker(
         outcome,
         decisions: { image: null, violations: null }
       }
-
-      options.onResult?.(result)
-
-      return result
     },
     stop: () => storyPage.close().catch(() => undefined)
   }

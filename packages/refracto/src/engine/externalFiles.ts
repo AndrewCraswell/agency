@@ -130,24 +130,18 @@ export function createExternalFileLog() {
 
       return (answer) => void (request.answer = answer)
     },
-    /** Names a story's answers. Null when a request had none to compare with, or when one address gave two files. */
-    answersTo(key: string): string[] | null {
+    /** Returns a story's answers. Null when a request had none to compare with, or when one address gave two files. */
+    answersTo(key: string): ExternalAnswers | null {
       const answers = (requests.get(key) ?? []).map(({ answer }) => answer)
       const received = answers.filter((answer) => answer !== null)
       const files = new Map(received.map(({ url, hash }) => [url, hash]))
 
       return received.length === answers.length && received.every(({ url, hash }) => files.get(url) === hash)
-        ? [...new Set(received.map(nameAnswer))]
+        ? Object.fromEntries(received.map((answer) => [nameAnswer(answer), answer]))
         : null
-    },
-    answers: (): ExternalAnswers =>
-      Object.fromEntries(
-        [...requests.values()].flat().flatMap(({ answer }) => (answer ? [[nameAnswer(answer), answer]] : []))
-      )
+    }
   }
 }
-
-export type ExternalFileLog = ReturnType<typeof createExternalFileLog>
 
 /** Asks other hosts for these files again, and returns the names of the answers that are still the same. */
 export async function findSameAnswers(

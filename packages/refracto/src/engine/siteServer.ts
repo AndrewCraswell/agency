@@ -4,10 +4,13 @@ import path from "node:path"
 import { isString } from "es-toolkit"
 import { contentTypeOf } from "./contentTypes.ts"
 
+/** Reads a file by its path. Returns null when there is none. */
+export type ReadFile = (this: void, file: string) => Promise<Uint8Array | null>
+
 export interface SiteServer {
   url: string
-  /** Returns every file of the build that a page has asked for, by path. Null for one that isn't there. */
-  readRequestedFiles(this: void): Promise<Map<string, Uint8Array | null>>
+  /** Returns the path of every file of the build that a page has asked for since the last call, even if it isn't there. */
+  takeRequestedFiles(this: void): string[]
   close(): Promise<void>
 }
 
@@ -20,14 +23,15 @@ export async function readSiteFile(buildDir: string, file: string): Promise<Uint
 }
 
 /**
- * Serves a finished Storybook to capture browsers on this machine. `extraFiles` are served from memory by path.
+ * Serves a finished Storybook to capture browsers on this machine. `readSiteFile` reads its files, and `extraFiles` are served from memory by path.
  * Files are cached for good, because the build doesn't change while the server runs and each server has its own port.
  */
 export async function serveSite(
-  buildDir: string,
+  readSiteFile: ReadFile,
   extraFiles: Readonly<Record<string, Uint8Array>> = {}
 ): Promise<SiteServer> {
   const files = new Map<string, Promise<Uint8Array | null>>()
+  let requested: string[] = []
 
   function find(pathname: string): Uint8Array | Promise<Uint8Array | null> {
     const extraFile = extraFiles[pathname]
@@ -37,10 +41,17 @@ export async function serveSite(
     }
 
     const file = pathname.slice(1)
-    const known = files.get(file) ?? readSiteFile(buildDir, file)
-    files.set(file, known)
+    const known = files.get(file)
 
-    return known
+    if (known) {
+      return known
+    }
+
+    const reading = readSiteFile(file)
+    files.set(file, reading)
+    requested.push(file)
+
+    return reading
   }
 
   const server = createServer(async (request, response) => {
@@ -74,8 +85,12 @@ export async function serveSite(
 
   return {
     url: `http://127.0.0.1:${address.port}`,
-    readRequestedFiles: async () =>
-      new Map(await Promise.all([...files].map(async ([file, bytes]) => [file, await bytes] as const))),
+    takeRequestedFiles() {
+      const taken = requested
+      requested = []
+
+      return taken
+    },
     async close() {
       const closed = new Promise<void>((resolve) => server.close(() => resolve()))
       server.closeAllConnections()

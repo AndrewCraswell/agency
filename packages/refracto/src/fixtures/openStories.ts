@@ -4,7 +4,7 @@ import { onTestFinished } from "vite-plus/test"
 import type { StabilizerSettings } from "../contracts/stabilizer.ts"
 import { prepareStabilizers } from "../engine/pageStabilizers.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "../engine/renderingProfile.ts"
-import { serveSite } from "../engine/siteServer.ts"
+import { readSiteFile, serveSite } from "../engine/siteServer.ts"
 import { openStoryPage } from "../engine/storyPage.ts"
 import { createFakeStorybook } from "./fakeStorybook.ts"
 
@@ -23,7 +23,7 @@ export async function openStories(
     await cp(files, build, { recursive: true })
   }
 
-  const site = await serveSite(build)
+  const site = await serveSite((file) => readSiteFile(build, file))
   const browser = await chromium.launch({ args: [...CHROMIUM_LAUNCH_ARGS] })
   onTestFinished(async () => {
     await browser.close()

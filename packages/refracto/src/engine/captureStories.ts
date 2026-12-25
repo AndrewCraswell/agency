@@ -1,0 +1,90 @@
+import type { BlobStore } from "../contracts/blobStore.ts"
+import type { CaptureModes } from "../contracts/captureMode.ts"
+import type { CaptureSession } from "../contracts/captureRunner.ts"
+import type { StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
+import { AXE_PATH, type CheckCache } from "./accessibility.ts"
+import { startCaptureWorker } from "./captureWorker.ts"
+import { createComparisonPool } from "./comparisonPool.ts"
+import type { PreparedStabilizers } from "./pageStabilizers.ts"
+import { runQueue } from "./queue.ts"
+import { serveSite, type ReadFile } from "./siteServer.ts"
+import type { StoryBaseline } from "./storyBaseline.ts"
+import { createTraceLog, type StoryTrace } from "./storyTrace.ts"
+
+/** A story to capture, and what to compare it with. */
+export interface PlannedStory {
+  identity: StoryIdentity
+  known: StoryBaseline
+}
+
+export interface CapturedStory {
+  result: StoryResult
+  /** What it loaded. Something from another host can still arrive while the next stories are captured. */
+  readTrace(this: void): StoryTrace
+  /** Files of the Storybook that were asked for since the last story, by whichever story. */
+  requestedFiles: readonly string[]
+}
+
+export interface CaptureStoriesOptions {
+  session: CaptureSession
+  /** Reads a file of the finished Storybook. */
+  readSiteFile: ReadFile
+  /** Reads the file that defines a story, to find the line of a test that failed. */
+  readSource: ReadFile
+  modes: CaptureModes
+  stabilizers: PreparedStabilizers
+  timeoutMs: number
+  /** Null when accessibility checks are off for the whole run. */
+  accessibility: { axe: { version: string; source: Uint8Array }; cache: CheckCache | null } | null
+  blobs: BlobStore
+  workers: number
+  /** Returns the next story to capture, or null when there are none left. */
+  next(this: void): Promise<PlannedStory | null>
+  onCaptured(this: void, story: CapturedStory): void
+}
+
+/**
+ * Captures stories in the browsers of this machine, and compares each with its baseline. It knows nothing about the run they
+ * belong to, so it works the same for a whole run and for the stories that one machine of a farm gets.
+ */
+export async function captureStories(options: CaptureStoriesOptions): Promise<void> {
+  const { accessibility, next, onCaptured, readSiteFile, workers, ...shared } = options
+  const site = await serveSite(readSiteFile, accessibility ? { [AXE_PATH]: accessibility.axe.source } : {})
+  const comparisons = createComparisonPool()
+  const trace = createTraceLog()
+
+  try {
+    await runQueue({
+      next,
+      workers,
+      async startWorker() {
+        const worker = await startCaptureWorker({
+          ...shared,
+          readSiteFile,
+          siteUrl: site.url,
+          trace,
+          comparisons,
+          accessibility: accessibility && {
+            axe: { version: accessibility.axe.version, url: site.url + AXE_PATH },
+            cache: accessibility.cache
+          }
+        })
+
+        return {
+          stop: worker.stop,
+          async run(story) {
+            const result = await worker.capture(story)
+
+            onCaptured({
+              result,
+              readTrace: () => trace.read(result.key),
+              requestedFiles: site.takeRequestedFiles()
+            })
+          }
+        }
+      }
+    })
+  } finally {
+    await Promise.all([site.close(), comparisons.close()])
+  }
+}

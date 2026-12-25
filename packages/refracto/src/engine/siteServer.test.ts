@@ -3,7 +3,7 @@ import { request } from "node:http"
 import path from "node:path"
 import { expect, it, onTestFinished } from "vite-plus/test"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
-import { serveSite } from "./siteServer.ts"
+import { readSiteFile, serveSite } from "./siteServer.ts"
 
 async function startSite() {
   const directory = await createTemporaryFolder()
@@ -11,7 +11,11 @@ async function startSite() {
   await writeFile(path.join(directory, "secret.txt"), "secret")
   await writeFile(path.join(directory, "site", "index.html"), "<h1>Home</h1>")
   await writeFile(path.join(directory, "site", "my file.js"), "run()")
-  const server = await serveSite(path.join(directory, "site"), { "/extra/tool.js": Buffer.from("tool()") })
+
+  const server = await serveSite((file) => readSiteFile(path.join(directory, "site"), file), {
+    "/extra/tool.js": Buffer.from("tool()")
+  })
+
   onTestFinished(() => server.close())
 
   return server
@@ -52,15 +56,13 @@ it.each(["/missing.js", "/../secret.txt", "/%2e%2e/secret.txt", "/..%5Csecret.tx
   }
 )
 
-it("remembers which files of the build were asked for, and which of them weren't there", async () => {
-  const { url, readRequestedFiles } = await startSite()
+it("tells which files of the build were asked for since the last time, even when they weren't there", async () => {
+  const { url, takeRequestedFiles } = await startSite()
   await Promise.all(["/", "/my%20file.js?version=1", "/extra/tool.js", "/missing.js"].map((file) => fetch(url + file)))
 
-  expect(await readRequestedFiles()).toEqual(
-    new Map([
-      ["", Buffer.from("<h1>Home</h1>")],
-      ["my file.js", Buffer.from("run()")],
-      ["missing.js", null]
-    ])
-  )
+  expect(takeRequestedFiles().toSorted()).toEqual(["", "missing.js", "my file.js"])
+
+  await Promise.all(["/", "/other.js"].map((file) => fetch(url + file)))
+
+  expect(takeRequestedFiles()).toEqual(["other.js"])
 })

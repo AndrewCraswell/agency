@@ -23,7 +23,9 @@ describe("createExternalFileLog", () => {
       }
     })
 
-    return log.answersTo("button")?.map((name) => log.answers()[name])
+    const answered = log.answersTo("button")
+
+    return answered ? Object.values(answered) : undefined
   }
 
   it("keeps each different answer once", () => {
@@ -44,7 +46,7 @@ describe("createExternalFileLog", () => {
     log.addRequest("card")
     report(answerWith())
 
-    expect(log.answersTo("button")).toHaveLength(1)
+    expect(Object.values(log.answersTo("button") ?? {})).toEqual([answerWith()])
     expect(log.answersTo("card")).toBeNull()
   })
 })

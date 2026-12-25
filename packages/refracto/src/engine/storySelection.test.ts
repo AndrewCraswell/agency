@@ -4,8 +4,8 @@ import type { StoryOutcome, StoryResult } from "../contracts/runRecord.ts"
 import type { StoryFingerprints } from "../contracts/storybookBuilder.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { planCaptures } from "./capturePlan.ts"
-import { createExternalFileLog } from "./externalFiles.ts"
 import { joinSavedCaptures, saveCaptures, selectStories, takeOverResult, type SavedCaptures } from "./storySelection.ts"
+import { createTraceLog, type StoryTrace } from "./storyTrace.ts"
 
 const { environment, modes } = createRun([])
 const conditions = { settings: "settings", environment, rendererId: "image-1" }
@@ -52,12 +52,12 @@ const site = { "logo.svg": "logo" }
 const font = { url: "https://fonts.example/a.woff2", request: { "user-agent": "Chrome" }, hash: "font" }
 
 /** One story loads a font from another host, and another story gets no answer from it. */
-function createLog() {
-  const log = createExternalFileLog()
-  log.addRequest("online/default")(font)
-  log.addRequest("lost/default")
+function traceStories(results: readonly StoryResult[]): Map<string, StoryTrace> {
+  const log = createTraceLog()
+  log.addExternalRequest("online/default", "fonts.example")(font)
+  log.addExternalRequest("lost/default", "fonts.example")
 
-  return log
+  return new Map(results.map(({ key }) => [key, log.read(key)]))
 }
 
 function save(results: readonly StoryResult[], stories: Record<string, string>): SavedCaptures {
@@ -72,8 +72,7 @@ function save(results: readonly StoryResult[], stories: Record<string, string>):
     conditions,
     fingerprints: fingerprintsOf(stories),
     requestedFiles,
-    externalFiles: createLog(),
-    surprising: new Set()
+    traces: traceStories(results)
   })
 
   return saved!
@@ -212,8 +211,7 @@ describe("saveCaptures", () => {
     const options = {
       run: createRun([]),
       requestedFiles: new Map(),
-      externalFiles: createLog(),
-      surprising: new Set<string>()
+      traces: traceStories([])
     }
 
     expect(saveCaptures({ ...options, conditions, fingerprints: null })).toBeNull()

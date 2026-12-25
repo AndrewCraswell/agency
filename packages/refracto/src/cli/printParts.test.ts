@@ -3,9 +3,9 @@ import path from "node:path"
 import { expect, it, vi } from "vite-plus/test"
 import { fingerprintViteBuild } from "../adapters/viteBuild.ts"
 import { identifySettings } from "../engine/captureSettings.ts"
-import { createExternalFileLog } from "../engine/externalFiles.ts"
 import { saveCaptures } from "../engine/storySelection.ts"
 import { createFakeStorybook, createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
+import { NOTHING_LOADED } from "../fixtures/nothingLoaded.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createRunProject } from "../fixtures/runProject.ts"
 import { hashBytes } from "../hash.ts"
@@ -63,8 +63,7 @@ it("counts only the stories that a run with the same flag would capture", async 
     },
     fingerprints: await fingerprintViteBuild(before),
     requestedFiles: new Map(),
-    externalFiles: createExternalFileLog(),
-    surprising: new Set()
+    traces: new Map(keys.map((key) => [key, NOTHING_LOADED]))
   })
 
   await writeCaptures(path.join(project.directory, ".refracto"), captures!)
