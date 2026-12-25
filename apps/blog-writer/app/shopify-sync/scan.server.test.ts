@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { scanShopifyResources } from "./scan.server"
 
 const timestamps = { createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-02T00:00:00Z" }
@@ -8,7 +8,7 @@ function connection(nodes: unknown[], hasNextPage = false, endCursor: string | n
   return { nodes, pageInfo: { hasNextPage, endCursor } }
 }
 
-function response(connectionName: string, value: unknown) {
+function response<Input>(connectionName: string, value: Input) {
   return new Response(JSON.stringify({ data: { [connectionName]: value } }))
 }
 

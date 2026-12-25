@@ -130,14 +130,16 @@ export function isArticleHtmlEmpty(html: string) {
 const blockBoundaries = /<\/(?:p|h[1-6]|li|blockquote|pre|caption|th|td|tr)>|<br\s*\/?>|<hr\s*\/?>/gi
 const escapedEntities = /&(?:amp|lt|gt|quot|#39|nbsp);/g
 
-const entityText: Record<string, string> = {
-  "&amp;": "&",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&quot;": '"',
-  "&#39;": "'",
-  "&nbsp;": " "
-}
+const entityText = new Map(
+  Object.entries({
+    "&amp;": "&",
+    "&lt;": "<",
+    "&gt;": ">",
+    "&quot;": '"',
+    "&#39;": "'",
+    "&nbsp;": " "
+  })
+)
 
 /**
  * Flattens article HTML into the text a reader sees, one line per block.
@@ -147,7 +149,7 @@ export function articleHtmlToText(html: string) {
   const separated = sanitizeArticleHtml(html).replace(blockBoundaries, "\n")
 
   return sanitizeHtml(separated, { allowedTags: [], allowedAttributes: {} })
-    .replace(escapedEntities, (entity) => entityText[entity] ?? entity)
+    .replace(escapedEntities, (entity) => entityText.get(entity) ?? entity)
     .split("\n")
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter((line) => line !== "")

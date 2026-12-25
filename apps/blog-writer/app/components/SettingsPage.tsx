@@ -93,17 +93,19 @@ function getActionMessage(actionResult: ActionResult) {
       : "Keyword data has been updated. We automatically collect it each month."
   }
 
-  const messages: Record<string, string> = {
-    sync: "Store content is up to date.",
-    setBrandBrief: "Brand brief saved.",
-    addCompetitorDomain: "Competitor added.",
-    removeCompetitorDomain: "Competitor removed.",
-    subscribeToBlog: "Blog subscribed.",
-    unsubscribeFromBlog: "Blog unsubscribed.",
-    setKeywordMarket: "Search market saved."
-  }
+  const messages = new Map(
+    Object.entries({
+      sync: "Store content is up to date.",
+      setBrandBrief: "Brand brief saved.",
+      addCompetitorDomain: "Competitor added.",
+      removeCompetitorDomain: "Competitor removed.",
+      subscribeToBlog: "Blog subscribed.",
+      unsubscribeFromBlog: "Blog unsubscribed.",
+      setKeywordMarket: "Search market saved."
+    })
+  )
 
-  return messages[actionResult.intent] ?? "Action completed."
+  return messages.get(actionResult.intent) ?? "Action completed."
 }
 
 /**

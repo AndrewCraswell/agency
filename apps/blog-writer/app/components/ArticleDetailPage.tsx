@@ -1,6 +1,6 @@
 import { useMediaQuery } from "@mantine/hooks"
 import { isString } from "es-toolkit"
-import type { ButtonHTMLAttributes, ReactNode } from "react"
+import type { ReactNode } from "react"
 import { Fragment, useEffect, useRef, useState } from "react"
 import { Form, useFetcher, useNavigation, useSubmit } from "react-router"
 import { toArticleHandle } from "../articles/article-handle"
@@ -50,14 +50,11 @@ const DEFAULT_BLOG_HANDLE = "news"
  * The editor takes every pixel the window offers and the sidebar keeps a fixed width, because an article and its
  * settings need room to read. On a narrow viewport the sidebar drops under the editor rather than squeezing it.
  */
+// App Bridge reads this custom attribute when it redraws the native save button.
+const saveBarPrimaryAction = { variant: "primary" } as const
+
 const WIDE_COLUMNS = "minmax(0, 1fr) 20rem"
 const STACKED_COLUMNS = "minmax(0, 1fr)"
-
-/**
- * App Bridge renders the save bar's buttons itself and reads their variant from an attribute, which is not part of
- * the DOM button type.
- */
-const saveBarPrimaryAction = { variant: "primary" } as ButtonHTMLAttributes<HTMLButtonElement>
 
 /** The part of the App Bridge save bar element this page drives; the admin defines the rest. */
 type SaveBarElement = HTMLElement & { show?: () => Promise<void>; hide?: () => Promise<void> }
@@ -135,24 +132,28 @@ function getPublishingSummary(isPublished: boolean, hasUnpublishedChanges: boole
   return "This article isn't on your online store yet."
 }
 
-const SUCCESS_MESSAGES: Record<string, string> = {
-  refreshCrosslinks: "Storefront link suggestions are ready.",
-  refreshFurtherReading: "Further reading suggestions are ready.",
-  regenerateArticle: "The rewritten blog post is saved as a new version.",
-  addSuggestion: "Link added.",
-  removeSuggestion: "Link removed.",
-  saveArticle: "Your changes are saved as a new version.",
-  restoreRevision: "That version is now the working copy.",
-  deleteRevision: "That version is deleted.",
-  publishArticle: "Published to your online store.",
-  unpublishArticle: "Hidden from your online store."
-}
+const SUCCESS_MESSAGES = new Map(
+  Object.entries({
+    refreshCrosslinks: "Storefront link suggestions are ready.",
+    refreshFurtherReading: "Further reading suggestions are ready.",
+    regenerateArticle: "The rewritten blog post is saved as a new version.",
+    addSuggestion: "Link added.",
+    removeSuggestion: "Link removed.",
+    saveArticle: "Your changes are saved as a new version.",
+    restoreRevision: "That version is now the working copy.",
+    deleteRevision: "That version is deleted.",
+    publishArticle: "Published to your online store.",
+    unpublishArticle: "Hidden from your online store."
+  })
+)
 
 // A suggestion run that comes back with nothing worked exactly as asked, so it is reported plainly rather than as luck.
-const NO_SUGGESTION_MESSAGES: Record<string, string> = {
-  refreshCrosslinks: "No storefront links matched this article.",
-  refreshFurtherReading: "No further reading matched this article."
-}
+const NO_SUGGESTION_MESSAGES = new Map(
+  Object.entries({
+    refreshCrosslinks: "No storefront links matched this article.",
+    refreshFurtherReading: "No further reading matched this article."
+  })
+)
 
 /** Says why a suggestion panel is empty, because "none yet" reads the same whether the writer looked or not. */
 function getSuggestionEmptyMessage(
@@ -191,10 +192,10 @@ function ActionBanner({
   }
 
   if (suggestionCounts[actionResult.intent] === 0) {
-    return <s-banner tone="info">{NO_SUGGESTION_MESSAGES[actionResult.intent]}</s-banner>
+    return <s-banner tone="info">{NO_SUGGESTION_MESSAGES.get(actionResult.intent)}</s-banner>
   }
 
-  return <s-banner tone="success">{SUCCESS_MESSAGES[actionResult.intent] ?? "Done."}</s-banner>
+  return <s-banner tone="success">{SUCCESS_MESSAGES.get(actionResult.intent) ?? "Done."}</s-banner>
 }
 
 /** One suggestion, shown as a chip that adds with a plus and removes with the chip's cancel control. */

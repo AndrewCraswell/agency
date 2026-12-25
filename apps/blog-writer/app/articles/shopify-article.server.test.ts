@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { ShopifyArticleWriteError, writeShopifyArticle } from "./shopify-article.server"
 
 const blog = { id: "gid://shopify/Blog/1", title: "Field notes", handle: "field-notes" }
@@ -13,7 +13,7 @@ const article = {
 
 type Graphql = Parameters<typeof writeShopifyArticle>[0]
 
-function response(data: unknown) {
+function response<Input>(data: Input) {
   return new Response(JSON.stringify({ data }))
 }
 

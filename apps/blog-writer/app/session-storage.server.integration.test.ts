@@ -1,5 +1,5 @@
 import { Session } from "@shopify/shopify-api"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vite-plus/test"
 import { createSessionStorage, deleteShopSessions } from "./session-storage.server"
 
 const databaseUrl = process.env.BLOG_WRITER_TEST_DATABASE_URL

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import type { ShopifySyncRepository } from "../persistence/shopify-sync-repository.server"
 import { synchronizeShopifyStore } from "./synchronize.server"
 
@@ -9,7 +9,7 @@ const identity = {
   jobId: "20000000-0000-4000-8000-000000000001"
 }
 
-function repository(): ShopifySyncRepository {
+function repository() {
   return {
     begin: vi.fn<ShopifySyncRepository["begin"]>(async () => identity),
     applySnapshot: vi.fn<ShopifySyncRepository["applySnapshot"]>(async () => undefined),

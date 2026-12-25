@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { BACKLOG_DROPPABLE_ID, planBacklogInsertion, planDrop } from "./planDragState"
 
 const backlogIds = ["first", "second", "third"]
