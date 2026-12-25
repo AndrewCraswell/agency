@@ -1,5 +1,5 @@
 import { PNG } from "pngjs"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { imagesIn } from "../adapters/objectStorage.ts"
 import type { StoryOutcome, VisualResult } from "../contracts/runRecord.ts"
 import { memoryObjects } from "../fixtures/memoryObjects.ts"
@@ -8,6 +8,7 @@ import { measurePictures } from "./measurePictures.ts"
 
 const { environment } = createRun([])
 const comparison = { status: "unavailable" } as const
+
 const captured = (visual: VisualResult): StoryOutcome => ({
   status: "captured",
   visual,

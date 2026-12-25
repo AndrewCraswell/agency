@@ -1,7 +1,7 @@
 import type { CircuitJson } from "circuit-json"
 import { isString } from "es-toolkit"
 import { Circuit } from "tscircuit"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { minimalPrototypeBoard } from "./clean-sheet-board-architecture.js"
 import { faveroDataLine } from "./favero-data-line.circuit.js"
 import MinimalScoringPrototype, {
@@ -15,7 +15,7 @@ import { hub75Display, prototypeSounder } from "./prototype-peripherals.circuit.
 import { scoringConductorChannels } from "./scoring-conductor-interface.circuit.js"
 import { usbCPowerAssembly } from "./usb-c-power.circuit.js"
 
-let renderedPrototype: readonly Record<string, unknown>[] | undefined
+let renderedPrototype: CircuitJson | undefined
 
 function renderPrototype() {
   if (renderedPrototype) {
@@ -25,7 +25,7 @@ function renderPrototype() {
   const circuit = new Circuit()
   circuit.add(<MinimalScoringPrototype />)
   circuit.render()
-  renderedPrototype = circuit.getCircuitJson() as readonly Record<string, unknown>[]
+  renderedPrototype = circuit.getCircuitJson()
 
   return renderedPrototype
 }
@@ -41,7 +41,7 @@ describe("minimal scoring prototype baseline", () => {
       ethernet: "WIZ850io"
     })
 
-    expect(renderPrototype().find(({ type }) => type === "pcb_board")).toMatchObject({
+    expect(renderPrototype().find((element) => element.type === "pcb_board")).toMatchObject({
       solder_mask_color: "black",
       silkscreen_color: "white"
     })
@@ -66,7 +66,7 @@ describe("minimal scoring prototype baseline", () => {
     expect(circuit.filter(({ type }) => isString(type) && type.includes("error"))).toEqual([])
 
     const references = circuit
-      .filter(({ type }) => type === "source_component")
+      .filter((element) => element.type === "source_component")
       .map(({ name }) => name)
       .filter((name): name is string => isString(name))
 
@@ -91,7 +91,7 @@ describe("minimal scoring prototype baseline", () => {
     )
     expect(references).toHaveLength(39)
     expect(references.length).toBeLessThan(minimalPrototypeBoard.maximumPopulatedParts)
-    const cadComponents = circuit.filter(({ type }) => type === "cad_component")
+    const cadComponents = circuit.filter((element) => element.type === "cad_component")
     expect(cadComponents).toHaveLength(references.length)
     expect(cadComponents.every(({ model_step_url: stepUrl }) => isString(stepUrl))).toBe(true)
     expect(cadComponents.some(({ model_jscad: jscad }) => jscad !== undefined)).toBe(false)
@@ -100,7 +100,7 @@ describe("minimal scoring prototype baseline", () => {
     expect(references.some((reference) => /MUX|ADC|REF|STM32|ISOLAT/iu.test(reference))).toBe(false)
     expect(references).not.toEqual(expect.arrayContaining(["R_ETH_CS_PULLUP", "R_IR_PULLUP"]))
 
-    const orderFiles = createPrototypeOrderFiles(circuit as CircuitJson)
+    const orderFiles = createPrototypeOrderFiles(circuit)
     expect(orderFiles.bom.reduce((quantity, row) => quantity + row.quantity, 0)).toBe(39)
     expect(orderFiles.bom.every(({ estimatedUnitPriceUsd }) => estimatedUnitPriceUsd > 0)).toBe(true)
   }, 15_000)
@@ -110,24 +110,22 @@ describe("minimal scoring prototype baseline", () => {
 
     const sourceNames = new Map(
       circuit
-        .filter(({ type }) => type === "source_component")
+        .filter((element) => element.type === "source_component")
         .map(({ source_component_id: sourceComponentId, name }) => [sourceComponentId, name])
     )
 
     const connectedPortIds = new Set(
       circuit
-        .filter(({ type }) => type === "source_trace")
+        .filter((element) => element.type === "source_trace")
         .flatMap(({ connected_source_port_ids: portIds }) => (Array.isArray(portIds) ? portIds : []))
     )
 
     const unconnectedPorts = circuit
-      .filter(
-        ({ type, source_port_id: sourcePortId }) =>
-          type === "source_port" && isString(sourcePortId) && !connectedPortIds.has(sourcePortId)
-      )
+      .filter((element) => element.type === "source_port")
+      .filter(({ source_port_id: sourcePortId }) => isString(sourcePortId) && !connectedPortIds.has(sourcePortId))
       .map(
         ({ source_component_id: sourceComponentId, pin_number: pinNumber, name }) =>
-          `${String(sourceNames.get(sourceComponentId))}.${String(pinNumber)}:${String(name)}`
+          `${String(sourceComponentId === undefined ? undefined : sourceNames.get(sourceComponentId))}.${String(pinNumber)}:${String(name)}`
       )
       .sort()
 
@@ -157,7 +155,7 @@ describe("minimal scoring prototype baseline", () => {
       supply: "APP_3V3"
     })
     const circuit = renderPrototype()
-    const components = circuit.filter(({ type }) => type === "source_component")
+    const components = circuit.filter((element) => element.type === "source_component")
     expect(components.find(({ name }) => name === "BZ_SCORING")).toMatchObject({
       manufacturer_part_number: "PS1240P02BT"
     })
@@ -178,13 +176,16 @@ describe("minimal scoring prototype baseline", () => {
       },
       protocol: "Favero FULL-ARM-05 DATA-LINE, 2400 baud, 8N1"
     })
-    const components = renderPrototype().filter(({ type }) => type === "source_component")
+    const components = renderPrototype().filter((element) => element.type === "source_component")
     expect(components.filter(({ manufacturer_part_number: part }) => part === "4N32M")).toHaveLength(2)
     expect(components.filter(({ manufacturer_part_number: part }) => part === "5520250-2")).toHaveLength(2)
     expect(
       components
         .filter(({ name }) => name === "R_FAVERO_DATA_1_INPUT" || name === "R_FAVERO_DATA_2_INPUT")
-        .map(({ manufacturer_part_number: part, resistance }) => ({ part, resistance }))
+        .map((component) => ({
+          part: component.manufacturer_part_number,
+          resistance: "resistance" in component ? component.resistance : undefined
+        }))
     ).toEqual([
       { part: "RC0805FR-0782RL", resistance: 82 },
       { part: "RC0805FR-0782RL", resistance: 82 }
@@ -192,13 +193,14 @@ describe("minimal scoring prototype baseline", () => {
     expect(components.some(({ manufacturer_part_number: part }) => part === "AM26LV31EIPWR")).toBe(false)
 
     const circuit = renderPrototype()
-    const connector = circuit.find(({ type, name }) => type === "source_component" && name === "J_FAVERO_DATA_1")
+
+    const connector = circuit
+      .filter((element) => element.type === "source_component")
+      .find(({ name }) => name === "J_FAVERO_DATA_1")
 
     const connectorPorts = circuit
-      .filter(
-        ({ type, source_component_id: sourceComponentId }) =>
-          type === "source_port" && sourceComponentId === connector?.source_component_id
-      )
+      .filter((element) => element.type === "source_port")
+      .filter(({ source_component_id: sourceComponentId }) => sourceComponentId === connector?.source_component_id)
       .map(({ name, pin_number: pinNumber }) => ({ name, pinNumber }))
 
     expect(connectorPorts).toEqual([
@@ -209,16 +211,16 @@ describe("minimal scoring prototype baseline", () => {
     ])
 
     const sourceNets = new Map(
-      circuit.filter(({ type }) => type === "source_net").map(({ source_net_id: id, name }) => [id, name])
+      circuit.filter((element) => element.type === "source_net").map(({ source_net_id: id, name }) => [id, name])
     )
 
-    const sourcePorts = circuit.filter(({ type }) => type === "source_port")
-    const sourceTraces = circuit.filter(({ type }) => type === "source_trace")
+    const sourcePorts = circuit.filter((element) => element.type === "source_port")
+    const sourceTraces = circuit.filter((element) => element.type === "source_trace")
 
     for (const index of [1, 2]) {
-      const channelConnector = circuit.find(
-        ({ type, name }) => type === "source_component" && name === `J_FAVERO_DATA_${index}`
-      )
+      const channelConnector = circuit
+        .filter((element) => element.type === "source_component")
+        .find(({ name }) => name === `J_FAVERO_DATA_${index}`)
 
       const channelPortIds = new Set(
         sourcePorts
@@ -248,7 +250,7 @@ describe("minimal scoring prototype baseline", () => {
       regulatorModule: "Pololu D36V50F5 5V step-down regulator"
     })
 
-    const sourceComponents = circuit.filter(({ type }) => type === "source_component")
+    const sourceComponents = circuit.filter((element) => element.type === "source_component")
     expect(sourceComponents.find(({ name }) => name === "U_USB_C_PD")).toMatchObject({
       manufacturer_part_number: "5807"
     })
@@ -256,27 +258,27 @@ describe("minimal scoring prototype baseline", () => {
       manufacturer_part_number: "D36V50F5"
     })
 
-    const pdMountingHoles = circuit.filter(
-      ({ type, pcb_component_id: pcbComponentId }) =>
-        type === "pcb_hole" &&
+    const pdMountingHoles = circuit
+      .filter((element) => element.type === "pcb_hole")
+      .filter(({ pcb_component_id: pcbComponentId }) =>
         circuit.some(
-          ({ type: candidateType, source_component_id: sourceComponentId, pcb_component_id: candidatePcbId }) =>
-            candidateType === "pcb_component" &&
-            candidatePcbId === pcbComponentId &&
+          (candidate) =>
+            candidate.type === "pcb_component" &&
+            candidate.pcb_component_id === pcbComponentId &&
             sourceComponents.some(
               ({ source_component_id: candidateSourceId, name }) =>
-                candidateSourceId === sourceComponentId && name === "U_USB_C_PD"
+                candidateSourceId === candidate.source_component_id && name === "U_USB_C_PD"
             )
         )
-    )
+      )
 
     expect(pdMountingHoles).toHaveLength(2)
 
     const pdSource = sourceComponents.find(({ name }) => name === "U_USB_C_PD")
     const regulatorSource = sourceComponents.find(({ name }) => name === "U_V5_REGULATOR")
-    const sourcePorts = circuit.filter(({ type }) => type === "source_port")
+    const sourcePorts = circuit.filter((element) => element.type === "source_port")
 
-    const portId = (sourceComponentId: unknown, name: string) =>
+    const portId = (sourceComponentId: string | undefined, name: string) =>
       sourcePorts.find(
         ({ source_component_id: candidateSourceId, name: candidateName }) =>
           candidateSourceId === sourceComponentId && candidateName === name
@@ -288,7 +290,7 @@ describe("minimal scoring prototype baseline", () => {
     const regulatorVin2PortId = portId(regulatorSource?.source_component_id, "VIN_2")
     const regulatorGroundPortId = portId(regulatorSource?.source_component_id, "GND_IN_1")
     const regulatorGround2PortId = portId(regulatorSource?.source_component_id, "GND_IN_2")
-    const sourceTraces = circuit.filter(({ type }) => type === "source_trace")
+    const sourceTraces = circuit.filter((element) => element.type === "source_trace")
 
     expect(
       sourcePorts
@@ -317,19 +319,19 @@ describe("minimal scoring prototype baseline", () => {
 
     const sourceNames = new Map(
       circuit
-        .filter(({ type }) => type === "source_component")
+        .filter((element) => element.type === "source_component")
         .map(({ source_component_id: sourceComponentId, name }) => [sourceComponentId, name])
     )
 
     const cadByReference = new Map(
       circuit
-        .filter(({ type }) => type === "cad_component")
+        .filter((element) => element.type === "cad_component")
         .map((component) => [sourceNames.get(component.source_component_id), component])
     )
 
     const pcbByReference = new Map(
       circuit
-        .filter(({ type }) => type === "pcb_component")
+        .filter((element) => element.type === "pcb_component")
         .map((component) => [sourceNames.get(component.source_component_id), component])
     )
 
@@ -434,11 +436,13 @@ describe("minimal scoring prototype baseline", () => {
       const pcbComponentId = pcbByReference.get(reference)?.pcb_component_id
 
       const contactHoles = circuit
-        .filter(
-          ({ type, pcb_component_id: holePcbComponentId }) =>
-            type === "pcb_plated_hole" && holePcbComponentId === pcbComponentId
-        )
-        .map(({ x, y, hole_diameter: holeDiameter }) => ({ x, y, holeDiameter }))
+        .filter((element) => element.type === "pcb_plated_hole")
+        .filter(({ pcb_component_id: holePcbComponentId }) => holePcbComponentId === pcbComponentId)
+        .map((hole) => ({
+          x: hole.x,
+          y: hole.y,
+          holeDiameter: "hole_diameter" in hole ? hole.hole_diameter : undefined
+        }))
         .toSorted((left, right) => Number(left.x) - Number(right.x) || Number(left.y) - Number(right.y))
 
       const stepTailCenters = retainedStepContactTailOffsets
@@ -451,10 +455,13 @@ describe("minimal scoring prototype baseline", () => {
     const faveroOnePcbId = pcbByReference.get("J_FAVERO_DATA_1")?.pcb_component_id
     expect(
       circuit
-        .filter(
-          ({ type, pcb_component_id: pcbComponentId }) => type === "pcb_hole" && pcbComponentId === faveroOnePcbId
-        )
-        .map(({ x, y, hole_diameter: holeDiameter }) => ({ x, y, holeDiameter }))
+        .filter((element) => element.type === "pcb_hole")
+        .filter(({ pcb_component_id: pcbComponentId }) => pcbComponentId === faveroOnePcbId)
+        .map((hole) => ({
+          x: hole.x,
+          y: hole.y,
+          holeDiameter: "hole_diameter" in hole ? hole.hole_diameter : undefined
+        }))
     ).toEqual([
       { x: 45.08, y: -39.42, holeDiameter: 3.25 },
       { x: 34.92, y: -39.42, holeDiameter: 3.25 }
@@ -477,7 +484,7 @@ describe("minimal scoring prototype baseline", () => {
     ])
 
     const references = renderPrototype()
-      .filter(({ type }) => type === "source_component")
+      .filter((element) => element.type === "source_component")
       .map(({ name }) => name)
 
     expect(references.filter((reference) => isString(reference) && reference.includes("_SENSE"))).toEqual([])
@@ -491,7 +498,7 @@ describe("minimal scoring prototype baseline", () => {
       scan: "1/16",
       signals: ["R1", "G1", "B1", "R2", "G2", "B2", "A", "B", "C", "D", "CLK", "LAT", "OE"]
     })
-    const components = renderPrototype().filter(({ type }) => type === "source_component")
+    const components = renderPrototype().filter((element) => element.type === "source_component")
     expect(components.find(({ name }) => name === "J_HUB75_DATA")).toMatchObject({
       manufacturer_part_number: "TST-108-02-G-D"
     })

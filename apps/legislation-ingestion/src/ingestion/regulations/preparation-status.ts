@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isLegalSearchDatabaseName } from "@repo/legislation-core/legal-text/search-database-role"
 import type pg from "pg"
 import invariant from "tiny-invariant"
@@ -11,7 +12,7 @@ export const legalPreparationStatusRequestSchema = z.strictObject({
 })
 
 /** Operator checkpoint inspection only. Never acknowledges indexing or certifies passage/embedding integrity. */
-export async function inspectLegalPreparationStatus(pool: pg.Pool, unparsed: unknown) {
+export async function inspectLegalPreparationStatus(pool: pg.Pool, unparsed: JsonValue | undefined) {
   const input = legalPreparationStatusRequestSchema.parse(unparsed)
   const client = await pool.connect()
 

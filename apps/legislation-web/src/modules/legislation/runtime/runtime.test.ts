@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { createNextLegislationRuntime, type NextLegislationRuntimeApplication } from "./runtime"
 
 function createApplication(readiness: NextLegislationRuntimeApplication["readiness"]) {

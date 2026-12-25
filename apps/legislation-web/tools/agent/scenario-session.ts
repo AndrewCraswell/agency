@@ -83,7 +83,7 @@ export class ScenarioSession {
     await rename(temporary, join(this.directory, "state.json"))
   }
 
-  async record(event: string, data: unknown) {
+  async record<Data>(event: string, data: Data) {
     await appendFile(
       join(this.directory, "events.jsonl"),
       JSON.stringify(redactCredentials({ at: new Date().toISOString(), event, data })) + "\n"
@@ -329,6 +329,6 @@ export class ScenarioSession {
   }
 }
 
-export function parseCapture(value: unknown) {
+export function parseCapture<Input>(value: Input) {
   return z.object({ snapshot: snapshotSchema, visible: visibleConversationSchema }).parse(value)
 }

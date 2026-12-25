@@ -1,5 +1,5 @@
 import { confirm, isCancel, log, select } from "@clack/prompts"
-import { beforeEach, expect, it, onTestFinished, vi } from "vitest"
+import { beforeEach, expect, it, onTestFinished, vi } from "vite-plus/test"
 import type { RunRecord, StoryResult, Violation } from "../contracts/runRecord.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { createRunProject, newStory, unstable, upgradedRun } from "../fixtures/runProject.ts"
@@ -8,6 +8,7 @@ import { review } from "./review.ts"
 
 // The prompts need a real keyboard, and starting git takes seconds on a busy machine. The saved files are real.
 vi.mock("@clack/prompts", { spy: true })
+
 vi.mock("./processes.ts", { spy: true })
 
 beforeEach(() => {
@@ -129,6 +130,7 @@ it("says when the two captures of a new story disagreed", async () => {
 
 it("shows the biggest differences first after a browser upgrade, then accepts matching stories together", async () => {
   const run = upgradedRun()
+
   const withoutViolations = {
     ...run,
     results: run.results.map((result) =>
@@ -137,6 +139,7 @@ it("shows the biggest differences first after a browser upgrade, then accepts ma
         : result
     )
   }
+
   const { code, baselines, steps } = await reviewRun(withoutViolations, {
     choices: ["rejected", "accepted"],
     acceptMatching: true

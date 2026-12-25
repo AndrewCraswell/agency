@@ -1,8 +1,9 @@
-/** CW-03 logical semantics, deliberately separate from the CW-04 byte ABI. */
-
 import { isNumber, isString } from "es-toolkit"
-import type { JsonFields } from "./input.js"
+/** CW-03 logical semantics, deliberately separate from the CW-04 byte ABI. */
+import { withCheckedInput } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
+
 export const NORMALIZED_SCORING_SCHEMA_VERSION = 1
 export const MAX_NORMALIZED_DIAGNOSTICS = 8
 export const MAX_NORMALIZED_FAULTS = 8
@@ -208,7 +209,7 @@ export class NormalizedScoringSchemaError extends Error {
   }
 }
 
-function assertPlainDataTree(value: unknown, seen = new WeakSet<object>()): void {
+function assertPlainDataTree(value: unknown, seen = new WeakSet<object>()): asserts value is JsonValue {
   if (value === null || isString(value) || isNumber(value)) {
     return
   }
@@ -250,9 +251,13 @@ function assertPlainDataTree(value: unknown, seen = new WeakSet<object>()): void
   }
 
   for (const key of keys) {
-    const descriptor = descriptors[key as string]
+    if (!isString(key)) {
+      throw new NormalizedScoringSchemaError("value")
+    }
 
-    if (!isString(key) || descriptor === undefined || !descriptor.enumerable || !("value" in descriptor)) {
+    const descriptor = descriptors[key]
+
+    if (descriptor === undefined || !descriptor.enumerable || !("value" in descriptor)) {
       throw new NormalizedScoringSchemaError("value")
     }
 
@@ -272,11 +277,11 @@ function deepFreeze<T>(value: T): T {
   return value
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
-function record(value: unknown): JsonFields {
+function record(value: JsonValue | undefined): JsonFields {
   if (!isRecord(value)) {
     throw new NormalizedScoringSchemaError("value")
   }
@@ -292,7 +297,7 @@ function exactKeys(value: JsonFields, keys: readonly string[]): void {
   }
 }
 
-function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T {
+function oneOf<T extends string>(value: JsonValue | undefined, allowed: readonly T[]): T {
   for (const candidate of allowed) {
     if (value === candidate) {
       return candidate
@@ -302,7 +307,7 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T {
   throw new NormalizedScoringSchemaError("value")
 }
 
-function unsigned(value: unknown, maximum: number): number {
+function unsigned(value: JsonValue | undefined, maximum: number): number {
   if (!isNumber(value) || !Number.isSafeInteger(value) || value < 0 || value > maximum) {
     throw new NormalizedScoringSchemaError("integer")
   }
@@ -310,7 +315,7 @@ function unsigned(value: unknown, maximum: number): number {
   return value
 }
 
-function uint64(value: unknown): CanonicalUint64 {
+function uint64(value: JsonValue | undefined): CanonicalUint64 {
   if (!isString(value) || !/^(0|[1-9][0-9]{0,19})$/u.test(value)) {
     throw new NormalizedScoringSchemaError("integer")
   }
@@ -322,7 +327,7 @@ function uint64(value: unknown): CanonicalUint64 {
   return value
 }
 
-function schemaVersion(value: unknown): typeof NORMALIZED_SCORING_SCHEMA_VERSION {
+function schemaVersion(value: JsonValue | undefined): typeof NORMALIZED_SCORING_SCHEMA_VERSION {
   if (value !== NORMALIZED_SCORING_SCHEMA_VERSION) {
     throw new NormalizedScoringSchemaError("schema-version")
   }
@@ -330,7 +335,7 @@ function schemaVersion(value: unknown): typeof NORMALIZED_SCORING_SCHEMA_VERSION
   return NORMALIZED_SCORING_SCHEMA_VERSION
 }
 
-function diagnostic(value: unknown): NormalizedDiagnostic {
+function diagnostic(value: JsonValue | undefined): NormalizedDiagnostic {
   const source = record(value)
   exactKeys(source, ["code", "side"])
 
@@ -354,7 +359,7 @@ function diagnostic(value: unknown): NormalizedDiagnostic {
   }
 }
 
-function fault(value: unknown): NormalizedFault {
+function fault(value: JsonValue | undefined): NormalizedFault {
   const source = record(value)
   exactKeys(source, ["code", "side"])
 
@@ -373,9 +378,9 @@ function fault(value: unknown): NormalizedFault {
 }
 
 function orderedUniqueList<T>(
-  value: unknown,
+  value: JsonValue | undefined,
   maximum: number,
-  parser: (item: unknown) => T,
+  parser: (item: JsonValue | undefined) => T,
   key: (item: T) => string
 ): readonly T[] {
   if (!Array.isArray(value) || value.length > maximum) {
@@ -398,15 +403,15 @@ function orderedUniqueList<T>(
   return parsed
 }
 
-function diagnostics(value: unknown): readonly NormalizedDiagnostic[] {
+function diagnostics(value: JsonValue | undefined): readonly NormalizedDiagnostic[] {
   return orderedUniqueList(value, MAX_NORMALIZED_DIAGNOSTICS, diagnostic, (item) => `${item.code}\u0000${item.side}`)
 }
 
-function faults(value: unknown): readonly NormalizedFault[] {
+function faults(value: JsonValue | undefined): readonly NormalizedFault[] {
   return orderedUniqueList(value, MAX_NORMALIZED_FAULTS, fault, (item) => `${item.code}\u0000${item.side}`)
 }
 
-function resistanceMeasurement(value: unknown): NormalizedResistanceMeasurement {
+function resistanceMeasurement(value: JsonValue | undefined): NormalizedResistanceMeasurement {
   const source = record(value)
   exactKeys(source, ["resistanceMilliOhms", "resistanceUncertaintyMilliOhms"])
   const resistanceMilliOhms = source.resistanceMilliOhms
@@ -426,7 +431,7 @@ function resistanceMeasurement(value: unknown): NormalizedResistanceMeasurement 
   }
 }
 
-function epeeSide(value: unknown): NormalizedEpeeSideInput {
+function epeeSide(value: JsonValue | undefined): NormalizedEpeeSideInput {
   const source = record(value)
   exactKeys(source, [
     "circuitComplete",
@@ -445,7 +450,7 @@ function epeeSide(value: unknown): NormalizedEpeeSideInput {
   }
 }
 
-function foilSide(value: unknown): NormalizedFoilSideInput {
+function foilSide(value: JsonValue | undefined): NormalizedFoilSideInput {
   const source = record(value)
   exactKeys(source, ["circuitBreak", "insulation", "integrity", "target"])
 
@@ -457,7 +462,7 @@ function foilSide(value: unknown): NormalizedFoilSideInput {
   }
 }
 
-function sabreSide(value: unknown): NormalizedSabreSideInput {
+function sabreSide(value: JsonValue | undefined): NormalizedSabreSideInput {
   const source = record(value)
   exactKeys(source, ["bcFault", "blade", "externalPath", "ownEquipment", "target"])
 
@@ -470,7 +475,7 @@ function sabreSide(value: unknown): NormalizedSabreSideInput {
   }
 }
 
-function sideState(value: unknown): NormalizedSideState {
+function sideState(value: JsonValue | undefined): NormalizedSideState {
   const source = record(value)
   exactKeys(source, ["candidate", "candidateSinceUs", "registered"])
 
@@ -481,7 +486,7 @@ function sideState(value: unknown): NormalizedSideState {
   }
 }
 
-function foilSideState(value: unknown): NormalizedFoilSideState {
+function foilSideState(value: JsonValue | undefined): NormalizedFoilSideState {
   const source = record(value)
   exactKeys(source, [
     "candidate",
@@ -511,7 +516,7 @@ function foilSideState(value: unknown): NormalizedFoilSideState {
   }
 }
 
-function bladeHistory(value: unknown): NormalizedBladeHistory {
+function bladeHistory(value: JsonValue | undefined): NormalizedBladeHistory {
   const source = record(value)
 
   if (source.state === "none") {
@@ -530,7 +535,7 @@ function bladeHistory(value: unknown): NormalizedBladeHistory {
   }
 }
 
-function controlBreak(value: unknown): NormalizedControlBreakState {
+function controlBreak(value: JsonValue | undefined): NormalizedControlBreakState {
   const source = record(value)
 
   if (source.state === "inactive") {
@@ -544,7 +549,7 @@ function controlBreak(value: unknown): NormalizedControlBreakState {
   return { sinceUs: uint64(source.sinceUs), state: oneOf(source.state, ["active"]) }
 }
 
-function sabreSideState(value: unknown): NormalizedSabreSideState {
+function sabreSideState(value: JsonValue | undefined): NormalizedSabreSideState {
   const source = record(value)
   exactKeys(source, [
     "bladeHistory",
@@ -578,7 +583,7 @@ function sabreSideState(value: unknown): NormalizedSabreSideState {
   }
 }
 
-function decision(value: unknown, side: ScoringSide): NormalizedDecision {
+function decision(value: JsonValue | undefined, side: ScoringSide): NormalizedDecision {
   const source = record(value)
   exactKeys(source, ["atUs", "audible", "disposition", "latched", "side", "startedAtUs", "visual"])
 
@@ -757,8 +762,7 @@ function assertStateCoherence(state: NormalizedScoringState): void {
 }
 
 /** Parses a complete, lossless normalized sample or an explicit reset command. */
-export function parseNormalizedScoringInput(value: unknown): NormalizedScoringInput {
-  assertPlainDataTree(value)
+export const parseNormalizedScoringInput = withCheckedInput(assertPlainDataTree, (value): NormalizedScoringInput => {
   const source = record(value)
 
   if (source.kind === "reset") {
@@ -802,11 +806,10 @@ export function parseNormalizedScoringInput(value: unknown): NormalizedScoringIn
   }
 
   throw new NormalizedScoringSchemaError("value")
-}
+})
 
 /** Parses opaque bounded state. It does not apply scoring rules or transitions. */
-export function parseNormalizedScoringState(value: unknown): NormalizedScoringState {
-  assertPlainDataTree(value)
+export const parseNormalizedScoringState = withCheckedInput(assertPlainDataTree, (value): NormalizedScoringState => {
   const source = record(value)
 
   const keys = [
@@ -886,11 +889,10 @@ export function parseNormalizedScoringState(value: unknown): NormalizedScoringSt
   }
 
   throw new NormalizedScoringSchemaError("value")
-}
+})
 
 /** Parses a bounded receipt; fixed left/right slots preserve simultaneous decisions. */
-export function parseNormalizedScoringResult(value: unknown): NormalizedResult {
-  assertPlainDataTree(value)
+export const parseNormalizedScoringResult = withCheckedInput(assertPlainDataTree, (value): NormalizedResult => {
   const source = record(value)
   exactKeys(source, ["diagnostics", "errorCode", "faults", "inputId", "left", "right", "schemaVersion", "state"])
 
@@ -917,7 +919,7 @@ export function parseNormalizedScoringResult(value: unknown): NormalizedResult {
   assertResultCoherence(parsed)
 
   return deepFreeze(parsed)
-}
+})
 
 export const NORMALIZED_UINT_WIDTHS = Object.freeze({
   u16: MAX_UINT16,

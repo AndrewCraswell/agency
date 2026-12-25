@@ -100,10 +100,4 @@ const billSearchPageSchema = z
  * no reverse mapping to the legacy MCP page shape, so a missing canonical
  * field blocks a future cutover instead of being concealed.
  */
-export function normalizeHttpBillSearchPage(page: unknown): BillSearchPage {
-  return parseBillSearchPage(page)
-}
-
-function parseBillSearchPage(value: unknown): BillSearchPage {
-  return billSearchPageSchema.parse(value)
-}
+export const normalizeHttpBillSearchPage = billSearchPageSchema.parse.bind(billSearchPageSchema)

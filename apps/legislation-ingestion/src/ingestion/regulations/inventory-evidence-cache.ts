@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { link, mkdir, open, readFile, rm } from "node:fs/promises"
 import { join } from "node:path"
+import type { JsonValue } from "@repo/legislation-core/input"
 import {
   digest,
   inventoryEvidenceSchema,
@@ -49,7 +50,7 @@ async function readCached(path: string, sourceId: AcquisitionUnit["sourceId"], u
 export async function cacheRegulatoryInventoryEvidence(
   directory: string,
   sourceValue: z.input<typeof sourceSchema>,
-  urlValue: unknown,
+  urlValue: JsonValue | undefined,
   fetchEvidence: () => Promise<InventoryEvidence>
 ) {
   const sourceId = sourceSchema.parse(sourceValue)

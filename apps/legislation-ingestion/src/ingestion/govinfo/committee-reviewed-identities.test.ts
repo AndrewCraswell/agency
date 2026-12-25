@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import type { GovInfoDirectoryPackage } from "./committee-directory-client.js"
 import type { GovInfoPersonCatalog } from "./committee-directory-normalize.js"
 import { normalizeGovInfoCommitteeDirectory } from "./committee-directory-normalize.js"

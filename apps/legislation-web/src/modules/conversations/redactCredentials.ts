@@ -1,5 +1,7 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
-import { isString } from "es-toolkit"
+import { isString, isBoolean, isNumber } from "es-toolkit"
+
 function redactUrlParameters(parameters: string) {
   return parameters
     .split("&")
@@ -82,7 +84,9 @@ function redactUrls(text: string) {
   return result + text.slice(offset)
 }
 
-export function redactCredentials(value: unknown): unknown {
+export function redactCredentials(value: string): string
+export function redactCredentials<Input>(value: Input): JsonValue | undefined
+export function redactCredentials<Input>(value: Input): JsonValue | undefined {
   if (isString(value)) {
     return redactUrls(value)
       .replace(/\b(?:sk-or-v1-|sk-lf-)[a-z0-9-]+/gi, "[REDACTED]")
@@ -121,5 +125,13 @@ export function redactCredentials(value: unknown): unknown {
     )
   }
 
-  return value
+  if (isNumber(value) || isBoolean(value)) {
+    return value
+  }
+
+  if (value === null) {
+    return null
+  }
+
+  return undefined
 }

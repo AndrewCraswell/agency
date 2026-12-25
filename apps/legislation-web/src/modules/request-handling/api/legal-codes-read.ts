@@ -5,6 +5,7 @@ import {
 } from "@repo/legislation-core/api-client/legal-codes-contract"
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { assertRights } from "@repo/legislation-core/legal-text/storage-contract"
 import type pg from "pg"
@@ -18,7 +19,7 @@ const profileSchema = z.object({ id: z.string(), policy: z.unknown(), policy_has
 export function createLegalCodesReader(pool: pg.Pool, allowedOrganizationIds: readonly string[]) {
   const allowed = new Set(z.array(z.string().min(1).max(256)).max(1000).parse(allowedOrganizationIds))
 
-  const read = async (unparsed: unknown, codeId?: string) => {
+  const read = async (unparsed: JsonValue | undefined, codeId?: string) => {
     const identity = getRequestContext()?.identity
 
     if (!identity?.userId) {
@@ -159,7 +160,7 @@ export function createLegalCodesReader(pool: pg.Pool, allowedOrganizationIds: re
   }
 
   return {
-    listCodes: (input: unknown) => read(input),
+    listCodes: (input: JsonValue | undefined) => read(input),
     getCode: async (codeId: string) => {
       const id = z.uuid().parse(codeId)
       const page = await read({ limit: 1 }, id)

@@ -6,11 +6,11 @@ type Candidate = Readonly<{
   detectedStartDate: string | null
   id: string
   lastObservedDate: string | null
-  sourceRetrievedAt: Date
+  sourceRetrievedAt: Date | null
 }>
 
-function isoDate(value: Date): string {
-  if (!Number.isFinite(value.getTime())) {
+function isoDate(value: Date | null): string {
+  if (value === null || !Number.isFinite(value.getTime())) {
     throw new Error("Membership observation has an invalid retrieval timestamp")
   }
 
@@ -68,7 +68,7 @@ export async function repairOpenStatesMembershipObservations(
   }
 
   if (input.apply !== true) {
-    const candidates = (await candidateQuery(database, input.jurisdictionId)) as Candidate[]
+    const candidates = await candidateQuery(database, input.jurisdictionId)
 
     return {
       candidates: candidates.map((candidate) => ({ ...candidate, ...completeMembershipObservationDates(candidate) })),
@@ -78,7 +78,7 @@ export async function repairOpenStatesMembershipObservations(
   }
 
   return await database.transaction(async (transaction) => {
-    const candidates = (await candidateQuery(transaction, input.jurisdictionId).for("update")) as Candidate[]
+    const candidates = await candidateQuery(transaction, input.jurisdictionId).for("update")
     let repaired = 0
 
     for (const candidate of candidates) {

@@ -1,6 +1,6 @@
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import pg from "pg"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { readLegalPublicationSearchResultPage, readLegalSearchResultPage } from "./legal-search-results"
 
 const editionId = "00000000-0000-4000-8000-000000000001"

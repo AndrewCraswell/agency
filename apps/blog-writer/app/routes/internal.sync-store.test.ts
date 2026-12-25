@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 
 const synchronizeShopifyStore = vi.hoisted(() =>
   vi.fn<() => Promise<{ tenantId: string; resources: unknown[] }>>(async () => ({
@@ -17,7 +17,7 @@ const { action } = await import("./internal.sync-store")
 
 const secret = "correct-horse-battery-staple"
 
-function request(body: unknown, headers: Record<string, string> = { Authorization: `Bearer ${secret}` }) {
+function request<Input>(body: Input, headers: Record<string, string> = { Authorization: `Bearer ${secret}` }) {
   return new Request("https://example.test/internal/sync-store", {
     method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
@@ -26,13 +26,7 @@ function request(body: unknown, headers: Record<string, string> = { Authorizatio
 }
 
 function invoke(sent: Request) {
-  return action({
-    request: sent,
-    params: {},
-    context: {} as never,
-    url: new URL(sent.url),
-    pattern: "/internal/sync-store"
-  })
+  return action({ request: sent })
 }
 
 async function statusOf(sent: Request) {

@@ -1,5 +1,6 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import type { createRepresentativeLookup } from "./representativeLookup"
 import { createRepresentativeRequestHandler } from "./representativeRequest"
 
@@ -7,7 +8,10 @@ vi.mock("@sentry/core", () => ({ captureException: vi.fn<typeof import("@sentry/
 
 afterEach(() => vi.clearAllMocks())
 
-function request(body: unknown = { latitude: 38.889, longitude: -77.009 }, origin = "http://localhost:3000") {
+function request(
+  body: JsonValue | undefined = { latitude: 38.889, longitude: -77.009 },
+  origin = "http://localhost:3000"
+) {
   return new Request("http://localhost:3000/api/representatives", {
     method: "POST",
     headers: { origin, "content-type": "application/json" },

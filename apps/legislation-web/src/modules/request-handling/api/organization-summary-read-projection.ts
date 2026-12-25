@@ -65,6 +65,7 @@ function canonicalOrganizationClassification(value: string | null): Organization
     case "other":
     case "subcommittee":
       return value
+    case null:
     default:
       throw new LegislationError("unprocessable", "organization classification is not canonical")
   }

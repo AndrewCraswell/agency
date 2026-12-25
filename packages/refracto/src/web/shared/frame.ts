@@ -2,7 +2,7 @@ import type { CSSProperties } from "react"
 import type { Box, Picture } from "../../review/model.ts"
 
 /** How many times higher than wide a picture on a card can be. A whole long page would only be a thin line. */
-const LONGEST_CARD_SHAPE = 1.4
+const LONGEST_CARD_RATIO = 1.4
 
 /** Finds what to show of pictures that lie on each other: the part that their stories fill, or all of them. */
 export function findFrame(pictures: readonly (Picture | null | undefined)[], showsWholePage = false): Box {
@@ -28,7 +28,7 @@ export function findFrame(pictures: readonly (Picture | null | undefined)[], sho
 /** Finds what a card shows of pictures: all of it, or the part of a long page where the first change is. */
 export function findCardFrame(pictures: readonly (Picture | null | undefined)[], areas: readonly Box[] = []): Box {
   const [left, top, width, height] = findFrame(pictures)
-  const shown = Math.min(height, Math.round(width * LONGEST_CARD_SHAPE))
+  const shown = Math.min(height, Math.round(width * LONGEST_CARD_RATIO))
   const [area] = areas
   const start = area ? area[1] + (Math.min(area[3], shown) - shown) / 2 : top
 

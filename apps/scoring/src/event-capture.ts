@@ -14,7 +14,7 @@ import {
   type DecisionRecordOutcome,
   type RecordProvenance
 } from "./decision-record.js"
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import { validateVirtualFrontEndSnapshot, type VirtualFrontEndSnapshot } from "./virtual-front-end.js"
 import type { VirtualStm32AuthoritativeOutcome } from "./virtual-stm32.js"
@@ -69,7 +69,7 @@ type PendingCapture = Readonly<{
   triggerSequence: number
 }>
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value)
 }
 
@@ -125,7 +125,7 @@ function deepFreeze<T>(value: T): T {
   return value
 }
 
-function cloneSample(value: unknown): EventCaptureSample {
+function cloneSample(value: JsonValue | undefined): EventCaptureSample {
   if (!isRecord(value)) {
     throw new TypeError("Event capture samples must be objects")
   }
@@ -151,12 +151,9 @@ function cloneOutcome(
     throw new TypeError("Event capture only accepts weapon-scorer outcomes")
   }
 
-  const suppliedOutcome = value.outcome as unknown
+  const suppliedOutcome = value.outcome
 
-  if (
-    isRecord(suppliedOutcome) &&
-    (suppliedOutcome.disposition === "reset" || suppliedOutcome.disposition === "calibration")
-  ) {
+  if (isRecord(suppliedOutcome) && ["reset", "calibration"].includes(suppliedOutcome.disposition)) {
     throw new TypeError("Event capture defers reset and calibration lifecycle records to their owning layers")
   }
 
@@ -166,7 +163,7 @@ function cloneOutcome(
 
   assertBoundedIdentifier(value.timingTableRevision, "Event capture timing-table revisions")
 
-  return deepFreeze(structuredClone(value) as VirtualStm32AuthoritativeOutcome<CapturableDecisionOutcome>)
+  return deepFreeze(structuredClone(value))
 }
 
 function assertProvenance(value: unknown): asserts value is RecordProvenance {

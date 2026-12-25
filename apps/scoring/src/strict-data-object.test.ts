@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { strictDataObject, strictExactDataObject } from "./strict-data-object.js"
 
 describe("strict data object boundaries", () => {

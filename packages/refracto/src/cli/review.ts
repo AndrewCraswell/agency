@@ -41,9 +41,11 @@ export async function review(): Promise<number> {
   const config = await loadConfig(process.cwd())
   let run = await loadLatestRun(config)
   const steps = listSteps(run)
+
   const matching = steps.filter(
     (step): step is ImageStep => step.part === "image" && findPreviousComparison(step.result)?.status === "same"
   )
+
   const together = new Set<ReviewStep>(matching)
   const individual = steps.filter((step) => !together.has(step))
   const readCheckout = () => readGitDetails(process.cwd())
@@ -61,6 +63,7 @@ export async function review(): Promise<number> {
 
   for (const [index, step] of individual.entries()) {
     const position = `${index + 1} of ${individual.length}`
+
     const answer =
       step.part === "image"
         ? await askAboutImage(config, run, step.result, position)
@@ -108,7 +111,9 @@ export function listSteps(run: RunRecord): ReviewStep[] {
   const results = run.results.some((result) => findPreviousComparison(result))
     ? run.results.toSorted((a, b) => differentShare(b) - differentShare(a))
     : run.results
+
   const isOpen = (result: StoryResult, part: ReviewPart) => needsReview(result, part) && result.decisions[part] === null
+
   const withIssues = Map.groupBy(
     results.filter((result) => isOpen(result, "violations")),
     ({ storyId }) => storyId
@@ -193,6 +198,7 @@ async function askAboutIssues(results: readonly StoryResult[], position: string)
   const modes = results.map(({ mode }) => mode).join(", ")
   log.step(`${position}: ${storyLabel({ ...results[0]!, mode: modes })}`)
   log.message(issues.map(describeViolation).join("\n"))
+
   const answer = await select<"ignore" | "reject" | "skip" | "stop">({
     showInstructions: false,
     message: issues.length === 1 ? "Ignore this issue?" : `Ignore these ${issues.length} issues?`,
@@ -259,13 +265,15 @@ async function exportImages(config: ResolvedConfig, run: RunRecord, result: Stor
 
   const { visual } = outcome
   const comparison = findComparison(result)
+
   const hashes = [
     ["before", visual.status === "changed" ? visual.baseline : visual.previous?.image],
     ["after", visual.image],
     ["difference", comparison?.status === "different" ? comparison.diffImage : undefined]
   ] as const
+
   const files = await Promise.all(
-    hashes.map(([name, hash]) => (hash ? exportPicture(config.blobs, run, result, name, hash) : null))
+    hashes.flatMap(([name, hash]) => (hash ? [exportPicture(config.blobs, run, result, name, hash)] : []))
   )
 
   return files.filter((file) => file !== null).map((file) => path.resolve(file))

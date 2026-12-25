@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises"
 import path from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { testBlobStore } from "../contract-tests/blobStoreContract.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { localFolder } from "./localFolder.ts"

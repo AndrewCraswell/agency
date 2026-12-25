@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { layOut } from "./Stage.utils.ts"
 
 const stage = { width: 900, height: 700 }

@@ -359,10 +359,10 @@ async function handleChatRequest(request: Request) {
       parsed.data.sessionKey,
       undefined,
       runId,
-      presentationRecords.register,
+      presentationRecords.register.bind(presentationRecords),
       previousCitationReferences,
-      presentationRecords.registerContents,
-      { evidence: memory.evidence, record: turn.record },
+      presentationRecords.registerContents.bind(presentationRecords),
+      { evidence: memory.evidence, record: turn.record.bind(turn) },
       (measurement) => toolMeasurements.set(measurement.toolCallId, measurement)
     )
 
@@ -532,9 +532,9 @@ async function handleChatRequest(request: Request) {
                 })
               ),
               {
-                resolveRecord: presentationRecords.resolve,
-                canonicalReference: presentationRecords.canonicalReference,
-                resolveContent: presentationRecords.resolveContent,
+                resolveRecord: presentationRecords.resolve.bind(presentationRecords),
+                canonicalReference: presentationRecords.canonicalReference.bind(presentationRecords),
+                resolveContent: presentationRecords.resolveContent.bind(presentationRecords),
                 onComplete: composed.resolve,
                 onInvalid: (reason) => {
                   if (reportedCompositionFailures.has(reason)) {

@@ -15,11 +15,14 @@ const openConnection = new RegExp(
 
 // Without a secret path, any web page open on the computer could connect.
 process.argv.splice(2, Infinity, "run-server", "--host", HOST, "--port", String(PORT), "--unsafe")
+
 process.argv.push("--path", `/${process.env.REFRACTO_SECRET}`)
+
 await import("./node_modules/playwright-core/cli.js")
 
 // A run that is stopped halfway can't stop its container, so the container stops itself when nobody is connected.
 let lastUsed = Date.now()
+
 setInterval(async () => {
   const lists = await Promise.all(
     ["/proc/net/tcp", "/proc/net/tcp6"].map((file) => readFile(file, "utf8").catch(() => ""))

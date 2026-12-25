@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { DeferredHttpRequestError, type HttpRequestTelemetry } from "./http-client.js"
 import { ProviderRequestAdmission, type ProviderRequestAdmissionStore } from "./provider-request-admission.js"
 

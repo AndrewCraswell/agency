@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { validatePeopleArchivePair } from "./people-archive-pair.js"
 import { peopleSourceProfiles } from "./people-repository.js"
 

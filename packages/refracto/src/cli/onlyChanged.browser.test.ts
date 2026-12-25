@@ -1,6 +1,6 @@
 import { access, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
 import { createRunProject } from "../fixtures/runProject.ts"
 
@@ -22,6 +22,7 @@ it(
   async () => {
     const project = await createRunProject()
     await writeFile(path.join(project.directory, "refracto.config.ts"), CONFIG)
+
     const capture = async (changes: Partial<typeof stories>, ...flags: string[]) =>
       project.refracto("run", "--build-dir", await createFakeViteStorybook({ ...stories, ...changes }), ...flags)
 

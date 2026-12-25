@@ -7,6 +7,7 @@ export function createStore() {
     reducer: { [reviewApi.reducerPath]: reviewApi.reducer },
     middleware: (getDefault) => getDefault().concat(reviewApi.middleware)
   })
+
   setupListeners(store.dispatch)
 
   return store

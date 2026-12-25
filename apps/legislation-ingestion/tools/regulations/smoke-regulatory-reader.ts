@@ -31,7 +31,7 @@ const { values } = parseArgs({
   }
 })
 
-const required = (value: unknown) => resolve(z.string().min(1).parse(value))
+const required = (value: string | undefined) => resolve(z.string().min(1).parse(value))
 const manifest = validateManifest(JSON.parse(await readFile(required(values.manifest), "utf8")))
 const limit = z.coerce.number().int().min(1).max(10_000).parse(values.limit)
 const parserCodeHash = digest(await readFile(new URL("../../python/regulations/parse_xml.py", import.meta.url)))

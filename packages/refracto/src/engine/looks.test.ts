@@ -1,5 +1,5 @@
 import { PNG } from "pngjs"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { Box } from "../contracts/runRecord.ts"
 import { writeBlob } from "./blobs.ts"
@@ -41,11 +41,13 @@ function drawStory({ clock, button = [50, 50, 20, 20] }: { clock: readonly [Box,
 
 function createStore() {
   const files = new Map<string, Uint8Array>()
+
   const blobs: BlobStore = {
     name: "memory",
     read: async (hash) => files.get(hash) ?? null,
     write: async (hash, bytes) => void files.set(hash, bytes)
   }
+
   const comparisons: ComparisonPool = {
     compare: async (...images) => compareImages(...images),
     close: async () => undefined
@@ -127,6 +129,7 @@ describe("comparing looks", () => {
 describe("deciding whether a story passes", () => {
   const clock: Box = [10, 10, 20, 10]
   const early = drawStory({ clock: [clock, 0] })
+
   /** The clock's own background, which shows once the clock is hidden. */
   const withBackground = (shade: number, areas: Box[] = [clock]) =>
     createLook(draw([[clock, shade + 100]]), { areas, image: draw([[clock, shade]]) })

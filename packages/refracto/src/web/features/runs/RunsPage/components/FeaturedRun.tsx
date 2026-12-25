@@ -28,6 +28,7 @@ const PLACES = [
   { left: "89%", top: "24%", width: 240, height: 125, rotation: 5 },
   { left: "94%", top: "84%", width: 214, height: 111, rotation: -4 }
 ]
+
 const FEWEST_WAITING = 3
 
 /** The review to do first, led by its real pictures. */

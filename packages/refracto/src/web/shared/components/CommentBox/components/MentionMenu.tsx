@@ -1,5 +1,6 @@
 import { Body1, Button, Caption1, Listbox, OptionGroup, Skeleton, SkeletonItem } from "@fluentui/react-components"
 import { PlugDisconnected20Regular, Search20Regular } from "@fluentui/react-icons"
+import { roundPlaceholder } from "../../../geometry.ts"
 import { Quiet } from "../../Quiet/Quiet.tsx"
 import { SkeletonLine } from "../../skeletons/SkeletonLine.tsx"
 import type { MentionMenuState } from "../useMentionMenu.ts"
@@ -22,7 +23,7 @@ export function MentionMenu({ id, menu }: MentionMenuProps) {
       <Skeleton aria-label="Looking for people" className={classes.loading}>
         {LOADING_WIDTHS.map((width, index) => (
           <span key={width} className={classes.loadingPerson} style={{ opacity: 1 - index / 4 }}>
-            <SkeletonItem shape="circle" size={32} />
+            <SkeletonItem {...roundPlaceholder} size={32} />
             <span className={classes.loadingWords}>
               <SkeletonLine width={`${width}%`} />
               <SkeletonLine width={`${width + 20}%`} height={8} />

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createProject } from "../fixtures/fakeProject.ts"
 import { openStories } from "../fixtures/openStories.ts"
 import { summarizeRun } from "./gate.ts"
@@ -17,7 +17,7 @@ describe("repeatable pages", () => {
   }`
 
   /** Runs a check inside a story. The story fails, with the values, when they differ. */
-  const expectInPage = (script: string, expected: unknown) => `
+  const expectInPage = <Expected>(script: string, expected: Expected) => `
     const actual = await (async () => {${script}})()
     if (JSON.stringify(actual) !== ${JSON.stringify(JSON.stringify(expected))}) {
       emit("storyThrewException", new Error(JSON.stringify(actual)))
@@ -25,6 +25,7 @@ describe("repeatable pages", () => {
 
   it("fixes the date and randomness, keeps timers working, and clears storage between stories", async () => {
     const project = await createProject()
+
     const useStorage = expectInPage(
       `
         const databases = (await indexedDB.databases()).length
@@ -34,6 +35,7 @@ describe("repeatable pages", () => {
         return before`,
       [0, 0, "", 0]
     )
+
     const run = await project.run({
       "storage-a": useStorage,
       "storage-b": useStorage,
@@ -71,6 +73,7 @@ describe("repeatable pages", () => {
 
   it("waits for animations, late images, and images below the fold", async () => {
     const project = await createProject()
+
     const stories = {
       animation: `
         root.innerHTML = "<style>@keyframes appear { from { opacity: 0 } }</style><h1 style='animation: appear 5s'>Here</h1>"`,
@@ -78,6 +81,7 @@ describe("repeatable pages", () => {
         const svg = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><rect width='50' height='50' fill='red'/></svg>")
         root.innerHTML = "<div style='height: 3000px'></div><img alt='' loading='lazy' src=\\"" + svg + "\\">"`
     }
+
     await project.acceptEverything(await project.run(stories))
 
     expect(summarizeRun(await project.run(stories))).toMatchObject({ passed: true, unchanged: 2, unstable: 0 })
@@ -85,8 +89,10 @@ describe("repeatable pages", () => {
 
   it("shows how animations end", async () => {
     const project = await createProject()
+
     const show = (style: string) => `
       root.innerHTML = "<style>@keyframes paint { from { background: red } to { background: lime } }</style><h1 style='${style}'>Here</h1>"`
+
     await project.acceptEverything(
       await project.run({
         "keeps-the-end": show("background: lime"),
@@ -94,6 +100,7 @@ describe("repeatable pages", () => {
         "goes-back": show("background: blue")
       })
     )
+
     const run = await project.run({
       "keeps-the-end": show("background: blue; animation: paint 5s both"),
       backwards: show("background: blue; animation: paint 5s reverse both"),
@@ -105,9 +112,12 @@ describe("repeatable pages", () => {
 
   it("keeps animations that never end from starting", async () => {
     const project = await createProject()
+
     const show = (style: string) => `
       root.innerHTML = "<style>@keyframes pulse { 50% { opacity: 0 } }</style><h1 style='${style}'>0</h1>"`
+
     await project.acceptEverything(await project.run({ endless: show("") }))
+
     const run = await project.run({
       endless: `
         ${show("animation: pulse 20ms infinite")}
@@ -122,6 +132,7 @@ describe("repeatable pages", () => {
     const project = await createProject()
     const show = `root.innerHTML = "<h1 style='width: 300px; height: 60px; background: red'>Loaded</h1>"`
     await project.acceptEverything(await project.run({ late: show, busy: show, "after-animation": show }))
+
     const run = await project.run({
       late: `setTimeout(() => { ${show} }, 40)`,
       busy: work(400, show),
@@ -136,11 +147,13 @@ describe("repeatable pages", () => {
 
   it("loads a picture that appears while the page is busy", async () => {
     const project = await createProject()
+
     // The browser only loads it once someone scrolls near it, or once Refracto asks for it.
     const show = `
       const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><rect width='50' height='50' fill='red'/></svg>"
       root.innerHTML = "<div style='height: 4000px'></div><img alt='' loading='lazy'>"
       root.lastChild.src = "data:image/svg+xml," + encodeURIComponent(svg)`
+
     await project.acceptEverything(await project.run({ picture: show }))
     const run = await project.run({ picture: work(400, `${show}; ${work(200, "")}`) })
 
@@ -150,11 +163,13 @@ describe("repeatable pages", () => {
   it("keeps a message that closes after a while", async () => {
     const project = await createProject()
     const message = `root.innerHTML = "<h1>Saved</h1><span></span>"`
+
     // Fluent's messages time themselves with an animation that changes nothing. Storybook pauses it after the story.
     const timer = `
       ${message}
       const timer = root.lastChild.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 5000 })
       timer.onfinish = () => { root.innerHTML = "" }`
+
     await project.acceptEverything(await project.run({ running: message, paused: message }))
     const run = await project.run({ running: timer, paused: `${timer}; timer.pause()` })
 
@@ -163,13 +178,16 @@ describe("repeatable pages", () => {
 
   it("places a menu beside a panel that is still sliding in", async () => {
     const project = await createProject()
+
     // Like Fluent with reduced motion: the panel moves for 1 ms, and the menu is placed once.
     const openMenu = (slideIn: string) => `
       root.innerHTML = "<div style='height: 40px; background: silver'>Panel</div><div style='position: fixed'>Menu</div>"
       const [panel, menu] = root.children
       ${slideIn}
       menu.style.top = panel.getBoundingClientRect().bottom + "px"`
+
     await project.acceptEverything(await project.run({ menu: openMenu("") }))
+
     const run = await project.run({
       menu: openMenu(`panel.animate([{ transform: "translateY(-10px)" }, { transform: "none" }], { duration: 1 })`)
     })
@@ -179,8 +197,10 @@ describe("repeatable pages", () => {
 
   it("keeps the time, the events, and the end of a story's own animations", async () => {
     const project = await createProject()
+
     const fade = `const fade = (options) => root.animate([{ opacity: 0 }, { opacity: 1 }], options)
       const end = (animation) => new Promise((resolve) => (animation.onfinish = resolve))`
+
     const run = await project.run({
       time: expectInPage(
         `${fade}
@@ -208,6 +228,7 @@ describe("repeatable pages", () => {
 
   it("draws a picture the same at every size, whichever size loaded first", async () => {
     const project = await createProject()
+
     // Fine detail, in a picture large enough for the browser to keep shrunken copies of it.
     const show = (order: number[]) => `
       root.replaceChildren()
@@ -222,6 +243,7 @@ describe("repeatable pages", () => {
         await images[index].decode()
         await pause(50)
       }`
+
     // Waits until Refracto lets the pictures draw, which is the worst moment for the page to change.
     const whenDrawn = (script: string) => `
       const image = root.appendChild(new Image())
@@ -229,9 +251,11 @@ describe("repeatable pages", () => {
         if (getComputedStyle(image).objectPosition.startsWith("-")) { requestAnimationFrame(look) } else { ${script} }
       }
       requestAnimationFrame(look)`
+
     await project.acceptEverything(
       await project.run({ a: show([0, 1, 2]), b: show([2, 1, 0]), "while-drawing": show([0, 1, 2]) })
     )
+
     const run = await project.run({
       a: show([2, 1, 0]),
       b: show([0, 1, 2]),
@@ -243,15 +267,18 @@ describe("repeatable pages", () => {
 
   it("shows the pictures of a story that failed", async () => {
     const project = await createProject()
+
     const picture = `
       const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><rect width='50' height='50' fill='red'/></svg>"
       const image = Object.assign(new Image(), { alt: "", src: "data:image/svg+xml," + encodeURIComponent(svg) })
       root.append(image)
       await image.decode()`
+
     const run = await project.run({
       passes: picture,
       fails: `${picture}; emit("storyThrewException", new Error("No"))`
     })
+
     const [failed, captured] = run.results.map(({ outcome }) => outcome)
 
     expect(captured).toMatchObject({ status: "captured" })
@@ -263,6 +290,7 @@ describe("repeatable pages", () => {
 
   it("captures a page that never stops changing", async () => {
     const project = await createProject()
+
     const run = await project.run({
       clock: `setInterval(() => { root.dataset.tick = performance.now() }, 5); root.innerHTML = "<h1>Clock</h1>"`
     })
@@ -273,6 +301,7 @@ describe("repeatable pages", () => {
 
 it("remembers which other hosts didn't answer", async () => {
   const project = await createProject()
+
   // Chromium never connects to port 9, so this fails right away on any network.
   const { externalHosts, unreachableHosts } = await project.run({
     image: `root.innerHTML = "<h1>Logo</h1><img alt='' src='http://localhost:9/logo.png'>"`
@@ -289,6 +318,7 @@ it("says that a story left its page, even when it left before Refracto started t
     { leaves: `location.href = "about:blank"; await pause(60_000)` },
     { timeoutMs: 1500 }
   )
+
   const evaluate = page.evaluate.bind(page)
   page.evaluate = async (...args: Parameters<typeof evaluate>) => {
     await page.waitForURL("about:blank")
@@ -310,6 +340,7 @@ it("waits for a story to settle, but not forever", async () => {
         }, 300)`,
     counts: `setInterval(() => (root.innerHTML = "<h1>" + performance.now() + "</h1>"), 50)`
   })
+
   const found = await capture("found")
 
   expect(await capture("searches", { settle: true })).toEqual(found)

@@ -21,32 +21,34 @@ export type PrototypePlacementRow = {
 
 const priceCheckedOn = "2026-08-27"
 
-const estimatedUnitPriceUsdByMpn = {
-  "1N4004-E3/54": [0.56, "https://www.digikey.com/en/products/detail/754810"],
-  "4N32M": [0.84, "https://www.digikey.com/en/products/detail/976526"],
-  "5520250-2": [2.21, "https://www.digikey.com/en/product-highlight/t/te-connectivity/modular-jack-connectors"],
-  "5807": [5.95, "https://www.adafruit.com/product/5807"],
-  "645004114822": [3, "https://www.we-online.com/components/products/datasheet/645004114822.pdf"],
-  "BSS138-7-F": [0.23, "https://www.digikey.com/en/products/detail/717843"],
-  C0603C104K3RACTU: [0.1, "https://www.digikey.com/en/products/detail/416044"],
-  C2012X5R1A226M085AC: [0.31, "https://www.digikey.com/en/products/detail/2733098"],
-  D36V50F5: [39.95, "https://www.pololu.com/product/4091"],
-  "ESP32-S3-DevKitC-1-N8R8": [15, "https://www.mouser.com/ProductDetail/356-ESP32-S3DVKCN8R8"],
-  "PREC001SAAN-RC": [0.29, "https://www.digikey.com/en/products/detail/2774853"],
-  "PREC003SAAN-RC": [0.32, "https://www.digikey.com/en/products/detail/2774851"],
-  "PPTC221LFBN-RC": [1.36, "https://www.digikey.com/en/products/detail/810160"],
-  PS1240P02BT: [0.57, "https://www.digikey.com/en/products/detail/445-2525-1-ND"],
-  "RC0603FR-07100KL": [0.1, "https://www.digikey.com/en/products/detail/726889"],
-  "RC0603FR-07100RL": [0.1, "https://www.digikey.com/en/products/result?keywords=RC0603FR-07100RL"],
-  "RC0603FR-071KL": [0.1, "https://www.digikey.com/en/products/result?keywords=RC0603FR-071KL"],
-  "RC0805FR-0733RL": [0.1, "https://www.digikey.com/en/products/result?keywords=RC0805FR-0733RL"],
-  "RC0805FR-07470RL": [0.1, "https://www.digikey.com/en/products/result?keywords=RC0805FR-07470RL"],
-  "RC0805FR-07680KL": [0.1, "https://www.digikey.com/en/products/result?keywords=RC0805FR-07680KL"],
-  "RC0805FR-0782RL": [0.1, "https://www.digikey.com/en/products/result?keywords=RC0805FR-0782RL"],
-  TSOP38438: [0.84, "https://www.digikey.com/en/products/detail/4073478"],
-  "TST-108-02-G-D": [3.5, "https://www.digikey.com/en/products/detail/9497431"],
-  WIZ850io: [22.12, "https://www.digikey.com/en/products/detail/8789619"]
-} as const satisfies Record<string, readonly [estimatedUnitPriceUsd: number, priceSourceUrl: string]>
+const estimatedUnitPriceUsdByMpn = new Map(
+  Object.entries({
+    "1N4004-E3/54": [0.56, "https://www.digikey.com/en/products/detail/754810"],
+    "4N32M": [0.84, "https://www.digikey.com/en/products/detail/976526"],
+    "5520250-2": [2.21, "https://www.digikey.com/en/product-highlight/t/te-connectivity/modular-jack-connectors"],
+    "5807": [5.95, "https://www.adafruit.com/product/5807"],
+    "645004114822": [3, "https://www.we-online.com/components/products/datasheet/645004114822.pdf"],
+    "BSS138-7-F": [0.23, "https://www.digikey.com/en/products/detail/717843"],
+    C0603C104K3RACTU: [0.1, "https://www.digikey.com/en/products/detail/416044"],
+    C2012X5R1A226M085AC: [0.31, "https://www.digikey.com/en/products/detail/2733098"],
+    D36V50F5: [39.95, "https://www.pololu.com/product/4091"],
+    "ESP32-S3-DevKitC-1-N8R8": [15, "https://www.mouser.com/ProductDetail/356-ESP32-S3DVKCN8R8"],
+    "PREC001SAAN-RC": [0.29, "https://www.digikey.com/en/products/detail/2774853"],
+    "PREC003SAAN-RC": [0.32, "https://www.digikey.com/en/products/detail/2774851"],
+    "PPTC221LFBN-RC": [1.36, "https://www.digikey.com/en/products/detail/810160"],
+    PS1240P02BT: [0.57, "https://www.digikey.com/en/products/detail/445-2525-1-ND"],
+    "RC0603FR-07100KL": [0.1, "https://www.digikey.com/en/products/detail/726889"],
+    "RC0603FR-07100RL": [0.1, "https://www.digikey.com/en/products/result?keywords=RC0603FR-07100RL"],
+    "RC0603FR-071KL": [0.1, "https://www.digikey.com/en/products/result?keywords=RC0603FR-071KL"],
+    "RC0805FR-0733RL": [0.1, "https://www.digikey.com/en/products/result?keywords=RC0805FR-0733RL"],
+    "RC0805FR-07470RL": [0.1, "https://www.digikey.com/en/products/result?keywords=RC0805FR-07470RL"],
+    "RC0805FR-07680KL": [0.1, "https://www.digikey.com/en/products/result?keywords=RC0805FR-07680KL"],
+    "RC0805FR-0782RL": [0.1, "https://www.digikey.com/en/products/result?keywords=RC0805FR-0782RL"],
+    TSOP38438: [0.84, "https://www.digikey.com/en/products/detail/4073478"],
+    "TST-108-02-G-D": [3.5, "https://www.digikey.com/en/products/detail/9497431"],
+    WIZ850io: [22.12, "https://www.digikey.com/en/products/detail/8789619"]
+  } as const satisfies Record<string, readonly [estimatedUnitPriceUsd: number, priceSourceUrl: string]>)
+)
 
 function csvCell(value: string | number): string {
   return `"${String(value).replaceAll('"', '""')}"`
@@ -100,7 +102,7 @@ export function createPrototypeOrderFiles(circuitJson: CircuitJson) {
   const bom: PrototypeBomRow[] = [...grouped.values()]
     .map((group) => {
       const manufacturerPartNumber = group[0]?.manufacturerPartNumber ?? ""
-      const price = estimatedUnitPriceUsdByMpn[manufacturerPartNumber as keyof typeof estimatedUnitPriceUsdByMpn]
+      const price = estimatedUnitPriceUsdByMpn.get(manufacturerPartNumber)
       const [estimatedUnitPriceUsd, priceSourceUrl] = price ?? [0, ""]
 
       return {

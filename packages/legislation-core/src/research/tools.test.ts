@@ -1,8 +1,9 @@
 import assert from "node:assert/strict"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
+import { z } from "zod"
 import { LegislationError } from "../domain/errors"
 import { createLogger } from "../observability/logger"
 import type { Telemetry } from "../observability/telemetry"
@@ -179,7 +180,7 @@ describe("shared research definitions", () => {
     expect(reportFailure.mock.calls.map((call) => call[1].stage)).toEqual(["validation", "execution", "batch-item"])
   })
   it("exposes discovered scope and collection continuations without dropping inputs", async () => {
-    const read = vi.fn<(input: Readonly<JsonFields>) => Promise<{ items: unknown[] }>>(async () => ({
+    const read = vi.fn<(input: Readonly<JsonFields>) => Promise<{ items: JsonValue[] }>>(async () => ({
       items: []
     }))
 
@@ -268,7 +269,7 @@ describe("shared research definitions", () => {
       selection = { ids: ["vote:us:roll-1"] }
     }
 
-    let cursor: unknown
+    let cursor: JsonValue | undefined
     const collected: unknown[] = []
     let pages = 0
 
@@ -414,7 +415,7 @@ describe("shared research definitions", () => {
 
     const getAmendment = vi.fn<LegislationQueryApi["getAmendment"]>(async () => source)
     const tool = definition({ ...service(), getAmendment }, "get_amendment")
-    let cursor: unknown
+    let cursor: JsonValue | undefined
     let text = ""
     let pages = 0
 
@@ -447,7 +448,7 @@ describe("shared research definitions", () => {
 
     const api = { ...service(), getVote: vi.fn<NonNullable<LegislationQueryApi["getVote"]>>(async () => detail) }
     const tool = definition(api, "get_vote")
-    const measure = (data: unknown) => Buffer.byteLength(JSON.stringify({ data, attribution: "x".repeat(160000) }))
+    const measure = (data: JsonValue) => Buffer.byteLength(JSON.stringify({ data, attribution: "x".repeat(160000) }))
     const first = await tool.execute({ id: "vote:us:roll-1" }, measure)
     assert.ok("structuredContent" in first)
     const data = first.structuredContent.data
@@ -479,6 +480,7 @@ describe("shared research definitions", () => {
     { name: "get_supporting_material", collection: "sections", selection: { id: "material:us:one" } }
   ])("applies consumer sizing to $name without losing records", async ({ name, collection, selection }) => {
     const records = Array.from({ length: 5 }, (_, index) => ({ id: String(index), text: "x".repeat(10000) }))
+
     const read = vi.fn<
       () => Promise<{
         [x: string]: boolean | { id: string; text: string }[] | null
@@ -492,9 +494,9 @@ describe("shared research definitions", () => {
       name
     )
 
-    const measure = (data: unknown) => Buffer.byteLength(JSON.stringify({ data, attribution: "x".repeat(160000) }))
+    const measure = (data: JsonValue) => Buffer.byteLength(JSON.stringify({ data, attribution: "x".repeat(160000) }))
     const collected: unknown[] = []
-    let cursor: unknown
+    let cursor: JsonValue | undefined
     let pages = 0
 
     do {
@@ -531,12 +533,13 @@ describe("shared research definitions", () => {
       [collection]: input.cursor === "upstream" ? records.slice(2) : records.slice(0, 2),
       ...(input.cursor === "upstream" ? { truncated: false } : { nextCursor: "upstream", truncated: true })
     })
+
     const read = vi.fn<typeof readPage>(readPage)
 
     const api = { ...service(), getBillTimeline: read, getSupportingMaterial: read }
     const tool = definition(api, name)
     const collected: unknown[] = []
-    let cursor: unknown
+    let cursor: JsonValue | undefined
     let pages = 0
 
     do {
@@ -552,15 +555,16 @@ describe("shared research definitions", () => {
       cursor = data.nextCursor
 
       if (pages === 0) {
-        expect(await tool.execute({ id, limit: 1, cursor })).toHaveProperty("isError", true)
+        assert.ok("isError" in (await tool.execute({ id, limit: 1, cursor })))
         const other = name === "get_bill_timeline" ? "get_supporting_material" : "get_bill_timeline"
-        expect(
-          await definition(api, other).execute({
-            id: other === "get_bill_timeline" ? metadata.billId : "material:us:one",
-            limit: 2,
-            cursor
-          })
-        ).toHaveProperty("isError", true)
+        assert.ok(
+          "isError" in
+            (await definition(api, other).execute({
+              id: other === "get_bill_timeline" ? metadata.billId : "material:us:one",
+              limit: 2,
+              cursor
+            }))
+        )
       }
 
       expect(++pages).toBeLessThanOrEqual(3)
@@ -569,6 +573,7 @@ describe("shared research definitions", () => {
     expect(collected).toEqual(records)
     expect(read).toHaveBeenCalledTimes(3)
     expect(read).toHaveBeenLastCalledWith({ id, limit: 2, cursor: "upstream" })
+
     const oversized = vi.fn<() => Promise<{ [x: string]: { text: string }[] }>>(async () => ({
       [collection]: [{ text: "x".repeat(researchResultByteLimit) }]
     }))
@@ -653,7 +658,7 @@ describe("shared research definitions", () => {
     const getSupportingMaterial = vi.fn<NonNullable<LegislationQueryApi["getSupportingMaterial"]>>(async () => data)
     const tool = definition({ ...service(), getSupportingMaterial }, "get_supporting_material")
     const collected: unknown[] = []
-    let cursor: unknown
+    let cursor: JsonValue | undefined
     let pages = 0
 
     do {
@@ -772,7 +777,7 @@ describe("shared research definitions", () => {
     const tool = definition(api, "get_bill_votes")
     const allPositions: unknown[] = []
     const voteIds = new Set<unknown>()
-    let cursor: unknown
+    let cursor: JsonValue | undefined
     let pageCount = 0
 
     do {
@@ -814,7 +819,7 @@ describe("shared research definitions", () => {
       const tool = definition(api, name)
       const parsed = tool.inputSchema.parse(tool.inputSchema.parse(input))
       expect(parsed).toMatchObject(input)
-      expect(await tool.execute(parsed)).not.toHaveProperty("isError", true)
+      expect(await tool.execute(z.json().parse(parsed))).not.toHaveProperty("isError", true)
     }
 
     expect(api.searchEvents).toHaveBeenCalledWith({ from: new Date(timestamp), to: new Date(timestamp) })

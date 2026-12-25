@@ -9,7 +9,7 @@ import { jurisdictionId as canonicalJurisdictionId } from "@repo/legislation-cor
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
 import { OpenRouterEmbeddingClient } from "@repo/legislation-core/embeddings/openrouter-embeddings"
 import type { JsonFields } from "@repo/legislation-core/input"
-import { isDataObject } from "@repo/legislation-core/input"
+import { isDataObject, isMember } from "@repo/legislation-core/input"
 import { createLogger, errorContext } from "@repo/legislation-core/observability/logger"
 import { Command } from "commander"
 import { loadConfig, type LegislationConfig } from "../config/config.js"
@@ -62,7 +62,7 @@ import {
 } from "../ingestion/govinfo/committee-directory-sync.js"
 import { importGovInfoPackages, partitionGovInfoPackages } from "../ingestion/govinfo/import.js"
 import { RetryingHttpClient } from "../ingestion/http-client.js"
-import { createJobCounts } from "../ingestion/job-result.js"
+import { addJobCounts, createJobCounts } from "../ingestion/job-result.js"
 import {
   JobAlreadyRunningError,
   JOB_EXIT_CODE,
@@ -74,6 +74,7 @@ import { OpenStatesClient } from "../ingestion/openstates/client.js"
 import {
   createOpenStatesCoverageManifest,
   openStatesJurisdictionId,
+  isOpenStatesJurisdiction,
   openStatesJurisdictionNames,
   supportedOpenStatesJurisdictions
 } from "../ingestion/openstates/coverage.js"
@@ -566,9 +567,7 @@ async function syncOpenStates(options: { from?: string; jurisdiction?: string })
               }
             )
 
-            for (const key of Object.keys(counts) as Array<keyof typeof counts>) {
-              counts[key] += imported.counts[key]
-            }
+            addJobCounts(counts, imported.counts)
 
             failures.push(...imported.failures)
             page += 1
@@ -801,8 +800,8 @@ async function bootstrapOpenStates(options: { force?: boolean; jurisdiction?: st
   const requestedCode = options.jurisdiction?.trim().toLowerCase()
 
   const archives = manifest.archives.filter(
-    (archive) =>
-      archive.jurisdictionCode in openStatesJurisdictionNames &&
+    (archive): archive is typeof archive & { jurisdictionCode: keyof typeof openStatesJurisdictionNames } =>
+      isOpenStatesJurisdiction(archive.jurisdictionCode) &&
       (requestedCode === undefined || archive.jurisdictionCode === requestedCode)
   )
 
@@ -841,8 +840,7 @@ async function bootstrapOpenStates(options: { force?: boolean; jurisdiction?: st
               database,
               {
                 jurisdictionCode: archive.jurisdictionCode,
-                jurisdictionName:
-                  openStatesJurisdictionNames[archive.jurisdictionCode as keyof typeof openStatesJurisdictionNames]
+                jurisdictionName: openStatesJurisdictionNames[archive.jurisdictionCode]
               },
               decodeArchiveRecords(content),
               { batchSize: 96, concurrency: config.ingestion.concurrency, contentHash, force: options.force, stream }
@@ -876,9 +874,7 @@ async function bootstrapOpenStates(options: { force?: boolean; jurisdiction?: st
             counts.failed += 1
             failures.push(archiveResult.failure)
           } else {
-            for (const key of Object.keys(counts) as Array<keyof typeof counts>) {
-              counts[key] += archiveResult.counts[key]
-            }
+            addJobCounts(counts, archiveResult.counts)
 
             failures.push(...archiveResult.failures)
           }
@@ -1324,9 +1320,7 @@ async function syncCongressAmendmentData(options: {
             sourceStore: createSourceStore(config, "federal")
           })
 
-          for (const key of Object.keys(counts) as Array<keyof typeof counts>) {
-            counts[key] += synchronized.counts[key]
-          }
+          addJobCounts(counts, synchronized.counts)
 
           failures.push(...synchronized.failures)
           checkpoint = { congress, ...synchronized.checkpoint }
@@ -1393,9 +1387,7 @@ async function syncCongressCommitteeReportData(options: {
             sourceStore: createSourceStore(config, "federal")
           })
 
-          for (const key of Object.keys(counts) as Array<keyof typeof counts>) {
-            counts[key] += synchronized.counts[key]
-          }
+          addJobCounts(counts, synchronized.counts)
 
           failures.push(...synchronized.failures)
           checkpoint = { congress, ...synchronized.checkpoint }
@@ -1478,9 +1470,7 @@ async function syncCongressEventData(options: {
               sourceStore: createSourceStore(config, "federal")
             })
 
-            for (const key of Object.keys(counts) as Array<keyof typeof counts>) {
-              counts[key] += synchronized.counts[key]
-            }
+            addJobCounts(counts, synchronized.counts)
 
             failures.push(...synchronized.failures)
             checkpoint = { congress, domain, ...synchronized.checkpoint }
@@ -1555,9 +1545,7 @@ async function syncCongressHouseVoteData(options: {
               sourceStore: createSourceStore(config, "federal")
             })
 
-            for (const key of Object.keys(counts) as Array<keyof typeof counts>) {
-              counts[key] += synchronized.counts[key]
-            }
+            addJobCounts(counts, synchronized.counts)
 
             failures.push(...synchronized.failures)
             checkpoint = { congress, session, ...synchronized.checkpoint }
@@ -1630,9 +1618,7 @@ async function syncSenateVoteData(options: {
               sourceStore: createSourceStore(config, "federal")
             })
 
-            for (const key of Object.keys(counts) as Array<keyof typeof counts>) {
-              counts[key] += synchronized.counts[key]
-            }
+            addJobCounts(counts, synchronized.counts)
 
             failures.push(...synchronized.failures)
             checkpoint = { congress, session, ...synchronized.checkpoint }
@@ -1730,9 +1716,7 @@ async function processDocuments(options: {
               timeoutMs: config.ingestion.requestTimeoutMs
             })
 
-            for (const key of Object.keys(counts) as Array<keyof typeof counts>) {
-              counts[key] += processed.counts[key]
-            }
+            addJobCounts(counts, processed.counts)
 
             failures.push(...processed.failures.slice(0, Math.max(0, 20 - failures.length)))
             batches += 1
@@ -2030,9 +2014,7 @@ async function processSupportingMaterials(options: {
             timeoutMs: config.ingestion.requestTimeoutMs
           })
 
-          for (const key of Object.keys(counts) as Array<keyof typeof counts>) {
-            counts[key] += processed.counts[key]
-          }
+          addJobCounts(counts, processed.counts)
 
           failures.push(...processed.failures)
           batches += 1
@@ -2571,19 +2553,19 @@ function parseDocumentStatus(value: string): "failed" | "pending" | "unsupported
 }
 
 function parseDocumentFailureCategory(value: string): DocumentFailureCategory {
-  if (!DOCUMENT_FAILURE_CATEGORIES.includes(value as DocumentFailureCategory)) {
+  if (!isMember(DOCUMENT_FAILURE_CATEGORIES, value)) {
     throw new InvalidJobInput(`failure category must be one of ${DOCUMENT_FAILURE_CATEGORIES.join(", ")}`)
   }
 
-  return value as DocumentFailureCategory
+  return value
 }
 
 function parseDocumentRemediationCohort(value: string): DocumentRemediationCohort {
-  if (!DOCUMENT_REMEDIATION_COHORTS.includes(value as DocumentRemediationCohort)) {
+  if (!isMember(DOCUMENT_REMEDIATION_COHORTS, value)) {
     throw new InvalidJobInput(`remediation cohort must be one of ${DOCUMENT_REMEDIATION_COHORTS.join(", ")}`)
   }
 
-  return value as DocumentRemediationCohort
+  return value
 }
 
 function parseHttpsUrl(value: string, name: string): URL {

@@ -65,6 +65,7 @@ export function CommentBox(props: CommentBoxProps) {
   const isEmpty = isEmptyComment(draft)
   const isSending = status === "sending"
   const canSend = (canBeEmpty || !isEmpty) && !isSending && !isReading
+
   // Reading takes a moment, and people keep writing. This adds to what the box holds by then.
   const addPictures = useCallbackRef((pictures: readonly Picture[]) =>
     onChange({ ...draft, pictures: [...draft.pictures, ...pictures] })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { drainPassageChanges, enqueuePassageBackfill } from "./passage-search-queue.js"
 import { type ReplicationConnection } from "./passage-search-replication.js"
 

@@ -1,6 +1,6 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { createLogger } from "@repo/legislation-core/observability/logger"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import type { EventDocumentRead } from "../../legislation/persistence/queries/event-document-read"
 import { close, createLegislationServer } from "../test-http-server"
 import { createEventDocumentReadApiHandler, type EventDocumentReadApi } from "./event-document-read-routes"

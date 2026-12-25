@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { MeetingRead } from "../../legislation/persistence/queries/meeting-read"
 import { projectMeetingRead } from "./meeting-read-projection"
 

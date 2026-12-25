@@ -19,16 +19,19 @@ export function frameIssue(picture: Size, rings: readonly Ring[], view: Size, ki
   const labelRoom = kind === "order" ? LABEL_ROOM : 0
   const [left, top, right, bottom] = findBounds(picture, rings)
   const start = top - labelRoom
+
   const fit = Math.min(
     LARGEST_WHOLE,
     (view.width - EDGE * 2) / picture.width,
     (view.height - MARGIN * 2 - room) / picture.height
   )
+
   const close = Math.min(
     LARGEST_CLOSE,
     (view.width * ISSUE_SHARE) / (right - left),
     (view.height - room - MARGIN * 3) / (bottom - start)
   )
+
   const scale = Math.max(fit, close)
   const width = picture.width * scale
   const height = picture.height * scale

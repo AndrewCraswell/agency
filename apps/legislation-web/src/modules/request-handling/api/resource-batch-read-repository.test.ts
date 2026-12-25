@@ -1,9 +1,9 @@
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { MeetingRead } from "../../legislation/persistence/queries/meeting-read"
 import type { PersonDetailRead } from "../../legislation/persistence/queries/person-detail-read"
 import type { SessionRead } from "../../legislation/persistence/queries/session-read"
-import type { VotePositionRead, VoteRead } from "../../legislation/persistence/queries/vote-reads"
+import type { VoteRead } from "../../legislation/persistence/queries/vote-reads"
 import { projectAmendmentDetail, projectOrganizationDetail, type ProjectionContext } from "./canonical-projection"
 import { projectBillDetailRead } from "./canonical-read"
 import type { JurisdictionRead } from "./jurisdiction-read-repository"
@@ -189,7 +189,10 @@ const organizationDetail = projectOrganizationDetail(
   fixtureContext
 )
 
-const jurisdictionRead = {
+const jurisdictionRead: JurisdictionRead = {
+  countryCode: "US",
+  subdivisionCode: null,
+  createdAt: new Date("2026-08-24T12:00:00.000Z"),
   classification: "country",
   id: resourceIds.jurisdiction,
   isActive: true,
@@ -202,9 +205,11 @@ const jurisdictionRead = {
   sourceUrl: "https://source.example.test/jurisdiction/us",
   timezone: "UTC",
   updatedAt: new Date("2026-08-24T12:00:00.000Z")
-} as JurisdictionRead
+}
 
-const sessionRead = {
+const sessionRead: SessionRead = {
+  identifier: "119",
+  createdAt: new Date("2026-08-24T12:00:00.000Z"),
   classification: "regular",
   endDate: null,
   id: resourceIds.session,
@@ -219,7 +224,7 @@ const sessionRead = {
   sourceUrl: "https://source.example.test/session/119",
   startDate: "2025-01-03",
   updatedAt: new Date("2026-08-24T12:00:00.000Z")
-} as SessionRead
+}
 
 const voteRead: VoteRead = {
   absentCount: 0,
@@ -420,17 +425,30 @@ describe("CanonicalResourceBatchRepository", () => {
   })
 
   it("resolves every canonical resource through its detail boundary with bounded children", async () => {
-    const calls = {
-      amendment: [] as string[],
-      bill: [] as unknown[],
-      document: [] as string[],
-      jurisdiction: [] as string[],
-      meeting: [] as Array<readonly [string, unknown]>,
-      organization: [] as unknown[],
-      person: [] as string[],
-      session: [] as string[],
-      supportingMaterial: [] as unknown[],
-      vote: [] as Array<readonly [string, unknown]>
+    type ReadCalls = {
+      amendment: string[]
+      bill: unknown[]
+      document: string[]
+      jurisdiction: string[]
+      meeting: Array<readonly [string, unknown]>
+      organization: unknown[]
+      person: string[]
+      session: string[]
+      supportingMaterial: unknown[]
+      vote: Array<readonly [string, unknown]>
+    }
+
+    const calls: ReadCalls = {
+      amendment: [],
+      bill: [],
+      document: [],
+      jurisdiction: [],
+      meeting: [],
+      organization: [],
+      person: [],
+      session: [],
+      supportingMaterial: [],
+      vote: []
     }
 
     const repository = createResourceBatchReadRepositoryFromCanonicalReads({
@@ -527,7 +545,7 @@ describe("CanonicalResourceBatchRepository", () => {
         listVotePositions: async (input) => {
           calls.vote.push(["listVotePositions", input])
 
-          return { items: [] as VotePositionRead[], truncated: false }
+          return { items: [], truncated: false }
         }
       }
     })

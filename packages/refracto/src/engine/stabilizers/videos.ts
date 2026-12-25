@@ -15,7 +15,7 @@ export const videos: Stabilizer = {
       return [...root.querySelectorAll("video"), ...nested]
     }
 
-    await Promise.all(findVideos(document).map((video) => globalThis.__REFRACTO_VIDEOS__?.hold(video)))
+    await Promise.all(findVideos(document).map(async (video) => globalThis.__REFRACTO_VIDEOS__?.hold(video)))
   },
   beforePicture: () => globalThis.__REFRACTO_VIDEOS__?.lock(),
   isStill: () => globalThis.__REFRACTO_VIDEOS__?.areStill() ?? true,
@@ -71,6 +71,7 @@ function prepareVideos() {
   const rules = new Map<string, string>()
   const sheet = new CSSStyleSheet()
   const posters = new Map<string, Promise<Poster | null>>()
+
   const icon = `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#616161" stroke-width="2"><path d="M2.5 3.9v24.2a2.1 2.1 0 0 0 3.1 1.85l22.8-12.1a2.1 2.1 0 0 0 0-3.7L5.6 2.05A2.1 2.1 0 0 0 2.5 3.9z"/></svg>`
   )}`
@@ -114,6 +115,7 @@ function prepareVideos() {
       rewoundFile: null,
       look: null
     }
+
     held.set(video, state)
 
     return state
@@ -163,12 +165,15 @@ function prepareVideos() {
   function posterRule(video: HTMLVideoElement, { url, width, height }: Poster): string {
     const { objectFit, objectPosition } = getComputedStyle(video)
     const isLarger = width > video.clientWidth || height > video.clientHeight
-    const sizes: Record<string, string> = {
-      cover: "cover",
-      fill: "100% 100%",
-      none: "auto",
-      "scale-down": isLarger ? "contain" : "auto"
-    }
+
+    const sizes = new Map(
+      Object.entries({
+        cover: "cover",
+        fill: "100% 100%",
+        none: "auto",
+        "scale-down": isLarger ? "contain" : "auto"
+      } satisfies Record<string, string>)
+    )
 
     return `
       object-position: -100000px 0 !important;
@@ -176,7 +181,7 @@ function prepareVideos() {
       background-origin: content-box !important;
       background-position: ${objectPosition} !important;
       background-repeat: no-repeat !important;
-      background-size: ${sizes[objectFit] ?? "contain"} !important;`
+      background-size: ${sizes.get(objectFit) ?? "contain"} !important;`
   }
 
   /** A page can replace its stylesheets, so this looks again each time. */
@@ -201,6 +206,7 @@ function prepareVideos() {
       // The first frame can still arrive, and would cover the gray area.
       const withoutFrame = "object-position: -100000px 0 !important"
       setRule(id, `${selector} { background: ${background} !important; ${withoutFrame} } ${hidden}`)
+
       return
     }
 
@@ -208,6 +214,7 @@ function prepareVideos() {
     const withoutRing = `
       ${controls} { visibility: hidden !important }
       ${controls}-enclosure { visibility: visible !important }`
+
     // The bar for the time also shows how much of a file has arrived, which is never the same twice for a long video.
     const plainBar = `
       ${controls}-timeline {

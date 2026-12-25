@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { fixtureObject } from "@repo/legislation-core/testing/fixture-data"
 import { isString } from "es-toolkit"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
+import { z } from "zod"
 import type { AmendmentSearchApi } from "./amendment-search"
 import type { CivicSearchApi } from "./civic-search"
 import type { CoreReadQueryApi } from "./core-read"
@@ -38,7 +39,7 @@ const owner = { organizationId: "organization:test", userId: "user:test" } as co
 type DurableWebhookRepository = SubscriptionTransaction & WebhookVerificationRepository
 
 type JsonResponse = Readonly<{
-  body: unknown
+  body: JsonValue | undefined
   headers: Headers
   status: number
 }>
@@ -235,7 +236,7 @@ function createDurableMutationExecutor(repository: SubscriptionTransaction): Pre
       })
     }
 
-    return { replayed: true, response: record.response as IdempotentResponse<never> }
+    return { replayed: true as const, response: record.response }
   }
 
   return {
@@ -310,7 +311,7 @@ async function request(baseUrl: string, path: string, init: RequestInit = {}): P
   return { body: text.length === 0 ? undefined : JSON.parse(text), headers: response.headers, status: response.status }
 }
 
-function resourceBody(value: unknown): JsonFields {
+function resourceBody(value: JsonValue | undefined): JsonFields {
   if (!isDataObject(value) || Array.isArray(value)) {
     throw new Error("Expected an API resource envelope")
   }
@@ -324,7 +325,7 @@ function resourceBody(value: unknown): JsonFields {
   return fixtureObject(data)
 }
 
-function webhookFrom(value: unknown) {
+function webhookFrom(value: JsonValue | undefined) {
   const data = resourceBody(value)
   const webhook = data.webhook ?? data
 
@@ -341,7 +342,7 @@ function webhookFrom(value: unknown) {
   return { id: record.id, revision: record.revision }
 }
 
-function expectNoSecret(value: unknown): void {
+function expectNoSecret(value: JsonValue | undefined): void {
   const serialized = JSON.stringify(value)
   expect(serialized).not.toContain("secretCiphertext")
   expect(serialized).not.toContain("encrypted:")
@@ -406,7 +407,7 @@ describe("composed webhook routes", () => {
     expect(detail.status).toBe(200)
     expect(detail.headers.get("etag")).toBe(createdWebhook.revision)
     expectNoSecret(detail.body)
-    expect(JSON.stringify(detail.body)).not.toContain(String(secret))
+    expect(JSON.stringify(detail.body)).not.toContain(z.string().parse(secret))
 
     const collection = await request(baseUrl, "/api/webhooks?status=pending-verification")
     expect(collection.status).toBe(200)

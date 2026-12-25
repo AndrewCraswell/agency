@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { DERIVED_SUPPORTING_MATERIAL_BATCH_SIZE } from "../../ingestion/backfill/derived-policy.js"
 import {
   createFullEmbeddingSyncStages,

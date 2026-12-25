@@ -1,5 +1,6 @@
 import { mapConcurrent } from "@repo/legislation-core/concurrency/map-concurrent"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { QueryResult } from "@repo/legislation-core/input"
 import { isNumber, isString } from "es-toolkit"
 import type { AmendmentReadRepository } from "./amendment-read-repository"
 import type { AmendmentDetail } from "./canonical-projection"
@@ -217,7 +218,7 @@ function parseIdsBody(body: JsonRecord, property: "billIds" | "ids"): string[] {
   return parseIdsValue(body[property], property)
 }
 
-function parseIdsValue(value: unknown, property: "billIds" | "ids"): string[] {
+function parseIdsValue(value: QueryResult, property: "billIds" | "ids"): string[] {
   if (!Array.isArray(value) || value.length < 1) {
     throw new LegislationError("invalid_request", `${property} must contain between 1 and ${MAX_BATCH_ITEMS} IDs`)
   }
@@ -253,7 +254,7 @@ function assertExactKeys(body: JsonRecord, allowed: readonly string[], required:
   }
 }
 
-function optionalInteger(value: unknown, name: string, defaultValue: number): number {
+function optionalInteger(value: QueryResult, name: string, defaultValue: number): number {
   if (value === undefined) {
     return defaultValue
   }
@@ -265,7 +266,7 @@ function optionalInteger(value: unknown, name: string, defaultValue: number): nu
   return value
 }
 
-function optionalRecordTypes(value: unknown): readonly ("document" | "structured")[] | undefined {
+function optionalRecordTypes(value: QueryResult): readonly ("document" | "structured")[] | undefined {
   if (value === undefined) {
     return undefined
   }
@@ -288,7 +289,7 @@ function repeatedRecordTypes(url: URL, name: string): readonly ("document" | "st
     return undefined
   }
 
-  if (values.length > 2 || values.some((value) => value !== "document" && value !== "structured")) {
+  if (values.length > 2 || !values.every((value) => value === "document" || value === "structured")) {
     throw new LegislationError("invalid_request", `${name} must contain unique document or structured values`)
   }
 
@@ -296,10 +297,10 @@ function repeatedRecordTypes(url: URL, name: string): readonly ("document" | "st
     throw new LegislationError("invalid_request", `${name} values must be unique`)
   }
 
-  return values as readonly ("document" | "structured")[]
+  return values
 }
 
-function optionalNonBlankStrings(value: unknown, name: string): readonly string[] | undefined {
+function optionalNonBlankStrings(value: QueryResult, name: string): readonly string[] | undefined {
   if (value === undefined) {
     return undefined
   }
@@ -344,7 +345,7 @@ function repeatedNonBlankStrings(url: URL, name: string): readonly string[] | un
   return values
 }
 
-function optionalIsoDate(value: unknown, name: string): string | undefined {
+function optionalIsoDate(value: QueryResult, name: string): string | undefined {
   if (value === undefined) {
     return undefined
   }

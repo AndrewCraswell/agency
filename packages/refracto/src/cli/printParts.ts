@@ -42,6 +42,7 @@ async function countCaptures(config: ResolvedConfig, flags: PartsFlags): Promise
 
   const { environment, rendererId } = since
   const { branch, commit } = await readGitDetails(process.cwd(), await findCiProvider()?.readChange(process.env))
+
   const [settings, fingerprints, manifest] = await Promise.all([
     identifySettings({
       accessibility: flags.accessibility && config.accessibility,
@@ -51,6 +52,7 @@ async function countCaptures(config: ResolvedConfig, flags: PartsFlags): Promise
     builder.fingerprintStories?.(buildDir) ?? null,
     records.loadBaselines({ project, branch, commit, environment })
   ])
+
   const { toCapture } = await selectStories({
     plan,
     modes,

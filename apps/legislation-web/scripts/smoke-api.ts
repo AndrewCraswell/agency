@@ -103,7 +103,7 @@ type LocalServerProcess = Readonly<{
   spawnError?: string
 }>
 
-function appendTail(current: string, chunk: unknown): string {
+function appendTail(current: string, chunk: Buffer | string): string {
   const next = `${current}${isString(chunk) ? chunk : String(chunk)}`
 
   return next.length <= MAX_CAPTURED_OUTPUT ? next : next.slice(-MAX_CAPTURED_OUTPUT)
@@ -179,10 +179,10 @@ function startLocalServer(secrets: readonly string[], port: number): LocalServer
     stdoutTail: ""
   }
 
-  child.stdout?.on("data", (chunk: unknown) => {
+  child.stdout?.on("data", (chunk: Buffer | string) => {
     local.stdoutTail = appendTail(local.stdoutTail, chunk)
   })
-  child.stderr?.on("data", (chunk: unknown) => {
+  child.stderr?.on("data", (chunk: Buffer | string) => {
     local.stderrTail = appendTail(local.stderrTail, chunk)
   })
   child.on("error", (error) => {

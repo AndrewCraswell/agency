@@ -1,4 +1,5 @@
 import { isFunction } from "es-toolkit"
+
 // This script runs before workspace dependencies are installed.
 function isTextValue(value) {
   return Object(value) !== value && value?.constructor === String
@@ -16,7 +17,7 @@ const apiToken = configuredApiToken === undefined || configuredApiToken === "" ?
 if (
   apiToken !== undefined &&
   (apiToken.length > 8_192 ||
-    [...apiToken].some((character) => character.codePointAt(0) <= 0x1f || character === "\u007F"))
+    Array.from(apiToken).some((character) => character.codePointAt(0) <= 0x1f || character === "\u007F"))
 ) {
   throw new TypeError("LEGISLATION_WEB_SMOKE_TOKEN must be a bearer token of at most 8192 safe characters")
 }
@@ -106,7 +107,7 @@ function fixtureEnvironmentValue(name) {
 
   if (
     value.length > 256 ||
-    [...value].some((character) => character.codePointAt(0) <= 0x1f || character === "\u007F")
+    Array.from(value).some((character) => character.codePointAt(0) <= 0x1f || character === "\u007F")
   ) {
     throw new TypeError(`${name} must be a non-empty fixture ID of at most 256 safe characters`)
   }
@@ -125,7 +126,7 @@ function safeEnvironmentText(name, maximumLength) {
 
   if (
     value.length > maximumLength ||
-    [...value].some((character) => character.codePointAt(0) <= 0x1f || character === "\u007F")
+    Array.from(value).some((character) => character.codePointAt(0) <= 0x1f || character === "\u007F")
   ) {
     throw new TypeError(`${name} must be non-empty safe text of at most ${maximumLength} characters`)
   }
@@ -325,7 +326,12 @@ function isRecord(value) {
 }
 
 function hasExactKeys(value, expectedKeys) {
-  return isRecord(value) && Object.keys(value).sort().join(",") === [...expectedKeys].sort().join(",")
+  return (
+    isRecord(value) &&
+    Object.keys(value)
+      .sort((a, b) => Number(a > b) - Number(a < b))
+      .join(",") === [...expectedKeys].sort((a, b) => Number(a > b) - Number(a < b)).join(",")
+  )
 }
 
 function requireNonEmptyString(value, description) {
@@ -362,7 +368,7 @@ function isSafeNonEmptyMessage(value) {
   return (
     isTextValue(value) &&
     value.trim() !== "" &&
-    ![...value].some((character) => character.codePointAt(0) <= 0x1f || character === "\u007F")
+    !Array.from(value).some((character) => character.codePointAt(0) <= 0x1f || character === "\u007F")
   )
 }
 

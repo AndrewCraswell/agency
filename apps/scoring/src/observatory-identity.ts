@@ -1,11 +1,13 @@
 import { isString } from "es-toolkit"
+import type { JsonValue } from "./input.js"
+
 export type ObservatoryIdentityInput = Readonly<{
   scenario?: Readonly<{
-    ruleRevision?: unknown
-    scenarioId?: unknown
-    traceabilityId?: unknown
+    ruleRevision?: JsonValue
+    scenarioId?: JsonValue
+    traceabilityId?: JsonValue
   }>
-  status?: unknown
+  status?: JsonValue
 }>
 
 export type ObservatoryIdentity = Readonly<{
@@ -16,7 +18,7 @@ export type ObservatoryIdentity = Readonly<{
   ruleRevision: string
 }>
 
-function normalizedNonemptyString(value: unknown): string | null {
+function normalizedNonemptyString(value: JsonValue | undefined): string | null {
   if (!isString(value)) {
     return null
   }

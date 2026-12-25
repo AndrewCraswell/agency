@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { stripVTControlCharacters } from "node:util"
-import { memoize } from "es-toolkit"
+import { memoize, isString } from "es-toolkit"
 import { TEST_LIMITS, type TestFailure, type TestRecord, type TestStep } from "../contracts/testRecord.ts"
 import { describeStep } from "./describeStep.ts"
 import { readSiteFile } from "./siteServer.ts"
@@ -81,7 +81,7 @@ function listSteps(test: RecordedTest, hasFailed: boolean): TestStep[] {
 function listSkippedSteps({ calls, code }: RecordedTest): TestStep[] {
   const started = calls
     .toSorted(byOrder)
-    .flatMap(({ args: [name], method }) => (method === "step" && typeof name === "string" ? [name] : []))
+    .flatMap(({ args: [name], method }) => (method === "step" && isString(name) ? [name] : []))
 
   return findSkippedSteps(code, started).map((step) => createStep({ ...step, status: "skipped", durationMs: null }))
 }
@@ -105,7 +105,7 @@ function byOrder(a: RecordedCall, b: RecordedCall): number {
 }
 
 /** Leaves out the first steps that passed when there are too many. What a person needs to see comes last. */
-function limitSteps(steps: readonly TestStep[]): { kept: TestStep[]; leftOut: number } {
+function limitSteps(steps: readonly TestStep[]) {
   const passed = steps.filter(({ status }) => status === "passed")
   const leftOut = Math.min(Math.max(steps.length - TEST_LIMITS.steps, 0), passed.length)
   const dropped = new Set(passed.slice(0, leftOut))
@@ -117,11 +117,13 @@ async function describeFailure(error: RecordedError, playFunction: string, story
   const { buildDir, projectDir, storyId } = story
   const places = leaveOutStorybook(readStack(error.stack))
   const source = story.file && (await readFile(path.join(projectDir, story.file), "utf8").catch(() => null))
+
   const readBuiltFile = memoize(async (file: string) => {
     const bytes = await readSiteFile(buildDir, file)
 
     return bytes && Buffer.from(bytes).toString("utf8")
   })
+
   const lines = await Promise.all(
     places.map((place) => findSourceLine(place, { playFunction, storyId, source, readBuiltFile }))
   )

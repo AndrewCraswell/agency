@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { and, eq } from "drizzle-orm"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import type { ScannedShopifyResource } from "../shopify-sync/scan.server"
 import type { BlogWriterDatabase } from "./database.server"
 import { tenantJobs, tenantResources, tenantStores } from "./schema.server"
@@ -34,7 +34,7 @@ function resource(shopDomain: string, id: string, contentHash: string): ScannedS
   }
 }
 
-describePostgres.sequential("Shopify sync repository", () => {
+describePostgres("Shopify sync repository", { concurrent: false }, () => {
   const shopDomain = `sync-${randomUUID()}.myshopify.com`
   let database: BlogWriterDatabase
   let databasePool: Awaited<typeof import("./database.server")>["databasePool"]

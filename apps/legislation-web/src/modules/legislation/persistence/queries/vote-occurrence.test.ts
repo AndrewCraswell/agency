@@ -1,5 +1,5 @@
 import { PgDialect } from "drizzle-orm/pg-core"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { voteDateBound, voteOccurrence, voteSortInstant, voteSortTimestamp } from "./vote-occurrence"
 
 it("projects only source precision, keeping the internal sort anchor separate", () => {

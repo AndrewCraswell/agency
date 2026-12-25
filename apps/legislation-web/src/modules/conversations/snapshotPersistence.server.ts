@@ -1,10 +1,12 @@
 import { createDatabase, withReadOnlyDatabase } from "@repo/legislation-core/database/database"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { sql } from "drizzle-orm"
+import { z } from "zod"
 import { loadConfig } from "../configuration/config"
 
 export type ResearchSnapshotPersistence = {
   save: (id: string, snapshot: { sessionKey: string; expiresAt: number }) => Promise<void>
-  read: (sessionKey: string, id: string) => Promise<unknown>
+  read: (sessionKey: string, id: string) => Promise<JsonValue | undefined>
 }
 
 let connection: ReturnType<typeof createDatabase> | undefined
@@ -47,7 +49,7 @@ export const researchSnapshotPersistence: ResearchSnapshotPersistence = {
         sql`select snapshot from legislation.research_result_snapshots where id=${id}::uuid and session_key=${sessionKey}::uuid and expires_at > now()`
       )
 
-      return result.rows[0]?.snapshot
+      return z.json().optional().parse(result.rows[0]?.snapshot)
     })
   }
 }

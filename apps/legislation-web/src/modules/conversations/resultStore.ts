@@ -1,4 +1,4 @@
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { z } from "zod"
 import {
   projectEntityResult,
@@ -29,8 +29,8 @@ export type RetainedResult = z.infer<typeof retainedResultSchema>
 
 export type ResultPersistence = {
   save: (id: string, value: RetainedResult) => Promise<void>
-  read: (sessionKey: string, id: string) => Promise<unknown>
-  load: (tool: string, input: JsonFields, signal: AbortSignal) => Promise<unknown>
+  read: (sessionKey: string, id: string) => Promise<JsonValue | undefined>
+  load: (tool: string, input: JsonFields, signal: AbortSignal) => Promise<JsonValue>
 }
 
 type Snapshot = {
@@ -44,7 +44,7 @@ type Snapshot = {
   query?: string
   expiresAt: number
   pending?: Promise<void>
-  load: (cursor: string, signal: AbortSignal) => Promise<unknown>
+  load: (cursor: string, signal: AbortSignal) => Promise<JsonValue>
   pageStarts: number[]
   pageEnds: number[]
   input?: JsonFields
@@ -119,12 +119,12 @@ export function createResultStore(now = Date.now, persistence?: ResultPersistenc
     }
   }
 
-  function create(
+  function create<Data, Page>(
     sessionKey: string,
     toolName: string,
-    data: unknown,
+    data: Data,
     query: string | undefined,
-    load: Snapshot["load"],
+    load: (cursor: string, signal: AbortSignal) => Promise<Page>,
     input?: JsonFields
   ) {
     prune()
@@ -145,7 +145,7 @@ export function createResultStore(now = Date.now, persistence?: ResultPersistenc
       toolName,
       ...result,
       query,
-      load,
+      load: async (cursor, signal) => z.json().parse(await load(cursor, signal)),
       input,
       pageStarts: [0],
       pageEnds: [Math.min(result.items.length, 5)],
@@ -254,20 +254,18 @@ export function createResultStore(now = Date.now, persistence?: ResultPersistenc
   function references(sessionKey: string, requested: readonly { resultId: string; recordId: string }[]) {
     const seen = new Set<string>()
 
-    return requested
-      .map((reference) => record(sessionKey, reference.resultId, reference.recordId))
-      .filter((item) => {
-        const key = `${item.kind}:${item.id}`
+    return requested.flatMap((reference) => {
+      const { kind, id, title } = record(sessionKey, reference.resultId, reference.recordId)
+      const key = kind + ":" + id
 
-        if (seen.has(key)) {
-          return false
-        }
+      if (seen.has(key)) {
+        return []
+      }
 
-        seen.add(key)
+      seen.add(key)
 
-        return true
-      })
-      .map((item) => ({ id: item.id, kind: item.kind, title: item.title }))
+      return [{ kind, id, title }]
+    })
   }
 
   return { create, page, record, references, persist, recover }

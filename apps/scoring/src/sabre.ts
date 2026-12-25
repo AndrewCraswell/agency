@@ -367,6 +367,7 @@ function advanceContact(
     state.whiteDiagnostic === "white-on" || contact.circuitBCFault === "abnormalChange" || controlBreakQualified
 
   let whiteDiagnostic: SabreWhiteDiagnostic
+
   if (hasWhiteDiagnostic) {
     whiteDiagnostic = "white-on"
   } else if (contact.circuitBCFault === "indeterminate" || contact.circuitBCFault === "unavailable") {

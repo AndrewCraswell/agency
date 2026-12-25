@@ -1,5 +1,5 @@
 import { isBoolean, isFunction, isNumber, isString } from "es-toolkit"
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import { loadTimingTable, type TimingTable, type TimingTableRevision } from "./timing-table.js"
 import type { VirtualClock } from "./virtual-clock.js"
@@ -56,7 +56,7 @@ export type VirtualStm32SnapshotReceipt<Outcome> = Readonly<{
 export type VirtualStm32Options<State, Outcome> = Readonly<{
   clock?: VirtualClock
   maxSnapshots?: number
-  onAuthoritativeOutcome?: (outcome: VirtualStm32AuthoritativeOutcome<Outcome>) => unknown
+  onAuthoritativeOutcome?: (outcome: VirtualStm32AuthoritativeOutcome<Outcome>) => void
   scorer: VirtualStm32WeaponScorer<State, Outcome>
   timingTableRevision: TimingTableRevision
   weapon: VirtualStm32Weapon
@@ -78,7 +78,7 @@ const MAX_AUTHORITATIVE_OUTCOME_DEPTH = 8
 const MAX_AUTHORITATIVE_OUTCOME_ENTRIES = 128
 const MAX_AUTHORITATIVE_OUTCOME_STRING_LENGTH = 512
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value)
 }
 
@@ -127,7 +127,7 @@ function assertScorer<State, Outcome>(value: unknown): asserts value is VirtualS
   assertWeapon(value.weapon)
 }
 
-function assertCanonicalSnapshot(value: unknown): asserts value is VirtualFrontEndSnapshot {
+function assertCanonicalSnapshot<Input>(value: Input): asserts value is Input & VirtualFrontEndSnapshot {
   if (!isRecord(value)) {
     throw new TypeError("Virtual STM32 snapshots must be canonical virtual front-end snapshots")
   }
@@ -162,7 +162,7 @@ function weaponForReviewedPhase(snapshot: VirtualFrontEndSnapshot): VirtualStm32
   return profile.weapon
 }
 
-function assertSynchronousResult(value: unknown, description: string): void {
+function assertSynchronousResult<Result>(value: Result, description: string): void {
   if (
     (isDataObject(value) && "then" in value && isFunction(value.then)) ||
     (isFunction(value) && "then" in value && isFunction(value.then))
@@ -188,8 +188,14 @@ type OutcomeCloneContext = {
   seen: WeakSet<object>
 }
 
-function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneContext, depth: number): unknown {
-  if (value === null || isBoolean(value)) {
+// Only plain data survives validation. Every accepted property is copied with the original enumerability.
+function cloneAuthoritativeOutcomeValue<Input>(value: Input, context: OutcomeCloneContext, depth: number): Input
+function cloneAuthoritativeOutcomeValue<Input>(value: Input, context: OutcomeCloneContext, depth: number): JsonValue {
+  if (value === null) {
+    return null
+  }
+
+  if (isBoolean(value)) {
     return value
   }
 
@@ -235,7 +241,7 @@ function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneCon
         throw new TypeError("Virtual STM32 authoritative outcome arrays must use canonical data indices only")
       }
 
-      const cloned: unknown[] = []
+      const cloned: JsonValue[] = []
 
       for (let index = 0; index < value.length; index += 1) {
         const descriptor = Object.getOwnPropertyDescriptor(value, String(index))
@@ -296,7 +302,7 @@ function cloneAuthoritativeOutcomeValue(value: unknown, context: OutcomeCloneCon
 }
 
 function cloneAuthoritativeOutcome<Outcome>(outcome: Outcome): Outcome {
-  return cloneAuthoritativeOutcomeValue(outcome, { entries: 1, seen: new WeakSet() }, 0) as Outcome
+  return cloneAuthoritativeOutcomeValue(outcome, { entries: 1, seen: new WeakSet() }, 0)
 }
 
 /**

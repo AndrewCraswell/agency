@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { telemetryLimits, type TelemetryEventRecord, type TelemetryMetricRecord } from "./telemetryContracts"
 import { createTelemetryEmitter } from "./telemetryEmitter"
 import type { TelemetryEventInput } from "./telemetryEvents"
@@ -241,7 +241,8 @@ describe("explicit, bounded failure reporting", () => {
   it("reports invalid runtime inputs without echoing their values", () => {
     const test = fixture()
     const invalid = { ...milestone(), attributes: { prompt: "synthetic-private-value" } }
-    expect(Reflect.apply(test.emitter.emitEvent, undefined, [invalid])).toEqual({
+    // @ts-expect-error Reject forbidden event attributes at the emitter boundary.
+    expect(test.emitter.emitEvent(invalid)).toEqual({
       status: "dropped",
       reason: "invalid_schema"
     })
@@ -253,13 +254,12 @@ describe("explicit, bounded failure reporting", () => {
   it("fails loudly in strict mode without raw validation data", () => {
     const test = fixture({ mode: "strict" })
     expect(() =>
-      Reflect.apply(test.emitter.emitMetric, undefined, [
-        {
-          name: "rostra.chat.duration",
-          value: 1,
-          attributes: { privateText: "synthetic-private-value" }
-        }
-      ])
+      test.emitter.emitMetric({
+        name: "rostra.chat.duration",
+        value: 1,
+        // @ts-expect-error Private text cannot be recorded as a metric attribute.
+        attributes: { privateText: "synthetic-private-value" }
+      })
     ).toThrow("invalid_schema")
     expect(test.onDiagnostic).toHaveBeenCalledTimes(1)
   })
@@ -302,7 +302,8 @@ describe("explicit, bounded failure reporting", () => {
     const test = fixture()
 
     for (let index = 0; index < 30; index++) {
-      Reflect.apply(test.emitter.emitEvent, undefined, [{ event_name: "invalid" }])
+      // @ts-expect-error Unknown event names are rejected.
+      test.emitter.emitEvent({ event_name: "invalid" })
     }
 
     expect(test.onDiagnostic).toHaveBeenCalledTimes(telemetryLimits.diagnosticNotifications)
@@ -318,7 +319,8 @@ describe("explicit, bounded failure reporting", () => {
       return undefined
     }
 
-    Reflect.apply(test.emitter.emitEvent, undefined, [{}])
+    // @ts-expect-error Required event fields are missing.
+    test.emitter.emitEvent({})
     expect(test.emitter.diagnostics()).toContainEqual({ signal: "event", reason: "reentrant", count: 1 })
     expect(test.events).toHaveLength(0)
     let reenter = () => undefined
@@ -343,7 +345,8 @@ describe("explicit, bounded failure reporting", () => {
         }
       })
 
-      Reflect.apply(test.emitter.emitEvent, undefined, [{}])
+      // @ts-expect-error An empty event must fail validation.
+      test.emitter.emitEvent({})
       expect(warn).toHaveBeenCalledWith("Telemetry diagnostic callback failed", {
         signal: "event",
         reason: "invalid_schema"

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const { handleWebhookRequest } = vi.hoisted(() => ({
   handleWebhookRequest: vi.fn<(request: Request) => Promise<Response>>()

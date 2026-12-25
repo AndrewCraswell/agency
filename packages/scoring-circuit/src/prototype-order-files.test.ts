@@ -1,5 +1,5 @@
 import type { CircuitJson } from "circuit-json"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   createPrototypeBomCsv,
   createPrototypeOrderFiles,
@@ -8,7 +8,8 @@ import {
 
 function source(sourceComponentId: string, name: string, manufacturerPartNumber?: string, displayValue?: string) {
   return {
-    type: "source_component",
+    type: "source_component" as const,
+    ftype: "simple_chip" as const,
     source_component_id: sourceComponentId,
     name,
     ...(manufacturerPartNumber !== undefined && { manufacturer_part_number: manufacturerPartNumber }),
@@ -25,7 +26,9 @@ function pcb(
   doNotPlace = false
 ) {
   return {
-    type: "pcb_component",
+    type: "pcb_component" as const,
+    width: 1,
+    height: 1,
     pcb_component_id: `pcb-${sourceComponentId}`,
     source_component_id: sourceComponentId,
     center: { x, y },
@@ -50,7 +53,7 @@ describe("prototype order files", () => {
       pcb("source-3", 4, 3, "bottom", 180),
       pcb("source-4", 5, 6, "top", 270),
       pcb("source-6", 6, 6, "top", 0, true)
-    ] as CircuitJson
+    ] satisfies CircuitJson
 
     const files = createPrototypeOrderFiles(circuitJson)
 
@@ -87,7 +90,7 @@ describe("prototype order files", () => {
       pcb("source-2", 2, 4, "top", 0),
       pcb("source-3", 5, 6, "top", 0),
       pcb("source-4", 7, 8, "top", 90, true)
-    ] as CircuitJson
+    ] satisfies CircuitJson
 
     expect(createPrototypePlacementCsv(circuitJson)).toBe(
       [
@@ -102,7 +105,7 @@ describe("prototype order files", () => {
     const circuitJson = [
       source("source-1", "R1", "RES-1K", '1,000 "precision"'),
       pcb("source-1", 1, 2, "top", 0)
-    ] as CircuitJson
+    ] satisfies CircuitJson
 
     expect(createPrototypeBomCsv(circuitJson)).toContain('"RES-1K","1,000 ""precision""","1","R1"')
   })

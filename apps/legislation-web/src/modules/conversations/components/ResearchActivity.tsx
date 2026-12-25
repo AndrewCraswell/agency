@@ -6,7 +6,7 @@ import { z } from "zod"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../../components/ui/collapsible"
 import { Spinner } from "../../../components/ui/spinner"
 import { entityPageSchema } from "../entityResults"
-import { researchToolLabels } from "../researchTools"
+import { researchToolLabel } from "../researchTools"
 import { sessionLabel, sessionLabelsInText } from "../sessionLabels"
 import * as styles from "./ConversationResponse.css"
 
@@ -240,32 +240,34 @@ function comparisonVersions(part: ResearchActivityProps["part"], previousParts: 
 }
 
 function readableFilter(value: string) {
-  const labels: Record<string, string> = {
-    bill: "Bills",
-    resolution: "Resolutions",
-    committee: "Committees",
-    subcommittee: "Subcommittees",
-    chamber: "Chambers",
-    legislature: "Legislatures",
-    report: "Reports",
-    hearing: "Hearings",
-    fiscal_note: "Fiscal notes",
-    "fiscal-note": "Fiscal notes",
-    analysis: "Analyses",
-    testimony: "Testimony",
-    regulation: "Regulations",
-    statute: "Statutes",
-    regulatory_publication: "Regulatory publications",
-    proposed_rule: "Proposed rules",
-    final_rule: "Final rules",
-    notice: "Notices",
-    other: "Other",
-    companion: "Companion bills"
-  }
+  const labels = new Map(
+    Object.entries({
+      bill: "Bills",
+      resolution: "Resolutions",
+      committee: "Committees",
+      subcommittee: "Subcommittees",
+      chamber: "Chambers",
+      legislature: "Legislatures",
+      report: "Reports",
+      hearing: "Hearings",
+      fiscal_note: "Fiscal notes",
+      "fiscal-note": "Fiscal notes",
+      analysis: "Analyses",
+      testimony: "Testimony",
+      regulation: "Regulations",
+      statute: "Statutes",
+      regulatory_publication: "Regulatory publications",
+      proposed_rule: "Proposed rules",
+      final_rule: "Final rules",
+      notice: "Notices",
+      other: "Other",
+      companion: "Companion bills"
+    })
+  )
 
   const text = value.replaceAll(/[-_]/g, " ")
 
-  return labels[value] ?? text.charAt(0).toUpperCase() + text.slice(1)
+  return labels.get(value) ?? text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 function activityRecordLabel(id: string) {
@@ -280,21 +282,23 @@ function activityRecordLabel(id: string) {
   const match = /^bill:([a-z0-9-]+):([a-z0-9-]+):([a-z0-9]+):([a-z0-9-]+)$/.exec(id)
 
   if (!match) {
-    const recordLabels: Record<string, string> = {
-      bill: "Selected bill",
-      person: "Selected person",
-      organization: "Selected organization",
-      event: "Selected meeting",
-      vote: "Selected vote",
-      amendment: "Selected amendment",
-      material: "Selected supporting material"
-    }
+    const recordLabels = new Map(
+      Object.entries({
+        bill: "Selected bill",
+        person: "Selected person",
+        organization: "Selected organization",
+        event: "Selected meeting",
+        vote: "Selected vote",
+        amendment: "Selected amendment",
+        material: "Selected supporting material"
+      })
+    )
 
     if (id.includes(":document:")) {
       return "Selected document"
     }
 
-    return recordLabels[id.split(":")[0] ?? ""] ?? "Selected record"
+    return recordLabels.get(id.split(":")[0] ?? "") ?? "Selected record"
   }
 
   const [, jurisdiction, session, billType, billNumber] = match
@@ -310,7 +314,7 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
   const [isErrorExpanded, setIsErrorExpanded] = useState(false)
 
   let label =
-    part.toolName === "ask_clarification" ? "Clarify question" : (researchToolLabels[part.toolName] ?? "Research")
+    part.toolName === "ask_clarification" ? "Clarify question" : (researchToolLabel(part.toolName) ?? "Research")
 
   let state = "Pending"
   let Icon = Circle
@@ -479,22 +483,24 @@ export function ResearchActivity({ part, isRunning, previousParts = [] }: Resear
       }
     }
 
-    const unnamedPlurals: Record<string, string> = {
-      "Selected bill": "bills",
-      "Selected person": "people",
-      "Selected organization": "organizations",
-      "Selected meeting": "meetings",
-      "Selected vote": "votes",
-      "Selected amendment": "amendments",
-      "Selected supporting material": "supporting materials",
-      "Selected document": "documents",
-      "Selected record": "records"
-    }
+    const unnamedPlurals = new Map(
+      Object.entries({
+        "Selected bill": "bills",
+        "Selected person": "people",
+        "Selected organization": "organizations",
+        "Selected meeting": "meetings",
+        "Selected vote": "votes",
+        "Selected amendment": "amendments",
+        "Selected supporting material": "supporting materials",
+        "Selected document": "documents",
+        "Selected record": "records"
+      })
+    )
 
     const grouped = new Set<string>()
 
     for (const recordLabel of recordLabels) {
-      const plural = unnamedPlurals[recordLabel]
+      const plural = unnamedPlurals.get(recordLabel)
 
       if (!plural) {
         parts.push(recordLabel)

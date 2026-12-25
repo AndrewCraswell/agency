@@ -44,6 +44,7 @@ export function compareImages(
     includeAA: true,
     threshold: 0
   })
+
   const sizeChanged = beforeImage.width !== afterImage.width || beforeImage.height !== afterImage.height
 
   // An ignored area that reaches the edge can make the whole image larger without changing anything else.

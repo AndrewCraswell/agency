@@ -3,7 +3,7 @@ import { billActions, billEmbeddings, billRelations, bills } from "@repo/legisla
 import { billActionTimestamp } from "@repo/legislation-core/domain/bill-action-timestamp"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, eq, gt, inArray, or, sql } from "drizzle-orm"
 import { isNumber, isString } from "es-toolkit"
@@ -573,7 +573,7 @@ function decodeCursor(value: string | undefined, scope: BillRelationCursorScope)
   }
 }
 
-function sameScope(value: unknown, expected: BillRelationCursorScope): boolean {
+function sameScope(value: JsonValue | undefined, expected: BillRelationCursorScope): boolean {
   return isRecord(value) && JSON.stringify(value) === JSON.stringify(expected)
 }
 
@@ -589,7 +589,7 @@ function clamp(value: number): number {
   return Math.max(0, Math.min(1, value))
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
@@ -641,7 +641,7 @@ export function projectBillRelatedRead(item: BillRelatedHitRead, apiBaseUrl: str
 }
 
 function isRelationClassification(value: string): value is BillRelationClassification {
-  return (BILL_RELATION_CLASSIFICATIONS as readonly string[]).includes(value)
+  return BILL_RELATION_CLASSIFICATIONS.some((candidate) => candidate === value)
 }
 
 function isRelationDirection(value: unknown): value is BillRelationDirection {

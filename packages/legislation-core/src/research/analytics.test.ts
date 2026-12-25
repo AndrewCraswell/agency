@@ -1,4 +1,5 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
+import type { JsonFields } from "@repo/legislation-core/input"
 import type { Telemetry } from "@repo/legislation-core/observability/telemetry"
 import { analyzeLegislation, compileAnalytics } from "@repo/legislation-core/research/analytics"
 import { describeAnalytics } from "@repo/legislation-core/research/analytics-catalog"
@@ -6,10 +7,10 @@ import { drizzle } from "drizzle-orm/node-postgres"
 import { getTableConfig, PgDialect } from "drizzle-orm/pg-core"
 import { isString } from "es-toolkit"
 import pg from "pg"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import type { TelemetryMetadata } from "../observability/telemetry.js"
 
-const render = (input: unknown) => new PgDialect().sqlToQuery(compileAnalytics(input).statement)
+const render = (input: JsonFields) => new PgDialect().sqlToQuery(compileAnalytics(input).statement)
 
 describe("relationship analytics", () => {
   it("indexes session-scoped vote rankings without scanning unrelated positions", () => {

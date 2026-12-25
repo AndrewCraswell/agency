@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../../demo/createDemoSource.ts"
 import type { Notice } from "../../../../review/model.ts"
 import { describeEvent, filterNotices, groupNotices } from "./InboxPage.utils.ts"
@@ -62,9 +62,11 @@ describe("grouping messages", () => {
       { id: "1050", title: "Calmer colors" },
       { id: "1042", title: "New buttons" }
     ]
+
     const notices = Array.from({ length: 14 }, (_, index) =>
       createNotice({ id: `n${index}`, run: runs[index % runs.length]! })
     )
+
     const groups = groupNotices(notices, now)
 
     expect(groups.map(({ title, notices: about, isDay }) => [title, about.length, isDay])).toEqual([

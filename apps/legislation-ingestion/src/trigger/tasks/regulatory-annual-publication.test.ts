@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { PoolConfig } from "pg"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { ZodError } from "zod"
 import { runRegulatoryAnnualPublication } from "./regulatory-annual-publication.js"
 
 const mocks = vi.hoisted(() => ({
-  pool: vi.fn<(options: unknown) => void>(),
+  pool: vi.fn<(options: PoolConfig) => void>(),
   query: vi.fn<() => Promise<{ rows: { name: string }[] }>>(),
   end: vi.fn<() => Promise<void>>(),
   publish: vi.fn<typeof import("../../ingestion/regulations/annual-cfr-publication.js").publishAnnualCfrEdition>(),
@@ -16,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("pg", () => ({
   default: {
     Pool: class {
-      constructor(options: unknown) {
+      constructor(options: PoolConfig) {
         mocks.pool(options)
       }
       query = mocks.query
@@ -25,7 +26,7 @@ vi.mock("pg", () => ({
   }
 }))
 
-vi.mock("@trigger.dev/sdk", () => ({ task: (value: unknown) => value }))
+vi.mock("@trigger.dev/sdk", () => ({ task: <Task>(value: Task) => value }))
 
 vi.mock("../../ingestion/regulations/annual-cfr-publication.js", () => ({
   publishAnnualCfrEdition: mocks.publish

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { readFile, writeFile, mkdir, link, rm } from "node:fs/promises"
 import { join } from "node:path"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import * as cheerio from "cheerio"
 import invariant from "tiny-invariant"
@@ -19,7 +20,7 @@ export class FrHtmlSubjectMismatch extends Error {
   }
 }
 
-export function parseFrHtml(body: string, recordValue: unknown) {
+export function parseFrHtml(body: string, recordValue: JsonValue | undefined) {
   const record = frMetadataRecordSchema.parse(recordValue)
   const number = normalizeFrDocumentNumber(record.document_number)
   const $ = cheerio.load(body)
@@ -101,7 +102,7 @@ const receiptSchema = z.strictObject({
 
 /** The HTML location is a deterministic candidate derived from a validated official PDF locator, then checked by content. */
 export async function acquireFrHtmlEvidence(
-  input: { record: unknown; metadataManifestId: string; directory: string },
+  input: { record: JsonValue; metadataManifestId: string; directory: string },
   client = new RegulatorySourceClient()
 ) {
   const record = frMetadataRecordSchema.parse(input.record)
@@ -193,7 +194,7 @@ export async function acquireFrHtmlEvidence(
 }
 
 export async function acquireFrHtml(
-  input: { record: unknown; metadataManifestId: string; directory: string },
+  input: { record: JsonValue; metadataManifestId: string; directory: string },
   client = new RegulatorySourceClient()
 ) {
   const { bytes, ...evidence } = await acquireFrHtmlEvidence(input, client)

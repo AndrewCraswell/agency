@@ -1,5 +1,5 @@
 import { PNG } from "pngjs"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import type { Box } from "../contracts/runRecord.ts"
 import { describeCommentPicture, drawCommentPicture, parseCommentPicture } from "./commentPicture.ts"
 
@@ -46,6 +46,7 @@ it("draws one outline around the parts of a change, and another around one far a
     [160, 100, 90, 10],
     [600, 0, 100, 10]
   ])
+
   const outlines = [...drawing.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/g)]
 
   expect(outlines.map(([, ...numbers]) => numbers.map(Number))).toEqual([

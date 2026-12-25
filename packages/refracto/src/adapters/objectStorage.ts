@@ -43,7 +43,7 @@ function filesIn(
 export function runsIn(objects: ObjectStore, project: string): RunStore & { started: StartedRunStore } {
   const folder = `${projectFolder(project)}/runs/`
   const keyFor = (id: string) => `${folder}${nameFor(id)}`
-  const parse = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes)) as RunRecord
+  const parse = (bytes: Uint8Array): RunRecord => JSON.parse(new TextDecoder().decode(bytes))
   const format = (run: RunRecord) => new TextEncoder().encode(JSON.stringify(run))
   const contentType = "application/json"
   /** Runs that were read before. A list has each one's version, so only the ones that changed are read again. */
@@ -64,8 +64,9 @@ export function runsIn(objects: ObjectStore, project: string): RunStore & { star
 
   async function listRuns(limit: number): Promise<RunRecord[]> {
     const versions = await objects.list(folder, limit)
+
     const runs = await Promise.all(
-      versions.map(({ key, version }) => {
+      versions.map(async ({ key, version }) => {
         const earlier = known.get(key)
 
         return earlier?.version === version ? earlier.run : readRun(key)
@@ -112,7 +113,7 @@ function startedRunsIn(objects: ObjectStore, project: string): StartedRunStore {
   async function read(key: string): Promise<StartedRun | null> {
     const stored = await objects.read(key)
 
-    return stored && (JSON.parse(new TextDecoder().decode(stored.bytes)) as StartedRun)
+    return stored && JSON.parse(new TextDecoder().decode(stored.bytes))
   }
 
   return {

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { fixtureObject, fixtureRows } from "@repo/legislation-core/testing/fixture-data"
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vite-plus/test"
 import { normalizeOpenStatesBill } from "./normalize.js"
 
 let fixture: unknown

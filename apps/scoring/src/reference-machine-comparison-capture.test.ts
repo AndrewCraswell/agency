@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { get } from "es-toolkit/compat"
+import { describe, expect, it } from "vite-plus/test"
 import { fixtureObject, fixtureRows } from "./fixture-data.js"
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import {
   ReferenceMachineComparisonCaptureError,
@@ -17,14 +18,8 @@ function example(): JsonFields {
   )
 }
 
-function expectCaptureError(action: () => unknown, code: ReferenceMachineComparisonCaptureError["code"]): void {
-  try {
-    action()
-    throw new Error("expected capture parser to reject the value")
-  } catch (error) {
-    expect(error).toBeInstanceOf(ReferenceMachineComparisonCaptureError)
-    expect((error as ReferenceMachineComparisonCaptureError).code).toBe(code)
-  }
+function expectCaptureError(action: () => void, code: ReferenceMachineComparisonCaptureError["code"]): void {
+  expect(action).toThrow(expect.objectContaining({ code, constructor: ReferenceMachineComparisonCaptureError }))
 }
 
 describe("reference-machine comparison capture", () => {
@@ -45,6 +40,7 @@ describe("reference-machine comparison capture", () => {
   })
 
   it("rejects unknown keys and non-plain data before reading values", () => {
+    expect.hasAssertions()
     const unknownField = example()
     unknownField.expected = { disposition: "qualified-hit" }
     expectCaptureError(() => parseReferenceMachineComparisonCapture(unknownField), "fields")
@@ -63,6 +59,7 @@ describe("reference-machine comparison capture", () => {
   })
 
   it("fails closed for unsupported versions and authority promotion", () => {
+    expect.hasAssertions()
     const unknownVersion = example()
     unknownVersion.schemaVersion = "2.0.0"
     expectCaptureError(() => parseReferenceMachineComparisonCapture(unknownVersion), "value")
@@ -79,6 +76,7 @@ describe("reference-machine comparison capture", () => {
   })
 
   it("requires resolvable provenance and keeps comparison disposition descriptive", () => {
+    expect.hasAssertions()
     const missingArtifact = example()
     const outputs = fixtureRows(missingArtifact.outputs)
     outputs[0] = { ...outputs[0], artifactIds: ["artifact-does-not-exist"] }
@@ -101,6 +99,7 @@ describe("reference-machine comparison capture", () => {
   })
 
   it("enforces equipment calibration, uncertainty, units, and bounded timestamps", () => {
+    expect.hasAssertions()
     const currentWithoutCertificate = example()
     const instruments = fixtureRows(currentWithoutCertificate.instruments)
     instruments[0] = {
@@ -152,7 +151,7 @@ describe("reference-machine comparison capture", () => {
   })
 })
 
-function capturePaths(value: unknown, path: string[] = []): string[][] {
+function capturePaths(value: JsonValue | undefined, path: string[] = []): string[][] {
   if (!isDataObject(value)) {
     return [path]
   }
@@ -160,12 +159,12 @@ function capturePaths(value: unknown, path: string[] = []): string[][] {
   return [path, ...Object.entries(value).flatMap(([key, child]) => capturePaths(child, [...path, key]))]
 }
 
-function changeCapture(path: readonly string[], value: unknown): JsonFields {
+function changeCapture(path: readonly string[], value: JsonValue | undefined): JsonFields {
   const capture = example()
   let parent: object = capture
 
   for (const key of path.slice(0, -1)) {
-    const next: unknown = Reflect.get(parent, key)
+    const next = get(parent, key)
 
     if (!isDataObject(next)) {
       throw new Error(`Invalid fixture path ${path.join(".")}`)
@@ -216,7 +215,7 @@ describe("comparison capture input boundaries", () => {
       ["artifacts.0.contentFormat", "NOT A FORMAT"],
       ["comparisons.0.evidenceArtifactIds.0", "missing-artifact"]
     ] satisfies Array<[string, unknown]>) {
-      expect(() => parseReferenceMachineComparisonCapture(changeCapture(path.split("."), value)), path).toThrow(
+      expect(() => parseReferenceMachineComparisonCapture(changeCapture(path.split("."), value))).toThrow(
         ReferenceMachineComparisonCaptureError
       )
     }
@@ -293,7 +292,7 @@ it("rejects contradictory comparison and calibration evidence", () => {
     ["comparisons.0.left", { machineId: "fixture", observationId: known.inputs[0]!.id }],
     ["comparisons.0.right", { machineId: "fixture", observationId: known.inputs[0]!.id }]
   ] satisfies Array<[string, unknown]>) {
-    expect(() => parseReferenceMachineComparisonCapture(changeCapture(path.split("."), value)), path).toThrow(
+    expect(() => parseReferenceMachineComparisonCapture(changeCapture(path.split("."), value))).toThrow(
       ReferenceMachineComparisonCaptureError
     )
   }

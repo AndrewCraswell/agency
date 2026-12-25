@@ -87,6 +87,7 @@ export function createAnswerReader() {
       const headers = new Headers(
         Object.entries(response.headers()).filter(([name]) => RESPONSE_HEADERS.includes(name))
       )
+
       const sent: ExternalRequest = Object.fromEntries(asked)
       const answer = { url, request: sent, hash: hashAnswer(await response.body(), headers, sent) }
       known.set(nameAnswer(answer), answer)
@@ -122,7 +123,9 @@ export function createExternalFileLog() {
   return {
     /** Notes that a story asks for something. An answer belongs to this request, even if it comes during another story. */
     addRequest(key: string): (answer: ExternalAnswer) => void {
-      const request: { answer: ExternalAnswer | null } = { answer: null }
+      type PendingRequest = { answer: ExternalAnswer | null }
+
+      const request: PendingRequest = { answer: null }
       requests.set(key, [...(requests.get(key) ?? []), request])
 
       return (answer) => void (request.answer = answer)
@@ -153,6 +156,7 @@ export async function findSameAnswers(
   ask: (answer: ExternalAnswer) => Promise<string | null>
 ): Promise<Set<string>> {
   const askInTurn = limitAsync(ask, REQUESTS_AT_ONCE)
+
   const same = await Promise.all(
     [...new Set(names)].map(async (name) => {
       const answer = answers[name]

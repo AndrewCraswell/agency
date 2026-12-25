@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { createBrowserWebVitals } from "./browserWebVitals"
 import type { TelemetryMetricRecord } from "./telemetryContracts"
 import type { TelemetryContext } from "./telemetryFields"

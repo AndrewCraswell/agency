@@ -1,0 +1,75 @@
+import type {
+  Change,
+  ComponentDetails,
+  Issue,
+  Notice,
+  NamedPart,
+  Picture,
+  Problem,
+  Project,
+  Reviewer,
+  RunDetails,
+  Shot,
+  Someone,
+  PeopleGroupDetails
+} from "../src/review/model.ts"
+import type { DemoConversation } from "./demoConversations.ts"
+
+export type DemoRun = Omit<
+  RunDetails,
+  | "browser"
+  | "canChangeReview"
+  | "changes"
+  | "comparedWith"
+  | "counts"
+  | "isOnMain"
+  | "neededApprovals"
+  | "notCaptured"
+  | "preview"
+  | "reviewers"
+  | "storybook"
+> & { changes: readonly DemoChange[] }
+
+export type DemoChange = Omit<Change, "failsOnMain" | "failure" | "issues" | "needsDecision" | "shots"> & {
+  issues: readonly DemoIssue[]
+  shots: readonly DemoShot[]
+}
+
+/** In the demo, an issue is the same in every mode that has it. */
+export type DemoIssue = Omit<Issue, "states"> & { isNew: boolean; isIgnored?: boolean }
+
+export type DemoShot = Omit<Shot, "hasFailed" | "parts" | "toDecide">
+
+export type DemoNotice = Omit<Notice, "about" | "run" | "text"> & { runId: string }
+
+export type DemoComponent = Omit<ComponentDetails, "hasFlakyStory" | "openChange" | "stories"> & {
+  stories: { id: string; name: string; file: string; pictures: Record<string, Picture> }[]
+}
+
+export interface DemoProject {
+  now: string
+  project: Project
+  flakyEvidence: Record<string, string>
+  runs: DemoRun[]
+  components: DemoComponent[]
+  problems: Problem[]
+  featuredIssueIds: string[]
+  openByWeek: { week: string; count: number }[]
+  team: { person: { id: string; name: string; email: string }; components: string[]; minutesPerReview: number }[]
+}
+
+interface Activity {
+  reviewers: Record<string, Reviewer[]>
+  conversations: DemoConversation[]
+  notices: DemoNotice[]
+}
+
+export interface Collaboration extends Activity {
+  people: Someone[]
+  groups: PeopleGroupDetails[]
+  parts: Record<string, NamedPart[]>
+}
+
+export interface Crowd extends Activity {
+  runs: DemoRun[]
+}

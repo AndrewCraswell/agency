@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest"
+import type { JsonFields } from "@repo/legislation-core/input"
+import { describe, expect, it } from "vite-plus/test"
 import { CanonicalProjectionError } from "./canonical-projection"
 import {
   projectBillDetailRead,
@@ -32,7 +33,7 @@ function canonical(id: string, path: string) {
 function billDetailRead() {
   return {
     abstract: "An exact read fixture",
-    amendments: [] as unknown[],
+    amendments: new Array<JsonFields>(),
     bill: {
       classification: ["bill"],
       createdAt: "2026-08-20T15:00:00.000Z",
@@ -54,12 +55,12 @@ function billDetailRead() {
       documents: { limit: 25, nextCursor: "document-next", truncated: true },
       votes: { limit: 25, nextCursor: null, truncated: false }
     },
-    documents: [] as unknown[],
-    latestActions: [] as unknown[],
-    organizations: [] as unknown[],
-    relations: [] as unknown[],
-    sponsors: [] as unknown[],
-    voteSummaries: [] as unknown[]
+    documents: new Array<JsonFields>(),
+    latestActions: new Array<JsonFields>(),
+    organizations: new Array<JsonFields>(),
+    relations: new Array<JsonFields>(),
+    sponsors: new Array<JsonFields>(),
+    voteSummaries: new Array<JsonFields>()
   }
 }
 

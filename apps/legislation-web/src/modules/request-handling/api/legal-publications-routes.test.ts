@@ -1,8 +1,9 @@
 import { LegislationApiClient } from "@repo/legislation-core/api-client/client"
 import { legalPublicationDetailSchema } from "@repo/legislation-core/api-client/legal-publications-contract"
 import { createWorkosAuthenticator } from "@repo/legislation-core/auth/workos"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { generateKeyPair, SignJWT } from "jose"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { loadConfig } from "../../configuration/config"
 import { executeAuthenticatedApiRequest } from "../next/authenticated-api-request"
 import { createLegalPublicationsApiHandler } from "./legal-publications-routes"
@@ -52,11 +53,14 @@ const {
 
 const reader = {
   listPublications: vi.fn<
-    (input: unknown) => Promise<{ items: (typeof summary)[]; truncated: false; warnings: string[] }>
+    (input: JsonValue | undefined) => Promise<{ items: (typeof summary)[]; truncated: false; warnings: string[] }>
   >(async () => ({ items: [summary], truncated: false, warnings: [] })),
   getPublication: vi.fn<(documentId: string, versionId?: string) => Promise<typeof detail>>(async () => detail),
   listVersions: vi.fn<
-    (documentId: string, input: unknown) => Promise<{ items: (typeof detail)[]; truncated: false; warnings: string[] }>
+    (
+      documentId: string,
+      input: JsonValue | undefined
+    ) => Promise<{ items: (typeof detail)[]; truncated: false; warnings: string[] }>
   >(async () => ({ items: [detail], truncated: false, warnings: [] }))
 }
 

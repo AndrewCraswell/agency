@@ -1,7 +1,7 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterAll, beforeAll, expect, it } from "vitest"
+import { afterAll, beforeAll, expect, it } from "vite-plus/test"
 import { pnpm } from "../adapters/pnpm.ts"
 import { vite } from "../adapters/vite.ts"
 import { createRunBinary } from "../cli/processes.ts"
@@ -34,11 +34,13 @@ async function changeIndex(change: (entry: { id: string; tags: string[] }) => ob
   await cp(build, copy, { recursive: true })
   const file = path.join(copy, "index.json")
   const { entries, ...index } = JSON.parse(await readFile(file, "utf8"))
+
   const kept = Object.keys(entries).flatMap((id) => {
     const entry = change(entries[id])
 
     return entry ? [[id, entry]] : []
   })
+
   await writeFile(file, JSON.stringify({ ...index, entries: Object.fromEntries(kept) }))
 
   return copy
@@ -123,12 +125,14 @@ it("keeps the last steps when there are hundreds", async () => {
 it("says which step failed, why, where, and what never ran", async () => {
   const run = await runTests()
   const source = (await readFile(path.join(projectDir, STORIES, "Dialog.stories.tsx"), "utf8")).split("\n")
+
   const describeFailure = (id: string) => {
     const test = testOf(outcomeOf(run, `dialog--${id}/default`))
     const { line, stack, ...failure } = test?.failure ?? {}
 
     return { steps: outline(test), code: source[(line ?? 0) - 1]?.trim(), ...failure, place: stack?.[0] }
   }
+
   const lineOf = (code: string) =>
     `${STORIES}/Dialog.stories.tsx:${source.findIndex((line) => line.includes(code)) + 1}`
 
@@ -169,10 +173,12 @@ it("says which step failed, why, where, and what never ran", async () => {
 
 it("says what a test that never ends was waiting for", async () => {
   const project = await createProject()
+
   const run = await project.run(await changeIndex((entry) => (isEndless(entry.id) ? entry : null)), {
     projectDir,
     timeoutMs: 3000
   })
+
   const outcome = outcomeOf(run, "dialog--never-finishes/default")
 
   expect(outcome).toMatchObject({ status: "failed", reason: "timeout" })
@@ -181,13 +187,16 @@ it("says what a test that never ends was waiting for", async () => {
 
 it("changes nothing about how a story looks or fails", async () => {
   const project = await createProject()
+
   const plain = await project.run(
     // Without this tag, Refracto doesn't know that there is a test, so it doesn't listen.
     await changeIndex(({ tags, ...entry }) =>
       isEndless(entry.id) ? null : { ...entry, tags: tags.filter((tag) => tag !== "play-fn") }
     )
   )
+
   const run = await runTests()
+
   const describe = ({ results }: RunRecord) =>
     results.map(({ key, outcome }) => {
       if (outcome.status === "captured") {

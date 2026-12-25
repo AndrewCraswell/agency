@@ -6,7 +6,7 @@ import {
   type EpeeResistanceSample
 } from "./epee-resistance.js"
 import { advanceFoilScoring, createFoilScoringState, type FoilSample } from "./foil.js"
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import { advanceSabreScoring, createSabreScoringState, type SabreContact, type SabreSample } from "./sabre.js"
 import { generateTimingBoundaryVectors, type TimingBoundarySide, type TimingBoundaryVector } from "./timing-boundary.js"
@@ -81,11 +81,11 @@ export type GoldenVectorExport = Readonly<{
 
 export type GoldenVectorExportOptions = Readonly<{
   /** Only the released M1-08 runtime boundary source is exportable here. */
-  source?: unknown
+  source?: JsonValue
   /** M1-08 loads this immutable table directly; no epee-only rule mapping is used. */
-  timingTableRevision?: unknown
+  timingTableRevision?: JsonValue
   /** M0-07 planned scenarios are not silently turned into firmware vectors. */
-  scenarioStatus?: unknown
+  scenarioStatus?: JsonValue
 }>
 
 const DEFAULT_OPTIONS: GoldenVectorExportOptions = Object.freeze({
@@ -163,7 +163,7 @@ function sabreSample(atUs: number, side: TimingBoundarySide, contact: SabreConta
 }
 
 /** Derives the immediately pre-boundary sabre sample without copying timing. */
-export function deriveSabreInterruptionAtUs(minimumContactUs: unknown): number {
+export function deriveSabreInterruptionAtUs(minimumContactUs: JsonValue | undefined): number {
   if (!isNumber(minimumContactUs) || !Number.isSafeInteger(minimumContactUs) || minimumContactUs < 1) {
     throw new RangeError("timing-1 sabre minimum contact must permit a pre-boundary sample")
   }
@@ -213,9 +213,11 @@ function makeExpected(
     if (hits.length > 0) {
       return "qualified-hit"
     }
+
     if (diagnostics.length > 0) {
       return "diagnostic"
     }
+
     return "no-hit"
   }
 
@@ -377,11 +379,11 @@ function makeFixture(vector: TimingBoundaryVector, table: TimingTable): GoldenVe
   return makeSabreFixture(vector, table)
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value)
 }
 
-function canonicalize(value: unknown): unknown {
+function canonicalize(value: JsonValue | undefined): JsonValue {
   if (value !== null && !isBoolean(value) && !isNumber(value) && !isString(value) && !isDataObject(value)) {
     throw new TypeError("Golden-vector export contains a non-JSON value")
   }
@@ -401,11 +403,11 @@ function canonicalize(value: unknown): unknown {
   return value
 }
 
-function canonicalJson(value: unknown): string {
+function canonicalJson(value: JsonValue | undefined): string {
   return JSON.stringify(canonicalize(value))!
 }
 
-function digestFor(value: unknown): string {
+function digestFor(value: JsonValue | undefined): string {
   return `sha256:${createHash("sha256").update(canonicalJson(value), "utf8").digest("hex")}`
 }
 
@@ -427,7 +429,7 @@ function freezeDeep<const Value>(value: Value): Value {
   return value
 }
 
-function validateOptions(options: unknown): asserts options is GoldenVectorExportOptions {
+function validateOptions<Input>(options: Input): asserts options is Input & GoldenVectorExportOptions {
   if (!isRecord(options)) {
     throw new TypeError("Golden-vector export options must be an object")
   }
@@ -466,7 +468,7 @@ function validateOptions(options: unknown): asserts options is GoldenVectorExpor
  * modules. Reference vectors and M0-07 scenario files remain separate: they
  * are evidence of an envelope or scenario contract, not firmware stimuli.
  */
-export function createGoldenVectorExport(options: unknown = DEFAULT_OPTIONS): GoldenVectorExport {
+export function createGoldenVectorExport(options: JsonValue = DEFAULT_OPTIONS): GoldenVectorExport {
   validateOptions(options)
   const table = loadTimingTable("timing-1")
 

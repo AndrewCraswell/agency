@@ -64,7 +64,7 @@ export function hasKnownFailure({ decisions, outcome }: StoryResult): boolean {
 
 /** Why a result doesn't pass, the most urgent reason first. Empty when it passes. */
 export function listReasons(result: StoryResult): ReviewReason[] {
-  return REASONS.filter(([, applies]) => applies(result)).map(([reason]) => reason)
+  return REASONS.flatMap(([reason, applies]) => (applies(result) ? [reason] : []))
 }
 
 export function passes(result: StoryResult): boolean {
@@ -148,6 +148,7 @@ function listStoriesToReview(results: readonly StoryResult[]): StoryToReview[] {
     results.filter((result) => !passes(result)),
     ({ storyId }) => storyId
   )
+
   const stories = [...byStory.values()].map((open): StoryToReview => {
     const modes = orderBy(open, [(result) => measureDifference(result) ?? 0], ["desc"])
     const { storyId, title, name } = modes[0]!
@@ -156,12 +157,13 @@ function listStoriesToReview(results: readonly StoryResult[]): StoryToReview[] {
       storyId,
       title,
       name,
-      reasons: REASONS.filter(([, applies]) => modes.some(applies)).map(([reason]) => reason),
+      reasons: REASONS.flatMap(([reason, applies]) => (modes.some(applies) ? [reason] : [])),
       difference: measureDifference(modes[0]!),
       unstable: modes.some((result) => result.isFlaky || isUnstable(result)),
       pictures: modes.map(findPictures).find((pictures) => pictures !== null) ?? null
     }
   })
+
   const urgency = REASONS.map(([reason]) => reason)
 
   return orderBy(

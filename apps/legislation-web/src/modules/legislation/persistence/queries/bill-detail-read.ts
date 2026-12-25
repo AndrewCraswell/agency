@@ -709,6 +709,7 @@ function voteResultCondition(result: BillVoteReadInput["result"]) {
       return inArray(votes.result, ["fail", "failed"])
     case "other":
       return eq(votes.result, "other")
+    case undefined:
     default:
       throw new LegislationError("invalid_request", "Vote result must be passed, failed, or other")
   }

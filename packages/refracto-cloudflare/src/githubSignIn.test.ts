@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { githubSignIn } from "./githubSignIn.ts"
 
 const ADDRESS = "https://refracto.example.com"
@@ -13,6 +13,7 @@ const signIn = githubSignIn({
 beforeEach(() => {
   vi.stubGlobal("fetch", answerAsGithub)
 })
+
 afterEach(() => vi.unstubAllGlobals())
 
 /** Stands in for GitHub: swaps the code for a token, and says whose token it is. */
@@ -37,6 +38,7 @@ async function answerAsGithub(input: Request | URL | string): Promise<Response> 
 /** Keeps cookies between requests, as a browser does. */
 function openBrowser() {
   const cookies = new Map<string, string>()
+
   const toRequest = (path: string) =>
     new Request(new URL(path, ADDRESS), {
       headers: { cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; ") }
@@ -44,7 +46,7 @@ function openBrowser() {
 
   return {
     toRequest,
-    keepCookies(response: Response) {
+    keepCookies(this: void, response: Response) {
       for (const cookie of response.headers.getSetCookie()) {
         const [pair = ""] = cookie.split(";")
         const [name = "", ...value] = pair.split("=")

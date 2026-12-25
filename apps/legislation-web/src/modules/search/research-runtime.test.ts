@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest"
+import type { PoolConfig } from "pg"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { getResearchRuntime } from "./research-runtime"
 
 const { createDatabase, createReadOnlyDatabase, configuration, retrieval } = vi.hoisted(() => {
@@ -10,7 +11,7 @@ const { createDatabase, createReadOnlyDatabase, configuration, retrieval } = vi.
     end,
     createDatabase: vi.fn<typeof databaseFixture>(databaseFixture),
     createReadOnlyDatabase: vi.fn<typeof readOnlyFixture>(readOnlyFixture),
-    retrieval: vi.fn<(options: unknown) => void>(),
+    retrieval: vi.fn<(options: PoolConfig) => void>(),
     configuration: {
       database: { maxConnections: 10, apiStatementTimeoutMs: 15000 },
       passageSearch: {
@@ -37,7 +38,7 @@ vi.mock("../configuration/config", () => ({ loadConfig: () => configuration }))
 
 vi.mock("../../services/openrouter/openrouter-retrieval", () => ({
   OpenRouterRetrievalClient: class {
-    constructor(options: unknown) {
+    constructor(options: PoolConfig) {
       retrieval(options)
     }
   }

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { z } from "zod"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import { scraperEventWindow } from "./scraper-event-window.js"
@@ -23,7 +24,7 @@ const planSchema = z.strictObject({
   windows: z.array(z.strictObject({ id: digest, window: scraperEventWindow })).min(1)
 })
 
-function hash(value: unknown) {
+function hash(value: JsonValue | undefined) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex")
 }
 

@@ -1,7 +1,7 @@
 import { pipeJsonRender } from "@json-render/core"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { createUIMessageStream, readUIMessageStream, type UIMessage, type UIMessageChunk } from "ai"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { presentationBlockSchema, type PresentationBlock, type PresentationReference } from "./composition"
 import { createCompositionStream } from "./compositionStream"
 import type { EntityCard } from "./entityResults"
@@ -304,7 +304,7 @@ describe("createCompositionStream", () => {
     const resolveContent = vi.fn<() => typeof source>(() => source)
 
     const chunks = await collect(
-      createCompositionStream(textStream([...`Before\n${fence([rootPatch(), patch])}After`]), {
+      createCompositionStream(textStream(Array.from(`Before\n${fence([rootPatch(), patch])}After`)), {
         resolveRecord: resolver,
         resolveContent
       })
@@ -384,7 +384,7 @@ describe("createCompositionStream", () => {
 
   it("handles fence and JSON tokens split into single-character source chunks", async () => {
     const content = `Before\n${fence([rootPatch(), elementPatch()])}After`
-    const chunks = await collect(createCompositionStream(textStream([...content]), { resolveRecord: resolver }))
+    const chunks = await collect(createCompositionStream(textStream(Array.from(content)), { resolveRecord: resolver }))
     expect(blocks(chunks).map((block) => block.state)).toEqual(["pending", "ready"])
     expect(text(chunks)).toBe("Before\nAfter")
   })
@@ -1032,7 +1032,7 @@ describe("createCompositionStream", () => {
   })
 
   it("settles pending callbacks and propagates downstream cancellation", async () => {
-    const cancel = vi.fn<(reason: unknown) => void>()
+    const cancel = vi.fn<(reason: Error) => void>()
     const onBlock = vi.fn<(block: PresentationBlock) => void>()
     const onComplete = vi.fn<NonNullable<Parameters<typeof createCompositionStream>[1]["onComplete"]>>()
 

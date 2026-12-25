@@ -7,11 +7,9 @@ import {
   people
 } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
-import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm"
 import type { SQLWrapper } from "drizzle-orm"
-import { isString } from "es-toolkit"
+import { isString, isPlainObject } from "es-toolkit"
 import {
   projectAmendmentDetail,
   projectAmendmentSummary,
@@ -255,7 +253,7 @@ function structuredOrder(sort: AmendmentSort): SQL[] {
       return [asc(amendments.printedIdentifier), asc(amendments.id)]
     case "updated-desc":
       return [desc(amendments.updatedAt), asc(amendments.id)]
-    default:
+    case "submitted-desc":
       return [asc(sql`${amendments.submittedDate} is null`), desc(amendments.submittedDate), asc(amendments.id)]
   }
 }
@@ -266,7 +264,7 @@ function documentOrder(sort: AmendmentSort): SQL[] {
       return [asc(billDocuments.title), asc(billDocuments.id)]
     case "updated-desc":
       return [desc(billDocuments.updatedAt), asc(billDocuments.id)]
-    default:
+    case "submitted-desc":
       return [asc(sql`${billDocuments.documentDate} is null`), desc(billDocuments.documentDate), asc(billDocuments.id)]
   }
 }
@@ -299,6 +297,14 @@ function documentAfterOtherRecord(cursor: AmendmentCursor, sort: AmendmentSort):
   return afterOtherRecord(sortColumn(billDocuments, sort), cursor.sortValue, sort, cursor.recordType === "structured")
 }
 
+function requirePredicate(value: SQL | undefined): SQL {
+  if (value === undefined) {
+    throw new Error("Missing amendment sort condition")
+  }
+
+  return value
+}
+
 function afterOtherRecord(column: SQLWrapper, value: string | null, sort: AmendmentSort, includeEqual: boolean): SQL {
   const afterValue = afterSortValue(column, value, sort)
 
@@ -307,10 +313,10 @@ function afterOtherRecord(column: SQLWrapper, value: string | null, sort: Amendm
   }
 
   if (value === null) {
-    return isNull(column) as SQL
+    return isNull(column)
   }
 
-  return or(afterValue, eq(column, value)) as SQL
+  return requirePredicate(or(afterValue, eq(column, value)))
 }
 
 function afterKey(
@@ -320,11 +326,15 @@ function afterKey(
   cursorId: string,
   sort: AmendmentSort
 ): SQL {
-  if (value === null && sort === "submitted-desc") {
-    return and(isNull(column), gt(id, cursorId)) as SQL
+  if (value === null) {
+    if (sort !== "submitted-desc") {
+      throw new LegislationError("invalid_request", "The cursor is not valid for this amendment ordering")
+    }
+
+    return requirePredicate(and(isNull(column), gt(id, cursorId)))
   }
 
-  return or(afterSortValue(column, value, sort), and(eq(column, value as string), gt(id, cursorId))) as SQL
+  return requirePredicate(or(afterSortValue(column, value, sort), and(eq(column, value), gt(id, cursorId))))
 }
 
 function afterSortValue(column: SQLWrapper, value: string | null, sort: AmendmentSort): SQL {
@@ -333,14 +343,14 @@ function afterSortValue(column: SQLWrapper, value: string | null, sort: Amendmen
       return sql`false`
     }
 
-    return or(lt(column, value), isNull(column)) as SQL
+    return requirePredicate(or(lt(column, value), isNull(column)))
   }
 
   if (value === null) {
     throw new LegislationError("invalid_request", "The cursor is not valid for this amendment ordering")
   }
 
-  return sort === "updated-desc" ? (lt(column, value) as SQL) : (gt(column, value) as SQL)
+  return sort === "updated-desc" ? lt(column, value) : gt(column, value)
 }
 
 function sortColumn(table: typeof amendments | typeof billDocuments, sort: AmendmentSort): SQLWrapper {
@@ -349,7 +359,7 @@ function sortColumn(table: typeof amendments | typeof billDocuments, sort: Amend
       return table === amendments ? amendments.printedIdentifier : billDocuments.title
     case "updated-desc":
       return table.updatedAt
-    default:
+    case "submitted-desc":
       return table === amendments ? amendments.submittedDate : billDocuments.documentDate
   }
 }
@@ -420,7 +430,7 @@ function amendmentSortValue(item: AmendmentSummary, sort: AmendmentSort): string
       return item.identifier
     case "updated-desc":
       return item.updatedAt
-    default:
+    case "submitted-desc":
       return item.submittedDate
   }
 }
@@ -477,11 +487,11 @@ function decodeAmendmentCursor(cursor: string | undefined, scope: AmendmentCurso
 }
 
 function isAmendmentCursor(value: unknown): value is AmendmentCursor {
-  if (!isDataObject(value) || Array.isArray(value)) {
+  if (!isPlainObject(value)) {
     return false
   }
 
-  const candidate = value as JsonFields
+  const candidate = value
 
   return (
     isString(candidate.id) &&
@@ -494,11 +504,11 @@ function isAmendmentCursor(value: unknown): value is AmendmentCursor {
 }
 
 function isCursorScope(value: unknown): value is AmendmentCursorScope {
-  if (!isDataObject(value) || Array.isArray(value)) {
+  if (!isPlainObject(value)) {
     return false
   }
 
-  const scope = value as JsonFields
+  const scope = value
 
   return (
     nullableString(scope.billId) &&

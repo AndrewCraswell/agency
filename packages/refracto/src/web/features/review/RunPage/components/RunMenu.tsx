@@ -31,6 +31,7 @@ export function RunMenu({ run }: RunMenuProps) {
   const save = useSave()
   const { storybookProblem, openStorybook } = useOpenStory(run.id)
   const { id, title, branch, comparedWith, browser, tookMs } = run
+
   const facts = [
     { term: "Branch", value: branch },
     { term: "Compared with", value: comparedWith },

@@ -409,57 +409,50 @@ export function App() {
     return replayIndex > suiteReplay.index ? "not-run" : undefined
   }
 
-  useEffect(() => {
-    if (!isPlaying || timeline.length === 0) {
-      return
-    }
+  function startReplay(keys: readonly string[], index: number) {
+    const key = keys[index]
 
-    const timer = window.setInterval(
-      () => setEventIndex((current) => Math.min(current + 1, timeline.length - 1)),
-      650 / playbackSpeed
-    )
-
-    return () => window.clearInterval(timer)
-  }, [isPlaying, playbackSpeed, timeline.length])
-
-  useEffect(() => {
-    if (!isPlaying || eventIndex < timeline.length - 1) {
-      return
-    }
-
-    if (suiteReplay !== null && suiteReplay.index + 1 < suiteReplay.keys.length) {
-      setIsPlaying(false)
-      setSuiteReplay({ ...suiteReplay, index: suiteReplay.index + 1 })
+    if (key === undefined) {
+      stopSuiteReplay()
 
       return
     }
 
-    setIsPlaying(false)
-
-    if (suiteReplay !== null) {
-      setSuiteReplay(null)
-      setRunState("idle")
-    }
-  }, [eventIndex, isPlaying, suiteReplay, timeline.length])
-
-  useEffect(() => {
-    if (suiteReplay === null) {
-      return
-    }
-
-    const targetKey = suiteReplay.keys[suiteReplay.index]
-
-    if (targetKey === undefined) {
-      setSuiteReplay(null)
-      setRunState("idle")
-
-      return
-    }
-
-    setSelectedKey(targetKey)
+    setSelectedKey(key)
+    setSuiteReplay({ keys, index })
     setEventIndex(-1)
     setIsPlaying(true)
-  }, [suiteReplay])
+    setRunState("replaying")
+  }
+
+  useEffect(() => {
+    if (!isPlaying) {
+      return
+    }
+
+    const atEnd = eventIndex >= timeline.length - 1
+
+    const timer = window.setTimeout(
+      () => {
+        if (!atEnd) {
+          setEventIndex(eventIndex + 1)
+
+          return
+        }
+
+        if (suiteReplay) {
+          startReplay(suiteReplay.keys, suiteReplay.index + 1)
+
+          return
+        }
+
+        setIsPlaying(false)
+      },
+      atEnd ? 0 : 650 / playbackSpeed
+    )
+
+    return () => window.clearTimeout(timer)
+  }, [isPlaying, eventIndex, timeline.length, suiteReplay, playbackSpeed])
 
   async function runAll() {
     setSuiteReplay(null)
@@ -473,14 +466,7 @@ export function App() {
       setReport(nextReport)
       const keys = nextReport.cases.filter(isExecutableCase).map(caseKey)
 
-      if (keys.length === 0) {
-        setRunState("idle")
-
-        return
-      }
-
-      setRunState("replaying")
-      setSuiteReplay({ index: 0, keys })
+      startReplay(keys, 0)
     } catch {
       setError("Couldn’t run the tests.")
       setRunState("error")
@@ -794,12 +780,13 @@ export function App() {
               </div>
               <div className="flex w-full min-w-0 justify-end gap-2 sm:w-auto sm:flex-none">
                 <AppTooltip content="Search scenario titles and identifiers">
-                  <label className="relative min-w-0 flex-1 sm:w-[200px] sm:flex-none">
+                  <label htmlFor="scenario-search" className="relative min-w-0 flex-1 sm:w-[200px] sm:flex-none">
                     <Search aria-hidden="true" className="absolute top-2 left-2.5 size-[13px] text-muted-foreground" />
                     <span className="sr-only">Search scenarios</span>
                     <Input
                       className="h-[30px] rounded-lg pr-2.5 pl-[30px] text-[12.5px]"
                       onChange={(event) => setQuery(event.target.value)}
+                      id="scenario-search"
                       placeholder="Search scenarios"
                       value={query}
                     />
@@ -854,7 +841,7 @@ export function App() {
                         <td className="w-[88px] px-3 text-[11.5px] font-semibold">
                           {evaluationStatus(testCase, testProgress(testCase))}
                         </td>
-                        <td className="min-w-0 p-0">
+                        <td aria-label={titleFor(testCase)} className="min-w-0 p-0">
                           <AppTooltip content={titleFor(testCase)}>
                             <button
                               aria-current={isSelected ? "true" : undefined}
@@ -872,7 +859,7 @@ export function App() {
                         <td className="w-[88px] whitespace-nowrap px-3 text-right font-mono text-[11px]">
                           {durationFor(testCase)}
                         </td>
-                        <td className="w-10 text-center">
+                        <td aria-label={"More actions for " + identity.id} className="w-10 text-center">
                           <AppTooltip content="Scenario actions aren’t available yet">
                             <span>
                               <Button
@@ -982,7 +969,7 @@ export function App() {
                   <span
                     className={`text-center text-[10px] font-semibold ${eventSide(event) === "left" ? "text-destructive-foreground" : "text-success-foreground"}`}
                   >
-                    {eventSide(event) === "left" ? "L" : eventSide(event) === "right" ? "R" : ""}
+                    {eventSide(event)?.charAt(0).toUpperCase() ?? ""}
                   </span>
                 </button>
               </AppTooltip>

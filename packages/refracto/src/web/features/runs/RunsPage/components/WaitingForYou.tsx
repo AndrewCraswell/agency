@@ -26,14 +26,17 @@ const NARROWEST_RUN = 380
 export function WaitingForYou({ runs }: WaitingForYouProps) {
   const classes = useWaitingForYouStyles()
   const { isMe } = useMe()
+
   const [{ waiting: showing, order }, setView] = useQueryStates({
     waiting: parseAsStringLiteral(["all"]),
     order: parseAsStringLiteral(WAITING_ORDERS).withDefault("quickest")
   })
+
   const waiting = runs.filter(
     ({ outcome, reviewers }) =>
       outcome === "review" && reviewers.some(({ person, state }) => state === "waiting" && isMe(person))
   )
+
   const [first, ...others] = waiting
   const beside = sortBy(others, [({ counts }) => counts.changed]).slice(0, MOST_SMALL_RUNS)
   const hasMore = others.length > beside.length

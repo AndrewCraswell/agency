@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { supportedOpenStatesJurisdictions } from "../ingestion/openstates/coverage.js"
 import { createSynchronizationScheduleManifest } from "./manifest.js"
 import {
@@ -50,7 +51,9 @@ describe("planSynchronizationScheduleReconciliation", () => {
     expect(plan.actions).toHaveLength(3)
     expect(plan.actions.every((action) => action.type === "activate")).toBe(true)
     expect(
-      plan.actions.map((action) => (action.type === "activate" ? action.schedule.externalId : undefined)).sort()
+      plan.actions
+        .map((action) => (action.type === "activate" ? action.schedule.externalId : undefined))
+        .sort((a, b) => String(a).localeCompare(String(b)))
     ).toEqual(["congress:bills:current", "govinfo:bill-status:119", "senate:votes:119"])
     expect(
       plan.actions.every((action) => action.type !== "activate" || action.schedule.identity.provider !== "openstates")
@@ -173,9 +176,9 @@ describe("planSynchronizationScheduleReconciliation", () => {
 
     const client = {
       activate: vi.fn<(id: string) => Promise<void>>(async () => undefined),
-      create: vi.fn<(input: unknown) => Promise<{ id: string }>>(async () => ({ id: "created" })),
+      create: vi.fn<(input: JsonValue | undefined) => Promise<{ id: string }>>(async () => ({ id: "created" })),
       deactivate: vi.fn<(id: string) => Promise<void>>(async () => undefined),
-      update: vi.fn<(id: string, input: unknown) => Promise<void>>(async () => undefined)
+      update: vi.fn<(id: string, input: JsonValue | undefined) => Promise<void>>(async () => undefined)
     }
 
     const result = await applySynchronizationScheduleReconciliation(
@@ -216,9 +219,9 @@ describe("planSynchronizationScheduleReconciliation", () => {
 
     const client = {
       activate: vi.fn<(id: string) => Promise<void>>(async () => undefined),
-      create: vi.fn<(input: unknown) => Promise<{ id: string }>>(async () => ({ id: "created" })),
+      create: vi.fn<(input: JsonValue | undefined) => Promise<{ id: string }>>(async () => ({ id: "created" })),
       deactivate: vi.fn<(id: string) => Promise<void>>(async () => undefined),
-      update: vi.fn<(id: string, input: unknown) => Promise<void>>(async () => undefined)
+      update: vi.fn<(id: string, input: JsonValue | undefined) => Promise<void>>(async () => undefined)
     }
 
     const result = await applySynchronizationScheduleReconciliation(
@@ -240,9 +243,11 @@ describe("planSynchronizationScheduleReconciliation", () => {
 
     const client = {
       activate: vi.fn<(id: string) => Promise<void>>(async () => undefined),
-      create: vi.fn<(input: unknown) => Promise<{ id: string }>>(async () => ({ id: `created-${nextId++}` })),
+      create: vi.fn<(input: JsonValue | undefined) => Promise<{ id: string }>>(async () => ({
+        id: `created-${nextId++}`
+      })),
       deactivate: vi.fn<(id: string) => Promise<void>>(async () => undefined),
-      update: vi.fn<(id: string, input: unknown) => Promise<void>>(async () => undefined)
+      update: vi.fn<(id: string, input: JsonValue | undefined) => Promise<void>>(async () => undefined)
     }
 
     const result = await applySynchronizationScheduleReconciliation(

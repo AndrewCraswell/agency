@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs"
 import { join, relative, resolve, sep } from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { telemetryCoverageForRoute, telemetryCoverageRegistry } from "./telemetryCoverage"
 import { resolveTelemetryRoute } from "./telemetryRoutes"
 

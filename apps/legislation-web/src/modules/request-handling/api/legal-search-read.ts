@@ -4,6 +4,7 @@ import {
 } from "@repo/legislation-core/api-client/legal-search-contract"
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import type pg from "pg"
 import { z } from "zod"
@@ -30,7 +31,7 @@ export function createLegalSearch(
   const searchPublications =
     target === undefined ? undefined : createLegalPublicationSearch(source, target, allowedOrganizations)
 
-  return async (value: unknown, origin: string): Promise<LegalSearchOperationPage> => {
+  return async (value: JsonValue | undefined, origin: string): Promise<LegalSearchOperationPage> => {
     const identity = getRequestContext()?.identity
 
     if (!identity?.userId) {

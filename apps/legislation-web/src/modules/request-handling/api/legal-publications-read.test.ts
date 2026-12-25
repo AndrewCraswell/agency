@@ -3,7 +3,7 @@ import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { officialFederalRights } from "@repo/legislation-core/legal-text/storage-contract"
 import { isString } from "es-toolkit"
 import pg from "pg"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { createLegalPublicationsReader } from "./legal-publications-read"
 
 const first = {

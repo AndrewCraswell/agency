@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { FailureReason, StoryResult } from "../../contracts/runRecord.ts"
 import type { TestRecord } from "../../contracts/testRecord.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
@@ -7,6 +7,7 @@ import { describeChange } from "./describeChanges.ts"
 
 async function describeFailed(reason: FailureReason) {
   const message = "First line\n    at Button.tsx:4"
+
   const failed = createResult({
     hasTest: true,
     outcome: { status: "failed", reason, message, image: null, content: null }
@@ -33,6 +34,7 @@ describe("the steps of an interaction test", () => {
     { name: "Expect “Success”", depth: 1, status: "failed", durationMs: 5 },
     { name: "Reset the form", status: "skipped", durationMs: null }
   ] as const
+
   const failure = {
     error: "AssertionError",
     expected: "Success",
@@ -40,11 +42,13 @@ describe("the steps of an interaction test", () => {
     stack: ["at play (src/Button.stories.tsx:42)"],
     line: 42
   }
+
   const failed = (test?: TestRecord) =>
     createResult({
       hasTest: true,
       outcome: { status: "failed", reason: "play", message: "No", image: null, content: null, test }
     })
+
   const describeTestOf = async (result: StoryResult) =>
     (await describeChange(createRun([result]), [result], async () => null)).test
 
@@ -75,6 +79,7 @@ describe("the steps of an interaction test", () => {
 
   it("come from the first mode that has them when the test passed", async () => {
     const [, passed] = steps
+
     const other = createResult({
       hasTest: true,
       outcome: {
@@ -85,6 +90,7 @@ describe("the steps of an interaction test", () => {
         test: { renderMs: 1, durationMs: 2, steps: [passed] }
       }
     })
+
     const results = [createResult({ hasTest: true }), other]
     const { test } = await describeChange(createRun(results), results, async () => null)
 

@@ -5,8 +5,8 @@ import { pathToFileURL } from "node:url"
 const outputNames = ["web", "mcp", "core", "database", "ingestion"]
 const emptyTreeSha = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
-const rootNodeFiles = new Set(["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json"])
-const sharedRuntimePrefixes = ["packages/oxlint-config/", "packages/typescript-config/"]
+const rootNodeFiles = new Set(["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "vite.config.ts"])
+const sharedRuntimePrefixes = ["tools/oxlint/", "packages/typescript-config/"]
 const databaseRoot = "packages/legislation-core/src/database/"
 
 const migrationToolingPaths = new Set([
@@ -94,7 +94,7 @@ async function main() {
   const changes = classifyLegislationChanges(changedPaths)
   const lines = outputNames.map((name) => `${name}=${String(changes[name])}`)
 
-  process.stdout.write((JSON.stringify({ base, head, changedPaths, changes }, null, 2)) + "\n")
+  process.stdout.write(JSON.stringify({ base, head, changedPaths, changes }, null, 2) + "\n")
 
   if (process.env.GITHUB_OUTPUT) {
     await appendFile(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`)

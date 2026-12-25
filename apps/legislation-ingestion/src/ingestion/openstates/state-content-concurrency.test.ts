@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { runStateContentBills } from "./state-content-concurrency.js"
 
 it("waits for active siblings and stops admission after a failure", async () => {

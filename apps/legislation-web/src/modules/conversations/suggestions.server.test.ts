@@ -1,6 +1,6 @@
 import type { JsonFields } from "@repo/legislation-core/input"
 import type { generateText } from "ai"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { researchSuggestionsSchema } from "./suggestions"
 
 const mocks = vi.hoisted(() => ({

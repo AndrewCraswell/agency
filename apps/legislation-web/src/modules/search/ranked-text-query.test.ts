@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { compileRankedTextQuery } from "./ranked-text-query"
 
 describe("ranked text query compiler", () => {

@@ -2,8 +2,8 @@ import { jurisdictionId, legislativeSessionId } from "@repo/legislation-core/dom
 import { z } from "zod"
 
 /** Resolve only explicit, internally consistent Open States selectors, never mentions in agenda prose. */
-export function scraperEventBillReferences(
-  input: unknown,
+export function scraperEventBillReferences<Input>(
+  input: Input,
   scope: { state: string; session: string; identifier: RegExp }
 ) {
   const entities = z.array(z.unknown()).safeParse(input)

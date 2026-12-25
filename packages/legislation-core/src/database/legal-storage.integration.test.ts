@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { digest } from "../legal-text/contracts"
 
 const databaseUrl = process.env.LEGISLATION_CORE_TEST_DATABASE_URL
@@ -16,7 +16,7 @@ if (databaseUrl !== undefined) {
   }
 }
 
-describe.skipIf(databaseUrl === undefined).sequential("canonical legal storage constraints", () => {
+describe.skipIf(databaseUrl === undefined)("canonical legal storage constraints", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 })
   beforeAll(async () => {
     await migrate(drizzle(pool), {

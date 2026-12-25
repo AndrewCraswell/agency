@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { classifyFoilScenarioInputs, type FoilClassificationInput } from "./foil-scenario-evidence.js"
 import { loadTimingTable } from "./timing-table.js"
 

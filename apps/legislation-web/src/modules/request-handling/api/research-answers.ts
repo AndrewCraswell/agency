@@ -3,7 +3,7 @@ import { getRequestContext, type RequestIdentity } from "@repo/legislation-core/
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
-import { isBoolean, isString } from "es-toolkit"
+import { isBoolean, isString, isPlainObject } from "es-toolkit"
 import { z } from "zod"
 import type { ChatCompletionClient } from "../../../services/openrouter/openrouter-retrieval"
 import { documentSectionReadFromPersistence } from "../../legislation/persistence/queries/document-reads"
@@ -560,9 +560,7 @@ function validateScope(scope: ResearchScope, hasGlobalPermission: boolean): void
 }
 
 function supportsScope(scope: ResearchScope, supported: readonly (keyof ResearchScope)[]): boolean {
-  return Object.entries(scope).every(
-    ([key, value]) => value === undefined || supported.includes(key as keyof ResearchScope)
-  )
+  return Object.entries(scope).every(([key, value]) => value === undefined || supported.some((name) => name === key))
 }
 
 function searchScope(scope: ResearchScope) {
@@ -575,12 +573,12 @@ function searchScope(scope: ResearchScope) {
   }
 }
 
-function billMatchesScope(value: unknown, scope: ResearchScope): boolean {
-  if (!isDataObject(value)) {
+function billMatchesScope<Input>(value: Input, scope: ResearchScope): boolean {
+  if (!isPlainObject(value)) {
     return false
   }
 
-  const record = value as JsonFields
+  const record = value
   const id = isString(record.id) ? record.id : undefined
   const jurisdictionId = isString(record.jurisdictionId) ? record.jurisdictionId : undefined
   const sessionId = isString(record.sessionId) ? record.sessionId : undefined
@@ -681,7 +679,7 @@ function citationFromMaterialHit(
   }
 }
 
-function citationFromAmendment(value: unknown, apiBaseUrl: string): ResearchCitation {
+function citationFromAmendment<Input>(value: Input, apiBaseUrl: string): ResearchCitation {
   if (!isDataObject(value)) {
     throw new LegislationError("unprocessable", "Canonical amendment search returned an invalid record")
   }
@@ -743,12 +741,12 @@ function researchTimestamp(value: Date | string | null): string | null {
   return value instanceof Date ? value.toISOString() : value
 }
 
-function isResearchSourceDocument(value: unknown): value is SourceDocument & JsonFields {
-  if (!isDataObject(value)) {
+function isResearchSourceDocument<Input>(value: Input): value is Input & SourceDocument & JsonFields {
+  if (!isPlainObject(value)) {
     return false
   }
 
-  const record = value as JsonFields
+  const record = value
 
   return (
     isString(record.id) &&
@@ -901,7 +899,7 @@ function validateRetrievedEvidence(
   }
 }
 
-function isResearchSourceReference(value: unknown): boolean {
+function isResearchSourceReference<Input>(value: Input): boolean {
   if (!isDataObject(value) || Array.isArray(value)) {
     return false
   }

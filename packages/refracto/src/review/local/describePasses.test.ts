@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import type { AccessibilityResult } from "../../contracts/runRecord.ts"
 import { contrast, createResult, createRun } from "../../fixtures/results.ts"
 import { describePasses } from "./describePasses.ts"
@@ -13,11 +13,13 @@ const checked = (
   violations,
   passes
 })
+
 const inMode = (mode: string, accessibility: AccessibilityResult) =>
   createResult({
     mode,
     outcome: { status: "captured", visual: { status: "new", image: "a", previous: null }, accessibility, content: null }
   })
+
 const run = {
   ...createRun([]),
   passedRules: {

@@ -1,5 +1,6 @@
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { legalPassageScopeSchema } from "@repo/legislation-core/legal-text/passage-contract"
 import { searchCopiedLegalPassages } from "@repo/legislation-core/legal-text/passage-search"
 import type pg from "pg"
@@ -19,7 +20,7 @@ const inputSchema = z.strictObject({
 export function createLegalSearchCanary(source: pg.Pool, target: pg.Pool, allowedOrganizationIds: readonly string[]) {
   const allowed = new Set(z.array(z.string().min(1).max(256)).max(1000).parse(allowedOrganizationIds))
 
-  return async (unparsed: unknown) => {
+  return async (unparsed: JsonValue | undefined) => {
     // Only the verified request context supplies identity. Headers and request-body identity fields are not accepted.
     const identity = getRequestContext()?.identity
 

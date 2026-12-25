@@ -1,5 +1,5 @@
 import { normalizeFederalAction } from "@repo/legislation-core/domain/bill-action"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 
 describe("federal action normalization", () => {
   it.each([

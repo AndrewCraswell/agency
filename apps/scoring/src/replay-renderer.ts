@@ -1,3 +1,4 @@
+import { isBoolean, isNumber, isString } from "es-toolkit"
 /**
  * M2-11 stored-record replay renderer.
  *
@@ -6,8 +7,6 @@
  * front-end implementation: replay is presentation of recorded meaning, not
  * a second decision path.
  */
-
-import { isBoolean, isNumber, isString } from "es-toolkit"
 import type { ApplicationTimelineEntry, WallClockMetadata } from "./application-time-metadata.js"
 import {
   MAX_RAW_CAPTURE_REFERENCES,
@@ -17,8 +16,9 @@ import {
   type RecordProvenance,
   type RawCaptureReference
 } from "./decision-record.js"
-import type { JsonFields } from "./input.js"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
+import { strictDataObject as isPlainDataObject, strictExactDataObject as exactObject } from "./strict-data-object.js"
 
 export const REPLAY_RENDER_SCHEMA_VERSION = 1
 export const MAX_REPLAY_RENDER_STRING_LENGTH = 256
@@ -43,48 +43,8 @@ export type ReplayRenderModel = Readonly<{
   schemaVersion: typeof REPLAY_RENDER_SCHEMA_VERSION
 }>
 
-function isPlainDataObject(value: unknown, description: string): JsonFields {
-  if (
-    !isDataObject(value) ||
-    value === null ||
-    Array.isArray(value) ||
-    Object.getPrototypeOf(value) !== Object.prototype
-  ) {
-    throw new TypeError(`${description} must be a plain object`)
-  }
-
-  for (const key of Reflect.ownKeys(value)) {
-    if (!isString(key)) {
-      throw new TypeError(`${description} must use string keys`)
-    }
-
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-
-    if (descriptor === undefined || !descriptor.enumerable || !("value" in descriptor)) {
-      throw new TypeError(`${description} properties must be enumerable data values`)
-    }
-  }
-
-  return value as JsonFields
-}
-
-function exactObject(value: unknown, keys: readonly string[], description: string): JsonFields {
-  const object = isPlainDataObject(value, description)
-  const actualKeys = Reflect.ownKeys(object)
-
-  if (
-    actualKeys.length !== keys.length ||
-    actualKeys.some((key) => !isString(key) || !keys.includes(key)) ||
-    keys.some((key) => !Object.hasOwn(object, key))
-  ) {
-    throw new TypeError(`${description} has missing or unrecognized fields`)
-  }
-
-  return object
-}
-
 function objectWithOptionalFields(
-  value: unknown,
+  value: JsonValue | undefined,
   allowedKeys: readonly string[],
   requiredKeys: readonly string[],
   description: string
@@ -102,7 +62,11 @@ function objectWithOptionalFields(
   return object
 }
 
-function exactArray(value: unknown, description: string, maximumLength: number): readonly unknown[] {
+function exactArray(
+  value: JsonValue | undefined,
+  description: string,
+  maximumLength: number
+): readonly (JsonValue | undefined)[] {
   if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || value.length > maximumLength) {
     throw new RangeError(`${description} must be an array of at most ${maximumLength} entries`)
   }
@@ -150,7 +114,7 @@ function assertNonnegativeSafeInteger(value: unknown, description: string): asse
   }
 }
 
-function validateSignal(value: unknown): void {
+function validateSignal(value: JsonValue | undefined): void {
   const signal = exactObject(value, ["audible", "latched", "visual"], "Replay signal")
 
   if (signal.audible !== "none" && signal.audible !== "requested") {
@@ -171,7 +135,7 @@ function validateSignal(value: unknown): void {
   }
 }
 
-function validateCaptureWindow(value: unknown): void {
+function validateCaptureWindow(value: JsonValue | undefined): void {
   const window = exactObject(value, ["firstSequence", "fromUs", "lastSequence", "throughUs"], "Replay capture window")
   assertNonnegativeSafeInteger(window.firstSequence, "Replay capture first sequence")
   assertNonnegativeSafeInteger(window.lastSequence, "Replay capture last sequence")
@@ -183,7 +147,7 @@ function validateCaptureWindow(value: unknown): void {
   }
 }
 
-function validateProvenance(value: unknown): void {
+function validateProvenance(value: JsonValue | undefined): void {
   const provenance = exactObject(
     value,
     [
@@ -216,7 +180,7 @@ function validateProvenance(value: unknown): void {
   }
 }
 
-function validateRawCaptureReferences(value: unknown): void {
+function validateRawCaptureReferences(value: JsonValue | undefined): void {
   const references = exactArray(value, "Replay raw capture references", MAX_RAW_CAPTURE_REFERENCES)
 
   for (const reference of references) {
@@ -264,7 +228,7 @@ function validateRawCaptureReferences(value: unknown): void {
   }
 }
 
-function validateOutcome(value: unknown): void {
+function validateOutcome(value: JsonValue | undefined): void {
   const outcome = isPlainDataObject(value, "Replay outcome")
   validateSignal(outcome.signal)
 
@@ -272,7 +236,7 @@ function validateOutcome(value: unknown): void {
     throw new TypeError("Replay outcome disposition is required")
   }
 
-  const fieldsByDisposition: Readonly<Record<DecisionRecordOutcome["disposition"], readonly string[]>> = {
+  const fieldsByDisposition = {
     calibration: ["calibrationId", "disposition", "performedAtUs", "signal", "status"],
     "line-fault": ["detectedAtUs", "diagnostic", "disposition", "lineId", "persistence", "side", "signal"],
     "off-target": ["disposition", "qualifiedAtUs", "side", "signal", "weapon"],
@@ -280,12 +244,12 @@ function validateOutcome(value: unknown): void {
     "rejected-contact": ["attemptedAtUs", "attemptedSide", "disposition", "reason", "signal", "weapon"],
     reset: ["cause", "disposition", "resetAtUs", "scope", "signal"],
     uncertainty: ["disposition", "effect", "lowerBound", "observedAtUs", "signal", "subject", "unit", "upperBound"]
-  }
+  } satisfies Record<DecisionRecordOutcome["disposition"], readonly string[]>
 
   const fields =
     outcome.disposition === "uncertainty" && outcome.subject === "identity"
       ? ["disposition", "effect", "identity", "lowerBound", "observedAtUs", "signal", "subject", "unit", "upperBound"]
-      : fieldsByDisposition[outcome.disposition as DecisionRecordOutcome["disposition"]]
+      : Object.entries(fieldsByDisposition).find(([key]) => key === outcome.disposition)?.[1]
 
   if (fields === undefined) {
     throw new TypeError("Replay outcome disposition is unknown")
@@ -319,7 +283,7 @@ function validateOutcome(value: unknown): void {
   }
 }
 
-function validateRecord(value: unknown): DecisionRecord {
+function validateRecord(value: JsonValue | undefined): DecisionRecord {
   const record = exactObject(
     value,
     ["captureWindow", "decisionAtUs", "outcome", "provenance", "rawCaptureRefs", "recordId", "schemaVersion"],
@@ -336,7 +300,7 @@ function validateRecord(value: unknown): DecisionRecord {
   return parseDecisionRecord(record)
 }
 
-function validateWallClock(value: unknown): void {
+function validateWallClock(value: JsonValue | undefined): void {
   const wallClock = isPlainDataObject(value, "Replay wall-clock metadata")
 
   if (wallClock.status !== "bounded" && wallClock.status !== "unavailable") {
@@ -406,7 +370,10 @@ function validateWallClock(value: unknown): void {
   }
 }
 
-function validateApplicationTime(value: unknown, record: DecisionRecord): ApplicationTimelineEntry {
+function assertApplicationTime(
+  value: JsonValue | undefined,
+  record: DecisionRecord
+): asserts value is ApplicationTimelineEntry {
   const application = exactObject(
     value,
     ["applicationBootId", "applicationSequence", "decisionRecordId", "monotonic", "ordering", "wallClock"],
@@ -474,8 +441,12 @@ function validateApplicationTime(value: unknown, record: DecisionRecord): Applic
   }
 
   validateWallClock(application.wallClock)
+}
 
-  return application as unknown as ApplicationTimelineEntry
+function validateApplicationTime(value: JsonValue | undefined, record: DecisionRecord) {
+  assertApplicationTime(value, record)
+
+  return value
 }
 
 function cloneSignal(value: SignalSnapshot): SignalSnapshot {
@@ -698,11 +669,8 @@ function serializedByteLength(value: ReplayRenderModel): number {
   return bytes
 }
 
-/**
- * Validates and renders one stored authoritative record. No samples are fed
- * into a scorer and no decision is recomputed.
- */
-export function renderReplayRecord(value: ReplayRenderInput): ReplayRenderModel {
+/** Check stored JSON before constructing a render model. */
+export function parseReplayInput(value: JsonValue | undefined) {
   const input = objectWithOptionalFields(value, ["applicationTime", "record"], ["record"], "Replay renderer input")
   const record = validateRecord(input.record)
 
@@ -711,10 +679,20 @@ export function renderReplayRecord(value: ReplayRenderInput): ReplayRenderModel 
       ? null
       : validateApplicationTime(input.applicationTime, record)
 
-  const model = deepFreeze({
+  return { record, applicationTime }
+}
+
+/**
+ * Validates and renders one stored authoritative record. No samples are fed
+ * into a scorer and no decision is recomputed.
+ */
+export function renderReplayRecord(value: ReplayRenderInput): ReplayRenderModel {
+  const { record, applicationTime } = parseReplayInput(value)
+
+  const model = deepFreeze<ReplayRenderModel>({
     applicationTime: applicationTime === null ? null : cloneApplicationTime(applicationTime),
     record: cloneRecord(record),
-    schemaVersion: REPLAY_RENDER_SCHEMA_VERSION as typeof REPLAY_RENDER_SCHEMA_VERSION
+    schemaVersion: REPLAY_RENDER_SCHEMA_VERSION
   })
 
   serializedByteLength(model)

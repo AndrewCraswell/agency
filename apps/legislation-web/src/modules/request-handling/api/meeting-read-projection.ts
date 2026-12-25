@@ -1,5 +1,7 @@
 import type { EventLocationPayload, EventVirtualAccessPayload } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { isMember } from "@repo/legislation-core/input"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isBoolean, isString } from "es-toolkit"
 import type { MeetingRead } from "../../legislation/persistence/queries/meeting-read"
 import { projectMeetingSummary } from "./canonical-projection"
@@ -75,8 +77,8 @@ function classification(value: string | null): "hearing" | "meeting" | "other" |
 }
 
 function status(value: string): "cancelled" | "completed" | "other" | "postponed" | "scheduled" {
-  if (["cancelled", "completed", "other", "postponed", "scheduled"].includes(value)) {
-    return value as "cancelled" | "completed" | "other" | "postponed" | "scheduled"
+  if (isMember(["cancelled", "completed", "other", "postponed", "scheduled"], value)) {
+    return value
   }
 
   throw new LegislationError("unprocessable", "meeting status is not canonical")
@@ -94,10 +96,10 @@ function nullableText(value: string | null, name: string): string | null {
   return value === null ? null : requiredText(value, name)
 }
 
-function optionalText(value: unknown): string | null {
+function optionalText(value: JsonValue | undefined): string | null {
   return isText(value) ? value : null
 }
 
-function isText(value: unknown): value is string {
+function isText<Input>(value: Input): value is Input & string {
   return isString(value) && value.trim().length > 0
 }

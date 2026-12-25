@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { isLegalSearchDatabaseName } from "@repo/legislation-core/legal-text/search-database-role"
 import type pg from "pg"
@@ -47,7 +48,7 @@ const dispatchSchema = z.object({
 })
 
 /** Builds a stable, read-only operator plan for one already discovered source scope. */
-export async function inspectLegalDiscoveryStart(pool: pg.Pool, value: unknown) {
+export async function inspectLegalDiscoveryStart(pool: pg.Pool, value: JsonValue | undefined) {
   const input = legalDiscoveryStartRequestSchema.parse(value)
   const client = await pool.connect()
 

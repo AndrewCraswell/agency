@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { z } from "zod"
 import { prepareResultPage, readResultPage, researchResultByteLimit } from "./result-pages"
 
@@ -65,7 +65,7 @@ function reconstruct(pages: ReturnType<typeof object>[]) {
     expect(fragment).toMatchObject({ format: "json", offsetUnit: "utf16", textOffset: text.length })
 
     if (text.length > 0) {
-      expect(fragment.snapshot).toBe(snapshot)
+      assert.equal(fragment.snapshot, snapshot)
     }
 
     snapshot = fragment.snapshot
@@ -75,12 +75,12 @@ function reconstruct(pages: ReturnType<typeof object>[]) {
     text += fragment.text
 
     if (fragment.nextTextOffset === null) {
-      expect(text.length).toBe(fragment.totalCharacters)
+      assert.equal(text.length, fragment.totalCharacters)
       results.push(z.json().parse(JSON.parse(text)))
       text = ""
     } else {
-      expect(fragment.nextTextOffset).toBe(text.length)
-      expect(page.nextCursor).toBeTypeOf("string")
+      assert.equal(fragment.nextTextOffset, text.length)
+      assert.ok(isString(page.nextCursor))
     }
   }
 

@@ -1,5 +1,5 @@
 import { digest } from "@repo/legislation-core/legal-text/contracts"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { planFrIdentityResolution } from "./fr-identity-resolution.js"
 
 const rule = {

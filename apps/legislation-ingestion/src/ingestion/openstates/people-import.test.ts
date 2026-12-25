@@ -1,6 +1,6 @@
 import * as schema from "@repo/legislation-core/database/schema/schema"
 import { drizzle } from "drizzle-orm/node-postgres"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import type { replaceEntitySnapshot } from "../../persistence/entities.js"
 import { importPeopleRepository, preparePeopleRepositoryImport } from "./people-import.js"
 import { northCarolinaPeopleSource } from "./people-repository.js"

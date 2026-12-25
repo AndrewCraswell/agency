@@ -1119,7 +1119,7 @@ function fetchRequestUrl(request: URL | Request | string): URL {
  * actionable DNS/TLS/socket reason in `cause`. Persist only bounded network
  * diagnostics, never the request URL or its potentially sensitive query.
  */
-function documentNetworkError(error: unknown): Error {
+function documentNetworkError<Cause>(error: Cause): Error {
   const outer = error instanceof Error ? `${error.name}: ${safeNetworkDetail(error.message)}` : "unknown error"
   const cause = error instanceof Error ? error.cause : undefined
   const causeCode = networkErrorCode(cause)

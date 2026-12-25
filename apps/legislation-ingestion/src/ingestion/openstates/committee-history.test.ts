@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { describe, expect, it } from "vite-plus/test"
 import { inventoryCommitteeHistory } from "./committee-history.js"
 
 const revision = "eb1a5ec1e1e3c137eac8bd869efea92e09241440"
@@ -12,11 +13,11 @@ const committee = {
   members: [{ name: "Unresolved", role: "member", person_id: null }]
 }
 
-const file = (value: unknown) => ({ path: "data/nc/committees/test.yml", content: JSON.stringify(value) })
+const file = (value: JsonValue | undefined) => ({ path: "data/nc/committees/test.yml", content: JSON.stringify(value) })
 
 describe("historical committee observations", () => {
   it("retains only an explicit unambiguous HTTPS homepage without guessing from source links", () => {
-    const observe = (links: unknown) =>
+    const observe = (links: JsonValue | undefined) =>
       inventoryCommitteeHistory([file({ ...committee, links })], revision, date).observations[0]
 
     expect(observe([{ note: "homepage", url: "https://legislature.example/committee" }])?.websiteUrl).toBe(

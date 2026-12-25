@@ -1,5 +1,12 @@
+declare global {
+  interface Window {
+    noticed: boolean
+    countLeftovers: () => number
+  }
+}
+
 import { chromium, type Browser, type Page } from "playwright"
-import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vite-plus/test"
 import { captureWithoutIgnored } from "./ignoredElements.ts"
 import { CHROMIUM_LAUNCH_ARGS, CONTEXT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot } from "./screenshot.ts"
@@ -240,14 +247,13 @@ describe("hiding marked elements", () => {
         const before = await takeScreenshot(page, 10_000)
         const hidden = (await capture(page))!.image
 
-        expect(
-          await page.evaluate(() => [Reflect.get(window, "noticed"), Reflect.get(window, "countLeftovers")()])
-        ).toEqual([0, 0])
+        expect(await page.evaluate(() => [window.noticed, window.countLeftovers()])).toEqual([0, 0])
         expect(Buffer.compare(await takeScreenshot(page, 10_000), before)).toBe(0)
 
         return { before, hidden }
       })
     )
+
     const rest = show("").includes("At ") ? "<p>At </p>" : ""
 
     expect(Buffer.compare(early!.before, late!.before)).not.toBe(0)

@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import { afterEach, describe, expect, it } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { encodePassageSearchCursor, type PassageSearchInput, type PassageSearchResultPage } from "../../search/search"
 import { createPassageSearchApiHandler, type PassageSearchApi } from "./passage-search"
 
@@ -113,7 +114,7 @@ async function start(api: PassageSearchApi, rankedPassageGeneration?: string): P
   return `http://127.0.0.1:${address.port}`
 }
 
-async function post(baseUrl: string, body: unknown) {
+async function post(baseUrl: string, body: JsonValue | undefined) {
   return await fetch(`${baseUrl}/api/search/passages`, {
     body: JSON.stringify(body),
     headers: { "content-type": "application/json" },

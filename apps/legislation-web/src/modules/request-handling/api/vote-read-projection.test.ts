@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { PersonVotePositionRead, VoteRead } from "../../legislation/persistence/queries/vote-reads"
 import { parseVoteOption, projectPersonVoteActivity, projectVote, projectVoteDetailRead } from "./vote-read-projection"
 

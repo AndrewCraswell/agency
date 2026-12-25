@@ -1,6 +1,6 @@
 import { getRequestContext } from "@repo/legislation-core/auth/request-context"
 import { AuthenticationError, type WorkosIdentity } from "@repo/legislation-core/auth/workos"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import type { HttpApiHandler } from "../api/http"
 import type { NodeHttpApiHandlerOptions } from "../api/next/node-handler"
 import { executeAuthenticatedApiRequest, type AuthenticatedApiRequestDependencies } from "./authenticated-api-request"

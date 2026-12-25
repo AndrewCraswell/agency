@@ -1,12 +1,13 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { MockLanguageModelV4 } from "ai/test"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { researchToolMeasurementSchema } from "../../modules/conversations/researchMeasurement"
 import { POST } from "./route"
 
 const { stored, getBillText, capturedInputs } = vi.hoisted(() => ({
   stored: new Map<string, unknown>(),
-  getBillText: vi.fn<() => Promise<unknown>>(async () => ({
+  getBillText: vi.fn<() => Promise<JsonValue>>(async () => ({
     billId: "bill:us:119:s:2367",
     document: {
       id: "document:2367:is",
@@ -25,17 +26,17 @@ const { stored, getBillText, capturedInputs } = vi.hoisted(() => ({
     ],
     nextCursor: "stale-continuation"
   })),
-  capturedInputs: [] as unknown[]
+  capturedInputs: new Array<unknown>()
 }))
 
 vi.mock("@sentry/nextjs", () => ({
   captureException: vi.fn<(cause: unknown) => void>(),
   setTag: vi.fn<(name: string, value: string) => void>(),
-  withIsolationScope: (run: () => unknown) => run()
+  withIsolationScope: (run: () => JsonValue) => run()
 }))
 
 vi.mock("@langfuse/tracing", () => ({
-  propagateAttributes: (_attributes: unknown, run: () => unknown) => run()
+  propagateAttributes: <Attributes, Result>(_attributes: Attributes, run: () => Result) => run()
 }))
 
 vi.mock("next/server", () => ({ after: vi.fn<() => void>() }))
@@ -49,7 +50,7 @@ vi.mock("../../modules/conversations/prompt", async (importOriginal) => ({
 
 vi.mock("../../modules/conversations/snapshotPersistence.server", () => ({
   researchSnapshotPersistence: {
-    save: async (id: string, value: unknown) => {
+    save: async (id: string, value: JsonValue | undefined) => {
       stored.set(id, structuredClone(value))
     },
     read: async (_sessionKey: string, id: string) => structuredClone(stored.get(id))
@@ -62,12 +63,12 @@ vi.mock("../../modules/legislation/runtime/runtime", () => ({
 
 vi.mock("../../modules/search/research-runtime", () => ({
   getResearchRuntime: () => ({
-    run: (callback: (service: { getBillText: typeof getBillText }) => unknown) => callback({ getBillText })
+    run: (callback: (service: { getBillText: typeof getBillText }) => JsonValue) => callback({ getBillText })
   })
 }))
 
 vi.mock("../../modules/conversations/capture", () => ({
-  observeChatResponse: (options: { input: unknown; start: () => unknown }) => {
+  observeChatResponse: (options: { input: JsonValue | undefined; start: () => JsonValue }) => {
     capturedInputs.push(options.input)
 
     return { stream: Promise.resolve(options.start()), completed: Promise.resolve(), getCorrelation: () => ({}) }

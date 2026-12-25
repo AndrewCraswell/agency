@@ -1,8 +1,9 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { replayRegulatoryBackfill } from "./backfill-plan.js"
 
 /** Read-only acquisition partition plan. Required evidence is a checklist, never a claim that the evidence exists. */
-export async function planRegulatoryDelivery(value: unknown) {
+export async function planRegulatoryDelivery(value: JsonValue | undefined) {
   const manifest = await replayRegulatoryBackfill(value)
   const recentStart = new Date(Date.parse(manifest.scope.cutoff) - 89 * 86_400_000).toISOString().slice(0, 10)
   const partitions = []

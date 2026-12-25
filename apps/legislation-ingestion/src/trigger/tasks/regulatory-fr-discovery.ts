@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
@@ -16,10 +17,10 @@ export const regulatoryFrDiscovery = task({
   maxDuration: 300,
   queue: { name: "regulatory-fr-discovery", concurrencyLimit: 1 },
   retry: { maxAttempts: 3, minTimeoutInMs: 60_000, maxTimeoutInMs: 180_000, factor: 2, randomize: true },
-  run: async (payload: unknown) => continueRegulatoryFrDiscovery(payload)
+  run: async (payload: JsonValue | undefined) => continueRegulatoryFrDiscovery(payload)
 })
 
-export async function continueRegulatoryFrDiscovery(value: unknown) {
+export async function continueRegulatoryFrDiscovery(value: JsonValue | undefined) {
   const result = await runRegulatoryFrDiscovery(value)
   let continuationRunId: string | null = null
 

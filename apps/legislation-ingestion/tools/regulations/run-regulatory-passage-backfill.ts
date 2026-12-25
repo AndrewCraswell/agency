@@ -77,7 +77,9 @@ async function run(options: {
     const receiptFile = await open(output, "wx")
 
     try {
-      let receipt: unknown = report
+      type Receipt = typeof report | (Omit<typeof report, "status"> & { status: "triggered"; runId: string })
+
+      let receipt: Receipt = report
 
       if (options.apply === true) {
         const payload = requireLegalPassageBackfillApply(report, {
@@ -120,7 +122,7 @@ async function run(options: {
   }
 }
 
-async function writeReceipt(file: Awaited<ReturnType<typeof open>>, receipt: unknown) {
+async function writeReceipt<Input>(file: Awaited<ReturnType<typeof open>>, receipt: Input) {
   const contents = `${JSON.stringify(receipt, null, 2)}\n`
   await file.truncate(0)
   await file.write(contents, 0, "utf8")
@@ -131,7 +133,7 @@ function loadLocalEnvironment(): void {
   try {
     loadEnvFile(new URL("../../.env", import.meta.url))
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
       throw error
     }
   }

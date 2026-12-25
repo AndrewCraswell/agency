@@ -8,10 +8,13 @@ interface Size {
 
 /** Empty space around the content, so that shadows and outlines aren't cut off. */
 const MARGIN = 24
+
 /** The smallest part to show, so that one icon doesn't fill a whole card. */
 const SMALLEST: Size = { width: 200, height: 112 }
+
 /** How many times wider than high, or higher than wide, the part can be. */
 const LARGEST_RATIO = 3
+
 /** From this share of the page on, cutting the rest off isn't worth it. */
 const NEARLY_ALL = 0.85
 

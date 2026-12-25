@@ -53,25 +53,28 @@ type StoryFailure = Omit<Extract<StoryReadiness, { status: "failed" }>, "test">
 
 declare global {
   var __STORYBOOK_ADDONS_CHANNEL__: StorybookChannel | undefined
+
   var __STORYBOOK_PREVIEW__:
     | {
         currentRender?: {
           story?: {
             parameters?: { a11y?: AccessibilityParameters }
-            playFunction?: unknown
+            playFunction?: (...args: never[]) => void | Promise<void>
             storyGlobals?: { a11y?: { manual?: boolean } }
           }
         }
       }
     | undefined
+
   var __REFRACTO__: { finished: Promise<StoryFailure | null>; url: string } | undefined
   var __REFRACTO_STABILIZERS__: PageStabilizers | undefined
   var __REFRACTO_VIDEOS__: StillVideos | undefined
+
   var axe: {
     configure(spec: Spec): void
     getReporter(name: "v2"): AxeReporter
     reset(): void
-    run(context: unknown, options: RunOptions): Promise<AxeResults>
+    run<Context>(context: Context, options?: RunOptions): Promise<AxeResults>
   }
 }
 
@@ -111,6 +114,7 @@ export function preparePage() {
       ({ status, reporters }: { status: string; reporters?: { type: string; status: string }[] }) => {
         if (status !== "error") {
           finish(null)
+
           return
         }
 
@@ -191,10 +195,12 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
   const stabilizers = globalThis.__REFRACTO_STABILIZERS__
   let changedAt = performance.now()
   let hasNewContent = false
+
   const noteChange = () => {
     changedAt = performance.now()
     hasNewContent = true
   }
+
   const mutations = new MutationObserver(noteChange)
   const files = new PerformanceObserver(noteChange)
 
@@ -250,9 +256,11 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
 export async function drawStory(isLastAttempt: boolean): Promise<boolean> {
   const stabilizers = globalThis.__REFRACTO_STABILIZERS__
   let didChange = false
+
   const observer = new MutationObserver(() => {
     didChange = true
   })
+
   observer.observe(document, { attributes: true, characterData: true, childList: true, subtree: true })
 
   /** Forgets what a stabilizer changes on the page itself. Only the story's own changes count. */
@@ -296,6 +304,7 @@ export async function fingerprintPage(): Promise<PageFingerprint> {
   function addNode(node: Node) {
     if (node instanceof Text) {
       parts.push(node.data)
+
       return
     }
 
@@ -336,15 +345,17 @@ export async function fingerprintPage(): Promise<PageFingerprint> {
 
   const settings = JSON.stringify(
     globalThis.__STORYBOOK_PREVIEW__?.currentRender?.story?.parameters?.a11y ?? null,
-    (_key, value: unknown) => {
+    <Value>(_key: string, value: Value) => {
       if (value instanceof Node) {
         isPartial = true
+
         return null
       }
 
-      return typeof value === "function" || value instanceof RegExp ? String(value) : value
+      return value instanceof Function || value instanceof RegExp ? String(value) : value
     }
   )
+
   parts.push(settings)
 
   // The address of the engine's web server has a different port in every run.
@@ -361,8 +372,10 @@ export async function runAxe(): Promise<PageCheck> {
   const htmlLimit = 500
   const parameters = globalThis.__STORYBOOK_PREVIEW__?.currentRender?.story?.parameters?.a11y ?? {}
   const { config, context, options } = parameters
+
   const isScope = (value: typeof context): value is AccessibilityScope =>
-    typeof value === "object" && ("include" in value || "exclude" in value)
+    value instanceof Object && ("include" in value || "exclude" in value)
+
   const scope = isScope(context) ? context : { include: context }
   const ownExclude = "exclude" in scope && scope.exclude ? [scope.exclude].flat() : []
   const exclude = [".sb-wrapper", "#storybook-docs", "#storybook-highlights-root", ...ownExclude]
@@ -390,11 +403,13 @@ export async function runAxe(): Promise<PageCheck> {
 
   // Axe downloads every stylesheet again for this one experimental rule, which is off by default.
   const rule = "css-orientation-lock"
+
   const needsStylesheets =
     options?.rules?.[rule]?.enabled === true ||
     config?.rules?.some(({ id, enabled }) => id === rule && enabled) === true ||
     JSON.stringify(options?.runOnly ?? "").includes("experimental") ||
     JSON.stringify(options?.runOnly ?? "").includes(rule)
+
   // Axe would wait ten seconds for a video that can't be played.
   const needsMedia = globalThis.__REFRACTO_VIDEOS__?.hasUnplayable() !== true
   const assets = [needsStylesheets && "cssom", needsMedia && "media"].filter((asset) => asset !== false)
@@ -419,10 +434,10 @@ export async function runAxe(): Promise<PageCheck> {
   }
 
   function readContrast(checks: NodeResult["any"]): ViolationElement["contrast"] {
-    const data = checks.find(({ id }) => id.startsWith("color-contrast"))?.data as
+    const data:
       | { contrastRatio?: number; expectedContrastRatio?: string; fgColor?: string; bgColor?: string }
       | null
-      | undefined
+      | undefined = checks.find(({ id }) => id.startsWith("color-contrast"))?.data
 
     return data?.contrastRatio && data.expectedContrastRatio && data.fgColor && data.bgColor
       ? {
@@ -465,7 +480,9 @@ export async function shrinkPicture({ png, width }: { png: string; width: number
   const reader = new FileReader()
 
   return new Promise((resolve, reject) => {
-    reader.addEventListener("load", () => resolve(String(reader.result).split(",")[1]!))
+    reader.addEventListener("load", () =>
+      resolve((reader.result instanceof ArrayBuffer ? "" : (reader.result ?? "")).split(",")[1]!)
+    )
     reader.addEventListener("error", () => reject(reader.error ?? new Error("The browser couldn't read the picture.")))
     reader.readAsDataURL(preview)
   })

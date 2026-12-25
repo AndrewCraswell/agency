@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { JurisdictionCollectionRepository } from "./jurisdiction-collection-read-repository"
 
 describe("jurisdiction collection repository", () => {

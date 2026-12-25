@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import type { HttpApiHandler } from "../api/http"
 import { type CompositeHandler, invoke, executeRoute } from "./route-test-driver"
 

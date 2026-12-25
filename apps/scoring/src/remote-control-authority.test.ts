@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   createRemoteControlAuthority,
   mapApprovedWeaponCommand,
@@ -457,7 +457,8 @@ describe("authority validation boundaries", () => {
 })
 
 it("rejects malformed authority options and unrecognized core responses", () => {
-  expect(() => Reflect.apply(createRemoteControlAuthority, undefined, [{}])).toThrow(TypeError)
+  // @ts-expect-error Authority requires an explicit configuration.
+  expect(() => createRemoteControlAuthority({})).toThrow(TypeError)
   expect(
     gate().receiveScoringCoreResponse({ authority: "stm32-scoring", requestId: "unknown", result: "accepted" })
   ).toMatchObject({ reason: "unknown-scoring-core-request" })

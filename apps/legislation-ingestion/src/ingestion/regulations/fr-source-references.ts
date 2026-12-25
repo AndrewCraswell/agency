@@ -5,12 +5,15 @@ import { frMetadataRecordSchema, normalizeFrDocumentNumber } from "./fr-metadata
 export const frSourceReferenceContract = "fr-source-references-2026-09-14"
 const sourceId = "federal-register"
 
-export function projectFrAgencyReferences(documentNumberInput: string, input: unknown) {
+export function projectFrAgencyReferences(
+  documentNumberInput: string,
+  input: Parameters<typeof projectFederalRegisterAgencyReferences>[1]
+) {
   return projectFederalRegisterAgencyReferences(normalizeFrDocumentNumber(documentNumberInput), input)
 }
 
 /** Publisher identities only. No name matching, canonical organization assignment or proceeding merge. */
-export function projectFrSourceReferences(input: unknown) {
+export function projectFrSourceReferences<Input>(input: Input) {
   const record = frMetadataRecordSchema.parse(input)
   const documentNumber = normalizeFrDocumentNumber(record.document_number)
   const agencies = projectFrAgencyReferences(documentNumber, record.agencies)

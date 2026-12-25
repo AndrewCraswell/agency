@@ -27,7 +27,7 @@ const committeeSchema = z.object({
   )
 })
 
-function committeeHomepage(input: unknown) {
+function committeeHomepage<Input>(input: Input) {
   if (input === undefined || input === null) {
     return { websiteUrl: null, linkIssues: [] }
   }
@@ -146,6 +146,7 @@ export function inventoryCommitteeHistory(
           )
         }
       }
+
       if (state === "wa") {
         return {
           ...washingtonCommitteeIdentifiers(
@@ -158,6 +159,7 @@ export function inventoryCommitteeHistory(
           )
         }
       }
+
       return {
         ...northCarolinaCommitteeIdentifiers(committee.links),
         ...northCarolinaCommitteeIdentifiers(committee.sources)

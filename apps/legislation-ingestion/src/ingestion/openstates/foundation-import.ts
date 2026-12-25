@@ -1,4 +1,5 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
+import type { JsonValue } from "@repo/legislation-core/input"
 import type { ArtifactStore } from "../documents/artifact-store.js"
 import { importCommitteeRepository } from "./committee-import.js"
 import { validatePeopleArchivePair } from "./people-archive-pair.js"
@@ -20,7 +21,7 @@ type FoundationDependencies = {
     historyFiles: readonly PeopleRepositoryFile[],
     retrievedAt: Date,
     revision: string
-  ): Promise<unknown>
+  ): Promise<JsonValue>
   importCommittees(
     database: LegislationDatabase,
     state: FoundationState,
@@ -29,7 +30,7 @@ type FoundationDependencies = {
     retrievedAt: Date,
     revision: string,
     officialInventory?: Awaited<ReturnType<typeof readWashingtonCommitteeInventory>>
-  ): Promise<unknown>
+  ): Promise<JsonValue>
 }
 
 /** Replay immutable current/history archives through the shared people and committee boundaries. */

@@ -1,7 +1,7 @@
 import { LegislationApiClient } from "@repo/legislation-core/api-client/client"
 import { createWorkosAuthenticator } from "@repo/legislation-core/auth/workos"
 import { generateKeyPair, SignJWT } from "jose"
-import { expect, it, vi } from "vitest"
+import { expect, it, vi } from "vite-plus/test"
 import { loadConfig } from "../../configuration/config"
 import { executeAuthenticatedApiRequest } from "../next/authenticated-api-request"
 import type { createLegalPassageReader } from "./legal-passage-read"

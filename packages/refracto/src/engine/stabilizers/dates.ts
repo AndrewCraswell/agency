@@ -14,7 +14,9 @@ export const dates: Stabilizer = {
       apply: () => new RealDate(startTime).toString(),
       construct: (target, args, newTarget) =>
         Reflect.construct(target, args.length > 0 ? args : [startTime], newTarget),
-      get: (target, key) => (key === "now" ? now : Reflect.get(target, key))
+      get<Key extends keyof DateConstructor>(target: DateConstructor, key: Key) {
+        return key === "now" ? now : target[key]
+      }
     })
   }
 }

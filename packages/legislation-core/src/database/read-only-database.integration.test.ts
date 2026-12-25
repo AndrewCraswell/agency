@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises"
 import { eq, sql } from "drizzle-orm"
 import { alias, date, integer, pgTable } from "drizzle-orm/pg-core"
 import type pg from "pg"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { createDatabase, databasePoolSnapshot, withReadOnlyDatabase } from "./database"
 import { createReadOnlyDatabase } from "./read-only-database"
 
@@ -52,9 +52,8 @@ describePostgres("read-only research database", () => {
     const caller = new AbortController()
     const cancelled = withReadOnlyDatabase(pool, 1000, async () => "not called", caller.signal)
     const cancellation = new Error("Stopped while queued")
-    const rejection = expect(cancelled).rejects.toBe(cancellation)
     caller.abort(cancellation)
-    await rejection
+    await expect(cancelled).rejects.toBe(cancellation)
     const pending = withReadOnlyDatabase(pool, 1000, async (database) => database.execute(sql`select 1 as value`))
     await delay(400)
     expect(databasePoolSnapshot(pool)).toMatchObject({ active: 1, waiting: 1 })
@@ -130,10 +129,9 @@ describePostgres("read-only research database", () => {
     const database = createReadOnlyDatabase(pool, 1000, caller.signal)
     const pending = database.execute(sql`select pg_sleep(5)`)
     const cancellation = new Error("Stopped active research")
-    const rejection = expect(pending).rejects.toBe(cancellation)
     await delay(100)
     caller.abort(cancellation)
-    await rejection
+    await expect(pending).rejects.toBe(cancellation)
     expect(pool.totalCount).toBe(0)
     await expect(database.execute(sql`select 1`)).rejects.toBe(cancellation)
     await expect(pool.query("select 1 as value")).resolves.toMatchObject({ rows: [{ value: 1 }] })

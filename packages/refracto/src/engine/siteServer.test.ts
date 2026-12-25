@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { request } from "node:http"
 import path from "node:path"
-import { expect, it, onTestFinished } from "vitest"
+import { expect, it, onTestFinished } from "vite-plus/test"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { serveSite } from "./siteServer.ts"
 
@@ -31,6 +31,7 @@ function requestRawPath(url: string, rawPath: string): Promise<number | undefine
 
 it("serves files, the index page, and extra files with the right type", async () => {
   const { url } = await startSite()
+
   const [home, script, extra] = await Promise.all([
     fetch(`${url}/`),
     fetch(`${url}/my%20file.js?version=1`),

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { describe, expect, it } from "vitest"
+import { set } from "es-toolkit/compat"
+import { describe, expect, it } from "vite-plus/test"
 import { fixtureRows } from "./fixture-data.js"
-import type { JsonFields } from "./input.js"
 import {
   DisplayFixtureValidationError,
   MAX_DISPLAY_FIXTURE_CASES,
@@ -16,38 +16,8 @@ const fixturePath = resolve(import.meta.dirname, "../fixtures/scenario-display-s
 const fixtureJson = readFileSync(fixturePath, "utf8")
 const fixtures = parseDisplayFixtureDocument(JSON.parse(fixtureJson))
 
-type MutableFixtureDocument = {
-  cases: {
-    case: {
-      expected: {
-        decisions: JsonFields[]
-        nonEvents: JsonFields[]
-        status?: unknown
-        uncertainty: JsonFields[]
-      }
-      result: {
-        actualStatus?: unknown
-        decisions: JsonFields[]
-        diagnostics?: JsonFields[]
-        error?: unknown
-        uncertainty: JsonFields[]
-      }
-      scenario: {
-        inputs: { atUs: unknown; id: unknown; lines: JsonFields[] | unknown }[]
-        weapon: unknown
-      }
-    }
-    description: unknown
-    eventIndex: unknown
-    expectedProjection: JsonFields
-    id: unknown
-  }[]
-  format: unknown
-  schemaVersion: unknown
-}
-
-function mutableFixtures(): MutableFixtureDocument {
-  return structuredClone(fixtures) as unknown as MutableFixtureDocument
+function mutableFixtures() {
+  return structuredClone(fixtures)
 }
 
 const expectedFixtureIds = [
@@ -108,33 +78,27 @@ describe("display-state acceptance fixtures", () => {
   it("rejects malformed nested values, duplicates, undeclared diagnostic sources, and event indexes", () => {
     const malformedDocuments: unknown[] = []
 
-    const malformedStatus = structuredClone(fixtures) as DisplayFixtureDocument & {
-      cases: { case: { result: { actualStatus: string } } }[]
-    }
+    const malformedStatus = mutableFixtures()
 
-    malformedStatus.cases[0]!.case.result.actualStatus = "future"
+    set(malformedStatus, "cases[0].case.result.actualStatus", "future")
     malformedDocuments.push(malformedStatus)
 
-    const duplicate = structuredClone(fixtures) as DisplayFixtureDocument & { cases: { id: string }[] }
-    duplicate.cases[1]!.id = duplicate.cases[0]!.id
+    const duplicate = mutableFixtures()
+    set(duplicate, "cases[1].id", duplicate.cases[0]!.id)
     malformedDocuments.push(duplicate)
 
-    const outOfRange = structuredClone(fixtures) as DisplayFixtureDocument & { cases: { eventIndex: number }[] }
-    outOfRange.cases[0]!.eventIndex = 1
+    const outOfRange = mutableFixtures()
+    set(outOfRange, "cases[0].eventIndex", 1)
     malformedDocuments.push(outOfRange)
 
-    const undeclaredSource = structuredClone(fixtures) as DisplayFixtureDocument & {
-      cases: { case: { result: { diagnostics?: { sourceInputIds: string[] }[] } } }[]
-    }
+    const undeclaredSource = mutableFixtures()
 
-    undeclaredSource.cases[4]!.case.result.diagnostics![0]!.sourceInputIds = ["not-an-input"]
+    set(undeclaredSource, "cases[4].case.result.diagnostics[0].sourceInputIds", ["not-an-input"])
     malformedDocuments.push(undeclaredSource)
 
-    const invalidPrimitive = structuredClone(fixtures) as DisplayFixtureDocument & {
-      cases: { case: { result: { decisions: { signal: { latched: unknown } }[] } } }[]
-    }
+    const invalidPrimitive = mutableFixtures()
 
-    invalidPrimitive.cases[1]!.case.result.decisions[0]!.signal.latched = "true"
+    set(invalidPrimitive, "cases[1].case.result.decisions[0].signal.latched", "true")
     malformedDocuments.push(invalidPrimitive)
 
     for (const document of malformedDocuments) {
@@ -143,19 +107,23 @@ describe("display-state acceptance fixtures", () => {
   })
 
   it("enforces fixture document array and string bounds", () => {
-    const tooMany = structuredClone(fixtures) as DisplayFixtureDocument & { cases: unknown[] }
-    tooMany.cases = Array.from({ length: MAX_DISPLAY_FIXTURE_CASES + 1 }, () => fixtures.cases[0])
+    const tooMany = mutableFixtures()
+    set(
+      tooMany,
+      "cases",
+      Array.from({ length: MAX_DISPLAY_FIXTURE_CASES + 1 }, () => fixtures.cases[0])
+    )
     expect(() => parseDisplayFixtureDocument(tooMany)).toThrowError("Invalid scenario display fixture document")
 
-    const overlong = structuredClone(fixtures) as DisplayFixtureDocument & { cases: { description: string }[] }
-    overlong.cases[0]!.description = "x".repeat(MAX_DISPLAY_FIXTURE_TEXT_LENGTH + 1)
+    const overlong = mutableFixtures()
+    set(overlong, "cases[0].description", "x".repeat(MAX_DISPLAY_FIXTURE_TEXT_LENGTH + 1))
     expect(() => parseDisplayFixtureDocument(overlong)).toThrowError("Invalid scenario display fixture document")
   })
 
   it("accepts validated expected markers, uncertainty, and a bounded error", () => {
     const document = mutableFixtures()
     const fixture = document.cases[0]!
-    fixture.case.expected.decisions = [
+    set(fixture, "case.expected.decisions", [
       {
         decisionAtUs: 1,
         disposition: "qualified-hit",
@@ -163,24 +131,24 @@ describe("display-state acceptance fixtures", () => {
         side: "left",
         signal: { audible: "requested", latched: true, visual: "valid-hit" }
       }
-    ]
-    fixture.case.expected.nonEvents = [
+    ])
+    set(fixture, "case.expected.nonEvents", [
       {
         assertion: "no-decision",
         assertionReasonCode: "below-minimum",
         id: "expected-none",
         window: { throughUs: 2 }
       }
-    ]
-    fixture.case.expected.uncertainty = [{ atUs: 3, id: "expected-uncertainty" }]
-    fixture.case.expected.status = "accepted"
-    fixture.case.result.uncertainty = [{ atUs: 4, id: "actual-uncertainty" }]
-    fixture.case.result.error = { atInputId: "idle", code: "bounded-diagnostic" }
+    ])
+    set(fixture, "case.expected.uncertainty", [{ atUs: 3, id: "expected-uncertainty" }])
+    set(fixture, "case.expected.status", "accepted")
+    set(fixture, "case.result.uncertainty", [{ atUs: 4, id: "actual-uncertainty" }])
+    set(fixture, "case.result.error", { atInputId: "idle", code: "bounded-diagnostic" })
 
     expect(parseDisplayFixtureDocument(document).cases).toHaveLength(fixtures.cases.length)
 
     const sameTimeDiagnostics = mutableFixtures()
-    sameTimeDiagnostics.cases[4]!.case.result.diagnostics!.unshift({
+    fixtureRows(sameTimeDiagnostics.cases[4]!.case.result.diagnostics).unshift({
       atUs: 100,
       audible: "none",
       indication: "yellow-on",
@@ -200,108 +168,113 @@ describe("display-state acceptance fixtures", () => {
       { ...mutableFixtures(), schemaVersion: "2" }
     ]
 
-    const mutations: ((document: MutableFixtureDocument) => void)[] = [
+    const mutations: ((document: DisplayFixtureDocument) => void)[] = [
       (document) => {
-        document.cases = []
+        set(document, "cases", [])
       },
       (document) => {
-        document.cases[0] = null as never
+        set(document, "cases[0]", null)
       },
       (document) => {
-        document.cases[0]!.id = ""
+        set(document, "cases[0].id", "")
       },
       (document) => {
-        document.cases[0]!.description = 1
+        set(document, "cases[0].description", 1)
       },
       (document) => {
-        document.cases[0]!.eventIndex = -1
+        set(document, "cases[0].eventIndex", -1)
       },
       (document) => {
-        document.cases[0]!.case = null as never
+        set(document, "cases[0].case", null)
       },
       (document) => {
-        document.cases[0]!.case.expected = null as never
+        set(document, "cases[0].case.expected", null)
       },
       (document) => {
-        document.cases[0]!.case.result = null as never
+        set(document, "cases[0].case.result", null)
       },
       (document) => {
-        document.cases[0]!.case.scenario = null as never
+        set(document, "cases[0].case.scenario", null)
       },
       (document) => {
-        document.cases[0]!.case.scenario.weapon = "future"
+        set(document, "cases[0].case.scenario.weapon", "future")
       },
       (document) => {
-        document.cases[0]!.case.scenario.inputs = null as never
+        set(document, "cases[0].case.scenario.inputs", null)
       },
       (document) => {
-        document.cases[0]!.case.scenario.inputs[0] = null as never
+        set(document, "cases[0].case.scenario.inputs[0]", null)
       },
       (document) => {
-        document.cases[0]!.case.scenario.inputs[0]!.id = ""
+        set(document, "cases[0].case.scenario.inputs[0].id", "")
       },
       (document) => {
-        document.cases[0]!.case.scenario.inputs[0]!.atUs = 1.5
+        set(document, "cases[0].case.scenario.inputs[0].atUs", 1.5)
       },
       (document) => {
-        document.cases[0]!.case.scenario.inputs[0]!.lines = null
+        set(document, "cases[0].case.scenario.inputs[0].lines", null)
       },
       (document) => {
-        document.cases[0]!.case.scenario.inputs[0]!.lines = Array.from({ length: 65 }, (_, index) => ({
-          line: `line-${index}`,
-          state: "open"
-        }))
+        set(
+          document,
+          "cases[0].case.scenario.inputs[0].lines",
+          Array.from({ length: 65 }, (_, index) => ({
+            line: `line-${index}`,
+            state: "open"
+          }))
+        )
       },
       (document) => {
-        fixtureRows(document.cases[0]!.case.scenario.inputs[0]!.lines)[0] = null as never
+        set(document, "cases[0].case.scenario.inputs[0].lines[0]", null)
       },
       (document) => {
-        fixtureRows(document.cases[0]!.case.scenario.inputs[0]!.lines)[0]!.line = ""
+        set(document, "cases[0].case.scenario.inputs[0].lines[0].line", "")
       },
       (document) => {
-        fixtureRows(document.cases[0]!.case.scenario.inputs[0]!.lines)[0]!.state = 1
+        set(document, "cases[0].case.scenario.inputs[0].lines[0].state", 1)
       },
       (document) => {
         const lines = fixtureRows(document.cases[0]!.case.scenario.inputs[0]!.lines)
         lines.push(structuredClone(lines[0]!))
       },
       (document) => {
-        document.cases[0]!.case.scenario.inputs.push(structuredClone(document.cases[0]!.case.scenario.inputs[0]!))
+        const inputs = document.cases[0]!.case.scenario.inputs
+        set(document, "cases[0].case.scenario.inputs", [...inputs, structuredClone(inputs[0]!)])
       },
       (document) => {
-        document.cases[0]!.case.expected.decisions = null as never
+        set(document, "cases[0].case.expected.decisions", null)
       },
       (document) => {
-        document.cases[0]!.case.expected.nonEvents = null as never
+        set(document, "cases[0].case.expected.nonEvents", null)
       },
       (document) => {
-        document.cases[0]!.case.expected.uncertainty = null as never
+        set(document, "cases[0].case.expected.uncertainty", null)
       },
       (document) => {
-        document.cases[0]!.case.expected.decisions = [null as never]
+        set(document, "cases[0].case.expected.decisions", [null])
       },
       (document) => {
-        document.cases[0]!.case.expected.decisions = [
+        set(document, "cases[0].case.expected.decisions", [
           {
             decisionAtUs: -1,
             disposition: "hit",
             id: "id",
             signal: { audible: "none", latched: false, visual: "none" }
           }
-        ]
+        ])
       },
       (document) => {
-        document.cases[0]!.case.expected.decisions = [
+        set(document, "cases[0].case.expected.decisions", [
           { decisionAtUs: 1, disposition: 1, id: "id", signal: { audible: "none", latched: false, visual: "none" } }
-        ]
+        ])
       },
       (document) => {
-        document.cases[0]!.case.expected.decisions = [
+        set(document, "cases[0].case.expected.decisions", [
           { decisionAtUs: 1, disposition: "hit", signal: { audible: "none", latched: false, visual: "none" } }
-        ]
+        ])
       },
       (document) => {
-        document.cases[0]!.case.expected.decisions = [
+        set(document, "cases[0].case.expected.decisions", [
           {
             decisionAtUs: 1,
             disposition: "hit",
@@ -309,132 +282,134 @@ describe("display-state acceptance fixtures", () => {
             side: "centre",
             signal: { audible: "none", latched: false, visual: "none" }
           }
-        ]
+        ])
       },
       (document) => {
-        document.cases[0]!.case.expected.decisions = [{ decisionAtUs: 1, disposition: "hit", id: "id", signal: null }]
+        set(document, "cases[0].case.expected.decisions", [
+          { decisionAtUs: 1, disposition: "hit", id: "id", signal: null }
+        ])
       },
       (document) => {
-        document.cases[0]!.case.expected.decisions = [
+        set(document, "cases[0].case.expected.decisions", [
           {
             decisionAtUs: 1,
             disposition: "hit",
             id: "id",
             signal: { audible: "future", latched: false, visual: "none" }
           }
-        ]
+        ])
       },
       (document) => {
-        document.cases[0]!.case.expected.decisions = [
+        set(document, "cases[0].case.expected.decisions", [
           { decisionAtUs: 1, disposition: "hit", id: "id", signal: { audible: "none", latched: 1, visual: "none" } }
-        ]
+        ])
       },
       (document) => {
-        document.cases[0]!.case.expected.decisions = [
+        set(document, "cases[0].case.expected.decisions", [
           {
             decisionAtUs: 1,
             disposition: "hit",
             id: "id",
             signal: { audible: "none", latched: false, visual: "future" }
           }
-        ]
+        ])
       },
       (document) => {
-        document.cases[0]!.case.expected.uncertainty = [null as never]
+        set(document, "cases[0].case.expected.uncertainty", [null])
       },
       (document) => {
-        document.cases[0]!.case.expected.uncertainty = [{ atUs: -1 }]
+        set(document, "cases[0].case.expected.uncertainty", [{ atUs: -1 }])
       },
       (document) => {
-        document.cases[0]!.case.expected.uncertainty = [{ atUs: 1, id: "" }]
+        set(document, "cases[0].case.expected.uncertainty", [{ atUs: 1, id: "" }])
       },
       (document) => {
-        document.cases[0]!.case.expected.nonEvents = [null as never]
+        set(document, "cases[0].case.expected.nonEvents", [null])
       },
       (document) => {
-        document.cases[0]!.case.expected.nonEvents = [
+        set(document, "cases[0].case.expected.nonEvents", [
           { assertion: "a", assertionReasonCode: "r", id: "", window: { throughUs: 1 } }
-        ]
+        ])
       },
       (document) => {
-        document.cases[0]!.case.expected.nonEvents = [
+        set(document, "cases[0].case.expected.nonEvents", [
           { assertion: 1, assertionReasonCode: "r", id: "id", window: { throughUs: 1 } }
-        ]
+        ])
       },
       (document) => {
-        document.cases[0]!.case.expected.nonEvents = [
+        set(document, "cases[0].case.expected.nonEvents", [
           { assertion: "a", assertionReasonCode: 1, id: "id", window: { throughUs: 1 } }
-        ]
+        ])
       },
       (document) => {
-        document.cases[0]!.case.expected.nonEvents = [
+        set(document, "cases[0].case.expected.nonEvents", [
           { assertion: "a", assertionReasonCode: "r", id: "id", window: null }
-        ]
+        ])
       },
       (document) => {
-        document.cases[0]!.case.expected.nonEvents = [
+        set(document, "cases[0].case.expected.nonEvents", [
           { assertion: "a", assertionReasonCode: "r", id: "id", window: { throughUs: -1 } }
-        ]
+        ])
       },
       (document) => {
-        document.cases[0]!.case.expected.status = "future"
+        set(document, "cases[0].case.expected.status", "future")
       },
       (document) => {
-        document.cases[0]!.case.result.decisions = null as never
+        set(document, "cases[0].case.result.decisions", null)
       },
       (document) => {
-        document.cases[0]!.case.result.uncertainty = null as never
+        set(document, "cases[0].case.result.uncertainty", null)
       },
       (document) => {
-        document.cases[0]!.case.result.error = 1
+        set(document, "cases[0].case.result.error", 1)
       },
       (document) => {
-        document.cases[0]!.case.result.error = { atInputId: "" }
+        set(document, "cases[0].case.result.error", { atInputId: "" })
       },
       (document) => {
-        document.cases[0]!.case.result.error = { code: 1 }
+        set(document, "cases[0].case.result.error", { code: 1 })
       },
       (document) => {
-        document.cases[4]!.case.result.diagnostics = null as never
+        set(document, "cases[4].case.result.diagnostics", null)
       },
       (document) => {
-        document.cases[5]!.case.result.diagnostics!.reverse()
+        set(document, "cases[5].case.result.diagnostics", document.cases[5]!.case.result.diagnostics!.toReversed())
       },
       (document) => {
-        document.cases[0]!.expectedProjection = null as never
+        set(document, "cases[0].expectedProjection", null)
       },
       (document) => {
-        document.cases[0]!.expectedProjection.accessibleLabel = ""
+        set(document, "cases[0].expectedProjection.accessibleLabel", "")
       },
       (document) => {
-        document.cases[0]!.expectedProjection.audibleRequested = "false"
+        set(document, "cases[0].expectedProjection.audibleRequested", "false")
       },
       (document) => {
-        document.cases[0]!.expectedProjection.authoritativeResult = "future"
+        set(document, "cases[0].expectedProjection.authoritativeResult", "future")
       },
       (document) => {
-        document.cases[0]!.expectedProjection.eventKind = "future"
+        set(document, "cases[0].expectedProjection.eventKind", "future")
       },
       (document) => {
-        document.cases[0]!.expectedProjection.eventLabel = 1
+        set(document, "cases[0].expectedProjection.eventLabel", 1)
       },
       (document) => {
-        document.cases[0]!.expectedProjection.leftLamp = "future"
+        set(document, "cases[0].expectedProjection.leftLamp", "future")
       },
       (document) => {
-        document.cases[0]!.expectedProjection.leftWhiteDiagnostic = "future"
+        set(document, "cases[0].expectedProjection.leftWhiteDiagnostic", "future")
       },
       (document) => {
-        document.cases[0]!.expectedProjection.leftYellowDiagnostic = "future"
+        set(document, "cases[0].expectedProjection.leftYellowDiagnostic", "future")
       },
       (document) => {
-        document.cases[0]!.expectedProjection.rightLamp = "future"
+        set(document, "cases[0].expectedProjection.rightLamp", "future")
       },
       (document) => {
-        document.cases[0]!.expectedProjection.rightWhiteDiagnostic = "future"
+        set(document, "cases[0].expectedProjection.rightWhiteDiagnostic", "future")
       },
       (document) => {
-        document.cases[0]!.expectedProjection.rightYellowDiagnostic = "future"
+        set(document, "cases[0].expectedProjection.rightYellowDiagnostic", "future")
       }
     ]
 

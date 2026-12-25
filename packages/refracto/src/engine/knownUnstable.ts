@@ -1,6 +1,7 @@
 import type { RunRecord, StoryOutcome, StoryResult, VisualResult } from "../contracts/runRecord.ts"
 
 type ChangedVisual = Extract<VisualResult, { status: "changed" }>
+
 type ChangedOutcome = Extract<StoryOutcome, { status: "captured" }> & { visual: ChangedVisual }
 
 /** Whether a story changed and its two captures agreed. They can agree by chance, so the story may still be unstable. */

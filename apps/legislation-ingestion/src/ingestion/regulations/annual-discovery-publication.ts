@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { rm } from "node:fs/promises"
 import { isAbsolute, join } from "node:path"
 import { isDeepStrictEqual } from "node:util"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { validateManifest } from "@repo/legislation-core/legal-text/contracts"
 import type pg from "pg"
 import invariant from "tiny-invariant"
@@ -230,7 +231,7 @@ export async function inspectAnnualCfrDiscoveryPublication(pool: pg.Pool, value:
 }
 
 /** Links an atomically published annual title back to every durable source-stage row. */
-export async function finalizeAnnualCfrDiscoveryPublication(pool: pg.Pool, value: unknown) {
+export async function finalizeAnnualCfrDiscoveryPublication(pool: pg.Pool, value: JsonValue | undefined) {
   const input = annualScopeSchema.extend({ generationIds: z.array(hashSchema).min(1).max(200) }).parse(value)
 
   const readiness = await inspectAnnualCfrDiscoveryPublication(pool, {

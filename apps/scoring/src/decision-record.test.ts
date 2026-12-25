@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   DECISION_RECORD_SCHEMA_VERSION,
   parseDecisionRecord,
@@ -158,7 +158,8 @@ describe("decision record schema", () => {
   it("round-trips every M0-05 record class without scoring again", () => {
     for (const outcome of outcomes) {
       const original = record(outcome)
-      const restored = parseDecisionRecord(JSON.parse(JSON.stringify(original)))
+      const serialized = JSON.stringify(original)
+      const restored = parseDecisionRecord(JSON.parse(serialized))
 
       expect(restored).toEqual(original)
       expect(restored).not.toBe(original)

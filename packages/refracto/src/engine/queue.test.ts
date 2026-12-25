@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { runQueue } from "./queue.ts"
 
 it("returns results in the order of the items, whichever finishes first", async () => {
@@ -21,6 +21,7 @@ it("returns results in the order of the items, whichever finishes first", async 
 it("stops every worker and takes no more items after a failure", async () => {
   const started: number[] = []
   let running = 0
+
   const result = runQueue({
     items: [1, 2, 3, 4, 5, 6],
     workers: 2,

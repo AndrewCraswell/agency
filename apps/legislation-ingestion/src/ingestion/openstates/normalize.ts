@@ -516,6 +516,7 @@ export const normalizeOpenStatesBill = withParsedInput(
         vote.votes.flatMap((position, sourceSequence) => {
           const providerPersonId = nonBlank(position.voter?.id ?? position.voter_id)
           const sourcePersonId = providerPersonId ?? `vote-name:${context.jurisdictionCode}:${position.voter_name}`
+
           const canonicalPersonId =
             providerPersonId === undefined ? undefined : personId("openstates", providerPersonId)
 

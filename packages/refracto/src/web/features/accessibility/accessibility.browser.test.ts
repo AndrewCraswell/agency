@@ -1,5 +1,5 @@
 import type { Page } from "playwright"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import { prepareApp } from "../../testing/prepareApp.ts"
 
@@ -9,13 +9,16 @@ const openApp = prepareApp()
 async function openIssues(earlier: readonly number[]) {
   const overview = await createDemoSource().loadAccessibility()
   const openNow = overview.problems.flatMap(({ issues }) => issues).length
+
   const openByWeek = [...earlier, openNow].map((count, index) => ({
     week: new Date(Date.UTC(2026, 8, 7 + 7 * index)).toISOString(),
     count
   }))
+
   const { page } = await openApp("/accessibility", {
     source: { loadAccessibility: async () => ({ ...overview, openByWeek }) }
   })
+
   await page.getByRole("img", { name: /^Open issues by week/ }).waitFor()
 
   return { page, openNow }

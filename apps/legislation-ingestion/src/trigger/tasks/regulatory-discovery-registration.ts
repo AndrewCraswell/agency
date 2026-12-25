@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { runWithParsedInput } from "@repo/legislation-core/input"
 import { task } from "@trigger.dev/sdk"
 import pg from "pg"
@@ -16,7 +17,7 @@ export const regulatoryDiscoveryRegistration = task({
   maxDuration: 120,
   queue: { name: "regulatory-discovery-registration", concurrencyLimit: 1 },
   retry: { maxAttempts: 3, minTimeoutInMs: 30_000, maxTimeoutInMs: 120_000, factor: 2, randomize: true },
-  run: async (payload: unknown) => runRegulatoryDiscoveryRegistration(payload)
+  run: async (payload: JsonValue | undefined) => runRegulatoryDiscoveryRegistration(payload)
 })
 
 export const runRegulatoryDiscoveryRegistration = runWithParsedInput(

@@ -10,7 +10,7 @@ import { ConversationResponse } from "../components/ConversationResponse"
 import { RecordProfile } from "../components/RecordProfile"
 import { ResearchActivity } from "../components/ResearchActivity"
 import { entityKindSchema, entityLabels, type EntityKind } from "../entityResults"
-import { researchToolLabels } from "../researchTools"
+import { researchToolLabel } from "../researchTools"
 import {
   activityPart,
   activityStates,
@@ -238,9 +238,9 @@ export function ReviewGallery({ view = "all", toolName, kind, state }: ReviewGal
                   <section
                     key={capture.toolName}
                     className={styles.group}
-                    aria-label={`${researchToolLabels[capture.toolName]} states`}
+                    aria-label={`${researchToolLabel(capture.toolName)} states`}
                   >
-                    <h3 className={styles.groupHeading}>{researchToolLabels[capture.toolName]}</h3>
+                    <h3 className={styles.groupHeading}>{researchToolLabel(capture.toolName)}</h3>
                     <p className={styles.metadata}>{capture.toolName}</p>
                     <div className={styles.grid}>
                       {(state ? [state] : activityStates).map((state) => (

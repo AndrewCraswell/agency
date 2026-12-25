@@ -32,15 +32,15 @@ export default definePreview({
     }
   },
   initialGlobals: { theme: "light" },
-  async beforeAll() {
-    await network.enable()
+  beforeAll() {
+    network.enable()
 
     return () => network.disable()
   },
   beforeEach({ globals, parameters }) {
     const demo = createDemoSource({ isCrowded: parameters.isCrowded === true })
     // A story can replace part of the demo project to show a state that the demo isn't in.
-    const change = parameters.source as ((demo: ReviewSource) => Partial<ReviewSource>) | undefined
+    const change: ((demo: ReviewSource) => Partial<ReviewSource>) | undefined = parameters.source
     serve({ ...demo, ...change?.(demo) })
     useDrafts.setState({ drafts: {} })
     preferences.resetAll()

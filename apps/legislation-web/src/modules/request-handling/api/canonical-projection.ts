@@ -1634,7 +1634,7 @@ function requiredIsoDate(value: DateValue, label: string): string {
   return value
 }
 
-export function isIsoDate(value: unknown): value is string {
+export function isIsoDate<Input>(value: Input): value is Input & string {
   if (!isString(value)) {
     return false
   }
@@ -1666,7 +1666,7 @@ function isoTimestamp(value: DateValue | null, label: string): string | null {
   return value === null ? null : requiredIsoTimestamp(value, label)
 }
 
-export function isRfc3339Timestamp(value: unknown): value is string {
+export function isRfc3339Timestamp<Input>(value: Input): value is Input & string {
   if (!isString(value)) {
     return false
   }

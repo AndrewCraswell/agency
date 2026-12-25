@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 
 const mocks = vi.hoisted(() => ({
   evidence: "",
@@ -7,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   apply: false,
   corruptArtifact: false,
   download: vi.fn<() => Promise<{ bytes: Uint8Array; contentType: string }>>(),
-  extract: vi.fn<() => Promise<unknown>>(),
+  extract: vi.fn<() => Promise<JsonValue>>(),
   requeue: vi.fn<() => Promise<{ requeued: boolean }>>(),
   end: vi.fn<() => Promise<void>>()
 }))

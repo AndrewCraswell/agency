@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { createDatabase } from "@repo/legislation-core/database/database"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { idempotencyKeys, task, tasks } from "@trigger.dev/sdk"
 import { z } from "zod"
 import { loadConfig } from "../../config/config.js"
@@ -75,7 +76,7 @@ export const openStatesEventWindowReconcile = task({
   maxDuration: 600,
   queue: { name: "openstates-event-windows", concurrencyLimit: 1 },
   retry: { maxAttempts: 1 },
-  run: async (raw: unknown) => {
+  run: async (raw: JsonValue | undefined) => {
     const payload = payloadSchema.extend({ windowId: z.string().regex(/^[a-f0-9]{64}$/) }).parse(raw)
     requireScraperActivation("wa", process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()

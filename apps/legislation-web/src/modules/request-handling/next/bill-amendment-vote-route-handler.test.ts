@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import type { HttpApiHandler } from "../api/http"
 import { type CompositeHandler, invoke, executeRoute } from "./route-test-driver"
 
@@ -121,9 +121,11 @@ describe("bill, amendment, and vote route handler", () => {
     expect(mocks.billRelatedHandler).toHaveBeenCalledWith(expect.any(Object), options)
     expect(mocks.billTimelineHandler).toHaveBeenCalledWith(expect.any(Object), options)
     const timelineApi = mocks.billTimelineHandler.mock.calls[0]?.[0]
+
     if (!timelineApi) {
       throw new Error("Expected the timeline service")
     }
+
     await timelineApi.listBillTimeline({ billId: "bill:us:119:hr:1", limit: 5 })
     expect(mocks.observeDatabaseQuery).toHaveBeenCalledWith(
       { name: "bill.timeline", pool: "canonical", revision: 1 },

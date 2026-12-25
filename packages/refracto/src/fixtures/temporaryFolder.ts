@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { onTestFinished } from "vitest"
+import { onTestFinished } from "vite-plus/test"
 
 /** Creates an empty folder that is deleted after the test. */
 export async function createTemporaryFolder(): Promise<string> {

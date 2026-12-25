@@ -104,7 +104,7 @@ export const openStatesBillScraperSchedule = schedules.task({
   id: "openstates-bill-scraper-schedule",
   maxDuration: 60,
   run: async (payload) => {
-    const state = billScheduleIdentities[payload.externalId as keyof typeof billScheduleIdentities]
+    const state = Object.entries(billScheduleIdentities).find(([id]) => id === payload.externalId)?.[1]
 
     if (state === undefined) {
       throw new Error("Unexpected Open States bill scraper schedule identity")

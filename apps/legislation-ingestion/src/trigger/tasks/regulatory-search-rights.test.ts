@@ -1,11 +1,15 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { continueRegulatorySearchRights, runRegulatorySearchRights } from "./regulatory-search-rights.js"
 
 const mocks = vi.hoisted(() => ({
   end: vi.fn<() => Promise<void>>(),
   reconcile: vi.fn<typeof import("../../ingestion/regulations/search-rights.js").reconcileLegalSearchRightsBatch>(),
   pool: vi.fn<() => void>(),
-  trigger: vi.fn<(id: string, payload: unknown, options: { idempotencyKey: string }) => Promise<{ id: string }>>()
+  trigger:
+    vi.fn<
+      (id: string, payload: JsonValue | undefined, options: { idempotencyKey: string }) => Promise<{ id: string }>
+    >()
 }))
 
 vi.mock("pg", () => ({
@@ -19,7 +23,7 @@ vi.mock("pg", () => ({
   }
 }))
 
-vi.mock("@trigger.dev/sdk", () => ({ task: (value: unknown) => value, tasks: { trigger: mocks.trigger } }))
+vi.mock("@trigger.dev/sdk", () => ({ task: <Task>(value: Task) => value, tasks: { trigger: mocks.trigger } }))
 
 vi.mock("../../ingestion/regulations/search-rights.js", () => ({ reconcileLegalSearchRightsBatch: mocks.reconcile }))
 

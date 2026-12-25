@@ -1,8 +1,9 @@
 import type { JsonFields } from "@repo/legislation-core/input"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { TriggerTask } from "./task-stub.js"
 
 type NextWork = { kind: "continue" | "drained" } | { kind: "deferred"; retryAt: string }
+
 type TaskResult = {
   ok: boolean
   output: { status: string; checkpoint: { scanRoundComplete: boolean; ingestionComplete: boolean; nextWork: NextWork } }

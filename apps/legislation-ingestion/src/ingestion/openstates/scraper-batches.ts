@@ -64,24 +64,31 @@ export async function readScraperBillPlan(store: Pick<ArtifactStore, "read">, pa
 
   const prefix = path.slice(0, -"plan.json".length)
 
-  const plan =
-    match?.[1] === "wa/2025-2026"
-      ? planWaBillBatches(
-          {
-            "2025": Buffer.from(await store.read(prefix + "2025.xml")).toString("utf8"),
-            "2026": Buffer.from(await store.read(prefix + "2026.xml")).toString("utf8")
-          },
-          cycleId
-        )
-      : match?.[1] === "ak/34"
-        ? planAkBillBatches(Buffer.from(await store.read(`${prefix}range.html`)).toString("utf8"), cycleId)
-        : planNcBillBatches(
-            {
-              H: Buffer.from(await store.read(`${prefix}H.xml`)).toString("utf8"),
-              S: Buffer.from(await store.read(`${prefix}S.xml`)).toString("utf8")
-            },
-            cycleId
-          )
+  const readPlan = async () => {
+    if (match?.[1] === "wa/2025-2026") {
+      return planWaBillBatches(
+        {
+          "2025": Buffer.from(await store.read(prefix + "2025.xml")).toString("utf8"),
+          "2026": Buffer.from(await store.read(prefix + "2026.xml")).toString("utf8")
+        },
+        cycleId
+      )
+    }
+
+    if (match?.[1] === "ak/34") {
+      return planAkBillBatches(Buffer.from(await store.read(`${prefix}range.html`)).toString("utf8"), cycleId)
+    }
+
+    return planNcBillBatches(
+      {
+        H: Buffer.from(await store.read(`${prefix}H.xml`)).toString("utf8"),
+        S: Buffer.from(await store.read(`${prefix}S.xml`)).toString("utf8")
+      },
+      cycleId
+    )
+  }
+
+  const plan = await readPlan()
 
   if (Buffer.from(await store.read(path)).toString("utf8") !== JSON.stringify(plan)) {
     throw new Error("Frozen discovery checksum mismatch")

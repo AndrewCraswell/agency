@@ -1,5 +1,5 @@
 import type { CanonicalVote } from "@repo/legislation-core/domain/model"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { planVoteProvenance } from "./vote-provenance.js"
 
 function evidence(): CanonicalVote {

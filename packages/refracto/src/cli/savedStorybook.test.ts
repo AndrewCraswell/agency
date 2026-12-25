@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises"
 import path from "node:path"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import type { RunStorybook } from "../review/model.ts"
 import { forgetStorybook, saveStorybookRun, serveSavedStorybook } from "./savedStorybook.ts"

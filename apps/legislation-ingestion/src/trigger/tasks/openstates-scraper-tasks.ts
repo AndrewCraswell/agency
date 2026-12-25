@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { createDatabase } from "@repo/legislation-core/database/database"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { idempotencyKeys, schedules, task, tasks } from "@trigger.dev/sdk"
 import { z } from "zod"
 import { loadConfig } from "../../config/config.js"
@@ -109,7 +110,7 @@ export const openStatesNorthCarolinaEventsCloud = task({
   id: "openstates-north-carolina-events-cloud",
   maxDuration: 3_600,
   queue: { name: "openstates-scraper-orchestration", concurrencyLimit: 3 },
-  run: async (_raw: unknown, { ctx }) => {
+  run: async (_raw: JsonValue | undefined, { ctx }) => {
     requireScraperActivation("nc", process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()
     const queueName = scraperQueueFor("nc")
@@ -296,7 +297,7 @@ export const openStatesAlaskaEventsCloud = task({
 export const openStatesAlaskaEventsDispatch = task({
   id: "openstates-alaska-events-dispatch",
   maxDuration: 60,
-  run: async (raw: unknown) => {
+  run: async (raw: JsonValue | undefined) => {
     const payload = payloadSchema.omit({ batchId: true }).parse(raw)
     requireAlaskaScraperActivation(process.env.OPENSTATES_SCRAPER_ENABLED_STATES)
     const config = loadConfig()

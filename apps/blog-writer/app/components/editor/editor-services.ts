@@ -16,6 +16,7 @@ const linkableResource = z.object({
   title: z.string(),
   url: z.string()
 })
+
 export type LinkableResource = z.infer<typeof linkableResource>
 
 const editorEndpoint = "/app/editor"
@@ -25,6 +26,7 @@ const genericFailure = "Something went wrong. Try again."
 async function readMessage(response: Response) {
   try {
     const result = z.object({ message: z.string().min(1) }).safeParse(await response.json())
+
     if (result.success) {
       return result.data.message
     }

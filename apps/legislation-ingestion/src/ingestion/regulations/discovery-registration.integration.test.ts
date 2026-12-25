@@ -3,7 +3,7 @@ import { unitIdentity } from "@repo/legislation-core/legal-text/contracts"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test"
 import { startLegalDiscoveryAttempt, commitLegalDiscoveryPage } from "./discovery-checkpoint.js"
 import { registerLegalDiscoveryManifest } from "./discovery-registration.js"
 
@@ -17,7 +17,7 @@ if (databaseUrl !== undefined) {
   }
 }
 
-describe.skipIf(databaseUrl === undefined).sequential("discovery manifest registration", () => {
+describe.skipIf(databaseUrl === undefined)("discovery manifest registration", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 4 })
   beforeAll(async () => {
     await migrate(drizzle(pool), {

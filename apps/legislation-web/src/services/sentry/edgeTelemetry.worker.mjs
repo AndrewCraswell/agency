@@ -133,8 +133,8 @@ try {
       .every((entry) => !entry.headers.has("sentry-trace") && !entry.headers.has("baggage"))
   )
   const items = envelopes.flatMap((envelope) => envelope[1])
-  const errors = items.filter(([header]) => header.type === "event").map(([, payload]) => payload)
-  const transactions = items.filter(([header]) => header.type === "transaction").map(([, payload]) => payload)
+  const errors = items.flatMap(([header, payload]) => (header.type === "event" ? [payload] : []))
+  const transactions = items.flatMap(([header, payload]) => (header.type === "transaction" ? [payload] : []))
 
   if (mode === "enabled") {
     assert.equal(errors.length, 2)

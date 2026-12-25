@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util"
 import { regulatoryEmbeddingRouteForModel } from "@repo/legislation-core/embeddings/embedding-routing"
 import { embeddingTokenizer } from "@repo/legislation-core/embeddings/embedding-tokenizer"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { digest } from "@repo/legislation-core/legal-text/contracts"
 import { isLegalSearchDatabaseName } from "@repo/legislation-core/legal-text/search-database-role"
 import type pg from "pg"
@@ -86,7 +87,10 @@ async function requireActiveSearchMembership(client: pg.PoolClient, generationId
 }
 
 /** Registers one immutable model-specific vector generation over one exact passage generation. */
-export async function registerLegalEmbeddingGenerationInTransaction(client: pg.PoolClient, input: unknown) {
+export async function registerLegalEmbeddingGenerationInTransaction(
+  client: pg.PoolClient,
+  input: JsonValue | undefined
+) {
   const request = generationRequestSchema.parse(input)
   const selected = route(request.model)
   const tokenizer = await embeddingTokenizer(request.model)
@@ -170,7 +174,7 @@ export async function registerLegalEmbeddingGenerationInTransaction(client: pg.P
 }
 
 /** Registers one immutable model-specific vector generation over one exact passage generation. */
-export async function registerLegalEmbeddingGeneration(pool: pg.Pool, input: unknown) {
+export async function registerLegalEmbeddingGeneration(pool: pg.Pool, input: JsonValue | undefined) {
   return transaction(pool, async (client) => {
     return registerLegalEmbeddingGenerationInTransaction(client, input)
   })

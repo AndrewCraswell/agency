@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { sampleProblem } from "../../testing/samples.ts"
 import { describeFixes, toCsv } from "./describeIssues.ts"
 

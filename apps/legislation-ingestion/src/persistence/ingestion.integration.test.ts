@@ -5,12 +5,14 @@ import * as schema from "@repo/legislation-core/database/schema/schema"
 import { organizationId } from "@repo/legislation-core/domain/identifiers"
 import type { CanonicalBillAggregate } from "@repo/legislation-core/domain/model"
 import { embeddingRouteFor } from "@repo/legislation-core/embeddings/embedding-routing"
+import { requestUrl } from "@repo/legislation-core/input"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { and, asc, eq, inArray } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test"
+import { z } from "zod"
 import {
   applyCanonicalFoundationRecord,
   auditCanonicalFoundation,
@@ -65,7 +67,7 @@ if (databaseUrl !== undefined && new URL(databaseUrl).pathname !== "/legislation
   throw new Error("LEGISLATION_INGESTION_TEST_DATABASE_URL must target the legislation_ingestion_test database")
 }
 
-describePostgres.sequential("legislation PostgreSQL ingestion", () => {
+describePostgres("legislation PostgreSQL ingestion", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 })
   const database = drizzle(pool, { schema })
 
@@ -1585,8 +1587,8 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
       })
     ])
 
-    expect([first.counts.processed, overlapping.counts.processed].sort()).toEqual([0, 1])
-    expect([first.counts.discovered, overlapping.counts.discovered].sort()).toEqual([0, 1])
+    expect([first.counts.processed, overlapping.counts.processed].sort((a, b) => a - b)).toEqual([0, 1])
+    expect([first.counts.discovered, overlapping.counts.discovered].sort((a, b) => a - b)).toEqual([0, 1])
     expect(fetches).toBe(1)
 
     let exhaustedFetches = 0
@@ -1783,7 +1785,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     }
 
     const fetchDocument: typeof fetch = async (input) => {
-      fetchedUrls.push(String(input))
+      fetchedUrls.push(requestUrl(input))
 
       return new Response("SECTION 1. JURISDICTION SHARD.", { headers: { "content-type": "text/plain" } })
     }
@@ -2575,7 +2577,7 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
     const client = new GovInfoClient(
       new RetryingHttpClient({
         fetch: async (input) => {
-          const url = String(input)
+          const url = requestUrl(input)
 
           if (url.endsWith("first.xml") && failFirstPackage) {
             failFirstPackage = false
@@ -2714,13 +2716,13 @@ describePostgres.sequential("legislation PostgreSQL ingestion", () => {
   })
 
   it("replays a partially failed Congress window without skipping or duplicating bills", async () => {
-    const fixture = JSON.parse(
-      await readFile(new URL("../../tests/fixtures/congress/119-hr-1234.json", import.meta.url), "utf8")
-    ) as {
-      actions: Array<JsonFields>
-      bill: JsonFields
-      cosponsors: Array<JsonFields>
-    } & JsonFields
+    const fields = z.record(z.string(), z.json())
+
+    const fixture = z
+      .looseObject({ actions: z.array(fields), bill: fields, cosponsors: z.array(fields) })
+      .parse(
+        JSON.parse(await readFile(new URL("../../tests/fixtures/congress/119-hr-1234.json", import.meta.url), "utf8"))
+      )
 
     const references = [
       {

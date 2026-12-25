@@ -33,7 +33,7 @@ export interface RankedPassageSearch {
 export function createRankedPassageSearch(
   options: Readonly<{
     canonicalDatabase: LegislationDatabase
-    executeRankedQuery?: (query: SQL) => Promise<unknown>
+    executeRankedQuery?: (query: SQL) => Promise<readonly object[]>
     generation: string
     hydrate?: typeof hydrateRankedPassageSearch
     searchDatabase: LegislationDatabase

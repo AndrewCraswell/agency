@@ -58,7 +58,7 @@ export function createComparisonPool(limit = Math.max(1, Math.floor(availablePar
       try {
         const reply = once(thread, "message")
         thread.postMessage({ before, after, ignoredAreas } satisfies ComparisonRequest)
-        const [message] = (await reply) as [ComparisonReply]
+        const [message]: ComparisonReply[] = await reply
 
         if (message.status === "failed") {
           throw new Error(`Two images couldn't be compared. ${message.message}`)

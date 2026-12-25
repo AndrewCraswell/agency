@@ -1,5 +1,6 @@
 import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
+import { isString, isNumber } from "es-toolkit"
 import { z } from "zod"
 import { RetryingHttpClient } from "../http-client.js"
 
@@ -235,7 +236,7 @@ export class CongressClient {
       .parse(await this.#json(path))
 
     const report =
-      detail.committeeReports.find((candidate) => String(candidate.part ?? "") === String(reference.part ?? "")) ??
+      detail.committeeReports.find((candidate) => reportPart(candidate.part) === reportPart(reference.part)) ??
       detail.committeeReports[0]
 
     const textCount = z.object({ count: z.number().int().nonnegative() }).safeParse(report?.text).data?.count ?? 0
@@ -410,10 +411,18 @@ export class CongressClient {
 
     const response = await this.#http.get(url)
 
-    return response.json() as Promise<unknown>
+    return response.json()
   }
 }
 
 function congressDateTime(value: Date): string {
   return value.toISOString().replace(/\.\d{3}Z$/, "Z")
+}
+
+function reportPart(part: JsonValue | undefined) {
+  if (isString(part)) {
+    return part
+  }
+
+  return isNumber(part) ? String(part) : ""
 }

@@ -1,3 +1,5 @@
+type RequestHeaders = { accept: string; "x-correlation-id": string; authorization?: string; "content-type"?: string }
+
 import { randomUUID } from "node:crypto"
 import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
@@ -813,7 +815,7 @@ async function parseJson(response: Response): Promise<JsonValue | undefined> {
   }
 }
 
-function isAbsoluteHttpUrl(value: unknown): value is string {
+function isAbsoluteHttpUrl<Input>(value: Input): value is Input & string {
   if (!isString(value) || value.trim() === "") {
     return false
   }
@@ -831,7 +833,7 @@ function isRfc3339(value: unknown): value is string {
   return isRfc3339Timestamp(value)
 }
 
-function isNonnegativeInteger(value: unknown): value is number {
+function isNonnegativeInteger<Input>(value: Input): value is Input & number {
   return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
@@ -854,7 +856,7 @@ function hasSourceReference(value: JsonValue | undefined): boolean {
   return value.sourceUpdatedAt === null || isRfc3339(value.sourceUpdatedAt)
 }
 
-function hasCanonicalRecord(value: JsonValue | undefined): boolean {
+function hasCanonicalRecord(value: JsonValue | undefined): value is JsonFields & { id: string } {
   if (!isRecord(value)) {
     return false
   }
@@ -1048,8 +1050,7 @@ function hasSupportingMaterialSummary(value: JsonValue | undefined, canonicalApi
 
   return (
     canonicalApiBaseUrl === undefined ||
-    value.canonicalUrl ===
-      new URL(`/api/supporting-materials/${encoded(value.id as string)}`, canonicalApiBaseUrl).toString()
+    value.canonicalUrl === new URL(`/api/supporting-materials/${encoded(value.id)}`, canonicalApiBaseUrl).toString()
   )
 }
 
@@ -1090,7 +1091,7 @@ function hasVoteSummary(value: JsonValue | undefined, canonicalApiBaseUrl: URL |
     return false
   }
 
-  return hasCanonicalPath(value.canonicalUrl, value.id as string, "/api/votes", canonicalApiBaseUrl)
+  return hasCanonicalPath(value.canonicalUrl, value.id, "/api/votes", canonicalApiBaseUrl)
 }
 
 function hasVotePositionPerson(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
@@ -1113,7 +1114,7 @@ function hasVotePositionPerson(value: JsonValue | undefined, canonicalApiBaseUrl
     return false
   }
 
-  return hasCanonicalPath(value.canonicalUrl, value.id as string, "/api/people", canonicalApiBaseUrl)
+  return hasCanonicalPath(value.canonicalUrl, value.id, "/api/people", canonicalApiBaseUrl)
 }
 
 function hasVotePosition(value: JsonValue | undefined, voteId: string, canonicalApiBaseUrl: URL | undefined): boolean {
@@ -1138,10 +1139,16 @@ function hasVoteDetail(value: JsonValue | undefined, canonicalApiBaseUrl: URL | 
     return false
   }
 
+  const voteId = value.id
+
+  if (!isString(voteId)) {
+    return false
+  }
+
   const page = value.positionsPageInfo
 
   return (
-    value.positions.every((position) => hasVotePosition(position, value.id as string, canonicalApiBaseUrl)) &&
+    value.positions.every((position) => hasVotePosition(position, voteId, canonicalApiBaseUrl)) &&
     isRecord(page) &&
     isNonnegativeInteger(page.limit) &&
     page.limit > 0 &&
@@ -1185,7 +1192,7 @@ function hasChangeEvent(value: JsonValue | undefined, canonicalApiBaseUrl: URL |
     return false
   }
 
-  return hasCanonicalPath(value.canonicalUrl, value.id as string, "/api/changes", canonicalApiBaseUrl)
+  return hasCanonicalPath(value.canonicalUrl, value.id, "/api/changes", canonicalApiBaseUrl)
 }
 
 function hasChangePageEnvelope(body: JsonFields, canonicalApiBaseUrl: URL | undefined, expectedSelf: string): boolean {
@@ -1255,7 +1262,7 @@ function hasDocumentSummary(value: JsonValue | undefined, canonicalApiBaseUrl: U
     return false
   }
 
-  return hasCanonicalPath(value.canonicalUrl, value.id as string, "/api/documents", canonicalApiBaseUrl)
+  return hasCanonicalPath(value.canonicalUrl, value.id, "/api/documents", canonicalApiBaseUrl)
 }
 
 function hasDocumentDetail(value: JsonValue | undefined, canonicalApiBaseUrl: URL | undefined): boolean {
@@ -1303,10 +1310,7 @@ function hasDocumentSection(value: JsonValue | undefined, canonicalApiBaseUrl: U
 
   return (
     value.canonicalUrl ===
-    new URL(
-      `/api/documents/${encoded(value.documentId)}/sections/${encoded(value.id as string)}`,
-      canonicalApiBaseUrl
-    ).toString()
+    new URL(`/api/documents/${encoded(value.documentId)}/sections/${encoded(value.id)}`, canonicalApiBaseUrl).toString()
   )
 }
 
@@ -1540,7 +1544,7 @@ function hasSupportingMaterialSection(
     canonicalApiBaseUrl === undefined ||
     value.canonicalUrl ===
       new URL(
-        `/api/supporting-materials/${encoded(materialId)}/sections/${encoded(value.id as string)}`,
+        `/api/supporting-materials/${encoded(materialId)}/sections/${encoded(value.id)}`,
         canonicalApiBaseUrl
       ).toString()
   )
@@ -1834,7 +1838,11 @@ function hasExpectedEnvelope(
     return (
       hasResourceLinks(body.links, expectedSelf) &&
       isRecord(body.data) &&
-      hasSupportingMaterialSection(body.data, String(body.data.materialId ?? ""), canonicalApiBaseUrl)
+      hasSupportingMaterialSection(
+        body.data,
+        isString(body.data.materialId) ? body.data.materialId : "",
+        canonicalApiBaseUrl
+      )
     )
   }
 
@@ -1954,7 +1962,7 @@ async function execute(
   callerSignal: AbortSignal | undefined,
   canonicalApiBaseUrl: URL | undefined
 ): Promise<SmokeCheck> {
-  const headers: Record<string, string> = { accept: "application/json", "x-correlation-id": `smoke-${definition.id}` }
+  const headers: RequestHeaders = { accept: "application/json", "x-correlation-id": `smoke-${definition.id}` }
 
   if (definition.body !== undefined) {
     headers["content-type"] = "application/json"
@@ -2159,7 +2167,7 @@ async function executeLifecycleRequest(
 ): Promise<LifecycleRequestResult> {
   const reportPath = request.reportPath ?? request.path
 
-  const headers: Record<string, string> = {
+  const headers: RequestHeaders = {
     accept: "application/json",
     authorization: `Bearer ${token}`,
     "x-correlation-id": `smoke-${request.id}`,
@@ -2471,7 +2479,7 @@ async function runSubscriptionLifecycleSmoke(input: {
           ) &&
           data !== undefined &&
           response.headers.get("etag") === data.revision &&
-          response.headers.get("location") === `/api/subscriptions/${encoded(String(data.id))}`
+          response.headers.get("location") === `/api/subscriptions/${encoded(isString(data.id) ? data.id : "")}`
         )
       }
     },
@@ -2928,7 +2936,8 @@ async function runWebhookLifecycleSmoke(input: {
           ) &&
           data !== undefined &&
           response.headers.get("etag") === data.webhook.revision &&
-          response.headers.get("location") === `/api/webhooks/${encoded(String(data.webhook.id))}`
+          response.headers.get("location") ===
+            `/api/webhooks/${encoded(isString(data.webhook.id) ? data.webhook.id : "")}`
         )
       }
     },

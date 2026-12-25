@@ -1,7 +1,7 @@
 import { ingestionContract } from "@repo/legislation-core/domain/ingestion-contract"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { NextRequest } from "next/server"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 
 const readiness = {
   check: vi.fn<() => Promise<boolean>>(),

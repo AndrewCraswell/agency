@@ -9,8 +9,11 @@
 !packages/
 !packages/legislation-core/
 !packages/legislation-core/**
-!packages/oxlint-config/
-!packages/oxlint-config/**
+!packages/legislation-diffing/
+!packages/legislation-diffing/**
+!packages/storybook-config/
+!packages/storybook-config/**
+!vite.config.ts
 !packages/typescript-config/
 !packages/typescript-config/**
 
@@ -18,7 +21,7 @@
 **/.env.*
 **/.git
 **/.next
-**/.turbo
+**/.vite
 **/coverage
 !apps/legislation-web/src/modules/legislation/coverage/
 !apps/legislation-web/src/modules/legislation/coverage/**

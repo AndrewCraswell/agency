@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { createVerifiedRailwayMaintenance } from "./railway-maintenance.js"
 
@@ -91,9 +91,11 @@ function harness(
       if (isStoppedMcp) {
         return "EXITED"
       }
+
       if (stopped.get(service) && !options.hasRunningReplica) {
         return "REMOVED"
       }
+
       return "RUNNING"
     }
 

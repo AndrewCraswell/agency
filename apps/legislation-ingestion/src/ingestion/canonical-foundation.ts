@@ -130,18 +130,31 @@ export async function auditCanonicalFoundation(
     })
     .from(legislativeSessions)
 
-  const [jurisdictionRows, sessionRows] = await Promise.all([
-    scope === undefined
-      ? jurisdictionQuery.orderBy(jurisdictions.id)
-      : scope.jurisdictionIds.length === 0
-        ? Promise.resolve([])
-        : jurisdictionQuery.where(inArray(jurisdictions.id, [...scope.jurisdictionIds])).orderBy(jurisdictions.id),
-    scope === undefined
-      ? sessionQuery.orderBy(legislativeSessions.id)
-      : scope.sessionIds.length === 0
-        ? Promise.resolve([])
-        : sessionQuery.where(inArray(legislativeSessions.id, [...scope.sessionIds])).orderBy(legislativeSessions.id)
-  ])
+  const loadJurisdictions = () => {
+    if (scope === undefined) {
+      return jurisdictionQuery.orderBy(jurisdictions.id)
+    }
+
+    if (scope.jurisdictionIds.length === 0) {
+      return Promise.resolve([])
+    }
+
+    return jurisdictionQuery.where(inArray(jurisdictions.id, [...scope.jurisdictionIds])).orderBy(jurisdictions.id)
+  }
+
+  const loadSessions = () => {
+    if (scope === undefined) {
+      return sessionQuery.orderBy(legislativeSessions.id)
+    }
+
+    if (scope.sessionIds.length === 0) {
+      return Promise.resolve([])
+    }
+
+    return sessionQuery.where(inArray(legislativeSessions.id, [...scope.sessionIds])).orderBy(legislativeSessions.id)
+  }
+
+  const [jurisdictionRows, sessionRows] = await Promise.all([loadJurisdictions(), loadSessions()])
 
   const jurisdictionRowsById = new Map(jurisdictionRows.map((row) => [row.id, row]))
   const sessionRowsById = new Map(sessionRows.map((row) => [row.id, row]))

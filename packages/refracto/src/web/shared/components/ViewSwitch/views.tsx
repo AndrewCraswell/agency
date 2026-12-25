@@ -1,9 +1,5 @@
-import {
-  LayerDiagonal20Regular,
-  LayoutColumnTwo20Regular,
-  ShapeExclude20Regular,
-  SplitVertical20Regular
-} from "@fluentui/react-icons"
+import { "ShapeExclude20Regular" as ExcludeIcon } from "@fluentui/react-icons"
+import { LayerDiagonal20Regular, LayoutColumnTwo20Regular, SplitVertical20Regular } from "@fluentui/react-icons"
 import type { ReactElement } from "react"
 import type { CompareView } from "../../state/preferences.ts"
 
@@ -41,7 +37,7 @@ export const views: readonly ViewChoice[] = [
   {
     view: "difference",
     label: "Difference",
-    icon: <ShapeExclude20Regular />,
+    icon: <ExcludeIcon />,
     key: "4",
     description: "Colors only the pixels that changed."
   }

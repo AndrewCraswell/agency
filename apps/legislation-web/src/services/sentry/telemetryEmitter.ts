@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import {
   checkTelemetryWireSize,
   parseTelemetryContext,
@@ -193,7 +194,7 @@ export function createTelemetryEmitter(options: TelemetryEmitterOptions) {
   return {
     emitEvent,
     emitMetric,
-    guardWireRecord(signal: TelemetrySignal, record: unknown) {
+    guardWireRecord(signal: TelemetrySignal, record: JsonValue | undefined) {
       try {
         checkTelemetryWireSize(signal, record)
 

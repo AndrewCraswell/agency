@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { requestUrl } from "@repo/legislation-core/input"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { createGeocodioClient } from "./geocodio"
 
 const federal = {
@@ -13,7 +15,7 @@ const state = {
   references: { openstates_id: "ocd-person/11111111-1111-1111-1111-111111111111" }
 }
 
-const district = (suffix: string, legislators: readonly unknown[] = [state]) => ({
+const district = (suffix: string, legislators: readonly JsonValue[] = [state]) => ({
   name: suffix,
   ocd_id: `ocd-division/country:us/state:ny/${suffix}`,
   current_legislators: legislators
@@ -24,9 +26,9 @@ const fields = {
   state_legislative_districts: { house: [district("sldl:87")], senate: [district("sldu:34")] }
 }
 
-const response = (results: readonly unknown[]) => ({ results: [{ response: { results } }] })
+const response = (results: readonly JsonValue[]) => ({ results: [{ response: { results } }] })
 
-function setup(body: unknown = response([{ fields }]), status = 200) {
+function setup(body: JsonValue | undefined = response([{ fields }]), status = 200) {
   const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json(body, { status }))
 
   return {
@@ -40,7 +42,7 @@ describe("Geocodio", () => {
     const { fetcher, lookup } = setup()
     const result = await lookup({ latitude: 40.8, longitude: -73.9 }, new AbortController().signal)
     const [url, init] = fetcher.mock.calls[0]!
-    expect(String(url)).toBe(
+    expect(requestUrl(url)).toBe(
       "https://api.geocod.io/v2/reverse?api_key=synthetic-secret&fields=cd%2Cstateleg&country=USA&limit=2&skipGeocoding=true"
     )
     expect(init).toMatchObject({
@@ -66,8 +68,8 @@ describe("Geocodio", () => {
     const { lookup, fetcher } = setup(response([{ fields, accuracy_type: "rooftop" }]))
     const result = await lookup({ address: "1109 N Highland St, Arlington VA" }, new AbortController().signal)
     const [url, init] = fetcher.mock.calls[0]!
-    expect(String(url)).toContain("/geocode?")
-    expect(String(url)).not.toContain("Highland")
+    expect(requestUrl(url)).toContain("/geocode?")
+    expect(requestUrl(url)).not.toContain("Highland")
     expect(init?.body).toBe('["1109 N Highland St, Arlington VA"]')
     expect(JSON.stringify(result)).not.toContain("Highland")
   })

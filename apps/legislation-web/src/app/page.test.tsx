@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import type { StagedReference } from "../modules/conversations/chatRequest"
 import { ChatProviders } from "../modules/conversations/components/ChatProviders"
 import type { ResearchSuggestion } from "../modules/conversations/suggestions"

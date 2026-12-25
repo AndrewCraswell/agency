@@ -1,6 +1,6 @@
 import { MockLanguageModelV4 } from "ai/test"
 import invariant from "tiny-invariant"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { caseSchema, type EvalCase } from "../evaluations/contracts"
 import { createFixtureService } from "../evaluations/fixtures"
@@ -10,7 +10,7 @@ import { compositionInstructions } from "./composition"
 import { createResearchTools } from "./research"
 
 vi.mock("@langfuse/tracing", () => ({
-  propagateAttributes: (_attributes: unknown, run: () => unknown) => run()
+  propagateAttributes: <Attributes, Result>(_attributes: Attributes, run: () => Result) => run()
 }))
 
 vi.mock("../legislation/runtime/runtime", () => {

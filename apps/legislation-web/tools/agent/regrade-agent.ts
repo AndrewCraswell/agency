@@ -208,7 +208,9 @@ async function main() {
   )
 }
 
-;(values.execute ? withEvaluationLock(main) : main()).catch((cause: unknown) => {
+const completion = values.execute ? withEvaluationLock(main) : main()
+
+completion.catch((cause: unknown) => {
   console.error(cause instanceof Error ? cause.message : "Regrade failed")
   process.exitCode = 1
 })

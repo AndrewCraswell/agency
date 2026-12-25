@@ -1,4 +1,4 @@
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue, QueryResult } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import {
   analyticsCatalogSchema,
@@ -128,49 +128,49 @@ type BillTextSearchInput = Readonly<{
 }>
 
 export type LegislationQueryApi = Readonly<{
-  describeAnalytics?: (datasets?: string[]) => Promise<unknown>
-  analyzeLegislation?: (input: AnalyticsQuery) => Promise<unknown>
-  readRecordCollection?: (input: RecordCollectionInput) => Promise<unknown>
-  resolveRecord?: (input: RecordResolutionInput) => Promise<unknown>
-  listJurisdictions?: (input: PageInput & { query?: string }) => Promise<unknown>
-  listSessions?: (input: PageInput & { jurisdictionId: string; isActive?: boolean }) => Promise<unknown>
+  describeAnalytics?: (datasets?: string[]) => Promise<QueryResult>
+  analyzeLegislation?: (input: AnalyticsQuery) => Promise<QueryResult>
+  readRecordCollection?: (input: RecordCollectionInput) => Promise<QueryResult>
+  resolveRecord?: (input: RecordResolutionInput) => Promise<QueryResult>
+  listJurisdictions?: (input: PageInput & { query?: string }) => Promise<QueryResult>
+  listSessions?: (input: PageInput & { jurisdictionId: string; isActive?: boolean }) => Promise<QueryResult>
   getMemberships?: (
     input: PageInput & { personId?: string; organizationId?: string; from?: string; to?: string; isCurrent?: boolean }
-  ) => Promise<unknown>
-  getSponsoredBills?: (input: PageInput & EntityInput) => Promise<unknown>
-  getCommitteeBillActivity?: (input: PageInput & EntityInput) => Promise<unknown>
-  getDocumentSections?: (input: PageInput & { documentId: string }) => Promise<unknown>
+  ) => Promise<QueryResult>
+  getSponsoredBills?: (input: PageInput & EntityInput) => Promise<QueryResult>
+  getCommitteeBillActivity?: (input: PageInput & EntityInput) => Promise<QueryResult>
+  getDocumentSections?: (input: PageInput & { documentId: string }) => Promise<QueryResult>
   canReadLegalText?: () => boolean
-  searchLegal?: (input: LegalSearchRequest) => Promise<unknown>
-  getRegulatoryCoverage?: (input: LegalCoverageRequest) => Promise<unknown>
-  listLegalAgencies?: (input: LegalAgenciesRequest) => Promise<unknown>
-  listRegulatoryDocuments?: (input: LegalPublicationsRequest) => Promise<unknown>
-  getRegulatoryDocument?: (input: { documentId: string; versionId?: string }) => Promise<unknown>
-  listLegalCodes?: (input: LegalCodesRequest) => Promise<unknown>
-  getLegalCode?: (input: { codeId: string }) => Promise<unknown>
-  getLegalEdition?: (input: { editionId: string }) => Promise<unknown>
-  listLegalEditions?: (input: LegalEditionsRequest & { codeId: string }) => Promise<unknown>
-  listLegalProvisions?: (input: LegalProvisionsRequest & { codeId: string }) => Promise<unknown>
-  getLegalProvision?: (input: LegalProvisionRequest & { provisionId: string }) => Promise<unknown>
-  getLegalText?: (input: LegalTextRequest & { versionId: string }) => Promise<unknown>
-  listLegalPassages?: (input: LegalPassagesRequest & { versionId: string }) => Promise<unknown>
-  getLegalPassage?: (input: LegalPassageRequest & { passageId: string }) => Promise<unknown>
+  searchLegal?: (input: LegalSearchRequest) => Promise<QueryResult>
+  getRegulatoryCoverage?: (input: LegalCoverageRequest) => Promise<QueryResult>
+  listLegalAgencies?: (input: LegalAgenciesRequest) => Promise<QueryResult>
+  listRegulatoryDocuments?: (input: LegalPublicationsRequest) => Promise<QueryResult>
+  getRegulatoryDocument?: (input: { documentId: string; versionId?: string }) => Promise<QueryResult>
+  listLegalCodes?: (input: LegalCodesRequest) => Promise<QueryResult>
+  getLegalCode?: (input: { codeId: string }) => Promise<QueryResult>
+  getLegalEdition?: (input: { editionId: string }) => Promise<QueryResult>
+  listLegalEditions?: (input: LegalEditionsRequest & { codeId: string }) => Promise<QueryResult>
+  listLegalProvisions?: (input: LegalProvisionsRequest & { codeId: string }) => Promise<QueryResult>
+  getLegalProvision?: (input: LegalProvisionRequest & { provisionId: string }) => Promise<QueryResult>
+  getLegalText?: (input: LegalTextRequest & { versionId: string }) => Promise<QueryResult>
+  listLegalPassages?: (input: LegalPassagesRequest & { versionId: string }) => Promise<QueryResult>
+  getLegalPassage?: (input: LegalPassageRequest & { passageId: string }) => Promise<QueryResult>
   compareBillVersions: (
     input: PageInput & Readonly<{ billId: string; documentIds: [string, string] }>
-  ) => Promise<unknown>
+  ) => Promise<QueryResult>
   findRelatedBills: (
     input: PageInput & Readonly<{ classification?: string; id: string; mode?: "lexical" | "semantic" }>
-  ) => Promise<unknown>
-  getAmendment: (input: EntityInput) => Promise<unknown>
-  getBill: (input: BillInput) => Promise<unknown>
-  getBillVotes: (input: PageInput & Readonly<{ billId: string }>) => Promise<unknown>
-  getBillText: (input: BillTextInput) => Promise<unknown>
-  getBillTimeline: (input: PageInput & EntityInput) => Promise<unknown>
-  getEvent: (input: EntityInput) => Promise<unknown>
-  getOrganization: (input: EntityInput) => Promise<unknown>
-  getPerson: (input: EntityInput) => Promise<unknown>
-  getSupportingMaterial: (input: EntityInput & PageInput) => Promise<unknown>
-  getVote: (input: EntityInput) => Promise<unknown>
+  ) => Promise<QueryResult>
+  getAmendment: (input: EntityInput) => Promise<QueryResult>
+  getBill: (input: BillInput) => Promise<QueryResult>
+  getBillVotes: (input: PageInput & Readonly<{ billId: string }>) => Promise<QueryResult>
+  getBillText: (input: BillTextInput) => Promise<QueryResult>
+  getBillTimeline: (input: PageInput & EntityInput) => Promise<QueryResult>
+  getEvent: (input: EntityInput) => Promise<QueryResult>
+  getOrganization: (input: EntityInput) => Promise<QueryResult>
+  getPerson: (input: EntityInput) => Promise<QueryResult>
+  getSupportingMaterial: (input: EntityInput & PageInput) => Promise<QueryResult>
+  getVote: (input: EntityInput) => Promise<QueryResult>
   searchAmendments: (
     input: PageInput &
       Readonly<{
@@ -180,9 +180,9 @@ export type LegislationQueryApi = Readonly<{
         query?: string
         sponsorPersonId?: string
       }>
-  ) => Promise<unknown>
-  searchBills: (input: BillSearchInput) => Promise<unknown>
-  searchBillText: (input: BillTextSearchInput) => Promise<unknown>
+  ) => Promise<QueryResult>
+  searchBills: (input: BillSearchInput) => Promise<QueryResult>
+  searchBillText: (input: BillTextSearchInput) => Promise<QueryResult>
   searchChanges: (
     input: PageInput &
       Readonly<{
@@ -195,7 +195,7 @@ export type LegislationQueryApi = Readonly<{
         recordId?: string
         recordType?: string
       }>
-  ) => Promise<unknown>
+  ) => Promise<QueryResult>
   searchEvents: (
     input: PageInput &
       Readonly<{
@@ -208,7 +208,7 @@ export type LegislationQueryApi = Readonly<{
         classification?: string[]
         sort?: "starts-asc" | "starts-desc" | "updated-desc"
       }>
-  ) => Promise<unknown>
+  ) => Promise<QueryResult>
   searchOrganizations: (
     input: PageInput &
       Readonly<{
@@ -218,11 +218,11 @@ export type LegislationQueryApi = Readonly<{
         parentOrganizationId?: string
         query?: string
       }>
-  ) => Promise<unknown>
+  ) => Promise<QueryResult>
   searchPeople: (
     input: PageInput &
       Readonly<{ isActive?: boolean; jurisdictionId?: string; organizationId?: string; query?: string }>
-  ) => Promise<unknown>
+  ) => Promise<QueryResult>
   searchSupportingMaterials: (
     input: PageInput &
       Readonly<{
@@ -238,10 +238,10 @@ export type LegislationQueryApi = Readonly<{
         mode?: "hybrid" | "lexical" | "semantic"
         query?: string
       }>
-  ) => Promise<unknown>
+  ) => Promise<QueryResult>
   searchVotes: (
     input: PageInput & Readonly<VoteDateRange & { billId?: string; organizationId?: string; personId?: string }>
-  ) => Promise<unknown>
+  ) => Promise<QueryResult>
 }>
 
 function success(data: JSONValue) {
@@ -264,7 +264,7 @@ function success(data: JSONValue) {
   return response
 }
 
-function toJsonValue(value: unknown): JSONValue {
+function toJsonValue(value: QueryResult): JSONValue {
   if (value === null || isString(value) || isBoolean(value)) {
     return value
   }
@@ -320,7 +320,7 @@ function failure(cause: unknown, logger: Logger) {
   }
 }
 
-async function executeTool<T>(
+async function executeTool<T extends QueryResult>(
   name: string,
   input: Readonly<JsonFields>,
   operation: () => Promise<T>,
@@ -354,7 +354,7 @@ async function executeTool<T>(
   }
 }
 
-async function batchLookup<T>(
+async function batchLookup<T extends QueryResult>(
   ids: readonly string[],
   operation: (id: string) => Promise<T>,
   report?: (id: string, cause: unknown) => void
@@ -391,7 +391,7 @@ type ResearchToolDefinition = Readonly<{
     idempotentHint: boolean
     openWorldHint: boolean
   }>
-  execute: (input: unknown, measureResult?: ResultPageMeasurement) => Promise<ResearchToolResult>
+  execute: (input: JsonValue, measureResult?: ResultPageMeasurement) => Promise<ResearchToolResult>
 }>
 
 export function createLegislationResearchTools(
@@ -400,7 +400,7 @@ export function createLegislationResearchTools(
   telemetry?: Telemetry,
   analyticsSnapshots = new Map<string, JSONValue>()
 ) {
-  function tool<T>(
+  function tool<T extends QueryResult>(
     name: string,
     input: Readonly<JsonFields>,
     operation: () => Promise<T>,

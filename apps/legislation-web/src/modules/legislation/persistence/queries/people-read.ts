@@ -1,7 +1,7 @@
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { organizationMemberships, people, personAliases } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, exists, gt, gte, ilike, inArray, isNotNull, lt, lte, or, type SQL } from "drizzle-orm"
 import { isString } from "es-toolkit"
@@ -315,11 +315,11 @@ function isNonemptyString(value: unknown): value is string {
   return isString(value) && value.trim().length > 0
 }
 
-function isRecord(value: unknown): value is JsonFields {
+function isRecord<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
-function sameScope(value: unknown, expected: PersonCursorScope): boolean {
+function sameScope(value: JsonValue | undefined, expected: PersonCursorScope): boolean {
   return isRecord(value) && JSON.stringify(value) === JSON.stringify(expected)
 }
 

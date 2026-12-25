@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { Picture } from "../../../../../../review/model.ts"
 import { fitStory } from "./fitStory.ts"
 

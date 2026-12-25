@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import type { OcrDocumentBatchResult } from "../../ingestion/documents/ocr-jobs.js"
 import { handOffProcessedOcrDocumentsToEmbeddings, runTargetedOcrItems } from "./ocr-tasks.js"
 

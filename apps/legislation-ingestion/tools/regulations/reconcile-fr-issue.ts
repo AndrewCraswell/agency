@@ -27,7 +27,7 @@ const { values } = parseArgs({
   }
 })
 
-const required = (value: unknown) => resolve(z.string().min(1).parse(value))
+const required = (value: string | undefined) => resolve(z.string().min(1).parse(value))
 const manifest = validateManifest(JSON.parse(await readFile(required(values.manifest), "utf8")))
 const date = z.iso.date().parse(values.date)
 const unit = manifest.units.find((item) => item.sourceId === "govinfo-fr" && item.issueDate === date)

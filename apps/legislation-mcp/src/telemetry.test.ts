@@ -1,6 +1,6 @@
 import { runWithRequestContext } from "@repo/legislation-core/auth/request-context"
 import * as Sentry from "@sentry/node"
-import { afterEach, expect, it } from "vitest"
+import { afterEach, expect, it } from "vite-plus/test"
 import { createMcpTelemetry, emitStagingCanary, mcpSentryOptions } from "./telemetry.js"
 
 afterEach(async () => {

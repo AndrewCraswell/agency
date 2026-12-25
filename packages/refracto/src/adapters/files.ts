@@ -84,7 +84,7 @@ async function takeLock(lock: string): Promise<void> {
   }
 }
 
-export function isMissing(error: unknown): boolean {
+export function isMissing<Input>(error: Input): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT"
 }
 

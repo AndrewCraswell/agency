@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { isNumber, isString } from "es-toolkit"
 import { createLazyAzureCredential } from "../azure-credential.js"
@@ -248,7 +248,7 @@ function providerFailureMessage(value: JsonFields): string {
     }
   }
 
-  return `Azure Document Intelligence analysis finished with status ${String(value.status)}`
+  return `Azure Document Intelligence analysis finished with status ${isString(value.status) ? value.status : "unknown"}`
 }
 
 function isRecord(value: unknown): value is JsonFields {
@@ -259,7 +259,7 @@ type PageSpanParseResult =
   | Readonly<{ issue: string; ok: false }>
   | Readonly<{ ok: true; pages: readonly OcrPageSpan[] }>
 
-function parsePageSpans(value: unknown, content: string): PageSpanParseResult {
+function parsePageSpans(value: JsonValue | undefined, content: string): PageSpanParseResult {
   if (!Array.isArray(value) || value.length === 0) {
     return { issue: "provider pages are missing or empty", ok: false }
   }

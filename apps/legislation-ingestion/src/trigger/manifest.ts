@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { supportedOpenStatesJurisdictions } from "../ingestion/openstates/coverage.js"
 import {
   createCongressSynchronizationIdentity,
@@ -62,7 +63,7 @@ export function createSynchronizationScheduleManifest(
 }
 
 export function parseManagedSynchronizationIdentity(
-  value: unknown,
+  value: JsonValue | undefined,
   manifest: readonly SynchronizationScheduleManifestEntry[]
 ): SynchronizationIdentity {
   const identity = parseSynchronizationIdentity(value)

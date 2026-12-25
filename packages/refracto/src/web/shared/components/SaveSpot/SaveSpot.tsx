@@ -1,6 +1,7 @@
 import { Button, MessageBar, MessageBarActions, MessageBarBody, mergeClasses } from "@fluentui/react-components"
 import { Dismiss16Regular } from "@fluentui/react-icons"
 import { useState, type ReactNode } from "react"
+import { roundedOutline, squareOutline } from "../../geometry.ts"
 import { Hint } from "../Hint/Hint.tsx"
 import { useSaveSpotStyles } from "./SaveSpot.styles.ts"
 import { SaveSpotContext, type SaveProblem } from "./SaveSpotContext.ts"
@@ -16,12 +17,13 @@ export interface SaveSpotProps {
 export function SaveSpot({ isInset = false, children }: SaveSpotProps) {
   const classes = useSaveSpotStyles()
   const [problem, setProblem] = useState<SaveProblem | null>(null)
+
   const message = problem && (
     <div role="alert" className={classes.spot}>
       <MessageBar
         intent="error"
         layout={isInset ? "multiline" : "singleline"}
-        shape={isInset ? "rounded" : "square"}
+        {...(isInset ? roundedOutline : squareOutline)}
         className={mergeClasses(!isInset && classes.edgeToEdge)}
       >
         <MessageBarBody>{problem.title}</MessageBarBody>

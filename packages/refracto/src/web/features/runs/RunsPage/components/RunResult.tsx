@@ -29,11 +29,10 @@ export function RunResult({ run }: RunResultProps) {
     <span className={classes.root}>
       <Body1>{describeSize(run)}</Body1>
       <span data-custom="result bar" aria-hidden className={classes.bar}>
-        {parts
-          .filter(({ size }) => size > 0)
-          .map(({ name, size, className }) => (
-            <span key={name} className={mergeClasses(classes.part, className)} style={{ flexGrow: size }} />
-          ))}
+        {parts.map(
+          ({ name, size, className }) =>
+            size > 0 && <span key={name} className={mergeClasses(classes.part, className)} style={{ flexGrow: size }} />
+        )}
       </span>
     </span>
   )

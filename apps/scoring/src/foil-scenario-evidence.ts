@@ -111,6 +111,7 @@ function classificationForInput(input: FoilClassificationInput, timingTable: Tim
 
   const [mode, context] = logical
   let expectedState
+
   if (context === "guard-or-piste") {
     expectedState = "grounded"
   } else if (context.includes("short")) {

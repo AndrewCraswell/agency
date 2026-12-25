@@ -24,10 +24,13 @@ const optionalString = z.preprocess(
   z.string().trim().min(1).optional()
 )
 
-const voteCastSchema = z.preprocess(
-  (value) => (isDataObject(value) ? ("#text" in value ? value["#text"] : undefined) : value),
-  z.string().trim().min(1)
-)
+const voteCastSchema = z.preprocess((value) => {
+  if (!isDataObject(value)) {
+    return value
+  }
+
+  return "#text" in value ? value["#text"] : undefined
+}, z.string().trim().min(1))
 
 const memberSchema = z
   .object({
@@ -54,9 +57,11 @@ const optionalArray = <T extends z.ZodType>(schema: T) =>
     if (value === undefined) {
       return undefined
     }
+
     if (Array.isArray(value)) {
       return value
     }
+
     return [value]
   }, z.array(schema).optional())
 

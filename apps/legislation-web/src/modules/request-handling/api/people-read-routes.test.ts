@@ -1,5 +1,5 @@
 import { createLogger } from "@repo/legislation-core/observability/logger"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import type { PersonCollectionRead } from "../../legislation/persistence/queries/people-read"
 import { close, createLegislationServer } from "../test-http-server"
 import { createPeopleReadApiHandler, type PeopleReadApi } from "./people-read-routes"

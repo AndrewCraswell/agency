@@ -1,5 +1,5 @@
 import * as crypto from "node:crypto"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { DECISION_RECORD_SCHEMA_VERSION, type DecisionRecord } from "./decision-record.js"
 import {
   EVENT_JOURNAL_WRITE_BOUNDARIES,
@@ -119,17 +119,22 @@ describe("event journal", () => {
   })
 
   it("rejects invalid construction and cannot corrupt an empty checkpoint", () => {
-    expect(() => createEventJournal(null as never)).toThrow("options")
-    expect(() => createEventJournal(Object.create(null) as never)).toThrow("plain object")
-    expect(() => createEventJournal({ extra: true, storage: createVirtualEventJournalStorage() } as never)).toThrow(
+    // @ts-expect-error Journal options cannot be null.
+    expect(() => createEventJournal(null)).toThrow("options")
+    expect(() => createEventJournal(Object.create(null))).toThrow("plain object")
+    // @ts-expect-error Journal options reject extra fields.
+    expect(() => createEventJournal({ extra: true, storage: createVirtualEventJournalStorage() })).toThrow(
       "unrecognized"
     )
-    expect(() => createEventJournal({ maxRecords: 1 } as never)).toThrow("missing")
-    expect(() =>
-      createEventJournal({ storage: createVirtualEventJournalStorage(), [Symbol("extra")]: true } as never)
-    ).toThrow("unrecognized")
-    expect(() => createEventJournal({ storage: null as never })).toThrow("storage")
-    expect(() => createEventJournal({ storage: {} as never })).toThrow("readCommitted")
+    // @ts-expect-error A journal needs storage.
+    expect(() => createEventJournal({ maxRecords: 1 })).toThrow("missing")
+    expect(() => createEventJournal({ storage: createVirtualEventJournalStorage(), [Symbol("extra")]: true })).toThrow(
+      "unrecognized"
+    )
+    // @ts-expect-error Storage cannot be null.
+    expect(() => createEventJournal({ storage: null })).toThrow("storage")
+    // @ts-expect-error Storage must implement the journal protocol.
+    expect(() => createEventJournal({ storage: {} })).toThrow("readCommitted")
     expect(() => createEventJournal({ maxRecords: 0, storage: createVirtualEventJournalStorage() })).toThrow("capacity")
     expect(() => createEventJournal({ maxRecords: Number.NaN, storage: createVirtualEventJournalStorage() })).toThrow(
       "capacity"
@@ -203,7 +208,8 @@ describe("event journal", () => {
     const longKeyRecord = { ...record("record-key", 100), [longKey]: 1 }
 
     for (const invalidRecord of [longIdentifierRecord, longKeyRecord, unexpectedField, nonPlainValue, unsafeNumber]) {
-      expect(() => journal.append(invalidRecord as DecisionRecord)).toThrow("Unsupported or invalid decision record")
+      // @ts-expect-error Invalid records cannot be appended.
+      expect(() => journal.append(invalidRecord)).toThrow("Unsupported or invalid decision record")
     }
 
     expect(storage.writes).toEqual([])
@@ -235,7 +241,7 @@ describe("event journal", () => {
     expect(journal.append(record("record-1", 100)).outcome).toBe("accepted")
     expect(suppliedRecords).not.toBeNull()
     expect(Object.isFrozen(suppliedRecords)).toBe(true)
-    expect(() => (suppliedRecords as DecisionRecord[]).push(record("record-2", 200))).toThrow(Error)
+    expect(() => Object.defineProperty(suppliedRecords, 1, { value: record("record-2", 200) })).toThrow(Error)
     expect(createEventJournal({ storage }).records.map((entry) => entry.recordId)).toEqual(["record-1"])
   })
 })
@@ -262,8 +268,6 @@ it("applies byte-budget backpressure before record capacity without committing p
 
     if (receipt.outcome === "backpressure") {
       refused = true
-      expect(journal.records).toHaveLength(accepted)
-      expect(createEventJournal({ storage }).records).toHaveLength(accepted)
       break
     }
 
@@ -272,6 +276,8 @@ it("applies byte-budget backpressure before record capacity without committing p
   }
 
   expect(refused).toBe(true)
+  expect(journal.records).toHaveLength(accepted)
+  expect(createEventJournal({ storage }).records).toHaveLength(accepted)
   expect(accepted).toBeGreaterThan(0)
 })
 

@@ -104,8 +104,11 @@ export async function scenarioBrowser(
             'article[aria-label="Your question"],article[aria-label="Rostra response"],[role="alert"]'
           ) ?? [])
         ]
-          .filter((element) => element instanceof HTMLElement && element.checkVisibility())
-          .map((element) => {
+          .flatMap((element) => {
+            if (!(element instanceof HTMLElement) || !element.checkVisibility()) {
+              return []
+            }
+
             const copy = element.cloneNode(true)
 
             if (!(copy instanceof HTMLElement)) {

@@ -1,27 +1,25 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { executeNextHttpApiHandler } from "../api/next/node-handler"
+import { createMockDatabase } from "../mock-database.test-support"
 import { createSubscriptionHttpApiHandler } from "./subscription-route-handler"
 
 describe("subscription route production identity boundary", () => {
   it("returns forbidden without a resolver before accessing the subscription database", async () => {
     let databaseAccesses = 0
 
-    const database = new Proxy(
-      {},
-      {
-        get: () => {
-          databaseAccesses += 1
-          throw new Error("The database must not be accessed for an unauthenticated request")
-        }
+    const database = new Proxy(createMockDatabase(), {
+      get: () => {
+        databaseAccesses += 1
+        throw new Error("The database must not be accessed for an unauthenticated request")
       }
-    )
+    })
 
     const handler = createSubscriptionHttpApiHandler({
       config: {
         security: {},
         server: { publicApiBaseUrl: "https://api.example.test" }
       },
-      database: database as never
+      database
     })
 
     const request = new Request("https://api.example.test/api/subscriptions", {

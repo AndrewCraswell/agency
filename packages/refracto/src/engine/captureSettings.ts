@@ -14,6 +14,7 @@ export async function identifySettings(settings: {
   timeoutMs: number
 }): Promise<string> {
   const { accessibility, stabilizers, timeoutMs } = settings
+
   const parts = await Promise.all([
     hashCode(import.meta.dirname),
     hashCode(path.join(import.meta.dirname, "stabilizers")),
@@ -22,16 +23,16 @@ export async function identifySettings(settings: {
   ])
 
   return hashBytes(
-    JSON.stringify([...parts, stabilizers, accessibility, timeoutMs], (_key, value: unknown) =>
+    JSON.stringify([...parts, stabilizers, accessibility, timeoutMs], <Value>(_key: string, value: Value) =>
       // The functions of the project's own stabilizers.
-      typeof value === "function" ? value.toString() : value
+      value instanceof Function ? value.toString() : value
     )
   )
 }
 
 export async function readVersion(packageName: string): Promise<string> {
   const file = createRequire(import.meta.url).resolve(`${packageName}/package.json`)
-  const { version } = JSON.parse(await readFile(file, "utf8")) as { version: string }
+  const { version }: { version: string } = JSON.parse(await readFile(file, "utf8"))
 
   return version
 }

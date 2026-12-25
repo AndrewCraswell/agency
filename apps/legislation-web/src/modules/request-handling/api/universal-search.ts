@@ -277,7 +277,7 @@ export function createUniversalSearchApiHandler(service: UniversalSearchApi): Ht
 
       sendApiJson(response, 200, {
         ...page,
-        meta: { ...(page.meta as JsonFields), groups }
+        meta: { ...page.meta, groups }
       })
     } catch (error) {
       sendApiError(
@@ -354,7 +354,12 @@ function filtersForType(filters: Request["filters"], type: UniversalRecordType):
   switch (type) {
     case "supporting-material":
       return filters?.supportingMaterial
-    default:
+    case "amendment":
+    case "bill":
+    case "meeting":
+    case "organization":
+    case "passage":
+    case "person":
       return filters?.[type]
   }
 }

@@ -75,7 +75,7 @@ export function createReadOnlyDatabase(
       fields: SelectedFieldsOrdered | undefined,
       name: string | undefined,
       arrayMode: boolean,
-      mapper?: (rows: unknown[][], mapColumnValue?: (value: unknown) => unknown) => T["execute"]
+      mapper?: Parameters<NodePgSession<typeof schema, Tables>["prepareQuery"]>[4]
     ): PgPreparedQuery<T> {
       return new ReadOnlyPreparedQuery<T>(query, arrayMode, (values, joins) =>
         run(async (database) => {

@@ -1,6 +1,7 @@
 import { createServer } from "node:http"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
-import { afterEach, describe, expect, it } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { createAmendmentSearchApiHandler, type AmendmentSearchApi } from "./amendment-search"
 import { createCivicSearchApiHandler } from "./civic-search"
 import type { HttpApiHandler } from "./http"
@@ -93,7 +94,7 @@ function handlers(api: ResearchSearchApi & AmendmentSearchApi) {
   ]
 }
 
-async function post(baseUrl: string, path: string, body: unknown) {
+async function post(baseUrl: string, path: string, body: JsonValue | undefined) {
   return await fetch(`${baseUrl}/api/search/${path}`, {
     body: JSON.stringify(body),
     headers: { "content-type": "application/json" },

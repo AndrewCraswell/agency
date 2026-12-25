@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { findSkippedSteps } from "./skippedSteps.ts"
 
 const names = (code: string, started: string[]) =>

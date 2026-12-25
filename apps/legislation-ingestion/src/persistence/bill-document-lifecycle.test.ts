@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { prepareBillDocument } from "./bill-document-lifecycle.js"
 
 const input = {

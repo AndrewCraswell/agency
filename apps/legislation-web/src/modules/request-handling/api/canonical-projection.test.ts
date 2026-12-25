@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
   CanonicalProjectionError,
   projectAmendmentDetail,
@@ -27,8 +27,7 @@ import {
   projectSupportingMaterialSummary,
   projectVoteDetail,
   projectVoteSummary,
-  type ProjectionContext,
-  type SourceReferences
+  type ProjectionContext
 } from "./canonical-projection"
 
 const context: ProjectionContext = {
@@ -639,7 +638,8 @@ describe("canonical legislative projections", () => {
           abstract: null,
           sponsors: [],
           organizations: [],
-          documents: [{ ...document, sources: [] as unknown as SourceReferences }],
+          // @ts-expect-error Exercise the runtime rejection of empty source lists.
+          documents: [{ ...document, sources: [] }],
           relations: [],
           amendments: [],
           latestActions: [],
@@ -676,7 +676,8 @@ describe("canonical legislative projections", () => {
               sourceName: "Publisher",
               classification: "primary",
               isPrimary: true,
-              sources: [] as unknown as SourceReferences
+              // @ts-expect-error Exercise the runtime rejection of empty source lists.
+              sources: []
             }
           ],
           organizations: [],
@@ -707,7 +708,8 @@ describe("canonical legislative projections", () => {
             {
               relatedBill,
               classification: "related",
-              sources: [] as unknown as SourceReferences
+              // @ts-expect-error Exercise the runtime rejection of empty source lists.
+              sources: []
             }
           ],
           amendments: [],

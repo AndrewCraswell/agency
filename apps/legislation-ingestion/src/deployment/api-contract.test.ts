@@ -1,5 +1,5 @@
 import { ingestionContract } from "@repo/legislation-core/domain/ingestion-contract"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { checkApiIngestionContract } from "./api-contract.js"
 
 describe("API before importer deployment gate", () => {

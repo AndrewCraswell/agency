@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import type pg from "pg"
 import { z } from "zod"
 
@@ -77,7 +78,7 @@ export async function planFrPublicationRecoveryPage(
   }
 }
 
-export async function recordFrFinalizationFailure(pool: pg.Pool, value: unknown, cause: unknown) {
+export async function recordFrFinalizationFailure<Cause>(pool: pg.Pool, value: JsonValue | undefined, cause: Cause) {
   const input = z.strictObject({ manifestId: hashSchema, unitKey: hashSchema }).parse(value)
   const message = (cause instanceof Error ? cause.message : "fr_publication_finalization_failed").slice(0, 256)
   await pool.query(

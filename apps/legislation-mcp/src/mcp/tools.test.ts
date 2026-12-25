@@ -1,10 +1,11 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { createLogger } from "@repo/legislation-core/observability/logger"
 import { createLegislationResearchTools, type LegislationQueryApi } from "@repo/legislation-core/research/tools"
 import { fixtureObject } from "@repo/legislation-core/testing/fixture-data"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { z } from "zod"
 import { readFragmentedResult } from "./fragment-test-helper.js"
 import { createLegislationMcpHandler } from "./tools.js"
@@ -193,7 +194,7 @@ describe("legislation MCP tools", () => {
     const result = await client.listTools()
 
     for (const advertisedTool of result.tools) {
-      expect(arraySchemasMissingItems(advertisedTool.inputSchema)).toEqual([])
+      expect(arraySchemasMissingItems(fixtureObject(advertisedTool.inputSchema))).toEqual([])
     }
 
     await transport.close()
@@ -202,7 +203,7 @@ describe("legislation MCP tools", () => {
   it("does not advertise inputs removed by the public HTTP contract", async () => {
     const { client, transport } = await createClient()
     const result = await client.listTools()
-    const tools = new Map(result.tools.map((tool) => [tool.name, inputPropertyNames(tool.inputSchema)]))
+    const tools = new Map(result.tools.map((tool) => [tool.name, inputPropertyNames(fixtureObject(tool.inputSchema))]))
 
     expect(tools.get("get_bill")).not.toContain("childCursor")
     expect(tools.get("get_bill_timeline")).toEqual(expect.arrayContaining(["cursor", "limit"]))
@@ -426,7 +427,7 @@ describe("legislation MCP tools", () => {
   })
 })
 
-function arraySchemasMissingItems(value: unknown, path = "$"): string[] {
+function arraySchemasMissingItems(value: JsonValue | undefined, path = "$"): string[] {
   if (Array.isArray(value)) {
     return value.flatMap((item, index) => arraySchemasMissingItems(item, `${path}[${index}]`))
   }
@@ -444,7 +445,7 @@ function arraySchemasMissingItems(value: unknown, path = "$"): string[] {
   ]
 }
 
-function inputPropertyNames(schema: unknown): string[] {
+function inputPropertyNames(schema: JsonValue): string[] {
   if (!isDataObject(schema)) {
     return []
   }

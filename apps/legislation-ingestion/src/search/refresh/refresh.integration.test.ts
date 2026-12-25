@@ -2,7 +2,7 @@ import { execFile, spawn } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import { createBulkCopyEngine } from "./copy-engine.js"
 import { type ExternalHook } from "./external-hook.js"
 import { createDeterministicFixtureHook, createPassageRebuildHook, createPostgresLockHook } from "./platform-hooks.js"
@@ -55,9 +55,9 @@ async function resetDatabase(endpoint: string) {
 }
 
 function dockerPostgresSpawn(command: string, arguments_: readonly string[], environment: NodeJS.ProcessEnv) {
-  const forwarded = ["PGAPPNAME", "PGDATABASE", "PGUSER", "PGPASSWORD", "PGSSLMODE", "PGOPTIONS"]
-    .filter((name) => environment[name] !== undefined)
-    .flatMap((name) => ["--env", `${name}=${environment[name]}`])
+  const forwarded = ["PGAPPNAME", "PGDATABASE", "PGUSER", "PGPASSWORD", "PGSSLMODE", "PGOPTIONS"].flatMap((name) =>
+    environment[name] === undefined ? [] : ["--env", `${name}=${environment[name]}`]
+  )
 
   return spawn(
     "docker",

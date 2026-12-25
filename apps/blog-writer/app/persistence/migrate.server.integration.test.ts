@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 import * as schema from "./schema.server"
 
 const databaseUrl = process.env.BLOG_WRITER_TEST_DATABASE_URL
@@ -27,7 +27,7 @@ async function expectForeignKeyViolation(operation: Promise<unknown>, constraint
   expect(rejection.cause).toMatchObject({ code: "23503", constraint })
 }
 
-describePostgres.sequential("Blog Writer PostgreSQL migrations", () => {
+describePostgres("Blog Writer PostgreSQL migrations", { concurrent: false }, () => {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 })
   const database = drizzle(pool, { schema })
 

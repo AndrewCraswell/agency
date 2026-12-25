@@ -13,6 +13,7 @@ export interface RunPart {
  * takes up to 47 seconds on GitHub, and one machine captures about 150 stories in that time.
  */
 const MOST_FOR_ONE_MACHINE = 400
+
 /** That time is the same for two machines as for ten, so once it is spent, each one gets a small share. */
 const SHARE_OF_EACH_MACHINE = 150
 const MOST_MACHINES = 16
@@ -79,7 +80,7 @@ export function joinParts(parts: readonly FinishedPart[]): RunRecord {
   const runs = ordered.map(({ run }) => run)
   const results = runs.flatMap((run) => run.results).toSorted((a, b) => compareText(a.key, b.key))
   const planned = new Set(ordered.flatMap(({ plannedKeys }) => plannedKeys))
-  const captured = results.filter(({ outcome }) => outcome.status !== "removed").map(({ key }) => key)
+  const captured = results.flatMap(({ outcome, key }) => (outcome.status === "removed" ? [] : [key]))
 
   if (captured.length !== planned.size || new Set(captured).size !== planned.size) {
     throw new Error(
@@ -89,6 +90,7 @@ export function joinParts(parts: readonly FinishedPart[]): RunRecord {
 
   const joinHosts = (read: (run: RunRecord) => readonly string[]) =>
     [...new Set(runs.flatMap(read))].toSorted(compareText)
+
   const startTimes = runs.map(({ startedAt }) => Date.parse(startedAt))
   const startedAt = Math.min(...startTimes)
   const finishedAt = Math.max(...runs.map(({ captureMs }, index) => startTimes[index]! + captureMs))

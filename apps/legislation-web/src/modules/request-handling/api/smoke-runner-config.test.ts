@@ -1,7 +1,8 @@
 import type { JsonFields } from "@repo/legislation-core/input"
 import { fixtureObject } from "@repo/legislation-core/testing/fixture-data"
 import { isString } from "es-toolkit"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
+import { z } from "zod"
 import { runApiSmoke } from "./smoke-harness"
 import { formatSmokeProcessOutput } from "./smoke-process-diagnostics"
 import { parseSmokeFixtures, parseSmokeToken } from "./smoke-runner-config"
@@ -134,7 +135,7 @@ describe("smoke runner configuration", () => {
         }
 
         if (isString(init?.body)) {
-          searchQueries.push(String(fixtureObject(JSON.parse(init.body)).query))
+          searchQueries.push(z.string().parse(fixtureObject(JSON.parse(init.body)).query))
         }
 
         const record = {
@@ -190,7 +191,7 @@ describe("smoke runner configuration", () => {
 
       if (url.pathname === "/api/search/supporting-materials") {
         if (isString(init?.body)) {
-          searchQueries.push(String(fixtureObject(JSON.parse(init.body)).query))
+          searchQueries.push(z.string().parse(fixtureObject(JSON.parse(init.body)).query))
         }
 
         const material = {
@@ -293,7 +294,7 @@ describe("smoke runner configuration", () => {
         return response
       }
 
-      const body = (await response.json()) as { data: Array<JsonFields> }
+      const body = z.looseObject({ data: z.array(z.looseObject({})) }).parse(await response.json())
       const [{ match: _match, sources: _sources, ...hit }] = body.data
 
       return new Response(JSON.stringify({ ...body, data: [hit] }), {

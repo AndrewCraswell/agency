@@ -69,20 +69,20 @@ export type SentryPayloadPolicy = Readonly<{
   release?: string
 }>
 
-export function readPayloadField<Schema extends z.ZodType>(
+export function readPayloadField<Schema extends z.ZodType, Input>(
   schema: Schema,
-  value: unknown
+  value: Input
 ): z.output<Schema> | undefined {
   const result = schema.safeParse(value)
 
   return result.success ? result.data : undefined
 }
 
-export function payloadRecord(value: unknown) {
+export function payloadRecord<Input>(value: Input) {
   return readPayloadField(z.record(z.string(), z.unknown()), value) ?? {}
 }
 
-export function projectPayloadFields(fields: Readonly<Record<string, z.ZodType>>, value: unknown) {
+export function projectPayloadFields<Input>(fields: Readonly<Record<string, z.ZodType>>, value: Input) {
   const record = payloadRecord(value)
   const output: Record<string, TelemetryScalar> = {}
 
@@ -191,7 +191,7 @@ const metadataFields = {
   "gen_ai.usage.total_tokens": f.count
 } as const
 
-export function projectSentryMetadata(value: unknown, policy: SentryPayloadPolicy) {
+export function projectSentryMetadata<Input>(value: Input, policy: SentryPayloadPolicy) {
   return projectSafeModelFields(projectPayloadFields(metadataFields, value), policy)
 }
 
@@ -206,7 +206,7 @@ const diagnosticNames = z.enum([
   ...databaseQueryNameSchema.options
 ])
 
-export function safeSpanName(value: unknown, fallback: string) {
+export function safeSpanName<Input>(value: Input, fallback: string) {
   if (!isString(value)) {
     return fallback
   }
@@ -220,7 +220,7 @@ export function safeSpanName(value: unknown, fallback: string) {
   return readPayloadField(diagnosticNames, value) ?? readPayloadField(telemetryRouteSchema, value) ?? fallback
 }
 
-export function safeCodeLocation(value: unknown): string | undefined {
+export function safeCodeLocation<Input>(value: Input): string | undefined {
   if (!isString(value) || value.length > 2048) {
     return undefined
   }
@@ -251,7 +251,7 @@ export function safeCodeLocation(value: unknown): string | undefined {
   return undefined
 }
 
-export function projectStackFrame(value: unknown): StackFrame {
+export function projectStackFrame<Input>(value: Input): StackFrame {
   const frame = payloadRecord(value)
 
   return {

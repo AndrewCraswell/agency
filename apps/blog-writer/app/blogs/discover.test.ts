@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { BlogDiscoveryError, discoverBlog } from "./discover.server"
 
 const atomFeed = `<?xml version="1.0" encoding="utf-8"?>

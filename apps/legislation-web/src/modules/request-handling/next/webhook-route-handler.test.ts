@@ -3,8 +3,9 @@ import {
   runWithRequestContext,
   type RequestIdentity
 } from "@repo/legislation-core/auth/request-context"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import type { HttpApiHandler } from "../api/http"
+import { createMockDatabase } from "../mock-database.test-support"
 import { type CompositeHandler, invoke } from "./route-test-driver"
 
 type HandlerFactory = (...arguments_: readonly unknown[]) => HttpApiHandler
@@ -201,8 +202,8 @@ function application(idempotencyKey: string | undefined, secretKey: string | und
       security: { idempotencyEncryptionKey: idempotencyKey, webhookSecretEncryptionKey: secretKey },
       server: { publicApiBaseUrl: "https://api.example.test" }
     },
-    database: {}
-  } as never
+    database: createMockDatabase()
+  }
 }
 
 function applicationWithoutPublicApiBaseUrl() {
@@ -212,8 +213,8 @@ function applicationWithoutPublicApiBaseUrl() {
       security: { idempotencyEncryptionKey, webhookSecretEncryptionKey },
       server: { publicApiBaseUrl: undefined }
     },
-    database: {}
-  } as never
+    database: createMockDatabase()
+  }
 }
 
 async function matchedHandlerCount(handlers: readonly HttpApiHandler[], method: string, url: string): Promise<number> {

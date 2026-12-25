@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { runSynchronizationCycle } from "./passage-search-synchronization.js"
 
 const mocks = vi.hoisted(() => ({
@@ -7,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   ready: vi.fn<() => Promise<number>>(),
   enqueue: vi.fn<() => Promise<number>>(),
   drain: vi.fn<() => Promise<{ events: number; documents: number; sections: number; deferred: number }>>(),
-  warn: vi.fn<(message: string, context: unknown) => void>()
+  warn: vi.fn<(message: string, context: JsonValue | undefined) => void>()
 }))
 
 vi.mock("pg", () => ({
@@ -20,8 +21,8 @@ vi.mock("pg", () => ({
 }))
 
 vi.mock("@trigger.dev/sdk", () => ({
-  task: (value: unknown) => value,
-  schedules: { task: (value: unknown) => value },
+  task: <Task>(value: Task) => value,
+  schedules: { task: <Task>(value: Task) => value },
   logger: { info: () => undefined, warn: mocks.warn }
 }))
 

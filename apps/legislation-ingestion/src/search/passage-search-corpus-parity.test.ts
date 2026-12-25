@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { comparePassageCorpusBuckets } from "./passage-search-corpus-parity.js"
 
 describe("passage search corpus parity", () => {

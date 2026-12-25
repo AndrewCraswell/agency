@@ -61,18 +61,21 @@ export function IssueWorkspace({ problems, problem, issue }: IssueWorkspaceProps
 
   useKeys((key) => {
     const choice = views.find((candidate) => candidate.key === key)
-    const handlers: Readonly<Record<string, () => void>> = {
-      j: () => move(1),
-      k: () => move(-1),
-      s: () => openStorybook(issue.storyId),
-      v: () => openEditor(issue.file),
-      i: panel.toggle
-    }
+
+    const handlers = new Map(
+      Object.entries({
+        j: () => move(1),
+        k: () => move(-1),
+        s: () => openStorybook(issue.storyId),
+        v: () => openEditor(issue.file),
+        i: panel.toggle
+      } satisfies Record<string, () => void>)
+    )
 
     if (choice && canCompare) {
       setView(choice.view)
     } else {
-      handlers[key]?.()
+      handlers.get(key)?.()
     }
   })
 

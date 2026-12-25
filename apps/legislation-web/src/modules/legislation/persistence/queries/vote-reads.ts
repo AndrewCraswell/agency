@@ -2,7 +2,7 @@ import type { LegislationDatabase } from "@repo/legislation-core/database/databa
 import { bills, legislativeSessions, people, votePositions, votes } from "@repo/legislation-core/database/schema/schema"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
 import { validateVoteDateRange, type VoteDateRange } from "@repo/legislation-core/domain/vote-date-range"
-import type { JsonFields } from "@repo/legislation-core/input"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
 import { isDataObject } from "@repo/legislation-core/input"
 import { and, asc, desc, eq, exists, gt, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm"
 import { isNumber, isString } from "es-toolkit"
@@ -435,7 +435,7 @@ function encodePersonVoteCursor(value: Omit<PersonVoteCursor, "version">) {
   return encode({ ...value, version: 1 })
 }
 
-function encode(value: unknown) {
+function encode(value: JsonValue | undefined) {
   return Buffer.from(JSON.stringify(value), "utf8").toString("base64url")
 }
 
@@ -524,7 +524,7 @@ function invalid(label: string) {
   return new LegislationError("invalid_request", `Invalid ${label}`)
 }
 
-function record(value: unknown): value is JsonFields {
+function record<Input>(value: Input): value is Input & JsonFields {
   return isDataObject(value) && !Array.isArray(value)
 }
 
@@ -536,7 +536,7 @@ function nonnegativeInteger(value: unknown): value is number {
   return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }
 
-function sameScope(value: unknown, expected: object) {
+function sameScope(value: JsonValue | undefined, expected: JsonFields) {
   return record(value) && JSON.stringify(value) === JSON.stringify(expected)
 }
 

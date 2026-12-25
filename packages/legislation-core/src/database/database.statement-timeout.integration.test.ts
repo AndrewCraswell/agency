@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import pg from "pg"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { createDatabase } from "./database"
 
 const databaseUrl = process.env.LEGISLATION_CORE_TEST_DATABASE_URL

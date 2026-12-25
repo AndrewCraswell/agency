@@ -1,7 +1,7 @@
 import { getActiveSpan, spanToJSON } from "@sentry/core"
 import type { TextStreamPart, ToolSet } from "ai"
 import invariant from "tiny-invariant"
-import { afterAll, beforeAll, expect, it } from "vitest"
+import { afterAll, beforeAll, expect, it } from "vite-plus/test"
 import { observeChatResponse } from "../../modules/conversations/capture"
 import { startNodeTelemetry } from "./nodeTelemetry"
 import {
@@ -212,7 +212,7 @@ it("accepts framework-proxied requests without losing body, abort or fetch optio
   })
 
   const proxied = new Proxy(original, {
-    get: (target, property) => Reflect.get(target, property, target)
+    get: (target, property: keyof Request) => target[property]
   })
 
   const response = await withRequestTelemetry(proxied, async (request) => {

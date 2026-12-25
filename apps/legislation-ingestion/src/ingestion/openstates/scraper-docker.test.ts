@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { archiveNcBillPlan } from "./scraper-batches.js"
 import { archiveScraperBillDispatch } from "./scraper-dispatch.js"
 import {

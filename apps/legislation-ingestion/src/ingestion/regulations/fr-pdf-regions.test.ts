@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import invariant from "tiny-invariant"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vite-plus/test"
 import { stageReviewedFrPdfRegions, validateReviewedFrRegionText } from "./fr-pdf-regions.js"
 
 const directories: string[] = []
@@ -25,7 +25,7 @@ describe("reviewed Federal Register shared-page boundaries", () => {
       stageReviewedFrPdfRegions(path, output)
     ])
 
-    expect(results.map((row) => row.reused).sort()).toEqual([false, true])
+    expect(results.map((row) => row.reused).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([false, true])
     const result = results[0]
     invariant(result, "region_fixture_missing")
     expect(result.artifact.result.inspection).toMatchObject({

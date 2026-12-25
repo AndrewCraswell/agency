@@ -1,5 +1,5 @@
 import { digest, unitIdentity } from "@repo/legislation-core/legal-text/contracts"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { planEcfrDiscoveryPage } from "./ecfr-discovery.js"
 
 function fixture(options: { importInProgress?: boolean } = {}) {

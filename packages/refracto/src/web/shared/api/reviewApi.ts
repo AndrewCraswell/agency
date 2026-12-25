@@ -189,6 +189,7 @@ export const reviewApi = createApi({
         const change = dispatch(
           reviewApi.util.updateQueryData("getReviewSettings", undefined, (settings) => ({ ...settings, ...next }))
         )
+
         queryFulfilled.catch(change.undo)
       }
     }),
@@ -207,14 +208,14 @@ export const reviewApi = createApi({
         const change = dispatch(
           reviewApi.util.updateQueryData("getReviewSettings", undefined, (settings) => ({
             ...settings,
-            rules: settings.rules.map(
-              (rule): ReviewRule =>
-                rule.id === id
-                  ? { ...rule, isOptional: isOptional ?? rule.isOptional, condition: condition ?? rule.condition }
-                  : rule
+            rules: settings.rules.map((rule): ReviewRule =>
+              rule.id === id
+                ? { ...rule, isOptional: isOptional ?? rule.isOptional, condition: condition ?? rule.condition }
+                : rule
             )
           }))
         )
+
         queryFulfilled.catch(change.undo)
       }
     }),
@@ -228,6 +229,7 @@ export const reviewApi = createApi({
             rules: settings.rules.filter((rule) => rule.id !== id)
           }))
         )
+
         queryFulfilled.catch(change.undo)
       }
     }),

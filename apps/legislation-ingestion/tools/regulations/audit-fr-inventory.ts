@@ -12,7 +12,7 @@ const { values } = parseArgs({
   }
 })
 
-const path = (value: unknown) => resolve(z.string().min(1).parse(value))
+const path = (value: string | undefined) => resolve(z.string().min(1).parse(value))
 
 const report = await auditFrInventory(
   JSON.parse(await readFile(path(values.manifest), "utf8")),

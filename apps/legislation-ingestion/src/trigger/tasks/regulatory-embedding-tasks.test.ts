@@ -1,25 +1,28 @@
-import type { JsonFields } from "@repo/legislation-core/input"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import type { JsonFields, JsonValue } from "@repo/legislation-core/input"
+import type { PoolConfig } from "pg"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
+import { z } from "zod"
 import { runRegulatoryEmbeddingDispatch, runRegulatoryEmbeddingShardTask } from "./regulatory-embedding-tasks.js"
 
 const generationId = "a".repeat(64)
 
 const mocks = vi.hoisted(() => ({
   complete: vi.fn<() => Promise<void>>(),
-  embedClient: vi.fn<(options: unknown) => void>(),
+  embedClient: vi.fn<(options: PoolConfig) => void>(),
   end: vi.fn<() => Promise<void>>(),
   initialize: vi.fn<() => Promise<{ generationId: string; shardCount: 16 }>>(),
   key: vi.fn<(key: string, options: { scope: string }) => Promise<string>>(),
-  pool: vi.fn<(options: unknown) => void>(),
+  pool: vi.fn<(options: PoolConfig) => void>(),
   query: vi.fn<(text: string, values?: unknown[]) => Promise<{ rows: unknown[] }>>(),
   runShard: vi.fn<() => Promise<JsonFields>>(),
-  trigger: vi.fn<(task: string, payload: unknown, options: unknown) => Promise<{ id: string }>>()
+  trigger:
+    vi.fn<(task: string, payload: JsonValue | undefined, options: JsonValue | undefined) => Promise<{ id: string }>>()
 }))
 
 vi.mock("pg", () => ({
   default: {
     Pool: class {
-      constructor(options: unknown) {
+      constructor(options: PoolConfig) {
         mocks.pool(options)
       }
       query = mocks.query
@@ -30,13 +33,13 @@ vi.mock("pg", () => ({
 
 vi.mock("@trigger.dev/sdk", () => ({
   idempotencyKeys: { create: mocks.key },
-  task: (value: unknown) => value,
+  task: <Task>(value: Task) => value,
   tasks: { trigger: mocks.trigger }
 }))
 
 vi.mock("@repo/legislation-core/embeddings/openrouter-embeddings", () => ({
   OpenRouterEmbeddingClient: class {
-    constructor(options: unknown) {
+    constructor(options: PoolConfig) {
       mocks.embedClient(options)
     }
   }
@@ -59,7 +62,7 @@ beforeEach(() => {
   vi.stubEnv("OPENROUTER_API_KEY", "fixture-key")
   mocks.key.mockImplementation(async (key) => `global:${key}`)
   mocks.trigger.mockImplementation(async (_task, payload) => ({
-    id: `run-${(payload as { shardIndex: number }).shardIndex}`
+    id: `run-${z.object({ shardIndex: z.number() }).parse(payload).shardIndex}`
   }))
   mocks.initialize.mockResolvedValue({ generationId, shardCount: 16 })
 })

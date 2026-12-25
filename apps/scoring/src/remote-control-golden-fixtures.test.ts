@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
-import { describe, expect, it } from "vitest"
-import type { JsonFields } from "./input.js"
+import { describe, expect, it } from "vite-plus/test"
+import type { JsonFields, JsonValue } from "./input.js"
 import { isDataObject } from "./input.js"
 import {
   GOLDEN_APPLIED_EVENTS,
@@ -310,8 +310,10 @@ function expectedCommandPayload(kind: ExpectedPayloadKind) {
   }
 }
 
-function jsonRoundTrip(value: object) {
-  return JSON.parse(JSON.stringify(value))
+function jsonRoundTrip(value: JsonValue) {
+  const serialized = JSON.stringify(value)
+
+  return JSON.parse(serialized)
 }
 
 const EXPECTED_COMMAND_IDENTITY_DIGEST = "sha256:a50a8bec2817a085b4ea281e287a1e04422a304633c04c60b9e3c46f3ac42f2f"
@@ -344,14 +346,14 @@ function canonicalCommandIdentity(value: typeof GOLDEN_REMOTE_COMMANDS): string 
   )
 }
 
-function withoutKey(value: object, key: string): JsonFields {
+function withoutKey(value: JsonFields, key: string): JsonFields {
   const copy = { ...value }
   Reflect.deleteProperty(copy, key)
 
   return copy
 }
 
-function assertDeepFrozen(value: unknown): void {
+function assertDeepFrozen(value: JsonValue | undefined): void {
   if (!isDataObject(value)) {
     return
   }
@@ -465,9 +467,7 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
       expect(Number.isSafeInteger(command.counter)).toBe(true)
       expect(command.counter).toBeGreaterThanOrEqual(0)
 
-      if (command.remoteId !== null) {
-        expect(command.remoteId).toMatch(/^[a-z0-9-]{1,64}$/u)
-      }
+      expect(command.remoteId === null || /^[a-z0-9-]{1,64}$/u.test(command.remoteId)).toBe(true)
     }
   })
 
@@ -539,7 +539,7 @@ describe("RC-02 immutable remote-control golden fixtures", () => {
     const schemaDrift = { ...command, schemaVersion: REMOTE_CONTROL_SCHEMA_VERSION + 1 }
     const mismatchedPress = { ...command, pressKind: "held" }
     const mismatchedPayload = { ...command, payload: { value: 1 } }
-    const inherited = Object.create(command) as object
+    const inherited = Object.create(command)
     let commandGetterReads = 0
     const accessor = { ...command }
     Object.defineProperty(accessor, "command", {

@@ -5,7 +5,7 @@ import {
   provisionContent,
   regulatoryStorageContract
 } from "@repo/legislation-core/legal-text/storage-contract"
-import { expect, it } from "vitest"
+import { expect, it } from "vite-plus/test"
 import { verifyEvaluationCodeSnapshot } from "./embedding-canonical-code.js"
 
 function snapshot() {

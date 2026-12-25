@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { loadTimingTable, validateTimingTable } from "./timing-table.js"
 
 function timingTableCandidate() {
@@ -81,14 +81,15 @@ describe("versioned immutable timing-table loader", () => {
     expect(Object.isFrozen(table.foil)).toBe(true)
     expect(Object.isFrozen(table.sabre)).toBe(true)
     expect(() => {
-      ;(table.epee as { contactMinimumUs: number }).contactMinimumUs = 9_999
+      // @ts-expect-error The table must be immutable at compile time and at runtime.
+      table.epee.contactMinimumUs = 9_999
     }).toThrow(TypeError)
     expect(loadTimingTable("timing-1").epee.contactMinimumUs).toBe(2_000)
   })
 
   it("rejects missing and unrecognized table fields", () => {
     const missingField = timingTableCandidate()
-    delete (missingField.sabre as Partial<typeof missingField.sabre>).lockoutUs
+    Reflect.deleteProperty(missingField.sabre, "lockoutUs")
     expect(() => validateTimingTable(missingField)).toThrow(
       new TypeError("Timing table sabre has missing or unrecognized fields")
     )

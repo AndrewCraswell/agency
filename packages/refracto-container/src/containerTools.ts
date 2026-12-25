@@ -28,6 +28,7 @@ const DOCKER: ContainerTool = {
   platformArgs: ONE_PLATFORM,
   readyCheck: ["image", "ls", "--quiet"]
 }
+
 const PODMAN: ContainerTool = {
   name: "Podman",
   command: "podman",
@@ -47,6 +48,7 @@ const WSL_CONTAINERS: ContainerTool = {
   whenStuck:
     "Restart your computer. The README of `@better-apps/refracto-container` says how to keep this from happening."
 }
+
 const APPLE_CONTAINERS: ContainerTool = {
   name: "Apple's container tool",
   command: "container",

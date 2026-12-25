@@ -1,3 +1,4 @@
+import type { JsonValue } from "@repo/legislation-core/input"
 import { isString } from "es-toolkit"
 import { z } from "zod"
 import { supportedOpenStatesJurisdictions } from "../ingestion/openstates/coverage.js"
@@ -107,7 +108,7 @@ export class SynchronizationIdentityError extends Error {
   }
 }
 
-export function parseSynchronizationEnvironment(value: unknown): SynchronizationEnvironment {
+export function parseSynchronizationEnvironment<Input>(value: Input): SynchronizationEnvironment {
   const parsed = synchronizationEnvironmentSchema.safeParse(value)
 
   if (!parsed.success) {
@@ -159,7 +160,7 @@ export function createSenateSynchronizationIdentity(congress: number): SenateSyn
   return { domain: "votes", provider: "senate", scope: congress }
 }
 
-export function parseSynchronizationIdentity(value: unknown): SynchronizationIdentity {
+export function parseSynchronizationIdentity(value: JsonValue | undefined): SynchronizationIdentity {
   if (!isString(value)) {
     throw new SynchronizationIdentityError("Synchronization identity must be a string")
   }

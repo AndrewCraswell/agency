@@ -80,7 +80,12 @@ export function createScenarioCoordinator(session: ScenarioSession, model: Langu
 
       const raw = Buffer.concat(chunks).toString("utf8")
       const body: unknown = raw ? JSON.parse(raw) : {}
-      let result: unknown
+
+      type Result =
+        | Awaited<ReturnType<typeof session.next | typeof session.prepare | typeof session.capture>>
+        | { saved: true }
+
+      let result: Result
 
       if (request.url === "/next") {
         result = await session.next(model, cancellation.signal)

@@ -37,6 +37,7 @@ export interface DataTableProps<Row> {
 /** A list with columns that people can sort, and rows that open what they describe. */
 export function DataTable<Row>({ label, rows, columns, getId, onOpen, sort }: DataTableProps<Row>) {
   const classes = useDataTableStyles()
+
   const tableColumns = columns.map(({ id, label: heading, compare, render }) =>
     createTableColumn<Row>({
       columnId: id,
@@ -45,6 +46,7 @@ export function DataTable<Row>({ label, rows, columns, getId, onOpen, sort }: Da
       renderCell: render
     })
   )
+
   const cellOf = (columnId: TableColumnId) => {
     const column = columns.find(({ id }) => id === columnId)
 

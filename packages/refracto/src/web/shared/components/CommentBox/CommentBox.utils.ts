@@ -42,6 +42,7 @@ export interface MentionContext {
 const NAME_BEING_TYPED = /(?:^|\s)@([\p{L}.]*(?: \p{L}*)?)$/u
 const MOST_PEOPLE = 5
 const MOST_GUESTS = 2
+
 /** How many people to suggest before anyone types a letter. */
 const SUGGESTED = 3
 
@@ -55,7 +56,7 @@ export function findMentionQuery(text: string, caret: number, mentions: readonly
 }
 
 /** Puts text into other text, with a space before it if it needs one. Returns where the caret goes. */
-export function insertText(text: string, caret: number, added: string): { text: string; caret: number } {
+export function insertText(text: string, caret: number, added: string) {
   const before = text.slice(0, caret)
   const start = before && !/\s$/.test(before) ? `${before} ` : before
 
@@ -63,7 +64,7 @@ export function insertText(text: string, caret: number, added: string): { text: 
 }
 
 /** Replaces what someone typed after the @ with the whole name. */
-export function completeMention(text: string, query: MentionQuery, name: string): { text: string; caret: number } {
+export function completeMention(text: string, query: MentionQuery, name: string) {
   const start = `${text.slice(0, query.start)}@${name} `
 
   return { text: `${start}${text.slice(query.start + query.text.length + 1).trimStart()}`, caret: start.length }
@@ -72,6 +73,7 @@ export function completeMention(text: string, query: MentionQuery, name: string)
 /** Before anyone types, the people closest to the picture. After that, everyone whose name fits. */
 export function groupCandidates(found: PeopleSearch, query: string, context: MentionContext): CandidateGroup[] {
   const people = found.people.filter(({ id }) => id !== context.meId)
+
   const groups = query
     ? [
         ...nameMatches(people, context.run),

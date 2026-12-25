@@ -161,7 +161,7 @@ function queryClassification(url: URL): string | undefined {
     return undefined
   }
 
-  if (!(ORGANIZATION_CLASSIFICATIONS as readonly string[]).includes(value)) {
+  if (!ORGANIZATION_CLASSIFICATIONS.some((candidate) => candidate === value)) {
     throw new LegislationError("invalid_request", "classification is not a supported organization classification")
   }
 
@@ -175,7 +175,7 @@ function queryChamber(url: URL): string | undefined {
     return undefined
   }
 
-  if (!(ORGANIZATION_CHAMBERS as readonly string[]).includes(value)) {
+  if (!ORGANIZATION_CHAMBERS.some((candidate) => candidate === value)) {
     throw new LegislationError("invalid_request", "chamber is not a supported organization chamber")
   }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { divideRun, joinParts, takePart } from "./runParts.ts"
@@ -41,6 +41,7 @@ describe("joinParts", () => {
       passedRules: { label: { help: "Labels", tags: ["wcag2a"] }, list: { help: "Lists", tags: [] } },
       results: [resultFor("b"), resultFor("d")]
     }
+
     const late = {
       id: "late",
       startedAt: "2026-01-01T00:00:03.000Z",
@@ -50,6 +51,7 @@ describe("joinParts", () => {
       passedRules: { label: { help: "Labels", tags: ["wcag2a"] }, tabindex: { help: "Order", tags: [] } },
       results: [resultFor("a"), resultFor("c")]
     }
+
     const joined = joinParts([
       createPart(2, 2, early, plan("a", "b", "c", "d")),
       createPart(1, 2, late, plan("a", "b", "c", "d"))

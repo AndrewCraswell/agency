@@ -48,7 +48,7 @@ function attributes(value: Record<string, string> | undefined) {
   return Object.fromEntries(Object.entries(value ?? {}).sort(([left], [right]) => left.localeCompare(right)))
 }
 
-export function buildTableSourceReview(diagnosticInput: unknown, canonicalInput: unknown) {
+export function buildTableSourceReview<Diagnostic, Canonical>(diagnosticInput: Diagnostic, canonicalInput: Canonical) {
   const diagnostic = tableDiagnosticSchema.parse(diagnosticInput)
   const canonical = tableReviewCanonicalSchema.parse(canonicalInput)
   invariant(canonical.editionId === diagnostic.editionId, "table_review_edition_mismatch")
