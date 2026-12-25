@@ -1,0 +1,186 @@
+@import "tailwindcss" source(none);
+@import "@buildkitgg/shadcn/tailwind.css";
+
+@source "./**/*.tsx";
+@font-face {
+  font-family: Geist;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/Geist.ttf") format("truetype");
+}
+@layer base {
+  .connection-surface {
+    font-family: Geist, Inter, sans-serif;
+  }
+  .connection-surface:not(.dark *) {
+    --background: #fff;
+    --card: #fff;
+    --foreground: #0a0a0a;
+    --card-foreground: var(--foreground);
+    --popover-foreground: var(--foreground);
+    --primary: #0b7965;
+    --muted: #f5f5f5;
+    --muted-foreground: #707070;
+    --border: #e5e5e5;
+    --input: var(--border);
+    --secondary: #e6f4f0;
+  }
+}
+:root {
+  --font-sans: Inter, sans-serif;
+  --background: #fff;
+  --foreground: #182522;
+  --popover: #fff;
+  --popover-foreground: #182522;
+  --primary: #006d59;
+  --primary-foreground: #fff;
+  --secondary: #e1f3ed;
+  --secondary-foreground: #005e4c;
+  --muted: #f3f8f6;
+  --muted-foreground: #536761;
+  --accent: #def3ed;
+  --accent-foreground: #006d59;
+  --destructive: #a42f36;
+  --border: #dce5e1;
+  --input: #c6d6d0;
+  --ring: #008c72;
+}
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/Inter-400.ttf") format("truetype");
+}
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/Inter-500.ttf") format("truetype");
+}
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/Inter-600.ttf") format("truetype");
+}
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/Inter-700.ttf") format("truetype");
+}
+@font-face {
+  font-family: Newsreader;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/Newsreader.ttf") format("truetype");
+}
+@theme inline {
+  --font-sans: Inter, sans-serif;
+  --font-serif: Newsreader, serif;
+}
+:root {
+  --radius: 0.65rem;
+  --sidebar: #f5f9f7;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--primary);
+  --sidebar-border: var(--border);
+  --card: #fff;
+  --card-foreground: var(--foreground);
+  --sidebar-width: 14rem;
+}
+.dark {
+  --background: #122523;
+  --foreground: #e7f3ee;
+  --primary: #99e6cf;
+  --primary-foreground: #142c27;
+  --popover: #19312e;
+  --popover-foreground: #eff9f4;
+  --secondary: #264c43;
+  --secondary-foreground: #b7fae8;
+  --muted: #203d37;
+  --muted-foreground: #b3cac3;
+  --border: #39554e;
+  --input: #5b7771;
+  --accent: #245044;
+  --accent-foreground: #f7fffc;
+  --destructive: #ffada6;
+  --sidebar: #19312e;
+  --card: #19312e;
+}
+@layer base {
+  body {
+    @apply bg-background text-foreground font-sans text-sm;
+  }
+  * {
+    @apply border-border;
+  }
+  h1 {
+    @apply text-[28px] font-semibold tracking-tight;
+  }
+  h2 {
+    @apply text-lg font-semibold tracking-tight;
+  }
+  h3 {
+    @apply font-semibold;
+  }
+  small {
+    @apply text-xs text-muted-foreground;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+@theme {
+  --animate-reveal: reveal 160ms ease-out;
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+@layer base {
+  [data-planner-day] [data-dragging],
+  button[draggable="true"][data-dragging] {
+    cursor: grabbing;
+    opacity: 0.55;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="button"]:enabled:active:not([draggable="true"]) {
+      translate: 0 1px;
+    }
+    [data-slot="sidebar-menu-button"] {
+      transition:
+        background-color 140ms ease-out,
+        color 140ms ease-out;
+    }
+  }
+}
+/* Shared dialog scrim keeps the working context legible behind shadcn dialogs and sheets. */
+[data-slot="dialog-overlay"] {
+  background-color: #1028215e;
+  backdrop-filter: none;
+}
+[data-slot="sheet-overlay"] {
+  background-color: #1028214d;
+  backdrop-filter: none;
+}

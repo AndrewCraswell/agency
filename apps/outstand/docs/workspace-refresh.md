@@ -1,0 +1,38 @@
+# Planner and workspace refresh
+
+## Working with long lists
+
+The post list, feed, writing schedule, unscheduled drafts and posts outside the week show up to 24 at a time.
+Search and filters run before pagination. The list keeps checked posts when you turn a page or search.
+The counter and bulk actions include checked posts across all pages that match the current search. Clearing
+the search shows the full selection again. Changing a filter, month or workspace clears the selection.
+The master checkbox applies to every eligible draft in the filtered list.
+
+## Checking for changes
+
+A signed-in editor checks the workspace every 15 seconds while online and visible, and again on focus or
+reconnection. Requests pause during a pending or failed save. A guest session must also revalidate its
+invitation. A revoked link returns the reviewer to the guest access screen.
+
+The first `GET /api/organization` returns the authorized document. Background reads send its weak ETag
+in `If-None-Match`. The server checks the directory and session again, reads the current revision and
+scoped provider accounts, and checks the time of the next reminder. If all still match, a `304` skips
+loading post, media, inbox, report and analytics rows. An expired reminder deadline forces a fresh read.
+The tag covers access, workspace choices and provider data even when the document revision stays the same.
+
+The read validator is distinct from the numeric revision used for optimistic writes. Explicit reloads
+always fetch a document. Guest access and sample data use separate paths. The initial app load and a
+changed workspace still fetch a full authorized snapshot. Planner pagination bounds the rendered list,
+not the size of that initial document. See the [local API](local-api.md) for narrower resource reads.
+
+## Saving
+
+Editor saves copy the posts array and changed record. A preference or workspace selection copies the
+preferences it changes. The session queues those operations alongside multi-resource edits. Unchanged
+collections and shared rows skip serialization during diffing. When another edit lands before a write,
+the server can merge unrelated resources. A conflicting edit leaves the working copy available for
+[recovery](drafts.md). Error responses use the server's message or a safe retry prompt for unreadable bodies.
+
+Run `node --test tests/scale.test.mjs` with the [local simulator](simulation.md) running. The suite checks
+a 5,000-post edit in memory, conditional requests across organizations, error handling and multi-page
+selection with records in local D1.

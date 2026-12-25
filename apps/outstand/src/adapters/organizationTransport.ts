@@ -1,0 +1,97 @@
+import { z } from "zod"
+import { StaleOrganization, type OrganizationTransport } from "../application/organizationSession.ts"
+import { resourcePatch } from "../application/resourcePatch.ts"
+import { organizationResponse, revisionResponse, snapshot } from "../domain/model.ts"
+import { organizationHeaders, readJson } from "./httpClient.ts"
+
+const endpoints = { review: "/api/review-decisions", metrics: "/api/metric-imports", reports: "/api/report-runs" }
+
+export function organizationTransport(
+  guest: boolean,
+  unauthorized: (guest: boolean) => void,
+  send: typeof fetch = fetch
+): OrganizationTransport {
+  return {
+    async open(signal, previous) {
+      const headers = new Headers()
+
+      if (previous?.validator && !guest) {
+        headers.set("If-None-Match", previous.validator)
+      }
+
+      const response = await send(guest ? "/api/guest/workspace" : "/api/organization", { signal, headers })
+
+      if (response.status === 304 && previous?.validator) {
+        return
+      }
+
+      if (
+        response.status === 401 ||
+        (previous && response.status === 403) ||
+        (guest && [403, 404, 410].includes(response.status))
+      ) {
+        if (!signal.aborted) {
+          unauthorized(guest)
+        }
+
+        return
+      }
+
+      if (!response.ok) {
+        throw new Error("Couldn’t load the workspace.")
+      }
+
+      const initial = organizationResponse.extend({ remindersDue: z.boolean().optional() }).parse(await response.json())
+      const { remindersDue, ...state } = initial
+
+      if (previous?.session && !state.session) {
+        if (!signal.aborted) {
+          unauthorized(guest)
+        }
+
+        return
+      }
+
+      if (!remindersDue || guest) {
+        return { ...state, validator: response.headers.get("ETag") ?? undefined }
+      }
+
+      const updated = await send("/api/reminder-runs", { method: "POST", headers: organizationHeaders(state), signal })
+
+      return { ...state, ...snapshot.parse(await readJson(updated)) }
+    },
+    async commit(account, batch) {
+      const patch = resourcePatch(batch)
+
+      const response = await send(
+        "/api/organizations/" + (account.session?.organizationId ?? "sample") + patch.suffix,
+        {
+          method: "PATCH",
+          headers: { ...organizationHeaders(account), ...patch.headers },
+          body: JSON.stringify(patch.body)
+        }
+      )
+
+      if (response.status === 409 || response.status === 412) {
+        throw new StaleOrganization()
+      }
+
+      return revisionResponse.parse(await readJson(response))
+    },
+    async execute(account, revision, operation) {
+      if (guest && operation.kind !== "review") {
+        throw new Error("This link only allows reviews.")
+      }
+
+      const path = guest ? "/api/guest/review-decisions" : endpoints[operation.kind]
+
+      const response = await send(path, {
+        method: "POST",
+        headers: { ...organizationHeaders(account), "Content-Type": "application/json" },
+        body: JSON.stringify("data" in operation ? { ...operation.data, revision } : { revision })
+      })
+
+      return snapshot.parse(await readJson(response))
+    }
+  }
+}

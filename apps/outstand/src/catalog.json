@@ -1,0 +1,1166 @@
+{
+  "01.01": {
+    "group": "Organization",
+    "title": "Today across workspaces",
+    "path": "today",
+    "width": 1440,
+    "height": 960
+  },
+  "01.02": {
+    "group": "Organization",
+    "title": "Posting targets",
+    "path": "today/posting-targets",
+    "width": 1440,
+    "height": 960
+  },
+  "01.03": {
+    "group": "Organization",
+    "title": "Workspace home",
+    "path": "today/workspace-home",
+    "width": 1440,
+    "height": 960
+  },
+  "01.04": {
+    "group": "Organization",
+    "title": "Choose a workspace",
+    "path": "today/choose-a-workspace",
+    "width": 1440,
+    "height": 960
+  },
+  "01.05": {
+    "group": "Organization",
+    "title": "New workspace",
+    "path": "today/new-workspace",
+    "width": 1440,
+    "height": 960
+  },
+  "01.06": {
+    "group": "Organization",
+    "title": "Search and shortcuts",
+    "path": "today/search-and-shortcuts",
+    "width": 1440,
+    "height": 960
+  },
+  "01.07": {
+    "group": "Organization",
+    "title": "Set optional channel and format goals",
+    "path": "today/set-optional-channel-and-format-goals",
+    "width": 1440,
+    "height": 960
+  },
+  "01.08": {
+    "group": "Organization",
+    "title": "Spot a gap behind a healthy total",
+    "path": "today/spot-a-gap-behind-a-healthy-total",
+    "width": 1440,
+    "height": 960
+  },
+  "01.09": {
+    "group": "Organization",
+    "title": "Turn a shortfall into draft ideas",
+    "path": "today/turn-a-shortfall-into-draft-ideas",
+    "width": 1440,
+    "height": 960
+  },
+  "01.10": {
+    "group": "Organization",
+    "title": "Prioritize fifteen issues",
+    "path": "today/prioritize-fifteen-issues",
+    "width": 1440,
+    "height": 960
+  },
+  "01.11": {
+    "group": "Organization",
+    "title": "Isolate account problems",
+    "path": "today/isolate-account-problems",
+    "width": 1440,
+    "height": 960
+  },
+  "01.12": {
+    "group": "Organization",
+    "title": "See recent activity",
+    "path": "today/see-recent-activity",
+    "width": 1440,
+    "height": 960
+  },
+  "01.13": {
+    "group": "Organization",
+    "title": "Preview a text post from Today",
+    "path": "today/preview-a-text-post-from-today",
+    "width": 1440,
+    "height": 960
+  },
+  "01.14": {
+    "group": "Organization",
+    "title": "Read a blog preview from Today",
+    "path": "today/read-a-blog-preview-from-today",
+    "width": 1440,
+    "height": 960
+  },
+  "01.15": {
+    "group": "Organization",
+    "title": "See what’s due when the week is full",
+    "path": "today/see-what-s-due-when-the-week-is-full",
+    "width": 1440,
+    "height": 960
+  },
+  "02.01": {
+    "group": "Planner",
+    "title": "All workspaces — mixed editorial week",
+    "path": "planner",
+    "width": 1440,
+    "height": 960
+  },
+  "02.02": {
+    "group": "Planner",
+    "title": "Turn a gap into a post",
+    "path": "planner/turn-a-gap-into-a-post",
+    "width": 1440,
+    "height": 960
+  },
+  "02.03": {
+    "group": "Planner",
+    "title": "Ideas from the brand kit",
+    "path": "planner/ideas-from-the-brand-kit",
+    "width": 1440,
+    "height": 960
+  },
+  "02.04": {
+    "group": "Planner",
+    "title": "Month and unscheduled drafts",
+    "path": "planner/month-and-unscheduled-drafts",
+    "width": 1440,
+    "height": 960
+  },
+  "02.05": {
+    "group": "Planner",
+    "title": "Week and exact times",
+    "path": "planner/week-and-exact-times",
+    "width": 1440,
+    "height": 960
+  },
+  "02.06": {
+    "group": "Planner",
+    "title": "View a crowded time slot",
+    "path": "planner/view-a-crowded-time-slot",
+    "width": 1440,
+    "height": 960
+  },
+  "02.07": {
+    "group": "Planner",
+    "title": "Post list and bulk actions",
+    "path": "planner/post-list-and-bulk-actions",
+    "width": 1440,
+    "height": 960
+  },
+  "02.08": {
+    "group": "Planner",
+    "title": "Feed previews",
+    "path": "planner/feed-previews",
+    "width": 1440,
+    "height": 960
+  },
+  "02.09": {
+    "group": "Planner",
+    "title": "Post details and destinations",
+    "path": "planner/post-details-and-destinations",
+    "width": 1440,
+    "height": 960
+  },
+  "02.10": {
+    "group": "Planner",
+    "title": "Calendar note to draft",
+    "path": "planner/calendar-note-to-draft",
+    "width": 1440,
+    "height": 960
+  },
+  "02.11": {
+    "group": "Planner",
+    "title": "Edit a saved schedule",
+    "path": "planner/edit-a-saved-schedule",
+    "width": 1440,
+    "height": 960
+  },
+  "02.12": {
+    "group": "Planner",
+    "title": "Schedule after a missed time",
+    "path": "planner/schedule-after-a-missed-time",
+    "width": 1440,
+    "height": 960
+  },
+  "02.13": {
+    "group": "Planner",
+    "title": "See eight workspaces sharing a time slot",
+    "path": "planner/see-eight-workspaces-sharing-a-time-slot",
+    "width": 1440,
+    "height": 960
+  },
+  "02.14": {
+    "group": "Planner",
+    "title": "Open the 9 AM stack",
+    "path": "planner/open-the-9-am-stack",
+    "width": 1440,
+    "height": 960
+  },
+  "02.15": {
+    "group": "Planner",
+    "title": "Review seven posts for one workspace",
+    "path": "planner/review-seven-posts-for-one-workspace",
+    "width": 1440,
+    "height": 960
+  },
+  "03.01": {
+    "group": "Social composer",
+    "title": "Compose a carousel",
+    "path": "compose",
+    "width": 1440,
+    "height": 960
+  },
+  "03.02": {
+    "group": "Social composer",
+    "title": "Customize Instagram",
+    "path": "compose/customize-instagram",
+    "width": 1440,
+    "height": 960
+  },
+  "03.03": {
+    "group": "Social composer",
+    "title": "Text post for LinkedIn and X",
+    "path": "compose/text-post-for-linkedin-and-x",
+    "width": 1440,
+    "height": 960
+  },
+  "03.04": {
+    "group": "Social composer",
+    "title": "Rewrite in the client’s voice",
+    "path": "compose/rewrite-in-the-client-s-voice",
+    "width": 1440,
+    "height": 960
+  },
+  "03.05": {
+    "group": "Social composer",
+    "title": "Image editing and smart crop",
+    "path": "compose/image-editing-and-smart-crop",
+    "width": 1440,
+    "height": 960
+  },
+  "03.06": {
+    "group": "Social composer",
+    "title": "Video timeline and Story crop",
+    "path": "compose/video-timeline-and-story-crop",
+    "width": 1440,
+    "height": 960
+  },
+  "03.07": {
+    "group": "Social composer",
+    "title": "Edit alt text",
+    "path": "compose/edit-alt-text",
+    "width": 1440,
+    "height": 960
+  },
+  "03.08": {
+    "group": "Social composer",
+    "title": "Resolve a platform warning",
+    "path": "compose/resolve-a-platform-warning",
+    "width": 1440,
+    "height": 960
+  },
+  "03.09": {
+    "group": "Social composer",
+    "title": "First comment and auto-replies",
+    "path": "compose/first-comment-and-auto-replies",
+    "width": 1440,
+    "height": 960
+  },
+  "03.10": {
+    "group": "Social composer",
+    "title": "Choose the correct client accounts",
+    "path": "compose/choose-the-correct-client-accounts",
+    "width": 1440,
+    "height": 960
+  },
+  "03.11": {
+    "group": "Social composer",
+    "title": "Customize the Instagram version",
+    "path": "compose/customize-the-instagram-version",
+    "width": 1440,
+    "height": 960
+  },
+  "03.12": {
+    "group": "Social composer",
+    "title": "Check what each audience will see",
+    "path": "compose/check-what-each-audience-will-see",
+    "width": 1440,
+    "height": 960
+  },
+  "04.01": {
+    "group": "Blog articles",
+    "title": "Editorial calendar",
+    "path": "articles",
+    "width": 1440,
+    "height": 960
+  },
+  "04.02": {
+    "group": "Blog articles",
+    "title": "Choose a format",
+    "path": "articles/choose-a-format",
+    "width": 1440,
+    "height": 960
+  },
+  "04.03": {
+    "group": "Blog articles",
+    "title": "Write a blog article",
+    "path": "articles/write-a-blog-article",
+    "width": 1440,
+    "height": 960
+  },
+  "04.04": {
+    "group": "Blog articles",
+    "title": "Review the full article",
+    "path": "articles/review-the-full-article",
+    "width": 1440,
+    "height": 960
+  },
+  "04.05": {
+    "group": "Blog articles",
+    "title": "Publish or schedule in WordPress",
+    "path": "articles/publish-or-schedule-in-wordpress",
+    "width": 1440,
+    "height": 960
+  },
+  "04.06": {
+    "group": "Blog articles",
+    "title": "Scheduled article",
+    "path": "articles/scheduled-article",
+    "width": 1440,
+    "height": 960
+  },
+  "04.07": {
+    "group": "Blog articles",
+    "title": "Published article and link",
+    "path": "articles/published-article-and-link",
+    "width": 1440,
+    "height": 960
+  },
+  "04.08": {
+    "group": "Blog articles",
+    "title": "Adapt an article for LinkedIn",
+    "path": "articles/adapt-an-article-for-linkedin",
+    "width": 1440,
+    "height": 960
+  },
+  "04.09": {
+    "group": "Blog articles",
+    "title": "Webflow draft and publish options",
+    "path": "articles/webflow-draft-and-publish-options",
+    "width": 1440,
+    "height": 960
+  },
+  "05.01": {
+    "group": "Blog connections",
+    "title": "Connected blog sites",
+    "path": "sites",
+    "width": 1440,
+    "height": 960
+  },
+  "05.02": {
+    "group": "Blog connections",
+    "title": "Connect WordPress",
+    "path": "sites/connect-wordpress",
+    "width": 1440,
+    "height": 960
+  },
+  "05.03": {
+    "group": "Blog connections",
+    "title": "Connect Shopify",
+    "path": "sites/connect-shopify",
+    "width": 1440,
+    "height": 960
+  },
+  "05.04": {
+    "group": "Blog connections",
+    "title": "Choose a Shopify blog",
+    "path": "sites/choose-a-shopify-blog",
+    "width": 1440,
+    "height": 960
+  },
+  "05.05": {
+    "group": "Blog connections",
+    "title": "Connect Wix",
+    "path": "sites/connect-wix",
+    "width": 1440,
+    "height": 960
+  },
+  "05.06": {
+    "group": "Blog connections",
+    "title": "Connect Webflow",
+    "path": "sites/connect-webflow",
+    "width": 1440,
+    "height": 960
+  },
+  "06.01": {
+    "group": "Publishing",
+    "title": "Schedule and best time",
+    "path": "publish",
+    "width": 1440,
+    "height": 960
+  },
+  "06.02": {
+    "group": "Publishing",
+    "title": "Publish without an approval workflow",
+    "path": "publish/publish-without-an-approval-workflow",
+    "width": 1440,
+    "height": 960
+  },
+  "06.03": {
+    "group": "Publishing",
+    "title": "Approval link and recipients",
+    "path": "publish/approval-link-and-recipients",
+    "width": 1440,
+    "height": 960
+  },
+  "06.04": {
+    "group": "Publishing",
+    "title": "Partial publishing failure",
+    "path": "publish/partial-publishing-failure",
+    "width": 1440,
+    "height": 960
+  },
+  "06.05": {
+    "group": "Publishing",
+    "title": "Edit a failed destination",
+    "path": "publish/edit-a-failed-destination",
+    "width": 1440,
+    "height": 960
+  },
+  "06.06": {
+    "group": "Publishing",
+    "title": "Pause and review upcoming posts",
+    "path": "publish/pause-and-review-upcoming-posts",
+    "width": 1440,
+    "height": 960
+  },
+  "06.07": {
+    "group": "Publishing",
+    "title": "Shared review links",
+    "path": "publish/shared-review-links",
+    "width": 1440,
+    "height": 960
+  },
+  "06.08": {
+    "group": "Publishing",
+    "title": "Boost and budget",
+    "path": "publish/boost-and-budget",
+    "width": 1440,
+    "height": 960
+  },
+  "06.09": {
+    "group": "Publishing",
+    "title": "Review an AI reply",
+    "path": "publish/review-an-ai-reply",
+    "width": 1440,
+    "height": 960
+  },
+  "06.10": {
+    "group": "Publishing",
+    "title": "Track each channel independently",
+    "path": "publish/track-each-channel-independently",
+    "width": 1440,
+    "height": 960
+  },
+  "06.11": {
+    "group": "Publishing",
+    "title": "Recover twelve posts after reconnecting",
+    "path": "publish/recover-twelve-posts-after-reconnecting",
+    "width": 1440,
+    "height": 960
+  },
+  "06.12": {
+    "group": "Publishing",
+    "title": "Check replacement times before resuming",
+    "path": "publish/check-replacement-times-before-resuming",
+    "width": 1440,
+    "height": 960
+  },
+  "07.01": {
+    "group": "Approvals",
+    "title": "Across all workspaces",
+    "path": "approvals",
+    "width": 1440,
+    "height": 960
+  },
+  "07.02": {
+    "group": "Approvals",
+    "title": "Internal approval queue",
+    "path": "approvals/internal-approval-queue",
+    "width": 1440,
+    "height": 960
+  },
+  "07.03": {
+    "group": "Approvals",
+    "title": "Request specific edits",
+    "path": "approvals/request-specific-edits",
+    "width": 1440,
+    "height": 960
+  },
+  "07.04": {
+    "group": "Approvals",
+    "title": "Compare approved versions",
+    "path": "approvals/compare-approved-versions",
+    "width": 1440,
+    "height": 960
+  },
+  "07.05": {
+    "group": "Approvals",
+    "title": "Guest verification",
+    "path": "approvals/guest-verification",
+    "width": 1440,
+    "height": 960
+  },
+  "07.06": {
+    "group": "Approvals",
+    "title": "Guest review without an account",
+    "path": "approvals/guest-review-without-an-account",
+    "width": 1440,
+    "height": 960
+  },
+  "07.07": {
+    "group": "Approvals",
+    "title": "Client calendar",
+    "path": "approvals/client-calendar",
+    "width": 1440,
+    "height": 960
+  },
+  "07.08": {
+    "group": "Approvals",
+    "title": "Review an image post",
+    "path": "approvals/review-an-image-post",
+    "width": 1440,
+    "height": 960
+  },
+  "07.09": {
+    "group": "Approvals",
+    "title": "Review a text post",
+    "path": "approvals/review-a-text-post",
+    "width": 1440,
+    "height": 960
+  },
+  "07.10": {
+    "group": "Approvals",
+    "title": "Batch sign-off",
+    "path": "approvals/batch-sign-off",
+    "width": 1440,
+    "height": 960
+  },
+  "07.11": {
+    "group": "Approvals",
+    "title": "Review complete",
+    "path": "approvals/review-complete",
+    "width": 1440,
+    "height": 960
+  },
+  "07.12": {
+    "group": "Approvals",
+    "title": "Read-only client results",
+    "path": "approvals/read-only-client-results",
+    "width": 1440,
+    "height": 960
+  },
+  "07.13": {
+    "group": "Approvals",
+    "title": "Check the Facebook version",
+    "path": "approvals/check-the-facebook-version",
+    "width": 1440,
+    "height": 960
+  },
+  "07.14": {
+    "group": "Approvals",
+    "title": "Confirm exactly what will publish",
+    "path": "approvals/confirm-exactly-what-will-publish",
+    "width": 1440,
+    "height": 960
+  },
+  "07.15": {
+    "group": "Approvals",
+    "title": "Review one changed channel",
+    "path": "approvals/review-one-changed-channel",
+    "width": 1440,
+    "height": 960
+  },
+  "08.01": {
+    "group": "Inbox & alerts",
+    "title": "Public reply with brand context",
+    "path": "inbox",
+    "width": 1440,
+    "height": 960
+  },
+  "08.02": {
+    "group": "Inbox & alerts",
+    "title": "Direct message",
+    "path": "inbox/direct-message",
+    "width": 1440,
+    "height": 960
+  },
+  "08.03": {
+    "group": "Inbox & alerts",
+    "title": "Internal inbox note",
+    "path": "inbox/internal-inbox-note",
+    "width": 1440,
+    "height": 960
+  },
+  "08.04": {
+    "group": "Inbox & alerts",
+    "title": "Conversation filters",
+    "path": "inbox/conversation-filters",
+    "width": 1440,
+    "height": 960
+  },
+  "08.05": {
+    "group": "Inbox & alerts",
+    "title": "Notification preview",
+    "path": "inbox/notification-preview",
+    "width": 1440,
+    "height": 960
+  },
+  "08.06": {
+    "group": "Inbox & alerts",
+    "title": "Notification history",
+    "path": "inbox/notification-history",
+    "width": 1440,
+    "height": 960
+  },
+  "09.01": {
+    "group": "Results & reports",
+    "title": "Performance overview",
+    "path": "analytics",
+    "width": 1440,
+    "height": 960
+  },
+  "09.02": {
+    "group": "Results & reports",
+    "title": "Compare post performance",
+    "path": "analytics/compare-post-performance",
+    "width": 1440,
+    "height": 960
+  },
+  "09.03": {
+    "group": "Results & reports",
+    "title": "Accounts compared",
+    "path": "analytics/accounts-compared",
+    "width": 1440,
+    "height": 960
+  },
+  "09.04": {
+    "group": "Results & reports",
+    "title": "Combined post results",
+    "path": "analytics/combined-post-results",
+    "width": 1440,
+    "height": 960
+  },
+  "09.05": {
+    "group": "Results & reports",
+    "title": "Instagram account",
+    "path": "analytics/instagram-account",
+    "width": 1440,
+    "height": 960
+  },
+  "09.06": {
+    "group": "Results & reports",
+    "title": "CSV and PDF export",
+    "path": "analytics/csv-and-pdf-export",
+    "width": 1440,
+    "height": 960
+  },
+  "09.07": {
+    "group": "Results & reports",
+    "title": "All client reports",
+    "path": "analytics/all-client-reports",
+    "width": 1440,
+    "height": 960
+  },
+  "09.08": {
+    "group": "Results & reports",
+    "title": "Set up a client report",
+    "path": "analytics/set-up-a-client-report",
+    "width": 1440,
+    "height": 960
+  },
+  "09.09": {
+    "group": "Results & reports",
+    "title": "Write monthly commentary",
+    "path": "analytics/write-monthly-commentary",
+    "width": 1440,
+    "height": 960
+  },
+  "09.10": {
+    "group": "Results & reports",
+    "title": "May report — delivery and results",
+    "path": "analytics/may-report-delivery-and-results",
+    "width": 1440,
+    "height": 960
+  },
+  "09.11": {
+    "group": "Results & reports",
+    "title": "May report — highlights and next steps",
+    "path": "analytics/may-report-highlights-and-next-steps",
+    "width": 1440,
+    "height": 960
+  },
+  "09.12": {
+    "group": "Results & reports",
+    "title": "Share and automate delivery",
+    "path": "analytics/share-and-automate-delivery",
+    "width": 1440,
+    "height": 960
+  },
+  "09.13": {
+    "group": "Results & reports",
+    "title": "Choose the layout and measures",
+    "path": "analytics/choose-the-layout-and-measures",
+    "width": 1440,
+    "height": 960
+  },
+  "09.14": {
+    "group": "Results & reports",
+    "title": "Preview the editorial report",
+    "path": "analytics/preview-the-editorial-report",
+    "width": 1440,
+    "height": 960
+  },
+  "09.15": {
+    "group": "Results & reports",
+    "title": "Confirm delivery and follow up",
+    "path": "analytics/confirm-delivery-and-follow-up",
+    "width": 1440,
+    "height": 960
+  },
+  "09.16": {
+    "group": "Results & reports",
+    "title": "Compare cumulative and daily reach",
+    "path": "analytics/compare-cumulative-and-daily-reach",
+    "width": 1440,
+    "height": 960
+  },
+  "09.17": {
+    "group": "Results & reports",
+    "title": "Inspect the creative behind the numbers",
+    "path": "analytics/inspect-the-creative-behind-the-numbers",
+    "width": 1440,
+    "height": 960
+  },
+  "09.18": {
+    "group": "Results & reports",
+    "title": "Report on each client commitment",
+    "path": "analytics/report-on-each-client-commitment",
+    "width": 1440,
+    "height": 960
+  },
+  "09.19": {
+    "group": "Results & reports",
+    "title": "Understand combined reach",
+    "path": "analytics/understand-combined-reach",
+    "width": 1440,
+    "height": 960
+  },
+  "09.20": {
+    "group": "Results & reports",
+    "title": "Find and compare video posts",
+    "path": "analytics/find-and-compare-video-posts",
+    "width": 1440,
+    "height": 960
+  },
+  "09.21": {
+    "group": "Results & reports",
+    "title": "Compare the creative and the numbers",
+    "path": "analytics/compare-the-creative-and-the-numbers",
+    "width": 1440,
+    "height": 960
+  },
+  "10.01": { "group": "Brand & media", "title": "Client identity", "path": "library", "width": 1440, "height": 960 },
+  "10.02": {
+    "group": "Brand & media",
+    "title": "Writing style and voice test",
+    "path": "library/writing-style-and-voice-test",
+    "width": 1440,
+    "height": 960
+  },
+  "10.03": {
+    "group": "Brand & media",
+    "title": "Saved hashtags and locations",
+    "path": "library/saved-hashtags-and-locations",
+    "width": 1440,
+    "height": 960
+  },
+  "10.04": {
+    "group": "Brand & media",
+    "title": "Browse and pin media",
+    "path": "library/browse-and-pin-media",
+    "width": 1440,
+    "height": 960
+  },
+  "10.05": {
+    "group": "Brand & media",
+    "title": "Import from a connected source",
+    "path": "library/import-from-a-connected-source",
+    "width": 1440,
+    "height": 960
+  },
+  "10.06": {
+    "group": "Brand & media",
+    "title": "Image and text templates",
+    "path": "library/image-and-text-templates",
+    "width": 1440,
+    "height": 960
+  },
+  "11.01": {
+    "group": "Social connections",
+    "title": "Connected accounts and capabilities",
+    "path": "accounts",
+    "width": 1440,
+    "height": 960
+  },
+  "11.02": {
+    "group": "Social connections",
+    "title": "Choose who signs in",
+    "path": "accounts/choose-who-signs-in",
+    "width": 1440,
+    "height": 960
+  },
+  "11.03": {
+    "group": "Social connections",
+    "title": "Sign in on Instagram",
+    "path": "accounts/sign-in-on-instagram",
+    "width": 1440,
+    "height": 960
+  },
+  "11.04": {
+    "group": "Social connections",
+    "title": "Select Google Business locations",
+    "path": "accounts/select-google-business-locations",
+    "width": 1440,
+    "height": 960
+  },
+  "11.05": {
+    "group": "Social connections",
+    "title": "Send a connect link",
+    "path": "accounts/send-a-connect-link",
+    "width": 1440,
+    "height": 960
+  },
+  "11.06": {
+    "group": "Social connections",
+    "title": "Track client progress",
+    "path": "accounts/track-client-progress",
+    "width": 1440,
+    "height": 960
+  },
+  "11.07": {
+    "group": "Social connections",
+    "title": "Client connection email",
+    "path": "accounts/client-connection-email",
+    "width": 1440,
+    "height": 960
+  },
+  "11.08": {
+    "group": "Social connections",
+    "title": "Client account checklist",
+    "path": "accounts/client-account-checklist",
+    "width": 1440,
+    "height": 960
+  },
+  "11.09": {
+    "group": "Social connections",
+    "title": "Continue on TikTok",
+    "path": "accounts/continue-on-tiktok",
+    "width": 1440,
+    "height": 960
+  },
+  "11.10": {
+    "group": "Social connections",
+    "title": "Save partial connections",
+    "path": "accounts/save-partial-connections",
+    "width": 1440,
+    "height": 960
+  },
+  "11.11": {
+    "group": "Social connections",
+    "title": "All three connected",
+    "path": "accounts/all-three-connected",
+    "width": 1440,
+    "height": 960
+  },
+  "11.12": {
+    "group": "Social connections",
+    "title": "Expired link recovery",
+    "path": "accounts/expired-link-recovery",
+    "width": 1440,
+    "height": 960
+  },
+  "12.01": {
+    "group": "Getting started",
+    "title": "Set up an organization",
+    "path": "setup",
+    "width": 1440,
+    "height": 960
+  },
+  "12.02": {
+    "group": "Getting started",
+    "title": "Draft a kit from the website",
+    "path": "setup/draft-a-kit-from-the-website",
+    "width": 1440,
+    "height": 960
+  },
+  "12.03": {
+    "group": "Getting started",
+    "title": "Connect or start with drafts",
+    "path": "setup/connect-or-start-with-drafts",
+    "width": 1440,
+    "height": 960
+  },
+  "12.04": {
+    "group": "Getting started",
+    "title": "Plan a week or choose one draft",
+    "path": "setup/plan-a-week-or-choose-one-draft",
+    "width": 1440,
+    "height": 960
+  },
+  "12.05": {
+    "group": "Getting started",
+    "title": "First week with no posts",
+    "path": "setup/first-week-with-no-posts",
+    "width": 1440,
+    "height": 960
+  },
+  "12.06": {
+    "group": "Getting started",
+    "title": "Starter capacity upgrade",
+    "path": "setup/starter-capacity-upgrade",
+    "width": 1440,
+    "height": 960
+  },
+  "12.07": {
+    "group": "Getting started",
+    "title": "Preview a week from the client’s website",
+    "path": "setup/preview-a-week-from-the-client-s-website",
+    "width": 1440,
+    "height": 960
+  },
+  "12.08": {
+    "group": "Getting started",
+    "title": "Check the source and edit a suggestion",
+    "path": "setup/check-the-source-and-edit-a-suggestion",
+    "width": 1440,
+    "height": 960
+  },
+  "12.09": {
+    "group": "Getting started",
+    "title": "Keep private drafts while accounts connect",
+    "path": "setup/keep-private-drafts-while-accounts-connect",
+    "width": 1440,
+    "height": 960
+  },
+  "13.01": {
+    "group": "Settings & access",
+    "title": "Profile and sign-in",
+    "path": "settings",
+    "width": 1440,
+    "height": 960
+  },
+  "13.02": {
+    "group": "Settings & access",
+    "title": "Notification preferences",
+    "path": "settings/notification-preferences",
+    "width": 1440,
+    "height": 960
+  },
+  "13.03": {
+    "group": "Settings & access",
+    "title": "Feedback and bug report",
+    "path": "settings/feedback-and-bug-report",
+    "width": 1440,
+    "height": 960
+  },
+  "13.04": {
+    "group": "Settings & access",
+    "title": "Workspace settings",
+    "path": "settings/workspace-settings",
+    "width": 1440,
+    "height": 960
+  },
+  "13.05": {
+    "group": "Settings & access",
+    "title": "Approval workflow",
+    "path": "settings/approval-workflow",
+    "width": 1440,
+    "height": 960
+  },
+  "13.06": {
+    "group": "Settings & access",
+    "title": "AI provider and key",
+    "path": "settings/ai-provider-and-key",
+    "width": 1440,
+    "height": 960
+  },
+  "13.07": {
+    "group": "Settings & access",
+    "title": "Organization members",
+    "path": "settings/organization-members",
+    "width": 1440,
+    "height": 960
+  },
+  "13.08": {
+    "group": "Settings & access",
+    "title": "Pending invitations",
+    "path": "settings/pending-invitations",
+    "width": 1440,
+    "height": 960
+  },
+  "13.09": {
+    "group": "Settings & access",
+    "title": "Invite with workspace access",
+    "path": "settings/invite-with-workspace-access",
+    "width": 1440,
+    "height": 960
+  },
+  "13.10": {
+    "group": "Settings & access",
+    "title": "Workspace integrations",
+    "path": "settings/workspace-integrations",
+    "width": 1440,
+    "height": 960
+  },
+  "13.11": {
+    "group": "Settings & access",
+    "title": "Add a workspace to an AI tool",
+    "path": "settings/add-a-workspace-to-an-ai-tool",
+    "width": 1440,
+    "height": 960
+  },
+  "13.12": {
+    "group": "Settings & access",
+    "title": "Audit log",
+    "path": "settings/audit-log",
+    "width": 1440,
+    "height": 960
+  },
+  "14.01": { "group": "Billing", "title": "Plan and invoices", "path": "billing", "width": 1440, "height": 960 },
+  "14.02": {
+    "group": "Billing",
+    "title": "Upgrade with proration",
+    "path": "billing/upgrade-with-proration",
+    "width": 1440,
+    "height": 960
+  },
+  "14.03": {
+    "group": "Billing",
+    "title": "Downgrade and keep one workspace",
+    "path": "billing/downgrade-and-keep-one-workspace",
+    "width": 1440,
+    "height": 960
+  },
+  "14.04": {
+    "group": "Billing",
+    "title": "Pause or cancel",
+    "path": "billing/pause-or-cancel",
+    "width": 1440,
+    "height": 960
+  },
+  "14.05": {
+    "group": "Billing",
+    "title": "Confirm cancellation",
+    "path": "billing/confirm-cancellation",
+    "width": 1440,
+    "height": 960
+  },
+  "14.06": {
+    "group": "Billing",
+    "title": "Resume a canceled plan",
+    "path": "billing/resume-a-canceled-plan",
+    "width": 1440,
+    "height": 960
+  },
+  "16.01": {
+    "group": "Laptop layouts",
+    "title": "Approval queue   /   1280",
+    "path": "laptop",
+    "width": 1280,
+    "height": 800
+  },
+  "16.03": {
+    "group": "Laptop layouts",
+    "title": "Inbox   /   1280",
+    "path": "laptop/inbox-1280",
+    "width": 1280,
+    "height": 800
+  },
+  "16.05": {
+    "group": "Laptop layouts",
+    "title": "Busy week   /   1280",
+    "path": "laptop/busy-week-1280",
+    "width": 1280,
+    "height": 800
+  },
+  "16.02": {
+    "group": "Laptop layouts",
+    "title": "Approval queue   /   1024",
+    "path": "laptop/approval-queue-1024",
+    "width": 1024,
+    "height": 768
+  },
+  "16.04": {
+    "group": "Laptop layouts",
+    "title": "Inbox   /   1024",
+    "path": "laptop/inbox-1024",
+    "width": 1024,
+    "height": 768
+  },
+  "16.06": {
+    "group": "Laptop layouts",
+    "title": "Busy week   /   1024",
+    "path": "laptop/busy-week-1024",
+    "width": 1024,
+    "height": 768
+  },
+  "16.07": {
+    "group": "Laptop layouts",
+    "title": "Text composer   /   1280",
+    "path": "laptop/text-composer-1280",
+    "width": 1280,
+    "height": 800
+  },
+  "16.09": {
+    "group": "Laptop layouts",
+    "title": "Today   /   1280",
+    "path": "laptop/today-1280",
+    "width": 1280,
+    "height": 800
+  },
+  "16.08": {
+    "group": "Laptop layouts",
+    "title": "Text composer   /   1024",
+    "path": "laptop/text-composer-1024",
+    "width": 1024,
+    "height": 768
+  },
+  "16.10": {
+    "group": "Laptop layouts",
+    "title": "Today   /   1024",
+    "path": "laptop/today-1024",
+    "width": 1024,
+    "height": 768
+  },
+  "16.11": {
+    "group": "Laptop layouts",
+    "title": "Post preview   /   1280",
+    "path": "laptop/post-preview-1280",
+    "width": 1280,
+    "height": 800
+  },
+  "16.12": {
+    "group": "Laptop layouts",
+    "title": "Post preview   /   1024",
+    "path": "laptop/post-preview-1024",
+    "width": 1024,
+    "height": 768
+  }
+}
