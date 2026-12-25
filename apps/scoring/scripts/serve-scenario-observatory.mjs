@@ -19,10 +19,11 @@ const simulatorDirectory = resolve(
 const simulatorPath = resolve(simulatorDirectory, "index.html")
 const host = "127.0.0.1"
 const portArgument = process.argv.find((argument) => argument.startsWith("--port="))
-const port = Number(portArgument?.slice("--port=".length) ?? 4178)
+const portValue = portArgument?.slice("--port=".length) ?? "4178"
+const port = Number(portValue)
 
-if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
-  throw new TypeError("--port must be an integer from 1 to 65535")
+if (!portValue.trim() || !Number.isSafeInteger(port) || port < 0 || port > 65_535) {
+  throw new TypeError("--port must be an integer from 0 to 65535")
 }
 
 if (simulatorDirectoryValue !== undefined && simulatorDirectoryValue.length === 0) {
@@ -328,5 +329,11 @@ const server = createServer(async (request, response) => {
 })
 
 server.listen(port, host, () => {
-  process.stdout.write(`Scoring simulator: http://${host}:${port}/\n`)
+  const address = server.address()
+
+  if (!(address instanceof Object)) {
+    throw new Error("The simulator has no TCP address")
+  }
+
+  process.stdout.write(`Scoring simulator: http://${host}:${address.port}/\n`)
 })

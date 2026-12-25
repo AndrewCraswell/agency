@@ -1,9 +1,9 @@
 import { spawn, type ChildProcess } from "node:child_process"
 import { createHash } from "node:crypto"
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises"
-import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
+import { createInterface } from "node:readline"
 import { fileURLToPath } from "node:url"
 import { isString } from "es-toolkit"
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
@@ -39,41 +39,6 @@ const expectedPlannedMappings = {
   "SABRE-07": ["sabre.control-break-diagnostic-boundaries"]
 } as const
 
-async function availablePort(): Promise<number> {
-  const server = createServer()
-  await new Promise<void>((resolveReady, reject) => {
-    server.once("error", reject)
-    server.listen(0, "127.0.0.1", resolveReady)
-  })
-  const address = server.address()
-
-  if (!(address instanceof Object)) {
-    throw new Error("Unable to allocate observatory test port")
-  }
-
-  await new Promise<void>((resolveClosed, reject) => server.close((error) => (error ? reject(error) : resolveClosed())))
-
-  return address.port
-}
-
-async function waitForServer(url: string, acceptUnavailable = false): Promise<Response> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    try {
-      const response = await fetch(url)
-
-      if (response.ok || (acceptUnavailable && response.status === 503)) {
-        return response
-      }
-    } catch {
-      // The child is still starting.
-    }
-
-    await new Promise((resolveDelay) => setTimeout(resolveDelay, 50))
-  }
-
-  throw new Error("Observatory server did not become ready")
-}
-
 function simulatorHtml(assetName: string): string {
   return `<!doctype html><html><head><script type="module" src="/assets/${assetName}"></script></head><body><div id="root"></div></body></html>`
 }
@@ -87,28 +52,34 @@ async function writeSimulatorBuild(directory: string, assetName: string, asset: 
 }
 
 async function startObservatory(simulatorDirectory?: string): Promise<{ origin: string; process: ChildProcess }> {
-  const port = await availablePort()
-
   const serverProcess = spawn(
     process.execPath,
     [
       resolve(applicationDirectory, "scripts/serve-scenario-observatory.mjs"),
-      `--port=${port}`,
+      "--port=0",
       ...(simulatorDirectory === undefined ? [] : [`--simulator-directory=${simulatorDirectory}`])
     ],
-    { cwd: applicationDirectory, stdio: "ignore" }
+    { cwd: applicationDirectory, stdio: ["ignore", "pipe", "inherit"] }
   )
 
-  const origin = `http://127.0.0.1:${port}`
+  const output = createInterface({ input: serverProcess.stdout, signal: AbortSignal.timeout(15000) })
 
   try {
-    await waitForServer(origin, simulatorDirectory !== undefined)
+    for await (const line of output) {
+      const match = /^Scoring simulator: (http:\/\/127\.0\.0\.1:\d+)\/$/.exec(line)
+
+      if (match?.[1]) {
+        return { origin: match[1], process: serverProcess }
+      }
+    }
+
+    throw new Error("The observatory stopped or timed out before reporting its address")
   } catch (error) {
     serverProcess.kill()
     throw error
+  } finally {
+    output.close()
   }
-
-  return { origin, process: serverProcess }
 }
 
 describe("scenario observatory module integration", () => {
@@ -116,7 +87,7 @@ describe("scenario observatory module integration", () => {
     const server = await startObservatory()
     origin = server.origin
     serverProcess = server.process
-  }, 10_000)
+  }, 20_000)
 
   afterAll(() => {
     serverProcess?.kill()

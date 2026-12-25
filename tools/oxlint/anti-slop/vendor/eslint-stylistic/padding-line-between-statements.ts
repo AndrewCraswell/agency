@@ -22,7 +22,7 @@ import {
   LINEBREAKS,
   skipChainExpression
 } from "./padding-line-ast.ts"
-import type { PaddingType, SelectorOption, StatementMatcher } from "./padding-line-options.d.ts"
+import type { MessageIds, RuleOptions, SelectorOption, StatementMatcher } from "./padding-line-options.d.ts"
 
 const CJS_EXPORT = /^(?:module\s*\.\s*)?exports(?:\s*\.|\s*\[|$)/u
 const CJS_IMPORT = /^require\(/u
@@ -57,7 +57,7 @@ export type PolicyStatementOption<Extra extends string = never> =
   | [StatementMatcher | Extra, ...(StatementMatcher | Extra)[]]
 
 export type PolicyOptions<Extra extends string = never> = {
-  blankLine: PaddingType
+  blankLine: RuleOptions[number]["blankLine"]
   prev: PolicyStatementOption<Extra>
   next: PolicyStatementOption<Extra>
 }[]
@@ -583,7 +583,7 @@ export default function createPaddingLineRule<Extra extends string = never>(
       messages: {
         unexpectedBlankLine: "Unexpected blank line before this statement.",
         expectedBlankLine: "Expected blank line before this statement."
-      }
+      } satisfies Record<MessageIds, string>
     },
     create(context) {
       const sourceCode = context.sourceCode
