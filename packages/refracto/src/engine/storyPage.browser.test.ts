@@ -4,6 +4,18 @@ import { openStories } from "../fixtures/openStories.ts"
 import { summarizeRun } from "./gate.ts"
 
 describe("repeatable pages", () => {
+  /** Keeps the browser busy the way React does: it works in short turns, and only changes the page after the last one. */
+  const work = (ms: number, then: string) => `{
+    const { port1, port2 } = new MessageChannel()
+    const end = performance.now() + ${ms}
+    port1.onmessage = () => {
+      const turnEnd = performance.now() + 5
+      while (performance.now() < turnEnd);
+      if (performance.now() < end) { port2.postMessage(null) } else { ${then} }
+    }
+    port2.postMessage(null)
+  }`
+
   /** Runs a check inside a story. The story fails, with the values, when they differ. */
   const expectInPage = (script: string, expected: unknown) => `
     const actual = await (async () => {${script}})()
@@ -112,16 +124,7 @@ describe("repeatable pages", () => {
     await project.acceptEverything(await project.run({ late: show, busy: show, "after-animation": show }))
     const run = await project.run({
       late: `setTimeout(() => { ${show} }, 40)`,
-      // React works in short turns like these, and only changes the page after the last one.
-      busy: `
-        const { port1, port2 } = new MessageChannel()
-        const end = performance.now() + 400
-        port1.onmessage = () => {
-          const turnEnd = performance.now() + 5
-          while (performance.now() < turnEnd);
-          if (performance.now() < end) { port2.postMessage(null) } else { ${show} }
-        }
-        port2.postMessage(null)`,
+      busy: work(400, show),
       "after-animation": `
         root.innerHTML = "<p>Leaving</p>"
         const leave = root.firstChild.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 5000 })
@@ -129,6 +132,19 @@ describe("repeatable pages", () => {
     })
 
     expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 3, unstable: 0 })
+  })
+
+  it("loads a picture that appears while the page is busy", async () => {
+    const project = await createProject()
+    // The browser only loads it once someone scrolls near it, or once Refracto asks for it.
+    const show = `
+      const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><rect width='50' height='50' fill='red'/></svg>"
+      root.innerHTML = "<div style='height: 4000px'></div><img alt='' loading='lazy'>"
+      root.lastChild.src = "data:image/svg+xml," + encodeURIComponent(svg)`
+    await project.acceptEverything(await project.run({ picture: show }))
+    const run = await project.run({ picture: work(400, `${show}; ${work(200, "")}`) })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 1, unstable: 0 })
   })
 
   it("keeps a message that closes after a while", async () => {

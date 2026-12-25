@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Get everything ready that appears on a busy page before its first picture is taken, so that fewer stories need a second capture.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

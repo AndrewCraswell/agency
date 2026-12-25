@@ -190,8 +190,10 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
   const mostBusyMs = 1000
   const stabilizers = globalThis.__REFRACTO_STABILIZERS__
   let changedAt = performance.now()
+  let hasNewContent = false
   const noteChange = () => {
     changedAt = performance.now()
+    hasNewContent = true
   }
   const mutations = new MutationObserver(noteChange)
   const files = new PerformanceObserver(noteChange)
@@ -209,12 +211,15 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
 
   async function settle(): Promise<Rest> {
     for (let look = 1; ; look += 1) {
+      hasNewContent = false
       await stabilizers?.run("whenFinished")
       await nextFrames()
       await untilIdle()
       const unchangedMs = performance.now() - changedAt
 
-      if (unchangedMs >= quietMs || look === mostLooks) {
+      // On a busy page, a look can take longer than the quiet time. The stabilizers haven't seen what appeared during it,
+      // such as a picture that still has to load.
+      if ((unchangedMs >= quietMs && !hasNewContent) || look === mostLooks) {
         return { isStill: true }
       }
 
