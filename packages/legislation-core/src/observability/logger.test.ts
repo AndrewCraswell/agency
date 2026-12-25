@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { createLogger, errorContext } from "./logger"
 
 describe("createLogger", () => {

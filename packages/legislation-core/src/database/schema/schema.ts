@@ -34,14 +34,14 @@ const tsvector = customType<{ data: string }>({
 const xid8 = customType<{ data: string }>({ dataType: () => "xid8" })
 
 /** Source-declared only; missing keys remain unknown rather than copied from a participant or venue label. */
-export interface EventLocationPayload {
+export type EventLocationPayload = {
   address?: string
   name?: string
   room?: string
 }
 
 /** The provider may publish a stream or join URL without declaring the meeting remote. */
-export interface EventVirtualAccessPayload {
+export type EventVirtualAccessPayload = {
   url: string
 }
 

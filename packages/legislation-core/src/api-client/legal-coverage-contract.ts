@@ -1,3 +1,4 @@
+import { withParsedInput } from "@repo/legislation-core/input"
 import { z } from "zod"
 import { legalCapabilitySchema } from "../legal-text/reader-contract"
 import { pageSchema } from "./envelopes"
@@ -77,33 +78,35 @@ export const legalCoverageResponseSchema = pageSchema.extend({
   data: z.array(regulatoryCoverageSchema).max(100)
 })
 
-export function validateLegalCoverageResponse(value: unknown, request: LegalCoverageRequest) {
-  const input = legalCoverageRequestSchema.parse(request)
-  const response = legalCoverageResponseSchema.parse(value)
+export const validateLegalCoverageResponse = withParsedInput(
+  legalCoverageResponseSchema,
+  (response, request: LegalCoverageRequest) => {
+    const input = legalCoverageRequestSchema.parse(request)
 
-  if (
-    response.meta.limit !== input.limit ||
-    response.data.length > input.limit ||
-    response.meta.truncated !== (response.meta.nextCursor !== null) ||
-    (response.links.next === null) !== (response.meta.nextCursor === null) ||
-    new Set(response.data.map((row) => row.id)).size !== response.data.length ||
-    response.data.some(
-      (row) =>
-        row.edition.id !== row.id ||
-        (input.jurisdictionId !== undefined && row.jurisdictionId !== input.jurisdictionId) ||
-        (input.codeId !== undefined && row.code.id !== input.codeId) ||
-        (input.corpus !== undefined && row.corpus !== input.corpus) ||
-        (input.sourceId !== undefined && row.source.id !== input.sourceId) ||
-        Object.values(row.stages).some(
-          (stage) =>
-            stage.requestedEditions !== stage.availableEditions + stage.excludedEditions ||
-            (stage.status === "available" && stage.availableEditions !== 1) ||
-            (stage.status !== "available" && stage.excludedEditions !== 1)
-        )
-    )
-  ) {
-    throw new Error("legal_coverage_response_mismatch")
+    if (
+      response.meta.limit !== input.limit ||
+      response.data.length > input.limit ||
+      response.meta.truncated !== (response.meta.nextCursor !== null) ||
+      (response.links.next === null) !== (response.meta.nextCursor === null) ||
+      new Set(response.data.map((row) => row.id)).size !== response.data.length ||
+      response.data.some(
+        (row) =>
+          row.edition.id !== row.id ||
+          (input.jurisdictionId !== undefined && row.jurisdictionId !== input.jurisdictionId) ||
+          (input.codeId !== undefined && row.code.id !== input.codeId) ||
+          (input.corpus !== undefined && row.corpus !== input.corpus) ||
+          (input.sourceId !== undefined && row.source.id !== input.sourceId) ||
+          Object.values(row.stages).some(
+            (stage) =>
+              stage.requestedEditions !== stage.availableEditions + stage.excludedEditions ||
+              (stage.status === "available" && stage.availableEditions !== 1) ||
+              (stage.status !== "available" && stage.excludedEditions !== 1)
+          )
+      )
+    ) {
+      throw new Error("legal_coverage_response_mismatch")
+    }
+
+    return response
   }
-
-  return response
-}
+)

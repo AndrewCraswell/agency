@@ -1,4 +1,5 @@
-import { expect, it } from "vitest"
+import type { JsonValue } from "@repo/legislation-core/input"
+import { expect, it } from "vite-plus/test"
 import { legalCitationRequestSchema, validateLegalCitationResponse } from "./legal-citation-contract"
 
 const request = { citation: "21 CFR 177.2800", jurisdictionId: "jurisdiction:us" }
@@ -20,7 +21,7 @@ const candidate = {
     "/api/legal/versions/00000000-0000-4000-8000-000000000002/text?editionId=00000000-0000-4000-8000-000000000004"
 }
 
-const envelope = (data: unknown) => ({
+const envelope = (data: JsonValue) => ({
   data,
   links: { self: "/api/legal/provisions/resolve" },
   meta: { correlationId: "test", warnings: [] }

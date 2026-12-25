@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import { isTransientHttpStatus, isTransientRequestFailure, waitForRequestRetry } from "./request-retry"
 
 describe("dependency retry policy", () => {
@@ -30,9 +30,8 @@ describe("dependency retry policy", () => {
   it("interrupts an active retry delay without waiting for the next attempt", async () => {
     const controller = new AbortController()
     const result = waitForRequestRetry(5, controller.signal)
-    const failure = expect(result).rejects.toMatchObject({ name: "AbortError" })
     controller.abort()
-    await failure
+    await expect(result).rejects.toMatchObject({ name: "AbortError" })
   })
 
   it("rejects an already-aborted retry without starting a delay", async () => {

@@ -1,7 +1,7 @@
 import type { Client } from "@modelcontextprotocol/client"
 import type { JsonFields } from "@repo/legislation-core/input"
 import { researchResultFragmentSchema } from "@repo/legislation-core/research/result-pages"
-import { expect } from "vitest"
+import { expect } from "vite-plus/test"
 import { z } from "zod"
 
 export async function readFragmentedResult(

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import type { LegislationDatabase } from "@repo/legislation-core/database/database"
 import { LegislationError } from "@repo/legislation-core/domain/errors"
+import { withParsedInput, type JsonFields } from "@repo/legislation-core/input"
 import type { Telemetry } from "@repo/legislation-core/observability/telemetry"
 import { analyticsDataset, type AnalyticsDataset } from "@repo/legislation-core/research/analytics-catalog"
 import {
@@ -23,9 +24,7 @@ type CompiledAnalytics = {
   joinCount: number
 }
 
-export function compileAnalytics(input: unknown): CompiledAnalytics {
-  return compileAnalyticsQuery(analyticsQuerySchema.parse(input), false)
-}
+export const compileAnalytics = withParsedInput(analyticsQuerySchema, (query) => compileAnalyticsQuery(query, false))
 
 function compileAnalyticsQuery(query: AnalyticsQuery, hasOuterGrouping: boolean): CompiledAnalytics {
   const root = analyticsDataset(query.dataset)
@@ -69,7 +68,7 @@ function compileAnalyticsQuery(query: AnalyticsQuery, hasOuterGrouping: boolean)
     const parts = path.split(".")
     const name = parts.pop()
     let prefix = ""
-    let node: { dataset: AnalyticsDataset; alias: string } = { dataset: root, alias: "root" }
+    let node = { dataset: root, alias: "root" }
 
     if (!name) {
       return invalid("Invalid field")
@@ -478,9 +477,9 @@ function compileAnalyticsQuery(query: AnalyticsQuery, hasOuterGrouping: boolean)
   return { query, statement, unpaged, joinCount: joins.length }
 }
 
-export async function analyzeLegislation(database: LegislationDatabase, input: unknown, telemetry?: Telemetry) {
+export async function analyzeLegislation(database: LegislationDatabase, input: JsonFields, telemetry?: Telemetry) {
   const startedAt = performance.now()
-  const metadata: { input: unknown; databaseRows?: number } = { input }
+  const metadata = { input }
 
   async function observe<Result>(stage: string, operation: () => Promise<Result>) {
     try {
@@ -513,17 +512,15 @@ export async function analyzeLegislation(database: LegislationDatabase, input: u
 
   const response = await observe("execute", async () => {
     const result = await database.execute(statement)
-    metadata.databaseRows = result.rows.length
+    Object.assign(metadata, { databaseRows: result.rows.length })
 
     return result
   })
 
   return await observe("serialize", async () => {
-    const rows = z
-      .array(z.record(z.string(), z.json()))
-      .parse(JSON.parse(JSON.stringify(response.rows.slice(0, query.limit))))
-
-    const resultBytes = Buffer.byteLength(JSON.stringify(rows), "utf8")
+    const serialized = JSON.stringify(response.rows.slice(0, query.limit))
+    const rows = z.array(z.record(z.string(), z.json())).parse(JSON.parse(serialized))
+    const resultBytes = Buffer.byteLength(serialized, "utf8")
     Object.assign(metadata, { rowCount: rows.length, resultBytes, hasMore: response.rows.length > query.limit })
 
     if (resultBytes > 150_000) {

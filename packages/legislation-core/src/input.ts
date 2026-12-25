@@ -7,7 +7,19 @@ export function isDataObject(value: unknown): value is object {
 
 // Wire objects may omit optional properties. Absent keys read as undefined.
 export type JsonFields = { [key: string]: JsonValue | undefined }
+
 export type JsonValue = string | number | boolean | null | readonly (JsonValue | undefined)[] | JsonFields
+
+/** SQL results include native dates before HTTP or MCP serialization. */
+export type QueryResult =
+  | string
+  | boolean
+  | number
+  | Date
+  | null
+  | undefined
+  | readonly QueryResult[]
+  | { readonly [key: string]: QueryResult }
 
 /** Decode external input before calling domain code. Keep the parser's input and the operation's options. */
 export function withParsedInput<Input, Parsed, Options extends unknown[], Result>(

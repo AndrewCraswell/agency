@@ -1,5 +1,5 @@
 import pg from "pg"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { digest } from "./contracts"
 import { requireRights } from "./rights"
 import { assertRights, officialFederalRights, rightsPolicySchema } from "./storage-contract"

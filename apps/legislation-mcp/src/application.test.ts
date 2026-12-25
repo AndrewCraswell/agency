@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
+import type { JsonValue } from "@repo/legislation-core/input"
 import { generateKeyPair, SignJWT } from "jose"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { createMcpApplication } from "./application.js"
 
 const keys = await generateKeyPair("RS256")
@@ -41,7 +42,7 @@ async function token(audience: string, subject = "test-client") {
     .sign(keys.privateKey)
 }
 
-function request(bearer?: string, body: unknown = { jsonrpc: "2.0", id: 1, method: "tools/list" }) {
+function request(bearer?: string, body: JsonValue = { jsonrpc: "2.0", id: 1, method: "tools/list" }) {
   return new Request(environment.WORKOS_MCP_AUDIENCE, {
     method: "POST",
     headers: {
@@ -199,9 +200,11 @@ describe("standalone MCP composition", () => {
     expect(fetch).toHaveBeenCalledTimes(2)
     const [issuer, issuerInit] = fetch.mock.calls[0] ?? []
     const [api, apiInit] = fetch.mock.calls[1] ?? []
-    expect(String(issuer)).toBe("https://auth.example.test/oauth2/token")
-    expect(String(issuerInit?.body)).not.toContain(incoming)
-    expect(String(api)).toContain("https://api.example.test/api/bills/")
+    expect(issuer instanceof URL ? issuer.href : issuer).toBe("https://auth.example.test/oauth2/token")
+    expect(issuerInit?.body instanceof URLSearchParams ? issuerInit.body.toString() : issuerInit?.body).not.toContain(
+      incoming
+    )
+    expect(api instanceof URL ? api.href : api).toContain("https://api.example.test/api/bills/")
     expect(new Headers(apiInit?.headers).get("authorization")).toBe("Bearer dedicated-api-token")
     expect(apiInit?.redirect).toBe("error")
   })

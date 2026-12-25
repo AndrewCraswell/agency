@@ -7,11 +7,11 @@ import * as Sentry from "@sentry/node"
 import { isBoolean, isNumber, isString } from "es-toolkit"
 import { z } from "zod"
 
-function safeRecord(value: unknown) {
+function safeRecord<Attributes extends object>(value: Attributes) {
   return z.record(z.string(), z.unknown()).parse(sanitizeTelemetry(value))
 }
 
-function safeSpanAttributes(value: unknown) {
+function safeSpanAttributes<Attributes extends object>(value: Attributes) {
   const attributes: Record<string, string | number | boolean> = {}
 
   for (const [key, item] of Object.entries(safeRecord(value))) {
@@ -49,7 +49,7 @@ export function mcpSentryOptions(environment: NodeJS.ProcessEnv): Sentry.NodeOpt
         extra: event.extra ? safeRecord(event.extra) : undefined,
         breadcrumbs: event.breadcrumbs?.map((crumb) => ({
           ...crumb,
-          message: String(sanitizeTelemetry(crumb.message ?? "")),
+          message: z.string().parse(sanitizeTelemetry(crumb.message ?? "")),
           data: crumb.data ? safeRecord(crumb.data) : undefined
         })),
         exception: event.exception
@@ -57,7 +57,7 @@ export function mcpSentryOptions(environment: NodeJS.ProcessEnv): Sentry.NodeOpt
               ...event.exception,
               values: event.exception.values?.map((value) => ({
                 ...value,
-                value: String(sanitizeTelemetry(value.value ?? "")),
+                value: z.string().parse(sanitizeTelemetry(value.value ?? "")),
                 stacktrace: value.stacktrace
                   ? {
                       ...value.stacktrace,

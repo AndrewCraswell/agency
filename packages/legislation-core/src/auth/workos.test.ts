@@ -1,7 +1,7 @@
 import type { JsonFields } from "@repo/legislation-core/input"
 import { isNumber, isString } from "es-toolkit"
 import { generateKeyPair, exportJWK, createLocalJWKSet, SignJWT } from "jose"
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vite-plus/test"
 import { AuthenticationError, createWorkosAuthenticator, extractBearerToken } from "./workos"
 
 const issuer = "https://authkit.example"

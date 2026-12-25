@@ -1,7 +1,8 @@
+import type { JsonFields } from "@repo/legislation-core/input"
 import { compileAnalytics } from "@repo/legislation-core/research/analytics"
 import { PgDialect } from "drizzle-orm/pg-core"
 import pg from "pg"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
 
 const url = process.env.LEGISLATION_ANALYTICS_TEST_DATABASE_URL
 const suite = url ? describe : describe.skip
@@ -31,7 +32,7 @@ test_vote_positions(vote_id,source_identity,person_id,option) as (values
  ('vote:2','unresolved',null::text,'not-voting'))
 `
 
-async function execute(input: unknown) {
+async function execute(input: JsonFields) {
   const query = new PgDialect().sqlToQuery(compileAnalytics(input).statement)
   let text = query.sql
 
