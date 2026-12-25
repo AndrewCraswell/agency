@@ -30,9 +30,6 @@ export const crowdedRun = await findRun("1050", createDemoSource({ isCrowded: tr
 /** Six changes that many screenshots share. */
 export const wideRun = await findRun("1039")
 
-/** Its card ignores the day it was updated. */
-const textRun = await findRun("1043")
-
 async function findRun(id: string, from = source): Promise<RunDetails> {
   return find(await from.loadRun(id), `run ${id}`)
 }
@@ -53,11 +50,6 @@ export function sampleChange(id: string): Change {
 
 export function sampleShot(id: string): Shot {
   return find(sampleChange(id).shots[0], `picture of ${id}`)
-}
-
-/** A story that ignores one of its words, which is why its pictures to compare are different ones. */
-export function sampleIgnoringShot(): Shot {
-  return find(textRun.changes.find(({ id }) => id === "card--elevated")?.shots[0], "picture with an ignored word")
 }
 
 /** One of the conversations about `reviewRun`. */
