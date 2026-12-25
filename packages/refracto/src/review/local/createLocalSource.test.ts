@@ -586,6 +586,39 @@ describe("submitting a review", () => {
     })
 
     expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved", counts: { approved: 1, open: 0 } })
+    expect((await records.loadRun("run-1"))?.results).toMatchObject([
+      { ignoreReasons: { [contrast.rule]: "The brand needs this color" } }
+    ])
+  })
+
+  it("shows an issue that was ignored in the terminal, and keeps its reason when the picture is approved", async () => {
+    const { visual } = createEdit("card--default").outcome as Extract<StoryResult["outcome"], { status: "captured" }>
+    const accessibility = {
+      status: "checked",
+      reused: false,
+      strict: false,
+      violations: [{ ...contrast, isNew: true }]
+    } as const
+    const run = createRun([createEdit("card--default", { outcome: { ...newOutcome, visual, accessibility } })])
+    const { source, records, blobs } = await openRun(run)
+    await blobs.write(approvedImage, new Uint8Array(24))
+    const [{ key, baseline }] = run.results as [StoryResult]
+    await records.updateBaselines(run, [{ key, from: null, to: baseline }])
+    const reasons = { [contrast.rule]: "Fix is planned" }
+    await saveDecisions(records, run, [{ key, part: "violations", decision: "accepted", reasons }], run)
+
+    expect(await source.loadRun("run-1")).toMatchObject({
+      changes: [{ issues: [{ id: contrast.rule, states: { default: "ignored" } }] }]
+    })
+
+    await source.submitReview("run-1", {
+      verdicts: { "card--default": { default: "approved" } },
+      acceptedIssues: {},
+      note: ""
+    })
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved" })
+    expect((await records.loadRun("run-1"))?.results).toMatchObject([{ ignoreReasons: reasons }])
   })
 
   it("refuses a decision about a mode that the run doesn’t have", async () => {

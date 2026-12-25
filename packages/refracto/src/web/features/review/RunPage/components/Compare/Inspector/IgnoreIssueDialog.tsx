@@ -13,6 +13,7 @@ import {
   Option
 } from "@fluentui/react-components"
 import { useState } from "react"
+import { IGNORE_REASONS } from "../../../../../../../review/ignoreReasons.ts"
 import type { Issue } from "../../../../../../../review/model.ts"
 import { useIgnoreIssueDialogStyles } from "./IgnoreIssueDialog.styles.ts"
 
@@ -20,8 +21,6 @@ export interface IgnoreIssueDialogProps {
   issue: Issue
   onIgnore: (reason: string) => void
 }
-
-const REASONS = ["Fix is planned", "Not a real issue", "Only used in Storybook"]
 
 export function IgnoreIssueDialog({ issue, onIgnore }: IgnoreIssueDialogProps) {
   const classes = useIgnoreIssueDialogStyles()
@@ -46,7 +45,7 @@ export function IgnoreIssueDialog({ issue, onIgnore }: IgnoreIssueDialogProps) {
                 placeholder="Choose a reason"
                 onOptionSelect={(_, { optionValue }) => setReason(optionValue ?? "")}
               >
-                {REASONS.map((text) => (
+                {IGNORE_REASONS.map((text) => (
                   <Option key={text}>{text}</Option>
                 ))}
               </Dropdown>

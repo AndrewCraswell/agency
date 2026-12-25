@@ -1,32 +1,51 @@
 import path from "node:path"
 import { cancel, confirm, intro, isCancel, log, outro, select } from "@clack/prompts"
 import type { ImageComparison, RunRecord, StoryResult } from "../contracts/runRecord.ts"
-import { checkBranch, findPreviousComparison, saveDecisions } from "../engine/decisions.ts"
+import { checkBranch, findPreviousComparison, saveDecisions, type ReviewDecision } from "../engine/decisions.ts"
 import { describeEnvironmentChange } from "../engine/environmentChange.ts"
 import { needsReview, summarizeRun, type ReviewPart } from "../engine/gate.ts"
 import { plural } from "../plural.ts"
+import { IGNORE_REASONS } from "../review/ignoreReasons.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { loadLatestRun } from "./decide.ts"
 import { exportPicture } from "./exportPicture.ts"
+import { ignoreNewIssues, listNewIssues, rejectNewIssues } from "./issues.ts"
 import { openExternally } from "./openExternally.ts"
 import { describeComparison, describeViolation, storyLabel } from "./output.ts"
 import { readGitDetails } from "./processes.ts"
 
-type Answer = "accepted" | "rejected" | "open" | "skip" | "stop"
+/** The decisions to save, or what to do without any. */
+type Answer = readonly ReviewDecision[] | "skip" | "stop"
+
+interface ImageStep {
+  part: "image"
+  result: StoryResult
+}
+
+/** Ignoring an issue is about the whole story, so one question covers every mode that has new ones. */
+interface IssuesStep {
+  part: "violations"
+  results: readonly StoryResult[]
+}
+
+type ReviewStep = ImageStep | IssuesStep
 
 /** Steps through the latest run's results, saving each decision as it is made. Returns the exit code. */
 export async function review(): Promise<number> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    throw new Error("Review needs an interactive terminal. Use `refracto accept` or `refracto reject` instead.")
+    throw new Error(
+      "Review needs an interactive terminal. Use `refracto accept`, `refracto ignore`, or `refracto reject` instead."
+    )
   }
 
   const config = await loadConfig(process.cwd())
   let run = await loadLatestRun(config)
   const steps = listSteps(run)
   const matching = steps.filter(
-    ({ result, part }) => part === "image" && findPreviousComparison(result)?.status === "same"
+    (step): step is ImageStep => step.part === "image" && findPreviousComparison(step.result)?.status === "same"
   )
-  const individual = steps.filter((step) => !matching.includes(step))
+  const together = new Set<ReviewStep>(matching)
+  const individual = steps.filter((step) => !together.has(step))
   const readCheckout = () => readGitDetails(process.cwd())
 
   if (steps.length > 0) {
@@ -41,7 +60,11 @@ export async function review(): Promise<number> {
   }
 
   for (const [index, step] of individual.entries()) {
-    const answer = await askAbout(config, run, step, `${index + 1} of ${individual.length}`)
+    const position = `${index + 1} of ${individual.length}`
+    const answer =
+      step.part === "image"
+        ? await askAboutImage(config, run, step.result, position)
+        : await askAboutIssues(step.results, position)
 
     if (answer === "stop") {
       cancel("Stopped. The decisions you made are saved.")
@@ -50,8 +73,7 @@ export async function review(): Promise<number> {
     }
 
     if (answer !== "skip") {
-      const decision = { key: step.result.key, part: step.part, decision: answer }
-      run = await saveDecisions(config.records, run, [decision], await readCheckout())
+      run = await saveDecisions(config.records, run, answer, await readCheckout())
     }
   }
 
@@ -73,27 +95,33 @@ export async function review(): Promise<number> {
   }
 
   const { passed } = summarizeRun(run)
-  outro(passed ? "Every result is accepted." : "Some results are still rejected, failed, or waiting for review.")
+  outro(passed ? "Nothing left to review." : "Some results are still rejected, failed, or waiting for review.")
 
   return passed ? 0 : 1
 }
 
-interface ReviewStep {
-  result: StoryResult
-  part: ReviewPart
-}
-
-/** Lists what is left to decide. After a browser upgrade, the stories that changed most come first. */
+/**
+ * Lists what is left to decide. After a browser upgrade, the stories that changed most come first. The issues of a story
+ * come after the images of the modes that have them.
+ */
 export function listSteps(run: RunRecord): ReviewStep[] {
   const results = run.results.some((result) => findPreviousComparison(result))
     ? run.results.toSorted((a, b) => differentShare(b) - differentShare(a))
     : run.results
-
-  return results.flatMap((result) =>
-    (["image", "violations"] as const)
-      .filter((part) => needsReview(result, part) && result.decisions[part] === null)
-      .map((part) => ({ result, part }))
+  const isOpen = (result: StoryResult, part: ReviewPart) => needsReview(result, part) && result.decisions[part] === null
+  const withIssues = Map.groupBy(
+    results.filter((result) => isOpen(result, "violations")),
+    ({ storyId }) => storyId
   )
+
+  return results.flatMap((result): ReviewStep[] => {
+    const modes = withIssues.get(result.storyId) ?? []
+
+    return [
+      ...(isOpen(result, "image") ? [{ part: "image" as const, result }] : []),
+      ...(modes.at(-1) === result ? [{ part: "violations" as const, results: modes }] : [])
+    ]
+  })
 }
 
 function differentShare(result: StoryResult): number {
@@ -116,20 +144,20 @@ function findComparison(result: StoryResult): ImageComparison | null {
   return outcome.visual.status === "changed" ? outcome.visual.comparison : findPreviousComparison(result)
 }
 
-async function askAbout(
+async function askAboutImage(
   config: ResolvedConfig,
   run: RunRecord,
-  { result, part }: ReviewStep,
+  result: StoryResult,
   position: string
-): Promise<Exclude<Answer, "open">> {
-  const images = part === "image" ? await exportImages(config, run, result) : []
+): Promise<Answer> {
+  const images = await exportImages(config, run, result)
   log.step(`${position}: ${storyLabel(result)}`)
-  log.message([...describeStep(result, part), ...images.map((file) => path.relative(process.cwd(), file))].join("\n"))
+  log.message([...describeImage(result), ...images.map((file) => path.relative(process.cwd(), file))].join("\n"))
 
   while (true) {
-    const answer = await select<Answer>({
+    const answer = await select<"accepted" | "rejected" | "open" | "skip" | "stop">({
       showInstructions: false,
-      message: part === "image" ? "Accept this image?" : "Accept these violations?",
+      message: "Accept this image?",
       options: [
         { value: "accepted", label: "Accept" },
         { value: "rejected", label: "Reject" },
@@ -145,6 +173,10 @@ async function askAbout(
       return "stop"
     }
 
+    if (answer === "accepted" || answer === "rejected") {
+      return [{ key: result.key, part: "image", decision: answer }]
+    }
+
     if (answer !== "open") {
       return answer
     }
@@ -155,21 +187,51 @@ async function askAbout(
   }
 }
 
-function describeStep(result: StoryResult, part: ReviewPart): string[] {
-  const { outcome } = result
+/** Asks about the new issues of a story, and why to ignore them. Choosing from a list always gives a reason. */
+async function askAboutIssues(results: readonly StoryResult[], position: string): Promise<Answer> {
+  const issues = listNewIssues(results)
+  const modes = results.map(({ mode }) => mode).join(", ")
+  log.step(`${position}: ${storyLabel({ ...results[0]!, mode: modes })}`)
+  log.message(issues.map(describeViolation).join("\n"))
+  const answer = await select<"ignore" | "reject" | "skip" | "stop">({
+    showInstructions: false,
+    message: issues.length === 1 ? "Ignore this issue?" : `Ignore these ${issues.length} issues?`,
+    options: [
+      { value: "ignore", label: "Ignore" },
+      { value: "reject", label: "Reject" },
+      { value: "skip", label: "Decide later" },
+      { value: "stop", label: "Stop reviewing" }
+    ]
+  })
 
+  if (isCancel(answer)) {
+    return "stop"
+  }
+
+  if (answer === "reject") {
+    return rejectNewIssues(results)
+  }
+
+  if (answer !== "ignore") {
+    return answer
+  }
+
+  const reason = await select({
+    showInstructions: false,
+    message: "Choose a reason",
+    options: IGNORE_REASONS.map((value) => ({ value, label: value }))
+  })
+
+  return isCancel(reason) ? "stop" : ignoreNewIssues(results, reason)
+}
+
+function describeImage({ outcome }: StoryResult): string[] {
   if (outcome.status === "removed") {
     return ["This story is no longer in the Storybook. Accept to delete its baseline."]
   }
 
   if (outcome.status !== "captured") {
     return []
-  }
-
-  if (part === "violations") {
-    return outcome.accessibility.status === "checked"
-      ? outcome.accessibility.violations.filter(({ isNew }) => isNew).map(describeViolation)
-      : []
   }
 
   const { visual } = outcome

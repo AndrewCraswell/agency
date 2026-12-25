@@ -169,7 +169,8 @@ const result = z
     isFlaky: z.boolean().optional(),
     outcome,
     decisions: z.object({ image: z.null(), violations: z.null(), failure: approval }),
-    heldApprovals: approval
+    heldApprovals: approval,
+    ignoreReasons: approval
   })
   .refine(({ key, storyId, mode }) => key === `${storyId}/${mode}`, "The key belongs to another story.")
 

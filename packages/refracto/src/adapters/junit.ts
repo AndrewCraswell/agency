@@ -149,14 +149,14 @@ function describeAccessibility(accessibility: AccessibilityResult): Pick<TestCas
   if (blocking.length > 0) {
     return {
       outcome: "failed",
-      message: `${strict ? "Accessibility violations" : "New accessibility violations"}: ${blocking.length}`,
+      message: `${strict ? "Accessibility issues" : "New accessibility issues"}: ${blocking.length}`,
       details: blocking.map(formatViolation).join("\n\n")
     }
   }
 
   return {
     outcome: "passed",
-    message: violations.length > 0 ? `Accepted violations:\n${violations.map(formatViolation).join("\n\n")}` : "",
+    message: violations.length > 0 ? `Ignored issues:\n${violations.map(formatViolation).join("\n\n")}` : "",
     details: ""
   }
 }

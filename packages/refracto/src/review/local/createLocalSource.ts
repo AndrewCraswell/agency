@@ -179,8 +179,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const review = {
         reviewer: options.me,
         submittedAt: new Date().toISOString(),
-        note: submission.note,
-        reasons: submission.acceptedIssues
+        note: submission.note
       }
       // Looks for each approved picture itself, because one that a run has the size of can be gone by now.
       const decisions = await toDecisions(run, submission, createPictureFinder(blobs).find)

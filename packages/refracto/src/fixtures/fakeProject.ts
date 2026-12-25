@@ -8,7 +8,6 @@ import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { CaptureRunner, CaptureSession } from "../contracts/captureRunner.ts"
 import type { RunRecord, StoryOutcome } from "../contracts/runRecord.ts"
 import { applyDecisions } from "../engine/decisions.ts"
-import { needsReview } from "../engine/gate.ts"
 import { runStorybook, type RunOptions } from "../engine/run.ts"
 import type { SavedCaptures } from "../engine/storySelection.ts"
 import { createFakeStorybook } from "./fakeStorybook.ts"
@@ -103,11 +102,10 @@ export async function createProject() {
     async acceptEverything(run: RunRecord) {
       const { changes } = applyDecisions(
         run,
-        run.results.flatMap((result) =>
-          (["image", "violations"] as const)
-            .filter((part) => needsReview(result, part))
-            .map((part) => ({ key: result.key, part, decision: "accepted" }))
-        )
+        run.results.flatMap(({ key }) => [
+          { key, part: "image", decision: "accepted" },
+          { key, part: "violations", decision: "accepted", reasons: {} }
+        ])
       )
       const { project, branch, commit, environment } = run
       await records.updateBaselines({ project, branch, commit, environment }, changes)
