@@ -201,6 +201,8 @@ export const PointingAtAPart: Story = {
     await waitFor(() => expect(findTool()).toBeEnabled())
     await userEvent.click(findTool())
     await canvas.findByRole("button", { name: "Comment on the picture (C)", pressed: true })
+    // The pointer stays on the tool, so its tooltip opens a moment later.
+    await screen.findByRole("tooltip", { name: "Comment on the picture (C)" })
   }
 }
 

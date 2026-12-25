@@ -101,5 +101,7 @@ export const ReplyNotSent: Story = {
     await userEvent.type(await canvas.findByRole("textbox", { name: "Reply" }), "Thanks, that helps")
     await userEvent.click(canvas.getByRole("button", { name: "Send (Enter)" }))
     await canvas.findByText("Not sent. Your words are still here.")
+    // The pointer stays on the button, so its tooltip opens a moment later.
+    await screen.findByRole("tooltip", { name: "Send (Enter)" })
   }
 }
