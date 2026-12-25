@@ -43,12 +43,14 @@ export async function paintDifference(
   canvas.width = width
   canvas.height = height
 
+  const place = (size: Pick<Picture, "height" | "width">) => toPixels([-frame[0], -frame[1], size.width, size.height])
+
   const paint = ({ page }: Picture, image: HTMLImageElement) => {
     context.fillStyle = after.background
     context.fillRect(0, 0, width, height)
 
     if (page) {
-      paintRest(context, image, toPixels([-frame[0], -frame[1], page.width, page.height]))
+      paintRest(context, image, place(page))
     }
 
     context.drawImage(image, -left, -top)
@@ -58,6 +60,10 @@ export async function paintDifference(
   paint(after, images[1])
   const output = context.getImageData(0, 0, width, height)
   paint(before, images[0])
+
+  if (before.page || after.page) {
+    clearUnshared(context, place(before), place(after))
+  }
 
   for (const [areaLeft, areaTop, areaWidth, areaHeight] of (after.ignored ?? []).map(toPixels)) {
     // The picture before can still show the element, so it gets what the other one has there.
@@ -73,8 +79,12 @@ export async function paintDifference(
     const green = data[index + 1]!
     const blue = data[index + 2]!
 
+    // What was cleared differs by more than any limit, because everything else is opaque.
     const difference =
-      Math.abs(old[index]! - red) + Math.abs(old[index + 1]! - green) + Math.abs(old[index + 2]! - blue)
+      Math.abs(old[index]! - red) +
+      Math.abs(old[index + 1]! - green) +
+      Math.abs(old[index + 2]! - blue) +
+      Math.abs(old[index + 3]! - data[index + 3]!)
 
     const gray = red * 0.3 + green * 0.59 + blue * 0.11
 
@@ -94,6 +104,18 @@ function paintRest(context: CanvasRenderingContext2D, image: HTMLImageElement, [
   context.drawImage(image, lastX, 0, 1, lastY + 1, left + lastX, top, width - lastX, lastY + 1)
   context.drawImage(image, 0, lastY, lastX + 1, 1, left, top + lastY, lastX + 1, height - lastY)
   context.drawImage(image, lastX, lastY, 1, 1, left + lastX, top + lastY, width - lastX, height - lastY)
+}
+
+/** Clears what only one of two pictures has. Both go on to the end of the page, which hides that one of them is larger. */
+function clearUnshared(
+  context: CanvasRenderingContext2D,
+  [left, top, oldWidth, oldHeight]: Box,
+  [, , width, height]: Box
+) {
+  const right = left + Math.min(oldWidth, width)
+  const bottom = top + Math.min(oldHeight, height)
+  context.clearRect(right, top, Math.abs(width - oldWidth), width > oldWidth ? height : oldHeight)
+  context.clearRect(left, bottom, height > oldHeight ? width : oldWidth, Math.abs(height - oldHeight))
 }
 
 async function loadImage(url: string): Promise<HTMLImageElement> {
