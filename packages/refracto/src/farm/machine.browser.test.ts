@@ -1,8 +1,11 @@
 import { expect, it } from "vite-plus/test"
 import { summarizeRun } from "../engine/gate.ts"
+import { packStorybook } from "../engine/storybookPackage.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
+import { createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
 import { startLocalFarm } from "../fixtures/localFarm.ts"
 import type { Preparation } from "./coordinator.ts"
+import { fileKey } from "./farmAt.ts"
 import { readMachineProgram } from "./machineProgram.ts"
 
 /** So little time that a run gets all of its machines. */
@@ -65,6 +68,37 @@ it("captures this run's Storybook after warming up with the last one", async () 
 
   expect(outcomeOf(run, "calm/default")).toMatchObject({ visual: { status: "unchanged" } })
   expect(outcomeOf(run, "busy/default")).toMatchObject({ visual: { status: "changed" } })
+}, 60_000)
+
+it("doesn't wait for the end of a warm-up when most of the code is new", async () => {
+  const files = "f".repeat(64)
+
+  const farm = await startLocalFarm({
+    warmsUp: true,
+    warmUpMs: 3000,
+    changeLastRun: (run) => ({ ...run, preparation: { ...run.preparation, files } })
+  })
+
+  const endless = await createFakeViteStorybook({ calm: "await new Promise(() => undefined)" })
+  const { bytes } = await packStorybook(endless, endless)
+  await farm.objects.write(fileKey(files), bytes, { contentType: "application/zstd" })
+  const project = await createProject()
+  const program = await readMachineProgram()
+
+  const runOnFarm = async () =>
+    project.run(
+      await createFakeViteStorybook({ calm: `document.querySelector("#storybook-root").innerHTML = "Calm"` }),
+      {
+        farm: await farm.open({ ...HURRY, machines: 1, program }),
+        blobs: farm.images,
+        timeoutMs: 60_000
+      }
+    )
+
+  await project.acceptEverything(await runOnFarm())
+
+  expect(summarizeRun(await runOnFarm())).toMatchObject({ unchanged: 1, failed: 0 })
+  expect(farm.countMachines()).toBe(2)
 }, 60_000)
 
 it.each<[string, (last: Preparation) => Preparation]>([

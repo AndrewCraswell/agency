@@ -66,6 +66,8 @@ export function createWarmUp<Story>(options: {
     load: () => load,
     /** How long the first story of a page took. Null when no page has finished one. */
     startMs: (): number | null => startMs,
+    /** Whether the pages take so long for their first story that a warm-up only helps if the code is still the same. */
+    isSlow: (): boolean => (startMs ?? readTime() - Math.min(readTime(), ...began.values())) > LONGEST_START_MS,
     /** Returns the next story for a page, or null when it is warm. */
     async next(this: void, page: number): Promise<Story | null> {
       const count = taken.get(page) ?? 0

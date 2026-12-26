@@ -17,6 +17,7 @@ import { createExtraPages } from "./extraPages.ts"
 import { fileKey } from "./farmAt.ts"
 import { httpObjects } from "./httpObjects.ts"
 import { connectToRun } from "./machineLink.ts"
+import { hasMostlyNewCode } from "./newCode.ts"
 import { objectCache, type ObjectCache } from "./objectCache.ts"
 import type { Room } from "./room.ts"
 import { createWarmUp } from "./warmUp.ts"
@@ -32,7 +33,8 @@ const address = process.env.REFRACTO_FARM ?? "http://farm.refracto"
 
 const run = connectToRun(address, {
   onTasks: (tasks) => tasks.forEach(({ note }) => note && checks?.expect(note)),
-  pages: () => pages.count()
+  pages: () => pages.count(),
+  isWarmUpUseless: () => isWarmUpUseless
 })
 
 const mostPages = Number(process.env.REFRACTO_PAGES ?? availableParallelism())
@@ -41,7 +43,11 @@ const mostPages = Number(process.env.REFRACTO_PAGES ?? availableParallelism())
 const surePages = Math.ceil(mostPages / 2)
 const pages = createExtraPages({ usual: surePages, most: mostPages, measure: measureRoom })
 let isPrepared = false
-const taken = new Map<string, { id: number; startedStory: number }>()
+let isWarmUpUseless = false
+const taken = new Map<string, { id: number; startedStory: number; isFirst: boolean }>()
+
+/** The pages that have had a story of this run. */
+const started = new Set<number>()
 const { objects, whenWritten } = writeBehind(httpObjects("the farm", run.send))
 let checks: ObjectCache | null = null
 
@@ -89,7 +95,8 @@ async function capture() {
  * Captures a few stories of the last run's Storybook, and throws the pictures away. Then it goes on with the real ones in
  * the same pages. The first pictures of a page take several times as long, because it still has to read and compile the
  * Storybook's code. A machine that waits for a Storybook to be built can do that in the meantime. Most of the code is the
- * same in the next build. Returns false if these pages can't be used for this run.
+ * same in the next build. If it isn't, a warm-up that still runs would only keep the machine from starting with the new one.
+ * Returns false if these pages can't be used for this run.
  */
 async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>): Promise<boolean> {
   const last = await run.readLastPreparation()
@@ -109,10 +116,27 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
   })
 
   let warmingUp = mostPages
+  let isGivenUp = false
+
+  // Without a browser, all that the pages were doing ends at once. The next one to connect gets a new browser.
+  const pagesToWarm: CaptureSession = {
+    ...session,
+    connect: () => (isGivenUp ? Promise.reject(new Error("The warm-up is over.")) : session.connect())
+  }
+
+  const giveUpIfUseless = async ({ storybook }: Loaded) => {
+    if (hasMostlyNewCode(storybook.siteFiles, loaded.storybook.siteFiles)) {
+      isWarmUpUseless = warmUp.isSlow()
+      isGivenUp = warmingUp > 0
+      await (isGivenUp && session.close())
+    }
+  }
+
+  preparing.then(giveUpIfUseless).catch(() => undefined)
   const { promise: isWarm, resolve: endWarmUp } = Promise.withResolvers<void>()
   let isUsable: Promise<boolean> | null = null
 
-  const capturing = captureWith(session, loaded, {
+  const capturing = captureWith(pagesToWarm, loaded, {
     isReplacedLater: true,
     async next(site, page) {
       const identity = isUsable ? null : await warmUp.next(page)
@@ -218,14 +242,15 @@ async function takeTask(page: number): Promise<PlannedStory | null> {
   }
 
   const story: PlannedStory = JSON.parse(task.text)
-  taken.set(story.identity.key, { id: task.id, startedStory: Date.now() })
+  taken.set(story.identity.key, { id: task.id, startedStory: Date.now(), isFirst: !started.has(page) })
+  started.add(page)
 
   return story
 }
 
 /** Sends an answer once its pictures are saved. The page doesn't wait for that. */
 function answer({ readTrace, requestedFiles, result, stepTimes }: CapturedStory, { shorten }: FileNames) {
-  const { id, startedStory } = taken.get(result.key)!
+  const { id, isFirst, startedStory } = taken.get(result.key)!
   const finishedStory = Date.now()
   const ms = finishedStory - startedStory
   const trace = readTrace()
@@ -250,7 +275,7 @@ function answer({ readTrace, requestedFiles, result, stepTimes }: CapturedStory,
   run.answer(id, JSON.stringify(machineAnswer), {
     isSaved: whenWritten(),
     // The next run probably captures the story once, because its look is approved by then.
-    report: { ms, nextMs: Math.round(ms - (stepTimes.repeat ?? 0)), note: checks?.keyOf(result.key) }
+    report: { ms, isFirst, nextMs: Math.round(ms - (stepTimes.repeat ?? 0)), note: checks?.keyOf(result.key) }
   })
 }
 

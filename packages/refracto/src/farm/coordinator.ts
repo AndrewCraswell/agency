@@ -1,6 +1,6 @@
 import { sumBy } from "es-toolkit"
 import { compressText, decompressText } from "./compressedText.ts"
-import { countMachines, countMissing, LATE_START_MS } from "./machinePlan.ts"
+import { countMachines, countMissing, LATE_START_MS, type Workload } from "./machinePlan.ts"
 import {
   createTaskQueue,
   LOOK_AGAIN_MS,
@@ -12,6 +12,9 @@ import {
 
 /** How long a question stays open before the one who asks has to ask again. Longer ones can be cut off on the way. */
 const ANSWER_LIMIT_MS = 20_000
+
+/** The same for the computer that started the run. It notices a stuck connection by hearing nothing for longer than this. */
+export const NEWS_LIMIT_MS = 2000
 
 /** The computer that started the run says at least this often that it is still there. */
 export const SIGN_OF_LIFE_MS = 20_000
@@ -26,6 +29,8 @@ export interface WorkRequest {
   isAhead: boolean
   /** How many tasks it does at once. */
   pages: number
+  /** Whether warming up took long, and most of the code was new after that. */
+  isWarmUpUseless: boolean
 }
 
 export interface WorkResponse {
@@ -47,8 +52,12 @@ export interface LastRun {
   tasks: TaskMemories
   /** How long one page would have needed for the last run of everything, and for the last one of only what changed. */
   workMs: { everything?: number; changes?: number }
-  /** How many pages a machine had. It depends on how much work the project's stories are. */
+  /** How many pages of a machine were at work on average. It depends on how much work the project's stories are. */
   pages: number
+  /** How much longer a page took for its first story than for others. An older version didn't keep that. */
+  startMs?: number
+  /** How many more runs go without a warm-up. An older version didn't keep that. */
+  runsWithoutWarmUp?: number
 }
 
 export interface RunPlan {
@@ -68,6 +77,9 @@ const AROUND_MS = 3000
 
 /** Of how many requests a machine can still ask for the answer again. It has one on its way for each page, and one more. */
 const MOST_REQUESTS = 50
+
+/** How many runs go without a warm-up after a useless one. Then the farm tries again, because a project can change. */
+const RUNS_WITHOUT_WARM_UP = 10
 
 /** How many lost machines get another one in their place. If more are lost, the farm itself has a problem. */
 const MOST_REPLACED = 5
@@ -102,6 +114,15 @@ export function createCoordinator(options: {
   const late = new Set<string>()
   /** The ones that got work, with how many tasks each does at once. */
   const crew = new Map<string, number>()
+  /** How long pages took for their first task, and which one that was. */
+  const firsts: { id: number; ms: number }[] = []
+  /** How long all pages together have worked, and since when. */
+  let workedMs = 0
+  let workingSince = 0
+  /** How many pages each machine starts with. Some get more later. */
+  let fewestPages = Infinity
+  const pausedFor = lastRun?.runsWithoutWarmUp ?? 0
+  let wasWarmUpUseless = false
   /** The last answers that each machine got, by the number of its request. */
   const given = new Map<string, Map<number, Promise<WorkResponse>>>()
   let count = 0
@@ -163,9 +184,9 @@ export function createCoordinator(options: {
   async function waitFor<Value>(
     signal: Signal,
     read: () => Value | null,
-    everyMs = ANSWER_LIMIT_MS
+    { limitMs = ANSWER_LIMIT_MS, everyMs = limitMs }: { limitMs?: number; everyMs?: number } = {}
   ): Promise<Value | null> {
-    const end = Date.now() + ANSWER_LIMIT_MS
+    const end = Date.now() + limitMs
 
     for (let value = read(); ; value = read()) {
       if (value !== null || Date.now() >= end) {
@@ -179,7 +200,33 @@ export function createCoordinator(options: {
   const pagesEach = () =>
     crew.size > 0 ? sumBy([...crew.values()], (pages) => pages) / crew.size : (lastRun?.pages ?? USUAL_PAGES)
 
+  /** How much longer a page needs for its first story, in this run if that is known already, or in the last one. */
+  function startMs(): number {
+    const tasks = queue
+
+    if (!tasks || firsts.length === 0) {
+      return lastRun?.startMs ?? 0
+    }
+
+    // The slowest stories come first, so what they always take is no sign of a slow start.
+    return Math.max(0, median(firsts.map(({ id, ms }) => ms - tasks.expectedMs(id))))
+  }
+
+  /** How many pages of a machine were at work on average. Those that joined near the end count little. */
+  function pagesAtWork(): number {
+    const average = workedMs / Math.max(1, crew.size * (Date.now() - workingSince))
+
+    return Math.min(pagesEach(), Math.max(fewestPages, average))
+  }
+
   const timeLeft = () => plan.targetMs - AROUND_MS - (preparedAt > 0 ? Date.now() - preparedAt : 0)
+
+  const describeLoad = (workMs: number): Workload => ({
+    workMs,
+    pages: pagesEach(),
+    withinMs: timeLeft(),
+    startMs: startMs()
+  })
 
   function addMachines(most: number): void {
     const added = Math.min(most, plan.machines - wanted)
@@ -204,14 +251,12 @@ export function createCoordinator(options: {
   function startMachines(): void {
     const workMs = lastRun?.workMs[plan.isPartial ? "changes" : "everything"]
 
-    addMachines(
-      workMs === undefined ? FIRST_MACHINES : countMachines({ workMs, pages: pagesEach(), withinMs: timeLeft() })
-    )
+    addMachines(workMs === undefined ? FIRST_MACHINES : countMachines(describeLoad(workMs)))
   }
 
   /** Now that the tasks are known, sends machines home that the run doesn't need, or adds some. */
   function fitToTasks(tasks: ReturnType<typeof createTaskQueue>): void {
-    const load = { workMs: tasks.workLeftMs(), pages: pagesEach(), withinMs: timeLeft() }
+    const load = describeLoad(tasks.workLeftMs())
     const missing = countMissing(load, wanted)
     nextReviewAt = Date.now() + WATCH_MS
 
@@ -228,7 +273,7 @@ export function createCoordinator(options: {
 
     if (now >= nextReviewAt) {
       nextReviewAt = now + 1000
-      addMachines(countMissing({ workMs: tasks.workLeftMs(), pages: pagesEach(), withinMs: timeLeft() }, wanted))
+      addMachines(countMissing(describeLoad(tasks.workLeftMs()), wanted))
     }
   }
 
@@ -243,10 +288,22 @@ export function createCoordinator(options: {
     return response
   }
 
-  async function work(machine: string, { answers, isAhead, pages }: WorkRequest): Promise<WorkResponse> {
+  async function work(
+    machine: string,
+    { answers, isAhead, isWarmUpUseless, pages }: WorkRequest
+  ): Promise<WorkResponse> {
+    wasWarmUpUseless ||= isWarmUpUseless
+
     for (const [id, answer, report] of answers) {
       if (queue?.finish(machine, id, report, { isUsual: !late.has(machine) })) {
         lines.push({ answer })
+      }
+
+      workedMs += report.ms
+
+      // One that comes late also had to start its browser, which the plan already counts.
+      if (report.isFirst && !late.has(machine)) {
+        firsts.push({ id, ms: report.ms })
       }
     }
 
@@ -264,7 +321,8 @@ export function createCoordinator(options: {
     }
 
     const findWork = (): WorkResponse | null => {
-      if (problem || queue?.isFinished()) {
+      // A question can still be open when the machine that asked has stopped. Others have to do its work then.
+      if (problem || queue?.isFinished() || !left.has(machine)) {
         return { tasks: [], isFinished: true }
       }
 
@@ -278,12 +336,14 @@ export function createCoordinator(options: {
       }
 
       crew.set(machine, pages)
+      workingSince ||= Date.now()
+      fewestPages = Math.min(fewestPages, pages)
       const tasks = queue.take(machine, { isAhead, workers: wanted * pagesEach() })
 
       return tasks.length > 0 ? { tasks, isFinished: false } : null
     }
 
-    const response = isAhead ? findWork() : await waitFor(forMachines, findWork, LOOK_AGAIN_MS)
+    const response = isAhead ? findWork() : await waitFor(forMachines, findWork, { everyMs: LOOK_AGAIN_MS })
 
     return response ?? { tasks: [], isFinished: false }
   }
@@ -298,7 +358,9 @@ export function createCoordinator(options: {
         preparation,
         waitedMs,
         workMs,
-        pages: pagesEach(),
+        pages: pagesAtWork(),
+        startMs: Math.round(startMs()),
+        runsWithoutWarmUp: wasWarmUpUseless ? RUNS_WITHOUT_WARM_UP : Math.max(0, pausedFor - 1),
         tasks: Object.fromEntries(all.slice(-MOST_MEMORIES))
       })
     }
@@ -306,7 +368,8 @@ export function createCoordinator(options: {
 
   /** Waits for answers that the client doesn't have yet, and returns all of them. */
   async function readAnswers(from: number): Promise<Response> {
-    const isThere = await waitFor(forClient, () => (from < lines.length || queue?.isFinished() ? true : null))
+    const hasNews = () => (from < lines.length || queue?.isFinished() ? true : null)
+    const isThere = await waitFor(forClient, hasNews, { limitMs: NEWS_LIMIT_MS })
 
     if (!isThere) {
       return empty()
@@ -345,7 +408,7 @@ export function createCoordinator(options: {
         }
 
         case "GET /last-preparation": {
-          return answerWith(lastRun?.preparation ?? null)
+          return answerWith(pausedFor > 0 ? null : (lastRun?.preparation ?? null))
         }
 
         case "POST /work": {
@@ -431,6 +494,8 @@ function answerWith<Value>(value: Value | null): Response {
 }
 
 const empty = () => new Response(null, { status: 204 })
+
+const median = (values: readonly number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
 
 type Signal = ReturnType<typeof createSignal>
 

@@ -58,9 +58,17 @@ export interface TaskMemory {
 export interface TaskReport extends TaskMemory {
   /** How long the task probably takes next time, if some of the work was only needed this once. */
   nextMs?: number
+  /** Whether it was the first task of its page. That one also starts the code of the whole Storybook. */
+  isFirst?: boolean
 }
 
 export type TaskMemories = Readonly<Record<string, TaskMemory>>
+
+/** What a finished task taught the farm. */
+interface LearnedTask extends TaskMemory {
+  rememberedMs: number | null
+  isFirst: boolean
+}
 
 interface TaskState extends Task {
   name: string
@@ -100,14 +108,14 @@ export function createTaskQueue(
   })
 
   /** What the finished tasks need the next time, and what they needed before. */
-  const learned = new Map<string, TaskMemory & { rememberedMs: number | null }>()
+  const learned = new Map<string, LearnedTask>()
   const usualMs = median(tasks.flatMap(({ expectedMs }) => expectedMs ?? []))
   let waiting = startWithLongest(tasks, usualMs * LONG_FACTOR)
   let left = tasks.length
   /** How long a task probably takes. Without any earlier run, all count the same. */
   const msOf = ({ expectedMs }: TaskState) => expectedMs ?? (usualMs || 1)
   let nextLookAt = 0
-  /** How long the finished tasks took, and how long they had been expected to take. */
+  /** How long the finished tasks took, and how long they had been expected to take. Leaves out the first one of each page. */
   const finished = { count: 0, ms: 0, nextMs: 0, knownMs: 0, expectedMs: 0 }
 
   /** Takes tasks that together need about this long. A slow one goes alone, so that nobody gets several of them. */
@@ -146,33 +154,59 @@ export function createTaskQueue(
     return slow.find(({ takers }) => !takers.has(machine))
   }
 
+  /** What the finished tasks say about the next run. */
+  function learn() {
+    const usual = [...learned.values()].filter(({ isFirst }) => !isFirst)
+    const known = usual.filter(({ rememberedMs }) => rememberedMs !== null)
+    const rememberedMs = sumBy(known, (task) => task.rememberedMs!)
+    // Every task can get faster at once, for example on warm machines. The next run has to expect that right away.
+    const pace = known.length < ENOUGH_FOR_PACE ? 1 : sumBy(known, ({ ms }) => ms) / Math.max(1, rememberedMs)
+
+    /** How long a task should have taken, going by earlier runs. */
+    const beforeMs = (task: LearnedTask) => (task.rememberedMs === null ? null : task.rememberedMs * pace)
+
+    return {
+      beforeMs,
+      /** How long a task took. The first one of a page takes long whatever it is, so its time says nothing about it. */
+      ownMs: (task: LearnedTask) => (task.isFirst ? (beforeMs(task) ?? Math.min(task.ms, averageNextMs())) : task.ms)
+    }
+  }
+
+  const averageMs = () => (finished.count > 0 ? finished.ms / finished.count : usualMs || GUESS_MS)
+  const averageNextMs = () => (finished.count > 0 ? finished.nextMs / finished.count : averageMs())
+
+  /** What was expected before the run, corrected by how fast this one really is. */
+  const expectedNow = (expectedMs: number | null) =>
+    expectedMs === null
+      ? averageMs()
+      : expectedMs * (finished.expectedMs > 0 ? finished.knownMs / finished.expectedMs : 1)
+
   return {
     isFinished: () => left === 0,
+    /** How long a task should take, going by the finished ones. A page's first one takes longer than that. */
+    expectedMs(this: void, id: number): number {
+      return expectedNow(tasks[id]?.expectedMs ?? null)
+    },
     /** How long one worker would need for all that is left, going by the finished tasks. */
     workLeftMs(this: void): number {
-      const pace = finished.expectedMs > 0 ? finished.knownMs / finished.expectedMs : 1
-      const unknownMs = finished.count > 0 ? finished.ms / finished.count : usualMs || GUESS_MS
-
       return sumBy(tasks, ({ expectedMs, isDone, takers }) => {
-        const ms = expectedMs === null ? unknownMs : expectedMs * pace
+        const ms = expectedNow(expectedMs)
 
         return isDone ? 0 : Math.max(0, ms - (takers.size > 0 ? now() - Math.min(...takers.values()) : 0))
       })
     },
     /** How long one worker would need for all finished tasks the next time. */
-    nextWorkMs: () => finished.nextMs,
+    nextWorkMs: () => sumBy([...learned.values()], learn().ownMs),
     /** What the next run can start from. */
     memories(this: void): TaskMemories {
-      const known = [...learned.values()].filter(({ rememberedMs }) => rememberedMs !== null)
-      const rememberedMs = sumBy(known, (task) => task.rememberedMs!)
-      // Every task can get faster at once, for example on warm machines. The next run has to expect that right away.
-      const pace = known.length < ENOUGH_FOR_PACE ? 1 : sumBy(known, ({ ms }) => ms) / Math.max(1, rememberedMs)
+      const { beforeMs, ownMs } = learn()
+      // How tasks differ from each other changes little, but machines aren't equally fast, so one run alone says little.
+      const nextMsOf = (task: LearnedTask) => ((beforeMs(task) ?? ownMs(task)) + ownMs(task)) / 2
 
       return Object.fromEntries(
-        [...learned].map(([name, { ms, note, rememberedMs }]) => [
+        [...learned].map(([name, task]) => [
           name,
-          // How tasks differ from each other changes little, but machines aren't equally fast, so one run alone says little.
-          { ms: Math.round(((rememberedMs === null ? ms : rememberedMs * pace) + ms) / 2), ...(note && { note }) }
+          { ms: Math.round(nextMsOf(task)), ...(task.note && { note: task.note }) }
         ])
       )
     },
@@ -208,7 +242,7 @@ export function createTaskQueue(
       this: void,
       machine: string,
       id: number,
-      { ms, nextMs = ms, note }: TaskReport,
+      { ms, nextMs = ms, note, isFirst = false }: TaskReport,
       { isUsual = true } = {}
     ): boolean {
       const task = tasks[id]
@@ -219,17 +253,20 @@ export function createTaskQueue(
 
       task.isDone = true
       left -= 1
-      finished.count += 1
-      finished.ms += ms
-      finished.nextMs += nextMs
 
-      if (task.expectedMs !== null && isUsual) {
+      if (!isFirst) {
+        finished.count += 1
+        finished.ms += ms
+        finished.nextMs += nextMs
+      }
+
+      if (task.expectedMs !== null && isUsual && !isFirst) {
         finished.knownMs += ms
         finished.expectedMs += task.expectedMs
       }
 
       waiting = waiting.filter((other) => other !== task)
-      learned.set(task.name, { ms: nextMs, rememberedMs: task.rememberedMs, ...(note && { note }) })
+      learned.set(task.name, { ms: nextMs, isFirst, rememberedMs: task.rememberedMs, ...(note && { note }) })
 
       return true
     },
