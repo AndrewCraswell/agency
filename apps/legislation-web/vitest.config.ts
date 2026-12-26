@@ -24,7 +24,11 @@ const nodeTests = ["scripts/webhook-verification-receiver/**/*.test.mjs"]
 
 export default defineConfig({
   test: {
-    coverage: { reportsDirectory: process.env.LEGISLATION_COVERAGE_DIRECTORY ?? "coverage" },
+    coverage: {
+      // Stories import captured data as JSON, which the coverage report can't parse.
+      exclude: ["**/*.json"],
+      reportsDirectory: process.env.LEGISLATION_COVERAGE_DIRECTORY ?? "coverage"
+    },
     maxWorkers: process.env.VITEST_MAX_WORKERS ?? 4,
     projects: [
       {

@@ -20,12 +20,12 @@ Run from W (`apps/legislation-web`), or use `pnpm --filter legislation-web <scri
 
 | Command | Scope |
 | --- | --- |
-| `pnpm test` | W fast tests; accepts an optional test-file filter. |
+| `pnpm test` | W fast tests and every Storybook story; accepts an optional test-file filter. |
 | `pnpm test:watch` | Web tests in watch mode. |
 | `pnpm test:backend` | W API, query and serving units, not core or worker tests. |
 | `pnpm test:database` | Real-database suites, run one file at a time. |
 | `pnpm test:acceptance` | Built Next.js routing and smoke-harness tests. Builds and starts a local production server. |
-| `pnpm test:coverage` | W web and backend coverage profiles. |
+| `pnpm test:coverage` | The same tests as `pnpm test`, with coverage. |
 | `pnpm test:webhook-verification-receiver` | Node receiver tests, excluded from Vitest. |
 
 Use an exact file for focused work, including files outside the web project:
@@ -120,3 +120,24 @@ or production latency. This documentation move ran no tests or verification.
 For component browser review, `pnpm --filter legislation-web storybook` serves the production components at
 `http://127.0.0.1:6007`. Its Vite watcher excludes `.next` build output so generated HTML cannot repeatedly reload
 the preview during another Next build. Source changes still update the preview normally.
+
+## Story tests
+
+The `storybook` test project opens every story in headless Chromium. A story fails when it throws, when its `play` steps
+fail, or when an error boundary catches an error in it. The last check is in `.storybook/preview.tsx`, because a
+boundary shows its fallback and Storybook would count the story as working. `pnpm storybook:build` finds none of these:
+it passes even when every story is broken.
+
+Stories run at 1200 by 900 pixels unless they set their own viewport. Run one file, or only the stories, with:
+
+```powershell
+pnpm test DiffViewer.stories
+pnpm exec vp test run --project storybook
+```
+
+The project needs the Chromium that matches the app's Playwright version. Install it once, and again after a Playwright
+update:
+
+```powershell
+pnpm exec playwright install chromium
+```
