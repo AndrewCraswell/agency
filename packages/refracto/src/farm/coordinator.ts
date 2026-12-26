@@ -1,6 +1,7 @@
 import { sumBy } from "es-toolkit"
 import { compressText, decompressText } from "./compressedText.ts"
-import { countMachines, countMissing, LATE_START_MS } from "./machinePlan.ts"
+import { countMachines, countMissing, LATE_START_MS, type Workload } from "./machinePlan.ts"
+import { LONGEST_START_MS } from "./room.ts"
 import {
   createTaskQueue,
   LOOK_AGAIN_MS,
@@ -47,8 +48,10 @@ export interface LastRun {
   tasks: TaskMemories
   /** How long one page would have needed for the last run of everything, and for the last one of only what changed. */
   workMs: { everything?: number; changes?: number }
-  /** How many pages a machine had. It depends on how much work the project's stories are. */
+  /** How many pages of a machine were at work on average. It depends on how much work the project's stories are. */
   pages: number
+  /** How much longer a page took for its first story than for others. An older version didn't keep that. */
+  startMs?: number
 }
 
 export interface RunPlan {
@@ -102,6 +105,13 @@ export function createCoordinator(options: {
   const late = new Set<string>()
   /** The ones that got work, with how many tasks each does at once. */
   const crew = new Map<string, number>()
+  /** How long pages took for their first task. */
+  const firstMs: number[] = []
+  /** How long all pages together have worked, and since when. */
+  let workedMs = 0
+  let workingSince = 0
+  /** How many pages each machine starts with. Some get more later. */
+  let fewestPages = Infinity
   /** The last answers that each machine got, by the number of its request. */
   const given = new Map<string, Map<number, Promise<WorkResponse>>>()
   let count = 0
@@ -179,7 +189,31 @@ export function createCoordinator(options: {
   const pagesEach = () =>
     crew.size > 0 ? sumBy([...crew.values()], (pages) => pages) / crew.size : (lastRun?.pages ?? USUAL_PAGES)
 
+  /**
+   * Machines warm up with the last Storybook. When their pages still take long after that, most of the code is new in each
+   * build, for example because it is all in one file. The warm-up would then only keep them from starting with the new one.
+   */
+  const isWarmUpUseful = (lastRun?.startMs ?? 0) <= LONGEST_START_MS
+
+  /** How much longer a page needs for its first story, in this run if that is known already, or in the last one. */
+  const startMs = () =>
+    queue && firstMs.length > 0 ? Math.max(0, median(firstMs) - queue.usualMs()) : (lastRun?.startMs ?? 0)
+
+  /** How many pages of a machine were at work on average. Those that joined near the end count little. */
+  function pagesAtWork(): number {
+    const average = workedMs / Math.max(1, crew.size * (Date.now() - workingSince))
+
+    return Math.min(pagesEach(), Math.max(fewestPages, average))
+  }
+
   const timeLeft = () => plan.targetMs - AROUND_MS - (preparedAt > 0 ? Date.now() - preparedAt : 0)
+
+  const describeLoad = (workMs: number): Workload => ({
+    workMs,
+    pages: pagesEach(),
+    withinMs: timeLeft(),
+    startMs: startMs()
+  })
 
   function addMachines(most: number): void {
     const added = Math.min(most, plan.machines - wanted)
@@ -204,14 +238,12 @@ export function createCoordinator(options: {
   function startMachines(): void {
     const workMs = lastRun?.workMs[plan.isPartial ? "changes" : "everything"]
 
-    addMachines(
-      workMs === undefined ? FIRST_MACHINES : countMachines({ workMs, pages: pagesEach(), withinMs: timeLeft() })
-    )
+    addMachines(workMs === undefined ? FIRST_MACHINES : countMachines(describeLoad(workMs)))
   }
 
   /** Now that the tasks are known, sends machines home that the run doesn't need, or adds some. */
   function fitToTasks(tasks: ReturnType<typeof createTaskQueue>): void {
-    const load = { workMs: tasks.workLeftMs(), pages: pagesEach(), withinMs: timeLeft() }
+    const load = describeLoad(tasks.workLeftMs())
     const missing = countMissing(load, wanted)
     nextReviewAt = Date.now() + WATCH_MS
 
@@ -228,7 +260,7 @@ export function createCoordinator(options: {
 
     if (now >= nextReviewAt) {
       nextReviewAt = now + 1000
-      addMachines(countMissing({ workMs: tasks.workLeftMs(), pages: pagesEach(), withinMs: timeLeft() }, wanted))
+      addMachines(countMissing(describeLoad(tasks.workLeftMs()), wanted))
     }
   }
 
@@ -247,6 +279,13 @@ export function createCoordinator(options: {
     for (const [id, answer, report] of answers) {
       if (queue?.finish(machine, id, report, { isUsual: !late.has(machine) })) {
         lines.push({ answer })
+      }
+
+      workedMs += report.ms
+
+      // One that comes late also had to start its browser, which the plan already counts.
+      if (report.isFirst && !late.has(machine)) {
+        firstMs.push(report.ms)
       }
     }
 
@@ -278,6 +317,8 @@ export function createCoordinator(options: {
       }
 
       crew.set(machine, pages)
+      workingSince ||= Date.now()
+      fewestPages = Math.min(fewestPages, pages)
       const tasks = queue.take(machine, { isAhead, workers: wanted * pagesEach() })
 
       return tasks.length > 0 ? { tasks, isFinished: false } : null
@@ -298,7 +339,8 @@ export function createCoordinator(options: {
         preparation,
         waitedMs,
         workMs,
-        pages: pagesEach(),
+        pages: pagesAtWork(),
+        startMs: Math.round(startMs()),
         tasks: Object.fromEntries(all.slice(-MOST_MEMORIES))
       })
     }
@@ -345,7 +387,7 @@ export function createCoordinator(options: {
         }
 
         case "GET /last-preparation": {
-          return answerWith(lastRun?.preparation ?? null)
+          return answerWith(isWarmUpUseful ? (lastRun?.preparation ?? null) : null)
         }
 
         case "POST /work": {
@@ -431,6 +473,8 @@ function answerWith<Value>(value: Value | null): Response {
 }
 
 const empty = () => new Response(null, { status: 204 })
+
+const median = (values: readonly number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
 
 type Signal = ReturnType<typeof createSignal>
 

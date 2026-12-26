@@ -99,6 +99,21 @@ it("doesn't remember the time for work that the next run won't have", () => {
   expect(nextWorkMs()).toBe(900)
 })
 
+it("doesn't take the time that a page needed to start for the time of its first task", () => {
+  const { finish, memories, nextWorkMs, workLeftMs } = createTaskQueue(
+    ["known", "new", "usual", "left"].map((name) => ({ name, text: name })),
+    { known: { ms: 800 } }
+  )
+
+  finish("a", 0, { ms: 20_000, isFirst: true })
+  finish("a", 1, { ms: 20_000, isFirst: true })
+  finish("a", 2, { ms: 1000 })
+
+  expect(memories()).toEqual({ known: { ms: 800 }, new: { ms: 1000 }, usual: { ms: 1000 } })
+  expect(nextWorkMs()).toBe(3000)
+  expect(workLeftMs()).toBe(1000)
+})
+
 it("goes by the finished tasks to tell how much work is left", () => {
   const { finish, take, wait, workLeftMs } = startQueue(4, {
     "task 0": { ms: 1000 },

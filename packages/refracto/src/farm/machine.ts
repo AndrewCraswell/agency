@@ -41,7 +41,10 @@ const mostPages = Number(process.env.REFRACTO_PAGES ?? availableParallelism())
 const surePages = Math.ceil(mostPages / 2)
 const pages = createExtraPages({ usual: surePages, most: mostPages, measure: measureRoom })
 let isPrepared = false
-const taken = new Map<string, { id: number; startedStory: number }>()
+const taken = new Map<string, { id: number; startedStory: number; isFirst: boolean }>()
+
+/** The pages that have had a story of this run. */
+const started = new Set<number>()
 const { objects, whenWritten } = writeBehind(httpObjects("the farm", run.send))
 let checks: ObjectCache | null = null
 
@@ -218,14 +221,15 @@ async function takeTask(page: number): Promise<PlannedStory | null> {
   }
 
   const story: PlannedStory = JSON.parse(task.text)
-  taken.set(story.identity.key, { id: task.id, startedStory: Date.now() })
+  taken.set(story.identity.key, { id: task.id, startedStory: Date.now(), isFirst: !started.has(page) })
+  started.add(page)
 
   return story
 }
 
 /** Sends an answer once its pictures are saved. The page doesn't wait for that. */
 function answer({ readTrace, requestedFiles, result, stepTimes }: CapturedStory, { shorten }: FileNames) {
-  const { id, startedStory } = taken.get(result.key)!
+  const { id, isFirst, startedStory } = taken.get(result.key)!
   const finishedStory = Date.now()
   const ms = finishedStory - startedStory
   const trace = readTrace()
@@ -250,7 +254,7 @@ function answer({ readTrace, requestedFiles, result, stepTimes }: CapturedStory,
   run.answer(id, JSON.stringify(machineAnswer), {
     isSaved: whenWritten(),
     // The next run probably captures the story once, because its look is approved by then.
-    report: { ms, nextMs: Math.round(ms - (stepTimes.repeat ?? 0)), note: checks?.keyOf(result.key) }
+    report: { ms, isFirst, nextMs: Math.round(ms - (stepTimes.repeat ?? 0)), note: checks?.keyOf(result.key) }
   })
 }
 

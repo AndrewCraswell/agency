@@ -1,4 +1,4 @@
-import { expect, it } from "vite-plus/test"
+import { expect, it, vi } from "vite-plus/test"
 import { compressText } from "./compressedText.ts"
 import {
   createCoordinator,
@@ -49,10 +49,14 @@ function openRun({ lastRun = null, ...plan }: Partial<RunPlan> & { lastRun?: Las
     async work(
       this: void,
       machine: number,
-      answers: [id: number, text: string, memory: { ms: number }][] = [],
-      number = (requests += 1)
+      answers: [id: number, text: string, memory: { ms: number; isFirst?: boolean }][] = [],
+      {
+        number = (requests += 1),
+        pages = 1,
+        isAhead = false
+      }: { number?: number; pages?: number; isAhead?: boolean } = {}
     ) {
-      const body = JSON.stringify({ number, answers, isAhead: false, pages: 1 } satisfies WorkRequest)
+      const body = JSON.stringify({ number, answers, isAhead, pages } satisfies WorkRequest)
       const response = await coordinator.answerMachine(String(machine), ask("POST", "/work", body))
       const work: WorkResponse = await response.json()
 
@@ -118,6 +122,76 @@ it("adds machines when there is more to do than expected", async () => {
   expect(new Set(started).size).toBe(started.length)
 })
 
+it("still adds machines when a run is late, but not for the little that is left at the end", async () => {
+  vi.useFakeTimers()
+
+  try {
+    const lastRun = createLastRun({ workMs: { everything: 1000 }, tasks: memoriesOf(100, 100) })
+    const { share, started, work } = openRun({ lastRun, targetMs: 10_000 })
+    await share(namesOf(100))
+    const { tasks } = await work(0)
+    const before = started.length
+    // Each task takes a hundred times as long as last time.
+    vi.advanceTimersByTime(20_000)
+    await work(0, [[tasks[0]!.id, "done", { ms: 10_000 }]])
+
+    expect(started.length).toBeGreaterThan(before + 10)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("starts more machines for a project whose pages take long for their first story", async () => {
+  const everything = { workMs: { everything: 200_000 } }
+  const usual = openRun({ lastRun: createLastRun({ ...everything, startMs: 0 }) })
+  const slow = openRun({ lastRun: createLastRun({ ...everything, startMs: 12_000 }) })
+
+  expect(usual.started.length).toBe(10)
+  expect(slow.started.length).toBe(18)
+})
+
+it.each([
+  ["warm up", 1000, 200],
+  ["wait, because a warm-up didn't help last time", 20_000, 204]
+])("lets machines %s", async (_name, startMs, status) => {
+  const { coordinator } = openRun({ lastRun: createLastRun({ startMs }) })
+  const response = await coordinator.answerMachine("0", new Request("http://farm/last-preparation"))
+
+  expect(response.status).toBe(status)
+})
+
+it("remembers how many pages were at work, not how many there were in the end", async () => {
+  vi.useFakeTimers()
+
+  try {
+    const { finished, share, work } = openRun({ machines: 1 })
+    await share(["button", "menu"])
+    const { tasks } = await work(0)
+    vi.advanceTimersByTime(4000)
+    await work(0, [], { pages: 4, isAhead: true })
+    await work(
+      0,
+      tasks.map(({ id }) => [id, "done", { ms: 3000 }])
+    )
+
+    expect(finished).toMatchObject([{ pages: 1.5 }])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("remembers how much longer pages took for their first story", async () => {
+  const { finished, share, work } = openRun({ machines: 1 })
+  await share(["button", "menu"])
+  const { tasks } = await work(0)
+  await work(0, [
+    [tasks[0]!.id, "done", { ms: 12_000, isFirst: true }],
+    [tasks[1]!.id, "done", { ms: 2000 }]
+  ])
+
+  expect(finished).toMatchObject([{ startMs: 10_000 }])
+})
+
 it("replaces a machine that stops", async () => {
   const { coordinator, share, started, work } = openRun({ machines: 1 })
   await share(["button"])
@@ -153,12 +227,12 @@ it.each([
 it("gives a machine the same work again when the answer got lost on its way", async () => {
   const { share, work } = openRun({ machines: 1 })
   await share(["button", "card"])
-  const lost = await work(0, [], 100)
+  const lost = await work(0, [], { number: 100 })
 
   expect(lost.tasks).not.toEqual([])
-  expect(await work(0, [], 100)).toEqual(lost)
+  expect(await work(0, [], { number: 100 })).toEqual(lost)
 
   const answers = lost.tasks.map(({ id }): [number, string, { ms: number }] => [id, "done", { ms: 100 }])
 
-  expect((await work(0, answers, 101)).isFinished).toBe(true)
+  expect((await work(0, answers, { number: 101 })).isFinished).toBe(true)
 })

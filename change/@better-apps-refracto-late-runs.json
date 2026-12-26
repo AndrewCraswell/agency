@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Get enough machines from a farm for apps that take long to start, and for runs that turn out much larger than expected. They no longer take minutes.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
