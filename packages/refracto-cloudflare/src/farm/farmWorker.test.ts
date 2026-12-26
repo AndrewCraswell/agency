@@ -118,6 +118,24 @@ it("starts no machine for a run that is closed", async () => {
   expect(running.size).toBe(0)
 })
 
+it("keeps the results while the computer that started the run is out of reach, and then lets go", async () => {
+  const { run } = await openRun()
+  await vi.advanceTimersByTimeAsync(60_000)
+  // Cloudflare forgets an object that has no timer.
+  const timers = [vi.getTimerCount()]
+  await vi.advanceTimersByTimeAsync(60_000)
+  timers.push(vi.getTimerCount())
+
+  expect(timers).toEqual([1, 0])
+
+  const { run: closed } = await openRun()
+  await close(closed)
+  await vi.advanceTimersByTimeAsync(1000)
+
+  expect(vi.getTimerCount()).toBe(0)
+  await close(run)
+})
+
 it("stops the machines of a run that it has forgotten", async () => {
   const { state } = await openRun()
   await vi.advanceTimersByTimeAsync(1000)
