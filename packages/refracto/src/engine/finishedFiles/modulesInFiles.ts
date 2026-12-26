@@ -48,8 +48,9 @@ const LIST_OF_IDS = /\[[^[\]]*\]/g
 /** The ID of a file that a module loads on demand, as in `n.e(8)`, or that it makes an address from, as in `n.u(8)`. */
 const LOADED_ID = /\.[eu]\(\s*(?:\/\*[^]*?\*\/\s*)?("[^"\n]*"|\d\w*)/g
 
-/** The last of the three things that a module gets, which loads modules and files: `(e,t,n)=>{…}`, or `function(e,t,n){…}`. */
-const LOADER_NAME = /^(?:function\s*)?\(\s*[\w$]+\s*,\s*[\w$]+\s*,\s*([\w$]+)\s*\)/
+/** What a module gets: `(e,t,n){…}`, `e=>{…}`, `((e,t,n)=>{…})`, or `function(e,t,n){…}`. */
+const PARAMETERS =
+  /^\(*\s*(?:function\b\s*[\w$]*\s*)?(?:([\w$]+)\s*=>|\(\s*((?:[\w$]+(?:\s*,\s*[\w$]+)*)?)\s*\)\s*(?:=>|\{))/
 
 const FILE_ID = /"[^"\n]*"|\d\w*/g
 const NUMBER = /(?<![\w$])\d\w*/g
@@ -509,14 +510,23 @@ function findLeftovers(bundle: Bundle, unused: ReadonlySet<string>, scripts: rea
   return new Set(modulesOf(left).filter((name) => !usedModules.has(name)))
 }
 
-/** Whether a module loads a file whose ID isn't in its code, as in `n.e(id)`. An app can do that with `__webpack_chunk_load__`. */
+/**
+ * Whether a module can load a file whose ID isn't in its code, as in `n.e(id)`. An app can do that with
+ * `__webpack_chunk_load__`. The third thing that a module gets loads modules and files. When it isn't certain what that is
+ * called, everything that looks like such a call counts.
+ */
 function worksOutFileId(code: string): boolean {
-  const loader = LOADER_NAME.exec(code)?.[1]?.replaceAll("$", String.raw`\$`)
-  const literal = String.raw`\s*\(\s*(?:/\*[^]*?\*/\s*)?(?:"[^"\n]*"|\d\w*)\s*[,)]`
+  const [, only, list = only] = PARAMETERS.exec(code) ?? []
+  const names = list?.split(",").map((name) => name.trim())
 
-  return (
-    loader !== undefined && new RegExp(String.raw`(?<![\w$.])${loader}\s*\.\s*[eu](?![\w$])(?!${literal})`).test(code)
-  )
+  if (names && names.length < 3) {
+    return false
+  }
+
+  const loader = names ? String.raw`(?<![\w$.])${names[2]!.replaceAll("$", String.raw`\$`)}\s*` : ""
+  const fixedId = String.raw`\s*\(\s*(?:/\*[^]*?\*/\s*)?(?:"[^"\n]*"|\d\w*)\s*[,)]`
+
+  return new RegExp(String.raw`${loader}\.\s*[eu](?![\w$])(?!${fixedId})`).test(code)
 }
 
 /** Takes the names of the files out of the script that loads them. The files themselves count for the stories that use them. */

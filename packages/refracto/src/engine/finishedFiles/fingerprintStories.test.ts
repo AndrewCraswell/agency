@@ -470,6 +470,44 @@ describe("a build with many modules in one file", () => {
       expect(await readReason(buildWith(button))).toBe(CANNOT_TELL)
     })
 
+    it.each<[string, (start: string) => string, end?: string]>([
+      ["a function in brackets", (start) => `:(${start}=>{`, "})"],
+      ["a function with a name", (start) => `:function story${start}{`],
+      ["a function that something else changes first", (start) => `:draw(${start}=>{`, "})"],
+      ["a function with a value for what is missing", () => ":(e,t,n=self.n)=>{"],
+      ["a function that takes the loader apart", () => ":(e,t,{e:o,...n})=>{n.e=o;"]
+    ])("doesn't guess when a story works out what to load in %s", async (_name, write, end = "}") => {
+      const buildDir = await buildWith("load.e(draw.file).then(draw)")
+
+      await editFiles(buildDir, /^button/, (script) =>
+        script.replace("(e,t,n){", write("(e,t,n)")).replace(/\}\}\]\);$/, `${end}}]);`)
+      )
+
+      expect(await readReason(buildDir)).toBe(CANNOT_TELL)
+    })
+
+    it("doesn't guess when a story works out what to load in a build that isn't minified", async () => {
+      const button = "load('./src/size.js');load.e(draw.file).then(draw)"
+
+      expect(await readReason(build({ button }, { files: LEFTOVER, isSpacedOut: true }))).toBe(CANNOT_TELL)
+      expect(await readReason(build({}, { files: LEFTOVER, isSpacedOut: true }))).toBeNull()
+    })
+
+    it.each<[string, string, (script: string) => string]>([
+      ["something of the app has a method with that name", "draw.e(draw.file)", (script) => script],
+      ["a module can't load anything", "draw.e(draw.file)", (script) => script.replace("(e,t,n){", ":(e,t)=>{")],
+      ["a module only gets itself", "draw.e(draw.file)", (script) => script.replace("(e,t,n){", ":e=>{")]
+    ])("reads the build when %s", async (_name, code, edit) => {
+      const size = `module.exports=1;${code}`
+      const buildDir = await build({}, { files: LEFTOVER, modules: { "./src/size.js": size } })
+
+      await editFiles(buildDir, /^shared/, (script) =>
+        script.replace(/(?<="\.\/src\/size\.js")[^]*/, (module) => edit(module))
+      )
+
+      expect(await readReason(buildDir)).toBeNull()
+    })
+
     it.each<[string, RegExp, (script: string) => string]>([
       ["loads it at the start", /^main/, (script) => script.replace('0,["shared"]', '0,["shared","gone"]')],
       ["loads it early", /^runtime/, (script) => `${script};var early={shared:["gone"]}`],
