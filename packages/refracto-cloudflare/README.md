@@ -199,3 +199,7 @@ Storybook is left out. To include it, give each run an address of its own:
 | A deeper address              | [$10 a month](https://www.cloudflare.com/plans/network-cdn.md), such as for `*.storybooks.example.com` |
 | DNS and the route             | Nothing                                                                                                |
 | Requests and storage          | The same as for the other Storybooks. Each file is one request to the Worker and one read from R2      |
+
+## License
+
+This package has [the same license as Refracto](../refracto/README.md#license).

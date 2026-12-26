@@ -2,7 +2,7 @@
   "name": "@repo/refracto-cloudflare",
   "version": "0.0.0",
   "private": true,
-  "license": "MIT",
+  "license": "FSL-1.1-MIT",
   "type": "module",
   "description": "Keeps Refracto's images and runs in Cloudflare R2, and hosts its dashboard on Cloudflare Workers.",
   "exports": {
