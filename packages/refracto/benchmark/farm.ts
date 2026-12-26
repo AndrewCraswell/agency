@@ -164,10 +164,10 @@ function watch(opened: FarmSession): FarmSession {
       await opened.prepare(preparation)
       note("Storybook sent")
     },
-    async share(tasks) {
+    async share(tasks, more) {
       note("work shared")
 
-      return watchAnswers(await opened.share(tasks), note)
+      return watchAnswers(await opened.share(tasks, more), note)
     },
     close: () => opened.close().finally(() => note("closed"))
   }

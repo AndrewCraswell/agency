@@ -35,7 +35,8 @@ export async function openLocalCrew(options: LocalCrewOptions): Promise<CaptureC
     environment,
     rendererId: session.rendererId ?? null,
     countWorkers,
-    async capture(stories, onResult) {
+    async capture(certain, { onResult, rest }) {
+      const stories = [...certain, ...((await rest) ?? [])]
       const captured: CapturedStory[] = []
       const readFile = (file: string) => readSiteFile(buildDir, file)
       const site = await serveSite(readFile, options.accessibility ? { [AXE_PATH]: axe.source } : {})

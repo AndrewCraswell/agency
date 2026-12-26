@@ -134,7 +134,7 @@ export function createTaskQueue(
   memories: TaskMemories = {},
   now: () => number = Date.now
 ) {
-  const tasks = named.map(({ isNew = false, name, text }, id): TaskState => {
+  function createTask({ isNew = false, name, text }: NamedTask, id: number): TaskState {
     const memory = memories[name]
 
     return {
@@ -150,15 +150,16 @@ export function createTaskQueue(
       suspicions: 0,
       isDone: false
     }
-  })
+  }
 
+  const tasks: TaskState[] = []
   /** What the finished tasks need the next time, and what they needed before. */
   const learned = new Map<string, LearnedTask>()
-  const usualMs = median(tasks.flatMap(({ expectedMs }) => expectedMs ?? []))
-  let waiting = startWithLongest(tasks, usualMs * LONG_FACTOR)
+  let usualMs = 0
+  let waiting: TaskState[] = []
   /** The tasks that wait for a machine that does nothing else. */
   let suspects: TaskState[] = []
-  let left = tasks.length
+  let left = 0
   /** How long a task probably takes. Without any earlier run, all count the same. */
   const msOf = ({ expectedMs }: TaskState) => expectedMs ?? (usualMs || 1)
   let nextLookAt = 0
@@ -170,6 +171,14 @@ export function createTaskQueue(
    * finished in the meantime.
    */
   const loads = new Map<string, Load>()
+
+  function add(more: readonly NamedTask[]): void {
+    const added = more.map((task, index) => createTask(task, tasks.length + index))
+    tasks.push(...added)
+    left += added.length
+    usualMs = median(tasks.flatMap(({ expectedMs }) => expectedMs ?? []))
+    waiting = startWithLongest([...waiting, ...added], usualMs * LONG_FACTOR)
+  }
 
   /** Notes which tasks the pages of a machine work on now. */
   function beginNext(machine: string): void {
@@ -271,7 +280,13 @@ export function createTaskQueue(
     return Math.min(...pagesFreeIn)
   }
 
+  add(named)
+
   return {
+    /** Adds more tasks to the ones that are left. */
+    add,
+    /** How many tasks it got so far. */
+    count: () => tasks.length,
     isFinished: () => left === 0,
     /** How many tasks wait for a machine that does nothing else. */
     suspectCount: () => suspects.length,

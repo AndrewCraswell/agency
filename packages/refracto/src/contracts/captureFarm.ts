@@ -39,10 +39,10 @@ export interface FarmSession {
   /**
    * Shares the tasks between the machines, and returns each answer as soon as it is there, in any order. A farm can
    * remember how long each took and start with the longest. Until then, those belong at the start. A slow machine's task
-   * can be done twice, but only its first answer comes back. Resolves as soon as the farm has the tasks. Reading the answers
-   * rejects when a task can't be done.
+   * can be done twice, but only its first answer comes back. The machines start with `tasks` while `more` isn't known yet.
+   * Resolves as soon as the farm has all of them. Reading the answers rejects when a task can't be done.
    */
-  share(tasks: readonly FarmTask[]): Promise<AsyncIterable<string>>
+  share(tasks: readonly FarmTask[], more: Promise<readonly FarmTask[]> | null): Promise<AsyncIterable<string>>
   /** Stops every machine that still runs. */
   close(): Promise<void>
 }

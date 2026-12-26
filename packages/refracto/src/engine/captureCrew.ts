@@ -10,9 +10,15 @@ export interface CaptureCrew {
   rendererId: string | null
   /** How many of so many stories it captures at once. */
   countWorkers(stories: number): number
-  /** `onResult` gets each result as soon as it is there. */
-  capture(stories: readonly PlannedStory[], onResult?: (this: void, result: StoryResult) => void): Promise<CrewResults>
+  capture(stories: readonly PlannedStory[], options: CaptureOptions): Promise<CrewResults>
   close(): Promise<void>
+}
+
+export interface CaptureOptions {
+  /** More stories, which the run still has to find out. A farm starts with the others in the meantime. */
+  rest: Promise<readonly PlannedStory[]> | null
+  /** Gets each result as soon as it is there, but none before `rest` is known. */
+  onResult?(this: void, result: StoryResult): void
 }
 
 export interface CrewResults {

@@ -22,6 +22,18 @@ export const NEWS_LIMIT_MS = 2000
 export const SIGN_OF_LIFE_MS = 20_000
 const SILENCE_LIMIT_MS = SIGN_OF_LIFE_MS * 4
 
+/** The same for a machine, which has far less time. */
+export const MACHINE_SIGN_MS = 5000
+const MACHINE_SILENCE_MS = MACHINE_SIGN_MS * 4
+
+/** Some tasks of a run, or all of them. */
+export interface TaskBatch {
+  /** How many came before. The same batch can come again, because the answer to it got lost. */
+  from: number
+  tasks: readonly NamedTask[]
+  isLast: boolean
+}
+
 export interface WorkRequest {
   /** Counts up with each request. The same number again means that the answer got lost. */
   number: number
@@ -147,13 +159,17 @@ export function createCoordinator(options: {
   lastRun?: LastRun | null
   /** Starts machines right now. They count up from 0, and a run never uses the same number twice. */
   onNeeded(this: void, machines: readonly number[]): void
+  /** Called for a machine that doesn't answer anymore. It can still be running. */
+  onSilent?(this: void, machine: number): void
   /** Called when the run is finished, with what the next one can use. */
   onFinished?(this: void, run: LastRun): void
 }) {
-  const { plan, lastRun, onFinished, onNeeded } = options
+  const { plan, lastRun, onFinished, onNeeded, onSilent } = options
   const startedAt = Date.now()
   /** The machines that haven't stopped. */
   const left = new Set<string>()
+  /** When each machine was last heard of. */
+  const heardAt = new Map<string, number>()
   /** With how many pages each machine started. */
   const startPages = new Map<string, number>()
   /** The ones that had no time to warm up, so their first tasks take longer than usual. */
@@ -190,8 +206,13 @@ export function createCoordinator(options: {
   let waitedMs = 0
   let isKept = false
   let queue: ReturnType<typeof createTaskQueue> | null = null
+  /** Whether the farm knows all tasks of the run. */
+  let isComplete = false
   let problem: string | null = null
   let lastSeen = Date.now()
+
+  const isFinished = () => isComplete && queue?.isFinished() === true
+  const isOver = () => problem !== null || isFinished()
 
   function fail(message: string) {
     problem ??= message
@@ -211,7 +232,7 @@ export function createCoordinator(options: {
     hasOnePage(machine) || ![...left].some((other) => hasOnePage(other) && !trying.has(other))
 
   function lose(machine: string, reason: string) {
-    if (!left.delete(machine) || problem || queue?.isFinished()) {
+    if (!left.delete(machine) || isOver()) {
       return
     }
 
@@ -252,6 +273,18 @@ export function createCoordinator(options: {
     }
 
     forMachines.send()
+  }
+
+  /** A machine can hang without ever ending. When enough of them do, nobody is left to finish the run. */
+  function loseSilent(): void {
+    const now = Date.now()
+
+    const silent = [...left].filter((machine) => now - (heardAt.get(machine) ?? now) > MACHINE_SILENCE_MS)
+
+    silent.forEach((machine) => {
+      onSilent?.(Number(machine))
+      lose(machine, "It didn't answer anymore.")
+    })
   }
 
   /** Waits until `read` returns something. After a while it returns null, and the one who asks has to ask again. */
@@ -361,9 +394,10 @@ export function createCoordinator(options: {
     const added = Math.min(most, plan.machines - wanted)
 
     if (added > 0) {
-      const numbers = Array.from({ length: added }, (_value, index) => count + index)
-      count += added
       wanted += added
+      // Some can still be there that the tasks hadn't needed so far.
+      const numbers = Array.from({ length: Math.max(0, wanted - left.size) }, (_value, index) => count + index)
+      count += numbers.length
       numbers.forEach((number) => left.add(String(number)))
       nextReviewAt = Date.now() + WATCH_MS
 
@@ -394,8 +428,9 @@ export function createCoordinator(options: {
     }
   }
 
-  /** Now that the tasks are known, sends machines home that the run doesn't need, or adds some. */
+  /** Decides again how many machines the run needs, now that more tasks are known. */
   function fitToTasks(tasks: ReturnType<typeof createTaskQueue>): void {
+    wanted = left.size
     const missing = countNow(tasks)
     nextReviewAt = Date.now() + WATCH_MS
 
@@ -463,14 +498,14 @@ export function createCoordinator(options: {
       review(queue)
     }
 
-    if (queue?.isFinished()) {
+    if (queue && isFinished()) {
       forMachines.send()
       keepForNextRun(queue)
     }
 
     const findWork = (): WorkResponse | null => {
       // A question can still be open when the machine that asked has stopped. Others have to do its work then.
-      if (problem || queue?.isFinished() || !left.has(machine)) {
+      if (isOver() || !left.has(machine)) {
         return { tasks: [], isFinished: true, leftMs: 0 }
       }
 
@@ -478,8 +513,12 @@ export function createCoordinator(options: {
         return null
       }
 
-      // The first ones to ask are the ones that are ready.
+      // The first ones to ask are the ones that are ready. The others wait until it's sure that nobody needs them.
       if (!crew.has(machine) && crew.size >= wanted) {
+        if (!isComplete) {
+          return null
+        }
+
         left.delete(machine)
 
         return { tasks: [], isFinished: true, leftMs: 0 }
@@ -525,14 +564,14 @@ export function createCoordinator(options: {
 
   /** Waits for answers that the client doesn't have yet, and returns all of them. */
   async function readAnswers(from: number): Promise<Response> {
-    const hasNews = () => (from < lines.length || queue?.isFinished() ? true : null)
+    const hasNews = () => (from < lines.length || isFinished() ? true : null)
     const isThere = await waitFor(forClient, hasNews, { limitMs: NEWS_LIMIT_MS })
 
     if (!isThere) {
       return empty()
     }
 
-    const next: AnswerLine[] = [...lines.slice(from), ...(queue?.isFinished() ? [{ isFinished: true } as const] : [])]
+    const next: AnswerLine[] = [...lines.slice(from), ...(isFinished() ? [{ isFinished: true } as const] : [])]
 
     return new Response(await compressText(next.map((line) => JSON.stringify(line)).join("\n")), {
       headers: { "content-type": "application/gzip" }
@@ -547,12 +586,18 @@ export function createCoordinator(options: {
     /** Call this when a machine has stopped, or never started. */
     lose,
     /** Whether the machines have nothing left to do. */
-    isOver: () => problem !== null || queue?.isFinished() === true,
+    isOver,
     /** Whether the computer that started the run has been silent for so long that it must be gone. */
     isAbandoned: () => Date.now() - lastSeen > SILENCE_LIMIT_MS,
     /** Answers a machine. */
     async answerMachine(machine: string, request: Request): Promise<Response> {
+      heardAt.set(machine, Date.now())
+
       switch (routeOf(request)) {
+        case "POST /alive": {
+          return empty()
+        }
+
         case "POST /ready": {
           readyAfter.push(Date.now() - (neededAt.get(machine) ?? Date.now()))
           description ??= await request.text()
@@ -597,6 +642,10 @@ export function createCoordinator(options: {
     async answerClient(request: Request): Promise<Response> {
       lastSeen = Date.now()
 
+      if (!isOver()) {
+        loseSilent()
+      }
+
       switch (routeOf(request)) {
         case "POST /alive": {
           return empty()
@@ -623,12 +672,18 @@ export function createCoordinator(options: {
         }
 
         case "PUT /tasks": {
-          const tasks: NamedTask[] = JSON.parse(await decompressText(await request.blob()))
+          const { from, isLast, tasks }: TaskBatch = JSON.parse(await decompressText(await request.blob()))
+          queue ??= createTaskQueue([], lastRun?.tasks)
 
-          // Sending them again after a lost connection must not start the run again.
-          if (!queue) {
-            queue = createTaskQueue(tasks, lastRun?.tasks)
+          if (from === queue.count()) {
+            queue.add(tasks)
+            isComplete ||= isLast
             fitToTasks(queue)
+          }
+
+          // The last ones can turn out to be none, after all others are done.
+          if (isFinished()) {
+            keepForNextRun(queue)
           }
 
           forMachines.send()

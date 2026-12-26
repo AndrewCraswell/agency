@@ -86,11 +86,16 @@ type SelectOptions = Parameters<typeof selectStories>[0]
 
 const unreadable = { fingerprints: null, reason: "the files have numbers" }
 
-async function select(changes: Partial<SelectOptions> & { files?: Record<string, string> } = {}) {
+type SelectChanges = Partial<SelectOptions> & { files?: Record<string, string> }
+
+const idsOf = (stories: readonly { storyId: string }[] = []) => stories.map(({ storyId }) => storyId)
+
+/** Selects without waiting for other websites. */
+function startSelecting(changes: SelectChanges = {}) {
   const { files: overrides, ...options } = changes
   const files: SiteFiles = overrides ?? site
 
-  const { toCapture, unaffected, reason } = await selectStories({
+  return selectStories({
     plan: planOf("button", "card"),
     modes,
     since: saved,
@@ -101,8 +106,17 @@ async function select(changes: Partial<SelectOptions> & { files?: Record<string,
     askAgain: async () => null,
     ...options
   })
+}
 
-  return { captured: toCapture.map(({ storyId }) => storyId), left: unaffected.map(({ storyId }) => storyId), reason }
+async function select(changes?: SelectChanges) {
+  const { reason, rest, toCapture, unaffected } = await startSelecting(changes)
+  const later = await rest
+
+  return {
+    captured: [...idsOf(toCapture), ...idsOf(later?.toCapture)],
+    left: [...idsOf(unaffected), ...idsOf(later?.unaffected)],
+    reason
+  }
 }
 
 describe("selectStories", () => {
@@ -156,6 +170,22 @@ describe("selectStories", () => {
     expect(await selectAgain("new font")).toEqual({ captured: ["online"], left: ["button"], reason: null })
     expect(await selectAgain(null)).toEqual({ captured: ["online"], left: ["button"], reason: null })
     expect(asked).toEqual(Array.from({ length: 3 }, () => font))
+  })
+
+  it("knows what surely changed before another host answers", async () => {
+    const answer = Promise.withResolvers<string>()
+
+    const { rest, toCapture, unaffected } = await startSelecting({
+      plan: planOf("button", "card", "online"),
+      since: save([resultOf("button"), resultOf("card"), resultOf("online")], { ...before, online: "o1" }),
+      fingerprintResult: { fingerprints: fingerprintsOf({ ...before, card: "c2", online: "o1" }) },
+      manifest: manifestOf({ button: "image-of-button", card: "image-of-card", online: "image-of-online" }),
+      askAgain: () => answer.promise
+    })
+
+    expect([toCapture, unaffected].map(idsOf)).toEqual([["card"], ["button"]])
+    answer.resolve("new font")
+    expect(idsOf((await rest)?.toCapture)).toEqual(["online"])
   })
 
   it("captures a mode again after its settings changed", async () => {

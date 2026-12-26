@@ -1,3 +1,4 @@
+import { partition } from "es-toolkit"
 import type { BaselineManifest, CaptureEnvironment } from "../contracts/baselines.ts"
 import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { IgnoredElements } from "../contracts/ignoredElements.ts"
@@ -44,18 +45,23 @@ export interface SavedStory {
   accessibility: Exclude<AccessibilityResult, { status: "failed" }>
 }
 
-export interface StorySelection {
+export interface DecidedStories {
   toCapture: readonly StoryIdentity[]
-  /** The rest of the plan: stories that can only look the way they did in the saved run. */
+  /** Stories that can only look the way they did in the saved run. */
   unaffected: readonly StoryIdentity[]
+}
+
+export interface StorySelection extends DecidedStories {
   /** Why every story has to be captured, to follow the word "because". Null when some don't, or for no common reason. */
   reason: string | null
+  /** What other websites decide, which can take long. Null when they have no say in it. */
+  rest: Promise<DecidedStories> | null
 }
 
 /**
  * Finds the stories that can look different from a run that captured everything. A story is only left out when all it
  * loads is the same, and that run's image is the approved one. Whenever this isn't certain, every story is captured. So is
- * a flaky story, because it can change although nothing that it loads did.
+ * a flaky story, because it can change although nothing that it loads did. Resolves before other websites have answered.
  */
 export async function selectStories(options: {
   plan: readonly StoryIdentity[]
@@ -69,7 +75,7 @@ export async function selectStories(options: {
   askAgain(this: void, answer: ExternalAnswer): Promise<string | null>
 }): Promise<StorySelection> {
   const { plan, modes, since, conditions, fingerprintResult, manifest, readFile, askAgain } = options
-  const captureAll = (reason: string | null): StorySelection => ({ toCapture: plan, unaffected: [], reason })
+  const captureAll = (reason: string): StorySelection => ({ toCapture: plan, unaffected: [], reason, rest: null })
 
   if (conditions.rendererId === null) {
     return captureAll("only a container is sure to draw the others the same way as before")
@@ -123,14 +129,19 @@ export async function selectStories(options: {
     )
   }
 
-  const candidates = plan.filter(loadsTheSame)
   const answersTo = ({ key }: StoryIdentity) => since.stories[key]!.externalAnswers
-  const same = await findSameAnswers(candidates.flatMap(answersTo), since.externalAnswers, askAgain)
-  const unaffected = candidates.filter((story) => answersTo(story).every((name) => same.has(name)))
-  const left = new Set(unaffected)
-  const toCapture = plan.filter((story) => !left.has(story))
 
-  return { toCapture, unaffected, reason: null }
+  const askWebsites = async (stories: readonly StoryIdentity[]): Promise<DecidedStories> => {
+    const same = await findSameAnswers(stories.flatMap(answersTo), since.externalAnswers, askAgain)
+    const [unaffected, toCapture] = partition(stories, (story) => answersTo(story).every((name) => same.has(name)))
+
+    return { toCapture, unaffected }
+  }
+
+  const [candidates, toCapture] = partition(plan, loadsTheSame)
+  const [unaffected, undecided] = partition(candidates, (story) => answersTo(story).length === 0)
+
+  return { toCapture, unaffected, reason: null, rest: undecided.length > 0 ? askWebsites(undecided) : null }
 }
 
 /** Gives a story the result of the run that it hasn't changed since. */

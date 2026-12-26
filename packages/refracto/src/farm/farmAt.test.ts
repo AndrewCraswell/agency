@@ -91,7 +91,7 @@ it("returns every answer once, even if the connection breaks", async () => {
     }
   })
 
-  const answers = readAll(await session.share([{ name: "a", text: "task a" }]))
+  const answers = readAll(await session.share([{ name: "a", text: "task a" }], null))
   await expect.poll(async () => (await work()).tasks).toEqual([{ id: 0, text: "task a" }])
   await work([[0, "answer a"]])
 
@@ -113,7 +113,7 @@ it("asks again when an answer gets stuck, and waits longer each time", async () 
     }
   })
 
-  const answers = readAll(await session.share([{ name: "a", text: "task a" }]))
+  const answers = readAll(await session.share([{ name: "a", text: "task a" }], null))
   await expect.poll(async () => (await work()).tasks).toEqual([{ id: 0, text: "task a" }])
   await work([[0, "answer a"]])
 
@@ -138,10 +138,33 @@ it("sends files that hardly any machine needs after the tasks, and ends the run 
   // The first one is the program. More would be in the way of the tasks.
   expect(saved.slice(1)).toEqual([`/objects/files/${hashBytes(files!)}`])
 
-  const answers = readAll(await session.share([{ name: "a", text: "task a" }]))
+  const answers = readAll(await session.share([{ name: "a", text: "task a" }], null))
 
   await expect(answers).rejects.toThrow("The farm couldn't use one of its files. It answered with 403.")
   expect(saved.slice(2)).toEqual([`/objects/files/${hashBytes(later!)}`])
+})
+
+it("shares the first tasks while the others aren't known yet", async () => {
+  const { session, work } = await openRun()
+  const more = Promise.withResolvers<{ name: string; text: string }[]>()
+  const sharing = session.share([{ name: "a", text: "task a" }], more.promise)
+  await expect.poll(async () => (await work()).tasks).toEqual([{ id: 0, text: "task a" }])
+  const next = work([[0, "answer a"]])
+  more.resolve([{ name: "b", text: "task b" }])
+  const answers = readAll(await sharing)
+  expect((await next).tasks).toEqual([{ id: 1, text: "task b" }])
+  await work([[1, "answer b"]])
+
+  expect(await answers).toEqual(["answer a", "answer b"])
+})
+
+it("waits for the others when it has no first tasks", async () => {
+  const { session, work } = await openRun()
+  const answers = session.share([], Promise.resolve([{ name: "a", text: "task a" }])).then(readAll)
+  await expect.poll(async () => (await work()).tasks).toEqual([{ id: 0, text: "task a" }])
+  await work([[0, "answer a"]])
+
+  expect(await answers).toEqual(["answer a"])
 })
 
 async function readAll(answers: AsyncIterable<string>): Promise<string[]> {

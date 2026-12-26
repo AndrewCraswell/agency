@@ -55,7 +55,7 @@ async function countCaptures(config: ResolvedConfig, flags: PartsFlags): Promise
     records.loadBaselines({ project, branch, commit, environment })
   ])
 
-  const { toCapture } = await selectStories({
+  const { rest, toCapture } = await selectStories({
     plan,
     modes,
     since,
@@ -66,5 +66,5 @@ async function countCaptures(config: ResolvedConfig, flags: PartsFlags): Promise
     askAgain
   })
 
-  return toCapture.length
+  return toCapture.length + ((await rest)?.toCapture.length ?? 0)
 }

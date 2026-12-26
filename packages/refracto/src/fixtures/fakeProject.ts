@@ -91,9 +91,12 @@ export async function createProject() {
       })
     },
     /** Captures every story, and returns the run together with what it keeps for later ones. */
-    async runInFull(build: string): Promise<{ run: RunRecord; captures: SavedCaptures }> {
+    async runInFull(
+      build: string,
+      options: Partial<Pick<RunOptions, "blobs" | "farm">> = {}
+    ): Promise<{ run: RunRecord; captures: SavedCaptures }> {
       let kept: SavedCaptures | null = null
-      const run = await this.run(build, { onFinish: async (_run, captures) => void (kept = captures) })
+      const run = await this.run(build, { ...options, onFinish: async (_run, captures) => void (kept = captures) })
 
       if (!kept) {
         throw new Error("This run kept nothing for later ones.")

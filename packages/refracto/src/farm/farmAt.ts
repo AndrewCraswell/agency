@@ -2,7 +2,7 @@ import { imagesIn } from "../adapters/objectStorage.ts"
 import type { CaptureFarm, FarmSession } from "../contracts/captureFarm.ts"
 import { hashBytes } from "../hash.ts"
 import { compressText, decompressText } from "./compressedText.ts"
-import { NEWS_LIMIT_MS, SIGN_OF_LIFE_MS, type AnswerLine, type Arrival } from "./coordinator.ts"
+import { NEWS_LIMIT_MS, SIGN_OF_LIFE_MS, type AnswerLine, type Arrival, type TaskBatch } from "./coordinator.ts"
 import { githubIdentity } from "./githubIdentity.ts"
 import { httpObjects, type FarmObjects, type Send } from "./httpObjects.ts"
 import { ownConnection } from "./ownConnection.ts"
@@ -106,9 +106,15 @@ function openSession({ ask, askForNews, objects, machines }: SessionParts): Farm
       await readAnswer(await askSafely("/preparation", { method: "PUT", body }))
       laterFiles = later
     },
-    async share(tasks) {
-      const body = await compressText(JSON.stringify(tasks))
-      await readAnswer(await askSafely("/tasks", { method: "PUT", body }))
+    async share(tasks, more) {
+      async function send(batch: TaskBatch) {
+        const body = await compressText(JSON.stringify(batch))
+        await readAnswer(await askSafely("/tasks", { method: "PUT", body }))
+      }
+
+      if (tasks.length > 0 || !more) {
+        await send({ from: 0, tasks, isLast: !more })
+      }
 
       // On a slow connection, they would have held up the tasks. Nobody waits for them at the end either: a story that needs
       // one isn't done before it's there. If they are missing then, the next run sends them.
@@ -117,6 +123,10 @@ function openSession({ ask, askForNews, objects, machines }: SessionParts): Farm
 
       if (laterFiles) {
         saveFile(objects, laterFiles).catch(problem.reject)
+      }
+
+      if (more) {
+        await send({ from: tasks.length, tasks: await more, isLast: true })
       }
 
       return readAnswers(askForNews, problem.promise)

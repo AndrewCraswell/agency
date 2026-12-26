@@ -6,6 +6,7 @@ import {
   type LastRun,
   type MachinePlan,
   type RunPlan,
+  type TaskBatch,
   type WorkRequest,
   type WorkResponse
 } from "./coordinator.ts"
@@ -26,12 +27,14 @@ const createLastRun = (changes: Partial<LastRun> = {}): LastRun => ({
 function openRun({ lastRun = null, ...plan }: Partial<RunPlan> & { lastRun?: LastRun | null } = {}) {
   const finished: LastRun[] = []
   const started: number[] = []
+  const silent: number[] = []
 
   const coordinator: Coordinator = createCoordinator({
     plan: { targetMs: 30_000, machines: 100, isPartial: false, ...plan },
     lastRun,
     onFinished: (run) => finished.push(run),
-    onNeeded: (machines) => started.push(...machines)
+    onNeeded: (machines) => started.push(...machines),
+    onSilent: (machine) => silent.push(machine)
   })
 
   let requests = 0
@@ -43,10 +46,12 @@ function openRun({ lastRun = null, ...plan }: Partial<RunPlan> & { lastRun?: Las
     coordinator,
     finished,
     started,
-    async share(this: void, tasks: readonly string[]) {
+    /** The machines that it gave up on. */
+    silent,
+    async share(this: void, names: readonly string[], { from = 0, isLast = true }: Partial<TaskBatch> = {}) {
       await coordinator.answerClient(ask("PUT", "/preparation", JSON.stringify(PREPARATION)))
-      const named = tasks.map((name) => ({ name, text: name }))
-      await coordinator.answerClient(ask("PUT", "/tasks", await compressText(JSON.stringify(named))))
+      const batch: TaskBatch = { from, tasks: names.map((name) => ({ name, text: name })), isLast }
+      await coordinator.answerClient(ask("PUT", "/tasks", await compressText(JSON.stringify(batch))))
     },
     async work(
       this: void,
@@ -67,6 +72,7 @@ function openRun({ lastRun = null, ...plan }: Partial<RunPlan> & { lastRun?: Las
 
       return machinePlan
     },
+    sayAlive: (machine: number) => coordinator.answerMachine(String(machine), ask("POST", "/alive")),
     sayReady: (machine: number) => coordinator.answerMachine(String(machine), ask("POST", "/ready", "{}"))
   }
 }
@@ -339,7 +345,8 @@ it("plans with the time that is left when the Storybook arrives", async () => {
   const { coordinator, finished, work } = openRun({ machines: 1 })
   const body = JSON.stringify({ ...PREPARATION, spentMs: 15_000 })
   await coordinator.answerClient(new Request("http://farm/preparation", { method: "PUT", body }))
-  const tasks = await compressText(JSON.stringify([{ name: "button", text: "button" }]))
+  const batch: TaskBatch = { from: 0, tasks: [{ name: "button", text: "button" }], isLast: true }
+  const tasks = await compressText(JSON.stringify(batch))
   await coordinator.answerClient(new Request("http://farm/tasks", { method: "PUT", body: tasks }))
   await work(0)
   await work(0, [[0, "done", { ms: 100 }]])
@@ -377,6 +384,121 @@ it("replaces a machine that stops", async () => {
 
   expect(started).toEqual([0, 1])
   expect((await work(1)).tasks).toEqual([{ id: 0, text: "button" }])
+})
+
+it("replaces the last machine that works when it stops after all others went home", async () => {
+  const lastRun = createLastRun({ workMs: { everything: 400_000 }, tasks: memoriesOf(1, 1000) })
+  const { coordinator, share, started, work } = openRun({ lastRun })
+  await share(namesOf(1))
+  const [last, ...others] = [...started]
+  await work(last!)
+
+  for (const machine of others) {
+    expect(await work(machine)).toMatchObject({ tasks: [], isFinished: true })
+    // A cloud also says so when a machine has simply gone home.
+    coordinator.lose(String(machine), "It has ended.")
+  }
+
+  expect(started).toHaveLength(others.length + 1)
+  coordinator.lose(String(last), "It has ended.")
+
+  expect(started).toHaveLength(others.length + 2)
+  expect((await work(started.at(-1)!)).tasks).toEqual([{ id: 0, text: "task 0" }])
+})
+
+it("replaces a machine that hangs without a word, and tells the cloud to stop it", async () => {
+  vi.useFakeTimers()
+
+  try {
+    const { coordinator, sayAlive, share, silent, started, work } = openRun({ machines: 2 })
+    await share(namesOf(2))
+    await Promise.all([work(0), work(1)])
+
+    // The other one is only slow.
+    for (let seconds = 0; seconds < 30; seconds += 5) {
+      vi.advanceTimersByTime(5000)
+      await sayAlive(1)
+      await coordinator.answerClient(new Request("http://farm/alive", { method: "POST" }))
+    }
+
+    expect(silent).toEqual([0])
+    expect(started).toEqual([0, 1, 2])
+    expect((await work(2)).tasks).toContainEqual({ id: 0, text: "task 0" })
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("leaves the machines alone once the run is over", async () => {
+  vi.useFakeTimers()
+
+  try {
+    const { coordinator, share, silent, work } = openRun({ machines: 1 })
+    await share(["button"])
+    await work(0)
+    await work(0, [[0, "done", { ms: 100 }]])
+    vi.advanceTimersByTime(60_000)
+    await coordinator.answerClient(new Request("http://farm/alive", { method: "POST" }))
+
+    expect(silent).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("starts with the first tasks before it knows all of them", async () => {
+  const { coordinator, finished, share, work } = openRun({ machines: 1 })
+  await share(["button"], { isLast: false })
+  expect((await work(0)).tasks).toEqual([{ id: 0, text: "button" }])
+  const next = work(0, [[0, "done", { ms: 100 }]])
+
+  expect(coordinator.isOver()).toBe(false)
+
+  // The second time, the answer to the first one got lost.
+  await share(["card"], { from: 1 })
+  await share(["card"], { from: 1 })
+
+  expect((await next).tasks).toEqual([{ id: 1, text: "card" }])
+  expect(await work(0, [[1, "done", { ms: 100 }]])).toMatchObject({ tasks: [], isFinished: true })
+  expect(finished).toMatchObject([{ tasks: { button: { ms: 100 }, card: { ms: 100 } } }])
+})
+
+it("ends when no more tasks come after all others are done", async () => {
+  const { coordinator, finished, share, work } = openRun({ machines: 1 })
+  await share(["button"], { isLast: false })
+  await work(0)
+  const next = work(0, [[0, "done", { ms: 100 }]])
+  await share([], { from: 1 })
+
+  expect(await next).toMatchObject({ tasks: [], isFinished: true })
+  expect(coordinator.isOver()).toBe(true)
+  expect(finished).toHaveLength(1)
+})
+
+it("keeps machines that the first tasks don't need until it knows all of them", async () => {
+  const names = namesOf(400)
+  const lastRun = createLastRun({ workMs: { everything: 400_000 }, tasks: memoriesOf(400, 1000) })
+
+  const openInParts = async () => {
+    const run = openRun({ lastRun })
+    await run.share(names.slice(0, 3), { isLast: false })
+    const answers = Promise.all(run.started.map((machine) => run.work(machine)))
+
+    return { ...run, answers, before: run.started.length }
+  }
+
+  const atOnce = openRun({ lastRun })
+  await atOnce.share(names)
+  const large = await openInParts()
+  await large.share(names.slice(3), { from: 3 })
+  const small = await openInParts()
+  await small.share([], { from: 3 })
+
+  expect(large.before).toBeGreaterThan(10)
+  expect((await large.answers).every(({ tasks }) => tasks.length > 0)).toBe(true)
+  // Those that waited count as well, so it starts no more than it would have with all tasks at once.
+  expect(large.started.length).toBeLessThanOrEqual(atOnce.started.length)
+  expect((await small.answers).filter(({ isFinished }) => isFinished).length).toBeGreaterThan(10)
 })
 
 it("gives nothing more to a machine that has stopped, even if it had asked before", async () => {

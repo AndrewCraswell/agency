@@ -106,6 +106,7 @@ export class FarmRun extends DurableObject<Environment> {
       plan,
       lastRun,
       onNeeded: (machines) => this.#startMachines(machines),
+      onSilent: (index) => this.ctx.waitUntil(this.#machine(id, index).stop()),
       onFinished: (run) => {
         const bytes = new TextEncoder().encode(JSON.stringify(run))
         this.ctx.waitUntil(objects.write(lastKey, bytes, { contentType: "application/json" }))

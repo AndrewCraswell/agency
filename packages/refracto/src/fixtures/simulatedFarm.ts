@@ -1,7 +1,7 @@
 import { sumBy } from "es-toolkit"
 import { vi } from "vite-plus/test"
 import { compressText } from "../farm/compressedText.ts"
-import { createCoordinator, type Arrival, type LastRun } from "../farm/coordinator.ts"
+import { createCoordinator, MACHINE_SIGN_MS, type Arrival, type LastRun, type TaskBatch } from "../farm/coordinator.ts"
 import { createExtraPages } from "../farm/extraPages.ts"
 import { connectToRun } from "../farm/machineLink.ts"
 import type { Room } from "../farm/room.ts"
@@ -191,7 +191,7 @@ async function simulateRun(
   )
   building.resolve()
   const tasks = stories.map(({ name, ms }): NamedTask => ({ name, text: String(ms), isNew }))
-  await put("/tasks", await compressText(JSON.stringify(tasks)))
+  await put("/tasks", await compressText(JSON.stringify({ from: 0, tasks, isLast: true } satisfies TaskBatch)))
   await clock.runUntil(() => coordinator.isOver())
   const machines = started.size
   // The machines leave on their own once they have asked for more.
@@ -243,6 +243,15 @@ async function simulateMachine(options: {
 
   const pages = createExtraPages({ usual: MOST_PAGES / 2, most: MOST_PAGES, measure })
   const run = connectToRun(address, { onTasks: () => undefined, pages: () => pages.count() })
+
+  async function sayAlive() {
+    while (!isStopped()) {
+      await sleep(MACHINE_SIGN_MS)
+      await run.sayAlive()
+    }
+  }
+
+  void sayAlive()
 
   function changeBusy(by: number) {
     measure()
