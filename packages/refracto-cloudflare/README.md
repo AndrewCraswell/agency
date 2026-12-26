@@ -109,11 +109,11 @@ repository on GitHub:
 `src/farm/farmWorker.ts` is a Worker that starts containers for each run and stops them when the last screenshot is
 done. It needs Cloudflare's Workers Paid plan. It has these connections and settings:
 
-| Name           | What it is                                                                                               |
-| -------------- | -------------------------------------------------------------------------------------------------------- |
-| `BUCKET`       | An R2 bucket for pictures and Storybooks. It can be the dashboard's                                      |
-| `KEY`          | A long random text that lets your own computer in. A secret. Leave it out if only GitHub uses the farm   |
-| `REPOSITORIES` | The repositories on GitHub whose workflows may use the farm, with a comma between them, as in `ada/shop` |
+| Name       | What it is                                                                                                                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BUCKET`   | An R2 bucket for pictures and Storybooks. It can be the dashboard's                                                                                                                                       |
+| `KEY`      | A long random text that lets your own computer in, for every project in the list. A secret. Leave it out if only GitHub uses the farm, or if several companies share it                                   |
+| `PROJECTS` | The projects that may use the farm, each with the repository on GitHub whose workflows may do so, as in `acme/shop=ada/shop, acme/blog=ada/shop`. Leave out the repository if a project only uses the key |
 
 First, put the image for the machines in Cloudflare's registry. It draws exactly like the
 [capture image](../refracto-container/README.md), because it is made from it:
@@ -143,7 +143,7 @@ export default defineConfig({
     env: {
       BUCKET: bindings.r2({ name: "refracto-farm" }),
       KEY: bindings.secret(),
-      REPOSITORIES: bindings.text("ada/shop")
+      PROJECTS: bindings.text("acme/shop=ada/shop")
     },
     exports: {
       FarmMachine: exports.durableObject({ storage: "sqlite", container: farm }),
@@ -157,7 +157,8 @@ export default defineConfig({
 Then name the farm in the project's [Refracto config](../refracto/README.md#capture-on-a-farm). A new version of
 Refracto works with the same image. Build a new one only when the capture image changes.
 
-The farm keeps each Storybook that it gets in `files/`. Let the bucket delete what is in there after 30 days with an
+The farm keeps each Storybook that it gets in the project's folder, such as `acme/shop/files/`. Let the bucket delete
+what is in there after 30 days with an
 [object lifecycle rule](https://developers.cloudflare.com/r2/buckets/object-lifecycles/). A run brings along what it
 needs, so it works without the older files. Leave `images/` alone, because the approved screenshots are in there.
 

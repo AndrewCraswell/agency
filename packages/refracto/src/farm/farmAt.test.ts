@@ -37,7 +37,7 @@ async function openRun({
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const request = new Request(input, init)
 
-    if (request.url === `${FARM}/runs`) {
+    if (request.url === `${FARM}/contoso/shop/runs`) {
       return Response.json({ id: "1", machines: 1 })
     }
 
@@ -50,9 +50,8 @@ async function openRun({
 
   let requests = 0
 
-  const session = await farmAt({ address: FARM, key: "a key" }).open({
+  const session = await farmAt({ address: FARM, key: "a key", organization: "contoso", project: "shop" }).open({
     ...plan,
-    project: "shop",
     program: new TextEncoder().encode("the program")
   })
 
@@ -136,12 +135,12 @@ it("sends files that hardly any machine needs after the tasks, and ends the run 
   await session.prepare({ files: files!, later: later!, settings: "{}", spentMs: 0 })
 
   // The first one is the program. More would be in the way of the tasks.
-  expect(saved.slice(1)).toEqual([`/objects/files/${hashBytes(files!)}`])
+  expect(saved.slice(1)).toEqual([`/contoso/shop/objects/files/${hashBytes(files!)}`])
 
   const answers = readAll(await session.share([{ name: "a", text: "task a" }], null))
 
   await expect(answers).rejects.toThrow("The farm couldn't use one of its files. It answered with 403.")
-  expect(saved.slice(2)).toEqual([`/objects/files/${hashBytes(later!)}`])
+  expect(saved.slice(2)).toEqual([`/contoso/shop/objects/files/${hashBytes(later!)}`])
 })
 
 it("shares the first tasks while the others aren't known yet", async () => {
@@ -190,7 +189,10 @@ it("asks GitHub for a token for the farm's address, however it was written", asy
     return Response.json({ value: "a token" })
   })
 
-  await farmAt({ address: `${FARM}/` }).images.read("0".repeat(64))
+  await farmAt({ address: `${FARM}/`, organization: "contoso", project: "shop" }).images.read("0".repeat(64))
 
-  expect(asked[0]).toBe(`https://github.example.com/token?audience=${encodeURIComponent(FARM)}`)
+  expect(asked).toEqual([
+    `https://github.example.com/token?audience=${encodeURIComponent(FARM)}`,
+    `${FARM}/contoso/shop/objects/images/${"0".repeat(64)}.png`
+  ])
 })

@@ -6,7 +6,7 @@ import { projectObjects } from "./src/adapters/projectObjects.ts"
 import { defineConfig } from "./src/config.ts"
 import { farmAt } from "./src/farm/farmAt.ts"
 
-/** Where the dashboard finds this project. */
+/** Where the dashboard and the farm keep this project. */
 const PLACE = { organization: "betterapps", project: "refracto" }
 
 /** Refracto reviews its own review app. */
@@ -21,7 +21,7 @@ export default defineConfig({
 function openFarm() {
   const { REFRACTO_FARM: address, REFRACTO_FARM_KEY: key, REFRACTO_MACHINES: machines } = process.env
 
-  return address ? { farm: farmAt({ address, key }), ...(machines && { machines: Number(machines) }) } : {}
+  return address ? { farm: farmAt({ address, key, ...PLACE }), ...(machines && { machines: Number(machines) }) } : {}
 }
 
 /** Only the workflow that saves runs for the dashboard has these keys. Everyone else keeps their runs to themselves. */

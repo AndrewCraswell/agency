@@ -1,21 +1,22 @@
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
+import { projectObjects, type ProjectPlace } from "@better-apps/refracto/adapters/projectObjects"
 import { answerObject } from "@better-apps/refracto/farm/answerObject"
 import { createCoordinator, type Coordinator, type LastRun, type RunPlan } from "@better-apps/refracto/farm/coordinator"
+import { projectPath, readProjectPath } from "@better-apps/refracto/farm/projectPath"
 import { waitForObject } from "@better-apps/refracto/farm/waitForObject"
-import { hashBytes } from "@better-apps/refracto/hash"
 import { DurableObject, exports as own, WorkerEntrypoint, type EntrypointStub } from "cloudflare:workers"
 import { r2Binding, type R2Bucket } from "../r2Binding.ts"
-import { createAccessCheck } from "./accessCheck.ts"
+import { createAccessCheck, readProjects } from "./accessCheck.ts"
 import { farmObjects } from "./farmObjects.ts"
 
 /** What the Worker is connected to, and its settings. */
 interface Environment {
   /** Where the pictures are. A dashboard can use the same bucket. */
   BUCKET: R2Bucket
-  /** Lets a person's computer in. Without it, only workflows on GitHub can use the farm. It is a secret. */
+  /** Lets a person's computer in, for every project. Without it, only workflows on GitHub can use the farm. It is a secret. */
   KEY?: string
-  /** The repositories on GitHub whose workflows can use the farm, with a comma between them, such as `ada/shop`. */
-  REPOSITORIES?: string
+  /** Each project, and the repository on GitHub whose workflows can use the farm for it, such as `acme/shop=ada/shop`. */
+  PROJECTS?: string
 }
 
 /** The most machines that one run gets. */
@@ -45,10 +46,10 @@ const IMAGE = "farm"
 interface MachineProps {
   run: string
   index: number
+  place: ProjectPlace
 }
 
 interface RunRequest extends RunPlan {
-  project: string
   program: string
 }
 
@@ -65,13 +66,19 @@ interface StartedMachines {
 /** Where a run keeps that. */
 const STARTED = "started"
 
+/** What the project's last run needed. It is in the project's folder, where no machine can write it. */
+const LAST_RUN = "last-run.json"
+
+/** The only way to the bucket, so that nothing here can reach the files of another project. */
+const openFiles = (bucket: R2Bucket, place: ProjectPlace) => projectObjects(r2Binding(bucket), place)
+
 type Named<Methods> = { getByName(name: string): Methods }
 
 declare module "cloudflare:workers" {
   /** The classes that this file exports, by name. */
   export const exports: {
     FarmRun: Named<{
-      start(id: string, request: RunRequest): Promise<number>
+      start(id: string, place: ProjectPlace, request: RunRequest): Promise<number>
       close(): Promise<void>
       lose(index: number, reason: string): Promise<void>
       answerMachine(index: number, request: Request): Promise<Response>
@@ -85,6 +92,7 @@ declare module "cloudflare:workers" {
 /** One run: hands the stories to its machines, and the results back. */
 export class FarmRun extends DurableObject<Environment> {
   #id = ""
+  #place: ProjectPlace | null = null
   #program = ""
   #coordinator: Coordinator | null = null
   /** The machines that have been told to start. */
@@ -94,14 +102,14 @@ export class FarmRun extends DurableObject<Environment> {
   #isClosed = false
 
   /** Returns how many machines the run starts with. */
-  async start(id: string, { program, project, ...plan }: RunRequest): Promise<number> {
-    const objects = r2Binding(this.env.BUCKET)
-    const lastKey = `last-runs/${hashBytes(project)}.json`
-    const [last] = await Promise.all([objects.read(lastKey), this.ctx.storage.setAlarm(Date.now() + CHECK_MS)])
+  async start(id: string, place: ProjectPlace, { program, ...plan }: RunRequest): Promise<number> {
+    const objects = openFiles(this.env.BUCKET, place)
+    const [last] = await Promise.all([objects.read(LAST_RUN), this.ctx.storage.setAlarm(Date.now() + CHECK_MS)])
 
     const lastRun: LastRun | null = last && JSON.parse(new TextDecoder().decode(last.bytes))
 
     this.#id = id
+    this.#place = place
     this.#program = program
     this.#coordinator = createCoordinator({
       plan,
@@ -110,7 +118,7 @@ export class FarmRun extends DurableObject<Environment> {
       onSilent: (index) => this.ctx.waitUntil(this.#machine(id, index).stop()),
       onFinished: (run) => {
         const bytes = new TextEncoder().encode(JSON.stringify(run))
-        this.ctx.waitUntil(objects.write(lastKey, bytes, { contentType: "application/json" }))
+        this.ctx.waitUntil(objects.write(LAST_RUN, bytes, { contentType: "application/json" }))
       }
     })
 
@@ -129,7 +137,9 @@ export class FarmRun extends DurableObject<Environment> {
   }
 
   #startMachines(machines: readonly number[]): void {
-    if (this.#isClosed || machines.length === 0) {
+    const place = this.#place
+
+    if (this.#isClosed || !place || machines.length === 0) {
       return
     }
 
@@ -137,7 +147,7 @@ export class FarmRun extends DurableObject<Environment> {
     const isSaved = this.ctx.storage.put<StartedMachines>(STARTED, { run: this.#id, machines: this.#started })
 
     // The first thing a machine needs is its program, which can still be on its way.
-    const program = waitForObject(farmObjects(r2Binding(this.env.BUCKET)), `files/${this.#program}`)
+    const program = waitForObject(farmObjects(openFiles(this.env.BUCKET, place)), `files/${this.#program}`)
 
     // The one who asks doesn't have to wait until each of them has been told.
     this.ctx.waitUntil(
@@ -150,7 +160,7 @@ export class FarmRun extends DurableObject<Environment> {
               return
             }
 
-            await this.#machine(this.#id, index).start({ run: this.#id, index, program: this.#program })
+            await this.#machine(this.#id, index).start({ run: this.#id, index, place, program: this.#program })
           } catch (error) {
             this.lose(index, String(error))
           }
@@ -221,7 +231,7 @@ export class FarmMachine extends DurableObject<Environment> {
   /** Its run can stop it while it is still starting, or even before. */
   #isStopped = false
 
-  async start({ run, index, program }: MachineStart): Promise<void> {
+  async start({ run, index, place, program }: MachineStart): Promise<void> {
     const { container } = this.ctx
 
     if (!container) {
@@ -230,7 +240,7 @@ export class FarmMachine extends DurableObject<Environment> {
 
     await Promise.all([
       this.ctx.storage.setAlarm(Date.now() + MACHINE_LIMIT_MS),
-      container.interceptOutboundHttp("farm.refracto", own.FarmLink({ props: { run, index } }))
+      container.interceptOutboundHttp("farm.refracto", own.FarmLink({ props: { run, index, place } }))
     ])
 
     if (this.#isStopped) {
@@ -272,35 +282,41 @@ export class FarmMachine extends DurableObject<Environment> {
   }
 }
 
-/** What a machine can reach under `http://farm.refracto`: the farm's files, and only its own run. */
+/** What a machine can reach under `http://farm.refracto`: the farm's files of its own project, and only its own run. */
 export class FarmLink extends WorkerEntrypoint<Environment, MachineProps> {
   async fetch(request: Request): Promise<Response> {
-    const { run, index } = this.ctx.props
+    const { run, index, place } = this.ctx.props
 
     return (
-      (await answerObject(farmObjects(r2Binding(this.env.BUCKET)), request)) ??
+      (await answerObject(farmObjects(openFiles(this.env.BUCKET, place)), request)) ??
       own.FarmRun.getByName(run).answerMachine(index, request)
     )
   }
 }
 
+/** A run belongs to its project. With its ID alone, another project finds nothing. */
+const nameRun = (place: ProjectPlace, id: string) => `${projectPath(place)}/${id}`
+
 /** Captures the stories of many runs at once, as a Cloudflare Worker with containers. */
 export default {
-  async fetch(request: Request, environment: Environment): Promise<Response> {
-    const { origin, pathname } = new URL(request.url)
+  async fetch(incoming: Request, environment: Environment): Promise<Response> {
+    const projects = readProjects(environment.PROJECTS ?? "")
 
-    const mayEnter = createAccessCheck({
-      audience: origin,
-      key: environment.KEY,
-      host: githubHost(),
-      repositories: environment.REPOSITORIES?.split(",").map((name) => name.trim()) ?? []
-    })
-
-    if (!(await mayEnter(request.headers.get("authorization")))) {
-      return new Response("This farm doesn't know you. Check its key, or its list of repositories.", { status: 401 })
+    if (!projects) {
+      return new Response("This farm isn't set up yet. PROJECTS has to look like acme/shop=ada/shop.", { status: 503 })
     }
 
-    const file = await answerObject(farmObjects(r2Binding(environment.BUCKET)), request)
+    const { origin } = new URL(incoming.url)
+    const mayEnter = createAccessCheck({ audience: origin, key: environment.KEY, host: githubHost(), projects })
+    const asked = readProjectPath(incoming)
+
+    if (!asked || !(await mayEnter(incoming.headers.get("authorization"), asked.place))) {
+      return new Response("This farm doesn't know you. Check its key, or its list of projects.", { status: 401 })
+    }
+
+    const { place, request } = asked
+    const { pathname } = new URL(request.url)
+    const file = await answerObject(farmObjects(openFiles(environment.BUCKET, place)), request)
 
     if (file) {
       return file
@@ -308,26 +324,22 @@ export default {
 
     if (request.method === "POST" && pathname === "/runs") {
       const run: RunRequest = await request.json()
-      const { machines, program, project, targetMs } = run
+      const { machines, program, targetMs } = run
 
-      if (
-        !Number.isInteger(machines) ||
-        machines < 1 ||
-        !(targetMs > 0) ||
-        !/^[\da-f]{64}$/.test(program) ||
-        !project
-      ) {
+      if (!Number.isInteger(machines) || machines < 1 || !(targetMs > 0) || !/^[\da-f]{64}$/.test(program)) {
         return new Response("This farm doesn't understand the run. Update the farm, or Refracto.", { status: 400 })
       }
 
       const id = crypto.randomUUID()
-      const started = await own.FarmRun.getByName(id).start(id, { ...run, machines: Math.min(machines, MOST_MACHINES) })
+      const name = nameRun(place, id)
+      const plan = { ...run, machines: Math.min(machines, MOST_MACHINES) }
+      const started = await own.FarmRun.getByName(name).start(name, place, plan)
 
       return Response.json({ id, machines: started })
     }
 
     const id = /^\/runs\/([\da-f-]{36})\//.exec(pathname)?.[1]
 
-    return id ? own.FarmRun.getByName(id).fetch(request) : new Response(null, { status: 404 })
+    return id ? own.FarmRun.getByName(nameRun(place, id)).fetch(request) : new Response(null, { status: 404 })
   }
 }

@@ -374,8 +374,11 @@ Upgrading the browser in its own pull request keeps upgrade differences apart fr
 In R2, each project has a folder of its own, `<organization>/<project>/`, and the names above are inside it. `projectObjects`
 limits a store to that folder. The code that reads runs, images, and Storybooks only gets the limited store and never learns
 where it is, so it can't mix up two companies. Two projects with the same picture each keep their own copy. Sharing it would
-cost less, but then anyone who knows a picture's hash could open it from another company. The farm doesn't do this yet: it
-keeps the files of all projects together.
+cost less, but then anyone who knows a picture's hash could open it from another company.
+
+A farm works the same way. The address of every request names the project, and the farm compares that with its own list of
+projects and with the repository that GitHub signed for. Its machines only reach the folder of their own project, and a run
+can only be found in the project that started it.
 
 Keeping the small manifest in git gives each branch its own baselines, and merging a branch merges its approvals. Two
 branches conflict only when they change the same story or neighboring lines.
