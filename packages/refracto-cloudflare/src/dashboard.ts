@@ -11,40 +11,25 @@ import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
 import type { RunStorybook } from "@better-apps/refracto/review/model"
+import type { Permission, ProjectAccess } from "./projectAccess.ts"
+import type { Reviewer, SignIn } from "./signIn.ts"
 import { parseStorybookPath, type StorybookSite } from "./storybookSite.ts"
 
 /** Enough for a few weeks, and few enough for the memory and the time that a Worker has. */
 const MOST_RUNS = 30
-const ACCESS_LIFE_MS = 5 * 60_000
 
 /** The images in Refracto's comments on pull requests. GitHub loads them without signing in. */
 const COMMENT_IMAGES = "/comment/"
 
 /** The dashboard's addresses that lead to Storybooks. */
 const STORYBOOKS = "/storybooks"
-const GITHUB_IS_SILENT = "GitHub isn’t answering right now. Try again in a minute."
-
-/** Someone who signed in with GitHub. */
-export interface Reviewer {
-  name: string
-  email: string
-  /** GitHub's token for this person. */
-  token: string
-}
-
-export interface SignIn {
-  /** Sends someone to GitHub. They come back to the page that they asked for. */
-  start(request: Request): Promise<Response>
-  /** Answers the addresses under `/auth/`, where GitHub sends people back to. */
-  finish(request: Request): Promise<Response>
-  findReviewer(request: Request): Promise<Reviewer | null>
-}
 
 export interface DashboardOptions {
   /** The built review app. */
   assets: { fetch(request: Request): Promise<Response> }
   objects: ObjectStore
   signIn: SignIn
+  access: ProjectAccess
   storybooks: Pick<StorybookSite, "has" | "isolatesRuns" | "letIn">
   project: string
   /** The owner and the name on GitHub, such as `ada/shop`. */
@@ -54,46 +39,12 @@ export interface DashboardOptions {
   githubUrl?: string
 }
 
-interface Access {
-  canRead: boolean
-  canReview: boolean
-}
-
-/**
- * Answers every request to the hosted dashboard. Whoever can see the repository on GitHub can open it, and whoever can push
- * to the repository can review.
- */
+/** Answers every request to the hosted dashboard. */
 export function createDashboard(options: DashboardOptions): (request: Request) => Promise<Response> {
-  const { assets, objects, signIn, storybooks, project, repository, folder } = options
-  const { githubUrl = "https://api.github.com" } = options
+  const { assets, objects, signIn, access, storybooks, project, repository, folder } = options
   // Cloudflare keeps a Worker running between requests, so these save reading the same files again.
   const blobs = rememberStarts(imagesIn(objects))
   const runs = runsIn(objects, project)
-  const known = new Map<string, { access: Access; checkedAt: number }>()
-  const noAccess = `You can’t see ${repository} on GitHub, so you can’t open its reviews.`
-
-  /** Returns `null` when GitHub doesn't say what this person may do. */
-  async function readAccess({ token }: Reviewer): Promise<Access | null> {
-    const response = await fetch(`${githubUrl}/repos/${repository}`, {
-      headers: { accept: "application/vnd.github+json", authorization: `Bearer ${token}`, "user-agent": "refracto" }
-    })
-
-    if (response.status === 429 || response.status >= 500) {
-      return null
-    }
-
-    const body: { permissions?: { push?: boolean } } | null = await response.json().catch(() => null)
-    const access = { canRead: response.ok, canReview: response.ok && body?.permissions?.push === true }
-    known.set(token, { access, checkedAt: Date.now() })
-
-    return access
-  }
-
-  function readKnownAccess(reviewer: Reviewer): Promise<Access | null> | Access {
-    const earlier = known.get(reviewer.token)
-
-    return earlier && Date.now() - earlier.checkedAt < ACCESS_LIFE_MS ? earlier.access : readAccess(reviewer)
-  }
 
   /** Where all Storybooks share one address, code in one can read the others. So a fork's Storybook doesn't open there. */
   const canOpenStorybook = (branch: string) => storybooks.isolatesRuns || !isForkBranch(branch)
@@ -109,7 +60,7 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
       repository,
       folder: `${folder}/.refracto/baselines`,
       readToken: async () => token,
-      apiUrl: githubUrl
+      apiUrl: options.githubUrl
     })
 
     return createLocalSource({
@@ -161,29 +112,20 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
 
   async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
     if (request.method === "GET") {
-      const access = await readKnownAccess(reviewer)
-
-      if (!access) {
-        return refuse(503, GITHUB_IS_SILENT)
-      }
-
-      return access.canRead ? handleReviewRequest(openSource(reviewer), request) : refuse(403, noAccess)
+      return answerIf(await access.canOpen(reviewer), request, reviewer)
     }
 
     if (!isSameSite(request)) {
       return refuse(403, "This request came from another website.")
     }
 
-    // Someone who just lost their access can't review any more.
-    const access = await readAccess(reviewer)
+    return answerIf(await access.canReview(reviewer), request, reviewer)
+  }
 
-    if (!access) {
-      return refuse(503, GITHUB_IS_SILENT)
-    }
-
-    return access.canReview
+  function answerIf(permission: Permission, request: Request, reviewer: Reviewer): Promise<Response> | Response {
+    return permission.isGranted
       ? handleReviewRequest(openSource(reviewer), request)
-      : refuse(403, `Only people who can push to ${repository} can review its changes.`)
+      : refuse(permission.status, permission.message)
   }
 
   return async (request) => {
@@ -211,15 +153,11 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
     }
 
     if (storybook) {
-      const access = await readKnownAccess(reviewer)
+      const permission = await access.canOpen(reviewer)
 
-      if (!access) {
-        return new Response(GITHUB_IS_SILENT, { status: 503 })
-      }
-
-      return access.canRead
+      return permission.isGranted
         ? openStorybook(storybook.runId, `${storybook.file}${search}`)
-        : new Response(noAccess, { status: 403 })
+        : new Response(permission.message, { status: permission.status })
     }
 
     return isData ? answerData(request, reviewer) : openPage(await assets.fetch(request))

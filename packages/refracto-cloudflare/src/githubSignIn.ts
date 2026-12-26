@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth"
-import type { SignIn } from "./dashboard.ts"
+import type { SignIn } from "./signIn.ts"
 import { signInProblem } from "./signInProblem.ts"
 
 /** GitHub's tokens stop working after eight hours, so people sign in again before that. GitHub rarely asks anything. */

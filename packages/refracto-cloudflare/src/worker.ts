@@ -1,3 +1,5 @@
+import { githubHost } from "@better-apps/refracto/adapters/githubHost"
+import { accessByRepository } from "./accessByRepository.ts"
 import { createDashboard, type DashboardOptions } from "./dashboard.ts"
 import { githubSignIn } from "./githubSignIn.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
@@ -57,7 +59,8 @@ function isComplete(environment: Partial<Environment>): environment is Environme
 }
 
 function connect(environment: Environment): (request: Request) => Promise<Response> {
-  const { ADDRESS: address, STORYBOOK_ADDRESS: siteUrl, PROJECT: project, SIGN_IN_SECRET: secret } = environment
+  const { ADDRESS: address, STORYBOOK_ADDRESS: siteUrl, SIGN_IN_SECRET: secret } = environment
+  const { PROJECT: project, REPOSITORY: repository } = environment
   const objects = r2Binding(environment.BUCKET)
   const storybooks = storybookSite({ objects, project, dashboardUrl: address, siteUrl, secret })
 
@@ -70,9 +73,10 @@ function connect(environment: Environment): (request: Request) => Promise<Respon
       clientSecret: environment.GITHUB_CLIENT_SECRET,
       secret
     }),
+    access: accessByRepository({ host: githubHost(), repository }),
     storybooks,
     project,
-    repository: environment.REPOSITORY,
+    repository,
     folder: environment.FOLDER
   })
 

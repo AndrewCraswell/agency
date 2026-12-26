@@ -1,13 +1,16 @@
 import { createHash } from "node:crypto"
 import { createServer } from "node:http"
 import { json } from "node:stream/consumers"
+import { githubHost } from "@better-apps/refracto/adapters/githubHost"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
 import type { RunStorybook } from "@better-apps/refracto/review/model"
 import { expect, it, onTestFinished } from "vite-plus/test"
-import { createDashboard, type Reviewer } from "./dashboard.ts"
+import { accessByRepository } from "./accessByRepository.ts"
+import { createDashboard } from "./dashboard.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { r2Binding } from "./r2Binding.ts"
+import type { Reviewer } from "./signIn.ts"
 
 const ORIGIN = "https://refracto.example.com"
 const picture = new Uint8Array(32).fill(1)
@@ -119,6 +122,10 @@ async function openDashboard({ isolatesRuns = false } = {}) {
         return name ? { name, email: `${name}@example.com`, token: `token-of-${name}` } : null
       }
     },
+    access: accessByRepository({
+      host: githubHost({ apiUrl: github.url }),
+      repository: "ada/shop"
+    }),
     storybooks: {
       isolatesRuns,
       has: async (runId) => runId !== run.id,
