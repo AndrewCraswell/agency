@@ -429,6 +429,23 @@ it("replaces a machine that hangs without a word, and tells the cloud to stop it
   }
 })
 
+it("leaves the machines alone once the run is over", async () => {
+  vi.useFakeTimers()
+
+  try {
+    const { coordinator, share, silent, work } = openRun({ machines: 1 })
+    await share(["button"])
+    await work(0)
+    await work(0, [[0, "done", { ms: 100 }]])
+    vi.advanceTimersByTime(60_000)
+    await coordinator.answerClient(new Request("http://farm/alive", { method: "POST" }))
+
+    expect(silent).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it("starts with the first tasks before it knows all of them", async () => {
   const { coordinator, finished, share, work } = openRun({ machines: 1 })
   await share(["button"], { isLast: false })

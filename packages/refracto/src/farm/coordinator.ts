@@ -212,6 +212,7 @@ export function createCoordinator(options: {
   let lastSeen = Date.now()
 
   const isFinished = () => isComplete && queue?.isFinished() === true
+  const isOver = () => problem !== null || isFinished()
 
   function fail(message: string) {
     problem ??= message
@@ -231,7 +232,7 @@ export function createCoordinator(options: {
     hasOnePage(machine) || ![...left].some((other) => hasOnePage(other) && !trying.has(other))
 
   function lose(machine: string, reason: string) {
-    if (!left.delete(machine) || problem || isFinished()) {
+    if (!left.delete(machine) || isOver()) {
       return
     }
 
@@ -504,7 +505,7 @@ export function createCoordinator(options: {
 
     const findWork = (): WorkResponse | null => {
       // A question can still be open when the machine that asked has stopped. Others have to do its work then.
-      if (problem || isFinished() || !left.has(machine)) {
+      if (isOver() || !left.has(machine)) {
         return { tasks: [], isFinished: true, leftMs: 0 }
       }
 
@@ -585,7 +586,7 @@ export function createCoordinator(options: {
     /** Call this when a machine has stopped, or never started. */
     lose,
     /** Whether the machines have nothing left to do. */
-    isOver: () => problem !== null || isFinished(),
+    isOver,
     /** Whether the computer that started the run has been silent for so long that it must be gone. */
     isAbandoned: () => Date.now() - lastSeen > SILENCE_LIMIT_MS,
     /** Answers a machine. */
@@ -640,7 +641,10 @@ export function createCoordinator(options: {
     /** Answers the computer that started the run. */
     async answerClient(request: Request): Promise<Response> {
       lastSeen = Date.now()
-      loseSilent()
+
+      if (!isOver()) {
+        loseSilent()
+      }
 
       switch (routeOf(request)) {
         case "POST /alive": {
