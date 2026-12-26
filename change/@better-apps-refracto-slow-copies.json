@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Finish farm runs sooner when two machines are slow with the same story. Up to four free machines try it.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

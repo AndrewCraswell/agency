@@ -812,7 +812,7 @@ What makes it fast, each measured with the review app's own Storybook on machine
   the project's last one. Then the same pages load the new one. A file is only kept if its name contains its hash.
 - **One queue, and the slowest stories first.** Each machine asks for more when it has almost nothing left. The farm
   remembers how long each story took, starts with the slowest, and hands out work by expected time. A story that takes
-  unusually long is also given to a second machine.
+  unusually long is also given to a second machine, and later to a third and fourth.
 - **Two pages for each machine, or four.** Four of a cloud's processors are usually two real ones. With heavy stories, more
   than two pages only slow each other down. With light ones, four finish 40% more. Projects differ too much for one number,
   so each machine measures how busy two pages keep it. It adds the other two once the processors and the memory have room
@@ -836,7 +836,8 @@ one that isn't needed costs money. `farm/machinePlan.ts` decides how many a run 
    it takes many runs until the farm notices that everything has become faster.
 3. During the run, the farm compares how long stories take with what it expected, and adds machines if the run would take
    too long. They come about 10 seconds later, so it never waits for the end to decide. A run that is late anyway still
-   gets machines, enough to do the rest soon after they have started.
+   gets machines, enough to do the rest soon after they have started. A machine gets several stories at a time, and those
+   that it can't have begun yet still count in full.
 
 A page's first story also starts the code of the whole Storybook. That takes a second in most projects, but 20 in one whose
 build puts 60 MB of code into a single file. The farm keeps that time apart from the time of the stories, and plans with what
