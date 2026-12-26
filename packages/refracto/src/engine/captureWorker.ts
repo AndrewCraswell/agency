@@ -103,7 +103,15 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
       }
     }
 
-    return { status: "failed", reason: "browser", message: problem, image: null, content: null, test: null }
+    return {
+      status: "failed",
+      reason: "browser",
+      message: problem,
+      image: null,
+      content: null,
+      test: null,
+      lateHosts: []
+    }
   }
 
   async function check(
@@ -149,6 +157,13 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
     return test ? { test: await summarizeTest(test, { storyId, file, readSource, readSiteFile, hasFailed }) } : {}
   }
 
+  /** Only for the capture that counts. A file that is missing from another one makes no difference. */
+  function noteLateHosts({ lateHosts }: StoryCapture) {
+    for (const host of lateHosts) {
+      trace.addUnreachableHost(currentKey, host)
+    }
+  }
+
   async function captureOutcome(
     identity: StoryIdentity,
     { baseline, previous, acceptedViolations, knownFailure }: StoryBaseline
@@ -169,6 +184,7 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
     }
 
     if (first.status === "failed") {
+      noteLateHosts(first)
       const { status, reason, message, image, content } = first
 
       return {
@@ -194,6 +210,7 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
       ? { image: baseline.image, ignored: baseline.ignored }
       : previous
 
+    let counted = first
     let look = createLook(first.image, first.ignored)
     let details = await examine(first, look)
 
@@ -209,11 +226,14 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
         if (!(await clock.time("compare", isRepeated(options, look, next)))) {
           // The first capture may have come too early, so the one that waited for the story to settle counts.
           unstable = true
+          counted = second
           look = next
           details = await examine(second, next)
         }
       }
     }
+
+    noteLateHosts(counted)
 
     /** Saves the images that belong to a result. */
     const describe = async (visual: VisualResult, ignored = look.stored.ignored): Promise<StoryOutcome> => {

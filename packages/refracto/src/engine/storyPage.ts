@@ -33,6 +33,9 @@ const START_FACTOR = 3
 /** How long to wait for requests that are still running once a story has finished. */
 const NETWORK_LIMIT_MS = 3000
 
+/** Requests that nothing on the page waits for, or that stay open on purpose. A story without its video fails anyway. */
+const NEVER_LATE = new Set(["eventsource", "media", "ping"])
+
 /** How long a page has to stay the same before its picture is taken. One that never does is captured after about a second. */
 const STILL: Stillness = { quietMs: 50, mostLooks: 12 }
 
@@ -48,7 +51,10 @@ const DRAW_ATTEMPTS = 3
 /** What Playwright says when a page goes elsewhere. The words depend on how far Refracto had got by then. */
 const LEFT_PAGE = /Execution context was destroyed|interrupted by another navigation/
 
-export type StoryCapture =
+export type StoryCapture = {
+  /** Other hosts that had enough time to answer, and still hadn't when the picture was taken. */
+  lateHosts: readonly string[]
+} & (
   | {
       status: "captured"
       image: Uint8Array
@@ -60,6 +66,7 @@ export type StoryCapture =
       test: RecordedTest | null
     }
   | (Extract<StoryReadiness, { status: "failed" }> & { image: Uint8Array | null; content: Box | null })
+)
 
 /** One browser page that captures stories one after another. */
 export interface StoryPage {
@@ -199,10 +206,13 @@ export async function openStoryPage(
       const readiness = await openStory(storyUrl(siteUrl, identity, mode), settle ? SETTLED : STILL)
 
       if (readiness.status === "failed") {
-        return { ...readiness, ...(await takeLastLook(page, stabilizers.screenshot)) }
+        const lateHosts = requests.lateHosts()
+
+        return { ...readiness, lateHosts, ...(await takeLastLook(page, stabilizers.screenshot)) }
       }
 
       await clock.time("draw", draw())
+      const lateHosts = requests.lateHosts()
       const takePicture = (part?: Box) => takeScreenshot(page, timeoutMs, stabilizers.screenshot, part)
       const image = await clock.time("screenshot", takePicture())
 
@@ -214,7 +224,7 @@ export async function openStoryPage(
 
       const { accessibility, test } = readiness
 
-      return { status: "captured", image, content, ignored, accessibility, test }
+      return { status: "captured", image, content, ignored, accessibility, test, lateHosts }
     },
     close: () => context.close()
   }
@@ -266,7 +276,8 @@ function watchRequests(page: Page, origin: string, watcher: RequestWatcher) {
   const { onExternalRequest, onSiteFile, onUnreachableHost } = watcher
   const readAnswer = createAnswerReader()
   const external = new WeakMap<Request, (answer: ExternalAnswer) => void>()
-  const pending = new Set<Request>()
+  /** When the page asked for each file that hasn't arrived yet. */
+  const pending = new Map<Request, number>()
   let notify: (() => void) | undefined
 
   const finish = (request: Request) => {
@@ -298,7 +309,7 @@ function watchRequests(page: Page, origin: string, watcher: RequestWatcher) {
       return
     }
 
-    pending.add(request)
+    pending.set(request, performance.now())
 
     if (request.resourceType() === "media") {
       void finishVideo(request)
@@ -337,6 +348,15 @@ function watchRequests(page: Page, origin: string, watcher: RequestWatcher) {
   return {
     reset: () => pending.clear(),
     isBusy: () => pending.size > 0,
+    lateHosts(): string[] {
+      const latest = performance.now() - NETWORK_LIMIT_MS
+
+      const late = [...pending].filter(
+        ([request, askedAt]) => askedAt <= latest && external.has(request) && !NEVER_LATE.has(request.resourceType())
+      )
+
+      return [...new Set(late.map(([request]) => new URL(request.url()).host))]
+    },
     async settle(limitMs: number) {
       if (pending.size === 0) {
         return

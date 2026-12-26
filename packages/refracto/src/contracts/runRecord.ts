@@ -197,7 +197,7 @@ export interface RunRecord {
   modes: CaptureModes
   /** Hosts outside the Storybook that stories loaded files from. */
   externalHosts: readonly string[]
-  /** The ones among them that a file didn't load from, so some stories may be missing a font or an image. */
+  /** The ones among them that a file didn't load from, or not in time, so some stories may be missing a font or an image. */
   unreachableHosts: readonly string[]
   results: readonly StoryResult[]
   /** Only in runs that were joined from parts. A review reads the size from the picture itself when it isn't here. */
