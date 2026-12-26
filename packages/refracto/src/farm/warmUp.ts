@@ -68,8 +68,8 @@ export function createWarmUp<Story>(options: {
   }
 
   return {
-    /** Whether a page takes part in the real work. */
-    isWanted: async (page: number): Promise<boolean> => page < sure || (await hasRoom.promise),
+    /** Whether the other pages can take part in the real work too. */
+    hasRoom: (): Promise<boolean> => hasRoom.promise,
     load: () => load,
     /** Returns the next story for a page, or null when it is warm. */
     async next(this: void, page: number): Promise<Story | null> {

@@ -18,6 +18,11 @@ export interface StoryBaseline {
   isFlaky: boolean
 }
 
+/** Whether nobody has ever approved a look of the story. It is captured twice then. */
+export function hasNoLook({ baseline, previous }: StoryBaseline): boolean {
+  return !baseline?.image && !previous
+}
+
 /**
  * Finds what was approved for each story. `earlier` holds the other environments, newest first. Each story looks through
  * all of them, because a review can be half finished in one environment when the next upgrade arrives.
