@@ -847,7 +847,7 @@ next one. So the farm measures these in each run, and starts the next run with t
 | How much of the time is over when the Storybook has arrived | How much is left for the machines | 1 second, until it arrives | The first run gets a few machines late |
 | How long a machine takes until its browser is open | When to start machines before the Storybook is there, and when added ones can help | 10 seconds, until the first machine is ready | A few machines too many or too few |
 | How busy the first pages keep the processors | Whether a machine gets more pages | The same, because each machine measures it for itself | The new pages slow the others down until they have started. That only happens when the run lasts long enough to make up for it |
-| How much memory the first pages need | The same | The same | A machine stops. The next ones start with half as many pages, in later runs too, until machines have room for more again. No story is blamed, and those that were lost are captured again |
+| How much memory the first pages need | The same | The same | Machines stop. After the second one, the next ones start with half as many pages, in later runs too, until machines have room for more again. No story is blamed, and those that were lost are captured again |
 | How long the stories take | How many machines there are, and which stories come first | A first guess that every finished story corrects | The first run gets more machines than later ones |
 
 The code of the whole Storybook starts in a page's first story. That takes a second in most projects, but 20 in one whose

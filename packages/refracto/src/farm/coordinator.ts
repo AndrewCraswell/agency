@@ -107,6 +107,9 @@ const MOST_REQUESTS = 50
 /** How long a machine takes until its browser is open, as long as the farm hasn't measured that. */
 const READY_GUESS_MS = 10_000
 
+/** After this many stopped machines with several pages each, those were probably too many. */
+const STOPS_TO_NOTICE = 2
+
 /** How many lost machines get another one in their place. If more are lost, the farm itself has a problem. */
 const MOST_REPLACED = 5
 
@@ -163,6 +166,7 @@ export function createCoordinator(options: {
   const starts = createPageStarts(lastRun ?? null, median(Object.values(lastRun?.tasks ?? {}).map(({ ms }) => ms)))
   /** With how many pages machines start at most. Falls when one stops that had started with several. */
   let mostPages = lastRun?.mostPages ?? null
+  let fullStops = 0
   /** When the run probably ends. */
   let endsAt = startedAt + plan.targetMs
   /** The last answers that each machine got, by the number of its request. */
@@ -202,12 +206,18 @@ export function createCoordinator(options: {
     // One that the run doesn't need goes on its own.
     const isMissed = crew.delete(machine) || crew.size < wanted
     const pages = startPages.get(machine) ?? 1
-    // Several pages can simply have been too much for it. The next ones start with fewer then. This goes by how many it
-    // started with, so it ends with machines that start with one. When those stop too, something else is wrong.
+    // Several pages can simply have been too much for it. This goes by how many it started with, so it ends with machines
+    // that start with one. When those stop too, something else is wrong.
     const wasFull = isMissed && pages > 1
 
     if (wasFull) {
+      fullStops += 1
+    }
+
+    // A cloud sometimes stops a machine for its own reasons. Too many pages stop more than one, and the next start with fewer.
+    if (fullStops === STOPS_TO_NOTICE) {
       mostPages = Math.min(mostPages ?? pages, Math.floor(pages / 2))
+      fullStops = 0
     }
 
     if (isMissed) {

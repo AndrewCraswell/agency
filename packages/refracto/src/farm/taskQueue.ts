@@ -217,7 +217,7 @@ export function createTaskQueue(
        * How long a task took. The first one of a page takes long whatever it is. The longest ones always come first, so
        * without subtracting the start, the farm would never notice that one has become faster.
        */
-      ownMs(task: LearnedTask): number {
+      ownMs(this: void, task: LearnedTask): number {
         if (!task.isFirst) {
           return task.ms
         }

@@ -198,7 +198,7 @@ it("remembers how long a machine takes until its browser is open", async () => {
   }
 })
 
-it("goes on with fewer pages when a machine that started with several stops, and blames no story for it", async () => {
+it("goes on with fewer pages when machines that started with several stop, and blames no story for it", async () => {
   const { coordinator, finished, readPlan, share, started, work } = openRun({
     machines: 1,
     lastRun: createLastRun({ mostPages: 4 })
@@ -207,20 +207,32 @@ it("goes on with fewer pages when a machine that started with several stops, and
   await share(["button"])
   const pages: (number | null)[] = []
 
-  for (let machine = 0; machine < 4; machine += 1) {
+  for (let machine = 0; machine < 6; machine += 1) {
     pages.push((await readPlan(machine)).pages)
     await work(machine)
     coordinator.lose(String(machine), "It had no memory left.")
   }
 
-  expect(pages).toEqual([4, 2, 1, 1])
+  expect(pages).toEqual([4, 4, 2, 2, 1, 1])
   expect(coordinator.isOver()).toBe(false)
 
-  await work(4)
-  await work(4, [[0, "done", { ms: 100 }]])
+  await work(6)
+  await work(6, [[0, "done", { ms: 100 }]])
 
-  expect(started.length).toBe(5)
+  expect(started.length).toBe(7)
   expect(finished).toMatchObject([{ mostPages: 1 }])
+})
+
+it("keeps the number of pages when the cloud stops a single machine", async () => {
+  const { coordinator, finished, readPlan, share, work } = openRun({ machines: 1 })
+  await share(["button"])
+  await readPlan(0)
+  await work(0)
+  coordinator.lose("0", "Its host has restarted.")
+  await work(1)
+  await work(1, [[0, "done", { ms: 100 }]])
+
+  expect(finished).toMatchObject([{ mostPages: null }])
 })
 
 it("keeps the number of pages when a machine that isn't needed goes home", async () => {
