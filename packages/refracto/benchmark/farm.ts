@@ -116,7 +116,8 @@ const run = await runStorybook({
     }
   },
   async onFinish(_run, captures) {
-    if (captures) {
+    // Runs with `--changed` have made-up changes, so the next one can't compare with them.
+    if (captures && !values.changed) {
       await mkdir(pictures, { recursive: true })
       await writeFile(capturesFile, JSON.stringify(captures))
     }
