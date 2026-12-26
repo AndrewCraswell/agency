@@ -12,7 +12,7 @@ const SCREENSHOTS_PER_MACHINE = 12
  */
 export async function startFarm(
   farm: CaptureFarm,
-  { machines: most, modes, records }: Pick<ResolvedConfig, "machines" | "modes" | "records">,
+  { machines: most, modes, project, records }: Pick<ResolvedConfig, "machines" | "modes" | "project" | "records">,
   buildDir: string | undefined
 ): Promise<FarmSession> {
   const [program, screenshots] = await Promise.all([
@@ -24,5 +24,5 @@ export async function startFarm(
 
   const machines = Math.max(1, Math.min(most, Math.ceil(screenshots / SCREENSHOTS_PER_MACHINE)))
 
-  return farm.open({ machines, program })
+  return farm.open({ project, machines, program })
 }

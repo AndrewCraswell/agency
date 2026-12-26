@@ -66,3 +66,36 @@ it("tells which files of the build were asked for since the last time, even when
 
   expect(takeRequestedFiles()).toEqual(["other.js"])
 })
+
+it.each([
+  { change: "keeps every file", files: { "app-a1b2c3d4.js": "one()" }, isSafe: true },
+  { change: "drops a file", files: { "other.js": "two()" }, isSafe: true },
+  { change: "changes a file but not its name", files: { "app-a1b2c3d4.js": "two()" }, isSafe: false },
+  { change: "asks for a file that is gone", files: { "other.js": `import("./app-a1b2c3d4.js")` }, isSafe: false }
+])("lets browsers go on: $isSafe, when the next Storybook $change", async ({ files, isSafe }) => {
+  const site = await serveSite(async () => Buffer.from("one()"), {}, { isReplacedLater: true })
+  onTestFinished(() => site.close())
+  await fetch(`${site.url}/app-a1b2c3d4.js`)
+
+  const next = new Map(Object.entries(files).map(([file, content]) => [file, Buffer.from(content)]))
+
+  expect(await site.replaceFiles(next)).toBe(isSafe)
+})
+
+it("serves the next Storybook, and counts the files that browsers already have from the last one", async () => {
+  const site = await serveSite(async (file) => Buffer.from(`last ${file}`), {}, { isReplacedLater: true })
+  onTestFinished(() => site.close())
+  const page = await fetch(`${site.url}/iframe.html`)
+  await fetch(`${site.url}/app-a1b2c3d4.js`)
+
+  await site.replaceFiles(
+    new Map([
+      ["iframe.html", Buffer.from("next page")],
+      ["app-a1b2c3d4.js", Buffer.from("last app-a1b2c3d4.js")]
+    ])
+  )
+
+  expect(page.headers.get("cache-control")).toBe("no-store")
+  expect(await (await fetch(`${site.url}/iframe.html`)).text()).toBe("next page")
+  expect(site.takeRequestedFiles()).toEqual(["app-a1b2c3d4.js", "iframe.html"])
+})

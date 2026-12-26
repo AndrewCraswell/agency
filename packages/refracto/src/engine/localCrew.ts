@@ -1,6 +1,6 @@
 import path from "node:path"
 import type { StoryResult } from "../contracts/runRecord.ts"
-import { createFileCache } from "./accessibility.ts"
+import { AXE_PATH, createFileCache } from "./accessibility.ts"
 import { readAxe } from "./axeFile.ts"
 import { openSession } from "./browserSession.ts"
 import type { CaptureCrew } from "./captureCrew.ts"
@@ -8,7 +8,7 @@ import { captureStories, type CapturedStory } from "./captureStories.ts"
 import { prepareStabilizers } from "./pageStabilizers.ts"
 import { takeInTurn } from "./queue.ts"
 import type { RunOptions } from "./run.ts"
-import { readSiteFile } from "./siteServer.ts"
+import { readSiteFile, serveSite } from "./siteServer.ts"
 
 export type LocalCrewOptions = Pick<
   RunOptions,
@@ -37,10 +37,13 @@ export async function openLocalCrew(options: LocalCrewOptions): Promise<CaptureC
     countWorkers,
     async capture(stories, onResult) {
       const captured: CapturedStory[] = []
+      const readFile = (file: string) => readSiteFile(buildDir, file)
+      const site = await serveSite(readFile, options.accessibility ? { [AXE_PATH]: axe.source } : {})
 
       await captureStories({
         session,
-        readSiteFile: (file) => readSiteFile(buildDir, file),
+        site,
+        readSiteFile: readFile,
         readSource: (file) => readSiteFile(projectDir, file),
         modes,
         stabilizers,
@@ -61,7 +64,7 @@ export async function openLocalCrew(options: LocalCrewOptions): Promise<CaptureC
           captured.push(story)
           onResult?.(story.result)
         }
-      })
+      }).finally(() => site.close())
 
       return {
         results: captured.map(({ result }): StoryResult => result),

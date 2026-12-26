@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import { promisify } from "node:util"
 import { zstdCompress, zstdDecompress } from "node:zlib"
-import { readSiteFile, type ReadFile } from "./siteServer.ts"
+import { readSiteFile, toFileName, type ReadFile } from "./siteServer.ts"
 import { readStories } from "./storybookBuild.ts"
 
 /** Storybook's own window. A page with a story never loads any of it. */
@@ -50,7 +50,9 @@ async function readInto(place: Place, file: string, reading: Promise<Uint8Array 
 }
 
 /** Reads a package without writing any of it to a disk. */
-export async function unpackStorybook(packed: Uint8Array): Promise<{ readSiteFile: ReadFile; readSource: ReadFile }> {
+export async function unpackStorybook(
+  packed: Uint8Array
+): Promise<{ siteFiles: ReadonlyMap<string, Uint8Array>; readSiteFile: ReadFile; readSource: ReadFile }> {
   const bytes = await promisify(zstdDecompress)(packed)
   const listEnd = LENGTH_BYTES + bytes.readUInt32LE()
   const contents: Contents = JSON.parse(bytes.toString("utf8", LENGTH_BYTES, listEnd))
@@ -63,8 +65,8 @@ export async function unpackStorybook(packed: Uint8Array): Promise<{ readSiteFil
   }
 
   return {
-    readSiteFile: async (file) =>
-      files.site.get(file === "" || file.endsWith("/") ? `${file}index.html` : file) ?? null,
+    siteFiles: files.site,
+    readSiteFile: async (file) => files.site.get(toFileName(file)) ?? null,
     readSource: async (file) => files.source.get(file) ?? null
   }
 }

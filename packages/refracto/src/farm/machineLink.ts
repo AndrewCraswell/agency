@@ -44,6 +44,12 @@ export function connectToRun(address: string) {
     send,
     sayReady: (description: string) => post("/ready", description),
     sayProblem: (message: string) => post("/problem", message),
+    /** Returns what the project's last run used. Null for its first run. */
+    async readLastPreparation(): Promise<Preparation | null> {
+      const response = await send("/run/last-preparation")
+
+      return response.status === 200 ? response.json() : null
+    },
     async waitForPreparation(): Promise<Preparation> {
       for (;;) {
         const response = await send("/run/preparation")

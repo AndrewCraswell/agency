@@ -1,13 +1,18 @@
 import type { CaptureEnvironment } from "../contracts/baselines.ts"
 import type { FarmSession } from "../contracts/captureFarm.ts"
 import type { CaptureModes } from "../contracts/captureMode.ts"
-import type { StoryResult } from "../contracts/runRecord.ts"
+import type { StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import type { CaptureCrew } from "./captureCrew.ts"
+import { planCaptures } from "./capturePlan.ts"
 import { readVersion } from "./captureSettings.ts"
 import { prepareStabilizers, type PreparedStabilizers } from "./pageStabilizers.ts"
 import type { RunOptions } from "./run.ts"
+import { readStories } from "./storybookBuild.ts"
 import { packStorybook } from "./storybookPackage.ts"
 import type { StoryTrace } from "./storyTrace.ts"
+
+/** Enough for each page of a machine to take a few. */
+const EXAMPLES = 32
 
 /** What a machine of a farm says about itself once its browser runs. */
 export interface MachineDescription {
@@ -24,6 +29,8 @@ export interface MachineSettings {
   timeoutMs: number
   /** The version of axe, or null when accessibility checks are off for the whole run. */
   axeVersion: string | null
+  /** Stories from everywhere in the Storybook. Machines of the next run can warm up with them. Tests could take long. */
+  examples: readonly StoryIdentity[]
 }
 
 /** What a machine of a farm answers for one story. */
@@ -56,13 +63,20 @@ export async function openFarmCrew(
   const stabilizers = prepareStabilizers(options.stabilizers)
 
   async function prepare() {
-    const [files, axeVersion] = await Promise.all([packStorybook(buildDir, projectDir), readVersion("axe-core")])
+    const [files, axeVersion, stories] = await Promise.all([
+      packStorybook(buildDir, projectDir),
+      readVersion("axe-core"),
+      readStories(buildDir)
+    ])
+
+    const calm = planCaptures(stories, modes).filter(({ hasTest }) => !hasTest)
 
     const settings: MachineSettings = {
       modes,
       stabilizers,
       timeoutMs,
-      axeVersion: accessibility ? axeVersion : null
+      axeVersion: accessibility ? axeVersion : null,
+      examples: calm.filter((_story, index) => index % Math.ceil(calm.length / EXAMPLES) === 0)
     }
 
     await farm.prepare({ files, settings: JSON.stringify(settings) })

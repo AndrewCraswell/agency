@@ -36,12 +36,12 @@ export function farmAt({ address, key }: FarmOptions): CaptureFarm {
   return {
     name: address,
     images: imagesIn(objects),
-    async open({ machines, program }) {
+    async open({ project, machines, program }) {
       const name = hashBytes(program)
 
       // The machines ask for the program once they have started, so nobody has to wait for either of these.
       const [response] = await Promise.all([
-        send("/runs", { method: "POST", body: JSON.stringify({ machines, program: name }) }),
+        send("/runs", { method: "POST", body: JSON.stringify({ project, machines, program: name }) }),
         saveFile(objects, name, program)
       ])
 

@@ -13,6 +13,8 @@ export interface CaptureFarm {
 }
 
 export interface FarmRequest {
+  /** Machines that wait can warm up with what this project sent for its last run. */
+  project: string
   machines: number
   /** The program that every machine runs, as the machines of this farm expect it. */
   program: Uint8Array

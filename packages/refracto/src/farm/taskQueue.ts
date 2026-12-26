@@ -11,6 +11,9 @@ const SLOWEST_START_MS = 1500
 /** How many tasks one worker gets at once in a large run, so that a farm of a thousand machines doesn't ask too often. */
 const MOST_AT_ONCE = 8
 
+/** How often a free machine looks for a task that another one is slow with. */
+export const LOOK_AGAIN_MS = 250
+
 export interface Task {
   id: number
   text: string
@@ -32,16 +35,26 @@ export function createTaskQueue(texts: readonly string[], now: () => number = Da
   const durations: number[] = []
   let waiting = [...tasks]
   let left = tasks.length
+  let nextLookAt = 0
 
+  /** Returns the task that has been worked on for longest, if that is unusually long. */
   function findSlow(machine: string): TaskState | undefined {
+    if (now() < nextLookAt) {
+      return undefined
+    }
+
     const usual = durations.toSorted((a, b) => a - b)[Math.floor(durations.length / 2)] ?? 0
     const limit = Math.max(usual * SLOW_FACTOR, SLOWEST_START_MS)
     const startOf = ({ takers }: TaskState) => Math.min(...takers.values())
+    const open = tasks.filter(({ isDone, takers }) => !isDone && takers.size > 0 && takers.size < MOST_COPIES)
+    const slow = open.filter((task) => now() - startOf(task) > limit).toSorted((a, b) => startOf(a) - startOf(b))
 
-    return tasks
-      .filter(({ isDone, takers }) => !isDone && takers.size < MOST_COPIES && !takers.has(machine))
-      .filter((task) => now() - startOf(task) > limit)
-      .toSorted((a, b) => startOf(a) - startOf(b))[0]
+    // Hundreds of machines ask at once near the end of a run, and most of them would get the same answer: not yet.
+    if (slow.length === 0) {
+      nextLookAt = now() + LOOK_AGAIN_MS
+    }
+
+    return slow.find(({ takers }) => !takers.has(machine))
   }
 
   return {

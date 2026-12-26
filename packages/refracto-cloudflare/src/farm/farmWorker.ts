@@ -1,5 +1,6 @@
 import { answerObject } from "@better-apps/refracto/farm/answerObject"
 import { createCoordinator, type Coordinator } from "@better-apps/refracto/farm/coordinator"
+import { hashBytes } from "@better-apps/refracto/hash"
 import { DurableObject, exports as workerExports, WorkerEntrypoint, type EntrypointStub } from "cloudflare:workers"
 import { r2Binding, type R2Bucket } from "../r2Binding.ts"
 import { createAccessCheck } from "./accessCheck.ts"
@@ -36,6 +37,12 @@ interface MachineProps {
   index: number
 }
 
+interface RunRequest {
+  project: string
+  machines: number
+  program: string
+}
+
 interface MachineStart extends MachineProps {
   program: string
 }
@@ -44,7 +51,7 @@ type Named<Methods> = { getByName(name: string): Methods }
 
 interface OwnExports {
   FarmRun: Named<{
-    start(id: string, machines: number, program: string): Promise<void>
+    start(id: string, request: RunRequest): Promise<void>
     close(): Promise<void>
     lose(index: number, reason: string): Promise<void>
     answerMachine(index: number, request: Request): Promise<Response>
@@ -63,11 +70,22 @@ export class FarmRun extends DurableObject<Environment> {
   #machines = 0
   #coordinator: Coordinator | null = null
 
-  async start(id: string, machines: number, program: string): Promise<void> {
+  async start(id: string, { machines, program, project }: RunRequest): Promise<void> {
+    const objects = r2Binding(this.env.BUCKET)
+    const lastKey = `last/${hashBytes(project)}.json`
+    const [last] = await Promise.all([objects.read(lastKey), this.ctx.storage.setAlarm(Date.now() + CHECK_MS)])
+
     this.#id = id
     this.#machines = machines
-    this.#coordinator = createCoordinator({ machines, workersEach: WORKERS })
-    await this.ctx.storage.setAlarm(Date.now() + CHECK_MS)
+    this.#coordinator = createCoordinator({
+      machines,
+      workersEach: WORKERS,
+      lastPreparation: last && JSON.parse(new TextDecoder().decode(last.bytes)),
+      onPrepared: (preparation) => {
+        const bytes = new TextEncoder().encode(JSON.stringify(preparation))
+        this.ctx.waitUntil(objects.write(lastKey, bytes, { contentType: "application/json" }))
+      }
+    })
 
     // The one who asks doesn't have to wait until each of them has been told.
     this.ctx.waitUntil(
@@ -215,14 +233,21 @@ export default {
     }
 
     if (request.method === "POST" && pathname === "/runs") {
-      const { machines, program }: { machines: number; program: string } = await request.json()
+      const run: RunRequest = await request.json()
+      const { machines, program, project } = run
 
-      if (!Number.isInteger(machines) || machines < 1 || machines > MOST_MACHINES || !/^[\da-f]{64}$/.test(program)) {
+      if (
+        !Number.isInteger(machines) ||
+        machines < 1 ||
+        machines > MOST_MACHINES ||
+        !/^[\da-f]{64}$/.test(program) ||
+        !project
+      ) {
         return new Response(`A run gets 1 to ${MOST_MACHINES} machines.`, { status: 400 })
       }
 
       const id = crypto.randomUUID()
-      await own.FarmRun.getByName(id).start(id, machines, program)
+      await own.FarmRun.getByName(id).start(id, run)
 
       return Response.json({ id })
     }

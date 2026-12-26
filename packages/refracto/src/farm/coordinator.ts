@@ -1,10 +1,7 @@
-import { createTaskQueue, type Task } from "./taskQueue.ts"
+import { createTaskQueue, LOOK_AGAIN_MS, type Task } from "./taskQueue.ts"
 
 /** How long a question stays open before the one who asks has to ask again. Longer ones can be cut off on the way. */
 const ANSWER_LIMIT_MS = 20_000
-
-/** How often a free machine looks for a task that another one is slow with. */
-const LOOK_AGAIN_MS = 250
 
 /** The computer that started the run says at least this often that it is still there. */
 export const SIGN_OF_LIFE_MS = 20_000
@@ -33,10 +30,20 @@ export type AnswerLine = { answer: string } | { problem: string } | { isFinished
  * Brings the machines of one run together with the computer that started it. It only uses what every web platform has, so a
  * farm can put it wherever its machines can reach it. All of it is in memory, because a run takes seconds.
  */
-export function createCoordinator({ machines, workersEach }: { machines: number; workersEach: number }) {
+export function createCoordinator(options: {
+  machines: number
+  workersEach: number
+  /** What the project sent for its last run. */
+  lastPreparation?: Preparation | null
+  /** Called with what this run sends, to keep it for the next one. */
+  onPrepared?(preparation: Preparation): void
+}) {
+  const { machines, workersEach, lastPreparation, onPrepared } = options
   const left = new Set(Array.from({ length: machines }, (_value, index) => String(index)))
   const lines: AnswerLine[] = []
-  const changed = createSignal()
+  // They are apart, so that an answer doesn't wake up hundreds of machines that wait for something else.
+  const forMachines = createSignal()
+  const forClient = createSignal()
   let description: string | null = null
   let preparation: Preparation | null = null
   let queue: ReturnType<typeof createTaskQueue> | null = null
@@ -46,7 +53,8 @@ export function createCoordinator({ machines, workersEach }: { machines: number;
   function fail(message: string) {
     problem ??= message
     lines.push({ problem })
-    changed.send()
+    forClient.send()
+    forMachines.send()
   }
 
   function lose(machine: string, reason: string) {
@@ -62,11 +70,15 @@ export function createCoordinator({ machines, workersEach }: { machines: number;
       fail(`Every machine of the farm stopped. ${reason}`)
     }
 
-    changed.send()
+    forMachines.send()
   }
 
   /** Waits until `read` returns something. After a while it returns null, and the one who asks has to ask again. */
-  async function waitFor<Value>(read: () => Value | null, everyMs = ANSWER_LIMIT_MS): Promise<Value | null> {
+  async function waitFor<Value>(
+    signal: Signal,
+    read: () => Value | null,
+    everyMs = ANSWER_LIMIT_MS
+  ): Promise<Value | null> {
     const end = Date.now() + ANSWER_LIMIT_MS
 
     for (let value = read(); ; value = read()) {
@@ -74,7 +86,7 @@ export function createCoordinator({ machines, workersEach }: { machines: number;
         return value
       }
 
-      await changed.wait(Math.min(everyMs, end - Date.now()))
+      await signal.wait(Math.min(everyMs, end - Date.now()))
     }
   }
 
@@ -85,23 +97,27 @@ export function createCoordinator({ machines, workersEach }: { machines: number;
       }
     }
 
-    if (queue?.isFinished() && lines.at(-1) && !("isFinished" in lines.at(-1)!)) {
-      lines.push({ isFinished: true })
-    }
-
     if (answers.length > 0) {
-      changed.send()
+      forClient.send()
     }
 
-    const response = await waitFor((): WorkResponse | null => {
-      if (problem || queue?.isFinished()) {
-        return { tasks: [], isFinished: true }
-      }
+    if (queue?.isFinished()) {
+      forMachines.send()
+    }
 
-      const tasks = queue?.take(machine, left.size * workersEach) ?? []
+    const response = await waitFor(
+      forMachines,
+      (): WorkResponse | null => {
+        if (problem || queue?.isFinished()) {
+          return { tasks: [], isFinished: true }
+        }
 
-      return tasks.length > 0 ? { tasks, isFinished: false } : null
-    }, LOOK_AGAIN_MS)
+        const tasks = queue?.take(machine, left.size * workersEach) ?? []
+
+        return tasks.length > 0 ? { tasks, isFinished: false } : null
+      },
+      LOOK_AGAIN_MS
+    )
 
     return response ?? { tasks: [], isFinished: false }
   }
@@ -113,7 +129,7 @@ export function createCoordinator({ machines, workersEach }: { machines: number;
     return new ReadableStream({
       async pull(controller) {
         lastSeen = Date.now()
-        const isThere = await waitFor(() => (position < lines.length ? true : null))
+        const isThere = await waitFor(forClient, () => (position < lines.length || queue?.isFinished() ? true : null))
 
         if (!isThere) {
           // An empty line keeps the connection open.
@@ -122,7 +138,8 @@ export function createCoordinator({ machines, workersEach }: { machines: number;
           return
         }
 
-        const next = lines.slice(position)
+        const isLast = queue?.isFinished() === true
+        const next: AnswerLine[] = [...lines.slice(position), ...(isLast ? [{ isFinished: true } as const] : [])]
         position = lines.length
         controller.enqueue(encoder.encode(next.map((line) => `${JSON.stringify(line)}\n`).join("")))
 
@@ -145,13 +162,17 @@ export function createCoordinator({ machines, workersEach }: { machines: number;
       switch (routeOf(request)) {
         case "POST /ready": {
           description ??= await request.text()
-          changed.send()
+          forClient.send()
 
           return empty()
         }
 
         case "GET /preparation": {
-          return answerWith(await waitFor(() => preparation))
+          return answerWith(await waitFor(forMachines, () => preparation))
+        }
+
+        case "GET /last-preparation": {
+          return answerWith(lastPreparation ?? null)
         }
 
         case "POST /work": {
@@ -179,14 +200,16 @@ export function createCoordinator({ machines, workersEach }: { machines: number;
         }
 
         case "GET /machine": {
-          const found = await waitFor(() => problem ?? description)
+          const found = await waitFor(forClient, () => problem ?? description)
 
           return problem ? new Response(problem, { status: 500 }) : answerWith(found)
         }
 
         case "PUT /preparation": {
-          preparation = await request.json()
-          changed.send()
+          const sent: Preparation = await request.json()
+          preparation = sent
+          onPrepared?.(sent)
+          forMachines.send()
 
           return empty()
         }
@@ -195,11 +218,8 @@ export function createCoordinator({ machines, workersEach }: { machines: number;
           // Sending them again after a lost connection must not start the run again.
           queue ??= createTaskQueue(await request.json())
 
-          if (queue.isFinished()) {
-            lines.push({ isFinished: true })
-          }
-
-          changed.send()
+          forMachines.send()
+          forClient.send()
 
           return empty()
         }
@@ -233,6 +253,8 @@ function answerWith<Value>(value: Value | null): Response {
 }
 
 const empty = () => new Response(null, { status: 204 })
+
+type Signal = ReturnType<typeof createSignal>
 
 /** Wakes up everyone who waits. */
 function createSignal() {

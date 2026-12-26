@@ -7,14 +7,15 @@ import { startCaptureWorker } from "./captureWorker.ts"
 import { createComparisonPool } from "./comparisonPool.ts"
 import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import { runQueue } from "./queue.ts"
-import { serveSite, type ReadFile } from "./siteServer.ts"
+import type { ReadFile, SiteServer } from "./siteServer.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 import { createTraceLog, type StoryTrace } from "./storyTrace.ts"
 
 /** A story to capture, and what to compare it with. */
 export interface PlannedStory {
   identity: StoryIdentity
-  known: StoryBaseline
+  /** Null for a story that only warms up the page. Nobody needs its picture. */
+  known: StoryBaseline | null
 }
 
 export interface CapturedStory {
@@ -27,6 +28,8 @@ export interface CapturedStory {
 
 export interface CaptureStoriesOptions {
   session: CaptureSession
+  /** Serves the Storybook, and axe if there are accessibility checks. */
+  site: SiteServer
   /** Reads a file of the finished Storybook. */
   readSiteFile: ReadFile
   /** Reads the file that defines a story, to find the line of a test that failed. */
@@ -35,7 +38,7 @@ export interface CaptureStoriesOptions {
   stabilizers: PreparedStabilizers
   timeoutMs: number
   /** Null when accessibility checks are off for the whole run. */
-  accessibility: { axe: { version: string; source: Uint8Array }; cache: CheckCache | null } | null
+  accessibility: { axe: { version: string }; cache: CheckCache | null } | null
   blobs: BlobStore
   workers: number
   /** Returns the next story to capture, or null when there are none left. */
@@ -48,8 +51,7 @@ export interface CaptureStoriesOptions {
  * belong to, so it works the same for a whole run and for the stories that one machine of a farm gets.
  */
 export async function captureStories(options: CaptureStoriesOptions): Promise<void> {
-  const { accessibility, next, onCaptured, readSiteFile, workers, ...shared } = options
-  const site = await serveSite(readSiteFile, accessibility ? { [AXE_PATH]: accessibility.axe.source } : {})
+  const { accessibility, next, onCaptured, site, workers, ...shared } = options
   const comparisons = createComparisonPool()
   const trace = createTraceLog()
 
@@ -60,7 +62,6 @@ export async function captureStories(options: CaptureStoriesOptions): Promise<vo
       async startWorker() {
         const worker = await startCaptureWorker({
           ...shared,
-          readSiteFile,
           siteUrl: site.url,
           trace,
           comparisons,
@@ -75,16 +76,18 @@ export async function captureStories(options: CaptureStoriesOptions): Promise<vo
           async run(story) {
             const result = await worker.capture(story)
 
-            onCaptured({
-              result,
-              readTrace: () => trace.read(result.key),
-              requestedFiles: site.takeRequestedFiles()
-            })
+            if (result) {
+              onCaptured({
+                result,
+                readTrace: () => trace.read(result.key),
+                requestedFiles: site.takeRequestedFiles()
+              })
+            }
           }
         }
       }
     })
   } finally {
-    await Promise.all([site.close(), comparisons.close()])
+    await comparisons.close()
   }
 }

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url"
 import { isString } from "es-toolkit"
 import { onTestFinished } from "vite-plus/test"
 import { answerObject } from "../farm/answerObject.ts"
-import { createCoordinator, type Coordinator } from "../farm/coordinator.ts"
+import { createCoordinator, type Coordinator, type Preparation } from "../farm/coordinator.ts"
 import { farmAt } from "../farm/farmAt.ts"
 import type { FarmObjects } from "../farm/httpObjects.ts"
 
@@ -18,17 +18,23 @@ registerHooks({ resolve: (specifier, context, next) =>
 
 /**
  * A farm on this computer. Each of its machines is a process of its own, with the program that a real machine gets.
- * `losesMachine` stops the first machine as soon as it has work.
+ * `losesMachine` stops the first machine as soon as it has work. After its first run, `warmsUp` holds back each Storybook
+ * until a machine warms up with the last one.
  */
-export async function startLocalFarm({ losesMachine = false }: { losesMachine?: boolean } = {}) {
+export async function startLocalFarm({ losesMachine = false, warmsUp = false } = {}) {
   const objects = memoryObjects()
   const machines: ReturnType<typeof spawn>[] = []
   let coordinator: Coordinator | undefined
+  let lastPreparation: Preparation | null = null
+  let warmUp = Promise.withResolvers<void>()
 
-  async function startMachine(index: number, program: string) {
+  async function startMachine(own: Coordinator, index: number, program: string) {
     const link = await serve(async (request) => {
-      const response =
-        (await answerObject(objects, request)) ?? (await coordinator!.answerMachine(String(index), request))
+      const response = (await answerObject(objects, request)) ?? (await own.answerMachine(String(index), request))
+
+      if (lastPreparation && request.method === "GET" && request.url.endsWith(lastPreparation.files)) {
+        warmUp.resolve()
+      }
 
       if (losesMachine && index === 0 && request.url.endsWith("/work")) {
         machine.kill()
@@ -51,7 +57,7 @@ export async function startLocalFarm({ losesMachine = false }: { losesMachine?: 
       }
     )
 
-    machine.once("exit", (code) => coordinator?.lose(String(index), `It ended with code ${code}.`))
+    machine.once("exit", (code) => own.lose(String(index), `It ended with code ${code}.`))
     machines.push(machine)
   }
 
@@ -64,10 +70,21 @@ export async function startLocalFarm({ losesMachine = false }: { losesMachine?: 
 
     if (pathname === "/runs") {
       const { machines: count, program }: { machines: number; program: string } = JSON.parse(await request.text())
-      coordinator = createCoordinator({ machines: count, workersEach: 2 })
+      warmUp = Promise.withResolvers()
+
+      const own = createCoordinator({
+        machines: count,
+        workersEach: 2,
+        lastPreparation,
+        onPrepared: (preparation) => {
+          lastPreparation = preparation
+        }
+      })
+
+      coordinator = own
       // As in a cloud, the program is on its way while the machines start.
       void waitForObject(objects, `files/${program}`).then(() =>
-        Promise.all(Array.from({ length: count }, (_value, index) => startMachine(index, program)))
+        Promise.all(Array.from({ length: count }, (_value, index) => startMachine(own, index, program)))
       )
 
       return Response.json({ id: "1" })
@@ -77,6 +94,10 @@ export async function startLocalFarm({ losesMachine = false }: { losesMachine?: 
       machines.forEach((machine) => machine.kill())
 
       return new Response(null, { status: 204 })
+    }
+
+    if (warmsUp && lastPreparation && request.method === "PUT" && pathname.endsWith("/preparation")) {
+      await warmUp.promise
     }
 
     return (await answerObject(objects, request)) ?? coordinator!.answerClient(request)

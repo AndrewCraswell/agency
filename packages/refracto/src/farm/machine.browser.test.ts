@@ -23,7 +23,7 @@ it("captures the same on two machines of a farm as in this computer's own browse
 
   const run = await project.run(
     { ...stories, "story-3": `root.innerHTML = "<h1>Edited</h1>"` },
-    { farm: await farm.open({ machines: 2, program: await readMachineProgram() }), blobs: farm.images }
+    { farm: await farm.open({ project: "fake", machines: 2, program: await readMachineProgram() }), blobs: farm.images }
   )
 
   expect(run.environment).toEqual(local.environment)
@@ -41,8 +41,24 @@ it("finishes the run when a machine stops with work in its hands", async () => {
 
   const run = await project.run(
     { calm: `root.innerHTML = "<h1>Calm</h1>"`, busy: `root.innerHTML = "<h1>Busy</h1>"` },
-    { farm: await farm.open({ machines: 2, program: await readMachineProgram() }), blobs: farm.images }
+    { farm: await farm.open({ project: "fake", machines: 2, program: await readMachineProgram() }), blobs: farm.images }
   )
 
   expect(summarizeRun(run)).toMatchObject({ new: 2, failed: 0 })
+}, 60_000)
+
+it("captures this run's Storybook after warming up with the last one", async () => {
+  const farm = await startLocalFarm({ warmsUp: true })
+  const project = await createProject()
+  const program = await readMachineProgram()
+  const stories = { calm: `root.innerHTML = "<h1>Calm</h1>"`, busy: `root.innerHTML = "<h1>Busy</h1>"` }
+
+  const runOnFarm = async (scripts: Record<string, string>) =>
+    project.run(scripts, { farm: await farm.open({ project: "fake", machines: 1, program }), blobs: farm.images })
+
+  await project.acceptEverything(await runOnFarm(stories))
+  const run = await runOnFarm({ ...stories, busy: `root.innerHTML = "<h1>Busier</h1>"` })
+
+  expect(outcomeOf(run, "calm/default")).toMatchObject({ visual: { status: "unchanged" } })
+  expect(outcomeOf(run, "busy/default")).toMatchObject({ visual: { status: "changed" } })
 }, 60_000)
