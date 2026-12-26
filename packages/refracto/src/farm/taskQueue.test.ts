@@ -80,6 +80,17 @@ it("remembers how long each task took, and what its machine noted", () => {
   expect(memories()).toEqual({ "task 0": { ms: 1500, note: "note 0" }, "task 1": { ms: 700, note: "note 1" } })
 })
 
+it("expects all tasks to be faster when a whole run was, and still remembers how they differ", () => {
+  const times = Array.from({ length: 60 }, (_value, id) => (id % 2 === 0 ? 1000 : 3000))
+  const { finish, memories } = startQueue(60, Object.fromEntries(times.map((ms, id) => [`task ${id}`, { ms }])))
+  times.forEach((_ms, id) => finish("a", id, 500))
+
+  const next = Object.values(memories()).map(({ ms }) => ms)
+
+  expect(next.slice(0, 2)).toEqual([375, 625])
+  expect(next.reduce((sum, ms) => sum + ms)).toBe(60 * 500)
+})
+
 it("doesn't remember the time for work that the next run won't have", () => {
   const { finish, memories, nextWorkMs } = createTaskQueue([{ name: "new look", text: "" }])
   finish("a", 0, { ms: 2000, nextMs: 900 })

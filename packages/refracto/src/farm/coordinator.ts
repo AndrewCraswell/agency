@@ -18,9 +18,9 @@ export const SIGN_OF_LIFE_MS = 20_000
 const SILENCE_LIMIT_MS = SIGN_OF_LIFE_MS * 4
 
 export interface WorkRequest {
-  /** The tasks that this machine has finished, with their answers. */
   /** Counts up with each request. The same number again means that the answer got lost. */
   number: number
+  /** The tasks that this machine has finished, with their answers. */
   answers: readonly (readonly [id: number, text: string, report: TaskReport])[]
   /** Whether it still has work. Then it doesn't wait for more. */
   isAhead: boolean

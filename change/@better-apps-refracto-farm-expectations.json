@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Use fewer machines on a farm: it expects the next run to be as fast as the last one, instead of learning that over several runs.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
