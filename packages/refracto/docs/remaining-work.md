@@ -49,12 +49,13 @@ The code is there. These need someone's approval, an account, or another compute
 
 ## Sign in, comments, and approvals
 
-Use [Better Auth](https://better-auth.com) for sign-in and the Better Apps modules for the features on top of it. They need a
-server and a database, so they arrive with the hosted record store.
+The dashboard that we host moves to [WorkOS](https://workos.com) for sign-in. Whoever hosts Refracto themself keeps
+today's sign-in with GitHub. The features on top use the Better Apps modules. They need a server and a database, so they
+arrive with the hosted record store.
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Sign in with Microsoft or GitHub, and sign out | The buttons say that it isn't available. The reviewer's name comes from Git | Better Auth with both providers. It connects to Better Apps through `@better-apps/identity-better-auth`, which isn't on npm yet |
+| Sign in with GitHub, Google, or a code by email, and sign out | The buttons say that it isn't available. The reviewer's name comes from Git | A `SignIn` with WorkOS, next to the one with GitHub |
 | Team page: people, what they look after, review times | An empty state | A list of members, and times measured from saved reviews |
 | Component owners | "No owner" everywhere | Read them from `CODEOWNERS`, or let the team choose |
 
@@ -78,7 +79,7 @@ isn't available.
 | Feature | In the app until then | To build |
 |---|---|---|
 | Finding people and groups | "People didn't load" | A list of members, and the company's directory for everyone else. `@better-apps/mentions` records who was mentioned where |
-| Inviting someone who can't open the project | Not reachable, because nobody can be found | Better Auth's organization features |
+| Inviting someone who can't open the project | Not reachable, because nobody can be found | WorkOS's invitations |
 | Required and optional reviewers | A run has one reviewer. Choosing another says that it isn't available. Anyone with the files can approve | Better Apps has no approvals module, so write one with `defineFeature`: who has to approve, who did, and when an approval expires |
 | Rules for who has to review what | The Settings page says that they aren't available. The demo saves them, and only the number of approvals has an effect there | Work out who is asked from the rules and what changed, when a run arrives |
 | Changing a review after it was submitted | A message says that it isn't available | Keep the baselines from before the review, so that they can come back |

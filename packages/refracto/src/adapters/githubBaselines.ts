@@ -23,7 +23,7 @@ export interface GithubBaselinesOptions {
   readToken: () => Promise<string>
   /** Approvals never go straight to this branch. Defaults to `main`. */
   mainBranch?: string
-  apiUrl?: string
+  apiUrl?: string | undefined
 }
 
 /**
