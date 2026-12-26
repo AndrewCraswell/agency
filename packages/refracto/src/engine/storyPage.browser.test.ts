@@ -57,6 +57,29 @@ describe("repeatable pages", () => {
           return "called"`,
         "called"
       ),
+      // ECharts measures its animations this way.
+      "measured-date": expectInPage(
+        `
+          const start = new Date()
+          await pause(30)
+          const later = new Date()
+          return [later - start > 20, later.getTime() - start.getTime() > 20, start.getTime() === start.getTime(), later > start]`,
+        [true, true, true, true]
+      ),
+      "copied-date": expectInPage(
+        `
+          await pause(1100)
+          const copies = [new Date(Date.now()), new Date(+new Date()), new Date(new Date())]
+          return copies.map((copy) => copy.toISOString())`,
+        ["2026-01-01T12:00:00.000Z", "2026-01-01T12:00:00.000Z", "2026-01-01T12:00:00.000Z"]
+      ),
+      "changed-date": expectInPage(
+        `
+          const date = new Date()
+          date.setHours(8)
+          return [date.toISOString(), date.getTime() - Date.UTC(2026, 0, 1, 8), new Date(2020, 1).getFullYear()]`,
+        ["2026-01-01T08:00:00.000Z", 0, 2020]
+      ),
       randomness: expectInPage(`return [Math.random() < 0.0001, Math.random() !== Math.random()]`, [true, true]),
       "generated-ids": expectInPage(`return [crypto.randomUUID(), crypto.randomUUID() !== crypto.randomUUID()]`, [
         "0021c175-8838-4cad-adef-6284d4080d87",
@@ -130,6 +153,26 @@ describe("repeatable pages", () => {
     expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 1, unstable: 0 })
   })
 
+  it("keeps an endless animation at the moment where its story holds it", async () => {
+    const project = await createProject()
+
+    const show = (style: string) => `
+      root.innerHTML = "<style>@keyframes paint { from, to { background: red } 50% { background: lime } } .held { animation: paint 2s linear infinite; animation-play-state: paused !important; animation-delay: -1s !important }</style><h1 ${style}>Here</h1>"`
+
+    await project.acceptEverything(
+      await project.run({ held: show("style='background: lime'"), "held-by-script": show("style='background: red'") })
+    )
+
+    const run = await project.run({
+      held: show("class='held' style='background: blue'"),
+      "held-by-script": `
+        ${show("style='background: blue'")}
+        root.lastChild.animate([{ background: "red" }, { background: "lime" }], { duration: 2000, iterations: Infinity }).pause()`
+    })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 2, unstable: 0 })
+  })
+
   it("waits for what a component shows after its story has finished", async () => {
     const project = await createProject()
     const show = `root.innerHTML = "<h1 style='width: 300px; height: 60px; background: red'>Loaded</h1>"`
@@ -145,6 +188,83 @@ describe("repeatable pages", () => {
     })
 
     expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 3, unstable: 0 })
+  })
+
+  it("shows the first frame of a picture that moves", async () => {
+    const project = await createProject()
+    const gif = `data:image/gif;base64,R0lGODlhMgAyAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAAgAAACwAAAAAMgAyAAAIUwABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJkyhTqlzJsqXLlzBjypxJs6bNmzhz6tzJs6fPn0CDCh1KtKjRhwEBACH5BAECAAEALAAAAAAyADIAgQAA/wAAAAAAAAAAAAhTAAEIHEiwoMGDCBMqXMiwocOHECNKnEixosWLGDNq3Mixo8ePIEOKHEmypMmTKFOqXMmypcuXMGPKnEmzps2bOHPq3Mmzp8+fQIMKHUq0qNGHAQEAIfkEAQIAAQAsAAAAADIAMgCBAP8AAAAAAAAAAAAACFMAAQgcSLCgwYMIEypcyLChw4cQI0qcSLGixYsYM2rcyLGjx48gQ4ocSbKkyZMoU6pcybKly5cwY8qcSbOmzZs4c+rcybOnz59AgwodSrSo0YcBAQAh+QQBAgABACwAAAAAMgAyAIEAAP8AAAAAAAAAAAAIUwABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJkyhTqlzJsqXLlzBjypxJs6bNmzhz6tzJs6fPn0CDCh1KtKjRhwEBACH5BAECAAEALAAAAAAyADIAgQD/AAAAAAAAAAAAAAhTAAEIHEiwoMGDCBMqXMiwocOHECNKnEixosWLGDNq3Mixo8ePIEOKHEmypMmTKFOqXMmypcuXMGPKnEmzps2bOHPq3Mmzp8+fQIMKHUq0qNGHAQEAIfkEAQIAAQAsAAAAADIAMgCBAAD/AAAAAAAAAAAACFMAAQgcSLCgwYMIEypcyLChw4cQI0qcSLGixYsYM2rcyLGjx48gQ4ocSbKkyZMoU6pcybKly5cwY8qcSbOmzZs4c+rcybOnz59AgwodSrSo0YcBAQA7`
+
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><rect width='50' height='50' fill='red'>
+      <animate attributeName='fill' values='red;blue;lime' dur='0.1s' repeatCount='indefinite'/></rect></svg>`
+
+    const show = (color: string) =>
+      `root.innerHTML = "<div style='width: 50px; height: 50px; background: ${color}'></div>"`
+
+    await project.acceptEverything(
+      await project.run({ gif: show("red"), "gif-background": show("red"), svg: show("red") })
+    )
+
+    const run = await project.run({
+      gif: `root.innerHTML = "<img alt='' style='display: block' src='${gif}'>"`,
+      "gif-background": `root.innerHTML = "<div style='width: 50px; height: 50px; background: url(${gif})'></div>"`,
+      svg: `
+        root.innerHTML = "<img alt='' style='display: block'>"
+        root.firstChild.src = "data:image/svg+xml," + encodeURIComponent(${JSON.stringify(svg)})`
+    })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 3, unstable: 0 })
+  })
+
+  it("waits only for the timers of the story, not for those that Storybook started before it", async () => {
+    const project = await createProject()
+    const show = (count: string) => `root.innerHTML = "<h1>" + ${count} + "</h1>"`
+
+    await project.acceptEverything(await project.run({ before: show("0"), after: show("1") }))
+
+    const startAndCount = `setTimeout(() => {}, 900); ${show("__REFRACTO_TIMERS__.running.size")}`
+
+    const run = await project.run({
+      before: `
+        const { currentRender } = __STORYBOOK_PREVIEW__
+        delete __STORYBOOK_PREVIEW__.currentRender
+        ${startAndCount}
+        __STORYBOOK_PREVIEW__.currentRender = currentRender`,
+      after: startAndCount
+    })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 2, unstable: 0 })
+  })
+
+  it("waits until a number has counted up", async () => {
+    const project = await createProject()
+    const show = `root.innerHTML = "<h1>1000</h1>"`
+
+    await project.acceptEverything(await project.run({ counter: show }))
+
+    const run = await project.run({
+      counter: `
+        root.innerHTML = "<h1>0</h1>"
+        setTimeout(() => {
+          const start = performance.now()
+          const count = () => {
+            const passedMs = Math.min(performance.now() - start, 1500)
+            root.firstChild.textContent = Math.round(passedMs / 1.5)
+            if (passedMs < 1500) requestAnimationFrame(count)
+          }
+          count()
+        }, 1000)`
+    })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 1, unstable: 0 })
+  })
+
+  it("doesn't wait forever for timers that always start the next one", async () => {
+    const project = await createProject()
+    const show = `root.innerHTML = "<h1>Portland</h1>"`
+    await project.acceptEverything(await project.run({ polling: show }))
+    const run = await project.run({ polling: `${show}; const poll = () => setTimeout(poll, 20); poll()` })
+
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 1, unstable: 0 })
   })
 
   it("loads a picture that appears while the page is busy", async () => {

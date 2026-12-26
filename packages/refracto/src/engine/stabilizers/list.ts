@@ -1,5 +1,6 @@
 import { animations } from "./animations.ts"
 import type { BuiltInStabilizer } from "./builtIn.ts"
+import { canvases } from "./canvases.ts"
 import { dates } from "./dates.ts"
 import { fonts } from "./fonts.ts"
 import { ids } from "./ids.ts"
@@ -7,6 +8,7 @@ import { images } from "./images.ts"
 import { randomness } from "./randomness.ts"
 import { redraw } from "./redraw.ts"
 import { textCursor } from "./textCursor.ts"
+import { timers } from "./timers.ts"
 import { videos } from "./videos.ts"
 
 /**
@@ -19,11 +21,15 @@ export function listStabilizers(own: Readonly<Record<string, BuiltInStabilizer>>
     dates,
     randomness,
     ids,
+    // Before the others that wait, because what a timer shows can have animations and files of its own.
+    timers,
     // Before the three that load files, because a component can show more of them once an animation has ended.
     animations,
     fonts,
     images,
     videos,
+    // After the ones that load files, because a chart can wait for its data or its font.
+    canvases,
     textCursor,
     // A project's own come after the fixed date, numbers, and IDs, so that they get those too.
     ...own,

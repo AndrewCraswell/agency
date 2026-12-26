@@ -11,7 +11,7 @@ const PLAYWRIGHT_BLINK_SETTINGS = [
 
 export const CHROMIUM_LAUNCH_ARGS: readonly string[] = [
   // Draws what is outside the window, too, so that a picture of a tall page doesn't need another window. See `takeScreenshot`.
-  `--blink-settings=${[...PLAYWRIGHT_BLINK_SETTINGS, "mainFrameClipsContent=false"].join(",")}`,
+  `--blink-settings=${[...PLAYWRIGHT_BLINK_SETTINGS, "mainFrameClipsContent=false", "imageAnimationPolicy=2"].join(",")}`,
   "--disable-gpu",
   "--disable-lcd-text",
   "--disable-partial-raster",
