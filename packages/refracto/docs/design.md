@@ -868,7 +868,7 @@ If the browser fails in a story while several pages are at work, the machine goe
 more. So a machine with too many pages for its memory never makes a story fail.
 
 A story can also stop every machine that captures it. After two, it only goes to machines with one page. When three of those
-have stopped as well, the run ends and names the story. So it costs five machines, however large the farm is.
+or five machines in all have stopped, the run ends and names the story. So it never costs more, however large the farm is.
 
 More machines don't always make a run faster. They share the cloud's processors, so many that start a large Storybook at the
 same moment slow each other down: 128 machines needed longer for one project than 55. That is the second reason for the 40%.

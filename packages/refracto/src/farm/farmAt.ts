@@ -110,7 +110,8 @@ function openSession({ ask, askForNews, objects, machines }: SessionParts): Farm
       const body = await compressText(JSON.stringify(tasks))
       await readAnswer(await askSafely("/tasks", { method: "PUT", body }))
 
-      // On a slow connection, they would have held up the tasks. A failure counts once someone reads the answers.
+      // On a slow connection, they would have held up the tasks. Nobody waits for them at the end either: a story that needs
+      // one isn't done before it's there. If they are missing then, the next run sends them.
       const problem = Promise.withResolvers<never>()
       problem.promise.catch(() => undefined)
 

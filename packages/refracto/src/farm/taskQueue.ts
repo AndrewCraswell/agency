@@ -16,11 +16,8 @@ const MOST_LOSSES = 3
  */
 const SUSPICIONS_TO_TEST = 2
 
-/** How many of them have to stop before the task counts as the reason even though no machine with one page could try it. */
-const MOST_SUSPICIONS = SUSPICIONS_TO_TEST + MOST_LOSSES
-
-/** How many machines may work on a suspect at once. The second one is only for when the first one doesn't answer anymore. */
-const MOST_SUSPECT_COPIES = 2
+/** How many machines have to stop with a task before it counts as the reason, however many pages they had. */
+const MOST_STOPS = SUSPICIONS_TO_TEST + MOST_LOSSES
 
 /** How much longer than expected the last machine has to take before another one tries the task too. */
 const SLOW_FACTOR = 2
@@ -197,8 +194,8 @@ export function createTaskQueue(
     return waiting.splice(0, end)
   }
 
-  /** Returns the task that has been worked on for longest, if that is unusually long. */
-  function findSlow(machine: string): TaskState | undefined {
+  /** Returns the task that has been worked on for longest, if that is unusually long and the machine may do it. */
+  function findSlow(machine: string, isAllowed: (task: TaskState) => boolean): TaskState | undefined {
     if (now() < nextLookAt) {
       return undefined
     }
@@ -207,8 +204,7 @@ export function createTaskQueue(
     const startOf = ({ takers }: TaskState) => Math.min(...takers.values())
     const lastStartOf = ({ takers }: TaskState) => Math.max(...takers.values())
     const limitOf = ({ expectedMs }: TaskState) => Math.max((expectedMs ?? usual) * SLOW_FACTOR, SLOWEST_START_MS)
-    const mostFor = (task: TaskState) => (isSuspect(task) ? MOST_SUSPECT_COPIES : MOST_COPIES)
-    const open = tasks.filter((task) => !task.isDone && task.takers.size > 0 && task.takers.size < mostFor(task))
+    const open = tasks.filter(({ isDone, takers }) => !isDone && takers.size > 0 && takers.size < MOST_COPIES)
 
     const slow = open
       .filter((task) => now() - lastStartOf(task) > limitOf(task))
@@ -219,7 +215,7 @@ export function createTaskQueue(
       nextLookAt = now() + LOOK_AGAIN_MS
     }
 
-    return slow.find(({ takers }) => !takers.has(machine))
+    return slow.find((task) => !task.takers.has(machine) && isAllowed(task))
   }
 
   /** What the finished tasks say about the next run. */
@@ -302,25 +298,30 @@ export function createTaskQueue(
     },
     /**
      * Returns the next tasks for a machine. There are none when others work on all that is left. With `isAhead`, the
-     * machine still has work. It only gets more while there is enough for everyone. With `canTest`, it's a machine for tasks
-     * that could be why others stopped. It gets nothing else until such a task is done.
+     * machine still has work. It only gets more while there is enough for everyone. `canTest` says whether it may do a task
+     * that could be why others stopped, going by those that try it already. It gets nothing else until that one is done.
      */
     take(
       this: void,
       machine: string,
       {
-        canTest = true,
+        canTest = () => true,
         isAhead,
         pages,
         workers
-      }: { canTest?: boolean; isAhead: boolean; pages: number; workers: number }
+      }: {
+        canTest?: (this: void, trying: ReadonlyMap<string, number>) => boolean
+        isAhead: boolean
+        pages: number
+        workers: number
+      }
     ): Task[] {
       const hasPlenty = waiting.length > workers
       const load = { tasks: loads.get(machine)?.tasks ?? [], pages }
       loads.set(machine, load)
       beginNext(machine)
 
-      const isTest = canTest && suspects.length > 0
+      const isTest = suspects[0] !== undefined && canTest(suspects[0].takers)
       const shareMs = sumBy(waiting, msOf) / (workers * 3)
 
       // Even a machine that started with one page can have more by now. The others wait until it's done.
@@ -340,7 +341,8 @@ export function createTaskQueue(
         next.push(...waiting.splice(-1))
       }
 
-      const slow = next.length === 0 ? findSlow(machine) : undefined
+      const mayTry = (task: TaskState) => !isSuspect(task) || (load.tasks.length === 0 && canTest(task.takers))
+      const slow = next.length === 0 ? findSlow(machine, mayTry) : undefined
       const taken = slow ? [slow] : next
       taken.forEach(({ takers }) => takers.set(machine, now()))
       load.tasks.push(...taken)
@@ -423,7 +425,7 @@ export function createTaskQueue(
       suspects.push(...toTest)
       waiting = [...others, ...waiting]
 
-      return begun.find(({ losses, suspicions }) => losses >= MOST_LOSSES || suspicions >= MOST_SUSPICIONS) ?? null
+      return begun.find(({ losses, suspicions }) => losses >= MOST_LOSSES || losses + suspicions >= MOST_STOPS) ?? null
     }
   }
 }

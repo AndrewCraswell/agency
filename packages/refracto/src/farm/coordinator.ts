@@ -203,8 +203,12 @@ export function createCoordinator(options: {
   /** Whether a machine started with one page. One that is still on its way gets as many as are needed then. */
   const hasOnePage = (machine: string) => (startPages.get(machine) ?? 1) === 1
 
-  /** Whether a machine should do the tasks that could be why others stopped. If none has one page, any of them has to. */
-  const canTest = (machine: string) => hasOnePage(machine) || ![...left].some(hasOnePage)
+  /**
+   * Whether a machine should do a task that could be why others stopped. If no other one has a single page, any of them has
+   * to. Those that try it already don't count, because they may not answer anymore.
+   */
+  const canTest = (machine: string, trying: ReadonlyMap<string, number>) =>
+    hasOnePage(machine) || ![...left].some((other) => hasOnePage(other) && !trying.has(other))
 
   function lose(machine: string, reason: string) {
     if (!left.delete(machine) || problem || queue?.isFinished()) {
@@ -486,7 +490,7 @@ export function createCoordinator(options: {
       const tasks = queue.take(machine, {
         isAhead,
         pages,
-        canTest: canTest(machine),
+        canTest: (trying) => canTest(machine, trying),
         workers: wanted * pagesEach()
       })
 

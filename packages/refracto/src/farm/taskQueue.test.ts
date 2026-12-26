@@ -14,7 +14,7 @@ function startQueue(count: number, memories?: TaskMemories) {
   return {
     ...queue,
     take: (machine: string, { canTest = true, isAhead = false, pages = 1, workers = 2 } = {}) =>
-      queue.take(machine, { canTest, isAhead, pages, workers }).map(({ id }) => id),
+      queue.take(machine, { canTest: () => canTest, isAhead, pages, workers }).map(({ id }) => id),
     finish: (machine: string, id: number, ms = 1000) => queue.finish(machine, id, { ms, note: `note ${id}` }),
     wait: (ms: number) => void (time += ms)
   }
@@ -305,6 +305,25 @@ it("gives a task that could be why machines stopped to one that does nothing els
   expect(take("alone")).toContain(8)
 })
 
+it("lets only a machine that does nothing else try such a task too when the first one is slow", () => {
+  const { finish, release, take, wait } = startQueue(2)
+
+  expect(take("busy")).toEqual([0])
+
+  for (const machine of ["a", "b"]) {
+    expect(take(machine, { pages: 2 })).toEqual([1])
+    release(machine, { isBlamed: false })
+  }
+
+  expect(take("alone")).toEqual([1])
+  wait(5000)
+  finish("busy", 0)
+
+  expect(take("full", { canTest: false, pages: 2 })).toEqual([])
+  expect(take("busy")).toEqual([1])
+  expect(take("third")).toEqual([])
+})
+
 it("names a task that stops one machine after the other even if none of them has only one page", () => {
   const { release, take } = startQueue(1)
 
@@ -312,6 +331,18 @@ it("names a task that stops one machine after the other even if none of them has
     take(`${machine}`, { pages: 2 })
 
     return release(`${machine}`, { isBlamed: false })?.text ?? null
+  })
+
+  expect(problems).toEqual([null, null, null, null, "text 0"])
+})
+
+it("names a task after five machines in all, however many pages they had", () => {
+  const { release, take } = startQueue(1)
+
+  const problems = [2, 2, 2, 2, 1].map((pages, machine) => {
+    take(`${machine}`, { pages })
+
+    return release(`${machine}`, { isBlamed: pages === 1 })?.text ?? null
   })
 
   expect(problems).toEqual([null, null, null, null, "text 0"])

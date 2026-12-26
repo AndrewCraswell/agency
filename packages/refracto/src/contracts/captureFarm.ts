@@ -33,7 +33,7 @@ export interface FarmSession {
   waitForMachine(): Promise<string>
   /**
    * Sends what every machine needs, so that they can get ready before there is work. The files in `later` can follow after
-   * the tasks. If they can't be sent, reading the answers rejects.
+   * the tasks. If they can't be sent, reading the answers rejects, unless all tasks are done by then.
    */
   prepare(run: FarmPreparation): Promise<void>
   /**
