@@ -1,5 +1,5 @@
 import { takeInTurn } from "../engine/queue.ts"
-import { hasRoom as hasRoomNow, LONGEST_START_MS, measureLoad, type Room } from "./room.ts"
+import { GROWTH, isWorthGrowing, measureLoad, type Room } from "./room.ts"
 
 /** How many stories each page captures to warm up. Later ones get faster still, but cost more than they save. */
 const STORIES = 1
@@ -13,12 +13,16 @@ export function createWarmUp<Story>(options: {
   stories: readonly Story[]
   /** How many pages run in any case. */
   sure: number
+  /** What the machine had before it did anything. */
+  idle: Room
+  /** How long the run will take. */
+  runMs: number
   /** Settles when the real work is there, or can't come any more. Then nobody gets another story. */
   isOver: Promise<unknown>
   measure(this: void): Room
   now?(this: void): number
 }) {
-  const { isOver, measure, now: readTime = Date.now, stories, sure } = options
+  const { idle, isOver, measure, now: readTime = Date.now, runMs, stories, sure } = options
   const take = takeInTurn(stories)
   const taken = new Map<number, number>()
   const isWarm = createMeeting(sure)
@@ -54,7 +58,7 @@ export function createWarmUp<Story>(options: {
     if (before && load === null && !isStopped) {
       const now = measure()
       load = measureLoad(before, now)
-      hasRoom.resolve((startMs ?? 0) <= LONGEST_START_MS && hasRoomNow(before, now))
+      hasRoom.resolve(isWorthGrowing({ idle, before, now }, { startMs: startMs ?? 0, leftMs: runMs }))
     }
 
     return null
@@ -66,8 +70,8 @@ export function createWarmUp<Story>(options: {
     load: () => load,
     /** How long the first story of a page took. Null when no page has finished one. */
     startMs: (): number | null => startMs,
-    /** Whether the pages take so long for their first story that a warm-up only helps if the code is still the same. */
-    isSlow: (): boolean => (startMs ?? readTime() - Math.min(readTime(), ...began.values())) > LONGEST_START_MS,
+    /** How long it has been going on. */
+    ageMs: (): number => readTime() - Math.min(readTime(), ...began.values()),
     /** Returns the next story for a page, or null when it is warm. */
     async next(this: void, page: number): Promise<Story | null> {
       const count = taken.get(page) ?? 0
@@ -87,7 +91,7 @@ export function createWarmUp<Story>(options: {
         return nextForSure(count)
       }
 
-      return (await hasRoom.promise) && count < STORIES ? take() : null
+      return page < sure * GROWTH && (await hasRoom.promise) && count < STORIES ? take() : null
     }
   }
 }

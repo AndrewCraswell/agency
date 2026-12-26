@@ -66,7 +66,15 @@ declare global {
       }
     | undefined
 
-  var __REFRACTO__: { finished: Promise<StoryFailure | null>; url: string } | undefined
+  var __REFRACTO__:
+    | {
+        /** Resolves once the story's code is there, with how long that took. */
+        started: Promise<number>
+        finished: Promise<StoryFailure | null>
+        url: string
+      }
+    | undefined
+
   var __REFRACTO_STABILIZERS__: PageStabilizers | undefined
   var __REFRACTO_VIDEOS__: StillVideos | undefined
 
@@ -90,7 +98,8 @@ export function preparePage() {
   sessionStorage.clear()
 
   const { promise: finished, resolve: finish } = Promise.withResolvers<StoryFailure | null>()
-  globalThis.__REFRACTO__ = { finished, url: location.href }
+  const { promise: started, resolve: start } = Promise.withResolvers<number>()
+  globalThis.__REFRACTO__ = { started, finished, url: location.href }
 
   const describe = (error: { message?: string; name?: string } | undefined) =>
     error?.message ?? error?.name ?? "The story gave no details."
@@ -98,6 +107,7 @@ export function preparePage() {
   function listen(channel: StorybookChannel) {
     const fail = (reason: FailureReason, message: string) => finish({ status: "failed", reason, message })
 
+    channel.on("storyPrepared", () => start(performance.now()))
     channel.on("storyMissing", () => {
       const details = document.querySelector("#error-message")?.textContent?.trim()
       fail("missing", details || "Storybook couldn't find this story.")
@@ -136,39 +146,65 @@ export function preparePage() {
   })
 }
 
-/** Waits for the story to render and its play function to finish. */
-export async function waitForStory({ url, timeoutMs }: { url: string; timeoutMs: number }): Promise<StoryReadiness> {
+/**
+ * Waits for the story to render and its play function to finish. With `startLimitMs`, its time only counts from when its code
+ * is there, and that may take this long. `startedMs` is how long it took. It is null for a Storybook that didn't say so.
+ */
+export async function waitForStory({
+  startLimitMs,
+  timeoutMs,
+  url
+}: {
+  url: string
+  timeoutMs: number
+  startLimitMs: number | null
+}): Promise<{ readiness: StoryReadiness; startedMs: number | null }> {
   const refracto = globalThis.__REFRACTO__
 
   // The address that the page was opened with, because a story may change its own with `history.pushState`.
   if (refracto?.url !== url) {
-    return { status: "left" }
+    return { readiness: { status: "left" }, startedMs: null }
   }
 
-  const timedOut = new Promise<StoryFailure>((resolve) =>
-    setTimeout(
-      () =>
-        resolve({
-          status: "failed",
-          reason: "timeout",
-          message: `The story didn't finish within ${timeoutMs / 1000} seconds.`
-        }),
-      timeoutMs
-    )
-  )
+  const { finished, started } = refracto
+  let startedMs: number | null = null
 
-  const failure = await Promise.race([refracto.finished, timedOut])
+  const failAfter = async (ms: number, message: string): Promise<StoryFailure> => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+
+    return { status: "failed", reason: "timeout", message: `${message} within ${ms / 1000} seconds.` }
+  }
+
+  const starting = started.then((ms) => {
+    startedMs = ms
+
+    return null
+  })
+
+  const lateStart =
+    startLimitMs === null
+      ? null
+      : await Promise.race([
+          starting,
+          finished.then(() => null),
+          failAfter(startLimitMs, "The code of the Storybook and the story didn't load")
+        ])
+
+  const failure = lateStart ?? (await Promise.race([finished, failAfter(timeoutMs, "The story didn't finish")]))
   const test = globalThis.__REFRACTO_TEST__?.read() ?? null
 
   if (failure) {
-    return { ...failure, test }
+    return { readiness: { ...failure, test }, startedMs }
   }
 
   const story = globalThis.__STORYBOOK_PREVIEW__?.currentRender?.story
   const parameters = story?.parameters?.a11y
   const isOff = parameters?.disable === true || parameters?.test === "off" || story?.storyGlobals?.a11y?.manual === true
 
-  return { status: "ready", accessibility: { enabled: !isOff, strict: parameters?.test === "error" }, test }
+  return {
+    readiness: { status: "ready", accessibility: { enabled: !isOff, strict: parameters?.test === "error" }, test },
+    startedMs
+  }
 }
 
 /** When a page counts as still. */

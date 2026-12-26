@@ -1,4 +1,5 @@
 import { partition, sumBy } from "es-toolkit"
+import { median } from "./median.ts"
 
 /**
  * How many machines may work on the same task at once. The second one can be just as slow, for example because its page still
@@ -63,6 +64,20 @@ export interface TaskReport extends TaskMemory {
   nextMs?: number
   /** Whether it was the first task of its page. That one also starts the code of the whole Storybook. */
   isFirst?: boolean
+  /** How long the code took to start, of the task and of the whole Storybook. */
+  startMs?: number
+  /** For the first task of a page, how the page was before. */
+  page?: PageBefore
+}
+
+/** How a page was before its first task. */
+export interface PageBefore {
+  /** Whether its machine captured stories of the last run's Storybook before. */
+  hadWarmUp: boolean
+  /** Whether the page went on with this run's Storybook after that. */
+  isWarm: boolean
+  /** How long the first task of the warm-up took, if it ever finished. */
+  coldMs?: number
 }
 
 export type TaskMemories = Readonly<Record<string, TaskMemory>>
@@ -206,10 +221,6 @@ export function createTaskQueue(
 
   return {
     isFinished: () => left === 0,
-    /** How long a task should take, going by the finished ones. A page's first one takes longer than that. */
-    expectedMs(this: void, id: number): number {
-      return expectedNow(tasks[id]?.expectedMs ?? null)
-    },
     /** How long one worker would need for all that is left, going by the finished tasks. */
     workLeftMs(this: void): number {
       return sumBy(tasks, ({ begunAt, expectedMs, isDone }) =>
@@ -306,13 +317,16 @@ export function createTaskQueue(
 
       return true
     },
-    /** Makes the tasks of a machine that stopped available again. Returns the one that stops every machine, if any. */
-    release(this: void, machine: string): Task | null {
+    /**
+     * Makes the tasks of a machine that stopped available again. Returns the one that stops every machine, if any. Without
+     * `isBlamed`, they can't be why it stopped.
+     */
+    release(this: void, machine: string, { isBlamed = true } = {}): Task | null {
       const lost = tasks.filter(({ isDone, takers }) => !isDone && takers.delete(machine))
       loads.delete(machine)
 
       lost.forEach((task) => {
-        task.losses += 1
+        task.losses += isBlamed ? 1 : 0
         task.begunAt.delete(machine)
       })
 
@@ -329,8 +343,4 @@ function startWithLongest(tasks: readonly TaskState[], longMs: number): TaskStat
   const [long, other] = partition(known, ({ expectedMs }) => expectedMs! > longMs)
 
   return [...long.toSorted((a, b) => b.expectedMs! - a.expectedMs!), ...unknown, ...other]
-}
-
-function median(values: readonly number[]): number {
-  return values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
 }

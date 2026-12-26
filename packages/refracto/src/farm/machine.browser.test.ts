@@ -1,4 +1,6 @@
-import { expect, it } from "vite-plus/test"
+import { createServer } from "node:http"
+import { isString } from "es-toolkit"
+import { expect, it, onTestFinished } from "vite-plus/test"
 import { summarizeRun } from "../engine/gate.ts"
 import { packStorybook } from "../engine/storybookPackage.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
@@ -52,6 +54,34 @@ it("finishes the run when a machine stops with work in its hands", async () => {
   )
 
   expect(summarizeRun(run)).toMatchObject({ new: 2, failed: 0 })
+}, 60_000)
+
+it("tries a story again with a single page when the browser failed with several, which can be too much for its memory", async () => {
+  let attempts = 0
+
+  const server = createServer((_request, response) => {
+    attempts += 1
+    response.writeHead(204, { "access-control-allow-origin": "*" }).end()
+  })
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  onTestFinished(() => void server.close())
+  const address = server.address()
+  const port = address && !isString(address) ? address.port : 0
+  const farm = await startLocalFarm({ processors: 4 })
+  const project = await createProject()
+
+  const run = await project.run(
+    {
+      calm: `root.innerHTML = "<h1>Calm</h1>"`,
+      fails: `await fetch("http://127.0.0.1:${port}"); location.href = "about:blank"; await pause(60_000)`
+    },
+    { farm: await farm.open({ ...HURRY, machines: 1, program: await readMachineProgram() }), blobs: farm.images }
+  )
+
+  expect(summarizeRun(run)).toMatchObject({ new: 1, failed: 1 })
+  // Each try is two attempts, because a new page replaces a broken one.
+  expect(attempts).toBe(4)
 }, 60_000)
 
 it("captures this run's Storybook after warming up with the last one", async () => {

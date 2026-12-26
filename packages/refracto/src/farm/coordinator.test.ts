@@ -4,10 +4,12 @@ import {
   createCoordinator,
   type Coordinator,
   type LastRun,
+  type MachinePlan,
   type RunPlan,
   type WorkRequest,
   type WorkResponse
 } from "./coordinator.ts"
+import type { TaskReport } from "./taskQueue.ts"
 
 const PREPARATION = { files: "the Storybook", settings: "the settings" }
 
@@ -49,21 +51,23 @@ function openRun({ lastRun = null, ...plan }: Partial<RunPlan> & { lastRun?: Las
     async work(
       this: void,
       machine: number,
-      answers: [id: number, text: string, memory: { ms: number; isFirst?: boolean }][] = [],
-      {
-        number = (requests += 1),
-        pages = 1,
-        isAhead = false,
-        isWarmUpUseless = false
-      }: Partial<Omit<WorkRequest, "answers">> = {}
+      answers: [id: number, text: string, report: TaskReport][] = [],
+      { number = (requests += 1), pages = 1, isAhead = false }: Partial<Omit<WorkRequest, "answers">> = {}
     ) {
-      const body = JSON.stringify({ number, answers, isAhead, isWarmUpUseless, pages } satisfies WorkRequest)
+      const body = JSON.stringify({ number, answers, isAhead, pages } satisfies WorkRequest)
       const response = await coordinator.answerMachine(String(machine), ask("POST", "/work", body))
       const work: WorkResponse = await response.json()
 
       return work
     },
-    readLastPreparation: () => coordinator.answerMachine("0", ask("GET", "/last-preparation"))
+    /** What a machine asks for first. */
+    async readPlan(this: void, machine = 0) {
+      const response = await coordinator.answerMachine(String(machine), ask("GET", "/plan"))
+      const machinePlan: MachinePlan = await response.json()
+
+      return machinePlan
+    },
+    sayReady: (machine: number) => coordinator.answerMachine(String(machine), ask("POST", "/ready", "{}"))
   }
 }
 
@@ -85,7 +89,8 @@ it("gives the next run what it can start from, and keeps what is known about oth
   await second.work(0)
   await second.work(0, [[0, "done", { ms: 300 }]])
 
-  expect(await (await second.readLastPreparation()).json()).toEqual(PREPARATION)
+  expect(await first.readPlan()).toEqual({ last: null, coldMs: null, runMs: 30_000, pages: null })
+  expect(await second.readPlan()).toMatchObject({ last: PREPARATION, pages: 1 })
   expect(first.finished).toMatchObject([{ workMs: { everything: 1000 } }])
   expect(second.finished).toMatchObject([{ tasks: { button: { ms: 200 }, card: { ms: 900 } } }])
 })
@@ -108,7 +113,7 @@ it("sends machines home that turn out not to be needed", async () => {
 
   expect(started.length).toBeGreaterThan(10)
   expect((await work(7)).tasks).not.toEqual([])
-  expect(await work(0)).toEqual({ tasks: [], isFinished: true })
+  expect(await work(0)).toMatchObject({ tasks: [], isFinished: true })
 })
 
 it("adds machines when there is more to do than expected", async () => {
@@ -144,30 +149,75 @@ it("still adds machines when a run is late, but not for the little that is left 
 
 it("starts more machines for a project whose pages take long for their first story", async () => {
   const everything = { workMs: { everything: 200_000 } }
-  const usual = openRun({ lastRun: createLastRun({ ...everything, startMs: 0 }) })
-  const slow = openRun({ lastRun: createLastRun({ ...everything, startMs: 12_000 }) })
+  const usual = openRun({ lastRun: createLastRun({ ...everything, cold: [0] }) })
+  const slow = openRun({ lastRun: createLastRun({ ...everything, cold: [12_000] }) })
+  const warmed = openRun({ lastRun: createLastRun({ ...everything, cold: [12_000], warm: [1000] }) })
 
-  expect(usual.started.length).toBe(10)
-  expect(slow.started.length).toBe(18)
+  expect([usual, slow, warmed].map(({ started }) => started.length)).toEqual([10, 18, 11])
 })
 
-it("goes without a warm-up for some runs after a useless one, and then tries again", async () => {
-  const run = async (lastRun: LastRun, isWarmUpUseless = false) => {
-    const { finished, readLastPreparation, share, work } = openRun({ machines: 1, lastRun })
-    const { status } = await readLastPreparation()
-    await share(["button"])
-    const { tasks } = await work(0, [], { isWarmUpUseless })
-    await work(0, [[tasks[0]!.id, "done", { ms: 20_000, isFirst: true }]], { isWarmUpUseless })
+it("starts machines just early enough to be warm when the Storybook comes", async () => {
+  vi.useFakeTimers()
 
-    return { lastRun: finished[0]!, isWarm: status === 200 }
+  try {
+    const lastRun = createLastRun({ waitedMs: 60_000, readyMs: 5000, cold: [3000], workMs: { everything: 1000 } })
+    const early = openRun({ lastRun })
+    const withoutWarmUp = openRun({ lastRun: { ...lastRun, warmUp: { skip: 1, left: 1 } } })
+    const countStarted = () => [early, withoutWarmUp].map(({ started }) => started.length)
+    vi.advanceTimersByTime(51_900)
+    const before = countStarted()
+    vi.advanceTimersByTime(200)
+
+    expect([before, countStarted()]).toEqual([
+      [0, 0],
+      [1, 0]
+    ])
+
+    vi.advanceTimersByTime(3000)
+
+    expect(countStarted()).toEqual([1, 1])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("remembers how long a machine takes until its browser is open", async () => {
+  vi.useFakeTimers()
+
+  try {
+    const { finished, sayReady, share, work } = openRun({ machines: 1 })
+    vi.advanceTimersByTime(25_000)
+    await sayReady(0)
+    await share(["button"])
+    await work(0)
+    await work(0, [[0, "done", { ms: 100 }]])
+
+    expect(finished).toMatchObject([{ readyMs: 25_000 }])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("goes on with fewer pages when a machine with several of them stops, and blames no story for it", async () => {
+  const { coordinator, readPlan, share, started, work } = openRun({ machines: 1 })
+  await share(["button"])
+
+  for (const pages of [4, 2]) {
+    const machine = started.length - 1
+    await readPlan(machine)
+    await work(machine, [], { pages })
+    coordinator.lose(String(machine), "It had no memory left.")
   }
 
-  const useless = await run(createLastRun({ startMs: 20_000 }), true)
-  const after = await run(useless.lastRun)
-  const later = await run({ ...after.lastRun, runsWithoutWarmUp: 0 })
+  expect(await readPlan(2)).toMatchObject({ pages: 1 })
 
-  expect([useless, after, later].map(({ isWarm }) => isWarm)).toEqual([true, false, true])
-  expect([useless, after].map(({ lastRun }) => lastRun.runsWithoutWarmUp)).toEqual([10, 9])
+  for (const machine of [2, 3]) {
+    await work(machine)
+    coordinator.lose(String(machine), "It had no memory left.")
+  }
+
+  expect(coordinator.isOver()).toBe(false)
+  expect((await work(4)).tasks).toEqual([{ id: 0, text: "button" }])
 })
 
 it("remembers how many pages were at work, not how many there were in the end", async () => {
@@ -190,39 +240,6 @@ it("remembers how many pages were at work, not how many there were in the end", 
   }
 })
 
-it("remembers how much longer pages took for their first story", async () => {
-  const { finished, share, work } = openRun({ machines: 1 })
-  await share(["button", "menu"])
-  const { tasks } = await work(0)
-  await work(0, [
-    [tasks[0]!.id, "done", { ms: 12_000, isFirst: true }],
-    [tasks[1]!.id, "done", { ms: 2000 }]
-  ])
-
-  expect(finished).toMatchObject([{ startMs: 10_000 }])
-})
-
-it("doesn't take a slow story that comes first for a slow start", async () => {
-  const lastRun = createLastRun({ tasks: { ...memoriesOf(4, 100), tour: { ms: 25_000 } } })
-  const { finished, share, work } = openRun({ machines: 1, lastRun })
-  await share([...namesOf(4), "tour"])
-  const order: string[] = []
-  let next = await work(0)
-
-  while (!next.isFinished) {
-    const answers = next.tasks.map(({ id, text }): [number, string, { ms: number; isFirst: boolean }] => {
-      order.push(text)
-
-      return [id, "done", { ms: text === "tour" ? 25_000 : 100, isFirst: order.length === 1 }]
-    })
-
-    next = await work(0, answers)
-  }
-
-  expect(order[0]).toBe("tour")
-  expect(finished).toMatchObject([{ startMs: 0 }])
-})
-
 it("replaces a machine that stops", async () => {
   const { coordinator, share, started, work } = openRun({ machines: 1 })
   await share(["button"])
@@ -240,8 +257,8 @@ it("gives nothing more to a machine that has stopped, even if it had asked befor
   const question = work(0)
   coordinator.lose("0", "It had no memory left.")
 
-  expect(await question).toEqual({ tasks: [], isFinished: true })
-  expect(await work(0)).toEqual({ tasks: [], isFinished: true })
+  expect(await question).toMatchObject({ tasks: [], isFinished: true })
+  expect(await work(0)).toMatchObject({ tasks: [], isFinished: true })
   expect((await work(1)).tasks).toEqual([{ id: 0, text: "button" }])
 })
 
