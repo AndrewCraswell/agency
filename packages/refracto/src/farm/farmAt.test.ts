@@ -128,7 +128,7 @@ it("sends files that hardly any machine needs after the tasks, and ends the run 
     store(request) {
       saved.push(new URL(request.url).pathname)
 
-      return new Response(null, { status: saved.length < 3 ? 201 : 404 })
+      return new Response(null, { status: saved.length < 3 ? 204 : 403 })
     }
   })
 
@@ -140,7 +140,7 @@ it("sends files that hardly any machine needs after the tasks, and ends the run 
 
   const answers = readAll(await session.share([{ name: "a", text: "task a" }]))
 
-  await expect(answers).rejects.toThrow("The farm didn't take one of its files.")
+  await expect(answers).rejects.toThrow("The farm couldn't use one of its files. It answered with 403.")
   expect(saved.slice(2)).toEqual([`/objects/files/${hashBytes(later!)}`])
 })
 

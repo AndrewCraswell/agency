@@ -29,9 +29,9 @@ export async function answerObject(objects: FarmObjects, request: Request): Prom
 
     case "PUT": {
       const contentType = request.headers.get("content-type") ?? BINARY
-      await objects.write(key, await request.bytes(), { contentType, isImmutable: true })
+      const isSaved = await objects.write(key, await request.bytes(), { contentType, isImmutable: true })
 
-      return new Response(null, { status: 204 })
+      return new Response(null, { status: isSaved ? 204 : 403 })
     }
 
     default: {

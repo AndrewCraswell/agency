@@ -166,8 +166,8 @@ async function saveFile(objects: FarmObjects, bytes: Uint8Array): Promise<string
   const name = hashBytes(bytes)
   const key = fileKey(name)
 
-  if (!(await objects.has(key)) && !(await objects.write(key, bytes, { contentType: BINARY, isImmutable: true }))) {
-    throw new FarmProblem("The farm didn't take one of its files.")
+  if (!(await objects.has(key))) {
+    await objects.write(key, bytes, { contentType: BINARY, isImmutable: true })
   }
 
   return name
