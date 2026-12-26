@@ -5,16 +5,10 @@ import { createFakeStorybook } from "../fixtures/fakeStorybook.ts"
 import { createRunProject } from "../fixtures/runProject.ts"
 
 /** Copies a Storybook that is already built, instead of building one. */
-const createConfig = (source: string) => `
+const createBuild = (source: string) => `
 import { cp } from "node:fs/promises"
 
-export default {
-  accessibility: false,
-  builder: {
-    name: "copy",
-    build: ({ outputDir }) => cp(${JSON.stringify(source)}, outputDir, { recursive: true })
-  }
-}
+await cp(${JSON.stringify(source)}, process.argv.at(-1), { recursive: true })
 `
 
 it("remembers which run the saved Storybook is from", { timeout: 240_000 }, async () => {
@@ -22,7 +16,9 @@ it("remembers which run the saved Storybook is from", { timeout: 240_000 }, asyn
   const storybook = await createFakeStorybook({ card: `root.innerHTML = "<h1>Card</h1>"` })
   const inProject = (...parts: string[]) => path.join(project.directory, ...parts)
   const readSavedRun = () => readFile(inProject(".refracto", "storybook", "refracto-run.txt"), "utf8").catch(() => null)
-  await writeFile(inProject("refracto.config.mjs"), createConfig(storybook))
+  await writeFile(inProject("package.json"), `{ "name": "shop", "scripts": { "build-storybook": "node build.mjs" } }`)
+  await writeFile(inProject("build.mjs"), createBuild(storybook))
+  await writeFile(inProject("refracto.config.mjs"), "export default { accessibility: false }")
 
   await project.refracto("run")
   const built = await project.loadLatestRun()

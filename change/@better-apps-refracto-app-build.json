@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Build the Storybook with the project's own script and package manager: pnpm, npm, Yarn, or Bun. `buildScript` names the script, `refracto build` only builds, and the settings `builder` and `packageManager` are gone.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

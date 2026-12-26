@@ -7,9 +7,7 @@ import { fileExists } from "../src/adapters/files.ts"
 import { localFiles } from "../src/adapters/localFiles.ts"
 import { localFolder } from "../src/adapters/localFolder.ts"
 import { localRunner } from "../src/adapters/localRunner.ts"
-import { pnpm } from "../src/adapters/pnpm.ts"
-import { vite } from "../src/adapters/vite.ts"
-import { createRunBinary } from "../src/cli/processes.ts"
+import { runOrFail } from "../src/cli/processes.ts"
 import type { RecordStore } from "../src/contracts/recordStore.ts"
 import type { RunRecord } from "../src/contracts/runRecord.ts"
 import { applyDecisions } from "../src/engine/decisions.ts"
@@ -167,13 +165,8 @@ async function prepareStorybook(count: number): Promise<string> {
     const projectDir = path.join(DATA_DIR, "project")
     await generateStorybook(projectDir, STORY_COUNT)
     // The generated project has no packages of its own, so Storybook runs from this package's folder.
-    const run = createRunBinary(pnpm(), path.join(import.meta.dirname, ".."))
-    const configDir = path.join(projectDir, ".storybook")
-    await vite().build({
-      projectDir,
-      outputDir: full,
-      run: (binary, args) => run(binary, [...args, "--config-dir", configDir])
-    })
+    const flags = ["--output-dir", full, "--config-dir", path.join(projectDir, ".storybook")]
+    await runOrFail("pnpm", ["exec", "storybook", "build", ...flags], path.join(import.meta.dirname, ".."))
   }
 
   if (count === STORY_COUNT) {

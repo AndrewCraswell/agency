@@ -2,11 +2,9 @@ import type { BlobStore } from "./contracts/blobStore.ts"
 import type { CaptureFarm } from "./contracts/captureFarm.ts"
 import type { CaptureModes } from "./contracts/captureMode.ts"
 import type { CaptureRunner } from "./contracts/captureRunner.ts"
-import type { PackageManager } from "./contracts/packageManager.ts"
 import type { RecordStore } from "./contracts/recordStore.ts"
 import type { Reporter } from "./contracts/reporter.ts"
 import type { StabilizerSettings } from "./contracts/stabilizer.ts"
-import type { StorybookBuilder } from "./contracts/storybookBuilder.ts"
 import type { StorybookStore } from "./contracts/storybookStore.ts"
 
 export interface RefractoConfig {
@@ -22,8 +20,11 @@ export interface RefractoConfig {
   storyTimeoutMs?: number
   /** What keeps every picture of a story the same. Add your own by name, or set a built-in one to `false`. */
   stabilizers?: StabilizerSettings
-  builder?: StorybookBuilder
-  packageManager?: PackageManager
+  /**
+   * The script in `package.json` that builds the Storybook. Defaults to `build-storybook` or a similar name, such as
+   * `build:storybook`. A project without one uses `storybook build`.
+   */
+  buildScript?: string
   /** Opens the browsers of this machine. Defaults to the Chromium that Playwright installs. */
   runner?: CaptureRunner
   /** Captures on many machines in the cloud instead of in the runner's browsers. */

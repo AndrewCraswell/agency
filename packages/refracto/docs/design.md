@@ -32,8 +32,6 @@ Local and cloud runs use this same pipeline. They differ only in the adapters na
 ```ts
 // refracto.config.ts: local
 export default defineConfig({
-  builder: vite(),
-  packageManager: pnpm(),
   runner: localRunner(),
   blobs: localFolder()
 })
@@ -42,8 +40,6 @@ export default defineConfig({
 const objects = r2({ accountId, bucket, accessKeyId, secretAccessKey })
 
 export default defineConfig({
-  builder: vite(),
-  packageManager: pnpm(),
   runner: containerRunner(),
   blobs: imagesIn(objects),
   records: { ...localFiles(), ...runsIn(objects, "shop") } // baselines stay in git
@@ -56,11 +52,11 @@ export default defineConfig({
 |---|---|---|
 | `contracts/` | Adapter interfaces and the data types they exchange | Nothing else in Refracto |
 | `engine/` | Plan, capture, compare, and review logic | `contracts/` |
-| `adapters/` | Vite, pnpm, local runner, local folder, reporters, GitHub Actions | `contracts/` |
+| `adapters/` | Local runner, local folder, reporters, GitHub Actions | `contracts/` |
 | `review/` | What the review app shows and can do, its web server, and `local/`, which reads saved runs | `contracts/`, and `engine/` for decisions |
 | `web/` | The review app, in React and Fluent UI v9 | The types in `review/` |
 | `farm/` | What a [farm](#capturing-on-a-farm) needs that is the same in every cloud: the program of its machines, the coordinator, and the connection to them | `contracts/`, `engine/`, `adapters/` |
-| `cli/` | Commands, config loading, default adapters | Everything |
+| `cli/` | Commands, config loading, [building the Storybook](#building-the-storybook), default adapters | Everything |
 | `@better-apps/refracto-container` | Runner that captures in one pinned Linux image, on any computer | `@better-apps/refracto/contracts` and `adapters/` |
 | `@repo/refracto-cloudflare` | R2 object store, a Worker with the hosted dashboard and the published Storybooks, and a Worker that is a farm | `@better-apps/refracto/contracts`, `adapters/`, `farm/`, and `review/` |
 
@@ -76,19 +72,6 @@ their TypeScript source. Node doesn't do that inside `node_modules`, so the publ
 An adapter is a plain object returned by a factory function. The engine never looks an adapter up by name.
 
 ```ts
-/** Produces a static Storybook. */
-interface StorybookBuilder {
-  name: string
-  build(request: { projectDir: string; outputDir: string; run: RunBinary }): Promise<void>
-  fingerprintStories?(buildDir: string): Promise<StoryFingerprints | null> // null means capture everything
-}
-
-/** Turns "run this project binary" into the right command. */
-interface PackageManager {
-  name: string
-  commandFor(binary: string, args: readonly string[]): { command: string; args: string[] }
-}
-
 /** Decides where browsers run. */
 interface CaptureRunner {
   name: string
@@ -200,7 +183,7 @@ interface Reporter {
 }
 ```
 
-Five boundaries matter most:
+Four boundaries matter most:
 
 - **A runner only supplies browsers.** The engine owns everything that happens on the page, so a story is captured the
   same way everywhere. A runner that can't apply the launch flags still works: its images get their own environment.
@@ -212,8 +195,6 @@ Five boundaries matter most:
 - **A blob store never decides anything.** The engine checks each hash after reading, so a damaged image fails clearly.
   Every run also writes the images of its unchanged stories, so that a fresh clone gets its approved images back. A store
   should check whether it has an image before it sends the bytes, as the local folder does.
-- **A builder only builds.** Reading `index.json` belongs to the engine, because Storybook writes it the same way for
-  every builder. Capturing works the same for all of them too, so the engine never asks what built a Storybook.
 
 Each contract has a shared Vitest suite that every adapter in this repo must pass.
 
@@ -906,8 +887,8 @@ and a Cloudflare Worker, so it waits for approval to create them.
 
 | Area | First: the local path | Next: same milestone | Later |
 |---|---|---|---|
-| Storybook builders | Any, once it is built. Refracto runs `storybook build` itself with pnpm | | |
-| Package managers | pnpm | | npm, Yarn classic and Berry, Bun, Deno |
+| Storybook builders | Any, through the project's own script | | |
+| Package managers | pnpm, npm, Yarn, Bun | | Deno |
 | Browsers | Chromium | | Firefox, WebKit |
 | Capture runners | Local Playwright | One shared Linux image | The same image on cloud servers, Playwright Workspaces on Azure |
 | Blob storage | Local folder | Cloudflare R2 | Azure Blob, other S3-compatible |
@@ -922,6 +903,23 @@ and a Cloudflare Worker, so it waits for approval to create them.
 
 Cloudflare comes first, and Azure next. The tests use small stand-ins for R2, GitHub, and the sign-in. Those don't prove speed,
 or that the real services answer the same way.
+
+## Building the Storybook
+
+Refracto has no adapters for build tools or package managers. The project already has a script that builds its Storybook, with
+the right tool and the right settings, so Refracto runs that one. It captures the finished files in the same way, whatever
+wrote them.
+
+**Which script.** The one in `buildScript`. Without that setting, it is `build-storybook`, then a script whose command starts
+with `build-storybook`, then one with a similar name, such as `build:storybook`. A project without any uses `storybook build`,
+which is right for all frameworks but Angular. Angular needs a script that runs `ng run <project>:build-storybook`.
+
+**How it runs.** With the project's own package manager, which is the one of the nearest lockfile: pnpm, npm, Yarn, or Bun.
+Refracto adds `--output-dir` to the end of the script, so the command that builds the Storybook has to come last in it. If
+the folder has no Storybook afterwards, the run stops and says so. Otherwise it could capture an old one.
+
+**In CI.** `refracto build` only builds, so that several machines can capture the same files. `--build-dir` skips the build and
+takes any finished Storybook.
 
 ## Capturing only what can have changed
 
@@ -944,8 +942,8 @@ name, and so on. Comparing files directly would find a change in all of them. `f
    each other. The rest of a name counts, because a story can show it.
 
 A file that no name leads to counts for every story, together with its path. When the build doesn't look as expected, for
-example after an update of Vite, there is no fingerprint, and every story is captured. The builder has the method, so another
-one can be added.
+example after an update of Vite, there is no fingerprint, and every story is captured. The same goes
+for a Storybook that another tool built.
 
 **How it checks itself.** A script can put a file's address together from pieces, and then no name shows that it needs the
 file. So a full run compares what each story really asks for with what its fingerprint includes. A story that asks for

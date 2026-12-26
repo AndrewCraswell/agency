@@ -39,8 +39,13 @@ steps:
 
       lockfile=$(find_lockfile)
       cd "$root"
-      if [ "$lockfile" = pnpm-lock.yaml ]; then
-        npm install --global "$(jq --raw-output '.packageManager // "pnpm" | sub("\\+.*"; "")' package.json)"
+      # The machine doesn't come with pnpm or Bun. `refracto build` needs the project's own.
+      case "$lockfile" in
+        pnpm-lock.yaml) export PACKAGE_MANAGER=pnpm ;;
+        bun.lock) export PACKAGE_MANAGER=bun ;;
+      esac
+      if [ -n "${PACKAGE_MANAGER:-}" ]; then
+        npm install --global "$(jq --raw-output '.packageManager // env.PACKAGE_MANAGER | sub("\\+.*"; "")' package.json)"
       fi
       if [ -n "$INSTALL" ]; then
         bash -euo pipefail -c "$INSTALL"

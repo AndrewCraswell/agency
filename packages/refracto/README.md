@@ -37,12 +37,10 @@ pnpm exec refracto run
 pnpm exec refracto open
 ```
 
-With npm, build the Storybook yourself, because Refracto only knows how to do that with pnpm:
-
-```sh
-npx storybook build --output-dir .refracto/storybook
-npx refracto run --build-dir .refracto/storybook
-```
+Refracto builds the Storybook with the project's own script, such as `build-storybook`, and with the package manager of
+the nearest lockfile: pnpm, npm, Yarn, or Bun. So it works with Vite, webpack, Rsbuild, and whatever else your script
+uses. It adds `--output-dir` to the end of the script. If your script does something else last, name another one in
+[`buildScript`](#configure-it), or build the Storybook yourself and pass its folder to `run --build-dir`.
 
 The first run reports every story as new. After you accept the images, commit the `.refracto/baselines` folder. Refracto
 keeps everything else in `.refracto` out of git.
@@ -62,6 +60,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | Command                     | What it does                                                                        |
 | --------------------------- | ----------------------------------------------------------------------------------- |
 | `refracto run`              | Builds the Storybook, captures every story, and compares it with its baseline       |
+| `refracto build`            | Only builds the Storybook, into `.refracto/storybook`                               |
 | `refracto open`             | Opens the review app in the browser                                                 |
 | `refracto follow`           | Saves a run for a hosted dashboard while a GitHub workflow captures it              |
 | `refracto status`           | Says how the latest run stands, for people or, with `--json`, for scripts           |
@@ -311,16 +310,17 @@ export default defineConfig({
 })
 ```
 
-| Setting                                                                | Default                                                   | What it controls                                                                                       |
-| ---------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `modes`                                                                | One mode, 1280 by 800 pixels                              | Viewport, color scheme, and Storybook globals. Every story is captured in every mode                   |
-| `accessibility`                                                        | `true`                                                    | Accessibility checks. A mode can also turn them off for itself                                         |
-| `workers`                                                              | Every thread on a build machine, half of them elsewhere   | How many stories to capture at once                                                                    |
-| `storyTimeoutMs`                                                       | 30,000                                                    | How long one story can take                                                                            |
-| `stabilizers`                                                          | All of the built-in ones                                  | [What Refracto holds still](#choose-what-refracto-holds-still)                                         |
-| `project`                                                              | The name in `package.json`                                | The project name in reports                                                                            |
-| `storybooks`                                                           | None                                                      | Where [`refracto follow`](action/README.md#a-dashboard-for-your-team) saves the Storybook of each run  |
-| `builder`, `packageManager`, `runner`, `blobs`, `records`, `reporters` | Vite, pnpm, local Chromium, local folders, JSON and JUnit | The [adapters](docs/design.md#contracts) to use, imported from `@better-apps/refracto/adapters/<name>` |
+| Setting                                   | Default                                                 | What it controls                                                                                       |
+| ----------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `modes`                                   | One mode, 1280 by 800 pixels                            | Viewport, color scheme, and Storybook globals. Every story is captured in every mode                   |
+| `accessibility`                           | `true`                                                  | Accessibility checks. A mode can also turn them off for itself                                         |
+| `workers`                                 | Every thread on a build machine, half of them elsewhere | How many stories to capture at once                                                                    |
+| `storyTimeoutMs`                          | 30,000                                                  | How long one story can take                                                                            |
+| `stabilizers`                             | All of the built-in ones                                | [What Refracto holds still](#choose-what-refracto-holds-still)                                         |
+| `buildScript`                             | `build-storybook`, or a similar name                    | The script in `package.json` that [builds the Storybook](docs/design.md#building-the-storybook)        |
+| `project`                                 | The name in `package.json`                              | The project name in reports                                                                            |
+| `storybooks`                              | None                                                    | Where [`refracto follow`](action/README.md#a-dashboard-for-your-team) saves the Storybook of each run  |
+| `runner`, `blobs`, `records`, `reporters` | Local Chromium, local folders, JSON and JUnit           | The [adapters](docs/design.md#contracts) to use, imported from `@better-apps/refracto/adapters/<name>` |
 
 ## Accessibility
 

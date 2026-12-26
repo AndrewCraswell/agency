@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test"
-import { createRunBinary, parseCommit, runCommand } from "./processes.ts"
+import { parseCommit, runCommand, runOrFail } from "./processes.ts"
 
 const printArguments = ["-p", "JSON.stringify(process.argv.slice(1))"]
 
@@ -12,12 +12,9 @@ it("passes arguments through unchanged, including spaces and shell symbols", asy
 })
 
 it("shows a failed command and what it printed", async () => {
-  const run = createRunBinary(
-    { name: "node", commandFor: (binary, args) => ({ command: "node", args: ["-e", binary, ...args] }) },
-    process.cwd()
-  )
+  const failing = runOrFail("node", ["-e", "console.log('Missing story');process.exit(3)"], process.cwd())
 
-  await expect(run("console.log('Missing story');process.exit(3)", [])).rejects.toThrow("Missing story")
+  await expect(failing).rejects.toThrow("Missing story")
 })
 
 it("reads a commit's ID, who wrote it and its first line", () => {

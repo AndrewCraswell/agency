@@ -6,7 +6,7 @@ import type { CaptureRunner } from "../contracts/captureRunner.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import type { StabilizerSettings } from "../contracts/stabilizer.ts"
-import type { StorybookBuilder } from "../contracts/storybookBuilder.ts"
+import type { StoryFingerprints } from "../contracts/storyFingerprints.ts"
 import { describeRules } from "./accessibility.ts"
 import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
 import { identifySettings } from "./captureSettings.ts"
@@ -50,8 +50,8 @@ export interface RunOptions {
    * others. Null when there is none, which captures every story. So does leaving it out.
    */
   onlyChangedSince?: SavedCaptures | null
-  /** The builder's own way to tell which stories changed, if it has one. */
-  fingerprintStories?: StorybookBuilder["fingerprintStories"]
+  /** Says what each story loads. Returns null unless it is certain. Every story is captured then, and also without it. */
+  fingerprintStories?(this: void, buildDir: string): Promise<StoryFingerprints | null>
   timeoutMs: number
   /** What the project adds to the built-in stabilizers, and which of them it turns off. */
   stabilizers: StabilizerSettings

@@ -33,7 +33,8 @@ The code is there. These need someone's approval, an account, or another compute
 | Farms on Azure and AWS | Each needs a way to start containers, a home for the coordinator, and an object store. The rest is shared |
 | Show the browser's small copy of a picture the same way each time | Chromium sometimes draws a thumbnail from another size of the same picture that it has in memory. In about 1 of 2,000 screenshots of the review app, 83 pixels then differ |
 | Use it on Azure Pipelines | On hold until GitHub has worked well for some time. A [template](../action/azure/README.md) is there, but it has never run |
-| Build the Storybook with npm, Yarn, or Bun | `refracto run` only knows pnpm. With the others, build it first and use `--build-dir`. The check on GitHub does this by itself |
+| Install with Yarn or Bun on GitHub by itself | The workflow builds with both, but it needs an `install` command to install the packages. It has never run with either of them |
+| Build without a script on Windows with the first version of Yarn | `yarn exec` doesn't find any program there. Projects with a `build-storybook` script, which Storybook adds by itself, aren't affected |
 | Try the image with Apple's tool | It has only run with Docker and Podman on GitHub, and with WSL on Windows |
 | Hold still the videos that Refracto can't reach | Videos in an iframe, in a closed shadow root, or drawn on a canvas still give another picture each time. A live stream, such as a camera, stops at the frame that it happens to show |
 | Show several projects in one dashboard | One Worker shows one project |

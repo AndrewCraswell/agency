@@ -100,14 +100,16 @@ jobs:
         with:
           path: "**/node_modules"
           key: ${{ steps.project.outputs.modules }}
-      # The machine doesn't come with pnpm. When the packages come from the cache, `before-build` can still need it.
-      - &get-pnpm
-        name: Get pnpm
-        if: >-
-          steps.project.outputs.lockfile == 'pnpm-lock.yaml' && (steps.modules.outputs.cache-hit != 'true' ||
-          inputs.before-build != '')
+      # The machine doesn't come with pnpm or Bun. The project's own scripts need them, even when the packages come from the
+      # cache.
+      - name: Get the package manager
+        if: contains(fromJSON('["pnpm-lock.yaml", "bun.lock"]'), steps.project.outputs.lockfile)
         working-directory: ${{ steps.project.outputs.root }}
-        run: npm install --global "$(jq --raw-output '.packageManager // "pnpm" | sub("\\+.*"; "")' package.json)"
+        env: &package-manager
+          PACKAGE_MANAGER: ${{ steps.project.outputs.lockfile == 'bun.lock' && 'bun' || 'pnpm' }}
+        run: &get-package-manager >-
+          npm install --global "$(jq --raw-output '.packageManager // env.PACKAGE_MANAGER | sub("\\+.*"; "")'
+          package.json)"
       - &install
         name: Install the dependencies
         if: steps.modules.outputs.cache-hit != 'true'
@@ -148,6 +150,9 @@ jobs:
         working-directory: ${{ inputs.folder }}
         env:
           IMAGE: ${{ inputs.image-cache && format('{0}/capture-image.tar', github.workspace) }}
+          STORYBOOK_DISABLE_TELEMETRY: "1"
+          # The packages are the right ones. pnpm can't tell when they come from the cache, and may stop or install again.
+          pnpm_config_verify_deps_before_run: "false"
         run: |
           if ! command -v refracto > /dev/null; then
             echo "::error::This project doesn't have Refracto. Add \`@better-apps/refracto\` to its \`devDependencies\`."
@@ -158,7 +163,7 @@ jobs:
             if [ -n "$IMAGE" ]; then docker load --input "$IMAGE"; fi
             if command -v refracto-container > /dev/null; then refracto-container fetch; fi
           } &
-          storybook build --disable-telemetry --output-dir .refracto/storybook
+          refracto build
           wait
       # Holds what the main branch captured, and its accessibility results, which Refracto uses again when a story's
       # picture and page, and the rules, are exactly the same.
@@ -238,7 +243,14 @@ jobs:
       - *node
       - *project
       - *get-modules
-      - *get-pnpm
+      - &get-package-manager-to-install
+        name: Get the package manager
+        if: >-
+          steps.modules.outputs.cache-hit != 'true' && contains(fromJSON('["pnpm-lock.yaml", "bun.lock"]'),
+          steps.project.outputs.lockfile)
+        working-directory: ${{ steps.project.outputs.root }}
+        env: *package-manager
+        run: *get-package-manager
       - *install
       - *save-modules
       - *get-image
@@ -293,7 +305,7 @@ jobs:
       - *node
       - *project
       - *get-modules
-      - *get-pnpm
+      - *get-package-manager-to-install
       - *install
       - *save-modules
       - uses: actions/download-artifact@v8
