@@ -915,7 +915,7 @@ and a Cloudflare Worker, so it waits for approval to create them.
 | Reports | JSON, JUnit | | SARIF |
 | Storybook publishing | | Cloudflare R2, for people who can see the repository | Cloudflare Workers Previews, other hosts |
 | Checks | Screenshots, play-function failures, accessibility with axe-core | | |
-| Story selection | Every story | Only those that can have changed, with Vite | The same with webpack and Rsbuild |
+| Story selection | Every story | Only those that can have changed, with Vite, webpack, and Rspack | |
 | Scale-out | One machine, many workers | Many machines sharing one build | |
 
 Cloudflare comes first, and Azure next. The tests use small stand-ins for R2, GitHub, and the sign-in. Those don't prove speed,
@@ -954,23 +954,55 @@ same as in an earlier build. An updated package, a changed compiler setting, or 
 show in the finished files, so none of them needs a rule of its own. Following imports from the changed source files, which
 other tools do, misses those, or captures everything after each change to the lockfile.
 
-**How it reads a Vite build.** Vite puts a hash of the content in each file's name, and other files refer to that name. So
-an edit to one story changes the name of its file, then the content of the file that lists all stories, then that one's
-name, and so on. Comparing files directly would find a change in all of them. `fingerprintViteBuild` does this instead:
+Storybook can also write a list of the source files behind each story, with `--stats-json`. It leaves out what a story uses
+in other ways than by importing it: a Sass partial, a style sheet that another one imports, a Tailwind theme, an image in a
+style sheet, or a value from the environment. In [the benchmark](benchmark.md#every-kind-of-storybook), that list missed
+changed stories, and the finished files didn't.
 
-1. It finds the one file with the list of story files, and takes each story's line out of it.
-2. It follows every file name that a text contains, starting from the page and from each story's line. That includes names
-   that a file would only load later.
-3. It takes the hash out of the names of scripts and styles, and hashes the contents together with the way the files refer to
-   each other. The rest of a name counts, because a story can show it.
+**How it reads a build.** Bundlers put a hash of the content in each file's name, and other files refer to that name. So an
+edit to one story changes the name of its file, then the content of the file that lists all stories, then that one's name,
+and so on. Comparing files directly would find a change in all of them. `engine/finishedFiles/` does this instead:
 
-A file that no name leads to counts for every story, together with its path. When the build doesn't look as expected, for
-example after an update of Vite, there is no fingerprint, and every story is captured. The same goes
-for a Storybook that another tool built.
+1. It takes the build apart into pieces, and finds the names in each piece that lead to other pieces.
+2. It finds the list of story files, and takes each story's line out of it.
+3. It follows the names, starting from the page and from each story's line. That includes what a script would only load
+   later.
+4. It hashes the contents together with the way the pieces refer to each other, without the hashes in the names of scripts
+   and styles. The rest of a name counts, because a story can show it.
+
+**Two formats, and no adapters.** Refracto never asks which tool built the Storybook. It looks at the files, and there are two
+ways to keep the code in them:
+
+| | A file for each story file | Many modules in one file |
+|---|---|---|
+| Written by | Vite, with Rollup or Rolldown | webpack and Rspack, and so Next.js, Angular, and Rsbuild |
+| A piece is | A file | A module, which has its path as a name. Which modules share a file depends on the size of all of them, so only the modules count |
+| The list of stories | One script has a line for each story file | One module has a line for each story file, with the module and the IDs of the files that it needs |
+| A piece that no name leads to | Counts for every story, together with its path | A style sheet: counts for every story. A module: every story is captured, because something uses it in an unknown way. Any other file: every story is captured if one of them asked for it |
+
+In the second format, the bundler gives each file an ID. Those IDs count like all other text. They only change when other
+modules end up in a file, and then the bundler writes the code in it differently, too. Leaving the IDs out saved no capture
+in any project of the benchmark. The short names that a minifier makes up for variables count as well. They can be different
+after an edit to another module in the same file, but only a full JavaScript parser could tell them from other words for
+certain. Refracto takes only three things out of the script that starts the page: the tables with the names of all files,
+the list of files with styles, and the hash of the whole build.
+
+**Rules come from the bundlers, not from projects.** Each rule rests on what webpack, Rspack, or Vite write for every
+project. For the benchmark, the rules were switched off one at a time, and the builds of all projects were compared again. A
+rule that leaves something out of the comparison could also hide a change, so it stays only if it saves captures, or if the
+check below needs it. A rule that only one project needs doesn't belong here. That project captures more stories instead.
+
+**When it isn't certain**, there is no fingerprint, and every story is captured. The run says why in one line. This happens
+when a story file isn't in the build, the modules have numbers instead of names, the code is in strings as in a development
+build, something that all stories load can show other stories, a script can't be read to its end, or reading fails for any
+other reason. If only the list of stories looks different, its text counts for every story. So when a new version of a
+bundler writes another format, Refracto captures more stories, and not fewer.
 
 **How it checks itself.** A script can put a file's address together from pieces, and then no name shows that it needs the
 file. So a full run compares what each story really asks for with what its fingerprint includes. A story that asks for
-another built file is captured each time.
+another built file is captured each time. So is one that starts a web worker with its own way to load modules, because
+nothing says which ones it uses. A page doesn't report the script of a service worker, so with one of those, every story is
+captured each time.
 
 **What else counts.** The engine keeps the results of a full run in `captures.json`, with everything else that decides how
 a capture turns out:

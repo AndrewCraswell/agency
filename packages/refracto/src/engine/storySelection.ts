@@ -2,7 +2,7 @@ import type { BaselineManifest, CaptureEnvironment } from "../contracts/baseline
 import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { IgnoredElements } from "../contracts/ignoredElements.ts"
 import type { AccessibilityResult, Box, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
-import type { StoryFingerprints } from "../contracts/storyFingerprints.ts"
+import type { FingerprintResult, StoryFingerprints } from "../contracts/storyFingerprints.ts"
 import { hashBytes } from "../hash.ts"
 import { markNewViolations } from "./accessibility.ts"
 import { findSameAnswers, type ExternalAnswer, type ExternalAnswers } from "./externalFiles.ts"
@@ -62,13 +62,13 @@ export async function selectStories(options: {
   modes: CaptureModes
   since: SavedCaptures | null
   conditions: CaptureConditions
-  fingerprints: StoryFingerprints | null
+  fingerprintResult: FingerprintResult
   manifest: BaselineManifest | null
   readFile(this: void, file: string): Promise<Uint8Array | null>
   /** Asks another host for a file the way the browser did, and returns the hash of the answer. Null without a file. */
   askAgain(this: void, answer: ExternalAnswer): Promise<string | null>
 }): Promise<StorySelection> {
-  const { plan, modes, since, conditions, fingerprints, manifest, readFile, askAgain } = options
+  const { plan, modes, since, conditions, fingerprintResult, manifest, readFile, askAgain } = options
   const captureAll = (reason: string | null): StorySelection => ({ toCapture: plan, unaffected: [], reason })
 
   if (conditions.rendererId === null) {
@@ -76,9 +76,11 @@ export async function selectStories(options: {
   }
 
   // Comes before the earlier run, because without fingerprints no run leaves anything behind for a later one.
-  if (!fingerprints) {
-    return captureAll("Refracto can’t tell which files each one loads")
+  if (!fingerprintResult.fingerprints) {
+    return captureAll(fingerprintResult.reason)
   }
+
+  const { fingerprints } = fingerprintResult
 
   if (!since) {
     return captureAll("no earlier run has captured them all")
@@ -181,11 +183,20 @@ export function saveCaptures(options: {
     return null
   }
 
+  const seenFiles = new Set([...traces.values()].flatMap(({ files }) => files))
+  const storyIds = [...fingerprints.stories.keys()]
+
+  // A page doesn't report the script of a service worker. When no story should ask for such a file, any of them can depend
+  // on it.
+  const hasUnknownFile = [...requestedFiles.keys()].some(
+    (file) => !seenFiles.has(file) && !storyIds.some((storyId) => fingerprints.expects(storyId, file))
+  )
+
   const stories = run.results.flatMap(({ key, storyId, mode, outcome }): [string, SavedStory][] => {
     const fingerprint = fingerprintCapture(fingerprints, storyId, run.modes[mode])
     const { externalAnswers = null, files = [] } = traces.get(key) ?? {}
     // It asked for a file that nobody expected it to, so its fingerprint isn't complete.
-    const isSurprising = files.some((file) => !fingerprints.expects(storyId, file))
+    const isSurprising = hasUnknownFile || files.some((file) => !fingerprints.expects(storyId, file))
 
     if (outcome.status !== "captured" || fingerprint === null || !externalAnswers || isSurprising) {
       return []

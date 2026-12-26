@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Capture only the stories that can have changed in any Storybook that Vite, webpack, or Rspack built, such as those of Next.js, Angular, and Rsbuild.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

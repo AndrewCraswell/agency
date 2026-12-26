@@ -12,3 +12,6 @@ export interface StoryFingerprints {
    */
   expects(this: void, storyId: string, file: string): boolean
 }
+
+/** The fingerprints, or why nobody can be certain what each story loads. The reason follows the word "because". */
+export type FingerprintResult = { fingerprints: StoryFingerprints } | { fingerprints: null; reason: string }

@@ -284,8 +284,18 @@ story loads, to a file from Storybook's `staticDirs` that a story used, to the b
 Refracto itself. A changed lockfile alone isn't a reason, because an updated package shows in the files of the stories
 that use it.
 
-So far, this only works with a Storybook that Vite built. In any other, Refracto can't tell what each story loads, and
-captures all of them.
+This works with Storybooks that Vite, webpack, or Rspack built, which includes Next.js, Angular, and Rsbuild. Refracto
+recognizes them by their finished files, so there is nothing to set. It captures every story, and says why, when it
+doesn't recognize the files. A development build is one example, and a build that gives its modules numbers instead of
+names is another.
+
+Some projects put something into every story that changes often. Refracto then captures all of them each time:
+
+- **Angular with Compodoc.** The preview loads `documentation.json`, which describes all the components of the project.
+  Most edits change it. To avoid that, give Refracto a Storybook without this file: add a second configuration whose
+  preview doesn't call `setCompodocJson`, and name its script in [`buildScript`](#configure-it). Storybook also uses the
+  file to fill in some inputs of a component, so a few pictures can change once.
+- **Tailwind CSS.** All stories share one style sheet. A class that nobody used before adds a rule to it.
 
 The terminal, the reports, and the review app say which results come from the earlier run. They count as unchanged, and
 never as removed. The earlier results are in `.refracto/cache/captures.json`, which every full run replaces. Delete the

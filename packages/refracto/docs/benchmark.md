@@ -160,6 +160,61 @@ for that step.
 | A taller row in the settings | 20 | 1 | 10 s | 2 changed |
 | Rounder comment boxes | 122 | 3 | 39 s, or 53 s for all 311 | 61 changed. Capturing all 311 found the same 61 |
 
+### Every kind of Storybook
+
+Refracto [reads the finished files](design.md#capturing-only-what-can-have-changed) of Vite, webpack, and Rspack. This was
+measured on December 25 and 26, 2026, with Storybook 11.1.
+
+**Three small projects with the same 13 stories.** Each was built once for each of 19 changes, and all its stories were
+captured before and after. The changes: nothing at all, a comment, a CSS module, an imported style sheet, an image in a style
+sheet, an image in a script, a component that loads later, a JSON file, an npm package, a shared component, a static file, a
+Sass partial, a Tailwind theme, a new Tailwind class, a value from the environment, a compiler setting, a new story file, a
+deleted story file, and the preview.
+
+| | Rsbuild 2.3 | Next.js 16.5 with webpack | Vite 7.3 |
+|---|---|---|---|
+| Stories that changed, in all 19 together | 33 of 247 | 32 of 247 | 33 of 247 |
+| Captured with the finished files | 67 | 76 | 101 |
+| Changed stories that this missed | 0 | 0 | 0 |
+| Captured with Storybook's own list, from `--stats-json` | 57 | 57 | 92 |
+| Changed stories that this missed | 5 | 5 | 2 |
+
+Storybook's list missed the imported style sheet, the Sass partial, the Tailwind theme, the image in a style sheet, and the
+value from the environment, though not each of them in every project.
+
+**Unusual builds.** Rsbuild and Next.js were also built in 13 other ways, each before and after a change to a shared
+component. Nothing was missed. In seven of them, Refracto still leaves stories out: minified or not, with modules joined or
+not, with named or own file names, and with another global name. In the other six, it captures every story: everything in one
+file, modules with numbers or hashes for names, a development build, and module scripts.
+
+**Two large projects**, with a small edit to one component. Of each project, 40 to 48 stories were captured before and
+after, most of them among those that Refracto would leave out. None of those had changed.
+
+| | An Angular project with webpack | A React project with Rsbuild |
+|---|---|---|
+| Stories | 1,104 | 380 |
+| To capture after the edit | 360 and 442, but all of them with Compodoc's `documentation.json` in the preview | 49 in two edits, and 53 in one to another package |
+| Reading the finished files | 3 s, with 0.6 GB of memory | 1 s, with 0.2 GB |
+| Building the Storybook | 3:32 | 29 s |
+
+Many of the Angular project's components import each other through one file, so an edit to a small one reaches many stories.
+A run that captured all 380 stories of the React project kept 360 of them for later runs. Of the other 20, 14 looked
+different in two captures of the same run, and five put the address of an icon together themselves.
+After an edit to its badge that shows, a run left out 303 stories. None of them looked different in a full capture, and all 7
+changed stories were captured.
+
+**This repository** uses Vite. The reader that only knew Vite was compared with the new one on 24 changes: 16 commits, and an
+edit each to a style, an npm package, a font, a compiler setting, a shared component, and an image, plus a new and a deleted
+story file. Both select the same stories in all of them. Reading takes 0.15 s instead of 0.14 s.
+
+Nine of the 24 change something that every story loads. The image is a static file, so that edit captures every story, too.
+The other 14 were captured with `--only-changed` and in full:
+
+| | Changes | Left out | Different | Changed, and captured |
+|---|---|---|---|---|
+| `apps/legislation-web` | 5 | 828 of 909 | 0 | 2 |
+| The review app | 9 | 2,242 of 2,841 | 0 | 76 |
+
 ### Doing more at once
 
 One machine is busy with one story for each processor thread. So doing more at once on it gains nothing, and only more

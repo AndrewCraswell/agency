@@ -6,7 +6,7 @@ import type { RunRecord } from "../contracts/runRecord.ts"
 import type { StabilizerSettings } from "../contracts/stabilizer.ts"
 import { BOX_FONT } from "../fixtures/boxFont.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
-import { createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
+import { createFakeStorybook, createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
 import { saveFlakyMark } from "./decisions.ts"
 import { summarizeRun } from "./gate.ts"
 import type { RunPlan } from "./run.ts"
@@ -539,13 +539,10 @@ describe("capturing only what can have changed", () => {
 it("closes the browsers when something else goes wrong before the first capture", async () => {
   const project = await createProject()
   const onClose = vi.fn<() => void>()
+  const build = await createFakeStorybook({ story: `root.innerHTML = "<h1>Story</h1>"` })
+  await rm(path.join(build, "iframe.html"))
 
-  const run = project.run(
-    { story: `root.innerHTML = "<h1>Story</h1>"` },
-    { fingerprintStories: () => Promise.reject(new Error("The stats file is damaged.")), onClose }
-  )
-
-  await expect(run).rejects.toThrow("The stats file is damaged.")
+  await expect(project.run(build, { onClose })).rejects.toThrow("iframe.html")
   expect(onClose).toHaveBeenCalledOnce()
 })
 
