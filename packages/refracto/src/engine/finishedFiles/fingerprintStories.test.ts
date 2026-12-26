@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile } from "node:fs/promises"
+import { readdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { describe, expect, it } from "vite-plus/test"
 import type { StoryFingerprints } from "../../contracts/storyFingerprints.ts"
@@ -349,6 +349,163 @@ describe("a build with many modules in one file", () => {
 
     const before = await read(buildWith(`["menu","button"]`))
     const after = await read(buildWith(`["shared","button"]`))
+
+    expect(findSame(before, after)).toEqual(["card", "menu"])
+  })
+
+  describe("with two files that have the same modules", () => {
+    const LINE_OF_BUTTON = /(?<="\.\/src\/button\.stories\.ts",)\["shared"/g
+
+    /** Builds a second file like the shared one, and lets the button's story load one of the two. */
+    const buildTwins = async (
+      used: "shared" | "twin",
+      { styles, edit = (script) => script }: { styles?: Record<string, string>; edit?: (script: string) => string } = {}
+    ) => {
+      const buildDir = await build({}, { styles })
+      const name = (await readdir(buildDir)).find((file) => /^shared\..*\.js$/.test(file))!
+      const script = await readFile(path.join(buildDir, name), "utf8")
+      const twin = script.replace('[["shared"]', '[["shared","twin"]')
+      await writeFile(path.join(buildDir, name), twin)
+      await writeFile(path.join(buildDir, name.replace("shared", "twin")), edit(twin))
+
+      return editFiles(buildDir, /^main/, (main) => main.replace(LINE_OF_BUTTON, `["${used}"`))
+    }
+
+    const useNumbers = async (buildDir: Promise<string>) =>
+      editFiles(await buildDir, /\.js$/, (script) =>
+        script.replaceAll(/"shared"(?=[\],])/g, "7").replaceAll(/"twin"(?=[\],])/g, "9")
+      )
+
+    it("changes no story when one of them gets the other file", async () => {
+      expect(findSame(await read(buildTwins("shared")), await read(buildTwins("twin")))).toEqual([
+        "button",
+        "card",
+        "menu"
+      ])
+    })
+
+    it("changes no story when one of them gets the other file, and the files have numbers", async () => {
+      const before = await read(useNumbers(buildTwins("shared")))
+      const after = await read(useNumbers(buildTwins("twin")))
+
+      expect(findSame(before, after)).toEqual(["button", "card", "menu"])
+    })
+
+    it("changes no story when the second file appears", async () => {
+      const before = await read(useNumbers(build()))
+      const after = await read(useNumbers(buildTwins("shared")))
+
+      expect(findSame(before, after)).toEqual(["button", "card", "menu"])
+    })
+
+    it("notices that a story gets an ID without a file of its own", async () => {
+      const buildWithout = async (used: "shared" | "twin") => {
+        const buildDir = await buildTwins(used)
+        const twin = (await readdir(buildDir)).find((file) => file.startsWith("twin"))!
+        await rm(path.join(buildDir, twin))
+
+        return buildDir
+      }
+
+      expect(findSame(await read(buildWithout("shared")), await read(buildWithout("twin")))).toEqual(["card", "menu"])
+    })
+
+    it.each<[string, Parameters<typeof buildTwins>[1]]>([
+      ["has a style", { styles: { twin: "h1{color:red}" } }],
+      ["has another style", { styles: { shared: "h1{color:red}", twin: "h1{color:blue}" } }],
+      ["runs something", { edit: (script) => script.replace("}]);", "},n=>n('./src/label.js')]);") }],
+      ["has another version of a module", { edit: (script) => script.replace("exports=1", "exports=2") }]
+    ])("notices that a story gets the other file when that one %s", async (_name, options) => {
+      const before = await read(buildTwins("shared", options))
+      const after = await read(buildTwins("twin", options))
+
+      expect(findSame(before, after)).not.toContain("button")
+    })
+
+    it.each<[string, (script: string) => string]>([
+      ["the only name of a style", (script) => script.replace(/n\.miniCssF=.*/, `n.miniCssF=e=>"theme.css";`)],
+      ["the same name for all of them", (script) => script.replace(/n\.miniCssF=.*/, `n.miniCssF=e=>e+".css";`)]
+    ])("notices that a story gets a style with the other file, with %s", async (_name, edit) => {
+      const options = { styles: { twin: "h1{color:red}" } }
+      const before = await read(editFiles(await buildTwins("shared", options), /^runtime/, edit))
+      const after = await read(editFiles(await buildTwins("twin", options), /^runtime/, edit))
+
+      expect(findSame(before, after)).toEqual(["card", "menu"])
+    })
+  })
+
+  describe("with a file that the bundler left behind", () => {
+    const LEFTOVER = {
+      "gone.js": `(self.webpackChunkfake=self.webpackChunkfake||[]).push([["gone"],{"./src/gone.js"(e,t,n){e.exports="Gone"}}]);`
+    }
+
+    const buildWith = (button: string, files = LEFTOVER) =>
+      build({ button: `load('./src/size.js');${button}` }, { files })
+
+    const CANNOT_TELL = "Refracto can’t tell which stories use ./src/gone.js"
+
+    it("reads the build when that file includes a smaller one", async () => {
+      const files = { "gone.js": LEFTOVER["gone.js"].replace('[["gone"]', '[["gone","shared"]') }
+
+      expect(await readReason(build({}, { files }))).toBeNull()
+    })
+
+    it("reads the build, and a change to that file changes no story", async () => {
+      const before = await read(build({}, { files: LEFTOVER }))
+      const after = await read(build({}, { files: { "gone.js": LEFTOVER["gone.js"].replace("Gone", "Still gone") } }))
+
+      expect(findSame(before, after)).toEqual(["button", "card", "menu"])
+      expect(before.expects("card", "gone.js")).toBe(false)
+    })
+
+    it.each<[string, string]>([
+      ["loads it", `load.e("gone").then(draw)`],
+      ["loads it, among others", `Promise.all([load.e("shared"),load.e("gone")]).then(draw)`],
+      ["gives its address to a web worker", `new Worker(new URL(load.p+load.u("gone"),load.b))`],
+      ["works out what to load", `load.e(draw.file).then(draw)`],
+      ["works out what to load from a part of the ID", `load.e("go"+draw.ending).then(draw)`],
+      ["loads all files of a list", `Promise.all(draw.files.map(load.e)).then(draw)`],
+      ["works out the address of a file", `new Worker(load.u(draw.file))`]
+    ])("doesn't guess when a story %s", async (_name, button) => {
+      expect(await readReason(buildWith(button))).toBe(CANNOT_TELL)
+    })
+
+    it.each<[string, RegExp, (script: string) => string]>([
+      ["loads it at the start", /^main/, (script) => script.replace('0,["shared"]', '0,["shared","gone"]')],
+      ["loads it early", /^runtime/, (script) => `${script};var early={shared:["gone"]}`],
+      ["has it in the line of a story", /^main/, (script) => script.replaceAll('["shared","card"]', '["gone","card"]')],
+      ["has it in other quotes", /^runtime/, (script) => `/"/.test("");var early={shared:['gone']};${script}`],
+      ["names it", /^iframe/, (page) => `${page}<script src="gone.js"></script>`]
+    ])("doesn't guess when the page %s", async (_name, files, edit) => {
+      expect(await readReason(editFiles(await build({}, { files: LEFTOVER }), files, edit))).toBe(CANNOT_TELL)
+    })
+
+    it("doesn't guess when something loads it by a number that is written in another way", async () => {
+      const files = { "gone.js": LEFTOVER["gone.js"].replace('[["gone"]', "[[1e3]") }
+
+      expect(await readReason(buildWith("load.e(999).then(draw)", files))).toBeNull()
+      expect(await readReason(buildWith("load.e(1000).then(draw)", files))).toBe(CANNOT_TELL)
+
+      const loadsEarly = editFiles(await build({}, { files }), /^runtime/, (script) => `${script};var early={7:[1000]}`)
+      expect(await readReason(loadsEarly)).toBe(CANNOT_TELL)
+    })
+
+    it("doesn't guess when a module is also in a file that something loads", async () => {
+      const both = '"./src/size.js":(e,t,n)=>{e.exports=1},"./src/lost.js"(e,t,n){e.exports=2}'
+
+      const buildDir = await editFiles(await build({}, { files: LEFTOVER }), /^(?:gone|shared)/, (script) =>
+        script.replace("{", `{${both},`)
+      )
+
+      expect(await readReason(buildDir)).toBe("Refracto can’t tell which stories use ./src/lost.js")
+    })
+  })
+
+  it("finds a module whose name is a whole picture", async () => {
+    const picture = `data:image/svg+xml;base64,${"PHN2Zz4".repeat(2000)}`
+    const button = `draw(load("${picture}"),load('./src/size.js'))`
+    const before = await read(build({ button }, { modules: { [picture]: "module.exports='a.svg'" } }))
+    const after = await read(build({ button }, { modules: { [picture]: "module.exports='b.svg'" } }))
 
     expect(findSame(before, after)).toEqual(["card", "menu"])
   })
