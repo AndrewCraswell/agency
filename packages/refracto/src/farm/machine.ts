@@ -21,6 +21,7 @@ import { hasMostlyNewCode } from "./newCode.ts"
 import { objectCache, type ObjectCache } from "./objectCache.ts"
 import type { Room } from "./room.ts"
 import type { PageBefore, Task } from "./taskQueue.ts"
+import { waitForObject } from "./waitForObject.ts"
 import { createWarmUp } from "./warmUp.ts"
 import { writeBehind } from "./writeBehind.ts"
 
@@ -54,7 +55,10 @@ const retried = new Set<number>()
 
 /** The pages that have had a story of this run. */
 const started = new Set<number>()
-const { objects, whenWritten } = writeBehind(httpObjects("the farm", run.send))
+
+/** Unlike `objects`, it says whether a file is there. */
+const farmObjects = httpObjects("the farm", run.send)
+const { objects, whenWritten } = writeBehind(farmObjects)
 let checks: ObjectCache | null = null
 
 const workBefore = measureRoom().worked
@@ -117,7 +121,7 @@ async function captureWarm(
   { coldMs, last, runMs }: MachinePlan
 ): Promise<boolean> {
   // The farm may have cleaned up the last Storybook since then.
-  const loaded = last && !isPrepared ? await load(last).catch(() => null) : null
+  const loaded = last && !isPrepared ? await load(last, { isComplete: true }).catch(() => null) : null
 
   // Another version of Refracto can have packed it in another way.
   if (!loaded || !Array.isArray(loaded.settings.examples)) {
@@ -218,7 +222,7 @@ async function replaceStorybook(
   const { examples: _last, ...before } = loaded.settings
   const { examples: _new, ...now } = settings
 
-  if (!isEqual(before, now) || !(await site.replaceFiles(storybook.siteFiles))) {
+  if (!isEqual(before, now) || !(await site.replaceFiles(storybook.siteFiles, storybook.readSiteFile))) {
     return false
   }
 
@@ -358,14 +362,25 @@ async function prepare(): Promise<Loaded> {
   return loaded
 }
 
-async function load({ files: name, settings }: Preparation): Promise<Loaded> {
+/** Loads a Storybook. With `isComplete`, nobody sends any more of its files. */
+async function load({ files: name, later, settings }: Preparation, { isComplete = false } = {}): Promise<Loaded> {
   const files = await objects.read(fileKey(name))
 
   if (!files) {
     throw new Error("The farm has lost this Storybook.")
   }
 
-  const storybook = await unpackStorybook(files.bytes)
+  const storybook = await unpackStorybook(files.bytes, async () => {
+    if (!later) {
+      return null
+    }
+
+    if (!isComplete) {
+      await waitForObject(farmObjects, fileKey(later))
+    }
+
+    return (await objects.read(fileKey(later)))?.bytes ?? null
+  })
 
   return { settings: JSON.parse(settings), storybook, fileNames: createFileNames(storybook.siteFiles.keys()) }
 }

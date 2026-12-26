@@ -31,14 +31,18 @@ export interface FarmSession {
   machines: number
   /** Resolves with what the first machine says about itself once it is ready. Rejects when no machine can start. */
   waitForMachine(): Promise<string>
-  /** Sends what every machine needs, so that they can get ready before there is work. */
+  /**
+   * Sends what every machine needs, so that they can get ready before there is work. Resolves before the farm has the files
+   * in `later`. If those can't be sent, `share` rejects.
+   */
   prepare(run: FarmPreparation): Promise<void>
   /**
    * Shares the tasks between the machines, and returns each answer as soon as it is there, in any order. A farm can
    * remember how long each took and start with the longest. Until then, those belong at the start. A slow machine's task
-   * can be done twice, but only its first answer comes back. Rejects when a task can't be done.
+   * can be done twice, but only its first answer comes back. Resolves as soon as the farm has the tasks. Reading the answers
+   * rejects when a task can't be done.
    */
-  share(tasks: readonly FarmTask[]): AsyncIterable<string>
+  share(tasks: readonly FarmTask[]): Promise<AsyncIterable<string>>
   /** Stops every machine that still runs. */
   close(): Promise<void>
 }
@@ -49,8 +53,16 @@ export interface FarmTask {
   text: string
 }
 
+/** Files that a machine only gets when it asks for one of them. */
+export interface LaterFiles {
+  /** The same for the same content, so that nobody has to send them twice. */
+  name: string
+  pack(this: void): Promise<Uint8Array>
+}
+
 export interface FarmPreparation {
   files: Uint8Array
+  later: LaterFiles
   settings: string
   /** How much of the run's time is already over. */
   spentMs: number

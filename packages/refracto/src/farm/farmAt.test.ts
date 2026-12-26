@@ -19,10 +19,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** A run of one machine on a farm whose answers `disturb` can change on their way. */
+/** A run of one machine on a farm whose answers `disturb` can change on their way. `store` answers when a file is sent. */
 async function openRun({
-  disturb = (response) => response
-}: { disturb?(this: void, response: Response, silentMs: number): Response } = {}) {
+  disturb = (response) => response,
+  store = () => new Response(null, { status: 201 })
+}: {
+  disturb?(this: void, response: Response, silentMs: number): Response
+  store?(this: void): Response
+} = {}) {
   const plan = { targetMs: 30_000, machines: 1, isPartial: false }
   const coordinator = createCoordinator({ plan, onNeeded: () => undefined })
 
@@ -37,7 +41,7 @@ async function openRun({
     }
 
     if (request.url.includes("/objects/")) {
-      return new Response(null, { status: request.method === "HEAD" ? 404 : 201 })
+      return request.method === "HEAD" ? new Response(null, { status: 404 }) : store()
     }
 
     return coordinator.answerClient(request)
@@ -86,7 +90,7 @@ it("returns every answer once, even if the connection breaks", async () => {
     }
   })
 
-  const answers = readAll(session.share([{ name: "a", text: "task a" }]))
+  const answers = readAll(await session.share([{ name: "a", text: "task a" }]))
   await expect.poll(async () => (await work()).tasks).toEqual([{ id: 0, text: "task a" }])
   await work([[0, "answer a"]])
 
@@ -108,12 +112,34 @@ it("asks again when an answer gets stuck, and waits longer each time", async () 
     }
   })
 
-  const answers = readAll(session.share([{ name: "a", text: "task a" }]))
+  const answers = readAll(await session.share([{ name: "a", text: "task a" }]))
   await expect.poll(async () => (await work()).tasks).toEqual([{ id: 0, text: "task a" }])
   await work([[0, "answer a"]])
 
   expect(await answers).toEqual(["answer a"])
   expect(limits.slice(0, 3)).toEqual([4000, 8000, 16_000])
+})
+
+it("doesn't wait for files that hardly any machine needs, but ends the run when they can't be sent", async () => {
+  const packing = Promise.withResolvers<Uint8Array>()
+  let isFull = false
+
+  const { session } = await openRun({
+    store: () => (isFull ? new Response(null, { status: 403 }) : new Response(null, { status: 201 }))
+  })
+
+  await session.prepare({
+    files: new Uint8Array(),
+    later: { name: "later", pack: () => packing.promise },
+    settings: "{}",
+    spentMs: 0
+  })
+
+  const answers = readAll(await session.share([{ name: "a", text: "task a" }]))
+  isFull = true
+  packing.resolve(new Uint8Array())
+
+  await expect(answers).rejects.toThrow("403")
 })
 
 async function readAll(answers: AsyncIterable<string>): Promise<string[]> {

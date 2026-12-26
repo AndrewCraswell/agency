@@ -12,10 +12,11 @@ export interface SiteServer {
   /** Returns the path of every file of the build that a page has asked for since the last call, even if it isn't there. */
   takeRequestedFiles(this: void): string[]
   /**
-   * Serves another Storybook from now on. Returns false if a browser can still have a file that the new one has with other
+   * Serves another Storybook from now on. `readFile` also reads those of its files that aren't in `files`, because hardly any
+   * page asks for them. Returns false if a browser can still have a file that the new one has with other
    * content, or that is no longer there although the new one asks for it. Such a browser must not be used again.
    */
-  replaceFiles(this: void, files: ReadonlyMap<string, Uint8Array>): Promise<boolean>
+  replaceFiles(this: void, files: ReadonlyMap<string, Uint8Array>, readFile: ReadFile): Promise<boolean>
   close(): Promise<void>
 }
 
@@ -99,10 +100,10 @@ export async function serveSite(
 
       return taken
     },
-    async replaceFiles(newFiles) {
+    async replaceFiles(newFiles, readNewFile) {
       const kept = [...files.keys()].filter((file) => isNamedByContent(`/${file}`))
       const bytes = new Map(await Promise.all(kept.map(async (file) => [file, await files.get(file)!] as const)))
-      readFile = async (file) => newFiles.get(toFileName(file)) ?? null
+      readFile = readNewFile
       isFinal = true
       files.clear()
       // The browser won't ask for these again, so nobody would know that the new Storybook uses them.

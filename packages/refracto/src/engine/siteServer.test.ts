@@ -79,7 +79,7 @@ it.each([
 
   const next = new Map(Object.entries(files).map(([file, content]) => [file, Buffer.from(content)]))
 
-  expect(await site.replaceFiles(next)).toBe(isSafe)
+  expect(await site.replaceFiles(next, async () => null)).toBe(isSafe)
 })
 
 it.each(["product-thumbnail.png", "chunk-settings.js"])(
@@ -89,7 +89,7 @@ it.each(["product-thumbnail.png", "chunk-settings.js"])(
     onTestFinished(() => site.close())
     await fetch(`${site.url}/${file}`)
 
-    expect(await site.replaceFiles(new Map([["other.js", Buffer.from("load(kind)")]]))).toBe(false)
+    expect(await site.replaceFiles(new Map([["other.js", Buffer.from("load(kind)")]]), async () => null)).toBe(false)
   }
 )
 
@@ -99,14 +99,16 @@ it("serves the next Storybook, and counts the files that browsers already have f
   const page = await fetch(`${site.url}/iframe.html`)
   await fetch(`${site.url}/app-a1b2c3d4.js`)
 
-  await site.replaceFiles(
-    new Map([
-      ["iframe.html", Buffer.from("next page")],
-      ["app-a1b2c3d4.js", Buffer.from("last app-a1b2c3d4.js")]
-    ])
-  )
+  const next = new Map([
+    ["iframe.html", Buffer.from("next page")],
+    ["app-a1b2c3d4.js", Buffer.from("last app-a1b2c3d4.js")]
+  ])
+
+  // What hardly any page asks for isn't on the list, but it can be read.
+  await site.replaceFiles(next, async (file) => next.get(file) ?? Buffer.from(`next ${file}`))
 
   expect(page.headers.get("cache-control")).toBe("no-store")
   expect(await (await fetch(`${site.url}/iframe.html`)).text()).toBe("next page")
-  expect(site.takeRequestedFiles()).toEqual(["app-a1b2c3d4.js", "iframe.html"])
+  expect(await (await fetch(`${site.url}/app.js.map`)).text()).toBe("next app.js.map")
+  expect(site.takeRequestedFiles()).toEqual(["app-a1b2c3d4.js", "iframe.html", "app.js.map"])
 })
