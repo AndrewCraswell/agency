@@ -1,7 +1,17 @@
 import type { BrowserContextOptions } from "playwright"
 
 /** Changing anything in this file starts a new capture environment, so every image needs approval again. */
+/** Playwright sets these itself. Chromium only listens to the last list, so they have to be part of ours. */
+const PLAYWRIGHT_BLINK_SETTINGS = [
+  "primaryHoverType=2",
+  "availableHoverTypes=2",
+  "primaryPointerType=4",
+  "availablePointerTypes=4"
+]
+
 export const CHROMIUM_LAUNCH_ARGS: readonly string[] = [
+  // Draws what is outside the window, too, so that a picture of a tall page doesn't need another window. See `takeScreenshot`.
+  `--blink-settings=${[...PLAYWRIGHT_BLINK_SETTINGS, "mainFrameClipsContent=false"].join(",")}`,
   "--disable-gpu",
   "--disable-lcd-text",
   "--disable-partial-raster",
@@ -20,11 +30,3 @@ export const CONTEXT_OPTIONS = {
   reducedMotion: "reduce",
   timezoneId: "UTC"
 } satisfies BrowserContextOptions
-
-/** The stabilizers add what holds still the animations and the text cursor. */
-export const SCREENSHOT_OPTIONS = {
-  // Playwright hides it unless told otherwise, and then the stabilizer for it couldn't be turned off.
-  caret: "initial",
-  fullPage: true,
-  scale: "css"
-} as const

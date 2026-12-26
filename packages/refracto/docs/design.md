@@ -350,6 +350,11 @@ Every capture uses one fixed rendering profile. Changing the profile changes the
 environment.
 
 - **Drawing:** software rendering, grayscale text smoothing, sRGB color, fixed device scale, hidden scrollbars and caret.
+- **Pages larger than their window:** the page doesn't notice that its picture is taken. Playwright's own screenshot asks
+  Chromium to capture beyond the window, and Chromium then tells the page for a moment that its window is 1 × 1 pixels. A
+  story that reacts to the size of its window was in the middle of that in its picture. So Refracto starts Chromium with a
+  setting that draws the whole page anyway, and takes the picture without Playwright. Both ways give the same file for a
+  story that doesn't react.
 - **Time and randomness:** `new Date()` always returns noon UTC on January 1, 2026. `Math.random` and `crypto` give the same
   numbers and IDs in the same order every time.
   `Date.now()` starts at that moment and counts up, because popular debounce helpers use it to measure time and would never
@@ -468,8 +473,9 @@ check accessibility                 beforeAccessibilityCheck
   changes, `--only-changed` captures every story, and no earlier accessibility result is reused. The environment stays the
   same, because the test page doesn't use stabilizers. So the approved pictures still count, and a story that looks different
   is reported as changed.
-- **What Playwright does itself:** it hides the text cursor and takes off endless animations right before the screenshot, also
-  inside iframes. These two built-in stabilizers only turn that on. A project's own can't change Playwright's settings.
+- **What happens only for the picture:** the text cursor is hidden and endless animations are taken off right before the
+  screenshot, also inside iframes. Both come back after it. These two built-in stabilizers only turn that on, and a project's
+  own can't.
 - **Not a stabilizer:** the language, the time zone, reduced motion, and the launch flags belong to the browser, not to the page.
   They stay in the rendering profile.
 
@@ -1109,7 +1115,7 @@ so that it never covers the toolbar.
 
 **Order.** For each story and mode: load it, wait for the play function, take the screenshot, then run axe-core. Axe goes
 last for two reasons. It can't affect the image, and the screenshot has already finished any CSS animation, so half-faded
-text doesn't show up as a contrast failure. The styles Playwright adds for the screenshot are removed before axe runs. The
+text doesn't show up as a contrast failure. What is hidden or stopped for the screenshot is back before axe runs. The
 fixed date, seeded randomness, and reduced motion stay on, and none of them changes the colors, names, or roles that axe checks.
 
 **Time limit.** Reading the page, loading axe, and running it can each take as long as `storyTimeoutMs`. After that, only the
