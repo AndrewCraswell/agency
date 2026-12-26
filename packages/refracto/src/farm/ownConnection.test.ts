@@ -38,9 +38,9 @@ it("asks over the same connection as long as that works", async () => {
   })
 
   const ask = ownConnection(address)
-  const headers = new Headers({ authorization: "someone" })
-  const nothing = await ask(new URL("/nothing", address), { headers })
-  const something = await ask(new URL("/something", address), { headers })
+  const question = { headers: new Headers({ authorization: "someone" }), silentMs: 5000 }
+  const nothing = await ask(new URL("/nothing", address), question)
+  const something = await ask(new URL("/something", address), question)
 
   expect([nothing.status, await nothing.text()]).toEqual([204, ""])
   expect([something.status, await something.text()]).toEqual([200, "for someone"])
@@ -48,26 +48,42 @@ it("asks over the same connection as long as that works", async () => {
   expect(new Set(ports).size).toBe(1)
 })
 
-it("takes a new connection after it has given up a request", async () => {
+it.for(["before", "during"])("takes a new connection when the old one gets stuck %s an answer", async (when) => {
   let isStuck = true
 
   const { address, ports } = await serve((_request, response) => {
-    if (isStuck) {
-      isStuck = false
-    } else {
+    if (!isStuck) {
       response.end("an answer")
+    } else if (when === "during") {
+      response.writeHead(200, { "content-length": 100 }).write("half of it")
     }
   })
 
   const ask = ownConnection(address)
   const headers = new Headers()
+  const stuck = ask(new URL(address), { headers, silentMs: 100 }).then((answer) => answer.text())
+  await expect(stuck).rejects.toThrow(when === "during" ? "aborted" : "Nothing came for 100 ms.")
 
-  await expect(ask(new URL(address), { headers, signal: AbortSignal.timeout(100) })).rejects.toThrow("aborted")
-
-  const answer = await ask(new URL(address), { headers })
+  isStuck = false
+  const answer = await ask(new URL(address), { headers, silentMs: 5000 })
 
   expect(await answer.text()).toBe("an answer")
   expect(new Set(ports).size).toBe(2)
+})
+
+it("waits for a slow answer as long as something comes", async () => {
+  const { address } = await serve(async (_request, response) => {
+    for (const part of ["a ", "slow ", "answer"]) {
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      response.write(part)
+    }
+
+    response.end()
+  })
+
+  const answer = await ownConnection(address)(new URL(address), { headers: new Headers(), silentMs: 350 })
+
+  expect(await answer.text()).toBe("a slow answer")
 })
 
 it("fails when the connection breaks, before or during an answer", async () => {
@@ -81,9 +97,9 @@ it("fails when the connection breaks, before or during an answer", async () => {
   })
 
   const ask = ownConnection(address)
-  const headers = new Headers()
-  await expect(ask(new URL(address), { headers })).rejects.toThrow("socket hang up")
+  const question = { headers: new Headers(), silentMs: 5000 }
+  await expect(ask(new URL(address), question)).rejects.toThrow("socket hang up")
 
-  const answer = await ask(new URL("/begins", address), { headers })
+  const answer = await ask(new URL("/begins", address), question)
   await expect(answer.text()).rejects.toThrow("aborted")
 })

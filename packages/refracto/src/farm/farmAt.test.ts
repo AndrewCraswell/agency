@@ -1,16 +1,20 @@
 import { afterEach, expect, it, vi } from "vite-plus/test"
 import { createCoordinator } from "./coordinator.ts"
 import { farmAt } from "./farmAt.ts"
+import type { Ask } from "./ownConnection.ts"
 
 const FARM = "https://farm.example.com"
 
 // The answers come over a connection of their own, which has its own tests.
-vi.mock("./ownConnection.ts", () => ({
-  ownConnection: () => (url: URL, request: RequestInit) => fetch(url, request)
-}))
+const own = vi.hoisted(() => {
+  const ask: Ask = async () => new Response()
+
+  return { ask }
+})
+
+vi.mock("./ownConnection.ts", () => ({ ownConnection: (): Ask => (url, question) => own.ask(url, question) }))
 
 afterEach(() => {
-  vi.useRealTimers()
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
 })
@@ -18,9 +22,12 @@ afterEach(() => {
 /** A run of one machine on a farm whose answers `disturb` can change on their way. */
 async function openRun({
   disturb = (response) => response
-}: { disturb?(this: void, response: Response, signal: AbortSignal | null): Response | Promise<Response> } = {}) {
+}: { disturb?(this: void, response: Response, silentMs: number): Response } = {}) {
   const plan = { targetMs: 30_000, machines: 1, isPartial: false }
   const coordinator = createCoordinator({ plan, onNeeded: () => undefined })
+
+  own.ask = async (url, { headers, silentMs }) =>
+    disturb(await coordinator.answerClient(new Request(url, { headers })), silentMs)
 
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const request = new Request(input, init)
@@ -33,9 +40,7 @@ async function openRun({
       return new Response(null, { status: request.method === "HEAD" ? 404 : 201 })
     }
 
-    const response = await coordinator.answerClient(request)
-
-    return request.url.includes("/answers") ? disturb(response, init?.signal ?? null) : response
+    return coordinator.answerClient(request)
   })
 
   let requests = 0
@@ -88,37 +93,27 @@ it("returns every answer once, even if the connection breaks", async () => {
   expect(await answers).toEqual(["answer a"])
 })
 
-it("asks again when an answer gets stuck on its way", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
-  let isStuck = true
+it("asks again when an answer gets stuck, and waits longer each time", async () => {
+  const limits: number[] = []
 
   const { session, work } = await openRun({
-    async disturb(response, signal) {
-      if (isStuck) {
-        isStuck = false
-        signal?.throwIfAborted()
-        await new Promise((_resolve, reject) => signal?.addEventListener("abort", () => reject(signal.reason)))
+    disturb(response, silentMs) {
+      limits.push(silentMs)
+
+      if (limits.length < 3) {
+        throw new Error(`Nothing came for ${silentMs} ms.`)
       }
 
       return response
     }
   })
 
-  let received: string[] = []
-  void readAll(session.share([{ name: "a", text: "task a" }])).then((answers) => (received = answers))
+  const answers = readAll(session.share([{ name: "a", text: "task a" }]))
   await expect.poll(async () => (await work()).tasks).toEqual([{ id: 0, text: "task a" }])
   await work([[0, "answer a"]])
 
-  await expect
-    .poll(
-      async () => {
-        await vi.advanceTimersByTimeAsync(1000)
-
-        return received
-      },
-      { timeout: 4000 }
-    )
-    .toEqual(["answer a"])
+  expect(await answers).toEqual(["answer a"])
+  expect(limits.slice(0, 3)).toEqual([4000, 8000, 16_000])
 })
 
 async function readAll(answers: AsyncIterable<string>): Promise<string[]> {

@@ -1,11 +1,13 @@
 import { Agent as HttpAgent, request as requestHttp, type IncomingMessage } from "node:http"
 import { Agent as HttpsAgent, request as requestHttps } from "node:https"
 
-/** The part of `fetch` that asking a question needs. */
-export type Ask = (
-  url: URL,
-  request: { headers: Headers; signal?: AbortSignal | null | undefined }
-) => Promise<Response>
+interface Question {
+  headers: Headers
+  /** Gives up when nothing at all comes for so long, before or during the answer. A slow answer can take longer. */
+  silentMs: number
+}
+
+export type Ask = (url: URL, question: Question) => Promise<Response>
 
 /**
  * Opens a connection that nothing else uses, and a new one when a request is given up.
@@ -18,11 +20,11 @@ export function ownConnection(address: string): Ask {
   const agent = new (isSecure ? HttpsAgent : HttpAgent)({ keepAlive: true, maxSockets: 1 })
   const request = isSecure ? requestHttps : requestHttp
 
-  return (url, { headers, signal }) =>
+  return (url, { headers, silentMs }) =>
     new Promise((resolve, reject) => {
-      const options = { agent, headers: Object.fromEntries(headers), ...(signal && { signal }) }
+      const options = { agent, headers: Object.fromEntries(headers), timeout: silentMs }
 
-      request(url, options, (incoming) => {
+      const question = request(url, options, (incoming) => {
         const status = incoming.statusCode ?? 500
         const type = incoming.headers["content-type"]
 
@@ -38,8 +40,10 @@ export function ownConnection(address: string): Ask {
           })
         )
       })
-        .on("error", reject)
-        .end()
+
+      question.on("timeout", () => question.destroy(new Error(`Nothing came for ${silentMs} ms.`)))
+      question.on("error", reject)
+      question.end()
     })
 }
 

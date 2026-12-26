@@ -41,12 +41,6 @@ export function farmAt({ address: writtenAddress, key }: FarmOptions): CaptureFa
 
   const askAlone = ownConnection(address)
 
-  const sendAlone: Send = async (path, request = {}) => {
-    const headers = new Headers({ authorization: await authorize() })
-
-    return askAlone(new URL(path, address), { headers, signal: request.signal })
-  }
-
   const objects = httpObjects(address, retrying(send))
 
   return {
@@ -63,7 +57,14 @@ export function farmAt({ address: writtenAddress, key }: FarmOptions): CaptureFa
 
       const { id, machines }: { id: string; machines: number } = JSON.parse(await readAnswer(response))
       const ask: Send = (path, request) => send(`/runs/${id}${path}`, request)
-      const askForNews = retrying((path, request) => sendAlone(`/runs/${id}${path}`, request), SILENT_MS)
+
+      const askForNews = retrying(async (path, _request, attempt) =>
+        askAlone(new URL(`/runs/${id}${path}`, address), {
+          headers: new Headers({ authorization: await authorize() }),
+          // Each time, it waits longer, in case that the connection is only slow.
+          silentMs: SILENT_MS * 2 ** (attempt - 1)
+        })
+      )
 
       return openSession({ ask, askForNews, objects, machines })
     }
@@ -173,20 +174,14 @@ async function readLines(ask: Send, from: number): Promise<AnswerLine[]> {
   return text.split("\n").map((line) => JSON.parse(line))
 }
 
-/**
- * Asks again when there was no complete answer, or when the farm says that it was busy. With `silentMs`, it also does that
- * when nothing comes for so long, which only helps if `send` then takes a new connection.
- */
-function retrying(send: Send, silentMs?: number): Send {
+/** Asks again when there was no complete answer, or when the farm says that it was busy. */
+function retrying(send: (path: string, request: RequestInit | undefined, attempt: number) => Promise<Response>): Send {
   return async (path, request) => {
     for (let attempt = 1; ; attempt += 1) {
       const isLast = attempt === ATTEMPTS
 
       try {
-        // Each time, it waits longer, in case that the connection is only slow.
-        const response = await (silentMs
-          ? sendWithin(silentMs * 2 ** (attempt - 1), send, path, request)
-          : send(path, request))
+        const response = await send(path, request, attempt)
 
         if (isLast || response.status <= 500) {
           // The connection can still break while the content is on its way.
@@ -202,17 +197,5 @@ function retrying(send: Send, silentMs?: number): Send {
 
       await new Promise((resolve) => setTimeout(resolve, PAUSE_MS * 2 ** attempt))
     }
-  }
-}
-
-/** Gives up when the answer doesn't begin in time. Its content may take longer. */
-async function sendWithin(limitMs: number, send: Send, path: string, request?: RequestInit): Promise<Response> {
-  const silence = new AbortController()
-  const timer = setTimeout(() => silence.abort(), limitMs)
-
-  try {
-    return await send(path, { ...request, signal: silence.signal })
-  } finally {
-    clearTimeout(timer)
   }
 }
