@@ -333,8 +333,8 @@ it("remembers a host that answered too late only when the file is missing from t
   }
 
   // A new story is captured twice. If the two pictures differ, the second one counts.
-  const [first, second, both] = await Promise.all([[1], [2], [1, 2]].map(startLateHost))
-  const show = (host = "") => `root.innerHTML = "<p style='background: url(${host}pattern.svg)'>Text</p>"`
+  const [first, second, both] = await Promise.all([startLateHost([1]), startLateHost([2]), startLateHost([1, 2])])
+  const show = (host: string) => `root.innerHTML = "<p style='background: url(${host}pattern.svg)'>Text</p>"`
   const project = await createProject()
 
   const { unreachableHosts, results } = await project.run({
@@ -351,7 +351,7 @@ it("remembers a host that answered too late only when the file is missing from t
     "late-in-first": true,
     "late-in-second": true
   })
-  expect(unreachableHosts).toEqual([both, second].map((url = "") => new URL(url).host).toSorted())
+  expect(unreachableHosts).toEqual([both, second].map((url) => new URL(url).host).toSorted())
 })
 
 it("notes which other hosts still hadn't answered when the picture was taken", async () => {
