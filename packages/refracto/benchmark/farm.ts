@@ -1,0 +1,237 @@
+import { writeFile } from "node:fs/promises"
+import path from "node:path"
+import { parseArgs } from "node:util"
+import { sum, sumBy } from "es-toolkit"
+import { localFiles } from "../src/adapters/localFiles.ts"
+import { localRunner } from "../src/adapters/localRunner.ts"
+import type { FarmSession } from "../src/contracts/captureFarm.ts"
+import type { CaptureMode } from "../src/contracts/captureMode.ts"
+import { applyDecisions } from "../src/engine/decisions.ts"
+import type { MachineAnswer, MachineTimes } from "../src/engine/farmCrew.ts"
+import { summarizeRun } from "../src/engine/gate.ts"
+import { runStorybook } from "../src/engine/run.ts"
+import { CAPTURE_STEPS } from "../src/engine/stepTimes.ts"
+import { farmAt } from "../src/farm/farmAt.ts"
+import { readMachineProgram } from "../src/farm/machineProgram.ts"
+
+/*
+ * Times a run on a farm, and shows what it waited for. Compares with this project's approved pictures.
+ *
+ *   REFRACTO_FARM=https://… REFRACTO_FARM_KEY=… node benchmark/farm.ts --build-dir .refracto/storybook --machines 25
+ *
+ * `--early 5` asks for the machines 5 seconds before the Storybook is there, as in a run that builds it first.
+ * `--modes 7` captures every story in 7 sizes and color schemes, to see how a large project does. `--project shop` is for
+ * another project's Storybook. The first run of either approves its own pictures. `--save answers.json` keeps what the machines answered.
+ */
+
+/** The project whose approved pictures are in this repository. */
+const OWN = "@better-apps/refracto"
+
+const { values } = parseArgs({
+  options: {
+    "build-dir": { type: "string", default: ".refracto/storybook" },
+    machines: { type: "string", default: "200" },
+    seconds: { type: "string", default: "30" },
+    early: { type: "string", default: "0" },
+    checks: { type: "boolean", default: true },
+    modes: { type: "string", default: "1" },
+    project: { type: "string", default: OWN },
+    save: { type: "string" }
+  },
+  allowNegative: true
+})
+
+const farm = farmAt({ address: process.env.REFRACTO_FARM ?? "", key: process.env.REFRACTO_FARM_KEY })
+const program = await readMachineProgram()
+
+// Opens the connection, so that the first request isn't slower than in a run that has one already.
+await farm.images.read("0".repeat(64))
+
+const asked = Date.now()
+const answers: (Pick<MachineAnswer, "result" | "stepTimes" | "times"> & { at: number; bytes: number })[] = []
+const marks: Record<string, number> = {}
+
+const session = watch(
+  await farm.open({
+    project: values.project,
+    machines: Number(values.machines),
+    targetMs: Number(values.seconds) * 1000,
+    isPartial: false,
+    program
+  })
+)
+
+const modes = Object.fromEntries(
+  Array.from({ length: Number(values.modes) }, (_value, index): [string, CaptureMode] => [
+    index === 0 ? "default" : `size-${index}`,
+    { viewport: { width: 1280 - index * 20, height: 800 }, colorScheme: index % 2 === 0 ? "light" : "dark" }
+  ])
+)
+
+const approvesItself = values.project !== OWN || Number(values.modes) > 1
+
+const pictures = path.join(
+  import.meta.dirname,
+  ".generated",
+  "farm",
+  ...(values.project === OWN ? [] : [values.project])
+)
+
+const records = localFiles(approvesItself ? { baselines: pictures } : {})
+
+await new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(values.early) * 1000 - (Date.now() - asked))))
+
+const began = Date.now()
+
+const run = await runStorybook({
+  project: values.project,
+  branch: "main",
+  commit: "benchmark",
+  title: null,
+  author: null,
+  projectDir: process.cwd(),
+  buildDir: path.resolve(values["build-dir"]),
+  modes,
+  timeoutMs: 30_000,
+  stabilizers: {},
+  accessibility: values.checks,
+  accessibilityCacheDir: null,
+  runner: localRunner(),
+  farm: session,
+  blobs: farm.images,
+  records: { ...records, saveRun: async () => undefined }
+})
+
+report()
+
+if (approvesItself && summarizeRun(run).new > 0) {
+  const decisions = run.results
+    .filter(({ baseline }) => baseline === null)
+    .map(({ key }) => ({ key, part: "image", decision: "accepted" }) as const)
+
+  const { project, branch, commit, environment } = run
+  await records.updateBaselines({ project, branch, commit, environment }, applyDecisions(run, decisions).changes)
+}
+
+if (values.save) {
+  await writeFile(values.save, JSON.stringify(answers))
+}
+
+/** Notes when each step of a run starts and ends. */
+function watch(opened: FarmSession): FarmSession {
+  const note = (name: string) => void (marks[name] ??= Date.now())
+
+  return {
+    ...opened,
+    waitForMachine: () => opened.waitForMachine().finally(() => note("first machine ready")),
+    async prepare(preparation) {
+      note("Storybook packed")
+      await opened.prepare(preparation)
+      note("Storybook sent")
+    },
+    async *share(tasks) {
+      note("work shared")
+
+      for await (const text of opened.share(tasks)) {
+        const { result, stepTimes, times }: MachineAnswer = JSON.parse(text)
+        answers.push({ result, stepTimes, times, at: Date.now(), bytes: text.length })
+        note("first answer")
+        yield text
+      }
+
+      note("last answer")
+    },
+    close: () => opened.close().finally(() => note("closed"))
+  }
+}
+
+/** Shows how long each step took, as someone with a clock would see it. */
+function report() {
+  // The two clocks differ. No answer can arrive before it was sent, so the fastest one shows by how much.
+  const ahead = Math.min(...answers.map(({ times, at }) => at - times.finishedStory))
+  const machines = [...Map.groupBy(answers, ({ times }) => times.machine).values()]
+  const first = machines.map((list) => list[0]!.times)
+  const { unchanged, changed, failed, new: added } = summarizeRun(run)
+  const time = (marks["last answer"]! - began) / 1000
+  const lastFinished = Math.max(...answers.map(({ times }) => times.finishedStory)) + ahead
+  const firstStarted = Math.min(...answers.map(({ times }) => times.startedStory)) + ahead
+
+  console.warn(`${answers.length} screenshots on ${machines.length} of ${values.machines} machines`)
+  console.warn(`unchanged ${unchanged}, changed ${changed}, new ${added}, failed ${failed}`)
+  console.warn(
+    `WALL CLOCK, finished Storybook to last result: ${time.toFixed(2)} s, ${(answers.length / time).toFixed(0)} per second`
+  )
+
+  const line = (name: string, list: number[], unit = "s") => {
+    const sorted = list.toSorted((a, b) => a - b)
+    const at = (share: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))] ?? 0
+    const digits = unit === "s" ? 2 : 0
+
+    console.warn(
+      `  ${name.padEnd(46)} median ${at(0.5).toFixed(digits)}  p95 ${at(0.95).toFixed(digits)}  max ${at(1).toFixed(digits)} ${unit}`
+    )
+  }
+
+  const between = (from: keyof MachineTimes, to: keyof MachineTimes) =>
+    first.flatMap((times) => (times[to] === 0 ? [] : [(Number(times[to]) - Number(times[from])) / 1000]))
+
+  console.warn("Once per machine, while the Storybook is built:")
+  line(
+    "machine starts, from asking",
+    first.map(({ started }) => (started + ahead - asked) / 1000)
+  )
+  line("gets the program", between("started", "gotProgram"))
+  line("opens the browser and draws the test page", between("gotProgram", "openedBrowser"))
+  line("warms up", between("openedBrowser", "warmedUp"))
+
+  console.warn("Once per run:")
+
+  const once = (name: string, from: number, to: number) =>
+    console.warn(`  ${name.padEnd(46)} ${((to - from) / 1000).toFixed(2)} s`)
+
+  once("packs the Storybook", began, marks["Storybook packed"]!)
+  once("sends it", marks["Storybook packed"]!, marks["Storybook sent"]!)
+  once("until the first story starts", marks["Storybook sent"]!, firstStarted)
+  once("captures", firstStarted, lastFinished)
+  once("the last result comes back", lastFinished, marks["last answer"]!)
+  once("closes the machines", marks["last answer"]!, marks.closed!)
+
+  console.warn("Once per screenshot, in milliseconds. Pages work side by side, so machines share this:")
+  CAPTURE_STEPS.forEach((step) =>
+    line(
+      step,
+      answers.map(({ stepTimes }) => stepTimes[step] ?? 0),
+      "ms"
+    )
+  )
+  const took = answers.map(({ times }) => times.finishedStory - times.startedStory)
+  line("all of it", took, "ms")
+  line(
+    "result comes back",
+    answers.map(({ times, at }) => at - times.finishedStory - ahead),
+    "ms"
+  )
+  line(
+    "farm answers a machine",
+    answers.map(({ times }) => times.roundTripMs),
+    "ms"
+  )
+
+  const pages = sumBy(machines, ([first]) => first?.times.pages ?? 0)
+  const work = sumBy(machines, (list) => Math.max(...list.map(({ times }) => times.processor)) / 1000)
+  console.warn("How busy the machines were:")
+  console.warn(
+    `  pages busy for ${((sum(took) / pages / (lastFinished - firstStarted)) * 100).toFixed(0)}% of the capturing`
+  )
+  console.warn(`  processors: ${work.toFixed(0)} s in all, ${(work / answers.length).toFixed(2)} s per screenshot`)
+  line(
+    "screenshots per machine",
+    machines.map((list) => list.length),
+    ""
+  )
+  line(
+    "size of a result",
+    answers.map(({ bytes }) => bytes),
+    "bytes"
+  )
+}

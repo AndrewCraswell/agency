@@ -21,7 +21,8 @@ export interface PartsFlags {
 /** Tells CI how many machines this Storybook is worth. Each entry of the list is a value for `run --part`. */
 export async function printParts(flags: PartsFlags): Promise<void> {
   const config = await loadConfig(process.cwd())
-  const captures = await countCaptures(config, flags)
+  // A farm shares the stories between its own machines, so one machine of the CI service is enough.
+  const captures = config.farm ? 1 : await countCaptures(config, flags)
 
   print(JSON.stringify(divideRun(captures).map(({ index, count }) => `${index}/${count}`)))
 }

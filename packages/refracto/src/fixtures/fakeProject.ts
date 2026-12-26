@@ -42,6 +42,7 @@ export async function createProject() {
   return {
     records,
     imagesDir: path.join(directory, "images"),
+    blobs: localFolder(path.join(directory, "images")),
     accessibilityCacheDir: path.join(directory, "cache"),
     /** `build` is a finished Storybook, or the stories to put in one. */
     async run(
@@ -53,6 +54,9 @@ export async function createProject() {
         Pick<
           RunOptions,
           | "accessibilityCacheDir"
+          | "blobs"
+          | "farm"
+          | "fingerprintStories"
           | "modes"
           | "onlyChangedSince"
           | "part"

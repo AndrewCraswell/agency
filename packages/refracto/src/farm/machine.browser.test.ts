@@ -1,0 +1,98 @@
+import { expect, it } from "vite-plus/test"
+import { summarizeRun } from "../engine/gate.ts"
+import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
+import { startLocalFarm } from "../fixtures/localFarm.ts"
+import type { Preparation } from "./coordinator.ts"
+import { readMachineProgram } from "./machineProgram.ts"
+
+/** So little time that a run gets all of its machines. */
+const HURRY = { project: "fake", targetMs: 1, isPartial: false }
+
+it("captures the same on two machines of a farm as in this computer's own browser", async () => {
+  const farm = await startLocalFarm()
+  const project = await createProject()
+
+  const stories = Object.fromEntries(
+    Array.from({ length: 12 }, (_value, index) => [`story-${index}`, `root.innerHTML = "<h1>${index}</h1>"`])
+  )
+
+  const local = await project.run(stories)
+  await project.acceptEverything(local)
+  await Promise.all(
+    local.results.map(async ({ outcome }) => {
+      const image = outcome.status === "captured" ? outcome.visual.image : ""
+      await farm.images.write(image, (await project.blobs.read(image))!)
+    })
+  )
+
+  const run = await project.run(
+    { ...stories, "story-3": `root.innerHTML = "<h1>Edited</h1>"` },
+    { farm: await farm.open({ ...HURRY, machines: 2, program: await readMachineProgram() }), blobs: farm.images }
+  )
+
+  expect(run.environment).toEqual(local.environment)
+  expect(summarizeRun(run)).toMatchObject({ unchanged: 11, changed: 1, new: 0, failed: 0 })
+
+  const edited = outcomeOf(run, "story-3/default")
+
+  expect(edited).toMatchObject({ visual: { status: "changed", comparison: { status: "different" } } })
+  expect(await farm.images.read(edited?.status === "captured" ? edited.visual.image : "")).not.toBeNull()
+}, 60_000)
+
+it("finishes the run when a machine stops with work in its hands", async () => {
+  const farm = await startLocalFarm({ losesMachine: true })
+  const project = await createProject()
+
+  const run = await project.run(
+    { calm: `root.innerHTML = "<h1>Calm</h1>"`, busy: `root.innerHTML = "<h1>Busy</h1>"` },
+    { farm: await farm.open({ ...HURRY, machines: 2, program: await readMachineProgram() }), blobs: farm.images }
+  )
+
+  expect(summarizeRun(run)).toMatchObject({ new: 2, failed: 0 })
+}, 60_000)
+
+it("captures this run's Storybook after warming up with the last one", async () => {
+  const farm = await startLocalFarm({ warmsUp: true })
+  const project = await createProject()
+  const program = await readMachineProgram()
+  const stories = { calm: `root.innerHTML = "<h1>Calm</h1>"`, busy: `root.innerHTML = "<h1>Busy</h1>"` }
+
+  const runOnFarm = async (scripts: Record<string, string>) =>
+    project.run(scripts, { farm: await farm.open({ ...HURRY, machines: 1, program }), blobs: farm.images })
+
+  await project.acceptEverything(await runOnFarm(stories))
+  const run = await runOnFarm({ ...stories, busy: `root.innerHTML = "<h1>Busier</h1>"` })
+
+  expect(outcomeOf(run, "calm/default")).toMatchObject({ visual: { status: "unchanged" } })
+  expect(outcomeOf(run, "busy/default")).toMatchObject({ visual: { status: "changed" } })
+}, 60_000)
+
+it.each<[string, (last: Preparation) => Preparation]>([
+  ["is gone", (last) => ({ ...last, files: "0".repeat(64) })],
+  ["was packed by another version", (last) => ({ ...last, settings: "{}" })],
+  ["has settings that this version can't use", (last) => ({ ...last, settings: JSON.stringify({ examples: [{}] }) })]
+])(
+  "starts cold when the last Storybook %s",
+  async (_name, change) => {
+    const farm = await startLocalFarm({
+      warmsUp: true,
+      changeLastRun: (run) => ({ ...run, preparation: change(run.preparation) })
+    })
+
+    const project = await createProject()
+    const program = await readMachineProgram()
+
+    const runOnFarm = async () =>
+      project.run(
+        { calm: `root.innerHTML = "<h1>Calm</h1>"` },
+        { farm: await farm.open({ ...HURRY, machines: 1, program }), blobs: farm.images }
+      )
+
+    await project.acceptEverything(await runOnFarm())
+
+    expect(summarizeRun(await runOnFarm())).toMatchObject({ unchanged: 1, failed: 0 })
+    // Another one in the place of a broken machine would hide the problem.
+    expect(farm.countMachines()).toBe(2)
+  },
+  60_000
+)

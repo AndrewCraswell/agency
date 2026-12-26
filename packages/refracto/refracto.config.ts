@@ -3,6 +3,7 @@ import { containerRunner } from "../refracto-container/src/containerRunner.ts"
 import { localFiles } from "./src/adapters/localFiles.ts"
 import { imagesIn, runsIn } from "./src/adapters/objectStorage.ts"
 import { defineConfig } from "./src/config.ts"
+import { farmAt } from "./src/farm/farmAt.ts"
 
 /** The dashboard keeps this project's runs under this name. */
 const PROJECT = "@better-apps/refracto"
@@ -11,8 +12,16 @@ const PROJECT = "@better-apps/refracto"
 export default defineConfig({
   project: PROJECT,
   runner: containerRunner(),
+  ...openFarm(),
   ...(await openCloud())
 })
+
+/** With the address of a farm, its machines capture instead of this computer. */
+function openFarm() {
+  const { REFRACTO_FARM: address, REFRACTO_FARM_KEY: key, REFRACTO_MACHINES: machines } = process.env
+
+  return address ? { farm: farmAt({ address, key }), ...(machines && { machines: Number(machines) }) } : {}
+}
 
 /** Only the workflow that saves runs for the dashboard has these keys. Everyone else keeps their runs to themselves. */
 async function openCloud() {
@@ -28,7 +37,8 @@ async function openCloud() {
   const objects = r2FromEnvironment(process.env)
 
   return {
-    blobs: imagesIn(objects),
+    // A farm keeps the pictures itself. For the dashboard to find them, both need the same bucket.
+    ...(!process.env.REFRACTO_FARM && { blobs: imagesIn(objects) }),
     records: { ...localFiles(), ...runsIn(objects, PROJECT) },
     storybooks: storybooksIn(objects, PROJECT, { takesForks: process.env.FORK_STORYBOOKS === "true" })
   }

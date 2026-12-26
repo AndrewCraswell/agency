@@ -1,7 +1,7 @@
 import { readdir, readFile, rm } from "node:fs/promises"
 import { createServer, type RequestListener } from "node:http"
 import path from "node:path"
-import { describe, expect, it, onTestFinished } from "vite-plus/test"
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import type { StabilizerSettings } from "../contracts/stabilizer.ts"
 import { BOX_FONT } from "../fixtures/boxFont.ts"
@@ -534,6 +534,19 @@ describe("capturing only what can have changed", () => {
       removed: 1
     })
   })
+})
+
+it("closes the browsers when something else goes wrong before the first capture", async () => {
+  const project = await createProject()
+  const onClose = vi.fn<() => void>()
+
+  const run = project.run(
+    { story: `root.innerHTML = "<h1>Story</h1>"` },
+    { fingerprintStories: () => Promise.reject(new Error("The stats file is damaged.")), onClose }
+  )
+
+  await expect(run).rejects.toThrow("The stats file is damaged.")
+  expect(onClose).toHaveBeenCalledOnce()
 })
 
 it("hands over the finished run before it waits for the browsers to close", async () => {

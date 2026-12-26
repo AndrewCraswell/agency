@@ -1,0 +1,456 @@
+import { sumBy } from "es-toolkit"
+import { compressText, decompressText } from "./compressedText.ts"
+import { countMachines, countMissing, LATE_START_MS } from "./machinePlan.ts"
+import {
+  createTaskQueue,
+  LOOK_AGAIN_MS,
+  type NamedTask,
+  type Task,
+  type TaskMemories,
+  type TaskReport
+} from "./taskQueue.ts"
+
+/** How long a question stays open before the one who asks has to ask again. Longer ones can be cut off on the way. */
+const ANSWER_LIMIT_MS = 20_000
+
+/** The computer that started the run says at least this often that it is still there. */
+export const SIGN_OF_LIFE_MS = 20_000
+const SILENCE_LIMIT_MS = SIGN_OF_LIFE_MS * 4
+
+export interface WorkRequest {
+  /** The tasks that this machine has finished, with their answers. */
+  /** Counts up with each request. The same number again means that the answer got lost. */
+  number: number
+  answers: readonly (readonly [id: number, text: string, report: TaskReport])[]
+  /** Whether it still has work. Then it doesn't wait for more. */
+  isAhead: boolean
+  /** How many tasks it does at once. */
+  pages: number
+}
+
+export interface WorkResponse {
+  tasks: readonly Task[]
+  isFinished: boolean
+}
+
+export interface Preparation {
+  /** The name of the stored files. */
+  files: string
+  settings: string
+}
+
+/** What a farm keeps from a project's last run, to make the next one faster. */
+export interface LastRun {
+  preparation: Preparation
+  /** How long the machines had been wanted before the Storybook came. */
+  waitedMs: number
+  tasks: TaskMemories
+  /** How long one page would have needed for the last run of everything, and for the last one of only what changed. */
+  workMs: { everything?: number; changes?: number }
+  /** How many pages a machine had. It depends on how much work the project's stories are. */
+  pages: number
+}
+
+export interface RunPlan {
+  /** How long the run should take at most, from the finished Storybook to the last answer. */
+  targetMs: number
+  /** The most machines that it gets, even if it then takes longer. */
+  machines: number
+  isPartial: boolean
+}
+
+/** How many machines start when nobody knows how much work there is. More can come once the tasks are there. */
+const FIRST_MACHINES = 5
+const USUAL_PAGES = 2
+
+/** How much of the time goes to sending the Storybook, to the first story, and to the last answer. */
+const AROUND_MS = 3000
+
+/** Of how many requests a machine can still ask for the answer again. It has one on its way for each page, and one more. */
+const MOST_REQUESTS = 50
+
+/** How many lost machines get another one in their place. If more are lost, the farm itself has a problem. */
+const MOST_REPLACED = 5
+
+/** How long to watch before deciding that a run is too slow. New machines take longer until they show how fast they are. */
+const WATCH_MS = 5000
+const WATCH_NEW_MS = LATE_START_MS + 2000
+
+/** For how many tasks a farm remembers how long they take. */
+const MOST_MEMORIES = 20_000
+
+/** One line of the answers that go back to where the run was started. */
+export type AnswerLine = { answer: string } | { problem: string } | { isFinished: true }
+
+/**
+ * Brings the machines of one run together with the computer that started it. It only uses what every web platform has, so a
+ * farm can put it wherever its machines can reach it. All of it is in memory, because a run takes seconds.
+ */
+export function createCoordinator(options: {
+  plan: RunPlan
+  lastRun?: LastRun | null
+  /** Starts machines. They count up from 0, and a run never uses the same number twice. */
+  onNeeded(this: void, machines: readonly number[]): void
+  /** Called when the run is finished, with what the next one can use. */
+  onFinished?(this: void, run: LastRun): void
+}) {
+  const { plan, lastRun, onFinished, onNeeded } = options
+  const startedAt = Date.now()
+  /** The machines that haven't stopped. */
+  const left = new Set<string>()
+  /** The ones that had no time to warm up, so their first tasks take longer than usual. */
+  const late = new Set<string>()
+  /** The ones that got work, with how many tasks each does at once. */
+  const crew = new Map<string, number>()
+  /** The last answers that each machine got, by the number of its request. */
+  const given = new Map<string, Map<number, Promise<WorkResponse>>>()
+  let count = 0
+  /** How many machines the run needs. The others may go. */
+  let wanted = 0
+  let preparedAt = 0
+  let nextReviewAt = 0
+  let replaced = 0
+  const lines: AnswerLine[] = []
+  // They are apart, so that an answer doesn't wake up hundreds of machines that wait for something else.
+  const forMachines = createSignal()
+  const forClient = createSignal()
+  let description: string | null = null
+  let preparation: Preparation | null = null
+  let waitedMs = 0
+  let isKept = false
+  let queue: ReturnType<typeof createTaskQueue> | null = null
+  let problem: string | null = null
+  let lastSeen = Date.now()
+
+  function fail(message: string) {
+    problem ??= message
+    lines.push({ problem })
+    forClient.send()
+    forMachines.send()
+  }
+
+  function lose(machine: string, reason: string) {
+    if (!left.delete(machine) || problem || queue?.isFinished()) {
+      return
+    }
+
+    // One that the run doesn't need goes on its own.
+    const isMissed = crew.delete(machine) || crew.size < wanted
+
+    if (isMissed) {
+      wanted -= 1
+    }
+
+    const cause = queue?.release(machine)
+
+    if (cause) {
+      fail(`One of the stories stops every machine that captures it. ${reason}\n${cause.text.slice(0, 200)}`)
+
+      return
+    }
+
+    if (isMissed && replaced < MOST_REPLACED) {
+      replaced += 1
+      addMachines(1)
+    } else if (left.size === 0) {
+      fail(`Every machine of the farm stopped. ${reason}`)
+    }
+
+    forMachines.send()
+  }
+
+  /** Waits until `read` returns something. After a while it returns null, and the one who asks has to ask again. */
+  async function waitFor<Value>(
+    signal: Signal,
+    read: () => Value | null,
+    everyMs = ANSWER_LIMIT_MS
+  ): Promise<Value | null> {
+    const end = Date.now() + ANSWER_LIMIT_MS
+
+    for (let value = read(); ; value = read()) {
+      if (value !== null || Date.now() >= end) {
+        return value
+      }
+
+      await signal.wait(Math.min(everyMs, end - Date.now()))
+    }
+  }
+
+  const pagesEach = () =>
+    crew.size > 0 ? sumBy([...crew.values()], (pages) => pages) / crew.size : (lastRun?.pages ?? USUAL_PAGES)
+
+  const timeLeft = () => plan.targetMs - AROUND_MS - (preparedAt > 0 ? Date.now() - preparedAt : 0)
+
+  function addMachines(most: number): void {
+    const added = Math.min(most, plan.machines - wanted)
+
+    if (added > 0) {
+      const numbers = Array.from({ length: added }, (_value, index) => count + index)
+      count += added
+      wanted += added
+      numbers.forEach((number) => {
+        left.add(String(number))
+
+        if (preparedAt > 0) {
+          late.add(String(number))
+        }
+      })
+      nextReviewAt = Date.now() + (added > wanted / 2 ? WATCH_NEW_MS : WATCH_MS)
+      onNeeded(numbers)
+    }
+  }
+
+  /** Decides before the Storybook is there how many machines to start. */
+  function startMachines(): void {
+    const workMs = lastRun?.workMs[plan.isPartial ? "changes" : "everything"]
+
+    addMachines(
+      workMs === undefined ? FIRST_MACHINES : countMachines({ workMs, pages: pagesEach(), withinMs: timeLeft() })
+    )
+  }
+
+  /** Now that the tasks are known, sends machines home that the run doesn't need, or adds some. */
+  function fitToTasks(tasks: ReturnType<typeof createTaskQueue>): void {
+    const load = { workMs: tasks.workLeftMs(), pages: pagesEach(), withinMs: timeLeft() }
+    const missing = countMissing(load, wanted)
+    nextReviewAt = Date.now() + WATCH_MS
+
+    if (missing > 0) {
+      addMachines(missing)
+    } else {
+      wanted = Math.min(wanted, countMachines(load))
+    }
+  }
+
+  /** Adds machines if the run would take too long. */
+  function review(tasks: ReturnType<typeof createTaskQueue>): void {
+    const now = Date.now()
+
+    if (now >= nextReviewAt) {
+      nextReviewAt = now + 1000
+      addMachines(countMissing({ workMs: tasks.workLeftMs(), pages: pagesEach(), withinMs: timeLeft() }, wanted))
+    }
+  }
+
+  /** Gives the same answer to the same request, because the tasks in a lost one would otherwise never be done. */
+  function workOnce(machine: string, request: WorkRequest): Promise<WorkResponse> {
+    const known = given.get(machine) ?? new Map<number, Promise<WorkResponse>>()
+    const response = known.get(request.number) ?? work(machine, request)
+    known.set(request.number, response)
+    known.delete(request.number - MOST_REQUESTS)
+    given.set(machine, known)
+
+    return response
+  }
+
+  async function work(machine: string, { answers, isAhead, pages }: WorkRequest): Promise<WorkResponse> {
+    for (const [id, answer, report] of answers) {
+      if (queue?.finish(machine, id, report, { isUsual: !late.has(machine) })) {
+        lines.push({ answer })
+      }
+    }
+
+    if (answers.length > 0) {
+      forClient.send()
+    }
+
+    if (queue && answers.length > 0) {
+      review(queue)
+    }
+
+    if (queue?.isFinished()) {
+      forMachines.send()
+      keepForNextRun(queue.memories())
+    }
+
+    const findWork = (): WorkResponse | null => {
+      if (problem || queue?.isFinished()) {
+        return { tasks: [], isFinished: true }
+      }
+
+      if (!queue) {
+        return null
+      }
+
+      // The first ones to ask are the ones that are ready.
+      if (!crew.has(machine) && crew.size >= wanted) {
+        return { tasks: [], isFinished: true }
+      }
+
+      crew.set(machine, pages)
+      const tasks = queue.take(machine, { isAhead, workers: wanted * pagesEach() })
+
+      return tasks.length > 0 ? { tasks, isFinished: false } : null
+    }
+
+    const response = isAhead ? findWork() : await waitFor(forMachines, findWork, LOOK_AGAIN_MS)
+
+    return response ?? { tasks: [], isFinished: false }
+  }
+
+  function keepForNextRun(tasks: TaskMemories) {
+    if (preparation && !isKept) {
+      isKept = true
+      // A run of only what changed doesn't make the farm forget the other stories. The oldest ones go in the end.
+      const all = [...Object.entries(lastRun?.tasks ?? {}).filter(([name]) => !tasks[name]), ...Object.entries(tasks)]
+      const workMs = { ...lastRun?.workMs, [plan.isPartial ? "changes" : "everything"]: queue?.nextWorkMs() }
+      onFinished?.({
+        preparation,
+        waitedMs,
+        workMs,
+        pages: pagesEach(),
+        tasks: Object.fromEntries(all.slice(-MOST_MEMORIES))
+      })
+    }
+  }
+
+  /** Waits for answers that the client doesn't have yet, and returns all of them. */
+  async function readAnswers(from: number): Promise<Response> {
+    const isThere = await waitFor(forClient, () => (from < lines.length || queue?.isFinished() ? true : null))
+
+    if (!isThere) {
+      return empty()
+    }
+
+    const next: AnswerLine[] = [...lines.slice(from), ...(queue?.isFinished() ? [{ isFinished: true } as const] : [])]
+
+    return new Response(await compressText(next.map((line) => JSON.stringify(line)).join("\n")), {
+      headers: { "content-type": "application/gzip" }
+    })
+  }
+
+  startMachines()
+
+  return {
+    /** How many machines the run needs, as far as that is known. */
+    machines: () => wanted,
+    /** Call this when a machine has stopped, or never started. */
+    lose,
+    /** Whether the machines have nothing left to do. */
+    isOver: () => problem !== null || queue?.isFinished() === true,
+    /** Whether the computer that started the run has been silent for so long that it must be gone. */
+    isAbandoned: () => Date.now() - lastSeen > SILENCE_LIMIT_MS,
+    /** Answers a machine. */
+    async answerMachine(machine: string, request: Request): Promise<Response> {
+      switch (routeOf(request)) {
+        case "POST /ready": {
+          description ??= await request.text()
+          forClient.send()
+
+          return empty()
+        }
+
+        case "GET /preparation": {
+          return answerWith(await waitFor(forMachines, () => preparation))
+        }
+
+        case "GET /last-preparation": {
+          return answerWith(lastRun?.preparation ?? null)
+        }
+
+        case "POST /work": {
+          return answerWith(await workOnce(machine, await request.json()))
+        }
+
+        case "POST /problem": {
+          lose(machine, await request.text())
+
+          return empty()
+        }
+
+        default: {
+          return new Response(null, { status: 404 })
+        }
+      }
+    },
+    /** Answers the computer that started the run. */
+    async answerClient(request: Request): Promise<Response> {
+      lastSeen = Date.now()
+
+      switch (routeOf(request)) {
+        case "POST /alive": {
+          return empty()
+        }
+
+        case "GET /machine": {
+          const found = await waitFor(forClient, () => problem ?? description)
+
+          return problem ? new Response(problem, { status: 500 }) : answerWith(found)
+        }
+
+        case "PUT /preparation": {
+          preparation = await request.json()
+          preparedAt = Date.now()
+          waitedMs = preparedAt - startedAt
+          forMachines.send()
+
+          return empty()
+        }
+
+        case "PUT /tasks": {
+          const tasks: NamedTask[] = JSON.parse(await decompressText(await request.blob()))
+
+          // Sending them again after a lost connection must not start the run again.
+          if (!queue) {
+            queue = createTaskQueue(tasks, lastRun?.tasks)
+            fitToTasks(queue)
+          }
+
+          forMachines.send()
+          forClient.send()
+
+          return empty()
+        }
+
+        case "GET /answers": {
+          const from = Number(new URL(request.url).searchParams.get("from"))
+
+          return readAnswers(from)
+        }
+
+        default: {
+          return new Response(null, { status: 404 })
+        }
+      }
+    }
+  }
+}
+
+export type Coordinator = ReturnType<typeof createCoordinator>
+
+/** The method and the last part of the path, such as `POST /work`. What comes before it depends on the farm. */
+function routeOf(request: Request): string {
+  const { pathname } = new URL(request.url)
+
+  return `${request.method} ${pathname.slice(pathname.lastIndexOf("/"))}`
+}
+
+/** Without a value, the one who asks has to ask again. */
+function answerWith<Value>(value: Value | null): Response {
+  return value === null ? empty() : Response.json(value)
+}
+
+const empty = () => new Response(null, { status: 204 })
+
+type Signal = ReturnType<typeof createSignal>
+
+/** Wakes up everyone who waits. */
+function createSignal() {
+  let wake: (() => void)[] = []
+
+  return {
+    send() {
+      const waiting = wake
+      wake = []
+      waiting.forEach((run) => run())
+    },
+    wait: (limitMs: number) =>
+      new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, limitMs)
+        wake.push(() => {
+          clearTimeout(timer)
+          resolve()
+        })
+      })
+  }
+}

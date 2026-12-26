@@ -1,7 +1,8 @@
 # Refracto on Cloudflare
 
 Keeps [Refracto](../refracto/README.md)'s images, runs, and Storybooks in Cloudflare R2, and hosts its review app on
-Cloudflare Workers. A team can then review a pull request in the browser, without running anything themselves.
+Cloudflare Workers. A team can then review a pull request in the browser, without running anything themselves. It can
+also [capture on many machines at once](#capture-on-a-farm).
 
 ## Keep images and runs in R2
 
@@ -98,6 +99,77 @@ repository on GitHub:
 | --------- | -------------------------------------------------------------------------------------- |
 | Variables | `REFRACTO_ADDRESS`, `REFRACTO_R2_BUCKET`                                               |
 | Secrets   | `REFRACTO_R2_ACCOUNT_ID`, `REFRACTO_R2_ACCESS_KEY_ID`, `REFRACTO_R2_SECRET_ACCESS_KEY` |
+
+## Capture on a farm
+
+`src/farm/farmWorker.ts` is a Worker that starts containers for each run and stops them when the last screenshot is
+done. It needs Cloudflare's Workers Paid plan. It has these connections and settings:
+
+| Name           | What it is                                                                                               |
+| -------------- | -------------------------------------------------------------------------------------------------------- |
+| `BUCKET`       | An R2 bucket for pictures and Storybooks. It can be the dashboard's                                      |
+| `KEY`          | A long random text that lets your own computer in. A secret. Leave it out if only GitHub uses the farm   |
+| `REPOSITORIES` | The repositories on GitHub whose workflows may use the farm, with a comma between them, as in `ada/shop` |
+
+First, put the image for the machines in Cloudflare's registry. It draws exactly like the
+[capture image](../refracto-container/README.md), because it is made from it:
+
+```sh
+docker build --file packages/refracto-cloudflare/farm-image/Dockerfile \
+  --build-arg CAPTURE_IMAGE=<the capture image> --tag refracto-farm:1 packages/refracto/src/farm
+cf containers push refracto-farm:1
+```
+
+These are the settings for Cloudflare's `cf` CLI. Put the address that the push printed into `reference`:
+
+```ts
+const farm = defineContainer({
+  name: "refracto-farm",
+  schedulingPolicy: "durable-object",
+  images: { farm: { reference: "registry.cloudflare.com/<account>/refracto-farm@sha256:<digest>" } }
+})
+
+export default defineConfig({
+  worker: {
+    name: "refracto-farm",
+    entrypoint: "packages/refracto-cloudflare/src/farm/farmWorker.ts",
+    compatibilityDate: "2026-12-25",
+    compatibilityFlags: ["nodejs_compat"],
+    workersDev: true,
+    env: {
+      BUCKET: bindings.r2({ name: "refracto-farm" }),
+      KEY: bindings.secret(),
+      REPOSITORIES: bindings.text("ada/shop")
+    },
+    exports: {
+      FarmMachine: exports.durableObject({ storage: "sqlite", container: farm }),
+      FarmRun: exports.durableObject({ storage: "sqlite" })
+    }
+  },
+  containers: [farm]
+})
+```
+
+Then name the farm in the project's [Refracto config](../refracto/README.md#capture-on-a-farm). A new version of
+Refracto works with the same image. Build a new one only when the capture image changes.
+
+The farm keeps each Storybook that it gets in `files/`. Let the bucket delete what is in there after 30 days with an
+[object lifecycle rule](https://developers.cloudflare.com/r2/buckets/object-lifecycles/). A run brings along what it
+needs, so it works without the older files. Leave `images/` alone, because the approved screenshots are in there.
+
+You pay only while machines run, by Cloudflare's
+[prices for containers](https://developers.cloudflare.com/containers/platform/pricing/). The farm uses as few machines
+as it can to finish within 30 seconds, which you can [change](../refracto/README.md#capture-on-a-farm). These runs were
+measured in December 2026, after each project's first one. The Workers Paid plan already includes some use every month,
+so small projects pay less:
+
+| Storybook                        | Screenshots | Machines | Time   | Cost   |
+| -------------------------------- | ----------- | -------- | ------ | ------ |
+| Refracto's review app            | 329         | 10       | 14.9 s | $0.012 |
+| Refracto's review app in 7 sizes | 2,184       | 61       | 18.7 s | $0.082 |
+| Simple stories without tests     | 2,000       | 29       | 11.0 s | $0.029 |
+
+The first run of a project captures every picture twice, so it costs about twice as much.
 
 ## Storybooks of forks
 

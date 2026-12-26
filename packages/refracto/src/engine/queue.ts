@@ -1,46 +1,56 @@
-export interface QueueWorker<Item, Result> {
-  run(item: Item): Promise<Result>
+export interface QueueWorker<Item> {
+  run(item: Item): Promise<void>
   stop(): Promise<void>
 }
 
 /**
- * Shares items between workers, each taking the next item when it is free. Results keep the order of the items.
- * If a worker rejects, the others finish their current item and stop.
+ * Shares items between workers, each taking the next item when it is free. `next` returns null when there are none left.
+ * If a worker rejects, the others finish their current item and stop. They don't wait for another one.
  */
-export async function runQueue<Item, Result>(options: {
-  items: readonly Item[]
+export async function runQueue<Item>(options: {
+  next(this: void, worker: number): Promise<Item | null>
   workers: number
-  startWorker(this: void): Promise<QueueWorker<Item, Result>>
-}): Promise<Result[]> {
-  const { items, startWorker } = options
-  const results: Result[] = []
-  let next = 0
+  startWorker(this: void): Promise<QueueWorker<Item>>
+}): Promise<void> {
+  const { next, startWorker, workers } = options
   let stopped = false
+  const failed = Promise.withResolvers<null>()
 
-  async function work() {
-    const worker = await startWorker()
+  const take = (index: number) => Promise.race([next(index), failed.promise])
+
+  async function work(index: number) {
+    let worker: QueueWorker<Item> | null = null
 
     try {
-      while (!stopped && next < items.length) {
-        const index = next
-        next += 1
-        results[index] = await worker.run(items[index]!)
+      worker = await startWorker()
+
+      for (let item = await take(index); item !== null && !stopped; item = await take(index)) {
+        await worker.run(item)
       }
     } catch (error) {
       stopped = true
+      failed.resolve(null)
       throw error
     } finally {
-      await worker.stop()
+      await worker?.stop()
     }
   }
 
-  const count = Math.min(Math.max(1, options.workers), items.length)
-  const outcomes = await Promise.allSettled(Array.from({ length: count }, work))
+  const outcomes = await Promise.allSettled(Array.from({ length: workers }, (_value, index) => work(index)))
   const failure = outcomes.find((outcome) => outcome.status === "rejected")
 
   if (failure) {
     throw failure.reason
   }
+}
 
-  return results
+/** Hands out the items of a list, one at a time. */
+export function takeInTurn<Item>(items: readonly Item[]): () => Promise<Item | null> {
+  const left = items.values()
+
+  return async () => {
+    const { done, value } = left.next()
+
+    return done ? null : value
+  }
 }

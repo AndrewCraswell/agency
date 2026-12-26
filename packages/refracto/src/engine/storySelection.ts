@@ -5,9 +5,10 @@ import type { AccessibilityResult, Box, RunRecord, StoryIdentity, StoryResult } 
 import type { StoryFingerprints } from "../contracts/storybookBuilder.ts"
 import { hashBytes } from "../hash.ts"
 import { markNewViolations } from "./accessibility.ts"
-import { findSameAnswers, type ExternalAnswer, type ExternalAnswers, type ExternalFileLog } from "./externalFiles.ts"
+import { findSameAnswers, type ExternalAnswer, type ExternalAnswers } from "./externalFiles.ts"
 import { leaveOutPasses } from "./reviewDetails.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
+import type { StoryTrace } from "./storyTrace.ts"
 
 /** Everything but the Storybook that decides how a capture turns out. */
 export interface CaptureConditions {
@@ -169,11 +170,10 @@ export function saveCaptures(options: {
   fingerprints: StoryFingerprints | null
   /** Every file that a story asked for, by path. Null for a file that isn't there. */
   requestedFiles: ReadonlyMap<string, Uint8Array | null>
-  externalFiles: Pick<ExternalFileLog, "answersTo" | "answers">
-  /** The keys of stories that asked for a file that nobody expected them to, so their fingerprints aren't complete. */
-  surprising: ReadonlySet<string>
+  /** What each captured story loaded, by its key. */
+  traces: ReadonlyMap<string, StoryTrace>
 }): SavedCaptures | null {
-  const { run, conditions, fingerprints, requestedFiles, externalFiles, surprising } = options
+  const { run, conditions, fingerprints, requestedFiles, traces } = options
   const { settings, environment, rendererId } = conditions
 
   if (!fingerprints || rendererId === null) {
@@ -182,9 +182,11 @@ export function saveCaptures(options: {
 
   const stories = run.results.flatMap(({ key, storyId, mode, outcome }): [string, SavedStory][] => {
     const fingerprint = fingerprintCapture(fingerprints, storyId, run.modes[mode])
-    const loaded = externalFiles.answersTo(key)
+    const { externalAnswers = null, files = [] } = traces.get(key) ?? {}
+    // It asked for a file that nobody expected it to, so its fingerprint isn't complete.
+    const isSurprising = files.some((file) => !fingerprints.expects(storyId, file))
 
-    if (outcome.status !== "captured" || fingerprint === null || !loaded || surprising.has(key)) {
+    if (outcome.status !== "captured" || fingerprint === null || !externalAnswers || isSurprising) {
       return []
     }
 
@@ -198,7 +200,7 @@ export function saveCaptures(options: {
             {
               fingerprint,
               image: visual.image,
-              externalAnswers: loaded,
+              externalAnswers: Object.keys(externalAnswers),
               content,
               ...(ignored && { ignored }),
               accessibility: leaveOutPasses(accessibility)
@@ -216,7 +218,7 @@ export function saveCaptures(options: {
     rendererId,
     shared: fingerprints.shared,
     requestedFiles: Object.fromEntries(files.map(([file, bytes]) => [file, hashFile(bytes)])),
-    externalAnswers: externalFiles.answers(),
+    externalAnswers: Object.assign({}, ...[...traces.values()].map((trace) => trace.externalAnswers)),
     stories: Object.fromEntries(stories)
   }
 }

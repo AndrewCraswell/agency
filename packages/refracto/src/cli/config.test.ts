@@ -87,3 +87,11 @@ it.each([
 
   await expect(loadConfig(directory)).rejects.toThrow(message)
 })
+
+it("refuses a second place for pictures, because a farm's machines only know the farm's own", async () => {
+  const directory = await createProject({
+    "refracto.config.ts": `export default { farm: { name: "a farm", images: {} }, blobs: { name: "elsewhere" } }`
+  })
+
+  await expect(loadConfig(directory)).rejects.toThrow("Leave out `blobs`")
+})

@@ -1,7 +1,7 @@
 import { readFile, rm } from "node:fs/promises"
 import path from "node:path"
 import { isMissing, writeFileSafely } from "../adapters/files.ts"
-import { serveSite, type SiteServer } from "../engine/siteServer.ts"
+import { readSiteFile, serveSite, type SiteServer } from "../engine/siteServer.ts"
 import type { RunStorybook } from "../review/model.ts"
 
 /** It is inside the build, so that a new build takes it away together with the old files. */
@@ -37,7 +37,7 @@ export function serveSavedStorybook(directory: string) {
     }
 
     if (runId && !served) {
-      served = { runId, site: await serveSite(directory) }
+      served = { runId, site: await serveSite((file) => readSiteFile(directory, file)) }
     }
 
     return served && { runId: served.runId, url: served.site.url }

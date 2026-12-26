@@ -1,18 +1,20 @@
 import path from "node:path"
 import { fileExists, writeFileSafely } from "../adapters/files.ts"
+import type { FarmSession } from "../contracts/captureFarm.ts"
 import { runStorybook } from "../engine/run.ts"
 import type { RunPart } from "../engine/runParts.ts"
 import { checkBuilder } from "../engine/storybookBuild.ts"
 import { plural } from "../plural.ts"
 import { readCaptures, writeCaptures } from "./capturesFile.ts"
 import { findCiProvider } from "./ci.ts"
-import { loadConfig } from "./config.ts"
+import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
 import { formatSeconds, print } from "./output.ts"
 import { startPart } from "./partFiles.ts"
 import { createRunBinary, readGitDetails } from "./processes.ts"
 import { reportRun } from "./reportRun.ts"
 import { forgetStorybook, saveStorybookRun } from "./savedStorybook.ts"
+import { startFarm } from "./startFarm.ts"
 
 /** How long the browsers can take to close before the terminal says why nothing is happening. */
 const CLOSING_NOTICE_MS = 1000
@@ -30,8 +32,34 @@ export interface RunFlags {
  * own, so it only fails when it couldn't finish.
  */
 export async function run(flags: RunFlags): Promise<number> {
+  const config = await loadConfig(process.cwd())
+
+  if (!config.farm) {
+    return captureStorybook(flags, config)
+  }
+
+  // The workflow on GitHub always names a part. `refracto parts` makes that the only one.
+  if (flags.part && flags.part.count > 1) {
+    throw new Error(
+      "A farm shares the stories between its own machines, so a run has only one part. Pass `--part 1/1`."
+    )
+  }
+
+  // The machines start while the Storybook is built, so nobody waits for them.
+  const farm = startFarm(config.farm, config, flags)
+  farm.catch(() => undefined)
+
+  try {
+    return await captureStorybook(flags, config, farm)
+  } catch (error) {
+    // The machines would otherwise wait for work until their time is up.
+    await farm.then((session) => session.close()).catch(() => undefined)
+    throw error
+  }
+}
+
+async function captureStorybook(flags: RunFlags, config: ResolvedConfig, farm?: Promise<FarmSession>): Promise<number> {
   const projectDir = process.cwd()
-  const config = await loadConfig(projectDir)
   const ci = findCiProvider()
   const git = await readGitDetails(projectDir, await ci?.readChange(process.env))
   const part = flags.part && (await startPart(DATA_DIR, flags.part, config.blobs))
@@ -72,6 +100,7 @@ export async function run(flags: RunFlags): Promise<number> {
     accessibility: flags.accessibility && config.accessibility,
     accessibilityCacheDir: path.join(DATA_DIR, "cache", "accessibility"),
     runner: config.runner,
+    farm: await farm,
     blobs: part?.blobs ?? config.blobs,
     records: config.records,
     onStart: ({ total, workers, keys, reason }) => {

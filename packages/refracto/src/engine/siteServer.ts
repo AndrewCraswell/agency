@@ -4,30 +4,42 @@ import path from "node:path"
 import { isString } from "es-toolkit"
 import { contentTypeOf } from "./contentTypes.ts"
 
+/** Reads a file by its path. Returns null when there is none. */
+export type ReadFile = (this: void, file: string) => Promise<Uint8Array | null>
+
 export interface SiteServer {
   url: string
-  /** Returns every file of the build that a page has asked for, by path. Null for one that isn't there. */
-  readRequestedFiles(this: void): Promise<Map<string, Uint8Array | null>>
+  /** Returns the path of every file of the build that a page has asked for since the last call, even if it isn't there. */
+  takeRequestedFiles(this: void): string[]
+  /**
+   * Serves another Storybook from now on. Returns false if a browser can still have a file that the new one has with other
+   * content, or that is no longer there although the new one asks for it. Such a browser must not be used again.
+   */
+  replaceFiles(this: void, files: ReadonlyMap<string, Uint8Array>): Promise<boolean>
   close(): Promise<void>
 }
 
 /** Reads a file of the build the way the server does. Returns null when there is none, or when it is somewhere else. */
 export async function readSiteFile(buildDir: string, file: string): Promise<Uint8Array | null> {
   const root = path.resolve(buildDir)
-  const fullPath = path.join(root, file === "" || file.endsWith("/") ? `${file}index.html` : file)
+  const fullPath = path.join(root, toFileName(file))
 
   return fullPath.startsWith(root + path.sep) ? readFile(fullPath).catch(() => null) : null
 }
 
 /**
- * Serves a finished Storybook to capture browsers on this machine. `extraFiles` are served from memory by path.
+ * Serves a finished Storybook to capture browsers on this machine. `readSiteFile` reads its files, and `extraFiles` are served from memory by path.
  * Files are cached for good, because the build doesn't change while the server runs and each server has its own port.
  */
 export async function serveSite(
-  buildDir: string,
-  extraFiles: Readonly<Record<string, Uint8Array>> = {}
+  readSiteFile: ReadFile,
+  extraFiles: Readonly<Record<string, Uint8Array>> = {},
+  { isReplacedLater = false }: { isReplacedLater?: boolean } = {}
 ): Promise<SiteServer> {
+  let readFile = readSiteFile
+  let isFinal = !isReplacedLater
   const files = new Map<string, Promise<Uint8Array | null>>()
+  let requested: string[] = []
 
   function find(pathname: string): Uint8Array | Promise<Uint8Array | null> {
     const extraFile = extraFiles[pathname]
@@ -37,10 +49,17 @@ export async function serveSite(
     }
 
     const file = pathname.slice(1)
-    const known = files.get(file) ?? readSiteFile(buildDir, file)
-    files.set(file, known)
+    const known = files.get(file)
 
-    return known
+    if (known) {
+      return known
+    }
+
+    const reading = readFile(file)
+    files.set(file, reading)
+    requested.push(file)
+
+    return reading
   }
 
   const server = createServer(async (request, response) => {
@@ -54,7 +73,7 @@ export async function serveSite(
     }
 
     response.writeHead(200, {
-      "cache-control": "public, max-age=31536000, immutable",
+      "cache-control": isFinal || isNamedByContent(pathname) ? "public, max-age=31536000, immutable" : "no-store",
       "content-length": body.byteLength,
       "content-type": contentTypeOf(pathname)
     })
@@ -74,8 +93,23 @@ export async function serveSite(
 
   return {
     url: `http://127.0.0.1:${address.port}`,
-    readRequestedFiles: async () =>
-      new Map(await Promise.all([...files].map(async ([file, bytes]) => [file, await bytes] as const))),
+    takeRequestedFiles() {
+      const taken = requested
+      requested = []
+
+      return taken
+    },
+    async replaceFiles(newFiles) {
+      const kept = [...files.keys()].filter((file) => isNamedByContent(`/${file}`))
+      const bytes = new Map(await Promise.all(kept.map(async (file) => [file, await files.get(file)!] as const)))
+      readFile = async (file) => newFiles.get(toFileName(file)) ?? null
+      isFinal = true
+      files.clear()
+      // The browser won't ask for these again, so nobody would know that the new Storybook uses them.
+      requested = kept.filter((file) => newFiles.has(file))
+
+      return areSafeToKeep(bytes, newFiles)
+    },
     async close() {
       const closed = new Promise<void>((resolve) => server.close(() => resolve()))
       server.closeAllConnections()
@@ -83,6 +117,66 @@ export async function serveSite(
     }
   }
 }
+
+/** The file that a path stands for. A folder stands for its index page. */
+export function toFileName(file: string): string {
+  return file === "" || file.endsWith("/") ? `${file}index.html` : file
+}
+
+/** Vite and webpack put a hash of the content in the names of a build's own files. */
+function isNamedByContent(pathname: string): boolean {
+  return /[-.][\w-]{8,}\.\w+$/.test(pathname)
+}
+
+/**
+ * A browser may keep a file if the new Storybook has the same one, or has none and never asks for it. That is only sure for
+ * code with a hash in its name, because the name has to be written out where it is used. A Storybook can put any other name
+ * together while it runs, such as `product-${kind}.png`.
+ */
+function areSafeToKeep(
+  kept: ReadonlyMap<string, Uint8Array | null>,
+  newFiles: ReadonlyMap<string, Uint8Array>
+): boolean {
+  const gone = new Set<string>()
+
+  for (const [file, bytes] of kept) {
+    const newBytes = newFiles.get(file)
+
+    if (!newBytes) {
+      const nameEnd = readNameEnd(file, file.lastIndexOf("."))
+
+      if (!/\.(?:css|js|mjs)$/.test(file) || !/[\dA-Z_]/.test(nameEnd)) {
+        return false
+      }
+
+      gone.add(nameEnd)
+    } else if (!bytes || Buffer.compare(bytes, newBytes) !== 0) {
+      return false
+    }
+  }
+
+  return gone.size === 0 || ![...newFiles].some(([file, bytes]) => mentionsAny(file, bytes, gone))
+}
+
+/** Looks at what comes before each dot, because searching for hundreds of names one by one takes too long. */
+function mentionsAny(file: string, bytes: Uint8Array, nameEnds: ReadonlySet<string>): boolean {
+  if (!/\.(?:css|html|js|json|mjs)$/.test(file)) {
+    return false
+  }
+
+  const text = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("latin1")
+
+  for (let dot = text.indexOf("."); dot !== -1; dot = text.indexOf(".", dot + 1)) {
+    if (nameEnds.has(readNameEnd(text, dot))) {
+      return true
+    }
+  }
+
+  return false
+}
+
+/** The part of a name that comes from the file's content is right before its last dot. */
+const readNameEnd = (text: string, dot: number) => text.slice(Math.max(0, dot - 8), dot)
 
 /** Reads the path from an address, or from what a browser asks this server for. Returns null if it isn't valid. */
 export function readPathname(url: string | undefined): string | null {

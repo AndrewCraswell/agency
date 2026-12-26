@@ -20,6 +20,7 @@ import { takeScreenshot } from "./screenshot.ts"
 import { readPathname } from "./siteServer.ts"
 import type { ScreenshotSettings } from "./stabilizers/builtIn.ts"
 import { isBuiltIn } from "./stabilizers/list.ts"
+import type { StepClock } from "./stepTimes.ts"
 import { recordTest, type RecordedTest } from "./testRecorder.ts"
 import { withLimit } from "./withLimit.ts"
 
@@ -72,9 +73,15 @@ export interface RequestWatcher {
 }
 
 export async function openStoryPage(
-  options: RequestWatcher & { browser: Browser; siteUrl: string; stabilizers: PreparedStabilizers; timeoutMs: number }
+  options: RequestWatcher & {
+    browser: Browser
+    siteUrl: string
+    stabilizers: PreparedStabilizers
+    timeoutMs: number
+    clock: StepClock
+  }
 ): Promise<StoryPage> {
-  const { browser, siteUrl, stabilizers, timeoutMs } = options
+  const { browser, clock, siteUrl, stabilizers, timeoutMs } = options
   const { origin } = new URL(siteUrl)
   const context = await browser.newContext(CONTEXT_OPTIONS)
   const page = await context.newPage()
@@ -140,11 +147,15 @@ export async function openStoryPage(
   /** Opens a story, then waits for it to finish and to stop changing. */
   async function openStory(url: string, stillness: Stillness): Promise<Exclude<StoryReadiness, { status: "left" }>> {
     try {
-      await page.goto(url, { waitUntil: "commit", timeout: timeoutMs })
-      const readiness = await withLimit(page.evaluate(waitForStory, { url, timeoutMs }), timeoutMs + RESPONSE_LIMIT_MS)
+      await clock.time("open", page.goto(url, { waitUntil: "commit", timeout: timeoutMs }))
+
+      const readiness = await clock.time(
+        "render",
+        withLimit(page.evaluate(waitForStory, { url, timeoutMs }), timeoutMs + RESPONSE_LIMIT_MS)
+      )
 
       if (readiness.status === "ready") {
-        const rest = await waitForPage(stillness)
+        const rest = await clock.time("settle", waitForPage(stillness))
 
         if (!rest.isStill) {
           const message = describeTimeout(rest.waitingFor, timeoutMs)
@@ -168,8 +179,7 @@ export async function openStoryPage(
   return {
     page,
     async capture(identity, mode, { settle = false } = {}) {
-      await applyMode(mode)
-      await clearStorage()
+      await clock.time("reset", applyMode(mode).then(clearStorage))
       requests.reset()
       const readiness = await openStory(storyUrl(siteUrl, identity, mode), settle ? SETTLED : STILL)
 
@@ -177,15 +187,15 @@ export async function openStoryPage(
         return { ...readiness, ...(await takeLastLook(page, stabilizers.screenshot)) }
       }
 
-      await draw()
+      await clock.time("draw", draw())
       const takePicture = (part?: Box) => takeScreenshot(page, timeoutMs, stabilizers.screenshot, part)
-      const image = await takePicture()
+      const image = await clock.time("screenshot", takePicture())
 
       // The page answers in this order, so it is measured before anything is hidden.
-      const [content, ignored] = await Promise.all([
-        page.evaluate(measureContent),
-        captureWithoutIgnored(page, takePicture)
-      ])
+      const [content, ignored] = await clock.time(
+        "measure",
+        Promise.all([page.evaluate(measureContent), captureWithoutIgnored(page, takePicture)])
+      )
 
       const { accessibility, test } = readiness
 

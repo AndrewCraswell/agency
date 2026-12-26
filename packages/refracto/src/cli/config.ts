@@ -15,8 +15,8 @@ import type { Stabilizer } from "../contracts/stabilizer.ts"
 import { writeFunction } from "../engine/pageStabilizers.ts"
 import { isBuiltIn, listStabilizers } from "../engine/stabilizers/list.ts"
 
-export type ResolvedConfig = Required<Omit<RefractoConfig, "storybooks" | "workers">> &
-  Pick<RefractoConfig, "storybooks" | "workers"> & {
+export type ResolvedConfig = Required<Omit<RefractoConfig, "farm" | "storybooks" | "workers">> &
+  Pick<RefractoConfig, "farm" | "storybooks" | "workers"> & {
     /** Relative to the project, or null when it has none. */
     configFile: string | null
   }
@@ -92,6 +92,9 @@ const configSchema = z.strictObject({
   builder: adapter<NonNullable<RefractoConfig["builder"]>>().optional(),
   packageManager: adapter<NonNullable<RefractoConfig["packageManager"]>>().optional(),
   runner: adapter<NonNullable<RefractoConfig["runner"]>>().optional(),
+  farm: adapter<NonNullable<RefractoConfig["farm"]>>().optional(),
+  machines: z.int().positive().optional(),
+  targetMs: z.number().positive().optional(),
   blobs: adapter<NonNullable<RefractoConfig["blobs"]>>().optional(),
   records: adapter<NonNullable<RefractoConfig["records"]>>().optional(),
   storybooks: adapter<NonNullable<RefractoConfig["storybooks"]>>().optional(),
@@ -120,6 +123,13 @@ export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
 
   const config = parsed.data
 
+  // Its machines keep the pictures in the farm, so a review would look for them in the wrong place.
+  if (config.farm && config.blobs) {
+    throw new Error(
+      `${found?.filepath ?? "The config"} has a problem.\nA farm keeps the pictures itself. Leave out \`blobs\`.`
+    )
+  }
+
   return {
     configFile: found && path.relative(projectDir, found.filepath),
     project: config.project ?? (await readPackageName(projectDir)),
@@ -131,7 +141,10 @@ export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
     builder: config.builder ?? vite(),
     packageManager: config.packageManager ?? pnpm(),
     runner: config.runner ?? localRunner(),
-    blobs: config.blobs ?? localFolder(),
+    farm: config.farm,
+    machines: config.machines ?? 200,
+    targetMs: config.targetMs ?? 30_000,
+    blobs: config.blobs ?? config.farm?.images ?? localFolder(),
     records: config.records ?? localFiles(),
     storybooks: config.storybooks,
     reporters: config.reporters ?? [json(), junit()]
