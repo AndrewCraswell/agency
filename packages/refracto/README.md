@@ -460,6 +460,9 @@ stories, so it adds none of Refracto's other code to your Storybook. It also has
 
 Each adapter must pass the shared tests for its contract in `src/contract-tests/`.
 
+Every new Refracto package, such as an adapter for another cloud, needs a folder name that starts with `refracto`, a
+copy of [LICENSE](LICENSE), and `"license": "FSL-1.1-MIT"` in its `package.json`.
+
 ## License
 
 Refracto is fair source. All of its packages use the [Functional Source License](LICENSE) (FSL-1.1-MIT):
