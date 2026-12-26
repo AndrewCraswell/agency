@@ -808,7 +808,7 @@ What makes it fast, each measured with the review app's own Storybook on machine
   the project's last one. Then the same pages load the new one. A file is only kept if its name contains its hash.
 - **One queue, and the slowest stories first.** Each machine asks for more when it has almost nothing left. The farm
   remembers how long each story took, starts with the slowest, and hands out work by expected time. A story that takes
-  unusually long is also given to a second machine.
+  unusually long is also given to a second machine, and later to a third and fourth.
 - **Two pages for each machine, or four.** Four of a cloud's processors are usually two real ones. With heavy stories, more
   than two pages only slow each other down. With light ones, four finish 40% more. Projects differ too much for one number,
   so each machine measures how busy two pages keep it. It adds the other two once the processors and the memory have room

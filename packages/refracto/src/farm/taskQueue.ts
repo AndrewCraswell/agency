@@ -1,12 +1,15 @@
 import { partition, sumBy } from "es-toolkit"
 
-/** How many machines may work on the same task at once. */
-const MOST_COPIES = 2
+/**
+ * How many machines may work on the same task at once. The second one can be just as slow, for example because its page still
+ * has to start.
+ */
+const MOST_COPIES = 4
 
 /** How many machines a task may lose before it counts as the reason why they stopped. */
 const MOST_LOSSES = 3
 
-/** How much longer than expected a task has to take before another machine tries it too. */
+/** How much longer than expected the last machine has to take before another one tries the task too. */
 const SLOW_FACTOR = 2
 const SLOWEST_START_MS = 1000
 
@@ -139,11 +142,12 @@ export function createTaskQueue(
 
     const usual = usualMs || median([...learned.values()].map(({ ms }) => ms))
     const startOf = ({ takers }: TaskState) => Math.min(...takers.values())
+    const lastStartOf = ({ takers }: TaskState) => Math.max(...takers.values())
     const limitOf = ({ expectedMs }: TaskState) => Math.max((expectedMs ?? usual) * SLOW_FACTOR, SLOWEST_START_MS)
     const open = tasks.filter(({ isDone, takers }) => !isDone && takers.size > 0 && takers.size < MOST_COPIES)
 
     const slow = open
-      .filter((task) => now() - startOf(task) > limitOf(task))
+      .filter((task) => now() - lastStartOf(task) > limitOf(task))
       .toSorted((a, b) => startOf(a) - startOf(b))
 
     // Hundreds of machines ask at once near the end of a run, and most of them would get the same answer: not yet.
