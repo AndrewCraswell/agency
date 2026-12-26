@@ -42,8 +42,8 @@ export async function buildStorybook(options: {
 }
 
 /**
- * Finds the script that builds the Storybook, in the same order as Chromatic, and then by the usual names. Returns null
- * when the project has none, so that Storybook's own command has to do it.
+ * Finds the script that builds the Storybook: in the same order as Chromatic, then by similar names, then by what it runs.
+ * Returns null when the project has none, so that Storybook's own command has to do it.
  */
 export function findBuildScript(scripts: Readonly<Record<string, string>>, name?: string): string | null {
   const names = Object.keys(scripts)
@@ -61,6 +61,15 @@ export function findBuildScript(scripts: Readonly<Record<string, string>>, name?
     names.find((script) => /^build.*storybook$/i.test(script)) ??
     // A longer name is often a variant for something else, such as `build:storybook:docs`.
     names.find((script) => /^build.*storybook/i.test(script)) ??
+    // The shortest name comes first here, too.
+    names.toSorted((left, right) => left.length - right.length).find((script) => endsWithBuild(scripts[script]!)) ??
     null
   )
+}
+
+/** Whether the last command of a script builds a Storybook. Refracto's own arguments go to that one. */
+function endsWithBuild(script: string): boolean {
+  const lastCommand = script.split(/&&|\|\||[;|&]/).at(-1)!
+
+  return /(?:^|[\s/])(?:storybook|sb) build(?:\s|$)|:build-storybook(?:[\s:]|$)/.test(lastCommand)
 }

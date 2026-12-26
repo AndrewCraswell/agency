@@ -31,6 +31,14 @@ it.each([
   ["a similar name", { build: "vite build", "build:storybook": "storybook build" }, "build:storybook"],
   ["the shortest similar name", { "build:storybook:docs": "a", "build:storybook": "b" }, "build:storybook"],
   ["a longer name when there is no other", { "build-storybook:ci": "a" }, "build-storybook:ci"],
+  ["one that runs the build", { "storybook:build": "storybook build -o dist -c .storybook" }, "storybook:build"],
+  [
+    "the shortest one that runs the build",
+    { "storybook-build-staging": "ENV=staging storybook build", "storybook-build": "ENV=production storybook build" },
+    "storybook-build"
+  ],
+  ["one that runs Angular's build", { docs: "ng run shop:build-storybook" }, "docs"],
+  ["none that does something else after the build", { docs: "storybook build && node upload.js" }, null],
   ["none that only runs before the build", { "prebuild:storybook": "a", storybook: "storybook dev" }, null]
 ])("picks %s", (_name, scripts, expected) => {
   expect(findBuildScript(scripts)).toBe(expected)

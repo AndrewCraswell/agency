@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Find the script that builds the Storybook by what it runs, too, such as `storybook:build`.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
