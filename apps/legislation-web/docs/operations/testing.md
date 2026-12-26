@@ -120,3 +120,26 @@ or production latency. This documentation move ran no tests or verification.
 For component browser review, `pnpm --filter legislation-web storybook` serves the production components at
 `http://127.0.0.1:6007`. Its Vite watcher excludes `.next` build output so generated HTML cannot repeatedly reload
 the preview during another Next build. Source changes still update the preview normally.
+
+## Story tests
+
+The `storybook` test project opens every story in headless Chromium. A story fails when it throws, when its `play` steps
+fail, or when an error boundary catches an error in it. The last check is in `.storybook/preview.tsx`, because a
+boundary shows its fallback and Storybook would count the story as working. `pnpm storybook:build` finds none of these:
+it passes even when every story is broken.
+
+CI runs these tests on every pull request. The push hook and `pnpm verify` don't, so running them locally is optional.
+
+Stories run at 1200 by 900 pixels unless they set their own viewport. Run all stories, or one file, with:
+
+```powershell
+pnpm exec vp test run --project storybook
+pnpm exec vp test run --project storybook DiffViewer
+```
+
+The project needs the Chromium that matches the app's Playwright version. Install it once, and again after a Playwright
+update:
+
+```powershell
+pnpm exec playwright install chromium
+```

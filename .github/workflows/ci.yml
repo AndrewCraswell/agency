@@ -36,11 +36,14 @@ jobs:
           HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: node scripts/legislation-change-detection.mjs --base "$BASE_SHA" --head "$HEAD_SHA"
 
-  # Its check is "Required verification / Verify (ubuntu-latest)". No branch rule or workflow needs it by name.
+  # A rule on GitHub blocks merging into `main` until "Required verification / Verify (ubuntu-latest)" passes. It needs
+  # the check by that name, so change the rule too when you rename this job.
   verify:
     name: Required verification
     uses: betterapps-hq/pipelines/.github/workflows/ci-verify.yml@main
     with:
+      # Storybook tests stay out of the push hook and `pnpm verify`, so CI runs them here.
+      command: pnpm verify && pnpm --filter legislation-web exec vp test run --project storybook
       # The full history this job has always fetched.
       fetch-depth: 0
       # A called workflow doesn't get this one's env, so its settings go here. Vitest's workers are capped to keep
@@ -51,8 +54,8 @@ jobs:
         TURBO_TEAM=${{ vars.TURBO_TEAM }}
       prepare: |
         sudo apt-get update && sudo apt-get install --yes ngspice
-        # Storybook browser tests run through Playwright.
-        pnpm --filter blog-writer exec playwright install --with-deps chromium
+        # Legislation's Storybook tests run in the Chromium of its own Playwright version.
+        pnpm --filter legislation-web exec playwright install --with-deps chromium
     secrets:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
