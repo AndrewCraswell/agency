@@ -52,8 +52,8 @@ export interface ExternalAnswer {
 }
 
 /**
- * An answer, and all others that it could be. When the browser takes a file from its memory, nothing tells which one of its
- * earlier requests brought that file.
+ * An answer, and all others that it could be. When the browser has a file already, nothing tells which one of its earlier
+ * requests brought it.
  */
 interface ReceivedAnswer extends ExternalAnswer {
   others?: readonly ExternalAnswer[]
@@ -70,10 +70,31 @@ export type ExternalAnswers = Readonly<Record<string, ExternalAnswer>>
 /** What Chromium says about a file that it took from its memory. It doesn't show the content then. */
 const FROM_MEMORY = "No data found for resource"
 
+async function readBody(response: Pick<Response, "body">): Promise<Uint8Array | "from memory"> {
+  try {
+    return await response.body()
+  } catch (error) {
+    if (String(error).includes(FROM_MEMORY)) {
+      return "from memory"
+    }
+
+    throw error
+  }
+}
+
+/** All that a page got from one address. Its memory can hold nothing else. */
+interface Received {
+  /** Every different answer to a request that can be made again, by name. */
+  known: Map<string, ExternalAnswer>
+  /** Every different file, also from other requests. */
+  files: Set<string>
+}
+
+const UNKNOWN_FILE = "unknown"
+
 /** Reads what one page gets from other hosts. */
 export function createAnswerReader() {
-  /** Every different answer that the page got from an address, by name. Its memory can hold nothing else. */
-  const received = new Map<string, Map<string, ExternalAnswer>>()
+  const received = new Map<string, Received>()
 
   /** Returns null when there is no file, or when asking for it again could do or get something else. */
   return async (request: AnsweredRequest): Promise<ReceivedAnswer | null> => {
@@ -84,8 +105,8 @@ export function createAnswerReader() {
     }
 
     const url = request.url()
-    const known = received.get(url) ?? new Map<string, ExternalAnswer>()
-    received.set(url, known)
+    const { known, files } = received.get(url) ?? { known: new Map<string, ExternalAnswer>(), files: new Set<string>() }
+    received.set(url, { known, files })
 
     try {
       const { asked = [], other = [] } = Object.groupBy(Object.entries(await request.allHeaders()), ([name]) =>
@@ -94,6 +115,8 @@ export function createAnswerReader() {
 
       // The host can choose its answer by a cookie or a key, and those may not be kept.
       if (!other.every(([name]) => UNIMPORTANT_HEADERS.test(name))) {
+        files.add(UNKNOWN_FILE)
+
         return null
       }
 
@@ -102,15 +125,33 @@ export function createAnswerReader() {
       )
 
       const sent: ExternalRequest = Object.fromEntries(asked)
-      const answer = { url, request: sent, hash: hashAnswer(await response.body(), headers, sent) }
+      const body = await readBody(response)
+
+      if (body !== "from memory") {
+        files.add(hashAnswer(body, headers, {}))
+      }
+
+      // Browsers always send what they accept. Without it, these are only the headers that Chromium knew before it found
+      // the file in its cache. No host ever got such a request, and it can answer with another file.
+      if (body === "from memory" || sent.accept === undefined) {
+        const [first, ...others] = known.values()
+
+        const isSameFile =
+          body === "from memory"
+            ? files.size === 1
+            : [...known.values()].every(({ request: earlier, hash }) => hash === hashAnswer(body, headers, earlier))
+
+        return first && isSameFile ? { ...first, others } : null
+      }
+
+      const answer = { url, request: sent, hash: hashAnswer(body, headers, sent) }
       known.set(nameAnswer(answer), answer)
 
       return answer
-    } catch (error) {
-      const [first, ...others] = known.values()
-      const isSameFile = others.every(({ hash }) => hash === first?.hash)
+    } catch {
+      files.add(UNKNOWN_FILE)
 
-      return first && isSameFile && String(error).includes(FROM_MEMORY) ? { ...first, others } : null
+      return null
     }
   }
 }
