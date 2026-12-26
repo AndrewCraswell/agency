@@ -9,16 +9,16 @@ const TARGET_MS = 30_000
  * how long the first run and the later ones may take, and `machines` is how many the later ones may get.
  */
 it.each<[string, ProjectKind, { firstMs?: number; laterMs?: number; machines: number }]>([
-  ["light stories", { stories: 1000, storyMs: 900, startMs: 1000, load: 0.2 }, { machines: 20 }],
+  ["light stories", { stories: 500, storyMs: 900, startMs: 1000, load: 0.2 }, { machines: 10 }],
   [
     "all of the code in a single file that is new in each build",
     { stories: 500, storyMs: 750, startMs: 15_000, load: 0.5, newCode: 1, machineSpread: 0.36, sendMs: 7000 },
     { firstMs: 60_000, laterMs: 50_000, machines: 30 }
   ],
   [
-    "a cloud whose machines slow each other down when more than 20 are busy",
-    { stories: 1000, storyMs: 900, startMs: 1000, load: 0.2, busyMachines: 20 },
-    { firstMs: 45_000, machines: 30 }
+    "a cloud whose machines slow each other down when more than 10 are busy",
+    { stories: 500, storyMs: 900, startMs: 1000, load: 0.2, busyMachines: 10 },
+    { firstMs: 45_000, machines: 15 }
   ],
   [
     "a few very slow tests",

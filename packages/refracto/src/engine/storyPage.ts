@@ -166,7 +166,7 @@ export async function openStoryPage(
       )
 
       if (startedMs !== null) {
-        clock.add("start", startedMs)
+        clock.note("start", startedMs)
       }
 
       if (readiness.status === "ready") {

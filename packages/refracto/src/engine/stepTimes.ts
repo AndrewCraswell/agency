@@ -6,7 +6,7 @@ export const CAPTURE_STEPS = [
   "open",
   /** Until Storybook has loaded, the story is there, and its test has finished. */
   "render",
-  /** Until the code of Storybook and of the story is loaded. `render` contains it too. */
+  /** Until the code of Storybook and of the story is loaded, in the first capture. `render` contains it too. */
   "start",
   /** Until the page's requests end and it stops changing. */
   "settle",
@@ -29,8 +29,8 @@ export type StepTimes = Partial<Record<CaptureStep, number>>
 /** Adds up how long each step of a story takes, in milliseconds. */
 export interface StepClock {
   time<Result>(this: void, step: CaptureStep, work: Promise<Result>): Promise<Result>
-  /** Adds a time that the page has measured. */
-  add(this: void, step: CaptureStep, ms: number): void
+  /** Notes a time that the page has measured. A second capture of the same story doesn't change it. */
+  note(this: void, step: CaptureStep, ms: number): void
   /** Returns the times since the last call. */
   take(this: void): StepTimes
 }
@@ -43,7 +43,9 @@ export function createStepClock(): StepClock {
   }
 
   return {
-    add,
+    note(step, ms) {
+      times[step] ??= ms
+    },
     async time(step, work) {
       const startedAt = performance.now()
 
