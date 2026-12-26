@@ -21,13 +21,10 @@ interface Environment {
 const MOST_MACHINES = 250
 
 /**
- * What each machine has. Two pages always work at once, and up to four when the stories are light. A browser with four
- * needs less than 3 GB.
+ * What each machine has. Usually two pages work at once, up to four when the stories are light, and only one when more would
+ * be too much for the memory. For most projects, a browser with four needs less than 3 GB.
  */
 const MACHINE = { vcpu: 4, memoryMib: 4096, diskMb: 4000 }
-
-/** How long a machine takes to start and to warm up. Waiting costs little, because an idle processor is free. */
-const GET_READY_MS = 14_000
 
 /** No machine stays longer than this, whatever goes wrong. */
 const MACHINE_LIMIT_MS = 30 * 60 * 1000
@@ -91,9 +88,6 @@ export class FarmRun extends DurableObject<Environment> {
   #coordinator: Coordinator | null = null
   /** The machines that have been told to start. */
   #started: number[] = []
-  /** The ones that don't have to start yet. Null once they have. */
-  #waiting: number[] | null = []
-  #startsAt: ReturnType<typeof setTimeout> | undefined
   #awake: ReturnType<typeof setTimeout> | undefined
   /** From then on, no machine may start. */
   #isClosed = false
@@ -111,13 +105,7 @@ export class FarmRun extends DurableObject<Environment> {
     this.#coordinator = createCoordinator({
       plan,
       lastRun,
-      onNeeded: (machines) => {
-        if (this.#waiting) {
-          this.#waiting.push(...machines)
-        } else {
-          this.#startMachines(machines)
-        }
-      },
+      onNeeded: (machines) => this.#startMachines(machines),
       onFinished: (run) => {
         const bytes = new TextEncoder().encode(JSON.stringify(run))
         this.ctx.waitUntil(objects.write(lastKey, bytes, { contentType: "application/json" }))
@@ -125,9 +113,6 @@ export class FarmRun extends DurableObject<Environment> {
     })
 
     this.#stayAwake()
-
-    // Machines cost money while they wait. If the Storybook comes sooner than last time, they start right then.
-    this.#startsAt = setTimeout(() => this.#stopWaiting(), Math.max(0, (lastRun?.waitedMs ?? 0) - GET_READY_MS))
 
     return this.#coordinator.machines()
   }
@@ -139,12 +124,6 @@ export class FarmRun extends DurableObject<Environment> {
         this.#stayAwake()
       }
     }, STAY_AWAKE_MS)
-  }
-
-  #stopWaiting(): void {
-    const machines = this.#waiting ?? []
-    this.#waiting = null
-    this.#startMachines(machines)
   }
 
   #startMachines(machines: readonly number[]): void {
@@ -184,7 +163,6 @@ export class FarmRun extends DurableObject<Environment> {
 
   async close(): Promise<void> {
     this.#isClosed = true
-    clearTimeout(this.#startsAt)
     const started = await this.ctx.storage.get<StartedMachines>(STARTED)
 
     // If one of them can't be stopped now, the alarm tries again.
@@ -221,11 +199,6 @@ export class FarmRun extends DurableObject<Environment> {
       await this.close()
 
       return new Response(null, { status: 204 })
-    }
-
-    // Only a run that has its Storybook asks for a machine.
-    if (new URL(request.url).pathname.endsWith("/machine")) {
-      this.#stopWaiting()
     }
 
     return this.#coordinator.answerClient(request)

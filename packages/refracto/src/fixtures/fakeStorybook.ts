@@ -21,7 +21,7 @@ const freezeAnimations = () => {
   document.body.clientHeight
   off.remove()
 }
-const show = (run) => run().then(() => {
+const show = (run) => Promise.resolve(emit("storyPrepared")).then(run).then(() => {
   if (navigator.userAgent.includes("StorybookTestRunner")) { freezeAnimations() }
   emit("storyFinished", { status: "success", reporters: [] })
 })`
@@ -34,14 +34,17 @@ export const pageWith = (scripts: string) =>
  * the story's animations for test runners, and sends the same events. It takes milliseconds to make, and it can fail in
  * ways a real story rarely does on demand.
  */
-export async function createFakeStorybook(stories: Readonly<Record<string, string>>): Promise<string> {
+export async function createFakeStorybook(
+  stories: Readonly<Record<string, string>>,
+  { startMs = 0 }: { /** How long its code takes to start. */ startMs?: number } = {}
+): Promise<string> {
   const cases = Object.entries(stories).map(([id, script]) => `${JSON.stringify(id)}: async () => {${script}\n}`)
 
   return writeBuild({
     "index.json": createIndex(Object.keys(stories).map((id) => ({ id }))),
     "iframe.html": pageWith(`<script>${PAGE_SCRIPT}
 const stories = {${cases.join(",\n")}}
-show(stories[id])
+pause(${startMs}).then(() => show(stories[id]))
 </script>`)
   })
 }

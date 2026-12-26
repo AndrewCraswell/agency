@@ -24,8 +24,11 @@ import type { StepClock } from "./stepTimes.ts"
 import { recordTest, type RecordedTest } from "./testRecorder.ts"
 import { withLimit } from "./withLimit.ts"
 
-/** How much longer the first story of a page may take. It also loads and starts the code of the whole Storybook. */
-const FIRST_FACTOR = 3
+/**
+ * How many times the limit of a story the code of the whole Storybook may take to start. Only a page's first story has to wait
+ * for that, and its own time counts from then.
+ */
+const START_FACTOR = 3
 
 /** How long to wait for requests that are still running once a story has finished. */
 const NETWORK_LIMIT_MS = 3000
@@ -150,16 +153,21 @@ export async function openStoryPage(
 
   /** Opens a story, then waits for it to finish and to stop changing. */
   async function openStory(url: string, stillness: Stillness): Promise<Exclude<StoryReadiness, { status: "left" }>> {
-    const limitMs = isFirst ? timeoutMs * FIRST_FACTOR : timeoutMs
+    const startLimitMs = isFirst ? timeoutMs * START_FACTOR : null
+    const limitMs = timeoutMs + (startLimitMs ?? 0)
     isFirst = false
 
     try {
       await clock.time("open", page.goto(url, { waitUntil: "commit", timeout: limitMs }))
 
-      const readiness = await clock.time(
+      const { readiness, startedMs } = await clock.time(
         "render",
-        withLimit(page.evaluate(waitForStory, { url, timeoutMs: limitMs }), limitMs + RESPONSE_LIMIT_MS)
+        withLimit(page.evaluate(waitForStory, { url, timeoutMs, startLimitMs }), limitMs + RESPONSE_LIMIT_MS)
       )
+
+      if (startedMs !== null) {
+        clock.note("start", startedMs)
+      }
 
       if (readiness.status === "ready") {
         const rest = await clock.time("settle", waitForPage(stillness))

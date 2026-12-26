@@ -14,11 +14,12 @@ export async function openStories(
   stories: Record<string, string>,
   {
     timeoutMs = 10_000,
+    startMs,
     files,
     stabilizers = {}
-  }: { timeoutMs?: number; files?: URL; stabilizers?: StabilizerSettings } = {}
+  }: { timeoutMs?: number; startMs?: number; files?: URL; stabilizers?: StabilizerSettings } = {}
 ) {
-  const build = await createFakeStorybook(stories)
+  const build = await createFakeStorybook(stories, { startMs })
 
   if (files) {
     await cp(files, build, { recursive: true })

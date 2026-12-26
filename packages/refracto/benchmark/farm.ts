@@ -84,7 +84,7 @@ const pictures = path.join(
 )
 
 const records = localFiles(approvesItself ? { baselines: pictures } : {})
-const capturesFile = path.join(pictures, `captures-${values.modes}.json`)
+const capturesFile = path.join(`${pictures}-captures`, `${values.modes}.json`)
 const since: SavedCaptures | undefined = values.changed && JSON.parse(await readFile(capturesFile, "utf8"))
 
 await new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(values.early) * 1000 - (Date.now() - asked))))
@@ -117,7 +117,7 @@ const run = await runStorybook({
   async onFinish(_run, captures) {
     // Runs with `--changed` have made-up changes, so the next one can't compare with them.
     if (captures && !values.changed) {
-      await mkdir(pictures, { recursive: true })
+      await mkdir(path.dirname(capturesFile), { recursive: true })
       await writeFile(capturesFile, JSON.stringify(captures))
     }
   }

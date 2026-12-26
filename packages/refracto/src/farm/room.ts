@@ -4,6 +4,9 @@
  */
 const MOST_LOAD = 0.62
 
+/** How many times as many pages a machine gets when it has room for more. */
+export const GROWTH = 2
+
 /** What a machine did and has at one moment. */
 export interface Room {
   /** How long all processors have worked so far, and how long they have been there, in milliseconds. */
@@ -11,7 +14,6 @@ export interface Room {
   all: number
   /** Memory in bytes. */
   freeMemory: number
-  allMemory: number
 }
 
 /** Returns which share of the time between two moments the processors have worked. */
@@ -20,12 +22,23 @@ export function measureLoad(before: Room, now: Room): number {
 }
 
 /**
- * The longest that a page may need for its first story, which also starts the code of the whole Storybook. A page that needs
- * longer does too little in the rest of a run to make up for it, and slows the others down until then.
+ * Whether `GROWTH` times as many pages are worth starting, going by what the machine did between two moments. That needs
+ * enough memory and processor time for them. The new ones slow the others down until they have started, so the run also has to
+ * last long enough after that.
  */
-export const LONGEST_START_MS = 8000
+export function isWorthGrowing(
+  { before, idle, now }: { /** What the machine had before it did anything. */ idle: Room; before: Room; now: Room },
+  {
+    leftMs,
+    startMs
+  }: { /** How long a page takes to start. */ startMs: number; /** How long the run still takes. */ leftMs: number }
+): boolean {
+  const usedMemory = idle.freeMemory - now.freeMemory
+  // How many times as much all pages together get done after that.
+  const gain = Math.min(GROWTH, MOST_LOAD / measureLoad(before, now))
+  const slowStartMs = (startMs * GROWTH) / gain
+  const won = (gain - 1) * (leftMs - slowStartMs)
+  const lost = (1 - gain / GROWTH) * slowStartMs
 
-/** Whether a machine can take twice as many pages as it had between two moments. They need about as much memory again. */
-export function hasRoom(before: Room, now: Room): boolean {
-  return measureLoad(before, now) < MOST_LOAD && now.freeMemory > now.allMemory / 2
+  return now.freeMemory > usedMemory * (GROWTH - 1) && leftMs >= slowStartMs * 2 && won > lost
 }

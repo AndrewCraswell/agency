@@ -1,4 +1,5 @@
 import { partition, sumBy } from "es-toolkit"
+import { median } from "./median.ts"
 
 /**
  * How many machines may work on the same task at once. The second one can be just as slow, for example because its page still
@@ -63,6 +64,20 @@ export interface TaskReport extends TaskMemory {
   nextMs?: number
   /** Whether it was the first task of its page. That one also starts the code of the whole Storybook. */
   isFirst?: boolean
+  /** How long the code took to start, of the task and of the whole Storybook. */
+  startMs?: number
+  /** For the first task of a page, how the page was before. */
+  page?: PageBefore
+}
+
+/** How a page was before its first task. */
+export interface PageBefore {
+  /** Whether its machine captured stories of the last run's Storybook before. */
+  hadWarmUp: boolean
+  /** Whether the page went on with this run's Storybook after that. */
+  isWarm: boolean
+  /** How long the first task of the warm-up took, if it ever finished. */
+  coldMs?: number
 }
 
 export type TaskMemories = Readonly<Record<string, TaskMemory>>
@@ -71,6 +86,8 @@ export type TaskMemories = Readonly<Record<string, TaskMemory>>
 interface LearnedTask extends TaskMemory {
   rememberedMs: number | null
   isFirst: boolean
+  /** How long the code took to start, if its machine said so. */
+  startMs?: number
 }
 
 interface TaskState extends Task {
@@ -85,6 +102,12 @@ interface TaskState extends Task {
   begunAt: Map<string, number>
   losses: number
   isDone: boolean
+}
+
+/** What a machine has to do, and how many tasks it does at once. */
+interface Load {
+  tasks: TaskState[]
+  pages: number
 }
 
 /**
@@ -122,13 +145,13 @@ export function createTaskQueue(
   const msOf = ({ expectedMs }: TaskState) => expectedMs ?? (usualMs || 1)
   let nextLookAt = 0
   /** How long the finished tasks took, and how long they had been expected to take. Leaves out the first one of each page. */
-  const finished = { count: 0, ms: 0, nextMs: 0, knownMs: 0, expectedMs: 0 }
+  const finished = { count: 0, ms: 0, nextMs: 0, startMs: 0, knownMs: 0, expectedMs: 0 }
 
   /**
    * What each machine has, in the order in which its pages do it. It also does a task to the end that another machine has
    * finished in the meantime.
    */
-  const loads = new Map<string, { tasks: TaskState[]; pages: number }>()
+  const loads = new Map<string, Load>()
 
   /** Notes which tasks the pages of a machine work on now. */
   function beginNext(machine: string): void {
@@ -182,6 +205,7 @@ export function createTaskQueue(
     const usual = [...learned.values()].filter(({ isFirst }) => !isFirst)
     const known = usual.filter(({ rememberedMs }) => rememberedMs !== null)
     const rememberedMs = sumBy(known, (task) => task.rememberedMs!)
+    const usualStartMs = finished.startMs / Math.max(1, finished.count)
     // Every task can get faster at once, for example on warm machines. The next run has to expect that right away.
     const pace = known.length < ENOUGH_FOR_PACE ? 1 : sumBy(known, ({ ms }) => ms) / Math.max(1, rememberedMs)
 
@@ -190,8 +214,20 @@ export function createTaskQueue(
 
     return {
       beforeMs,
-      /** How long a task took. The first one of a page takes long whatever it is, so its time says nothing about it. */
-      ownMs: (task: LearnedTask) => (task.isFirst ? (beforeMs(task) ?? Math.min(task.ms, averageNextMs())) : task.ms)
+      /**
+       * How long a task took. The first one of a page takes long whatever it is. The longest ones always come first, so
+       * without subtracting the start, the farm would never notice that one has become faster. Each task needs a little time
+       * for its own code, so only what goes beyond that counts as the start.
+       */
+      ownMs(this: void, task: LearnedTask): number {
+        if (!task.isFirst) {
+          return task.ms
+        }
+
+        return task.startMs === undefined
+          ? (beforeMs(task) ?? Math.min(task.ms, averageNextMs()))
+          : Math.max(0, task.ms - Math.max(0, task.startMs - usualStartMs))
+      }
     }
   }
 
@@ -204,12 +240,21 @@ export function createTaskQueue(
       ? averageMs()
       : expectedMs * (finished.expectedMs > 0 ? finished.knownMs / finished.expectedMs : 1)
 
+  /** How long it takes until a machine could begin another task. */
+  function freeInMs({ pages, tasks: loaded }: Load): number {
+    const pagesFreeIn = Array.from({ length: Math.max(1, pages) }, () => 0)
+
+    loaded.forEach(({ begunAt, expectedMs }) => {
+      const soonest = pagesFreeIn.indexOf(Math.min(...pagesFreeIn))
+      const workedMs = Math.max(0, ...[...begunAt.values()].map((since) => now() - since))
+      pagesFreeIn[soonest]! += Math.max(0, expectedNow(expectedMs) - workedMs)
+    })
+
+    return Math.min(...pagesFreeIn)
+  }
+
   return {
     isFinished: () => left === 0,
-    /** How long a task should take, going by the finished ones. A page's first one takes longer than that. */
-    expectedMs(this: void, id: number): number {
-      return expectedNow(tasks[id]?.expectedMs ?? null)
-    },
     /** How long one worker would need for all that is left, going by the finished tasks. */
     workLeftMs(this: void): number {
       return sumBy(tasks, ({ begunAt, expectedMs, isDone }) =>
@@ -245,11 +290,14 @@ export function createTaskQueue(
       loads.set(machine, load)
       beginNext(machine)
 
-      if (isAhead && !hasPlenty) {
+      const shareMs = sumBy(waiting, msOf) / (workers * 3)
+
+      // A machine whose pages are all busy for long would only keep the next task from one that can begin it now.
+      if (isAhead && (!hasPlenty || freeInMs(load) > Math.max(shareMs, averageMs()))) {
         return []
       }
 
-      const next = takeShare(sumBy(waiting, msOf) / (workers * 3))
+      const next = takeShare(shareMs)
 
       // One more, so that a worker never waits for the next one while it is still on its way. The last ones aren't slow.
       if (hasPlenty && !isAhead) {
@@ -272,7 +320,7 @@ export function createTaskQueue(
       this: void,
       machine: string,
       id: number,
-      { ms, nextMs = ms, note, isFirst = false }: TaskReport,
+      { ms, nextMs = ms, note, isFirst = false, startMs }: TaskReport,
       { isUsual = true } = {}
     ): boolean {
       const task = tasks[id]
@@ -294,6 +342,7 @@ export function createTaskQueue(
         finished.count += 1
         finished.ms += ms
         finished.nextMs += nextMs
+        finished.startMs += startMs ?? 0
       }
 
       if (task.expectedMs !== null && isUsual && !isFirst) {
@@ -302,17 +351,26 @@ export function createTaskQueue(
       }
 
       waiting = waiting.filter((other) => other !== task)
-      learned.set(task.name, { ms: nextMs, isFirst, rememberedMs: task.rememberedMs, ...(note && { note }) })
+      learned.set(task.name, {
+        ms: nextMs,
+        isFirst,
+        rememberedMs: task.rememberedMs,
+        ...(startMs !== undefined && { startMs }),
+        ...(note && { note })
+      })
 
       return true
     },
-    /** Makes the tasks of a machine that stopped available again. Returns the one that stops every machine, if any. */
-    release(this: void, machine: string): Task | null {
+    /**
+     * Makes the tasks of a machine that stopped available again. Returns the one that stops every machine, if any. Without
+     * `isBlamed`, they can't be why it stopped.
+     */
+    release(this: void, machine: string, { isBlamed = true } = {}): Task | null {
       const lost = tasks.filter(({ isDone, takers }) => !isDone && takers.delete(machine))
       loads.delete(machine)
 
       lost.forEach((task) => {
-        task.losses += 1
+        task.losses += isBlamed ? 1 : 0
         task.begunAt.delete(machine)
       })
 
@@ -329,8 +387,4 @@ function startWithLongest(tasks: readonly TaskState[], longMs: number): TaskStat
   const [long, other] = partition(known, ({ expectedMs }) => expectedMs! > longMs)
 
   return [...long.toSorted((a, b) => b.expectedMs! - a.expectedMs!), ...unknown, ...other]
-}
-
-function median(values: readonly number[]): number {
-  return values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
 }

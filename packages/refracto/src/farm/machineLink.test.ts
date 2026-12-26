@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vite-plus/test"
 import { connectToRun } from "./machineLink.ts"
 
-const OPTIONS = { onTasks: () => undefined, pages: () => 1, isWarmUpUseless: () => false }
+const OPTIONS = { onTasks: () => undefined, pages: () => 1 }
 
 afterEach(() => void vi.restoreAllMocks())
 
@@ -23,4 +23,13 @@ it("goes on waiting while the Storybook is being built", async () => {
   const run = connectToRun("http://farm.refracto", OPTIONS)
 
   expect(await run.waitForPreparation()).toEqual(preparation)
+})
+
+it("does a task once more right away, even while it waits for the farm", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise(() => undefined))
+  const run = connectToRun("http://farm.refracto", OPTIONS)
+  const next = run.next()
+  run.retry({ id: 3, text: "button" })
+
+  expect(await next).toEqual({ id: 3, text: "button" })
 })

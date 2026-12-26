@@ -1,4 +1,4 @@
-import type { Preparation, WorkRequest, WorkResponse } from "./coordinator.ts"
+import type { MachinePlan, Preparation, WorkRequest, WorkResponse } from "./coordinator.ts"
 import type { Send } from "./httpObjects.ts"
 import type { Task, TaskReport } from "./taskQueue.ts"
 
@@ -8,20 +8,14 @@ const PAUSE_MS = 100
 /** Connects a machine of a farm with its run. `onTasks` gets each task as soon as it is there, before its turn. */
 export function connectToRun(
   address: string,
-  {
-    isWarmUpUseless,
-    onTasks,
-    pages
-  }: {
-    onTasks(this: void, tasks: readonly Task[]): void
-    pages(this: void): number
-    isWarmUpUseless(this: void): boolean
-  }
+  { onTasks, pages }: { onTasks(this: void, tasks: readonly Task[]): void; pages(this: void): number }
 ) {
   const ready: Task[] = []
   let asked = 0
   let isFinished = false
   let roundTripMs = 0
+  let endsAt = Infinity
+  let retried = Promise.withResolvers<void>()
   /** An answer that doesn't arrive stops the machine. Another one then does its tasks. */
   const failure = Promise.withResolvers<never>()
   failure.promise.catch(() => undefined)
@@ -55,8 +49,7 @@ export function connectToRun(
       JSON.stringify({
         ...request,
         number: asked,
-        pages: pages(),
-        isWarmUpUseless: isWarmUpUseless()
+        pages: pages()
       } satisfies WorkRequest)
     )
 
@@ -67,6 +60,7 @@ export function connectToRun(
       roundTripMs = Date.now() - askedAt
     }
 
+    endsAt = Date.now() + work.leftMs
     onTasks(work.tasks)
     ready.push(...work.tasks)
     isFinished ||= work.isFinished
@@ -76,11 +70,13 @@ export function connectToRun(
     send,
     /** How long the farm took for the last answer that it gave at once. */
     roundTripMs: () => roundTripMs,
+    /** How long the run probably still takes. */
+    leftMs: () => endsAt - Date.now(),
     sayReady: (description: string) => post("/ready", description),
     sayProblem: (message: string) => post("/problem", message),
-    /** Returns what the project's last run used. Null for its first run. */
-    async readLastPreparation(): Promise<Preparation | null> {
-      const response = await send("/run/last-preparation")
+    /** Returns what this machine has to know before it starts. Null when the farm is too old to say. */
+    async readPlan(): Promise<MachinePlan | null> {
+      const response = await send("/run/plan")
 
       return response.status === 200 ? response.json() : null
     },
@@ -101,10 +97,16 @@ export function connectToRun(
     /** Returns the next task, or null when the run is finished. */
     async next(): Promise<Task | null> {
       while (ready.length === 0 && !isFinished) {
-        await Promise.race([ask({ answers: [], isAhead: false }), failure.promise])
+        await Promise.race([ask({ answers: [], isAhead: false }), failure.promise, retried.promise])
       }
 
       return ready.shift() ?? null
+    },
+    /** Does a task once more before all others. */
+    retry(this: void, task: Task): void {
+      ready.unshift(task)
+      retried.resolve()
+      retried = Promise.withResolvers()
     },
     /**
      * Sends the answer to a task as soon as `isSaved` resolves. The farm answers with more work, so there is some when this

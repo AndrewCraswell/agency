@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { readFile as readAxeFile } from "node:fs/promises"
-import { availableParallelism, cpus, freemem, totalmem } from "node:os"
+import { availableParallelism, cpus, freemem } from "node:os"
 import { isEqual, sumBy } from "es-toolkit"
 import { localRunner } from "../adapters/localRunner.ts"
 import { imagesIn } from "../adapters/objectStorage.ts"
@@ -12,7 +12,7 @@ import type { MachineAnswer, MachineDescription, MachineSettings, MachineTimes }
 import { createFileNames } from "../engine/fileNames.ts"
 import { serveSite, type SiteServer } from "../engine/siteServer.ts"
 import { unpackStorybook } from "../engine/storybookPackage.ts"
-import type { Preparation } from "./coordinator.ts"
+import type { MachinePlan, Preparation } from "./coordinator.ts"
 import { createExtraPages } from "./extraPages.ts"
 import { fileKey } from "./farmAt.ts"
 import { httpObjects } from "./httpObjects.ts"
@@ -20,6 +20,7 @@ import { connectToRun } from "./machineLink.ts"
 import { hasMostlyNewCode } from "./newCode.ts"
 import { objectCache, type ObjectCache } from "./objectCache.ts"
 import type { Room } from "./room.ts"
+import type { PageBefore, Task } from "./taskQueue.ts"
 import { createWarmUp } from "./warmUp.ts"
 import { writeBehind } from "./writeBehind.ts"
 
@@ -33,8 +34,7 @@ const address = process.env.REFRACTO_FARM ?? "http://farm.refracto"
 
 const run = connectToRun(address, {
   onTasks: (tasks) => tasks.forEach(({ note }) => note && checks?.expect(note)),
-  pages: () => pages.count(),
-  isWarmUpUseless: () => isWarmUpUseless
+  pages: () => pages.count()
 })
 
 const mostPages = Number(process.env.REFRACTO_PAGES ?? availableParallelism())
@@ -43,8 +43,14 @@ const mostPages = Number(process.env.REFRACTO_PAGES ?? availableParallelism())
 const surePages = Math.ceil(mostPages / 2)
 const pages = createExtraPages({ usual: surePages, most: mostPages, measure: measureRoom })
 let isPrepared = false
-let isWarmUpUseless = false
-const taken = new Map<string, { id: number; startedStory: number; isFirst: boolean }>()
+
+/** The pages that captured a story of the last run's Storybook, and how long the first one took if they went on after that. */
+const warmedUp = new Set<number>()
+let warmUp: { coldMs: number | null } | null = null
+const taken = new Map<string, { task: Task; startedStory: number; before?: PageBefore; pages: number }>()
+
+/** The tasks that this machine does once more, because its browser had failed with several pages at once. */
+const retried = new Set<number>()
 
 /** The pages that have had a story of this run. */
 const started = new Set<number>()
@@ -73,18 +79,24 @@ try {
 
 async function capture() {
   const preparing = prepare()
-  const { session, environment } = await openSession(localRunner({ workersPerBrowser: mostPages }))
+
+  const [{ session, environment }, plan] = await Promise.all([
+    openSession(localRunner({ workersPerBrowser: mostPages })),
+    run.readPlan()
+  ])
+
   times.openedBrowser = Date.now()
+  pages.limitTo(plan?.pages ?? surePages)
 
   const description: MachineDescription = {
     environment,
     rendererId: process.env.REFRACTO_RENDERER ?? "unknown",
-    workers: surePages
+    workers: pages.count()
   }
 
   await run.sayReady(JSON.stringify(description))
 
-  if (!(await captureWarm(session, preparing))) {
+  if (!(plan && (await captureWarm(session, preparing, plan)))) {
     const loaded = await preparing
     pages.start()
     await captureWith(session, loaded, { next: async (_site, page) => takeTask(page) })
@@ -96,10 +108,14 @@ async function capture() {
  * the same pages. The first pictures of a page take several times as long, because it still has to read and compile the
  * Storybook's code. A machine that waits for a Storybook to be built can do that in the meantime. Most of the code is the
  * same in the next build. If it isn't, a warm-up that still runs would only keep the machine from starting with the new one.
+ * If it is, waiting for the warm-up is worth no more than starting again would cost.
  * Returns false if these pages can't be used for this run.
  */
-async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>): Promise<boolean> {
-  const last = await run.readLastPreparation()
+async function captureWarm(
+  session: CaptureSession,
+  preparing: Promise<Loaded>,
+  { coldMs, last, runMs }: MachinePlan
+): Promise<boolean> {
   // The farm may have cleaned up the last Storybook since then.
   const loaded = last && !isPrepared ? await load(last).catch(() => null) : null
 
@@ -108,9 +124,11 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
     return false
   }
 
-  const warmUp = createWarmUp({
+  const stories = createWarmUp({
     stories: loaded.settings.examples,
-    sure: surePages,
+    sure: pages.count(),
+    idle: pages.idle,
+    runMs,
     isOver: preparing,
     measure: measureRoom
   })
@@ -125,11 +143,12 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
   }
 
   const giveUpIfUseless = async ({ storybook }: Loaded) => {
-    if (hasMostlyNewCode(storybook.siteFiles, loaded.storybook.siteFiles)) {
-      isWarmUpUseless = warmUp.isSlow()
-      isGivenUp = warmingUp > 0
-      await (isGivenUp && session.close())
+    if (!hasMostlyNewCode(storybook.siteFiles, loaded.storybook.siteFiles)) {
+      await new Promise((resolve) => setTimeout(resolve, coldMs ?? stories.ageMs()))
     }
+
+    isGivenUp = warmingUp > 0
+    await (isGivenUp && session.close())
   }
 
   preparing.then(giveUpIfUseless).catch(() => undefined)
@@ -139,9 +158,11 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
   const capturing = captureWith(pagesToWarm, loaded, {
     isReplacedLater: true,
     async next(site, page) {
-      const identity = isUsable ? null : await warmUp.next(page)
+      const identity = isUsable ? null : await stories.next(page)
 
       if (identity) {
+        warmedUp.add(page)
+
         return { identity, known: null }
       }
 
@@ -151,9 +172,9 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
 
         if (warmingUp === 0) {
           times.warmedUp = Date.now()
-          times.load = warmUp.load()
+          times.load = stories.load()
 
-          if (await warmUp.hasRoom()) {
+          if (await stories.hasRoom()) {
             pages.add()
           }
 
@@ -163,8 +184,10 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
         const [prepared] = await Promise.all([preparing, isWarm])
 
         if (!isUsable) {
-          pages.start(warmUp.startMs())
+          const coldMs = stories.startMs()
+          pages.start(coldMs)
           isUsable = replaceStorybook(loaded, prepared, site)
+          warmUp = (await isUsable) ? { coldMs } : null
         }
       }
 
@@ -231,6 +254,14 @@ async function captureWith(
   })
 }
 
+/** How a page was before its first story of this run. */
+function describePage(page: number): PageBefore {
+  const hadWarmUp = warmedUp.has(page)
+  const coldMs = warmUp?.coldMs
+
+  return { hadWarmUp, isWarm: hadWarmUp && warmUp !== null, ...(hadWarmUp && coldMs && { coldMs }) }
+}
+
 /** Waits until a page can take part, and returns its next story. */
 async function takeTask(page: number): Promise<PlannedStory | null> {
   const task = (await pages.isWanted(page)) ? await run.next() : null
@@ -242,20 +273,43 @@ async function takeTask(page: number): Promise<PlannedStory | null> {
   }
 
   const story: PlannedStory = JSON.parse(task.text)
-  taken.set(story.identity.key, { id: task.id, startedStory: Date.now(), isFirst: !started.has(page) })
+
+  taken.set(story.identity.key, {
+    task,
+    startedStory: Date.now(),
+    pages: pages.count(),
+    ...(!started.has(page) && { before: describePage(page) })
+  })
+
   started.add(page)
 
   return story
 }
 
+/**
+ * Whether the browser failed while several pages worked, which can be too much for a machine's memory. Then it's no sign yet
+ * that something is wrong with the story.
+ */
+function wasTooMuch({ outcome }: CapturedStory["result"], task: Task, pagesThen: number): boolean {
+  return outcome.status === "failed" && outcome.reason === "browser" && pagesThen > 1 && !retried.has(task.id)
+}
+
 /** Sends an answer once its pictures are saved. The page doesn't wait for that. */
 function answer({ readTrace, requestedFiles, result, stepTimes }: CapturedStory, { shorten }: FileNames) {
-  const { id, isFirst, startedStory } = taken.get(result.key)!
+  const { before, pages: pagesThen, startedStory, task } = taken.get(result.key)!
   const finishedStory = Date.now()
   const ms = finishedStory - startedStory
   const trace = readTrace()
 
-  pages.review(ms)
+  if (wasTooMuch(result, task, pagesThen)) {
+    retried.add(task.id)
+    pages.limitTo(1)
+    run.retry(task)
+
+    return
+  }
+
+  pages.review(ms, run.leftMs())
 
   const machineAnswer: MachineAnswer = {
     result,
@@ -272,10 +326,17 @@ function answer({ readTrace, requestedFiles, result, stepTimes }: CapturedStory,
     }
   }
 
-  run.answer(id, JSON.stringify(machineAnswer), {
+  run.answer(task.id, JSON.stringify(machineAnswer), {
     isSaved: whenWritten(),
     // The next run probably captures the story once, because its look is approved by then.
-    report: { ms, isFirst, nextMs: Math.round(ms - (stepTimes.repeat ?? 0)), note: checks?.keyOf(result.key) }
+    report: {
+      ms,
+      isFirst: before !== undefined,
+      ...(stepTimes.start && { startMs: Math.round(stepTimes.start) }),
+      nextMs: Math.round(ms - (stepTimes.repeat ?? 0)),
+      note: checks?.keyOf(result.key),
+      ...(before && { page: before })
+    }
   })
 }
 
@@ -315,7 +376,6 @@ function measureRoom(): Room {
   return {
     worked,
     all: worked + sumBy(cpus(), ({ times }) => times.idle),
-    freeMemory: freemem(),
-    allMemory: totalmem()
+    freeMemory: freemem()
   }
 }

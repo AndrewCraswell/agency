@@ -1,6 +1,8 @@
 import { sumBy } from "es-toolkit"
 import { compressText, decompressText } from "./compressedText.ts"
-import { countMachines, countMissing, LATE_START_MS, type Workload } from "./machinePlan.ts"
+import { BUSY_SHARE, countMachines, countMissing, LEAST_SHARE, type Crew, type Workload } from "./machinePlan.ts"
+import { median } from "./median.ts"
+import { createPageStarts, type StartMemory } from "./pageStarts.ts"
 import {
   createTaskQueue,
   LOOK_AGAIN_MS,
@@ -29,13 +31,25 @@ export interface WorkRequest {
   isAhead: boolean
   /** How many tasks it does at once. */
   pages: number
-  /** Whether warming up took long, and most of the code was new after that. */
-  isWarmUpUseless: boolean
 }
 
 export interface WorkResponse {
   tasks: readonly Task[]
   isFinished: boolean
+  /** How long the run probably still takes. */
+  leftMs: number
+}
+
+/** What a machine has to know before it starts. */
+export interface MachinePlan {
+  /** What to warm up with. Null when there is nothing, or when it wouldn't help. */
+  last: Preparation | null
+  /** How long the first story of a page takes on most machines when nothing is warm. Null when nobody knows yet. */
+  coldMs: number | null
+  /** How long the run should take. */
+  runMs: number
+  /** With how many pages to start at most. Null when nobody knows yet. */
+  pages: number | null
 }
 
 export interface Preparation {
@@ -44,20 +58,29 @@ export interface Preparation {
   settings: string
 }
 
+/** The Storybook of this run. */
+export interface Arrival extends Preparation {
+  /** How much of the run's time was over when it had arrived. An older version didn't say. */
+  spentMs?: number
+}
+
 /** What a farm keeps from a project's last run, to make the next one faster. */
-export interface LastRun {
+export interface LastRun extends StartMemory {
   preparation: Preparation
   /** How long the machines had been wanted before the Storybook came. */
   waitedMs: number
   tasks: TaskMemories
   /** How long one page would have needed for the last run of everything, and for the last one of only what changed. */
   workMs: { everything?: number; changes?: number }
-  /** How many pages of a machine were at work on average. It depends on how much work the project's stories are. */
+  /** How many pages a machine had on average. It depends on how much work the project's stories are. */
   pages: number
-  /** How much longer a page took for its first story than for others. An older version didn't keep that. */
-  startMs?: number
-  /** How many more runs go without a warm-up. An older version didn't keep that. */
-  runsWithoutWarmUp?: number
+  // An older version didn't keep any of these.
+  /** With how many pages a machine starts at most. Null as long as no machine has stopped because of too many. */
+  mostPages?: number | null
+  /** How long a machine took until its browser was open. */
+  readyMs?: number
+  /** How much of the run's time was over when the Storybook had arrived. */
+  spentMs?: number
 }
 
 export interface RunPlan {
@@ -72,24 +95,43 @@ export interface RunPlan {
 const FIRST_MACHINES = 5
 const USUAL_PAGES = 2
 
-/** How much of the time goes to sending the Storybook, to the first story, and to the last answer. */
-const AROUND_MS = 3000
+/** How much of the time goes to the first story and to the last answer. */
+const AROUND_MS = 2000
+
+/** The same for sending the Storybook, as long as the farm hasn't measured that. */
+const SPENT_GUESS_MS = 1000
 
 /** Of how many requests a machine can still ask for the answer again. It has one on its way for each page, and one more. */
 const MOST_REQUESTS = 50
 
-/** How many runs go without a warm-up after a useless one. Then the farm tries again, because a project can change. */
-const RUNS_WITHOUT_WARM_UP = 10
+/** How long a machine takes until its browser is open, as long as the farm hasn't measured that. */
+const READY_GUESS_MS = 10_000
+
+/** After this many stopped machines with several pages each, those were probably too many. */
+const STOPS_TO_NOTICE = 2
 
 /** How many lost machines get another one in their place. If more are lost, the farm itself has a problem. */
 const MOST_REPLACED = 5
 
-/** How long to watch before deciding that a run is too slow. New machines take longer until they show how fast they are. */
+/** How long to watch before deciding that a run is too slow. */
 const WATCH_MS = 5000
-const WATCH_NEW_MS = LATE_START_MS + 2000
 
 /** For how many tasks a farm remembers how long they take. */
 const MOST_MEMORIES = 20_000
+
+/** A machine that has got work. */
+interface Member {
+  /** How many tasks it does at once. */
+  pages: number
+  /** Since when it has this many pages. */
+  since: number
+  /** How many pages it had before that, each counted for as long as it was there. */
+  pageMs: number
+  /** Since when it has work. */
+  joinedAt: number
+  /** How many of its pages have finished their first task. */
+  started: number
+}
 
 /** One line of the answers that go back to where the run was started. */
 export type AnswerLine = { answer: string } | { problem: string } | { isFinished: true }
@@ -101,7 +143,7 @@ export type AnswerLine = { answer: string } | { problem: string } | { isFinished
 export function createCoordinator(options: {
   plan: RunPlan
   lastRun?: LastRun | null
-  /** Starts machines. They count up from 0, and a run never uses the same number twice. */
+  /** Starts machines right now. They count up from 0, and a run never uses the same number twice. */
   onNeeded(this: void, machines: readonly number[]): void
   /** Called when the run is finished, with what the next one can use. */
   onFinished?(this: void, run: LastRun): void
@@ -110,25 +152,31 @@ export function createCoordinator(options: {
   const startedAt = Date.now()
   /** The machines that haven't stopped. */
   const left = new Set<string>()
+  /** With how many pages each machine started. */
+  const startPages = new Map<string, number>()
   /** The ones that had no time to warm up, so their first tasks take longer than usual. */
   const late = new Set<string>()
-  /** The ones that got work, with how many tasks each does at once. */
-  const crew = new Map<string, number>()
-  /** How long pages took for their first task, and which one that was. */
-  const firsts: { id: number; ms: number }[] = []
-  /** How long all pages together have worked, and since when. */
-  let workedMs = 0
-  let workingSince = 0
-  /** How many pages each machine starts with. Some get more later. */
-  let fewestPages = Infinity
-  const pausedFor = lastRun?.runsWithoutWarmUp ?? 0
-  let wasWarmUpUseless = false
+  /** The ones that got work. */
+  const crew = new Map<string, Member>()
+  /** The ones that don't have to start yet. Null once they have. */
+  let waiting: number[] | null = []
+  /** When each machine was told to start, and how long some took until their browser was open. */
+  const neededAt = new Map<string, number>()
+  const readyAfter: number[] = []
+  const starts = createPageStarts(lastRun ?? null, median(Object.values(lastRun?.tasks ?? {}).map(({ ms }) => ms)))
+  /** With how many pages machines start at most. Falls when one stops that had started with several. */
+  let mostPages = lastRun?.mostPages ?? null
+  let fullStops = 0
+  /** When the run probably ends. */
+  let endsAt = startedAt + plan.targetMs
   /** The last answers that each machine got, by the number of its request. */
   const given = new Map<string, Map<number, Promise<WorkResponse>>>()
   let count = 0
   /** How many machines the run needs. The others may go. */
   let wanted = 0
   let preparedAt = 0
+  /** How much of the run's time is over when the Storybook arrives. */
+  let spentMs = lastRun?.spentMs ?? SPENT_GUESS_MS
   let nextReviewAt = 0
   let replaced = 0
   const lines: AnswerLine[] = []
@@ -155,14 +203,29 @@ export function createCoordinator(options: {
       return
     }
 
-    // One that the run doesn't need goes on its own.
-    const isMissed = crew.delete(machine) || crew.size < wanted
+    crew.delete(machine)
+    // More than the run needs can still be on their way. A cloud that has no room for all of them is no problem then.
+    const isMissed = left.size < wanted
+    const pages = startPages.get(machine) ?? 1
+    // Several pages can simply have been too much for it. This goes by how many it started with, so it ends with machines
+    // that start with one. When those stop too, something else is wrong.
+    const wasFull = pages > 1
+
+    if (wasFull) {
+      fullStops += 1
+    }
+
+    // A cloud sometimes stops a machine for its own reasons. Too many pages stop more than one, and the next start with fewer.
+    if (fullStops === STOPS_TO_NOTICE) {
+      mostPages = Math.min(mostPages ?? pages, Math.floor(pages / 2))
+      fullStops = 0
+    }
 
     if (isMissed) {
       wanted -= 1
     }
 
-    const cause = queue?.release(machine)
+    const cause = queue?.release(machine, { isBlamed: !wasFull })
 
     if (cause) {
       fail(`One of the stories stops every machine that captures it. ${reason}\n${cause.text.slice(0, 200)}`)
@@ -170,8 +233,8 @@ export function createCoordinator(options: {
       return
     }
 
-    if (isMissed && replaced < MOST_REPLACED) {
-      replaced += 1
+    if (isMissed && (wasFull || replaced < MOST_REPLACED)) {
+      replaced += wasFull ? 0 : 1
       addMachines(1)
     } else if (left.size === 0) {
       fail(`Every machine of the farm stopped. ${reason}`)
@@ -198,35 +261,90 @@ export function createCoordinator(options: {
   }
 
   const pagesEach = () =>
-    crew.size > 0 ? sumBy([...crew.values()], (pages) => pages) / crew.size : (lastRun?.pages ?? USUAL_PAGES)
+    crew.size > 0 ? sumBy([...crew.values()], ({ pages }) => pages) / crew.size : (lastRun?.pages ?? USUAL_PAGES)
 
-  /** How much longer a page needs for its first story, in this run if that is known already, or in the last one. */
-  function startMs(): number {
-    const tasks = queue
+  const readyMs = () => (readyAfter.length > 0 ? median(readyAfter) : (lastRun?.readyMs ?? READY_GUESS_MS))
 
-    if (!tasks || firsts.length === 0) {
-      return lastRun?.startMs ?? 0
+  /** For how long the pages have been working that haven't finished their first task. */
+  const startingFor = () => {
+    const now = Date.now()
+
+    return [...crew.values()].flatMap(({ pages, since, started }) =>
+      Array.from({ length: Math.max(0, pages - started) }, () => now - since)
+    )
+  }
+
+  function describeCrew(): Crew {
+    const onTheirWay = [...left].filter((machine) => !crew.has(machine)).slice(0, Math.max(0, wanted - crew.size))
+    const now = Date.now()
+
+    return {
+      running: sumBy([...crew.values()], ({ pages, started }) => Math.min(pages, started)),
+      starting: [
+        ...startingFor().map((forMs) => ({ pages: 1, forMs })),
+        ...onTheirWay.map((machine) => ({
+          pages: pagesEach(),
+          forMs: Math.min(0, now - (neededAt.get(machine) ?? now) - readyMs())
+        }))
+      ],
+      starts: starts.atFirst(startingFor())
     }
-
-    // The slowest stories come first, so what they always take is no sign of a slow start.
-    return Math.max(0, median(firsts.map(({ id, ms }) => ms - tasks.expectedMs(id))))
   }
 
-  /** How many pages of a machine were at work on average. Those that joined near the end count little. */
-  function pagesAtWork(): number {
-    const average = workedMs / Math.max(1, crew.size * (Date.now() - workingSince))
+  /** How many pages a machine had on average. Those that joined near the end count little. */
+  function averagePages(): number {
+    const now = Date.now()
+    const members = [...crew.values()]
+    const pageMs = sumBy(members, ({ pageMs: before, pages, since }) => before + pages * (now - since))
 
-    return Math.min(pagesEach(), Math.max(fewestPages, average))
+    return (
+      pageMs /
+        Math.max(
+          1,
+          sumBy(members, ({ joinedAt }) => now - joinedAt)
+        ) || pagesEach()
+    )
   }
 
-  const timeLeft = () => plan.targetMs - AROUND_MS - (preparedAt > 0 ? Date.now() - preparedAt : 0)
+  /** Once machines have had room for more pages, the next ones can start with more again. */
+  const nextMostPages = () => mostPages && Math.max(mostPages, Math.floor(averagePages()))
 
-  const describeLoad = (workMs: number): Workload => ({
+  /**
+   * When a slow computer or connection has used up most of the time, only many times the machines could make up for it. So
+   * they always plan with a part of the target, and the run takes longer instead.
+   */
+  const timeForMachines = () => Math.max(plan.targetMs - AROUND_MS - spentMs, plan.targetMs * LEAST_SHARE)
+
+  const timeLeft = () => timeForMachines() - (preparedAt > 0 ? Date.now() - preparedAt : 0)
+
+  const describeLoad = (workMs: number, pageStarts: readonly number[]): Workload => ({
     workMs,
     pages: pagesEach(),
     withinMs: timeLeft(),
-    startMs: startMs()
+    starts: pageStarts
   })
+
+  function startNow(machines: readonly number[]): void {
+    machines.forEach((number) => {
+      neededAt.set(String(number), Date.now())
+
+      if (preparedAt > 0) {
+        late.add(String(number))
+      }
+    })
+
+    onNeeded(machines)
+  }
+
+  /** Machines cost money while they wait. If the Storybook comes sooner than last time, they start right then. */
+  function stopWaiting(): void {
+    const machines = waiting ?? []
+    waiting = null
+
+    if (machines.length > 0) {
+      startNow(machines)
+    }
+  }
 
   function addMachines(most: number): void {
     const added = Math.min(most, plan.machines - wanted)
@@ -235,36 +353,48 @@ export function createCoordinator(options: {
       const numbers = Array.from({ length: added }, (_value, index) => count + index)
       count += added
       wanted += added
-      numbers.forEach((number) => {
-        left.add(String(number))
+      numbers.forEach((number) => left.add(String(number)))
+      nextReviewAt = Date.now() + WATCH_MS
 
-        if (preparedAt > 0) {
-          late.add(String(number))
-        }
-      })
-      nextReviewAt = Date.now() + (added > wanted / 2 ? WATCH_NEW_MS : WATCH_MS)
-      onNeeded(numbers)
+      if (waiting) {
+        waiting.push(...numbers)
+      } else {
+        startNow(numbers)
+      }
     }
   }
 
-  /** Decides before the Storybook is there how many machines to start. */
+  /** Decides before the Storybook is there how many machines to start, and when. */
   function startMachines(): void {
     const workMs = lastRun?.workMs[plan.isPartial ? "changes" : "everything"]
+    addMachines(
+      workMs === undefined ? FIRST_MACHINES : countMachines(describeLoad(workMs, starts.atFirst(startingFor())))
+    )
 
-    addMachines(workMs === undefined ? FIRST_MACHINES : countMachines(describeLoad(workMs)))
+    // Most machines should be warm by then. The first pages show whether there is room for more, which only start after that.
+    const rounds = (lastRun?.pages ?? 0) > USUAL_PAGES ? 2 : 1
+    const warmUpMs = starts.canWarmUp ? (starts.coldMs ?? 0) * rounds : 0
+    const waitMs = (lastRun?.waitedMs ?? 0) - readyMs() - warmUpMs
+
+    if (waitMs > 0) {
+      setTimeout(stopWaiting, waitMs)
+    } else {
+      stopWaiting()
+    }
   }
 
   /** Now that the tasks are known, sends machines home that the run doesn't need, or adds some. */
   function fitToTasks(tasks: ReturnType<typeof createTaskQueue>): void {
-    const load = describeLoad(tasks.workLeftMs())
-    const missing = countMissing(load, wanted)
+    const missing = countNow(tasks)
     nextReviewAt = Date.now() + WATCH_MS
 
     if (missing > 0) {
       addMachines(missing)
     } else {
-      wanted = Math.min(wanted, countMachines(load))
+      wanted = Math.min(wanted, countMachines(describeLoad(tasks.workLeftMs(), starts.atFirst(startingFor()))))
     }
+
+    guessEnd(tasks)
   }
 
   /** Adds machines if the run would take too long. */
@@ -273,8 +403,19 @@ export function createCoordinator(options: {
 
     if (now >= nextReviewAt) {
       nextReviewAt = now + 1000
-      addMachines(countMissing(describeLoad(tasks.workLeftMs()), wanted))
+      addMachines(countNow(tasks))
+      guessEnd(tasks)
     }
+  }
+
+  function guessEnd(tasks: ReturnType<typeof createTaskQueue>): void {
+    const leftMs = tasks.workLeftMs() / Math.max(1, wanted * pagesEach() * BUSY_SHARE)
+    endsAt = Date.now() + Math.max(timeLeft(), leftMs)
+  }
+
+  /** How many machines are missing now. */
+  function countNow(tasks: ReturnType<typeof createTaskQueue>): number {
+    return countMissing(describeLoad(tasks.workLeftMs(), starts.whenCold(startingFor())), describeCrew(), readyMs())
   }
 
   /** Gives the same answer to the same request, because the tasks in a lost one would otherwise never be done. */
@@ -288,23 +429,19 @@ export function createCoordinator(options: {
     return response
   }
 
-  async function work(
-    machine: string,
-    { answers, isAhead, isWarmUpUseless, pages }: WorkRequest
-  ): Promise<WorkResponse> {
-    wasWarmUpUseless ||= isWarmUpUseless
+  async function work(machine: string, { answers, isAhead, pages }: WorkRequest): Promise<WorkResponse> {
+    const member = crew.get(machine)
 
     for (const [id, answer, report] of answers) {
       if (queue?.finish(machine, id, report, { isUsual: !late.has(machine) })) {
         lines.push({ answer })
       }
 
-      workedMs += report.ms
-
-      // One that comes late also had to start its browser, which the plan already counts.
-      if (report.isFirst && !late.has(machine)) {
-        firsts.push({ id, ms: report.ms })
+      if (report.isFirst && member) {
+        member.started += 1
       }
+
+      starts.note(report)
     }
 
     if (answers.length > 0) {
@@ -317,13 +454,13 @@ export function createCoordinator(options: {
 
     if (queue?.isFinished()) {
       forMachines.send()
-      keepForNextRun(queue.memories())
+      keepForNextRun(queue)
     }
 
     const findWork = (): WorkResponse | null => {
       // A question can still be open when the machine that asked has stopped. Others have to do its work then.
       if (problem || queue?.isFinished() || !left.has(machine)) {
-        return { tasks: [], isFinished: true }
+        return { tasks: [], isFinished: true, leftMs: 0 }
       }
 
       if (!queue) {
@@ -332,35 +469,38 @@ export function createCoordinator(options: {
 
       // The first ones to ask are the ones that are ready.
       if (!crew.has(machine) && crew.size >= wanted) {
-        return { tasks: [], isFinished: true }
+        left.delete(machine)
+
+        return { tasks: [], isFinished: true, leftMs: 0 }
       }
 
-      crew.set(machine, pages)
-      workingSince ||= Date.now()
-      fewestPages = Math.min(fewestPages, pages)
+      crew.set(machine, withPages(crew.get(machine), pages))
       const tasks = queue.take(machine, { isAhead, pages, workers: wanted * pagesEach() })
 
-      return tasks.length > 0 ? { tasks, isFinished: false } : null
+      return tasks.length > 0 ? { tasks, isFinished: false, leftMs: endsAt - Date.now() } : null
     }
 
     const response = isAhead ? findWork() : await waitFor(forMachines, findWork, { everyMs: LOOK_AGAIN_MS })
 
-    return response ?? { tasks: [], isFinished: false }
+    return response ?? { tasks: [], isFinished: false, leftMs: endsAt - Date.now() }
   }
 
-  function keepForNextRun(tasks: TaskMemories) {
+  function keepForNextRun(finished: ReturnType<typeof createTaskQueue>) {
     if (preparation && !isKept) {
       isKept = true
+      const tasks = finished.memories()
       // A run of only what changed doesn't make the farm forget the other stories. The oldest ones go in the end.
       const all = [...Object.entries(lastRun?.tasks ?? {}).filter(([name]) => !tasks[name]), ...Object.entries(tasks)]
-      const workMs = { ...lastRun?.workMs, [plan.isPartial ? "changes" : "everything"]: queue?.nextWorkMs() }
+      const workMs = { ...lastRun?.workMs, [plan.isPartial ? "changes" : "everything"]: finished.nextWorkMs() }
       onFinished?.({
         preparation,
         waitedMs,
         workMs,
-        pages: pagesAtWork(),
-        startMs: Math.round(startMs()),
-        runsWithoutWarmUp: wasWarmUpUseless ? RUNS_WITHOUT_WARM_UP : Math.max(0, pausedFor - 1),
+        pages: averagePages(),
+        mostPages: nextMostPages(),
+        readyMs: Math.round(readyMs()),
+        spentMs,
+        ...starts.remember(),
         tasks: Object.fromEntries(all.slice(-MOST_MEMORIES))
       })
     }
@@ -397,6 +537,7 @@ export function createCoordinator(options: {
     async answerMachine(machine: string, request: Request): Promise<Response> {
       switch (routeOf(request)) {
         case "POST /ready": {
+          readyAfter.push(Date.now() - (neededAt.get(machine) ?? Date.now()))
           description ??= await request.text()
           forClient.send()
 
@@ -407,8 +548,15 @@ export function createCoordinator(options: {
           return answerWith(await waitFor(forMachines, () => preparation))
         }
 
-        case "GET /last-preparation": {
-          return answerWith(pausedFor > 0 ? null : (lastRun?.preparation ?? null))
+        case "GET /plan": {
+          startPages.set(machine, mostPages ?? USUAL_PAGES)
+
+          return answerWith({
+            last: starts.canWarmUp ? (lastRun?.preparation ?? null) : null,
+            coldMs: starts.coldMs,
+            runMs: plan.targetMs,
+            pages: mostPages
+          } satisfies MachinePlan)
         }
 
         case "POST /work": {
@@ -436,15 +584,20 @@ export function createCoordinator(options: {
         }
 
         case "GET /machine": {
+          // Only a run that has its Storybook asks for a machine.
+          stopWaiting()
           const found = await waitFor(forClient, () => problem ?? description)
 
           return problem ? new Response(problem, { status: 500 }) : answerWith(found)
         }
 
         case "PUT /preparation": {
-          preparation = await request.json()
+          const { spentMs: spent, ...arrived }: Arrival = await request.json()
+          preparation = arrived
+          spentMs = spent ?? spentMs
           preparedAt = Date.now()
           waitedMs = preparedAt - startedAt
+          stopWaiting()
           forMachines.send()
 
           return empty()
@@ -495,7 +648,18 @@ function answerWith<Value>(value: Value | null): Response {
 
 const empty = () => new Response(null, { status: 204 })
 
-const median = (values: readonly number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
+/** Notes how many pages a machine has now. */
+function withPages(before: Member | undefined, pages: number): Member {
+  const now = Date.now()
+
+  if (!before) {
+    return { pages, since: now, pageMs: 0, joinedAt: now, started: 0 }
+  }
+
+  return pages === before.pages
+    ? before
+    : { ...before, pages, since: now, pageMs: before.pageMs + before.pages * (now - before.since) }
+}
 
 type Signal = ReturnType<typeof createSignal>
 

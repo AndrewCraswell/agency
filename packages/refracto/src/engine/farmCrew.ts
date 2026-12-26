@@ -73,6 +73,7 @@ export async function openFarmCrew(
 ): Promise<CaptureCrew> {
   const { accessibility, buildDir, modes, projectDir, timeoutMs } = options
   const stabilizers = prepareStabilizers(options.stabilizers)
+  const began = Date.now()
 
   async function prepare() {
     const [storybook, axeVersion, stories] = await Promise.all([
@@ -92,7 +93,11 @@ export async function openFarmCrew(
       examples: takeEvenly(calm.length > 0 ? calm : captures, EXAMPLES)
     }
 
-    await farm.prepare({ files: storybook.bytes, settings: JSON.stringify(settings) })
+    await farm.prepare({
+      files: storybook.bytes,
+      settings: JSON.stringify(settings),
+      spentMs: Date.now() - began
+    })
 
     return createFileNames(storybook.siteFiles)
   }

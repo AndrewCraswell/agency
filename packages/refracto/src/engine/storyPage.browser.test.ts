@@ -347,12 +347,29 @@ it("waits for a story to settle, but not forever", async () => {
   expect(await capture("counts", { settle: true })).toMatchObject({ status: "captured" })
 })
 
-it("gives a page's first story more time, because it also starts the code of the whole Storybook", async () => {
-  const { capture } = await openStories(
-    { slow: `await pause(2500); root.innerHTML = "<h1>Slow</h1>"` },
-    { timeoutMs: 1500 }
-  )
+it("counts the time of a page's first story from when the code of the whole Storybook has started", async () => {
+  const stories = {
+    starts: `root.innerHTML = "<h1>Started</h1>"`,
+    hangs: `await pause(60_000)`
+  }
 
-  expect(await capture("slow")).toMatchObject({ status: "captured" })
-  expect(await capture("slow")).toMatchObject({ status: "failed", reason: "timeout" })
+  const { capture } = await openStories(stories, { timeoutMs: 1500, startMs: 2500 })
+
+  expect(await capture("starts")).toMatchObject({ status: "captured" })
+
+  const { capture: captureElsewhere } = await openStories(stories, { timeoutMs: 1500, startMs: 2500 })
+
+  expect(await captureElsewhere("hangs")).toMatchObject({
+    status: "failed",
+    message: "The story didn't finish within 1.5 seconds."
+  })
+})
+
+it("gives up on a Storybook that never starts", async () => {
+  const { capture } = await openStories({ story: "" }, { timeoutMs: 500, startMs: 60_000 })
+
+  expect(await capture("story")).toMatchObject({
+    status: "failed",
+    message: "The code of the Storybook and the story didn't load within 1.5 seconds."
+  })
 })

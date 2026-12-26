@@ -21,12 +21,13 @@ registerHooks({ resolve: (specifier, context, next) =>
  * A farm on this computer. Each of its machines is a process of its own, with the program that a real machine gets.
  * `losesMachine` stops the first machine as soon as it has work. After its first run, `warmsUp` holds back each Storybook
  * until a machine warms up with the last one, and for `warmUpMs` more. `changeLastRun` changes what the farm remembers of a
- * run.
+ * run. `processors` is how many a machine seems to have. Half as many pages work from the start.
  */
 export async function startLocalFarm({
   losesMachine = false,
   warmsUp = false,
   warmUpMs = 0,
+  processors = 2,
   changeLastRun = (run: LastRun) => run
 } = {}) {
   const objects = memoryObjects()
@@ -58,7 +59,7 @@ export async function startLocalFarm({
           ...process.env,
           REFRACTO_FARM: link,
           REFRACTO_PROGRAM: program,
-          REFRACTO_PAGES: "2"
+          REFRACTO_PAGES: String(processors)
         },
         stdio: ["ignore", "ignore", "inherit"]
       }

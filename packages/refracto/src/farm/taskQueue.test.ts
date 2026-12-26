@@ -71,6 +71,20 @@ it("gives more to a machine that still has work only while there is enough for e
   expect(take("b", { workers: 3 })).toEqual([1])
 })
 
+it("keeps a long task for a machine that can begin it now", () => {
+  const long = { ms: 20_000 }
+  const usual = Object.fromEntries(Array.from({ length: 40 }, (_value, id) => [`task ${id}`, { ms: 1000 }]))
+  const { take, wait } = startQueue(40, { ...usual, "task 0": long, "task 1": long, "task 2": long })
+
+  expect(take("a", { workers: 3 })).toEqual([0, 39])
+  expect(take("a", { isAhead: true, workers: 3 })).toEqual([])
+  expect(take("b", { workers: 3 })).toEqual([1, 38])
+
+  wait(20_000)
+
+  expect(take("a", { isAhead: true, workers: 3 })).toEqual([2])
+})
+
 it("starts with what took longest in earlier runs, then with what is new", () => {
   const { take } = startQueue(6, {
     "task 0": { ms: 500 },
@@ -133,12 +147,11 @@ it.each([
   ["a known task", { story: { ms: 1000 } }, 1000],
   ["a new task", {}, 1500]
 ])("leaves out the start of a page when %s was the only one", (_case, before, ms) => {
-  const { expectedMs, finish, memories, nextWorkMs } = createTaskQueue([{ name: "story", text: "" }], before)
-  const startMs = 21_000 - expectedMs(0)
+  const { finish, memories, nextWorkMs } = createTaskQueue([{ name: "story", text: "" }], before)
   finish("a", 0, { ms: 21_000, isFirst: true })
 
   expect(memories()).toEqual({ story: { ms } })
-  expect(startMs + nextWorkMs()).toBe(21_000)
+  expect(nextWorkMs()).toBe(ms)
 })
 
 it("expects a long task to be long again, although it was the first of its page", () => {
@@ -151,6 +164,26 @@ it("expects a long task to be long again, although it was the first of its page"
   finish("a", 1, { ms: 100 })
 
   expect(nextWorkMs()).toBe(30_100)
+})
+
+it("notices that a long task has become faster, although it is always the first of its page", () => {
+  const { finish, memories, nextWorkMs } = createTaskQueue([{ name: "long", text: "" }], { long: { ms: 30_000 } })
+  finish("a", 0, { ms: 22_000, isFirst: true, startMs: 20_000 })
+
+  expect(nextWorkMs()).toBe(2000)
+  expect(memories()).toEqual({ long: { ms: 16_000 } })
+})
+
+it("counts the time that every task needs for its own code, for the first one of a page too", () => {
+  const { finish, nextWorkMs } = createTaskQueue([
+    { name: "first", text: "" },
+    { name: "later", text: "" }
+  ])
+
+  finish("a", 0, { ms: 6000, isFirst: true, startMs: 5000 })
+  finish("a", 1, { ms: 2000, startMs: 1000 })
+
+  expect(nextWorkMs()).toBe(4000)
 })
 
 it("goes by the finished tasks to tell how much work is left", () => {
