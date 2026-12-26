@@ -1,7 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { request } from "node:http"
+import { Server } from "node:net"
 import path from "node:path"
-import { expect, it, onTestFinished } from "vite-plus/test"
+import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { readSiteFile, serveSite } from "./siteServer.ts"
 
@@ -55,6 +56,52 @@ it.each(["/missing.js", "/../secret.txt", "/%2e%2e/secret.txt", "/..%5Csecret.tx
     expect(await requestRawPath((await startSite()).url, rawPath)).toBe(404)
   }
 )
+
+/** Finds a port that nothing uses, because another run on this computer can have the usual one. */
+async function findFreePort(): Promise<number> {
+  const site = await serveSite(async () => null, {}, { port: 0 })
+  await site.close()
+
+  return Number(new URL(site.url).port)
+}
+
+it("has the same address in every run", async () => {
+  const port = await findFreePort()
+  const first = await serveSite(async () => null, {}, { port })
+  await first.close()
+  const second = await serveSite(async () => null, {}, { port })
+  onTestFinished(() => second.close())
+
+  expect([first.url, second.url]).toEqual([`http://127.0.0.1:${port}`, `http://127.0.0.1:${port}`])
+})
+
+it("takes another address while a second run has the port", async () => {
+  const port = await findFreePort()
+  const first = await serveSite(async () => Buffer.from("first"), {}, { port })
+  onTestFinished(() => first.close())
+  const second = await serveSite(async () => Buffer.from("second"), {}, { port })
+  onTestFinished(() => second.close())
+
+  expect(second.url).not.toBe(first.url)
+  expect(await (await fetch(`${first.url}/app.js`)).text()).toBe("first")
+  expect(await (await fetch(`${second.url}/app.js`)).text()).toBe("second")
+})
+
+it("asks for the same port each time unless it gets another one", async () => {
+  const listen = vi.spyOn(Server.prototype, "listen")
+  onTestFinished(() => listen.mockRestore())
+  const ports: unknown[] = []
+
+  for (let run = 0; run < 2; run += 1) {
+    const site = await serveSite(async () => null)
+    await site.close()
+    ports.push(listen.mock.calls[0]?.[0])
+    listen.mockClear()
+  }
+
+  expect(ports[0]).toBeGreaterThan(0)
+  expect(ports[1]).toBe(ports[0])
+})
 
 it("tells which files of the build were asked for since the last time, even when they weren't there", async () => {
   const { url, takeRequestedFiles } = await startSite()

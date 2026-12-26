@@ -189,7 +189,9 @@ Four boundaries matter most:
   same way everywhere. A runner that can't apply the launch flags still works: its images get their own environment.
 - **Where browsers run and where the Storybook is served are separate choices.** The engine has a small web server of its own.
   Capture browsers load the Storybook from that server or from the published address. A runner whose browsers are elsewhere
-  must let them reach the engine's local addresses. The container does that with Playwright's `exposeNetwork`.
+  must let them reach the engine's local addresses. The container does that with Playwright's `exposeNetwork`. The engine's
+  server has the same address in every run, and if another program has its port, such as a second run at the same time, only
+  stories that show their address can look different.
 - **Approvals are sent as changes, not as a whole file.** Two people approving different stories can't overwrite each
   other. Each change also names the baseline it replaces, so a store can refuse an approval that is out of date.
 - **A blob store never decides anything.** The engine checks each hash after reading, so a damaged image fails clearly.

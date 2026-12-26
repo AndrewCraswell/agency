@@ -37,7 +37,8 @@ export function serveSavedStorybook(directory: string) {
     }
 
     if (runId && !served) {
-      served = { runId, site: await serveSite((file) => readSiteFile(directory, file)) }
+      // It opens in the user's own browser, which would show files of the last run again at the same address.
+      served = { runId, site: await serveSite((file) => readSiteFile(directory, file), {}, { port: 0 }) }
     }
 
     return served && { runId: served.runId, url: served.site.url }

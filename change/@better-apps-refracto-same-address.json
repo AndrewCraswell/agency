@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Serve the Storybook at the same address in every run, so that a story that shows its address no longer looks changed.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
