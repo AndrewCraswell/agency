@@ -821,6 +821,11 @@ What makes it fast, each measured with the review app's own Storybook on machine
 - **Nothing waits for the network.** A machine gets its next stories and their earlier accessibility results ahead of time,
   and saves pictures in the background. Everything between the farm and the build machine is compressed, which makes it
   more than ten times smaller. A weak connection had held up a run for 6 seconds before that.
+- **The farm gets first what every page needs.** Storybook's own window, source maps, and `preview-stats.json` can be more
+  than everything else, and hardly any page asks for them. They follow in a second package in the background. A machine only
+  fetches that one when a page does ask, so such a story looks the same as elsewhere. To say what each story uses, the build
+  machine reads all code of the Storybook, which keeps it busy for seconds. It does that once the machines have their stories.
+  With `--only-changed`, the result decides which stories they get, so then it only waits until they have the Storybook.
 - **Pages keep their code.** On Linux, Chromium forgets every file above 3 MB when a page goes to the next story, and then
   reads and compiles it again. An app that Webpack puts into one large file needed 10 seconds of processor time for each
   story. With the limits that Chromium has on Windows and macOS, it needs 2.
@@ -847,7 +852,7 @@ next one. So the farm measures these in each run, and starts the next run with t
 | How much of the time is over when the Storybook has arrived | How much is left for the machines | 1 second, until it arrives | The first run gets a few machines late. When a slow computer or connection has used up more than half of the time, the run takes longer, because the machines always get 40% of the target |
 | How long a machine takes until its browser is open | When to start machines before the Storybook is there, and when added ones can help | 10 seconds, until the first machine is ready | A few machines too many or too few |
 | How busy the first pages keep the processors | Whether a machine gets more pages | The same, because each machine measures it for itself | The new pages slow the others down until they have started. That only happens when the run lasts long enough to make up for it |
-| How much memory the first pages need | The same | The same | Machines stop. After the second one, the next ones start with half as many pages, in later runs too, until machines have room for more again. No story is blamed, and those that were lost are captured again |
+| How much memory the first pages need | The same | The same | Machines stop. After the second one, the next ones start with half as many pages, in later runs too, until machines have room for more again. The stories that were lost are captured again. One that was on two of these machines goes to a machine with one page, which does nothing else |
 | How long the stories take | How many machines there are, and which stories come first | A first guess that every finished story corrects | The first run gets more machines than later ones |
 
 The code of the whole Storybook starts in a page's first story. That takes a second in most projects, but 20 in one whose
@@ -861,6 +866,9 @@ Otherwise it finishes the warm-up, but never waits longer for that than starting
 
 If the browser fails in a story while several pages are at work, the machine goes on with one page and tries that story once
 more. So a machine with too many pages for its memory never makes a story fail.
+
+A story can also stop every machine that captures it. After two, it only goes to machines with one page. When three of those
+have stopped as well, the run ends and names the story. So it costs five machines, however large the farm is.
 
 More machines don't always make a run faster. They share the cloud's processors, so many that start a large Storybook at the
 same moment slow each other down: 128 machines needed longer for one project than 55. That is the second reason for the 40%.
