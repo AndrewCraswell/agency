@@ -1,5 +1,5 @@
 import { limitAsync } from "es-toolkit"
-import type { Request } from "playwright"
+import type { Request, Response } from "playwright"
 import { hashBytes } from "../hash.ts"
 
 /** Long enough for a slow host. When the answer takes longer, the story is captured. */
@@ -51,6 +51,19 @@ export interface ExternalAnswer {
   hash: string
 }
 
+/**
+ * An answer, and all others that it could be. When the browser takes a file from its memory, nothing tells which one of its
+ * earlier requests brought that file.
+ */
+interface ReceivedAnswer extends ExternalAnswer {
+  others?: readonly ExternalAnswer[]
+}
+
+/** What is needed of the browser's request. */
+interface AnsweredRequest extends Pick<Request, "allHeaders" | "method" | "resourceType" | "url"> {
+  response(): Promise<Pick<Response, "body" | "headers" | "status"> | null>
+}
+
 /** Every different answer, by a name that stands for the address, the request, and what came back. */
 export type ExternalAnswers = Readonly<Record<string, ExternalAnswer>>
 
@@ -63,7 +76,7 @@ export function createAnswerReader() {
   const received = new Map<string, Map<string, ExternalAnswer>>()
 
   /** Returns null when there is no file, or when asking for it again could do or get something else. */
-  return async (request: Request): Promise<ExternalAnswer | null> => {
+  return async (request: AnsweredRequest): Promise<ReceivedAnswer | null> => {
     const response = await request.response().catch(() => null)
 
     if (response?.status() !== 200 || request.method() !== "GET" || !COMPARABLE_TYPES.has(request.resourceType())) {
@@ -94,9 +107,10 @@ export function createAnswerReader() {
 
       return answer
     } catch (error) {
-      const [only, another] = known.values()
+      const [first, ...others] = known.values()
+      const isSameFile = others.every(({ hash }) => hash === first?.hash)
 
-      return String(error).includes(FROM_MEMORY) && !another ? (only ?? null) : null
+      return first && isSameFile && String(error).includes(FROM_MEMORY) ? { ...first, others } : null
     }
   }
 }
@@ -122,8 +136,8 @@ export function createExternalFileLog() {
 
   return {
     /** Notes that a story asks for something. An answer belongs to this request, even if it comes during another story. */
-    addRequest(key: string): (answer: ExternalAnswer) => void {
-      type PendingRequest = { answer: ExternalAnswer | null }
+    addRequest(key: string): (answer: ReceivedAnswer) => void {
+      type PendingRequest = { answer: ReceivedAnswer | null }
 
       const request: PendingRequest = { answer: null }
       requests.set(key, [...(requests.get(key) ?? []), request])
@@ -133,14 +147,19 @@ export function createExternalFileLog() {
     /** Returns a story's answers. Null when a request had none to compare with, or when one address gave two files. */
     answersTo(key: string): ExternalAnswers | null {
       const answers = (requests.get(key) ?? []).map(({ answer }) => answer)
-      const received = answers.filter((answer) => answer !== null)
+      const received = answers.flatMap((answer) => (answer ? listAnswers(answer) : []))
       const files = new Map(received.map(({ url, hash }) => [url, hash]))
 
-      return received.length === answers.length && received.every(({ url, hash }) => files.get(url) === hash)
+      return answers.every((answer) => answer !== null) && received.every(({ url, hash }) => files.get(url) === hash)
         ? Object.fromEntries(received.map((answer) => [nameAnswer(answer), answer]))
         : null
     }
   }
+}
+
+/** The story counts as unchanged only if all of them are still the same. */
+function listAnswers({ others = [], ...answer }: ReceivedAnswer): ExternalAnswer[] {
+  return [answer, ...others]
 }
 
 /** Asks other hosts for these files again, and returns the names of the answers that are still the same. */

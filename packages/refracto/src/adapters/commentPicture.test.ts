@@ -6,8 +6,17 @@ import { describeCommentPicture, drawCommentPicture, parseCommentPicture } from 
 const hash = "a".repeat(64)
 const parse = (address: string) => parseCommentPicture(new URL(address, "https://refracto.example.com"))
 
+/** Only the size at the start is right. Nothing reads the pixels, and writing all of them takes long on a slow machine. */
+function pictureOf(width: number, height: number) {
+  const png = PNG.sync.write(new PNG({ width: 1, height: 1 }))
+  png.writeUInt32BE(width, 16)
+  png.writeUInt32BE(height, 20)
+
+  return png
+}
+
 function draw(width: number, height: number, areas: readonly Box[] = []) {
-  const drawing = drawCommentPicture(PNG.sync.write(new PNG({ width, height })), areas)!
+  const drawing = drawCommentPicture(pictureOf(width, height), areas)!
   const views = [...drawing.matchAll(/viewBox="([^"]+)"/g)].map(([, view]) => view!.split(" ").map(Number))
 
   return { drawing, view: views[1] }

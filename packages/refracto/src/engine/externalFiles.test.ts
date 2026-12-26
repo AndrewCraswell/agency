@@ -1,6 +1,12 @@
 import { createServer, type IncomingHttpHeaders, type IncomingMessage, type OutgoingHttpHeaders } from "node:http"
 import { describe, expect, it, onTestFinished } from "vite-plus/test"
-import { askAgain, createExternalFileLog, findSameAnswers, type ExternalAnswer } from "./externalFiles.ts"
+import {
+  askAgain,
+  createAnswerReader,
+  createExternalFileLog,
+  findSameAnswers,
+  type ExternalAnswer
+} from "./externalFiles.ts"
 
 const FONT = "https://fonts.example/a.woff2"
 
@@ -9,6 +15,74 @@ const answerWith = (changes: Partial<ExternalAnswer> = {}): ExternalAnswer => ({
   request: { "user-agent": "Chrome" },
   hash: "font",
   ...changes
+})
+
+describe("createAnswerReader", () => {
+  /** A request that got this file, or that Chromium answered from its memory without showing the file. */
+  const requestFor = (file: string | null, headers: Record<string, string> = { "user-agent": "Chrome" }) => ({
+    url: () => FONT,
+    method: () => "GET",
+    resourceType: () => "font",
+    allHeaders: async () => headers,
+    response: async () => ({
+      status: () => 200,
+      headers: () => ({}),
+      async body() {
+        if (file === null) {
+          throw new Error("Protocol error (Network.getResponseBody): No data found for resource with given identifier")
+        }
+
+        return Buffer.from(file)
+      }
+    })
+  })
+
+  const FEWER_HEADERS = { referer: "http://page.test/" }
+
+  /** What a story keeps that gets the font from memory, after others got it with these requests. */
+  async function keepAfter(...requests: ReturnType<typeof requestFor>[]) {
+    const read = createAnswerReader()
+
+    for (const request of requests) {
+      await read(request)
+    }
+
+    const log = createExternalFileLog()
+    const report = log.addRequest("button")
+    const answer = await read(requestFor(null))
+
+    if (answer) {
+      report(answer)
+    }
+
+    return log.answersTo("button")
+  }
+
+  it("keeps every request that can have brought a file from memory", async () => {
+    const answers = await keepAfter(requestFor("font"), requestFor("font", FEWER_HEADERS), requestFor("font"))
+
+    expect(Object.values(answers ?? {}).map(({ request }) => request)).toEqual([
+      { "user-agent": "Chrome" },
+      FEWER_HEADERS
+    ])
+  })
+
+  it("notices when the host later changes its answer to only one of them", async () => {
+    const answers = (await keepAfter(requestFor("font"), requestFor("font", FEWER_HEADERS))) ?? {}
+    const names = Object.keys(answers)
+
+    const same = await findSameAnswers(names, answers, async ({ request, hash }) =>
+      request.referer === undefined ? hash : "another font"
+    )
+
+    expect(names).toHaveLength(2)
+    expect(names.filter((name) => same.has(name))).toHaveLength(1)
+  })
+
+  it("is uncertain about a file from memory that can be one of two, or that nobody asked for before", async () => {
+    expect(await keepAfter(requestFor("font"), requestFor("another font", FEWER_HEADERS))).toBeNull()
+    expect(await keepAfter()).toBeNull()
+  })
 })
 
 describe("createExternalFileLog", () => {
