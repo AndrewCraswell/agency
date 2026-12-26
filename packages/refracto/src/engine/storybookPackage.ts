@@ -3,8 +3,6 @@ import path from "node:path"
 import { promisify } from "node:util"
 import { zstdCompress, zstdDecompress } from "node:zlib"
 import { once, partition } from "es-toolkit"
-import type { LaterFiles } from "../contracts/captureFarm.ts"
-import { hashBytes } from "../hash.ts"
 import { readSiteFile, toFileName, type ReadFile } from "./siteServer.ts"
 import { readStories } from "./storybookBuild.ts"
 
@@ -36,12 +34,12 @@ const LENGTH_BYTES = 4
 
 /**
  * Puts a finished Storybook in one compressed file, together with the source of its tests. The same Storybook always gives
- * the same bytes, so it only has to be sent once. Hardly any page needs the files in `later`, so nobody has to wait for them.
+ * the same bytes, so it only has to be sent once. Hardly any page needs what is in `later`, so nobody has to wait for it.
  */
 export async function packStorybook(
   buildDir: string,
   projectDir: string
-): Promise<{ bytes: Uint8Array; siteFiles: readonly string[]; later: LaterFiles }> {
+): Promise<{ bytes: Uint8Array; siteFiles: readonly string[]; later: Uint8Array }> {
   const entries = await readdir(buildDir, { recursive: true, withFileTypes: true })
 
   const names = entries
@@ -52,7 +50,6 @@ export async function packStorybook(
   const [laterNames, siteNames] = partition(names, (file) => SELDOM_LOADED.test(file))
   const tested = (await readStories(buildDir)).flatMap(({ file, hasTest }) => (file && hasTest ? [file] : []))
   const readBuilt = (file: string) => readFile(path.join(buildDir, file))
-  const readingLater = readAll("site", laterNames, readBuilt)
 
   async function packFirst() {
     const files = await Promise.all([
@@ -63,15 +60,9 @@ export async function packStorybook(
     return pack([...files.flat(), ...laterNames.map((file) => ({ place: "later", file, bytes: NOTHING }) as const)])
   }
 
-  async function nameLater() {
-    const hashes = (await readingLater).map(({ file, bytes }) => [file, hashBytes(bytes)])
+  const [bytes, later] = await Promise.all([packFirst(), readAll("site", laterNames, readBuilt).then(pack)])
 
-    return hashBytes(JSON.stringify(hashes))
-  }
-
-  const [bytes, name] = await Promise.all([packFirst(), nameLater()])
-
-  return { bytes, siteFiles: siteNames, later: { name, pack: async () => pack(await readingLater) } }
+  return { bytes, siteFiles: siteNames, later }
 }
 
 async function readAll(

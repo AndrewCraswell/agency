@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vite-plus/test"
+import { hashBytes } from "../hash.ts"
 import { createCoordinator } from "./coordinator.ts"
 import { farmAt } from "./farmAt.ts"
 import type { Ask } from "./ownConnection.ts"
@@ -25,7 +26,7 @@ async function openRun({
   store = () => new Response(null, { status: 201 })
 }: {
   disturb?(this: void, response: Response, silentMs: number): Response
-  store?(this: void): Response
+  store?(this: void, request: Request): Response
 } = {}) {
   const plan = { targetMs: 30_000, machines: 1, isPartial: false }
   const coordinator = createCoordinator({ plan, onNeeded: () => undefined })
@@ -41,7 +42,7 @@ async function openRun({
     }
 
     if (request.url.includes("/objects/")) {
-      return request.method === "HEAD" ? new Response(null, { status: 404 }) : store()
+      return request.method === "HEAD" ? new Response(null, { status: 404 }) : store(request)
     }
 
     return coordinator.answerClient(request)
@@ -120,30 +121,27 @@ it("asks again when an answer gets stuck, and waits longer each time", async () 
   expect(limits.slice(0, 3)).toEqual([4000, 8000, 16_000])
 })
 
-it("doesn't wait for files that hardly any machine needs, but ends the run when they can't be sent", async () => {
-  const packing = Promise.withResolvers<Uint8Array>()
-  const pack = vi.fn<() => Promise<Uint8Array>>(() => packing.promise)
-  let isFull = false
+it("sends files that hardly any machine needs after the tasks, and ends the run when that fails", async () => {
+  const saved: string[] = []
 
   const { session } = await openRun({
-    store: () => (isFull ? new Response(null, { status: 403 }) : new Response(null, { status: 201 }))
+    store(request) {
+      saved.push(new URL(request.url).pathname)
+
+      return new Response(null, { status: saved.length < 3 ? 201 : 404 })
+    }
   })
 
-  await session.prepare({
-    files: new Uint8Array(),
-    later: { name: "later", pack },
-    settings: "{}",
-    spentMs: 0
-  })
+  const [files, later] = ["what every page needs", "a source map"].map((text) => new TextEncoder().encode(text))
+  await session.prepare({ files: files!, later: later!, settings: "{}", spentMs: 0 })
 
-  // They would be in the way of the tasks.
-  expect(pack).not.toHaveBeenCalled()
+  // The first one is the program. More would be in the way of the tasks.
+  expect(saved.slice(1)).toEqual([`/objects/files/${hashBytes(files!)}`])
 
   const answers = readAll(await session.share([{ name: "a", text: "task a" }]))
-  isFull = true
-  packing.resolve(new Uint8Array())
 
-  await expect(answers).rejects.toThrow("403")
+  await expect(answers).rejects.toThrow("The farm didn't take one of its files.")
+  expect(saved.slice(2)).toEqual([`/objects/files/${hashBytes(later!)}`])
 })
 
 async function readAll(answers: AsyncIterable<string>): Promise<string[]> {

@@ -53,16 +53,10 @@ export interface FarmTask {
   text: string
 }
 
-/** Files that a machine only gets when it asks for one of them. */
-export interface LaterFiles {
-  /** The same for the same content, so that nobody has to send them twice. */
-  name: string
-  pack(this: void): Promise<Uint8Array>
-}
-
 export interface FarmPreparation {
   files: Uint8Array
-  later: LaterFiles
+  /** More files, which a machine only gets when it asks for one of them. */
+  later: Uint8Array
   settings: string
   /** How much of the run's time is already over. */
   spentMs: number

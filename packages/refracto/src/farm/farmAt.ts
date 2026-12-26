@@ -1,5 +1,5 @@
 import { imagesIn } from "../adapters/objectStorage.ts"
-import type { CaptureFarm, FarmSession, LaterFiles } from "../contracts/captureFarm.ts"
+import type { CaptureFarm, FarmSession } from "../contracts/captureFarm.ts"
 import { hashBytes } from "../hash.ts"
 import { compressText, decompressText } from "./compressedText.ts"
 import { NEWS_LIMIT_MS, SIGN_OF_LIFE_MS, type AnswerLine, type Arrival } from "./coordinator.ts"
@@ -52,7 +52,7 @@ export function farmAt({ address: writtenAddress, key }: FarmOptions): CaptureFa
       // The machines ask for the program once they have started, so nobody has to wait for either of these.
       const [response] = await Promise.all([
         send("/runs", { method: "POST", body: JSON.stringify({ ...request, program: name }) }),
-        saveFile(objects, name, async () => program)
+        saveFile(objects, program)
       ])
 
       const { id, machines }: { id: string; machines: number } = JSON.parse(await readAnswer(response))
@@ -81,7 +81,7 @@ interface SessionParts {
 
 function openSession({ ask, askForNews, objects, machines }: SessionParts): FarmSession {
   const askSafely = retrying(ask)
-  let laterFiles: LaterFiles | null = null
+  let laterFiles: Uint8Array | null = null
   // Building the Storybook can take minutes, and the farm hears nothing else during that time.
   const signs = setInterval(() => void ask("/alive", { method: "POST" }).catch(() => undefined), SIGN_OF_LIFE_MS)
   signs.unref()
@@ -99,9 +99,9 @@ function openSession({ ask, askForNews, objects, machines }: SessionParts): Farm
     },
     async prepare({ files, later, settings, spentMs }) {
       const began = Date.now()
-      const name = hashBytes(files)
-      await saveFile(objects, name, async () => files)
-      const arrival: Arrival = { files: name, later: later.name, settings, spentMs: spentMs + Date.now() - began }
+      const name = await saveFile(objects, files)
+      const spent = spentMs + Date.now() - began
+      const arrival: Arrival = { files: name, later: hashBytes(later), settings, spentMs: spent }
       const body = JSON.stringify(arrival)
       await readAnswer(await askSafely("/preparation", { method: "PUT", body }))
       laterFiles = later
@@ -115,7 +115,7 @@ function openSession({ ask, askForNews, objects, machines }: SessionParts): Farm
       problem.promise.catch(() => undefined)
 
       if (laterFiles) {
-        saveFile(objects, laterFiles.name, laterFiles.pack).catch(problem.reject)
+        saveFile(objects, laterFiles).catch(problem.reject)
       }
 
       return readAnswers(askForNews, problem.promise)
@@ -161,10 +161,16 @@ async function* readAnswers(ask: Send, problem: Promise<never>): AsyncGenerator<
 /** The farm answered, and asking again wouldn't change anything. */
 class FarmProblem extends Error {}
 
-async function saveFile(objects: FarmObjects, name: string, read: () => Promise<Uint8Array>): Promise<void> {
-  if (!(await objects.has(fileKey(name)))) {
-    await objects.write(fileKey(name), await read(), { contentType: BINARY, isImmutable: true })
+/** Saves a file unless it is there already. Returns its name. */
+async function saveFile(objects: FarmObjects, bytes: Uint8Array): Promise<string> {
+  const name = hashBytes(bytes)
+  const key = fileKey(name)
+
+  if (!(await objects.has(key)) && !(await objects.write(key, bytes, { contentType: BINARY, isImmutable: true }))) {
+    throw new FarmProblem("The farm didn't take one of its files.")
   }
+
+  return name
 }
 
 async function readAnswer(response: Response): Promise<string> {
