@@ -835,11 +835,20 @@ one that isn't needed costs money. `farm/machinePlan.ts` decides how many a run 
    is the average of its last runs, but scaled so that all stories together take as long as in the very last one. Otherwise
    it takes many runs until the farm notices that everything has become faster.
 3. During the run, the farm compares how long stories take with what it expected, and adds machines if the run would take
-   too long. They come about 10 seconds later, so it never waits for the end to decide.
+   too long. They come about 10 seconds later, so it never waits for the end to decide. A run that is late anyway still
+   gets machines, enough to do the rest soon after they have started.
+
+A page's first story also starts the code of the whole Storybook. That takes a second in most projects, but 20 in one whose
+build puts 60 MB of code into a single file. The farm keeps that time apart from the time of the stories, and plans with what
+is left after it.
+
+A warm-up doesn't help such a project, because that file is new in each build. If a machine is still warming up when the new
+Storybook arrives, it compares the two. When most of the code is new, it closes the pages and starts with the new one. If the
+pages were also slow to start, the next 10 runs go without a warm-up, which would only cost money. Then the farm tries again.
 
 A new picture is captured twice, but the farm only remembers the time of the first capture. Otherwise the run after a big
 change would get far too many machines. The review app in seven sizes has 2,184 screenshots. They took 7.3 seconds on 180
-machines and cost $0.17. With the target, they take 24 seconds on 37 machines and cost $0.07. About 60% of that is the
+machines and cost $0.17. With the target, they take 22 seconds on 41 machines and cost $0.07. About 60% of that is the
 screenshots themselves, each with about 1 second of processor time.
 
 **macOS and Windows pictures need machines of their own.** The Linux image already gives people on a Mac or on Windows the

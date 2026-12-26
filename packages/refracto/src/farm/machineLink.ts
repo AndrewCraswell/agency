@@ -8,7 +8,15 @@ const PAUSE_MS = 100
 /** Connects a machine of a farm with its run. `onTasks` gets each task as soon as it is there, before its turn. */
 export function connectToRun(
   address: string,
-  { onTasks, pages }: { onTasks(this: void, tasks: readonly Task[]): void; pages(this: void): number }
+  {
+    isWarmUpUseless,
+    onTasks,
+    pages
+  }: {
+    onTasks(this: void, tasks: readonly Task[]): void
+    pages(this: void): number
+    isWarmUpUseless(this: void): boolean
+  }
 ) {
   const ready: Task[] = []
   let asked = 0
@@ -38,13 +46,18 @@ export function connectToRun(
 
   const post = (path: string, body: string) => send(`/run${path}`, { method: "POST", body })
 
-  async function ask(request: Omit<WorkRequest, "number" | "pages">) {
+  async function ask(request: Pick<WorkRequest, "answers" | "isAhead">) {
     const askedAt = Date.now()
     asked += 1
 
     const response = await post(
       "/work",
-      JSON.stringify({ ...request, number: asked, pages: pages() } satisfies WorkRequest)
+      JSON.stringify({
+        ...request,
+        number: asked,
+        pages: pages(),
+        isWarmUpUseless: isWarmUpUseless()
+      } satisfies WorkRequest)
     )
 
     const work: WorkResponse = await response.json()
