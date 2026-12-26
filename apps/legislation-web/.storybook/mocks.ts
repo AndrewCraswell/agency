@@ -12,7 +12,6 @@ const requestSchema = z.object({
 })
 
 export const network = defineNetwork({
-  // @ts-expect-error MSW's experimental constructor uses an invariant HTTP/WebSocket event union for HTTP interceptors.
   sources: [new InterceptorSource({ interceptors: [new FetchInterceptor(), new XMLHttpRequestInterceptor()] })],
   handlers: [
     http.post("*/chat", async ({ request }) => {
