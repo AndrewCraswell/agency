@@ -32,12 +32,12 @@ function openRun({ lastRun = null, ...plan }: Partial<RunPlan> & { lastRun?: Las
     coordinator,
     finished,
     started,
-    async share(tasks: readonly string[]) {
+    async share(this: void, tasks: readonly string[]) {
       await coordinator.answerClient(ask("PUT", "/preparation", JSON.stringify(PREPARATION)))
       const named = tasks.map((name) => ({ name, text: name }))
       await coordinator.answerClient(ask("PUT", "/tasks", await compressText(JSON.stringify(named))))
     },
-    async work(machine: number, answers: [id: number, text: string, memory: { ms: number }][] = []) {
+    async work(this: void, machine: number, answers: [id: number, text: string, memory: { ms: number }][] = []) {
       const body = JSON.stringify({ answers, isAhead: false, pages: 1 })
       const response = await coordinator.answerMachine(String(machine), ask("POST", "/work", body))
       const work: WorkResponse = await response.json()

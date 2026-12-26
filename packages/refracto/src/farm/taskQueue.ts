@@ -70,9 +70,18 @@ export function createTaskQueue(
   now: () => number = Date.now
 ) {
   const tasks = named.map(({ name, text }, id): TaskState => {
-    const { ms = null, note } = memories[name] ?? {}
+    const memory = memories[name]
 
-    return { id, name, text, ...(note && { note }), expectedMs: ms, takers: new Map(), losses: 0, isDone: false }
+    return {
+      id,
+      name,
+      text,
+      ...(memory?.note && { note: memory.note }),
+      expectedMs: memory?.ms ?? null,
+      takers: new Map(),
+      losses: 0,
+      isDone: false
+    }
   })
 
   const learned = new Map<string, TaskMemory>()
@@ -124,7 +133,7 @@ export function createTaskQueue(
   return {
     isFinished: () => left === 0,
     /** How long one worker would need for all that is left, going by the finished tasks. */
-    workLeftMs(): number {
+    workLeftMs(this: void): number {
       const pace = finished.expectedMs > 0 ? finished.knownMs / finished.expectedMs : 1
       const unknownMs = finished.count > 0 ? finished.ms / finished.count : usualMs || GUESS_MS
 
@@ -142,7 +151,7 @@ export function createTaskQueue(
      * Returns the next tasks for a machine. There are none when others work on all that is left. With `isAhead`, the
      * machine still has work. It only gets more while there is enough for everyone.
      */
-    take(machine: string, { isAhead, workers }: { isAhead: boolean; workers: number }): Task[] {
+    take(this: void, machine: string, { isAhead, workers }: { isAhead: boolean; workers: number }): Task[] {
       const hasPlenty = waiting.length > workers
 
       if (isAhead && !hasPlenty) {
@@ -166,7 +175,13 @@ export function createTaskQueue(
      * Notes that a machine did a task, and what to remember about it. Without `isUsual`, its time says nothing about the
      * others. Returns whether this is the first answer to it.
      */
-    finish(machine: string, id: number, { ms, nextMs = ms, note }: TaskReport, { isUsual = true } = {}): boolean {
+    finish(
+      this: void,
+      machine: string,
+      id: number,
+      { ms, nextMs = ms, note }: TaskReport,
+      { isUsual = true } = {}
+    ): boolean {
       const task = tasks[id]
 
       if (!task || task.isDone) {
@@ -191,7 +206,7 @@ export function createTaskQueue(
       return true
     },
     /** Makes the tasks of a machine that stopped available again. Returns the one that stops every machine, if any. */
-    release(machine: string): Task | null {
+    release(this: void, machine: string): Task | null {
       const lost = tasks.filter(({ isDone, takers }) => !isDone && takers.delete(machine))
       lost.forEach((task) => (task.losses += 1))
       waiting = [...lost.filter(({ takers }) => takers.size === 0), ...waiting]

@@ -26,11 +26,12 @@ export const fileKey = (hash: string) => `files/${hash}`
 export function farmAt({ address, key }: FarmOptions): CaptureFarm {
   const authorize = key ? async () => `Bearer ${key}` : githubIdentity(address)
 
-  const send: Send = async (path, request = {}) =>
-    fetch(new URL(path, address), {
-      ...request,
-      headers: { ...request.headers, authorization: await authorize() }
-    })
+  const send: Send = async (path, request = {}) => {
+    const headers = new Headers(request.headers)
+    headers.set("authorization", await authorize())
+
+    return fetch(new URL(path, address), { ...request, headers })
+  }
 
   const objects = httpObjects(address, retrying(send))
 

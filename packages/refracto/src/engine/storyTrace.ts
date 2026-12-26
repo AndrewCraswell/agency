@@ -42,7 +42,7 @@ function createSets() {
   const sets = new Map<string, Set<string>>()
 
   return {
-    add(key: string, value: string) {
+    add(this: void, key: string, value: string) {
       sets.set(key, (sets.get(key) ?? new Set()).add(value))
     },
     read: (key: string): string[] => [...(sets.get(key) ?? [])]

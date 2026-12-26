@@ -70,7 +70,7 @@ export function createWarmUp<Story>(options: {
     isWanted: async (page: number): Promise<boolean> => page < sure || (await hasRoom.promise),
     load: () => load,
     /** Returns the next story for a page, or null when it is warm. */
-    async next(page: number): Promise<Story | null> {
+    async next(this: void, page: number): Promise<Story | null> {
       const count = taken.get(page) ?? 0
       taken.set(page, count + 1)
 

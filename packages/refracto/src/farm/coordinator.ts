@@ -87,7 +87,7 @@ export function createCoordinator(options: {
   /** Starts machines. They count up from 0, and a run never uses the same number twice. */
   onNeeded(this: void, machines: readonly number[]): void
   /** Called when the run is finished, with what the next one can use. */
-  onFinished?(run: LastRun): void
+  onFinished?(this: void, run: LastRun): void
 }) {
   const { plan, lastRun, onFinished, onNeeded } = options
   const startedAt = Date.now()

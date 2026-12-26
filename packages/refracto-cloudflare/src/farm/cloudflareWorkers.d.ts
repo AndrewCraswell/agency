@@ -49,7 +49,4 @@ declare module "cloudflare:workers" {
     protected readonly ctx: { readonly props: Props }
     protected readonly env: Environment
   }
-
-  /** The classes that this Worker exports, by name. */
-  export const exports: unknown
 }

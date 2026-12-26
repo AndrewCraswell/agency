@@ -1,7 +1,7 @@
 import { answerObject } from "@better-apps/refracto/farm/answerObject"
 import { createCoordinator, type Coordinator, type LastRun, type RunPlan } from "@better-apps/refracto/farm/coordinator"
 import { hashBytes } from "@better-apps/refracto/hash"
-import { DurableObject, exports as workerExports, WorkerEntrypoint, type EntrypointStub } from "cloudflare:workers"
+import { DurableObject, exports as own, WorkerEntrypoint, type EntrypointStub } from "cloudflare:workers"
 import { r2Binding, type R2Bucket } from "../r2Binding.ts"
 import { createAccessCheck } from "./accessCheck.ts"
 import { farmObjects } from "./farmObjects.ts"
@@ -53,20 +53,20 @@ interface MachineStart extends MachineProps {
 
 type Named<Methods> = { getByName(name: string): Methods }
 
-interface OwnExports {
-  FarmRun: Named<{
-    start(id: string, request: RunRequest): Promise<number>
-    close(): Promise<void>
-    lose(index: number, reason: string): Promise<void>
-    answerMachine(index: number, request: Request): Promise<Response>
-    fetch(request: Request): Promise<Response>
-  }>
-  FarmMachine: Named<{ start(options: MachineStart): Promise<void>; stop(): Promise<void> }>
-  FarmLink(options: { props: MachineProps }): EntrypointStub
+declare module "cloudflare:workers" {
+  /** The classes that this file exports, by name. */
+  export const exports: {
+    FarmRun: Named<{
+      start(id: string, request: RunRequest): Promise<number>
+      close(): Promise<void>
+      lose(index: number, reason: string): Promise<void>
+      answerMachine(index: number, request: Request): Promise<Response>
+      fetch(request: Request): Promise<Response>
+    }>
+    FarmMachine: Named<{ start(options: MachineStart): Promise<void>; stop(): Promise<void> }>
+    FarmLink(options: { props: MachineProps }): EntrypointStub
+  }
 }
-
-// SAFETY: Cloudflare fills this with the classes that this file exports, and `OwnExports` describes them.
-const own = workerExports as OwnExports
 
 /** One run: hands the stories to its machines, and the results back. */
 export class FarmRun extends DurableObject<Environment> {

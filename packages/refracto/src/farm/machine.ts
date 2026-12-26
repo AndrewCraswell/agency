@@ -158,7 +158,7 @@ async function replaceStorybook(
 async function captureWith(
   session: CaptureSession,
   loaded: Loaded,
-  options: { next(site: SiteServer, page: number): Promise<PlannedStory | null>; isReplacedLater?: boolean }
+  options: { next(this: void, site: SiteServer, page: number): Promise<PlannedStory | null>; isReplacedLater?: boolean }
 ): Promise<void> {
   const { next, isReplacedLater } = options
   const { axeVersion, examples: _examples, ...settings } = loaded.settings
