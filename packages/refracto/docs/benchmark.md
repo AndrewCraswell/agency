@@ -163,7 +163,7 @@ for that step.
 ### Every kind of Storybook
 
 Refracto [reads the finished files](design.md#capturing-only-what-can-have-changed) of Vite, webpack, and Rspack. This was
-measured on December 25, 2026, with Storybook 11.1.
+measured on December 25 and 26, 2026, with Storybook 11.1.
 
 **Three small projects with the same 13 stories.** Each was built once for each of 19 changes, and all its stories were
 captured before and after. The changes: nothing at all, a comment, a CSS module, an imported style sheet, an image in a style
@@ -183,9 +183,9 @@ Storybook's list missed the imported style sheet, the Sass partial, the Tailwind
 value from the environment, though not each of them in every project.
 
 **Unusual builds.** Rsbuild and Next.js were also built in 14 other ways, each before and after a change to a shared
-component. Nothing was missed. Nine of them select the same stories as usual: minified or not, with modules joined or not,
-with named or own file names, with everything in one file, and with another global name. The other five capture every story
-and say why: modules with numbers or hashes for names, a development build, and module scripts.
+component. Nothing was missed. In nine of them, Refracto still leaves stories out: minified or not, with modules joined or
+not, with named or own file names, with everything in one file, and with another global name. In the other five, it captures
+every story and says why: modules with numbers or hashes for names, a development build, and module scripts.
 
 **Two large projects**, with a small edit to one component. Of each project, 40 to 48 stories were captured before and
 after, most of them among those that Refracto would leave out. None of those had changed.
