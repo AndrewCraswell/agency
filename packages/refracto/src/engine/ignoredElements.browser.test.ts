@@ -8,6 +8,7 @@ declare global {
 
 import { chromium, type Browser, type Page } from "playwright"
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vite-plus/test"
+import type { Box } from "../contracts/runRecord.ts"
 import { readPngSize } from "../pngSize.ts"
 import { captureWithoutIgnored } from "./ignoredElements.ts"
 import { CHROMIUM_LAUNCH_ARGS, CONTEXT_OPTIONS } from "./renderingProfile.ts"
@@ -42,8 +43,14 @@ const place = (
 const shadow = (content: string, slotted = "") =>
   `<div><template shadowrootmode="open"><style>b { display: block }</style>${content}</template>${slotted}</div>`
 
+async function photograph(page: Page, part?: Box): Promise<Uint8Array> {
+  const devTools = await page.context().newCDPSession(page)
+
+  return takeScreenshot({ page, devTools }, 10_000, {}, part)
+}
+
 const capture = (page: Page, selector?: string) =>
-  captureWithoutIgnored(page, (part) => takeScreenshot(page, 10_000, {}, part), selector)
+  captureWithoutIgnored(page, (part) => photograph(page, part), selector)
 
 async function find(html: string, selector?: string) {
   return (await capture(await open(html), selector))?.areas ?? []
@@ -255,11 +262,11 @@ describe("hiding marked elements", () => {
     const [early, late] = await Promise.all(
       ["9:41 AM", "11:08:27 AM"].map(async (time) => {
         const page = await openPage(show(time))
-        const before = await takeScreenshot(page, 10_000)
+        const before = await photograph(page)
         const hidden = (await capture(page))!.image
 
         expect(await page.evaluate(() => [window.noticed, window.countLeftovers()])).toEqual([0, 0])
-        expect(Buffer.compare(await takeScreenshot(page, 10_000), before)).toBe(0)
+        expect(Buffer.compare(await photograph(page), before)).toBe(0)
 
         return { before, hidden }
       })
@@ -269,7 +276,7 @@ describe("hiding marked elements", () => {
 
     expect(Buffer.compare(early!.before, late!.before)).not.toBe(0)
     expect(Buffer.compare(early!.hidden, late!.hidden)).toBe(0)
-    expect(Buffer.compare(early!.hidden, await takeScreenshot(await openPage(rest), 10_000))).toBe(0)
+    expect(Buffer.compare(early!.hidden, await photograph(await openPage(rest)))).toBe(0)
   })
 })
 
@@ -286,7 +293,7 @@ describe("a marked element that makes the page larger", () => {
   async function draw(html: string): Promise<Uint8Array> {
     const page = await open(PAGE + html)
 
-    return (await capture(page))?.image ?? (await takeScreenshot(page, 10_000))
+    return (await capture(page))?.image ?? (await photograph(page))
   }
 
   it.each<[string, (lines: number) => string]>([
@@ -362,14 +369,14 @@ describe("a marked element that makes the page larger", () => {
     await page.evaluate(() => {
       window.noticedEvents = []
     })
-    const before = { place: await readPlace(), picture: await takeScreenshot(page, 10_000) }
+    const before = { place: await readPlace(), picture: await photograph(page) }
     const hidden = (await capture(page))!.image
     await page.waitForTimeout(200)
 
     expect(before.place).toEqual([500, 300, "INPUT"])
     expect(await readPlace()).toEqual(before.place)
     expect(await page.evaluate(() => window.noticedEvents)).toEqual([])
-    expect(Buffer.compare(await takeScreenshot(page, 10_000), before.picture)).toBe(0)
+    expect(Buffer.compare(await photograph(page), before.picture)).toBe(0)
     expect(readPngSize(hidden)!.height).toBeLessThan(readPngSize(before.picture)!.height)
   })
 })

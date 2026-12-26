@@ -27,9 +27,10 @@ export async function measureEnvironment(
 
   try {
     const page = await context.newPage()
+    const devTools = await context.newCDPSession(page)
     await page.setContent(TEST_PAGE)
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
-    const rendering = hashBytes(await takeScreenshot(page, SCREENSHOT_TIMEOUT_MS)).slice(0, 8)
+    const rendering = hashBytes(await takeScreenshot({ page, devTools }, SCREENSHOT_TIMEOUT_MS)).slice(0, 8)
     const browserVersion = browser.version()
 
     return { id: `${os}-${browserName}-${browserVersion}-${rendering}`, os, browser: browserName, browserVersion }

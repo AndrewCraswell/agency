@@ -1,6 +1,6 @@
 import type { BuiltInStabilizer } from "./builtIn.ts"
 
-/** Shows every animation at its end. Playwright takes off the ones that never end, right before the screenshot. */
+/** Shows every animation at its end. The ones that never end are taken off right before the screenshot. */
 export const animations: BuiltInStabilizer = {
   screenshot: { animations: "disabled" },
   beforePage() {
@@ -47,9 +47,9 @@ export const animations: BuiltInStabilizer = {
   },
   whenFinished() {
     /**
-     * For test runners, Storybook plays every animation backwards and pauses it, which shows its last frame. Playwright
-     * finishes it right before the screenshot, and would then show its first frame instead. So this gives every animation
-     * its own direction back. They stay paused, because finishing them any earlier can change a pixel.
+     * For test runners, Storybook plays every animation backwards and pauses it, which shows its last frame. It gets
+     * finished right before the screenshot, and would then show its first frame instead. So this gives every animation its
+     * own direction back. They stay paused, because finishing them any earlier can change a pixel.
      */
     function restoreDirections() {
       for (const { sheet } of document.head.querySelectorAll("style")) {
@@ -84,7 +84,7 @@ export const animations: BuiltInStabilizer = {
     function finishAnimations() {
       for (const animation of document.getAnimations()) {
         if (isTimer(animation)) {
-          // Playwright also finishes animations before a screenshot, even paused ones. It leaves out those at this speed.
+          // A screenshot finishes animations, too, even paused ones. It leaves out those at this speed.
           animation.playbackRate = 0
         } else if (
           animation.playState === "running" &&

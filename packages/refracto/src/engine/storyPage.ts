@@ -16,7 +16,7 @@ import {
 } from "./pageScripts.ts"
 import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import { CONTEXT_OPTIONS } from "./renderingProfile.ts"
-import { takeScreenshot } from "./screenshot.ts"
+import { takeScreenshot, type OpenPage } from "./screenshot.ts"
 import { readPathname } from "./siteServer.ts"
 import type { ScreenshotSettings } from "./stabilizers/builtIn.ts"
 import { isBuiltIn } from "./stabilizers/list.ts"
@@ -208,12 +208,12 @@ export async function openStoryPage(
       if (readiness.status === "failed") {
         const lateHosts = requests.lateHosts()
 
-        return { ...readiness, lateHosts, ...(await takeLastLook(page, stabilizers.screenshot)) }
+        return { ...readiness, lateHosts, ...(await takeLastLook({ page, devTools }, stabilizers.screenshot)) }
       }
 
       await clock.time("draw", draw())
       const lateHosts = requests.lateHosts()
-      const takePicture = (part?: Box) => takeScreenshot(page, timeoutMs, stabilizers.screenshot, part)
+      const takePicture = (part?: Box) => takeScreenshot({ page, devTools }, timeoutMs, stabilizers.screenshot, part)
       const image = await clock.time("screenshot", takePicture())
 
       // The page answers in this order, so it is measured before anything is hidden.
@@ -238,12 +238,12 @@ function describeTimeout(stabilizer: string | null, timeoutMs: number): string {
 
 /** Takes a picture of a story that failed. Its page may be broken too, so there can be nothing to see. */
 async function takeLastLook(
-  page: Page,
+  { page, devTools }: OpenPage,
   settings: ScreenshotSettings
 ): Promise<{ image: Uint8Array | null; content: Box | null }> {
   try {
     await withLimit(page.evaluate(drawStory, true), RESPONSE_LIMIT_MS)
-    const image = await takeScreenshot(page, RESPONSE_LIMIT_MS, settings)
+    const image = await takeScreenshot({ page, devTools }, RESPONSE_LIMIT_MS, settings)
 
     return { image, content: await withLimit(page.evaluate(measureContent), RESPONSE_LIMIT_MS) }
   } catch {
