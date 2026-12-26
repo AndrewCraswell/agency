@@ -434,6 +434,106 @@ describe("a build with many modules in one file", () => {
     })
   })
 
+  describe("with another ID for a file", () => {
+    /** Gives the shared file another ID wherever a story or a style is found by it. */
+    const renameSharedFile = async (buildDir: Promise<string>, id: number | string) =>
+      editFiles(
+        await editFiles(await buildDir, /^(?!main).*\.js$/, (script) =>
+          script.replaceAll(/(?<=\[\[)"shared"(?=\])|"shared"(?=:)/g, JSON.stringify(id))
+        ),
+        /^main/,
+        (main) => main.replaceAll(/"shared"(?=,")/g, JSON.stringify(id))
+      )
+
+    it.each<[string, Parameters<typeof build>[1]]>([
+      ["only has modules", {}],
+      ["has a style", { styles: { shared: "h1{color:red}" } }]
+    ])("changes no story when that file %s", async (_name, options) => {
+      const before = await read(renameSharedFile(build({}, options), 7))
+      const after = await read(renameSharedFile(build({}, options), 9))
+
+      expect(findSame(before, after)).toEqual(["button", "card", "menu"])
+      expect(after.shared).toBe(before.shared)
+    })
+
+    it.each<[string, number | string, string]>([
+      ["a table for a number", 9, `n.f.more=e=>({9:["./src/label.js"]}[e]||[]).map(n)`],
+      ["a table for a name", "extra", `n.f.more=e=>({extra:["./src/label.js"]}[e]||[]).map(n)`],
+      ["a table for a name in quotes", "src/extra", `n.f.more=e=>({"src/extra":["./src/label.js"]}[e]||[]).map(n)`],
+      ["a comparison", 9, `n.f.more=e=>{9===e&&n("./src/label.js")}`],
+      ["a list of numbers", 9, `n.f.more=e=>{/^(5|9)$/.test(e)&&n("./src/label.js")}`],
+      ["a short way to write the number", 1000, `n.f.more=e=>{1e3===e&&n("./src/label.js")}`]
+    ])("notices the new ID when the start script has a rule for it, as %s", async (_name, id, rule) => {
+      const buildWith = async (used: number | string) =>
+        editFiles(await renameSharedFile(build(), used), /^runtime/, (script) => script.replace("n.e=", `${rule};n.e=`))
+
+      expect(findSame(await read(buildWith(7)), await read(buildWith(id)))).toEqual([])
+    })
+
+    it("notices the new ID when two files have it", async () => {
+      const buildWith = async (id: number) => {
+        const buildDir = await renameSharedFile(build(), id)
+        const name = (await readdir(buildDir)).find((file) => /^shared\..*\.js$/.test(file))!
+        await writeFile(path.join(buildDir, "old.js"), await readFile(path.join(buildDir, name), "utf8"))
+
+        return buildDir
+      }
+
+      expect(findSame(await read(buildWith(7)), await read(buildWith(9)))).toEqual([])
+    })
+
+    /** Adds a file like the shared one, with an ID of its own, and lets the button's story load one of the two. */
+    const buildWithOther = async (used: "shared" | "other", edit = (script: string) => script) => {
+      const buildDir = await build()
+      const name = (await readdir(buildDir)).find((file) => /^shared\..*\.js$/.test(file))!
+      const other = edit(await readFile(path.join(buildDir, name), "utf8")).replace("shared", "other")
+      await writeFile(path.join(buildDir, name.replace("shared", "other")), other)
+
+      return editFiles(buildDir, /^main/, (main) =>
+        main.replaceAll(/(?<="\.\/src\/button\.stories\.ts",)\["shared"/g, `["${used}"`)
+      )
+    }
+
+    it("changes no story when one of them gets another file that does the same", async () => {
+      const before = await read(buildWithOther("shared"))
+      const after = await read(buildWithOther("other"))
+
+      expect(findSame(before, after)).toEqual(["button", "card", "menu"])
+    })
+
+    it("notices the new ID when it doesn't recognize the start script", async () => {
+      const buildWith = async (used: "shared" | "other") =>
+        editFiles(await buildWithOther(used), /^runtime/, (script) =>
+          script.replaceAll("self.webpackChunkfake", `self["webpackChunk"+"fake"]`)
+        )
+
+      expect(findSame(await read(buildWith("shared")), await read(buildWith("other")))).toEqual(["card", "menu"])
+    })
+
+    it.each<[string, (script: string) => string]>([
+      ["runs something", (script) => script.replace("}]);", "},n=>n('./src/label.js')]);")],
+      ["has another version of a module", (script) => script.replace("exports=1", "exports=2")],
+      ["has one module less", (script) => script.replace(/"\.\/src\/items\.js".*?\},/, "")]
+    ])("notices that a story gets another file when that one %s", async (_name, edit) => {
+      const before = await read(buildWithOther("shared", edit))
+      const after = await read(buildWithOther("other", edit))
+
+      expect(findSame(before, after)).toEqual(["card", "menu"])
+    })
+
+    it("notices another order of the same style sheets", async () => {
+      const buildWith = async (files: string) =>
+        editFiles(await build({}, { styles: { menu: "h1{color:red}", shared: "h1{color:blue}" } }), /^main/, (main) =>
+          main.replaceAll(/(?<="\.\/src\/button\.stories\.ts",)\["shared"/g, files)
+        )
+
+      const before = await read(buildWith(`["menu","shared"`))
+      const after = await read(buildWith(`["shared","menu"`))
+
+      expect(findSame(before, after)).toEqual(["card", "menu"])
+    })
+  })
+
   describe("with a file that the bundler left behind", () => {
     const LEFTOVER = {
       "gone.js": `(self.webpackChunkfake=self.webpackChunkfake||[]).push([["gone"],{"./src/gone.js"(e,t,n){e.exports="Gone"}}]);`
