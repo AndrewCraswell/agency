@@ -10,6 +10,7 @@ import type { StabilizerSettings } from "../contracts/stabilizer.ts"
 import { describeRules } from "./accessibility.ts"
 import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
 import { identifySettings } from "./captureSettings.ts"
+import type { PlannedStory } from "./captureStories.ts"
 import { askAgain } from "./externalFiles.ts"
 import { openFarmCrew, type SentToFarm } from "./farmCrew.ts"
 import { fingerprintStories } from "./finishedFiles/fingerprintStories.ts"
@@ -24,6 +25,7 @@ import {
   saveCaptures,
   selectStories,
   takeOverResult,
+  type DecidedStories,
   type SavedCaptures,
   type StorySelection
 } from "./storySelection.ts"
@@ -128,7 +130,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     // Each machine decides about its own share only. Another website can answer one of them and not the other.
     const selection: StorySelection =
       since === undefined
-        ? { toCapture: share, unaffected: [], reason: null }
+        ? { toCapture: share, unaffected: [], reason: null, rest: null }
         : await selectStories({
             plan: share,
             modes,
@@ -140,26 +142,34 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
             askAgain
           })
 
-    const plan = selection.toCapture
-    const needsPrevious = plan.some(({ key }) => !manifest?.entries[key]?.image)
+    // The rest only has stories with an approved picture.
+    const needsPrevious = selection.toCapture.some(({ key }) => !manifest?.entries[key]?.image)
     const earlier = needsPrevious ? await records.findPreviousBaselines(scope) : []
     const findBaseline = createBaselineFinder(manifest, earlier)
-    const workers = crew.countWorkers(plan.length)
 
-    options.onStart?.({
-      total: plan.length,
-      workers,
-      keys: wholePlan.map(({ key }) => key),
-      reason: selection.reason
+    const planStories = (stories: readonly StoryIdentity[]): PlannedStory[] =>
+      stories
+        // Workers change viewport less often when each mode's stories are next to each other.
+        .toSorted((a, b) => compareText(a.mode, b.mode))
+        .map((identity) => ({ identity, known: findBaseline(identity.key) }))
+
+    /** Says what the run captures, once that is known. */
+    const start = ({ toCapture, unaffected }: DecidedStories) => {
+      const total = selection.toCapture.length + toCapture.length
+      const workers = crew.countWorkers(total)
+      options.onStart?.({ total, workers, keys: wholePlan.map(({ key }) => key), reason: selection.reason })
+
+      return { workers, rest: planStories(toCapture), unaffected: [...selection.unaffected, ...unaffected] }
+    }
+
+    const starting = (selection.rest ?? Promise.resolve({ toCapture: [], unaffected: [] })).then(start)
+
+    const captured = await crew.capture(planStories(selection.toCapture), {
+      rest: selection.rest && starting.then(({ rest }) => rest),
+      ...(options.onResult && { onResult: options.onResult })
     })
 
-    const captured = await crew.capture(
-      // Workers change viewport less often when each mode's stories are next to each other.
-      plan
-        .toSorted((a, b) => compareText(a.mode, b.mode))
-        .map((identity) => ({ identity, known: findBaseline(identity.key) })),
-      options.onResult
-    )
+    const { unaffected, workers } = await starting
 
     const needsEarlierRuns = captured.results.some(({ outcome }) => isAgreedChange(outcome))
 
@@ -168,7 +178,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       : captured.results
 
     const others = [
-      ...selection.unaffected.map((story) => takeOverResult(story, since!, findBaseline(story.key))),
+      ...unaffected.map((story) => takeOverResult(story, since!, findBaseline(story.key))),
       // Every part knows the whole plan, so one of them can report these for all.
       ...(!part || part.index === 1 ? findRemovedStories(manifest, wholePlan) : [])
     ]
@@ -201,7 +211,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     }
 
     const captures =
-      selection.unaffected.length === 0
+      unaffected.length === 0
         ? saveCaptures({
             run,
             conditions,

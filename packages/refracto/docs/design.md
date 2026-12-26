@@ -811,6 +811,10 @@ questions with nothing but web standards. The client, `farmAt`, is the same for 
 news. After 4 seconds of silence, the build machine asks again, over a new connection. Node's `fetch` would take the same one
 again, and a computer needs about 15 seconds to recover that.
 
+**A machine that hangs doesn't hold up a run either.** Each machine says every 5 seconds that it's still there. After 20
+seconds without a word, the farm stops it, and another one does its stories. Without that, a run in which enough machines
+hang would wait until the cloud ends them, which takes 30 minutes on Cloudflare.
+
 **The pictures are the same.** The machines run the shared image, and each run first draws the test page, because the
 processor can differ. All 329 stories of the review app come out byte for byte as on GitHub.
 
@@ -835,6 +839,10 @@ What makes it fast, each measured with the review app's own Storybook on machine
   fetches that one when a page does ask, so such a story looks the same as elsewhere. To say what each story uses, the build
   machine reads all code of the Storybook, which keeps it busy for seconds. It does that once the machines have their stories.
   With `--only-changed`, the result decides which stories they get, so then it only waits until they have the Storybook.
+- **What surely changed doesn't wait for other websites.** With `--only-changed`, a story is only left out when the files that
+  it loads from other websites are still the same, and asking for all of them can take many seconds. A story with new code or
+  settings, or without an approved picture of the last run, needs no answer. The machines start with those, and get the
+  others that need a new picture as soon as the websites have answered.
 - **Pages keep their code.** On Linux, Chromium forgets every file above 3 MB when a page goes to the next story, and then
   reads and compiles it again. An app that Webpack puts into one large file needed 10 seconds of processor time for each
   story. With the limits that Chromium has on Windows and macOS, it needs 2.
@@ -844,9 +852,10 @@ one that isn't needed costs money. `farm/machinePlan.ts` decides how many a run 
 
 1. Before the Storybook is there, the work of the last run decides. Runs of only what changed have a memory of their own.
    A project that the farm doesn't know gets 5 machines.
-2. Once the stories are known, their earlier times decide. Machines that aren't needed go home, or more start. A story's time
-   is the average of its last runs, but scaled so that all stories together take as long as in the very last one. Otherwise
-   it takes many runs until the farm notices that everything has become faster.
+2. Once the stories are known, their earlier times decide. Machines that aren't needed go home, or more start. While other
+   websites can still add stories, no machine goes home. A story's time is the average of its last runs, but scaled so that
+   all stories together take as long as in the very last one. Otherwise it takes many runs until the farm notices that
+   everything has become faster.
 3. During the run, the farm compares how long stories take with what it expected, and adds machines if the run would take
    too long. It knows when they will come, so it never waits for the end to decide. A machine gets several stories at a
    time, and those that it can't have begun yet still count in full.

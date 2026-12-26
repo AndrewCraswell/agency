@@ -1,10 +1,11 @@
 import type { CaptureEnvironment } from "../contracts/baselines.ts"
-import type { FarmSession } from "../contracts/captureFarm.ts"
+import type { FarmSession, FarmTask } from "../contracts/captureFarm.ts"
 import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import type { CaptureCrew } from "./captureCrew.ts"
 import { planCaptures } from "./capturePlan.ts"
 import { readVersion } from "./captureSettings.ts"
+import type { PlannedStory } from "./captureStories.ts"
 import { createFileNames, type FileReference } from "./fileNames.ts"
 import { prepareStabilizers, type PreparedStabilizers } from "./pageStabilizers.ts"
 import type { RunOptions } from "./run.ts"
@@ -120,21 +121,11 @@ export async function openFarmCrew(farm: FarmSession, options: FarmCrewOptions):
     environment,
     rendererId,
     countWorkers: (stories) => Math.min(farm.machines * workers, stories),
-    async capture(stories, onResult) {
+    async capture(stories, { onResult, rest }) {
       const results: StoryResult[] = []
       const traces = new Map<string, StoryTrace>()
       const requestedFiles = new Set<string>()
-
-      // Tests take longest. A story that starts last and takes long would hold up the whole run.
-      const answers = await farm.share(
-        stories
-          .toSorted((a, b) => Number(b.identity.hasTest) - Number(a.identity.hasTest))
-          .map((story) => ({
-            name: story.identity.key,
-            text: JSON.stringify(story),
-            ...(story.known && hasNoLook(story.known) && { isNew: true })
-          }))
-      )
+      const answers = await farm.share(createTasks(stories), rest && rest.then(createTasks))
 
       onSent?.("stories")
 
@@ -150,6 +141,19 @@ export async function openFarmCrew(farm: FarmSession, options: FarmCrewOptions):
     },
     close: () => farm.close()
   }
+}
+
+function createTasks(stories: readonly PlannedStory[]): FarmTask[] {
+  return (
+    stories
+      // Tests take longest. A story that starts last and takes long would hold up the whole run.
+      .toSorted((a, b) => Number(b.identity.hasTest) - Number(a.identity.hasTest))
+      .map((story) => ({
+        name: story.identity.key,
+        text: JSON.stringify(story),
+        ...(story.known && hasNoLook(story.known) && { isNew: true })
+      }))
+  )
 }
 
 /** Returns at most `count` of the items, from everywhere in the list. */

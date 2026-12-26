@@ -6,6 +6,7 @@ import { packStorybook } from "../engine/storybookPackage.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
 import { startLocalFarm } from "../fixtures/localFarm.ts"
+import { startHost } from "../fixtures/startHost.ts"
 import type { Preparation } from "./coordinator.ts"
 import { fileKey } from "./farmAt.ts"
 import { readMachineProgram } from "./machineProgram.ts"
@@ -71,6 +72,56 @@ it("gives a story its source map and Storybook's own files, which no other machi
 
   expect(summarizeRun(run)).toMatchObject({ new: 1, failed: 0 })
   expect(summarizeRun(local)).toMatchObject({ unchanged: 1 })
+}, 60_000)
+
+it("captures what surely changed while another website hasn't answered yet", async () => {
+  const picture = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40"/></svg>`
+  const headers = { "access-control-allow-origin": "*", "cache-control": "no-store" }
+  const captured = Promise.withResolvers<void>()
+  let isAskedAgain = false
+
+  const host = await startHost(async ({ url }) => {
+    if (url === "/captured") {
+      captured.resolve()
+    } else if (isAskedAgain) {
+      await captured.promise
+    }
+
+    return { headers: { ...headers, "content-type": "image/svg+xml" }, body: picture }
+  })
+
+  const farm = await startLocalFarm()
+  const project = await createProject()
+  const program = await readMachineProgram()
+
+  const createBuild = (busy: string) =>
+    createFakeViteStorybook({
+      busy: `await fetch("${host}captured"); root.innerHTML = "<h1>${busy}</h1>"`,
+      calm: `root.innerHTML = "<h1>Calm</h1>"`,
+      online: `const image = Object.assign(new Image(), { alt: "", crossOrigin: "anonymous", src: "${host}logo.svg" })
+        root.append(image)
+        await image.decode()`
+    })
+
+  const openFarm = async (isPartial: boolean) => ({
+    farm: await farm.open({ ...HURRY, isPartial, machines: 1, program }),
+    blobs: farm.images
+  })
+
+  const { run, captures } = await project.runInFull(await createBuild("Busy"), await openFarm(false))
+  await project.acceptEverything(run)
+  isAskedAgain = true
+  const totals: number[] = []
+
+  const later = await project.run(await createBuild("Busier"), {
+    ...(await openFarm(true)),
+    onlyChangedSince: captures,
+    onStart: ({ total }) => totals.push(total)
+  })
+
+  // Only the changed story opens the way for the website's answer. After 5 seconds without one, two would be captured.
+  expect(totals).toEqual([1])
+  expect(summarizeRun(later)).toMatchObject({ notCaptured: 2, unchanged: 2, changed: 1 })
 }, 60_000)
 
 it("finishes the run when a machine stops with work in its hands", async () => {

@@ -12,7 +12,7 @@ import type { MachineAnswer, MachineDescription, MachineSettings, MachineTimes }
 import { createFileNames } from "../engine/fileNames.ts"
 import { serveSite, type SiteServer } from "../engine/siteServer.ts"
 import { unpackStorybook } from "../engine/storybookPackage.ts"
-import type { MachinePlan, Preparation } from "./coordinator.ts"
+import { MACHINE_SIGN_MS, type MachinePlan, type Preparation } from "./coordinator.ts"
 import { createExtraPages } from "./extraPages.ts"
 import { fileKey } from "./farmAt.ts"
 import { httpObjects } from "./httpObjects.ts"
@@ -72,6 +72,8 @@ const times: Omit<MachineTimes, "pages" | "startedStory" | "finishedStory" | "ro
   load: null,
   gotStorybook: 0
 }
+
+setInterval(run.sayAlive, MACHINE_SIGN_MS).unref()
 
 try {
   await capture()

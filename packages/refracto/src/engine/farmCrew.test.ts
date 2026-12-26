@@ -40,7 +40,7 @@ it("says what the farm has only once the farm has it, so that other work doesn't
     onSent: (what) => events.push(`Says ${what}.`)
   })
 
-  await crew.capture([])
+  await crew.capture([], { rest: null })
 
   expect(events).toEqual([
     "The farm has the storybook.",

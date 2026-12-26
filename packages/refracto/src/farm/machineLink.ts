@@ -73,6 +73,8 @@ export function connectToRun(
     /** How long the run probably still takes. */
     leftMs: () => endsAt - Date.now(),
     sayReady: (description: string) => post("/ready", description),
+    /** Says that this machine is still there. The farm gives up on one that it doesn't hear of. */
+    sayAlive: () => fetch(new URL("/run/alive", address), { method: "POST" }).catch(() => undefined),
     sayProblem: (message: string) => post("/problem", message),
     /** Returns what this machine has to know before it starts. Null when the farm is too old to say. */
     async readPlan(): Promise<MachinePlan | null> {
