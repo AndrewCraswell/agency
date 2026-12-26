@@ -1,9 +1,10 @@
-import { writeFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { parseArgs } from "node:util"
 import { sum, sumBy } from "es-toolkit"
 import { localFiles } from "../src/adapters/localFiles.ts"
 import { localRunner } from "../src/adapters/localRunner.ts"
+import { fingerprintViteBuild } from "../src/adapters/viteBuild.ts"
 import type { FarmSession } from "../src/contracts/captureFarm.ts"
 import type { CaptureMode } from "../src/contracts/captureMode.ts"
 import { applyDecisions } from "../src/engine/decisions.ts"
@@ -11,6 +12,7 @@ import type { MachineAnswer, MachineTimes } from "../src/engine/farmCrew.ts"
 import { summarizeRun } from "../src/engine/gate.ts"
 import { runStorybook } from "../src/engine/run.ts"
 import { CAPTURE_STEPS } from "../src/engine/stepTimes.ts"
+import type { SavedCaptures } from "../src/engine/storySelection.ts"
 import { farmAt } from "../src/farm/farmAt.ts"
 import { readMachineProgram } from "../src/farm/machineProgram.ts"
 
@@ -22,6 +24,9 @@ import { readMachineProgram } from "../src/farm/machineProgram.ts"
  * `--early 5` asks for the machines 5 seconds before the Storybook is there, as in a run that builds it first.
  * `--modes 7` captures every story in 7 sizes and color schemes, to see how a large project does. `--project shop` is for
  * another project's Storybook. The first run of either approves its own pictures. `--save answers.json` keeps what the machines answered.
+ *
+ * `--changed 5` captures only what can have changed since the last run without it, as `refracto run --only-changed` does. It
+ * counts 5% of the stories as changed.
  */
 
 /** The project whose approved pictures are in this repository. */
@@ -36,6 +41,7 @@ const { values } = parseArgs({
     checks: { type: "boolean", default: true },
     modes: { type: "string", default: "1" },
     project: { type: "string", default: OWN },
+    changed: { type: "string" },
     save: { type: "string" }
   },
   allowNegative: true
@@ -56,7 +62,7 @@ const session = watch(
     project: values.project,
     machines: Number(values.machines),
     targetMs: Number(values.seconds) * 1000,
-    isPartial: false,
+    isPartial: values.changed !== undefined,
     program
   })
 )
@@ -78,6 +84,8 @@ const pictures = path.join(
 )
 
 const records = localFiles(approvesItself ? { baselines: pictures } : {})
+const capturesFile = path.join(pictures, `captures-${values.modes}.json`)
+const since: SavedCaptures | undefined = values.changed && JSON.parse(await readFile(capturesFile, "utf8"))
 
 await new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(values.early) * 1000 - (Date.now() - asked))))
 
@@ -99,7 +107,20 @@ const run = await runStorybook({
   runner: localRunner(),
   farm: session,
   blobs: farm.images,
-  records: { ...records, saveRun: async () => undefined }
+  records: { ...records, saveRun: async () => undefined },
+  fingerprintStories: values.changed ? changeStories(Number(values.changed)) : fingerprintViteBuild,
+  ...(since && { onlyChangedSince: since }),
+  onStart: ({ reason, total }) => {
+    if (reason) {
+      console.warn(`Captures all ${total}, because ${reason}`)
+    }
+  },
+  async onFinish(_run, captures) {
+    if (captures) {
+      await mkdir(pictures, { recursive: true })
+      await writeFile(capturesFile, JSON.stringify(captures))
+    }
+  }
 })
 
 report()
@@ -115,6 +136,23 @@ if (approvesItself && summarizeRun(run).new > 0) {
 
 if (values.save) {
   await writeFile(values.save, JSON.stringify(answers))
+}
+
+/** Makes this share of the stories look as if a file that they load had changed. They are spread over the whole Storybook. */
+function changeStories(percent: number): typeof fingerprintViteBuild {
+  return async (buildDir) => {
+    const fingerprints = await fingerprintViteBuild(buildDir)
+    const isChanged = (index: number) => Math.floor((index * percent) / 100) < Math.floor(((index + 1) * percent) / 100)
+
+    return (
+      fingerprints && {
+        ...fingerprints,
+        stories: new Map(
+          [...fingerprints.stories].map(([id, hash], index) => [id, isChanged(index) ? `changed ${hash}` : hash])
+        )
+      }
+    )
+  }
 }
 
 /** Notes when each step of a run starts and ends. */
