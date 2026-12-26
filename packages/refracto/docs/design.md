@@ -910,9 +910,15 @@ Refracto has no adapters for build tools or package managers. The project alread
 the right tool and the right settings, so Refracto runs that one. It captures the finished files in the same way, whatever
 wrote them.
 
-**Which script.** The one in `buildScript`. Without that setting, it is `build-storybook`, then a script whose command starts
-with `build-storybook`, then one with a similar name, such as `build:storybook`. A project without any uses `storybook build`,
-which is right for all frameworks but Angular. Angular needs a script that runs `ng run <project>:build-storybook`.
+**Which script.** The one in `buildScript`. Without that setting, Refracto takes the first of these:
+
+1. `build-storybook`
+2. A script whose command starts with `build-storybook`
+3. A similar name, such as `build:storybook`
+4. Any script whose last command builds a Storybook, such as `ENV=production storybook build`. The shortest name wins
+
+A project without any uses `storybook build`, which is right for all frameworks but Angular. Angular needs a script that runs
+`ng run <project>:build-storybook`. A script is better than that command, because it keeps its own settings.
 
 **How it runs.** With the project's own package manager, which is the one of the nearest lockfile: pnpm, npm, Yarn, or Bun.
 Refracto adds `--output-dir` to the end of the script, so the command that builds the Storybook has to come last in it. If
