@@ -209,6 +209,9 @@ async function captureWarm(
       throw error
     }
 
+    // From now on the browser is there for this run's stories, so nothing may close it to end the warm-up.
+    warmingUp = 0
+
     return false
   }
 
@@ -246,18 +249,24 @@ async function captureWith(
   checks = axeVersion ? cache : null
   const site = await serveSite(readFile, axeVersion ? { [AXE_PATH]: axe } : {}, { isReplacedLater })
 
-  await captureStories({
-    ...settings,
-    session,
-    site,
-    readSiteFile: readFile,
-    readSource: (file) => loaded.storybook.readSource(file),
-    accessibility: axeVersion ? { axe: { version: axeVersion }, cache } : null,
-    blobs: imagesIn(objects),
-    workers: mostPages,
-    next: (page) => next(site, page),
-    onCaptured: (story) => answer(story, loaded.fileNames)
-  })
+  try {
+    await captureStories({
+      ...settings,
+      session,
+      site,
+      readSiteFile: readFile,
+      readSource: (file) => loaded.storybook.readSource(file),
+      accessibility: axeVersion ? { axe: { version: axeVersion }, cache } : null,
+      blobs: imagesIn(objects),
+      workers: mostPages,
+      next: (page) => next(site, page),
+      onCaptured: (story) => answer(story, loaded.fileNames)
+    })
+  } finally {
+    // After a warm-up that it couldn't use, the machine serves the next Storybook. Stories can show their address, so that one
+    // should get the same.
+    await site.close()
+  }
 }
 
 /** How a page was before its first story of this run. */

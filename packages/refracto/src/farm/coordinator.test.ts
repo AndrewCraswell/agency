@@ -476,29 +476,36 @@ it("ends when no more tasks come after all others are done", async () => {
 })
 
 it("keeps machines that the first tasks don't need until it knows all of them", async () => {
-  const names = namesOf(400)
-  const lastRun = createLastRun({ workMs: { everything: 400_000 }, tasks: memoriesOf(400, 1000) })
+  // A run that has less time left needs more machines, so all three get the same.
+  vi.useFakeTimers({ toFake: ["Date"] })
 
-  const openInParts = async () => {
-    const run = openRun({ lastRun })
-    await run.share(names.slice(0, 3), { isLast: false })
-    const answers = Promise.all(run.started.map((machine) => run.work(machine)))
+  try {
+    const names = namesOf(400)
+    const lastRun = createLastRun({ workMs: { everything: 400_000 }, tasks: memoriesOf(400, 1000) })
 
-    return { ...run, answers, before: run.started.length }
+    const openInParts = async () => {
+      const run = openRun({ lastRun })
+      await run.share(names.slice(0, 3), { isLast: false })
+      const answers = Promise.all(run.started.map((machine) => run.work(machine)))
+
+      return { ...run, answers, before: run.started.length }
+    }
+
+    const atOnce = openRun({ lastRun })
+    await atOnce.share(names)
+    const large = await openInParts()
+    await large.share(names.slice(3), { from: 3 })
+    const small = await openInParts()
+    await small.share([], { from: 3 })
+
+    expect(large.before).toBeGreaterThan(10)
+    expect((await large.answers).every(({ tasks }) => tasks.length > 0)).toBe(true)
+    // Those that waited count as well, so it starts no more than it would have with all tasks at once.
+    expect(large.started.length).toBeLessThanOrEqual(atOnce.started.length)
+    expect((await small.answers).filter(({ isFinished }) => isFinished).length).toBeGreaterThan(10)
+  } finally {
+    vi.useRealTimers()
   }
-
-  const atOnce = openRun({ lastRun })
-  await atOnce.share(names)
-  const large = await openInParts()
-  await large.share(names.slice(3), { from: 3 })
-  const small = await openInParts()
-  await small.share([], { from: 3 })
-
-  expect(large.before).toBeGreaterThan(10)
-  expect((await large.answers).every(({ tasks }) => tasks.length > 0)).toBe(true)
-  // Those that waited count as well, so it starts no more than it would have with all tasks at once.
-  expect(large.started.length).toBeLessThanOrEqual(atOnce.started.length)
-  expect((await small.answers).filter(({ isFinished }) => isFinished).length).toBeGreaterThan(10)
 })
 
 it("gives nothing more to a machine that has stopped, even if it had asked before", async () => {
