@@ -1,11 +1,13 @@
-import { createServer, type IncomingHttpHeaders, type IncomingMessage, type OutgoingHttpHeaders } from "node:http"
-import { describe, expect, it, onTestFinished } from "vite-plus/test"
+import type { IncomingHttpHeaders, OutgoingHttpHeaders } from "node:http"
+import { describe, expect, it } from "vite-plus/test"
+import { startHost } from "../fixtures/startHost.ts"
 import {
   askAgain,
   createAnswerReader,
   createExternalFileLog,
   findSameAnswers,
-  type ExternalAnswer
+  type ExternalAnswer,
+  type ExternalAnswers
 } from "./externalFiles.ts"
 
 const FONT = "https://fonts.example/a.woff2"
@@ -18,8 +20,13 @@ const answerWith = (changes: Partial<ExternalAnswer> = {}): ExternalAnswer => ({
 })
 
 describe("createAnswerReader", () => {
+  const COMPLETE = { accept: "*/*", "user-agent": "Chrome" }
+  const WITH_ORIGIN = { accept: "*/*", origin: "http://page.test" }
+  /** All that Chromium says about a request for a file that it has in its cache. */
+  const FROM_CACHE = { referer: "http://page.test/" }
+
   /** A request that got this file, or that Chromium answered from its memory without showing the file. */
-  const requestFor = (file: string | null, headers: Record<string, string> = { "user-agent": "Chrome" }) => ({
+  const requestFor = (file: string | null, headers: Record<string, string> = COMPLETE) => ({
     url: () => FONT,
     method: () => "GET",
     resourceType: () => "font",
@@ -37,19 +44,19 @@ describe("createAnswerReader", () => {
     })
   })
 
-  const FEWER_HEADERS = { referer: "http://page.test/" }
+  type MadeUpRequest = ReturnType<typeof requestFor>
 
-  /** What a story keeps that gets the font from memory, after others got it with these requests. */
-  async function keepAfter(...requests: ReturnType<typeof requestFor>[]) {
+  /** What a story keeps for its request, after other stories made theirs. */
+  async function keepAfter(others: readonly MadeUpRequest[], own: MadeUpRequest) {
     const read = createAnswerReader()
 
-    for (const request of requests) {
+    for (const request of others) {
       await read(request)
     }
 
     const log = createExternalFileLog()
     const report = log.addRequest("button")
-    const answer = await read(requestFor(null))
+    const answer = await read(own)
 
     if (answer) {
       report(answer)
@@ -58,30 +65,54 @@ describe("createAnswerReader", () => {
     return log.answersTo("button")
   }
 
-  it("keeps every request that can have brought a file from memory", async () => {
-    const answers = await keepAfter(requestFor("font"), requestFor("font", FEWER_HEADERS), requestFor("font"))
+  const listRequests = (answers: ExternalAnswers | null) => Object.values(answers ?? {}).map(({ request }) => request)
 
-    expect(Object.values(answers ?? {}).map(({ request }) => request)).toEqual([
-      { "user-agent": "Chrome" },
-      FEWER_HEADERS
-    ])
+  it("keeps every request that can have brought a file from memory", async () => {
+    const others = [requestFor("font"), requestFor("font", WITH_ORIGIN), requestFor("font")]
+
+    expect(listRequests(await keepAfter(others, requestFor(null)))).toEqual([COMPLETE, WITH_ORIGIN])
   })
 
   it("notices when the host later changes its answer to only one of them", async () => {
-    const answers = (await keepAfter(requestFor("font"), requestFor("font", FEWER_HEADERS))) ?? {}
+    const answers = (await keepAfter([requestFor("font"), requestFor("font", WITH_ORIGIN)], requestFor(null))) ?? {}
     const names = Object.keys(answers)
 
     const same = await findSameAnswers(names, answers, async ({ request, hash }) =>
-      request.referer === undefined ? hash : "another font"
+      request.origin === undefined ? hash : "another font"
     )
 
     expect(names).toHaveLength(2)
     expect(names.filter((name) => same.has(name))).toHaveLength(1)
   })
 
-  it("is uncertain about a file from memory that can be one of two, or that nobody asked for before", async () => {
-    expect(await keepAfter(requestFor("font"), requestFor("another font", FEWER_HEADERS))).toBeNull()
-    expect(await keepAfter()).toBeNull()
+  it("keeps the request that brought a file from the cache, and not the few headers that Chromium reports for it", async () => {
+    expect(listRequests(await keepAfter([requestFor("font")], requestFor("font", FROM_CACHE)))).toEqual([COMPLETE])
+  })
+
+  it.each([
+    ["can be one of two", [requestFor("font"), requestFor("another font", WITH_ORIGIN)]],
+    ["nobody asked for before", []],
+    ["was only seen in the cache before", [requestFor("font", FROM_CACHE)]]
+  ])("is uncertain about a file that %s", async (_name, others) => {
+    expect(await keepAfter(others, requestFor(null))).toBeNull()
+    expect(await keepAfter(others, requestFor("font", FROM_CACHE))).toBeNull()
+  })
+
+  it.each([
+    ["without what it accepts", FROM_CACHE],
+    ["with a cookie", { ...COMPLETE, cookie: "member=yes" }]
+  ])("is uncertain after a request %s brought another file", async (_name, headers) => {
+    const another = requestFor("another font", headers)
+
+    expect(await keepAfter([requestFor("font")], another)).toBeNull()
+    // The browser doesn't show which of the two it has in its memory.
+    expect(await keepAfter([requestFor("font"), another], requestFor(null))).toBeNull()
+  })
+
+  it("keeps the request that brought a file, even if the answer from the cache was read first", async () => {
+    const others = [requestFor("font", FROM_CACHE), requestFor("font")]
+
+    expect(listRequests(await keepAfter(others, requestFor(null)))).toEqual([COMPLETE])
   })
 })
 
@@ -147,29 +178,6 @@ describe("findSameAnswers", () => {
 })
 
 describe("askAgain", () => {
-  /** Starts a host that answers each request with what `answer` returns. */
-  async function startHost(
-    answer: (request: IncomingMessage) => { headers?: OutgoingHttpHeaders; body?: string; status?: number }
-  ) {
-    const server = createServer((request, response) => {
-      const { headers = {}, body = "", status = 200 } = answer(request)
-      response.writeHead(status, headers).end(body)
-    })
-
-    await new Promise<void>((resolve) => {
-      server.listen(0, "127.0.0.1", resolve)
-    })
-    onTestFinished(() => void server.close())
-
-    const address = server.address()
-
-    if (!(address instanceof Object)) {
-      throw new Error("Expected a listening TCP server")
-    }
-
-    return `http://127.0.0.1:${address.port}/`
-  }
-
   it("asks with what the browser asked with", async () => {
     const request = {
       accept: "image/webp",
