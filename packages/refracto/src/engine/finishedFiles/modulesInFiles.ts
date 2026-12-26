@@ -71,6 +71,18 @@ const NAMED_BY = new Map([
   ["k", ".css"]
 ])
 
+/** What webpack and Rspack call their own loaders. The page gives the ID of a file to each of them. */
+const LOADERS = ["consumes", "css", "j", "miniCss", "prefetch", "preload", "remotes", "wasm"]
+
+/** Every use of the list of loaders. The group has what follows, if it's a way to write it that is known. */
+const LOADER_LIST = new RegExp(
+  String.raw`\.f(?![\w$])(\s*=\s*\{\s*\}|\.(?:${LOADERS.join("|")})(?![\w$])|\)\.reduce\(|\[[\w$]+\]\()?`,
+  "g"
+)
+
+/** Where the start script says how to load a file, or sets the list of loaders or one of them. */
+const LOADING_SET = /\.(e|f(?:\.[\w$]+)?)\s*=(?![=>])/g
+
 const BUILD_HASH = /^\s*(?:function\s*\(\)\s*\{\s*return|\(\)\s*=>)\s*\(?\s*"[\da-f]{8,}"\s*\)?\s*;?\s*\}?\s*$/
 const IDS_WITH_STYLES = /\{\s*(?:"[^"\n]+"|[\w$]+)\s*:\s*1(?:\s*,\s*(?:"[^"\n]+"|[\w$]+)\s*:\s*1)*\s*,?\s*\}/
 
@@ -209,7 +221,7 @@ export async function readModulesInFiles(options: {
   const placedFiles = new Set([...pageFiles, ...[...stylesById.values()].flat()])
   const loadsStyles = starts.length === 0 || starts.some(({ text }) => text.includes("stylesheet"))
   const knowsStyles = !loadsStyles || files.every((file) => !file.endsWith(".css") || placedFiles.has(file))
-  const knowsLoading = knowsStyles && starts.length > 0
+  const knowsLoading = knowsStyles && starts.length > 0 && starts.every(({ text }) => hasOnlyKnownLoaders(text))
   const effects = knowsLoading ? findEffects(bundle, starts) : new Map<string, string>()
 
   const readPiece = (text: string, styles: readonly string[] = []): Piece => {
@@ -427,12 +439,26 @@ function findOwnIds({ contents }: Bundle): ReadonlyMap<string, readonly string[]
 }
 
 /**
+ * Whether the start script loads files only in the ways of webpack and Rspack. Anything else gets the ID of each file, too, and
+ * could do something for some of them, such as `e<8&&…`. No search for an ID finds all ways to write that.
+ */
+function hasOnlyKnownLoaders(script: string): boolean {
+  const set = [...script.matchAll(LOADING_SET)].map(([, name]) => name!)
+
+  return (
+    ["e", "f"].every((name) => set.includes(name)) &&
+    new Set(set).size === set.length &&
+    [...script.matchAll(LOADER_LIST)].every(([, known]) => known !== undefined)
+  )
+}
+
+/**
  * Finds what it does to load the file of each ID, because the same files can have other IDs in the next build. Loading a file
  * runs some code or adds modules, and an app can look up which ones are there. What a module does counts by itself, except
  * that two files can have different versions of one. Then it depends on the files, and their order, which one a story gets.
  *
- * Leaves out each ID that can mean more than that. The script that starts the page can have a rule for an ID, such as for
- * packages that several apps share. Any mention of the ID counts as one, and so does a pattern that fits it, because webpack
+ * Leaves out each ID that can mean more than that. A known loader can have a rule for an ID, such as for packages that several
+ * apps share. Any mention of the ID counts as one, and so does a pattern that fits it, because webpack
  * and Rspack write 5, 6, and 7 as `[5-7]`.
  */
 function findEffects(bundle: Bundle, starts: readonly StartScript[]): ReadonlyMap<string, string> {

@@ -457,22 +457,43 @@ describe("a build with many modules in one file", () => {
     })
 
     it.each<[string, number | string, string]>([
-      ["a table for a number", 9, `n.f.more=e=>({9:["./src/label.js"]}[e]||[]).map(n)`],
-      ["a table for a name", "extra", `n.f.more=e=>({extra:["./src/label.js"]}[e]||[]).map(n)`],
-      ["a table for a name in quotes", "src/extra", `n.f.more=e=>({"src/extra":["./src/label.js"]}[e]||[]).map(n)`],
-      ["a comparison", 9, `n.f.more=e=>{9===e&&n("./src/label.js")}`],
-      ["a list of numbers", 9, `n.f.more=e=>{/^(5|9)$/.test(e)&&n("./src/label.js")}`],
-      ["a range of numbers", 3, `n.f.more=e=>{/^[1-5]$/.test(e)&&n("./src/label.js")}`],
-      ["a range that only has the old one", 4, `n.f.more=e=>{/^[5-9]$/.test(e)&&(globalThis.theme="red")}`],
-      ["numbers that start with the same digit", 19, `n.f.more=e=>{/^(1[89]|5)$/.test(e)&&n("./src/label.js")}`],
-      ["a pattern that ignores capitals", "extra", `n.f.more=e=>{/^EXTR[A-C]$/i.test(e)&&n("./src/label.js")}`],
-      ["something that it can't read", 9, `n.f.more=e=>{n("./src/label.js"}`],
-      ["a short way to write the number", 1000, `n.f.more=e=>{1e3===e&&n("./src/label.js")}`]
+      ["a table for a number", 9, `n.f.consumes=e=>({9:["./src/label.js"]}[e]||[]).map(n)`],
+      ["a table for a name", "extra", `n.f.consumes=e=>({extra:["./src/label.js"]}[e]||[]).map(n)`],
+      ["a table for a name in quotes", "src/extra", `n.f.consumes=e=>({"src/extra":["./src/label.js"]}[e]||[]).map(n)`],
+      ["a comparison", 9, `n.f.consumes=e=>{9===e&&n("./src/label.js")}`],
+      ["a list of numbers", 9, `n.f.consumes=e=>{/^(5|9)$/.test(e)&&n("./src/label.js")}`],
+      ["a range of numbers", 3, `n.f.consumes=e=>{/^[1-5]$/.test(e)&&n("./src/label.js")}`],
+      ["a range that only has the old one", 4, `n.f.consumes=e=>{/^[5-9]$/.test(e)&&(globalThis.theme="red")}`],
+      ["numbers that start with the same digit", 19, `n.f.consumes=e=>{/^(1[89]|5)$/.test(e)&&n("./src/label.js")}`],
+      ["a pattern that ignores capitals", "extra", `n.f.consumes=e=>{/^EXTR[A-C]$/i.test(e)&&n("./src/label.js")}`],
+      ["something that it can't read", 9, `n.f.consumes=e=>{n("./src/label.js"}`],
+      ["a short way to write the number", 1000, `n.f.consumes=e=>{1e3===e&&n("./src/label.js")}`]
     ])("notices the new ID when the start script has a rule for it, as %s", async (_name, id, rule) => {
       const buildWith = async (used: number | string) =>
         editFiles(await renameSharedFile(build(), used), /^runtime/, (script) => script.replace("n.e=", `${rule};n.e=`))
 
       expect(findSame(await read(buildWith(7)), await read(buildWith(id)))).toEqual([])
+    })
+
+    it.each<[string, (script: string, rule: string) => string]>([
+      ["a loader of its own", (script, rule) => script.replace("n.e=", `n.f.more=${rule};n.e=`)],
+      ["a loader with a name in quotes", (script, rule) => script.replace("n.e=", `n.f["more"]=${rule};n.e=`)],
+      ["a loader with a name that it works out", (script, rule) => script.replace("n.e=", `n.f[n.p]=${rule};n.e=`)],
+      ["another name for the loaders", (script, rule) => script.replace("n.e=", `var l=n.f;l.more=${rule};n.e=`)],
+      ["a known loader twice", (script, rule) => script.replace("n.e=", `n.f.j=()=>{};n.f.j=${rule};n.e=`)],
+      ["something before it loads a file", (script, rule) => `${script};var l=n.e;n.e=e=>((${rule})(e),l(e))`],
+      [
+        "loaders in another place",
+        (script, rule) => script.replaceAll("n.f", "n.q").replace("n.e=", `n.q.j=${rule};n.e=`)
+      ],
+      ["another way to load a file", (script, rule) => script.replace("n.e=", `n.q=${rule};n.a=`)]
+    ])("notices the new ID when the start script has %s", async (_name, edit) => {
+      const buildWith = async (id: number) =>
+        editFiles(await renameSharedFile(build(), id), /^runtime/, (script) =>
+          edit(script, "e=>{e<8&&n('./src/label.js')}")
+        )
+
+      expect(findSame(await read(buildWith(7)), await read(buildWith(9)))).toEqual([])
     })
 
     it("notices the new ID when two files have it", async () => {

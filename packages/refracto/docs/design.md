@@ -1023,11 +1023,16 @@ does to load each file, and not the ID:
 - The style sheets that come with the ID. The order of the files counts, too, because style sheets in another order can look
   different.
 
-The ID itself still counts whenever it could mean more than that:
+Every ID counts as it is when Refracto doesn't know all that the script that starts the page does with IDs:
 
-- The script that starts the page mentions it, or has a pattern that fits it, such as `[5-9]`. That script can have a rule for
-  an ID, such as for packages that several apps share.
-- Refracto doesn't recognize that script, or can't tell which style sheet comes with which ID.
+- That script has a loader that isn't one of webpack's or Rspack's own. Each loader gets the ID of every file, so an unknown one
+  could do anything with it. The same goes for a loader that is set twice, or in a way that Refracto can't read.
+- Refracto doesn't recognize that script at all, or can't tell which style sheet comes with which ID.
+
+If it knows the script, a single ID still counts whenever it could mean more than its file:
+
+- The script mentions it, or has a pattern that fits it, such as `[5-9]`. A known loader can have a rule for an ID, such as for
+  packages that several apps share.
 - No file has the ID, or more than one has it. webpack sometimes writes files with exactly the same modules, which then have
   all of their IDs in common. It's chance which of them a story gets, so their IDs only count if the files don't all do the same.
 
