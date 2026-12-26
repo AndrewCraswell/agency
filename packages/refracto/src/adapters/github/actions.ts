@@ -1,10 +1,11 @@
 import { appendFile, readFile } from "node:fs/promises"
 import { z } from "zod"
-import type { CiProvider } from "../contracts/ciProvider.ts"
-import type { Reporter, RunSummary } from "../contracts/reporter.ts"
-import type { RunRecord, StoryResult, VisualResult } from "../contracts/runRecord.ts"
-import { describeUnchangedResults } from "../unchangedResults.ts"
-import { readGithubRun } from "./githubRun.ts"
+import type { CiProvider } from "../../contracts/ciProvider.ts"
+import type { Reporter, RunSummary } from "../../contracts/reporter.ts"
+import type { RunRecord, StoryResult, VisualResult } from "../../contracts/runRecord.ts"
+import { describeUnchangedResults } from "../../unchangedResults.ts"
+import { requestGithubProof } from "./proof.ts"
+import { readGithubRun } from "./run.ts"
 
 const LIST_LIMIT = 50
 
@@ -53,6 +54,7 @@ export function githubActions(): CiProvider {
 
       return { branch: environment.GITHUB_REF_NAME || "unknown", commit: environment.GITHUB_SHA || "unknown" }
     },
+    requestProof: requestGithubProof,
     reporter: jobSummary()
   }
 }

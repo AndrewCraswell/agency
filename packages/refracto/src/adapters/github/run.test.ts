@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test"
-import { startFakeGithub } from "../fixtures/fakeGithub.ts"
-import { readGithubRun, watchGithubRun } from "./githubRun.ts"
+import { startFakeGithub } from "../../fixtures/fakeGithub.ts"
+import { readGithubRun, watchGithubRun } from "./run.ts"
 
 const event = {
   repository: { full_name: "shop/web" },

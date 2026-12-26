@@ -178,6 +178,7 @@ async function readAll(answers: AsyncIterable<string>): Promise<string[]> {
 }
 
 it("asks GitHub for a token for the farm's address, however it was written", async () => {
+  vi.stubEnv("GITHUB_ACTIONS", "true")
   vi.stubEnv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://github.example.com/token")
   vi.stubEnv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "secret")
 

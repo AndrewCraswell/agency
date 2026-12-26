@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
+import { findCiProvider } from "../adapters/ciProviders.ts"
 import type { GithubApiOptions } from "../adapters/github/api.ts"
 import { githubPullRequests } from "../adapters/github/pullRequests.ts"
-import { readGithubRun, watchGithubRun, type GithubRun } from "../adapters/githubRun.ts"
+import { readGithubRun, watchGithubRun, type GithubRun } from "../adapters/github/run.ts"
 import {
   describeCapturing,
   describeEnd,
@@ -16,7 +17,6 @@ import type { RunRecord } from "../contracts/runRecord.ts"
 import { summarizeRun } from "../engine/gate.ts"
 import { isForkBranch } from "../forkBranch.ts"
 import { runAddress, storybookAddress } from "../reviewAddress.ts"
-import { findCiProvider } from "./ci.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
 import { downloadArtifact } from "./downloadArtifact.ts"
