@@ -111,8 +111,8 @@ export function createCoordinator(options: {
   const late = new Set<string>()
   /** The ones that got work, with how many tasks each does at once. */
   const crew = new Map<string, number>()
-  /** How long pages took for their first task. */
-  const firstMs: number[] = []
+  /** How long pages took for their first task, and which one that was. */
+  const firsts: { id: number; ms: number }[] = []
   /** How long all pages together have worked, and since when. */
   let workedMs = 0
   let workingSince = 0
@@ -198,8 +198,16 @@ export function createCoordinator(options: {
     crew.size > 0 ? sumBy([...crew.values()], (pages) => pages) / crew.size : (lastRun?.pages ?? USUAL_PAGES)
 
   /** How much longer a page needs for its first story, in this run if that is known already, or in the last one. */
-  const startMs = () =>
-    queue && firstMs.length > 0 ? Math.max(0, median(firstMs) - queue.usualMs()) : (lastRun?.startMs ?? 0)
+  function startMs(): number {
+    const tasks = queue
+
+    if (!tasks || firsts.length === 0) {
+      return lastRun?.startMs ?? 0
+    }
+
+    // The slowest stories come first, so what they always take is no sign of a slow start.
+    return Math.max(0, median(firsts.map(({ id, ms }) => ms - tasks.expectedMs(id))))
+  }
 
   /** How many pages of a machine were at work on average. Those that joined near the end count little. */
   function pagesAtWork(): number {
@@ -292,7 +300,7 @@ export function createCoordinator(options: {
 
       // One that comes late also had to start its browser, which the plan already counts.
       if (report.isFirst && !late.has(machine)) {
-        firstMs.push(report.ms)
+        firsts.push({ id, ms: report.ms })
       }
     }
 

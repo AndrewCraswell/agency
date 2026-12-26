@@ -175,17 +175,22 @@ export function createTaskQueue(
 
   const averageMs = () => (finished.count > 0 ? finished.ms / finished.count : usualMs || GUESS_MS)
 
+  /** What was expected before the run, corrected by how fast this one really is. */
+  const expectedNow = (expectedMs: number | null) =>
+    expectedMs === null
+      ? averageMs()
+      : expectedMs * (finished.expectedMs > 0 ? finished.knownMs / finished.expectedMs : 1)
+
   return {
     isFinished: () => left === 0,
-    /** How long a task usually takes, going by the finished ones if there are any. */
-    usualMs: averageMs,
+    /** How long a task should take, going by the finished ones. A page's first one takes longer than that. */
+    expectedMs(this: void, id: number): number {
+      return expectedNow(tasks[id]?.expectedMs ?? null)
+    },
     /** How long one worker would need for all that is left, going by the finished tasks. */
     workLeftMs(this: void): number {
-      const pace = finished.expectedMs > 0 ? finished.knownMs / finished.expectedMs : 1
-      const unknownMs = averageMs()
-
       return sumBy(tasks, ({ expectedMs, isDone, takers }) => {
-        const ms = expectedMs === null ? unknownMs : expectedMs * pace
+        const ms = expectedNow(expectedMs)
 
         return isDone ? 0 : Math.max(0, ms - (takers.size > 0 ? now() - Math.min(...takers.values()) : 0))
       })

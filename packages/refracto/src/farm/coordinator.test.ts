@@ -202,6 +202,27 @@ it("remembers how much longer pages took for their first story", async () => {
   expect(finished).toMatchObject([{ startMs: 10_000 }])
 })
 
+it("doesn't take a slow story that comes first for a slow start", async () => {
+  const lastRun = createLastRun({ tasks: { ...memoriesOf(4, 100), tour: { ms: 25_000 } } })
+  const { finished, share, work } = openRun({ machines: 1, lastRun })
+  await share([...namesOf(4), "tour"])
+  const order: string[] = []
+  let next = await work(0)
+
+  while (!next.isFinished) {
+    const answers = next.tasks.map(({ id, text }): [number, string, { ms: number; isFirst: boolean }] => {
+      order.push(text)
+
+      return [id, "done", { ms: text === "tour" ? 25_000 : 100, isFirst: order.length === 1 }]
+    })
+
+    next = await work(0, answers)
+  }
+
+  expect(order[0]).toBe("tour")
+  expect(finished).toMatchObject([{ startMs: 0 }])
+})
+
 it("replaces a machine that stops", async () => {
   const { coordinator, share, started, work } = openRun({ machines: 1 })
   await share(["button"])
