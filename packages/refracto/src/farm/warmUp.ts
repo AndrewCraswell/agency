@@ -24,7 +24,7 @@ export function createWarmUp<Story>(options: {
   stories: readonly Story[]
   /** How many pages run in any case. */
   sure: number
-  /** Resolves when the real work is there. Then nobody gets another story. */
+  /** Settles when the real work is there, or can't come any more. Then nobody gets another story. */
   isOver: Promise<unknown>
   measure(this: void): ProcessorTimes
 }) {
@@ -37,11 +37,13 @@ export function createWarmUp<Story>(options: {
   let isStopped = false
   let load: number | null = null
 
-  void isOver.then(() => {
+  function stop() {
     isStopped = true
     hasRoom.resolve(false)
     isWarm.end()
-  })
+  }
+
+  void isOver.then(stop, stop)
 
   async function nextForSure(count: number): Promise<Story | null> {
     if (count < STORIES) {

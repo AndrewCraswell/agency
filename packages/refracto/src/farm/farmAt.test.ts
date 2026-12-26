@@ -5,6 +5,7 @@ import { farmAt } from "./farmAt.ts"
 const FARM = "https://farm.example.com"
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   vi.restoreAllMocks()
 })
 
@@ -85,3 +86,20 @@ async function readAll(answers: AsyncIterable<string>): Promise<string[]> {
 
   return all
 }
+
+it("asks GitHub for a token for the farm's address, however it was written", async () => {
+  vi.stubEnv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://github.example.com/token")
+  vi.stubEnv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "secret")
+
+  const asked: string[] = []
+
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    asked.push(new Request(input).url)
+
+    return Response.json({ value: "a token" })
+  })
+
+  await farmAt({ address: `${FARM}/` }).images.read("0".repeat(64))
+
+  expect(asked[0]).toBe(`https://github.example.com/token?audience=${encodeURIComponent(FARM)}`)
+})

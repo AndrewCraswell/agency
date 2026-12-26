@@ -71,6 +71,11 @@ export function connectToRun(
         if (response.status === 200) {
           return response.json()
         }
+
+        // The farm has lost this run, or doesn't answer. Asking on would keep this machine running for nothing.
+        if (!response.ok) {
+          throw new Error(`The farm answered with ${response.status}.`)
+        }
       }
     },
     /** Returns the next task, or null when the run is finished. */

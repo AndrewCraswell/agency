@@ -23,7 +23,9 @@ export interface FarmOptions {
 export const fileKey = (hash: string) => `files/${hash}`
 
 /** Uses the farm at this address. It works the same for every cloud, because each one's farm answers the same questions. */
-export function farmAt({ address, key }: FarmOptions): CaptureFarm {
+export function farmAt({ address: writtenAddress, key }: FarmOptions): CaptureFarm {
+  // The farm compares this with its own address, which has no slash at the end.
+  const address = new URL(writtenAddress).origin
   const authorize = key ? async () => `Bearer ${key}` : githubIdentity(address)
 
   const send: Send = async (path, request = {}) => {

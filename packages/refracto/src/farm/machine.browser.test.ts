@@ -2,6 +2,7 @@ import { expect, it } from "vite-plus/test"
 import { summarizeRun } from "../engine/gate.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { startLocalFarm } from "../fixtures/localFarm.ts"
+import type { Preparation } from "./coordinator.ts"
 import { readMachineProgram } from "./machineProgram.ts"
 
 /** So little time that a run gets all of its machines. */
@@ -65,3 +66,33 @@ it("captures this run's Storybook after warming up with the last one", async () 
   expect(outcomeOf(run, "calm/default")).toMatchObject({ visual: { status: "unchanged" } })
   expect(outcomeOf(run, "busy/default")).toMatchObject({ visual: { status: "changed" } })
 }, 60_000)
+
+it.each<[string, (last: Preparation) => Preparation]>([
+  ["is gone", (last) => ({ ...last, files: "0".repeat(64) })],
+  ["was packed by another version", (last) => ({ ...last, settings: "{}" })],
+  ["has settings that this version can't use", (last) => ({ ...last, settings: JSON.stringify({ examples: [{}] }) })]
+])(
+  "starts cold when the last Storybook %s",
+  async (_name, change) => {
+    const farm = await startLocalFarm({
+      warmsUp: true,
+      changeLastRun: (run) => ({ ...run, preparation: change(run.preparation) })
+    })
+
+    const project = await createProject()
+    const program = await readMachineProgram()
+
+    const runOnFarm = async () =>
+      project.run(
+        { calm: `root.innerHTML = "<h1>Calm</h1>"` },
+        { farm: await farm.open({ ...HURRY, machines: 1, program }), blobs: farm.images }
+      )
+
+    await project.acceptEverything(await runOnFarm())
+
+    expect(summarizeRun(await runOnFarm())).toMatchObject({ unchanged: 1, failed: 0 })
+    // Another one in the place of a broken machine would hide the problem.
+    expect(farm.countMachines()).toBe(2)
+  },
+  60_000
+)

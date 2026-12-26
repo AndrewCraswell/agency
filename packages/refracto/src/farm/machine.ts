@@ -77,6 +77,7 @@ async function capture() {
   await run.sayReady(JSON.stringify(description))
 
   if (!(await captureWarm(session, preparing))) {
+    times.pages = surePages
     await captureWith(session, await preparing, { next: async (_site, page) => (page < surePages ? takeTask() : null) })
   }
 }
@@ -89,9 +90,11 @@ async function capture() {
  */
 async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>): Promise<boolean> {
   const last = await run.readLastPreparation()
-  const loaded = last && !isPrepared ? await load(last) : null
+  // The farm may have cleaned up the last Storybook since then.
+  const loaded = last && !isPrepared ? await load(last).catch(() => null) : null
 
-  if (!loaded) {
+  // Another version of Refracto can have packed it in another way.
+  if (!loaded || !Array.isArray(loaded.settings.examples)) {
     return false
   }
 
@@ -106,7 +109,7 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
   const { promise: isWarm, resolve: endWarmUp } = Promise.withResolvers<void>()
   let isUsable: Promise<boolean> | null = null
 
-  await captureWith(session, loaded, {
+  const capturing = captureWith(session, loaded, {
     isReplacedLater: true,
     async next(site, page) {
       const identity = isUsable ? null : await warmUp.next(page)
@@ -133,6 +136,17 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
       return (await isUsable) && (await warmUp.isWanted(page)) ? takeTask() : null
     }
   })
+
+  try {
+    await capturing
+  } catch (error) {
+    // This run's stories can be lost by now. Before that, only the warm-up was.
+    if (await Promise.resolve(isUsable).catch(() => false)) {
+      throw error
+    }
+
+    return false
+  }
 
   return isUsable ?? false
 }

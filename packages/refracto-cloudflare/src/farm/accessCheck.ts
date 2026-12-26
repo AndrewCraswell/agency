@@ -1,6 +1,9 @@
 const ISSUER = "https://token.actions.githubusercontent.com"
 const KEYS = `${ISSUER}/.well-known/jwks`
 
+/** How long to wait before asking GitHub for its keys again. */
+const LOOK_AGAIN_MS = 60_000
+
 /** GitHub's clock and this one can differ a little. */
 const LEEWAY_SECONDS = 30
 
@@ -23,7 +26,8 @@ interface SigningKey extends JsonWebKey {
   kid: string
 }
 
-let known: readonly SigningKey[] = []
+/** GitHub's keys, and when they were asked for. */
+let known: { keys: Promise<readonly SigningKey[]>; askedAt: number } | null = null
 
 /** Lets in who has the farm's key, and the workflows of its repositories on GitHub. */
 export function createAccessCheck({ audience, key, repositories }: AccessOptions) {
@@ -69,17 +73,33 @@ async function readClaims(token: string): Promise<Claims | null> {
   return isSigned ? JSON.parse(decode(body).toString("utf8")) : null
 }
 
-/** GitHub changes its keys now and then, so an unknown one is worth another look. */
+/**
+ * GitHub changes its keys now and then, so an unknown one is worth another look. Anyone can send a token with a made-up key,
+ * so there is only one look a minute.
+ */
 async function findKey(kid: string): Promise<SigningKey | undefined> {
-  const find = () => known.find((key) => key.kid === kid)
+  const find = async () => (await known?.keys)?.find((key) => key.kid === kid)
+  const found = await find()
 
-  if (!find()) {
-    const response = await fetch(KEYS)
-    const { keys }: { keys: readonly SigningKey[] } = await response.json()
-    known = keys
+  if (found || (known && Date.now() - known.askedAt < LOOK_AGAIN_MS)) {
+    return found
   }
 
+  known = { keys: readKeys(), askedAt: Date.now() }
+
   return find()
+}
+
+async function readKeys(): Promise<readonly SigningKey[]> {
+  try {
+    const response = await fetch(KEYS)
+    const { keys }: { keys: readonly SigningKey[] } = await response.json()
+
+    return keys
+  } catch (error) {
+    known = null
+    throw error
+  }
 }
 
 const decode = (text: string) => Buffer.from(text, "base64url")

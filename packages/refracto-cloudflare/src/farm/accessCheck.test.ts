@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
-import { createAccessCheck } from "./accessCheck.ts"
 
 const FARM = "https://farm.example.com"
 
@@ -17,24 +16,32 @@ interface Claims {
   repository?: string
 }
 
-let keyNumber = 0
-let sign: (claims?: Claims, key?: CryptoKey) => Promise<string>
+const askGitHub = vi.fn<() => Promise<Response>>()
+let sign: (claims?: Claims, key?: CryptoKey, signer?: string) => Promise<string>
+let createAccessCheck: typeof import("./accessCheck.ts").createAccessCheck
+let mayEnter: ReturnType<typeof createAccessCheck>
 
 const encode = (value: Claims | { alg: string; kid: string }) =>
   Buffer.from(JSON.stringify(value)).toString("base64url")
 
 beforeEach(async () => {
-  // Each test has a key of its own, because the check remembers the ones that it has seen.
-  const kid = `key-${(keyNumber += 1)}`
+  // The check remembers GitHub's keys, so each test gets a new one.
+  vi.resetModules()
+  createAccessCheck = (await import("./accessCheck.ts")).createAccessCheck
+  mayEnter = createAccessCheck({ audience: FARM, key: "secret", repositories: ["ada/shop"] })
+
+  const kid = "github"
   const pair = await crypto.subtle.generateKey(ALGORITHM, true, ["sign", "verify"])
   const publicKey = await crypto.subtle.exportKey("jwk", pair.publicKey)
-  vi.stubGlobal("fetch", async () => Response.json({ keys: [{ ...publicKey, kid }] }))
+  askGitHub.mockClear()
+  askGitHub.mockImplementation(async () => Response.json({ keys: [{ ...publicKey, kid }] }))
+  vi.stubGlobal("fetch", askGitHub)
 
-  sign = async (claims = {}, key = pair.privateKey) => {
+  sign = async (claims = {}, key = pair.privateKey, signer = kid) => {
     const now = Math.floor(Date.now() / 1000)
 
     const text = [
-      encode({ alg: "RS256", kid }),
+      encode({ alg: "RS256", kid: signer }),
       encode({
         iss: "https://token.actions.githubusercontent.com",
         aud: FARM,
@@ -50,9 +57,10 @@ beforeEach(async () => {
   }
 })
 
-afterEach(() => void vi.unstubAllGlobals())
-
-const mayEnter = createAccessCheck({ audience: FARM, key: "secret", repositories: ["ada/shop"] })
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 it("lets in the farm's key and nothing close to it", async () => {
   expect(await mayEnter("Bearer secret")).toBe(true)
@@ -79,4 +87,27 @@ it("keeps out a token that GitHub didn't sign", async () => {
   const other = await crypto.subtle.generateKey(ALGORITHM, true, ["sign", "verify"])
 
   expect(await mayEnter(await sign({}, other.privateKey))).toBe(false)
+})
+
+it("asks GitHub for its keys at most once a minute, however many made-up keys come in", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] })
+
+  for (const signer of ["made-up-1", "made-up-2", "made-up-3"]) {
+    expect(await mayEnter(await sign({}, undefined, signer))).toBe(false)
+  }
+
+  expect(await mayEnter(await sign())).toBe(true)
+  expect(askGitHub).toHaveBeenCalledTimes(1)
+
+  vi.advanceTimersByTime(61_000)
+  await mayEnter(await sign({}, undefined, "made-up-4"))
+
+  expect(askGitHub).toHaveBeenCalledTimes(2)
+})
+
+it("asks again at once when GitHub didn't answer", async () => {
+  askGitHub.mockRejectedValueOnce(new Error("GitHub is down."))
+
+  expect(await mayEnter(await sign())).toBe(false)
+  expect(await mayEnter(await sign())).toBe(true)
 })

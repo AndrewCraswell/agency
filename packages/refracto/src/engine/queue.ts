@@ -5,7 +5,7 @@ export interface QueueWorker<Item> {
 
 /**
  * Shares items between workers, each taking the next item when it is free. `next` returns null when there are none left.
- * If a worker rejects, the others finish their current item and stop.
+ * If a worker rejects, the others finish their current item and stop. They don't wait for another one.
  */
 export async function runQueue<Item>(options: {
   next(this: void, worker: number): Promise<Item | null>
@@ -14,16 +14,20 @@ export async function runQueue<Item>(options: {
 }): Promise<void> {
   const { next, startWorker, workers } = options
   let stopped = false
+  const failed = Promise.withResolvers<null>()
+
+  const take = (index: number) => Promise.race([next(index), failed.promise])
 
   async function work(index: number) {
     const worker = await startWorker()
 
     try {
-      for (let item = await next(index); item !== null && !stopped; item = await next(index)) {
+      for (let item = await take(index); item !== null && !stopped; item = await take(index)) {
         await worker.run(item)
       }
     } catch (error) {
       stopped = true
+      failed.resolve(null)
       throw error
     } finally {
       await worker.stop()

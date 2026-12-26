@@ -52,6 +52,15 @@ interface MachineStart extends MachineProps {
   program: string
 }
 
+/** What a run needs to stop its machines, even when it has lost everything else. */
+interface StartedMachines {
+  run: string
+  machines: readonly number[]
+}
+
+/** Where a run keeps that. */
+const STARTED = "started"
+
 type Named<Methods> = { getByName(name: string): Methods }
 
 declare module "cloudflare:workers" {
@@ -74,10 +83,13 @@ export class FarmRun extends DurableObject<Environment> {
   #id = ""
   #program = ""
   #coordinator: Coordinator | null = null
-  /** The machines that have been told to start, and not yet to stop. */
+  /** The machines that have been told to start. */
   #started: number[] = []
   /** The ones that don't have to start yet. Null once they have. */
   #waiting: number[] | null = []
+  #startsAt: ReturnType<typeof setTimeout> | undefined
+  /** From then on, no machine may start. */
+  #isClosed = false
 
   /** Returns how many machines the run starts with. */
   async start(id: string, { program, project, ...plan }: RunRequest): Promise<number> {
@@ -106,7 +118,7 @@ export class FarmRun extends DurableObject<Environment> {
     })
 
     // Machines cost money while they wait. If the Storybook comes sooner than last time, they start right then.
-    setTimeout(() => this.#stopWaiting(), Math.max(0, (lastRun?.waitedMs ?? 0) - GET_READY_MS))
+    this.#startsAt = setTimeout(() => this.#stopWaiting(), Math.max(0, (lastRun?.waitedMs ?? 0) - GET_READY_MS))
 
     return this.#coordinator.machines()
   }
@@ -118,7 +130,12 @@ export class FarmRun extends DurableObject<Environment> {
   }
 
   #startMachines(machines: readonly number[]): void {
+    if (this.#isClosed || machines.length === 0) {
+      return
+    }
+
     this.#started.push(...machines)
+    const isSaved = this.ctx.storage.put<StartedMachines>(STARTED, { run: this.#id, machines: this.#started })
 
     // The first thing a machine needs is its program, which can still be on its way.
     const program = waitForObject(farmObjects(r2Binding(this.env.BUCKET)), `files/${this.#program}`)
@@ -128,8 +145,13 @@ export class FarmRun extends DurableObject<Environment> {
       Promise.all(
         machines.map(async (index) => {
           try {
-            await program
-            await this.#machine(index).start({ run: this.#id, index, program: this.#program })
+            await Promise.all([program, isSaved])
+
+            if (this.#isClosed) {
+              return
+            }
+
+            await this.#machine(this.#id, index).start({ run: this.#id, index, program: this.#program })
           } catch (error) {
             this.lose(index, String(error))
           }
@@ -138,17 +160,18 @@ export class FarmRun extends DurableObject<Environment> {
     )
   }
 
-  #machine(index: number) {
-    return own.FarmMachine.getByName(`${this.#id}/${index}`)
+  #machine(run: string, index: number) {
+    return own.FarmMachine.getByName(`${run}/${index}`)
   }
 
   async close(): Promise<void> {
-    const machines = this.#started
-    this.#started = []
-    // Nobody may start any more.
-    this.#waiting = []
-    await Promise.all(machines.map((index) => this.#machine(index).stop()))
-    await this.ctx.storage.deleteAlarm()
+    this.#isClosed = true
+    clearTimeout(this.#startsAt)
+    const started = await this.ctx.storage.get<StartedMachines>(STARTED)
+
+    // If one of them can't be stopped now, the alarm tries again.
+    await Promise.all(started?.machines.map((index) => this.#machine(started.run, index).stop()) ?? [])
+    await Promise.all([this.ctx.storage.deleteAlarm(), this.ctx.storage.deleteAll()])
   }
 
   lose(index: number, reason: string): void {
@@ -162,7 +185,7 @@ export class FarmRun extends DurableObject<Environment> {
 
     const response = await this.#coordinator.answerMachine(String(index), request)
 
-    if (this.#coordinator.isOver() && this.#started.length > 0) {
+    if (this.#coordinator.isOver() && !this.#isClosed) {
       this.ctx.waitUntil(this.close())
     }
 
@@ -190,16 +213,20 @@ export class FarmRun extends DurableObject<Environment> {
   }
 
   async alarm(): Promise<void> {
-    if (!this.#coordinator || this.#coordinator.isAbandoned()) {
+    // Set first, so that a failure below isn't the last try.
+    await this.ctx.storage.setAlarm(Date.now() + CHECK_MS)
+
+    if (!this.#coordinator || this.#isClosed || this.#coordinator.isAbandoned()) {
       await this.close()
-    } else if (this.#waiting || this.#started.length > 0) {
-      await this.ctx.storage.setAlarm(Date.now() + CHECK_MS)
     }
   }
 }
 
 /** One machine: a container that captures. */
 export class FarmMachine extends DurableObject<Environment> {
+  /** Its run can stop it while it is still starting, or even before. */
+  #isStopped = false
+
   async start({ run, index, program }: MachineStart): Promise<void> {
     const { container } = this.ctx
 
@@ -211,6 +238,12 @@ export class FarmMachine extends DurableObject<Environment> {
       this.ctx.storage.setAlarm(Date.now() + MACHINE_LIMIT_MS),
       container.interceptOutboundHttp("farm.refracto", own.FarmLink({ props: { run, index } }))
     ])
+
+    if (this.#isStopped) {
+      await this.ctx.storage.deleteAlarm()
+
+      return
+    }
 
     container.start({
       image: container.images[IMAGE],
@@ -230,6 +263,8 @@ export class FarmMachine extends DurableObject<Environment> {
   }
 
   async stop(): Promise<void> {
+    this.#isStopped = true
+
     if (this.ctx.container?.running) {
       await this.ctx.container.destroy()
     }

@@ -31,7 +31,10 @@ declare module "cloudflare:workers" {
 
   export interface DurableObjectState {
     readonly container?: Container
+    /** What the object keeps when Cloudflare forgets it, such as when a new version of the Worker is deployed. */
     readonly storage: {
+      get<Value>(key: string): Promise<Value | undefined>
+      put<Value>(key: string, value: Value): Promise<void>
       setAlarm(time: number): Promise<void>
       deleteAlarm(): Promise<void>
       deleteAll(): Promise<void>

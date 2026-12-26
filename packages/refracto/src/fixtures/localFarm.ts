@@ -20,9 +20,13 @@ registerHooks({ resolve: (specifier, context, next) =>
 /**
  * A farm on this computer. Each of its machines is a process of its own, with the program that a real machine gets.
  * `losesMachine` stops the first machine as soon as it has work. After its first run, `warmsUp` holds back each Storybook
- * until a machine warms up with the last one.
+ * until a machine warms up with the last one. `changeLastRun` changes what the farm remembers of a run.
  */
-export async function startLocalFarm({ losesMachine = false, warmsUp = false } = {}) {
+export async function startLocalFarm({
+  losesMachine = false,
+  warmsUp = false,
+  changeLastRun = (run: LastRun) => run
+} = {}) {
   const objects = memoryObjects()
   const machines: ReturnType<typeof spawn>[] = []
   let coordinator: Coordinator | undefined
@@ -77,7 +81,7 @@ export async function startLocalFarm({ losesMachine = false, warmsUp = false } =
         plan,
         lastRun,
         onFinished: (finished) => {
-          lastRun = finished
+          lastRun = changeLastRun(finished)
         },
         // As in a cloud, the program is on its way while the machines start.
         onNeeded: (numbers) =>
@@ -106,7 +110,7 @@ export async function startLocalFarm({ losesMachine = false, warmsUp = false } =
 
   onTestFinished(() => machines.forEach((machine) => machine.kill()))
 
-  return farmAt({ address, key: LOCAL_FARM_KEY })
+  return { ...farmAt({ address, key: LOCAL_FARM_KEY }), countMachines: () => machines.length }
 }
 
 /** Serves what a web-style function answers. Returns the address. */

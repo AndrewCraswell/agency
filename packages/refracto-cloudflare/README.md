@@ -153,6 +153,10 @@ export default defineConfig({
 Then name the farm in the project's [Refracto config](../refracto/README.md#capture-on-a-farm). A new version of
 Refracto works with the same image. Build a new one only when the capture image changes.
 
+The farm keeps each Storybook that it gets in `files/`. Let the bucket delete what is in there after 30 days with an
+[object lifecycle rule](https://developers.cloudflare.com/r2/buckets/object-lifecycles/). A run brings along what it
+needs, so it works without the older files. Leave `images/` alone, because the approved screenshots are in there.
+
 You pay only while machines run, by Cloudflare's
 [prices for containers](https://developers.cloudflare.com/containers/platform/pricing/). The farm uses as few machines
 as it can to finish within 30 seconds, which you can [change](../refracto/README.md#capture-on-a-farm). These runs were

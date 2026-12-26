@@ -57,3 +57,16 @@ it("stops every worker and starts no more items after a failure", async () => {
   expect(running).toBe(0)
   expect(started).not.toContain(6)
 })
+
+it("doesn't wait for more items after a failure", async () => {
+  const result = runQueue({
+    next: (worker) => (worker === 0 ? Promise.resolve("broken") : new Promise<never>(() => undefined)),
+    workers: 2,
+    startWorker: async () => ({
+      run: () => Promise.reject(new Error("The browser is gone.")),
+      stop: () => Promise.resolve()
+    })
+  })
+
+  await expect(result).rejects.toThrow("The browser is gone.")
+})
