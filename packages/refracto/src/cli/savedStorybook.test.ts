@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises"
+import { Server } from "node:net"
 import path from "node:path"
-import { expect, it } from "vite-plus/test"
+import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import type { RunStorybook } from "../review/model.ts"
 import { forgetStorybook, saveStorybookRun, serveSavedStorybook } from "./savedStorybook.ts"
@@ -35,4 +36,14 @@ it("serves the last Storybook, and says which run it belongs to, while newer bui
   await forgetStorybook(directory)
   await storybook.find("run-2")
   await expect(readPage(second)).rejects.toThrow("fetch failed")
+})
+
+it("never uses a fixed address, because the user's browser keeps the files of the last Storybook", async () => {
+  const listen = vi.spyOn(Server.prototype, "listen")
+  onTestFinished(() => listen.mockRestore())
+  const directory = await createTemporaryFolder()
+  await saveStorybookRun(directory, "run-1")
+  await serveSavedStorybook(directory).find("run-1")
+
+  expect(listen.mock.calls.map(([port]) => port)).toEqual([0])
 })

@@ -4,6 +4,12 @@ import path from "node:path"
 import { isString } from "es-toolkit"
 import { contentTypeOf } from "./contentTypes.ts"
 
+/**
+ * Every run uses this port, because a story can show its own address. It is below the ones that systems hand out by themselves,
+ * so other programs hardly ever have it.
+ */
+const USUAL_PORT = 26116
+
 /** Reads a file by its path. Returns null when there is none. */
 export type ReadFile = (this: void, file: string) => Promise<Uint8Array | null>
 
@@ -30,12 +36,15 @@ export async function readSiteFile(buildDir: string, file: string): Promise<Uint
 
 /**
  * Serves a finished Storybook to capture browsers on this machine. `readSiteFile` reads its files, and `extraFiles` are served from memory by path.
- * Files are cached for good, because the build doesn't change while the server runs and each server has its own port.
+ * If another program has the port, such as a second run at the same time, the server takes any free one.
+ *
+ * Files are cached for good, because the build doesn't change while the server runs, and a run never opens a page that has files
+ * from an earlier one. A browser that keeps files for longer needs another address each time, which is what port 0 is for.
  */
 export async function serveSite(
   readSiteFile: ReadFile,
   extraFiles: Readonly<Record<string, Uint8Array>> = {},
-  { isReplacedLater = false }: { isReplacedLater?: boolean } = {}
+  { isReplacedLater = false, port = USUAL_PORT }: { isReplacedLater?: boolean; port?: number } = {}
 ): Promise<SiteServer> {
   let readFile = readSiteFile
   let isFinal = !isReplacedLater
@@ -81,10 +90,16 @@ export async function serveSite(
     response.end(request.method === "HEAD" ? undefined : body)
   })
 
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject)
-    server.listen(0, "127.0.0.1", resolve)
-  })
+  const listen = (port: number) =>
+    new Promise<void>((resolve, reject) => {
+      server.once("error", reject)
+      server.listen(port, "127.0.0.1", () => {
+        server.off("error", reject)
+        resolve()
+      })
+    })
+
+  await listen(port).catch(() => listen(0))
 
   const address = server.address()
 
