@@ -19,8 +19,14 @@ const MOST_AT_ONCE = 8
 /** How often a free machine looks for a task that another one is slow with. */
 export const LOOK_AGAIN_MS = 250
 
-/** How long a task probably takes when nobody has done one yet. A new project has no approved pictures, so it takes longer. */
-const GUESS_MS = 2000
+/** How long a task probably takes when nobody has done one yet. All of a new project's tasks are new ones. */
+const GUESS_MS = 1500
+
+/**
+ * How much longer a machine needs for a new task. It captures the story twice, and waits longer the second time. More of its
+ * pages then work at once, so it is less than twice as long.
+ */
+const NEW_FACTOR = 1.7
 
 /** How many tasks it takes to tell whether all of them have become faster or slower. In fewer, one slow task decides. */
 const ENOUGH_FOR_PACE = 50
@@ -30,6 +36,8 @@ export interface NamedTask {
   /** Stays the same from run to run, so that the farm can remember how long it takes. */
   name: string
   text: string
+  /** Whether it is more work than usual, because nobody has approved what the story looks like. */
+  isNew?: boolean
 }
 
 /** A task as a machine gets it. */
@@ -56,6 +64,9 @@ export type TaskMemories = Readonly<Record<string, TaskMemory>>
 
 interface TaskState extends Task {
   name: string
+  /** How long it took in earlier runs. */
+  rememberedMs: number | null
+  /** How long it probably takes in this run. */
   expectedMs: number | null
   /** Who works on it, and since when. */
   takers: Map<string, number>
@@ -72,7 +83,7 @@ export function createTaskQueue(
   memories: TaskMemories = {},
   now: () => number = Date.now
 ) {
-  const tasks = named.map(({ name, text }, id): TaskState => {
+  const tasks = named.map(({ isNew = false, name, text }, id): TaskState => {
     const memory = memories[name]
 
     return {
@@ -80,15 +91,16 @@ export function createTaskQueue(
       name,
       text,
       ...(memory?.note && { note: memory.note }),
-      expectedMs: memory?.ms ?? null,
+      rememberedMs: memory?.ms ?? null,
+      expectedMs: memory ? memory.ms * (isNew ? NEW_FACTOR : 1) : null,
       takers: new Map(),
       losses: 0,
       isDone: false
     }
   })
 
-  /** What the finished tasks need the next time, and what they had been expected to need. */
-  const learned = new Map<string, TaskMemory & { expectedMs: number | null }>()
+  /** What the finished tasks need the next time, and what they needed before. */
+  const learned = new Map<string, TaskMemory & { rememberedMs: number | null }>()
   const usualMs = median(tasks.flatMap(({ expectedMs }) => expectedMs ?? []))
   let waiting = startWithLongest(tasks, usualMs * LONG_FACTOR)
   let left = tasks.length
@@ -151,16 +163,16 @@ export function createTaskQueue(
     nextWorkMs: () => finished.nextMs,
     /** What the next run can start from. */
     memories(this: void): TaskMemories {
-      const known = [...learned.values()].filter(({ expectedMs }) => expectedMs !== null)
-      const expectedMs = sumBy(known, (task) => task.expectedMs!)
+      const known = [...learned.values()].filter(({ rememberedMs }) => rememberedMs !== null)
+      const rememberedMs = sumBy(known, (task) => task.rememberedMs!)
       // Every task can get faster at once, for example on warm machines. The next run has to expect that right away.
-      const pace = known.length < ENOUGH_FOR_PACE ? 1 : sumBy(known, ({ ms }) => ms) / Math.max(1, expectedMs)
+      const pace = known.length < ENOUGH_FOR_PACE ? 1 : sumBy(known, ({ ms }) => ms) / Math.max(1, rememberedMs)
 
       return Object.fromEntries(
-        [...learned].map(([name, { expectedMs, ms, note }]) => [
+        [...learned].map(([name, { ms, note, rememberedMs }]) => [
           name,
           // How tasks differ from each other changes little, but machines aren't equally fast, so one run alone says little.
-          { ms: Math.round(((expectedMs === null ? ms : expectedMs * pace) + ms) / 2), ...(note && { note }) }
+          { ms: Math.round(((rememberedMs === null ? ms : rememberedMs * pace) + ms) / 2), ...(note && { note }) }
         ])
       )
     },
@@ -217,7 +229,7 @@ export function createTaskQueue(
       }
 
       waiting = waiting.filter((other) => other !== task)
-      learned.set(task.name, { ms: nextMs, expectedMs: task.expectedMs, ...(note && { note }) })
+      learned.set(task.name, { ms: nextMs, rememberedMs: task.rememberedMs, ...(note && { note }) })
 
       return true
     },

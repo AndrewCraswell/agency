@@ -832,6 +832,9 @@ What makes it fast, each measured with the review app's own Storybook on machine
 - **Two pages for each machine, or four.** Four of a cloud's processors are usually two real ones. With heavy stories, more
   than two pages only slow each other down. With light ones, four finish 40% more. Projects differ too much for one number,
   so each machine measures during its warm-up how busy two pages keep it, and then decides.
+- **More pages while most pictures are new.** A story without an approved picture is captured twice, and the second time
+  waits half a second longer for late changes. With two pages, that left the processors idle more than half of the time in a
+  project's first run, and also after a change to everything. So all four pages take part while most stories are like that.
 - **Nothing waits for the network.** A machine gets its next stories and their earlier accessibility results ahead of time,
   and saves pictures in the background. Everything between the farm and the build machine is compressed, which makes it
   more than ten times smaller. A weak connection had held up a run for 6 seconds before that.

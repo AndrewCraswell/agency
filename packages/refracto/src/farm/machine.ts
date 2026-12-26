@@ -11,8 +11,10 @@ import { captureStories, type CapturedStory, type PlannedStory } from "../engine
 import type { MachineAnswer, MachineDescription, MachineSettings, MachineTimes } from "../engine/farmCrew.ts"
 import { createFileNames } from "../engine/fileNames.ts"
 import { serveSite, type SiteServer } from "../engine/siteServer.ts"
+import { hasNoLook } from "../engine/storyBaseline.ts"
 import { unpackStorybook } from "../engine/storybookPackage.ts"
 import type { Preparation } from "./coordinator.ts"
+import { createExtraPages } from "./extraPages.ts"
 import { fileKey } from "./farmAt.ts"
 import { httpObjects } from "./httpObjects.ts"
 import { connectToRun } from "./machineLink.ts"
@@ -30,28 +32,28 @@ const address = process.env.REFRACTO_FARM ?? "http://farm.refracto"
 
 const run = connectToRun(address, {
   onTasks: (tasks) => tasks.forEach(({ note }) => note && checks?.expect(note)),
-  pages: () => times.pages
+  pages: () => pages.count()
 })
 
 const mostPages = Number(process.env.REFRACTO_PAGES ?? availableParallelism())
 
 /** Two of a cloud's processors are usually one real one, so only half of the pages can always work at full speed. */
 const surePages = Math.ceil(mostPages / 2)
+const pages = createExtraPages({ usual: surePages, most: mostPages })
 let isPrepared = false
-const taken = new Map<string, { id: number; startedStory: number }>()
+const taken = new Map<string, { id: number; startedStory: number; isNew: boolean }>()
 const { objects, whenWritten } = writeBehind(httpObjects("the farm", run.send))
 let checks: ObjectCache | null = null
 
 const workBefore = readProcessorTimes().worked
 
-const times: Omit<MachineTimes, "startedStory" | "finishedStory" | "roundTripMs" | "processor"> = {
+const times: Omit<MachineTimes, "pages" | "startedStory" | "finishedStory" | "roundTripMs" | "processor"> = {
   machine: randomUUID(),
   started: Math.round(performance.timeOrigin),
   gotProgram: Date.now(),
   openedBrowser: 0,
   warmedUp: 0,
   load: null,
-  pages: surePages,
   gotStorybook: 0
 }
 
@@ -77,8 +79,7 @@ async function capture() {
   await run.sayReady(JSON.stringify(description))
 
   if (!(await captureWarm(session, preparing))) {
-    times.pages = surePages
-    await captureWith(session, await preparing, { next: async (_site, page) => (page < surePages ? takeTask() : null) })
+    await captureWith(session, await preparing, { next: async (_site, page) => takeTask(page) })
   }
 }
 
@@ -125,7 +126,11 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
         if (warmingUp === 0) {
           times.warmedUp = Date.now()
           times.load = warmUp.load()
-          times.pages = (await warmUp.isWanted(mostPages - 1)) ? mostPages : surePages
+
+          if (await warmUp.hasRoom()) {
+            pages.addForGood()
+          }
+
           endWarmUp()
         }
 
@@ -133,7 +138,7 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
         isUsable ??= replaceStorybook(loaded, prepared, site)
       }
 
-      return (await isUsable) && (await warmUp.isWanted(page)) ? takeTask() : null
+      return (await isUsable) ? takeTask(page) : null
     }
   })
 
@@ -196,12 +201,22 @@ async function captureWith(
   })
 }
 
-async function takeTask(): Promise<PlannedStory | null> {
-  const task = await run.next()
-  const story: PlannedStory | null = task && JSON.parse(task.text)
+/** Waits until a page can take part, and returns its next story. */
+async function takeTask(page: number): Promise<PlannedStory | null> {
+  const task = (await pages.isWanted(page)) ? await run.next() : null
 
-  if (task && story) {
-    taken.set(story.identity.key, { id: task.id, startedStory: Date.now() })
+  if (!task) {
+    pages.end()
+
+    return null
+  }
+
+  const story: PlannedStory = JSON.parse(task.text)
+  const isNew = story.known !== null && hasNoLook(story.known)
+  taken.set(story.identity.key, { id: task.id, startedStory: Date.now(), isNew })
+
+  if (isNew) {
+    pages.note(true)
   }
 
   return story
@@ -209,10 +224,15 @@ async function takeTask(): Promise<PlannedStory | null> {
 
 /** Sends an answer once its pictures are saved. The page doesn't wait for that. */
 function answer({ readTrace, requestedFiles, result, stepTimes }: CapturedStory, { shorten }: FileNames) {
-  const { id, startedStory } = taken.get(result.key)!
+  const { id, isNew, startedStory } = taken.get(result.key)!
   const finishedStory = Date.now()
   const ms = finishedStory - startedStory
   const trace = readTrace()
+
+  // Only the capture shows that a look has changed.
+  if (!isNew) {
+    pages.note(stepTimes.repeat !== undefined)
+  }
 
   const machineAnswer: MachineAnswer = {
     result,
@@ -221,6 +241,7 @@ function answer({ readTrace, requestedFiles, result, stepTimes }: CapturedStory,
     stepTimes,
     times: {
       ...times,
+      pages: pages.count(),
       startedStory,
       finishedStory,
       roundTripMs: run.roundTripMs(),

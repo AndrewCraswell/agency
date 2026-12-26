@@ -9,6 +9,7 @@ import { createFileNames, type FileReference } from "./fileNames.ts"
 import { prepareStabilizers, type PreparedStabilizers } from "./pageStabilizers.ts"
 import type { RunOptions } from "./run.ts"
 import type { StepTimes } from "./stepTimes.ts"
+import { hasNoLook } from "./storyBaseline.ts"
 import { readStories } from "./storybookBuild.ts"
 import { packStorybook } from "./storybookPackage.ts"
 import type { StoryTrace } from "./storyTrace.ts"
@@ -113,7 +114,11 @@ export async function openFarmCrew(
       const answers = farm.share(
         stories
           .toSorted((a, b) => Number(b.identity.hasTest) - Number(a.identity.hasTest))
-          .map((story) => ({ name: story.identity.key, text: JSON.stringify(story) }))
+          .map((story) => ({
+            name: story.identity.key,
+            text: JSON.stringify(story),
+            ...(story.known && hasNoLook(story.known) && { isNew: true })
+          }))
       )
 
       for await (const text of answers) {
