@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Leave out more unchanged stories that share a picture from a website that chooses its format for each browser.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
