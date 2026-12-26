@@ -165,7 +165,7 @@ so small projects pay less:
 
 | Storybook                        | Screenshots | Machines | Time   | Cost   |
 | -------------------------------- | ----------- | -------- | ------ | ------ |
-| Refracto's review app            | 312         | 9        | 15.2 s | $0.011 |
+| Refracto's review app            | 329         | 10       | 14.9 s | $0.012 |
 | Refracto's review app in 7 sizes | 2,184       | 61       | 18.7 s | $0.082 |
 | Simple stories without tests     | 2,000       | 29       | 11.0 s | $0.029 |
 

@@ -819,7 +819,7 @@ lives, an object store, and a check of who may use it. `farm/coordinator.ts` and
 questions with nothing but web standards. The client, `farmAt`, is the same for each cloud.
 
 **The pictures are the same.** The machines run the shared image, and each run first draws the test page, because the
-processor can differ. All 312 stories of the review app come out byte for byte as on GitHub.
+processor can differ. All 329 stories of the review app come out byte for byte as on GitHub.
 
 What makes it fast, each measured with the review app's own Storybook on machines with 4 processors:
 
