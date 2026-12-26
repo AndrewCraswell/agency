@@ -818,6 +818,9 @@ What makes it fast, each measured with the review app's own Storybook on machine
 - **Nothing waits for the network.** A machine gets its next stories and their earlier accessibility results ahead of time,
   and saves pictures in the background. Everything between the farm and the build machine is compressed, which makes it
   more than ten times smaller. A weak connection had held up a run for 6 seconds before that.
+- **Pages keep their code.** On Linux, Chromium forgets every file above 3 MB when a page goes to the next story, and then
+  reads and compiles it again. An app that Webpack puts into one large file needed 10 seconds of processor time for each
+  story. With the limits that Chromium has on Windows and macOS, it needs 2.
 
 **As few machines as fit into 30 seconds.** Each machine needs about 13 seconds of processor time to get ready, so every
 one that isn't needed costs money. `farm/machinePlan.ts` decides how many a run gets, from `targetMs` in the config:
