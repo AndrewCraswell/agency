@@ -1,5 +1,6 @@
 import { answerObject } from "@better-apps/refracto/farm/answerObject"
 import { createCoordinator, type Coordinator, type LastRun, type RunPlan } from "@better-apps/refracto/farm/coordinator"
+import { waitForObject } from "@better-apps/refracto/farm/waitForObject"
 import { hashBytes } from "@better-apps/refracto/hash"
 import { DurableObject, exports as own, WorkerEntrypoint, type EntrypointStub } from "cloudflare:workers"
 import { r2Binding, type R2Bucket } from "../r2Binding.ts"
@@ -119,11 +120,15 @@ export class FarmRun extends DurableObject<Environment> {
   #startMachines(machines: readonly number[]): void {
     this.#started.push(...machines)
 
+    // The first thing a machine needs is its program, which can still be on its way.
+    const program = waitForObject(farmObjects(r2Binding(this.env.BUCKET)), `files/${this.#program}`)
+
     // The one who asks doesn't have to wait until each of them has been told.
     this.ctx.waitUntil(
       Promise.all(
         machines.map(async (index) => {
           try {
+            await program
             await this.#machine(index).start({ run: this.#id, index, program: this.#program })
           } catch (error) {
             this.lose(index, String(error))

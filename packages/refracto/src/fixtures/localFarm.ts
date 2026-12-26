@@ -6,11 +6,11 @@ import { onTestFinished } from "vite-plus/test"
 import { answerObject } from "../farm/answerObject.ts"
 import { createCoordinator, type Coordinator, type LastRun, type RunPlan } from "../farm/coordinator.ts"
 import { farmAt } from "../farm/farmAt.ts"
-import type { FarmObjects } from "../farm/httpObjects.ts"
+import { waitForObject } from "../farm/waitForObject.ts"
 import { memoryObjects } from "./memoryObjects.ts"
 
 const START = fileURLToPath(new URL("../farm/start.mjs", import.meta.url))
-const KEY = "a key for tests"
+export const LOCAL_FARM_KEY = "a key for tests"
 
 /** Another project in this repository can have another version of Playwright at the root. */
 const USE_OUR_PLAYWRIGHT = `import { registerHooks } from "node:module"
@@ -63,7 +63,7 @@ export async function startLocalFarm({ losesMachine = false, warmsUp = false } =
   }
 
   const address = await serve(async (request) => {
-    if (request.headers.get("authorization") !== `Bearer ${KEY}`) {
+    if (request.headers.get("authorization") !== `Bearer ${LOCAL_FARM_KEY}`) {
       return new Response("Wrong key", { status: 401 })
     }
 
@@ -106,13 +106,7 @@ export async function startLocalFarm({ losesMachine = false, warmsUp = false } =
 
   onTestFinished(() => machines.forEach((machine) => machine.kill()))
 
-  return farmAt({ address, key: KEY })
-}
-
-async function waitForObject(objects: FarmObjects, key: string) {
-  while (!(await objects.has(key))) {
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
+  return farmAt({ address, key: LOCAL_FARM_KEY })
 }
 
 /** Serves what a web-style function answers. Returns the address. */

@@ -38,8 +38,11 @@ export async function run(flags: RunFlags): Promise<number> {
     return captureStorybook(flags, config)
   }
 
-  if (flags.part) {
-    throw new Error("A farm shares the stories between its machines on its own. Leave out `--part`.")
+  // The workflow on GitHub always names a part. `refracto parts` makes that the only one.
+  if (flags.part && flags.part.count > 1) {
+    throw new Error(
+      "A farm shares the stories between its own machines, so a run has only one part. Pass `--part 1/1`."
+    )
   }
 
   // The machines start while the Storybook is built, so nobody waits for them.

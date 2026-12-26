@@ -36,6 +36,7 @@
     "./farm/answerObject": "./src/farm/answerObject.ts",
     "./farm/coordinator": "./src/farm/coordinator.ts",
     "./farm/farmAt": "./src/farm/farmAt.ts",
+    "./farm/waitForObject": "./src/farm/waitForObject.ts",
     "./hash": "./src/hash.ts",
     "./review/*": "./src/review/*.ts",
     "./story": "./src/story.ts"
