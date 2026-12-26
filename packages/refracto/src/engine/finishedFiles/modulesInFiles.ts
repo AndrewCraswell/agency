@@ -38,6 +38,9 @@ const CODE_IN_STRING = /^[^{]{0,200}\{\s*(?:["']use strict["'];\s*)?eval\(/
 /** The bundler's name for a module with a list of files to choose from while the page runs. */
 const LIST_NAME = / lazy recursive\b/
 
+/** What follows the name of a list in `load("./src lazy recursive")("./card.stories.ts")`. It isn't kept for another call. */
+const CALLED_AT_ONCE = /["'`]\s*\)\s*\(/y
+
 const LIST_LINE =
   /("[^"\n]{1,1000}"\s*:\s*\[\s*"([^"\n]{1,1000})")(\s*,\s*[1379](?=\s*[,\]]))?((?:\s*,\s*(?:\d+|"[^"\n]*"|\[[^[\]]*\])){0,500})\s*,?\s*\]\s*,?\s*/g
 
@@ -522,16 +525,23 @@ function findStyles(files: readonly string[], tables: readonly string[]): Map<st
   return found
 }
 
-/** Finds the modules that a text mentions, in the order it does. */
+/** Finds the modules that a text mentions, in the order it does. A list that the text can use many times counts twice. */
 function findModuleNames(text: string, codeById: ReadonlyMap<string, unknown>): string[] {
   const found: [index: number, name: string][] = []
 
   for (const pattern of QUOTED) {
     // One by one, because a module can be a data file with millions of quoted words.
-    for (const { 1: quoted, index } of text.matchAll(pattern)) {
+    for (const { 0: whole, 1: quoted, index } of text.matchAll(pattern)) {
       const id = removeEscapes(quoted!)
 
-      if (codeById.has(id)) {
+      if (!codeById.has(id)) {
+        continue
+      }
+
+      found.push([index, nameModule(id)])
+      CALLED_AT_ONCE.lastIndex = index + whole.length
+
+      if (LIST_NAME.test(id) && !CALLED_AT_ONCE.test(text)) {
         found.push([index, nameModule(id)])
       }
     }

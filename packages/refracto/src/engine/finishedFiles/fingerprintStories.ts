@@ -129,16 +129,13 @@ async function fingerprintPage(buildDir: string, page: string): Promise<Fingerpr
 
 /**
  * Whether the page does more with a list of stories than to open the current one, such as a decorator that shows another
- * story. Otherwise, one module of Storybook uses each list, and no story is in two of them. A list also mentions itself.
+ * story. Otherwise, one place in Storybook's own code uses each list, and no story is in two of them. A list also mentions
+ * itself.
  */
 function usesListTwice({ page, pieces, storyLists }: FinishedStorybook, shared: Iterable<string>): boolean {
   const usesOfOthers = [...shared].map((name) => pieces.get(name)!.uses.filter((used) => used !== name))
 
-  const lists = [page.uses, ...usesOfOthers].flatMap((uses) =>
-    [...new Set(uses)].filter((name) => storyLists.has(name))
-  )
-
-  const storyFiles = lists.flatMap((name) => storyLists.get(name)!.storyFiles)
+  const storyFiles = [page.uses, ...usesOfOthers].flat().flatMap((name) => storyLists.get(name)?.storyFiles ?? [])
 
   return new Set(storyFiles).size < storyFiles.length
 }

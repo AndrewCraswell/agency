@@ -362,6 +362,28 @@ describe("a build with many modules in one file", () => {
     expect(await readReason(buildDir)).toBe("something that all stories load can show other stories")
   })
 
+  it.each([
+    ["twice in the same module", (list: string) => `load(${list})("./menu.stories.ts")`],
+    ["for more than one story", (list: string) => `var stories=load(${list});stories("./menu.stories.ts")`]
+  ])("doesn't guess when the page uses its own list %s", async (_name, write) => {
+    const list = String.raw`"./src lazy recursive ^\\.\\/.*$"`
+
+    expect(await readReason(build({}, { preview: write(list) }))).toBe(
+      "something that all stories load can show other stories"
+    )
+  })
+
+  it("doesn't guess when the page keeps its only list", async () => {
+    const buildDir = await editFiles(await build(), /^main/, (script) =>
+      script.replace(
+        /await (n\("[^"]*"\))\("\.\/"\+id/,
+        (_call, list) => `(o=>(o("./menu.stories.ts"),o))(${list})("./"+id`
+      )
+    )
+
+    expect(await readReason(buildDir)).toBe("something that all stories load can show other stories")
+  })
+
   it("expects no story to start a web worker that shares modules with the page", async () => {
     const worker = `var l=self.webpackChunkfake=self.webpackChunkfake||[];importScripts("shared.js")`
     const { covers, expects } = await read(build({}, { files: { "worker.js": worker } }))
