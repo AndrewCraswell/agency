@@ -200,6 +200,8 @@ after, most of them among those that Refracto would leave out. None of those had
 Many of the Angular project's components import each other through one file, so an edit to a small one reaches many stories.
 A run that captured all 380 stories of the React project kept 360 of them for later runs. Of the other 20, 14 looked
 different in two captures of the same run, and five put the address of an icon together themselves.
+After an edit to its badge that shows, a run left out 303 stories. None of them looked different in a full capture, and all 7
+changed stories were captured.
 
 **This repository** uses Vite. The reader that only knew Vite was compared with the new one on 24 changes: 16 commits, and an
 edit each to a style, an npm package, a font, a compiler setting, a shared component, and an image, plus a new and a deleted
