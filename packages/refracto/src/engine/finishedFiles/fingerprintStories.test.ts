@@ -479,10 +479,10 @@ describe("a build with many modules in one file", () => {
     expect(findSame(before, after)).toEqual(["button", "menu"])
   })
 
-  it("reads a module with a long list of numbers", async () => {
-    const numbers = `module.exports={"data":["temperature",${"1,[2],".repeat(1_000_000)}3]}`
+  it("reads a data file with more words than a function can take at once", async () => {
+    const words = `module.exports={"data":[${'"rain",'.repeat(200_000)}3]}`
 
-    expect(await readReason(build({}, { modules: { "./src/size.js": numbers } }))).toBeNull()
+    expect(await readReason(build({}, { modules: { "./src/size.js": words } }))).toBeNull()
   })
 
   it("reads a long table with a name that it doesn't expect", async () => {
