@@ -358,11 +358,12 @@ environment.
   another font. So Refracto starts Chromium with a
   setting that draws the whole page anyway, and takes the picture without Playwright. Both ways give the same file for a
   story that doesn't react.
-- **Time and randomness:** a date that is shown always says noon UTC on January 1, 2026. A time that is measured starts
-  at that moment and counts up, both with `Date.now()` and with the number of a `new Date()`. Debounce helpers and
-  charts measure time, and would wait forever if it stood still. `Math.random` and `crypto` give the same numbers and
-  IDs in the same order every time. Timers stay real, because play functions and axe need them. Refracto doesn't use
-  Playwright's fake clock: it replaces timers, and made each axe run about 500 ms slower.
+- **Time and randomness:** a date that is shown always says noon UTC on January 1, 2026. A date that a story supplies
+  itself stays as it is. A time that is measured starts at that moment and counts up, both with `Date.now()` and with
+  the number of a `new Date()`. Debounce helpers and charts measure time, and would wait forever if it stood still.
+  `Math.random` and `crypto` give the same numbers and IDs in the same order every time. Timers stay real, because
+  play functions and axe need them. Refracto doesn't use Playwright's fake clock: it replaces timers, and made each
+  axe run about 500 ms slower.
 - **Place:** the language is `en-US` and the time zone is UTC, whatever the machine uses.
 - **Motion:** reduced motion is on. CSS animations are finished before the screenshot, and endless ones are taken off.
   One that its story holds at a moment of its choice, such as a spinner halfway through its turn, stays there. An

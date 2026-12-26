@@ -9,7 +9,18 @@ export const dates: Stabilizer = {
     // animation has come, and debounce helpers to see how long they have waited. Both would wait forever if it stood still.
     const RealDate = Date
     const { value: getTime } = Object.getOwnPropertyDescriptor(RealDate.prototype, "getTime") ?? {}
-    const now = () => startTime + Math.floor(performance.now())
+
+    /** Every number the page got from this clock. */
+    const readings = new Set<number>()
+
+    function now(): number {
+      const time = startTime + Math.floor(performance.now())
+      // Dates that a story supplies itself are nearly always whole seconds, so the clock never shows one.
+      const reading = time % 1000 === 0 ? time + 1 : time
+      readings.add(reading)
+
+      return reading
+    }
 
     /** When each date that stands for the current moment was created. */
     const moments = new WeakMap<Date, number>()
@@ -28,16 +39,16 @@ export const dates: Stabilizer = {
       apply: () => new RealDate(startTime).toString(),
       construct(target, args, newTarget) {
         const [value] = args
-        const latest = now()
-        // Libraries often make a copy of a date from its number before they show it.
-        const isCopy = args.length === 1 && Number.isFinite(value) && value >= startTime && value <= latest
+        // Libraries often make a copy of a date from its number before they show it. A date that the story supplies itself
+        // stays as it is.
+        const isCopy = args.length === 1 && readings.has(value)
 
         if (args.length > 0 && !isCopy) {
           return Reflect.construct(target, args, newTarget)
         }
 
         const date = Reflect.construct(target, [startTime], newTarget)
-        moments.set(date, isCopy ? value : latest)
+        moments.set(date, isCopy ? value : now())
 
         return date
       },

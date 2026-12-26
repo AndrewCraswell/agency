@@ -73,6 +73,16 @@ describe("repeatable pages", () => {
           return copies.map((copy) => copy.toISOString())`,
         ["2026-01-01T12:00:00.000Z", "2026-01-01T12:00:00.000Z", "2026-01-01T12:00:00.000Z"]
       ),
+      // The page is older than these dates, and they still stay as the story supplied them.
+      "supplied-date": expectInPage(
+        `
+          await pause(1100)
+          Date.now()
+          const time = Date.UTC(2026, 0, 1, 12, 0, 1)
+          const supplied = new Date(time)
+          return [supplied.toISOString(), supplied.getTime() === time, new Date(supplied.getTime()).toISOString()]`,
+        ["2026-01-01T12:00:01.000Z", true, "2026-01-01T12:00:01.000Z"]
+      ),
       "changed-date": expectInPage(
         `
           const date = new Date()
