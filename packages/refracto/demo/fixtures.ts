@@ -4,6 +4,7 @@ import type {
   Issue,
   Notice,
   NamedPart,
+  PassedRule,
   Picture,
   Problem,
   Project,
@@ -11,7 +12,8 @@ import type {
   RunDetails,
   Shot,
   Someone,
-  PeopleGroupDetails
+  PeopleGroupDetails,
+  TestResult
 } from "../src/review/model.ts"
 import type { DemoConversation } from "./demoConversations.ts"
 
@@ -27,18 +29,24 @@ export type DemoRun = Omit<
   | "notCaptured"
   | "preview"
   | "reviewers"
+  | "rules"
   | "storybook"
 > & { changes: readonly DemoChange[] }
 
 export type DemoChange = Omit<Change, "failsOnMain" | "failure" | "issues" | "needsDecision" | "shots"> & {
   issues: readonly DemoIssue[]
   shots: readonly DemoShot[]
+  test: TestResult | null
 }
 
 /** In the demo, an issue is the same in every mode that has it. */
-export type DemoIssue = Omit<Issue, "states"> & { isNew: boolean; isIgnored?: boolean }
+export type DemoIssue = Omit<Issue, "reasons" | "states"> & { isNew: boolean; ignoreReason?: string }
 
-export type DemoShot = Omit<Shot, "hasFailed" | "parts" | "toDecide">
+/** Its mode's name and size are those of the project's mode. */
+export type DemoShot = Omit<
+  Shot,
+  "checkOffBy" | "hasFailed" | "modeName" | "modeSize" | "parts" | "passedRules" | "test" | "toDecide"
+>
 
 export type DemoNotice = Omit<Notice, "about" | "run" | "text"> & { runId: string }
 
@@ -56,6 +64,7 @@ export interface DemoProject {
   featuredIssueIds: string[]
   openByWeek: { week: string; count: number }[]
   team: { person: { id: string; name: string; email: string }; components: string[]; minutesPerReview: number }[]
+  rules: Record<string, PassedRule & { elementCount: number }>
 }
 
 interface Activity {

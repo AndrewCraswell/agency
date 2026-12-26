@@ -24,7 +24,7 @@ const withDarkMode = (compared: { after: Picture; before: Picture }) =>
         ...shot,
         id: "dark-d",
         modeId: "dark-d",
-        label: "Dark, 1280 × 800",
+        modeName: "Dark Desktop",
         after: { ...CARD_ON_DARK, url: "/pictures/card-elevated--dark-d.png" },
         before: { ...CARD_ON_DARK, url: compared.before.url },
         compared,

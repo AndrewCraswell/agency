@@ -1,4 +1,4 @@
-import { mapValues, omit, orderBy, partition, uniqBy } from "es-toolkit"
+import { mapValues, omit, orderBy, partition, pick, uniqBy } from "es-toolkit"
 import { plural } from "../src/plural.ts"
 import type { Issue, Notice, ReviewSubmission, RunDetails, RunSummary, Shot } from "../src/review/model.ts"
 import { notImplemented } from "../src/review/notImplemented.ts"
@@ -73,14 +73,26 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
   const describeShot = (shot: DemoShot, { test, issues }: DemoChange): Shot => {
     const hasFailed = test?.hasFailed ?? false
-    const undecided = issues.some(({ isNew, boxes }) => isNew && boxes[shot.id]) ? "issues" : null
+    const found = issues.filter(({ boxes }) => boxes[shot.id])
+    const undecided = found.some(({ isNew }) => isNew) ? "issues" : null
+    const mode = project.modes.find(({ id }) => id === shot.modeId)
+
+    const passed = omit(
+      data.rules,
+      found.map(({ rule }) => rule)
+    )
 
     return {
       ...shot,
+      modeName: mode?.name ?? shot.modeId,
+      modeSize: mode ? pick(mode, ["width", "height"]) : null,
       isNew: shot.before === null,
       hasFailed,
       toDecide: shot.isChanged || hasFailed ? "picture" : undecided,
-      parts: shot.modeId.endsWith(DESKTOP) ? (parts[shot.storyId] ?? []) : []
+      parts: shot.modeId.endsWith(DESKTOP) ? (parts[shot.storyId] ?? []) : [],
+      test,
+      passedRules: mapValues(passed, ({ elementCount }) => elementCount),
+      checkOffBy: null
     }
   }
 
@@ -107,6 +119,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     return {
       ...run,
       changes,
+      rules: data.rules,
       notCaptured: null,
       storybook: project.storybook,
       isOnMain,
@@ -303,10 +316,14 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   }
 }
 
-function describeIssue({ isNew, isIgnored, ...issue }: DemoIssue): Issue {
-  const newState = isIgnored ? "ignored" : "new"
+function describeIssue({ isNew, ignoreReason, ...issue }: DemoIssue): Issue {
+  const newState = ignoreReason ? "ignored" : "new"
 
-  return { ...issue, states: mapValues({ ...issue.boxes }, () => (isNew ? newState : "known")) }
+  return {
+    ...issue,
+    states: mapValues({ ...issue.boxes }, () => (isNew ? newState : "known")),
+    reasons: ignoreReason ? mapValues({ ...issue.boxes }, () => ignoreReason) : {}
+  }
 }
 
 function applySubmission(changes: readonly DemoChange[], { verdicts, acceptedIssues }: ReviewSubmission): DemoChange[] {
@@ -315,7 +332,7 @@ function applySubmission(changes: readonly DemoChange[], { verdicts, acceptedIss
     shots: change.shots.map((shot) => ({ ...shot, verdict: verdicts[change.id]?.[shot.id] ?? shot.verdict })),
     issues: change.issues.map((issue) => ({
       ...issue,
-      isIgnored: issue.isIgnored || acceptedIssues[change.id]?.[issue.id] !== undefined
+      ignoreReason: acceptedIssues[change.id]?.[issue.id] ?? issue.ignoreReason
     }))
   }))
 }

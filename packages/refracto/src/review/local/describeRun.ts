@@ -15,6 +15,7 @@ import {
   listStoriesSetAside
 } from "./describeChanges.ts"
 import { describeNotCaptured } from "./describeNotCaptured.ts"
+import { describePassedRules } from "./describePassedRules.ts"
 import { describeStory } from "./describeStory.ts"
 import { findContent } from "./frameContent.ts"
 import type { FindPicture } from "./pictures.ts"
@@ -80,6 +81,7 @@ export async function describeRun(
   return {
     ...summary,
     changes,
+    rules: describePassedRules(run),
     notCaptured: describeNotCaptured(run),
     progress: null,
     failure: null,

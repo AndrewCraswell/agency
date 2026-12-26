@@ -2,6 +2,7 @@ import type { AccessibilityOverview, Change, Conversation, NotCaptured, Shot, Ve
 import type { ReviewSource } from "../../review/source.ts"
 
 const COPIES = 5
+const LONG_ERROR_LINES = 120
 
 const NOT_CAPTURED: NotCaptured = {
   since: "7de85d5",
@@ -91,7 +92,6 @@ function blockStory(change: Change): Change {
     case "tabs--vertical":
       return {
         ...change,
-        test: null,
         failure: {
           label: "Didn’t render",
           title: "The story didn’t render",
@@ -104,7 +104,9 @@ function blockStory(change: Change): Change {
           percent: null,
           areas: [],
           styles: null,
-          hasFailed: true
+          hasFailed: true,
+          test: null,
+          passedRules: null
         }))
       }
     default:
@@ -150,6 +152,23 @@ export function withChange(id: string, edit: (change: Change) => Partial<Change>
       )
     }
   })
+}
+
+/** Gives a failed test an error that is longer than any window, such as one that lists the whole page. */
+export function withLongTestError(demo: ReviewSource): Partial<ReviewSource> {
+  const page = Array.from({ length: LONG_ERROR_LINES }, (_, index) => `    <li>Row ${index + 1}</li>`).join("\n")
+
+  return withChange("dialog--default", ({ shots }) => ({
+    shots: shots.map((shot) => ({
+      ...shot,
+      test: shot.test?.message
+        ? {
+            ...shot.test,
+            message: { ...shot.test.message, details: `Unable to find “Success”\n\n<ul>\n${page}\n</ul>` }
+          }
+        : shot.test
+    }))
+  }))(demo)
 }
 
 /** Replaces part of what the accessibility page shows. */
@@ -224,13 +243,18 @@ export const withNothingUnread: SourceChange = (demo) => ({
   listNotices: async () => (await demo.listNotices()).map((notice) => ({ ...notice, isUnread: false }))
 })
 
-/** Captures every theme on more screens than most projects do. */
+/** Captures its stories in more modes than most projects do. */
 export const withManyModes: SourceChange = (demo) => ({
   async loadProject() {
     const project = await demo.loadProject()
 
     const copies = [1, 2].flatMap((step) =>
-      project.modes.map((mode) => ({ ...mode, id: `${mode.id}-${step}`, width: mode.width + step * 40 }))
+      project.modes.map((mode) => ({
+        ...mode,
+        id: `${mode.id}-${step}`,
+        name: `${mode.name} ${step + 1}`,
+        width: mode.width + step * 40
+      }))
     )
 
     return { ...project, modes: [...project.modes, ...copies] }

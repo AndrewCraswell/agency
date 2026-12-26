@@ -26,14 +26,14 @@ export function ComponentStories({ component }: ComponentStoriesProps) {
         {mode && (
           <Dropdown
             aria-label="Mode"
-            value={formatMode(mode)}
+            value={formatMode(mode.name, mode)}
             selectedOptions={[modeId]}
             className={classes.modes}
             onOptionSelect={(_, { optionValue }) => setModeId(optionValue ?? modeId)}
           >
             {modes.map((option) => (
-              <Option key={option.id} value={option.id} text={formatMode(option)}>
-                {formatMode(option)}
+              <Option key={option.id} value={option.id} text={formatMode(option.name, option)}>
+                {formatMode(option.name, option)}
               </Option>
             ))}
           </Dropdown>

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Show each step of an interaction test, why a test failed, and the accessibility checks that a story passes.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

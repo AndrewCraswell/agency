@@ -43,6 +43,8 @@ describe("listing a story’s issues", () => {
         number: 1,
         title: "Text is too faint",
         element: "h1, p, a",
+        standard: { criterion: "1.4.3", level: "AA" },
+        helpUrl: "https://example.com/color-contrast",
         advice: "Contrast is 2 and needs 4.5.",
         states: { light: "known", dark: "new" },
         boxes: {
@@ -86,11 +88,40 @@ describe("listing a story’s issues", () => {
     ])
   })
 
+  it("keeps the reason of each mode where an issue is ignored", () => {
+    const inMode = (mode: string, edit: Partial<StoryResult>) => ({
+      ...createCheck(mode, {
+        status: "checked",
+        reused: false,
+        strict: false,
+        violations: [{ ...contrast, isNew: true }]
+      }),
+      ...edit
+    })
+
+    const ignored = { image: null, violations: "accepted" } as const
+
+    const results = [
+      light,
+      inMode("dark", {
+        decisions: ignored,
+        ignoreReasons: { "color-contrast": "Fix is planned", list: "Not this one" }
+      }),
+      inMode("phone", { decisions: ignored, ignoreReasons: { "color-contrast": "Not a real issue" } }),
+      // Someone ignored it before runs had reasons.
+      inMode("tablet", { decisions: ignored })
+    ]
+
+    expect(describeIssues(results).map(({ reasons }) => reasons)).toEqual([
+      { dark: "Fix is planned", phone: "Not a real issue" }
+    ])
+  })
+
   it("reports a check that failed as an issue nobody can accept", () => {
     const failed = createCheck("dark", { status: "failed", message: "The page crashed" })
 
     expect(describeIssues([failed])).toMatchObject([
-      { states: { dark: "new" }, canAccept: false, advice: "The page crashed" }
+      { states: { dark: "new" }, canAccept: false, element: null, advice: "The page crashed\nRun Refracto again." }
     ])
   })
 })

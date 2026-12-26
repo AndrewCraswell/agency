@@ -15,7 +15,7 @@ export interface ModeSectionProps {
 
 const MOST_SHOWN = 12
 
-/** Every theme and screen size of the project. They live in its config file, next to the code. */
+/** Every mode of the project. They live in its config file, next to the code. */
 export function ModeSection({ modes, configFile }: ModeSectionProps) {
   const classes = useModeSectionStyles()
   const { openEditor } = useOpenStory()

@@ -1,9 +1,9 @@
-import { makeStyles, tokens } from "@fluentui/react-components"
+import { makeStyles } from "@fluentui/react-components"
 
 export const useAccessibilityTabStyles = makeStyles({
-  ignored: { display: "flex", alignItems: "center", gap: "10px", padding: "12px" },
-  icon: { flex: "none", color: tokens.colorNeutralForeground3 },
-  end: { marginLeft: "auto" },
-  known: { display: "grid", gap: "12px" },
-  knownIssue: { display: "grid", gap: "2px" }
+  // Lines up the arrow with everything above it.
+  header: { margin: "0 -12px" },
+  label: { display: "flex", gap: "8px" },
+  content: { margin: "0" },
+  list: { listStyleType: "none", margin: "0", padding: "0" }
 })

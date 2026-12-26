@@ -1,5 +1,5 @@
 import type { StoryResult, Violation } from "../../contracts/runRecord.ts"
-import type { Box, Issue, IssueLevel, IssueState, PassedCheck } from "../model.ts"
+import type { Box, Issue, IssueLevel, IssueState, Standard } from "../model.ts"
 import { isOpenIssue } from "../verdicts.ts"
 import { describeRule } from "./rules.ts"
 
@@ -8,6 +8,7 @@ interface FoundIssue {
   canAccept: boolean
   targets: ReadonlySet<string>
   states: Record<string, IssueState>
+  reasons: Record<string, string>
   boxes: Record<string, readonly Box[]>
 }
 
@@ -42,7 +43,7 @@ function rank(issue: Pick<Issue, "states">): number {
 function findIssues(results: readonly StoryResult[]): ReadonlyMap<string, FoundIssue> {
   const issues = new Map<string, FoundIssue>()
 
-  for (const { mode, outcome, decisions } of results) {
+  for (const { mode, outcome, decisions, ignoreReasons } of results) {
     if (outcome.status !== "captured" || outcome.accessibility.status !== "checked") {
       continue
     }
@@ -52,12 +53,15 @@ function findIssues(results: readonly StoryResult[]): ReadonlyMap<string, FoundI
     for (const violation of violations) {
       const { rule, elements } = violation
       const known = issues.get(rule)
+      const state = describeState(violation, { strict, decisions })
+      const reason = state === "ignored" ? ignoreReasons?.[rule] : undefined
 
       issues.set(rule, {
         violation: known?.violation ?? violation,
         canAccept: !strict,
         targets: new Set([...(known?.targets ?? []), ...elements.map(({ target }) => target)]),
-        states: { ...known?.states, [mode]: describeState(violation, { strict, decisions }) },
+        states: { ...known?.states, [mode]: state },
+        reasons: { ...known?.reasons, ...(reason && { [mode]: reason }) },
         boxes: { ...known?.boxes, [mode]: elements.flatMap(({ box }) => (box ? [box] : [])) }
       })
     }
@@ -83,7 +87,7 @@ function describeState(
 }
 
 function describeIssue(found: FoundIssue): Omit<Issue, "number"> {
-  const { violation, canAccept, targets, states, boxes } = found
+  const { violation, canAccept, targets, states, reasons, boxes } = found
 
   return {
     id: violation.rule,
@@ -91,9 +95,11 @@ function describeIssue(found: FoundIssue): Omit<Issue, "number"> {
     rule: violation.rule,
     level: describeLevel(violation.impact),
     element: [...targets].join(", "),
-    standard: describeStandard(violation.tags),
+    standard: readStandard(violation.tags),
+    helpUrl: violation.helpUrl || null,
     advice: violation.elements[0]?.message ?? violation.help,
     states,
+    reasons,
     canAccept,
     boxes
   }
@@ -115,7 +121,7 @@ export function describeStandard(tags: Violation["tags"]): string {
 }
 
 /** The same in two parts, such as "1.4.3" and "AA". Both are null for a rule that is only good practice. */
-export function readStandard(tags: Violation["tags"]): Pick<PassedCheck, "criterion" | "level"> {
+export function readStandard(tags: Violation["tags"]): Standard {
   const criterion = tags.find((tag) => /^wcag\d{3,}$/.test(tag))?.slice(4)
   const level = tags.map((tag) => /^wcag\d+(?<level>a{1,3})$/.exec(tag)?.groups?.level).find(Boolean)
 
@@ -133,10 +139,12 @@ function describeFailedCheck(checks: readonly { mode: string; message: string }[
     title: "The accessibility check didn’t finish",
     rule: "axe-core",
     level: "Serious",
-    element: "The whole story",
-    standard: "Run Refracto again",
-    advice: checks.at(-1)?.message ?? "",
+    element: null,
+    standard: null,
+    helpUrl: null,
+    advice: `${checks.at(-1)?.message ?? ""}\nRun Refracto again.`.trim(),
     states: Object.fromEntries(checks.map(({ mode }) => [mode, "new" as const])),
+    reasons: {},
     canAccept: false,
     boxes: Object.fromEntries(checks.map(({ mode }) => [mode, []]))
   }
