@@ -125,6 +125,42 @@ describe("holding still", () => {
     expect(state).toEqual({ changes: [], sheets: 0, cursor: "rgb(0, 0, 0)", animation: "running" })
   })
 
+  it.each([
+    ["in its style sheet", "<style>#field { caret-color: red !important }</style><input id='field'>"],
+    ["on the field", "<input id='field' style='caret-color: red !important'>"],
+    [
+      "in its shadow root",
+      `<div><template shadowrootmode="open"><input style="caret-color: red !important"></template></div>`
+    ]
+  ])("hides a text cursor that has its own color %s, and brings it back", async (_name, html) => {
+    const page = await open(html)
+    const field = page.locator("input")
+    const readStyle = () => field.evaluate((input) => [getComputedStyle(input).caretColor, input.style.cssText])
+
+    await field.evaluate((input) => {
+      input.style.outline = "none"
+      input.style.fontSize = "100px"
+    })
+
+    const style = await readStyle()
+    const withoutCursor = await capture(page)
+    await field.focus()
+
+    // The cursor blinks, but it always shows right after the field gets the focus.
+    expect(Buffer.compare(await capture(page), withoutCursor)).toBe(0)
+    expect(await readStyle()).toEqual(style)
+  })
+
+  it("keeps the font that code is shown in", async () => {
+    // On Windows, Playwright's own picture of a tall page changes it for good, from Consolas to Courier New.
+    const page = await open(`<code style="font-size: 20px">const city = "Portland"</code>${TALL}`)
+    const readWidth = () => page.locator("code").evaluate((code) => code.getBoundingClientRect().width)
+    const width = await readWidth()
+    await capture(page)
+
+    expect(await readWidth()).toBe(width)
+  })
+
   it("doesn't wait for an iframe that never loads", async () => {
     const page = await open(TALL)
     await page.route("**/never", () => undefined)

@@ -352,7 +352,8 @@ environment.
 - **Drawing:** software rendering, grayscale text smoothing, sRGB color, fixed device scale, hidden scrollbars and caret.
 - **Pages larger than their window:** the page doesn't notice that its picture is taken. Playwright's own screenshot asks
   Chromium to capture beyond the window, and Chromium then tells the page for a moment that its window is 1 × 1 pixels. A
-  story that reacts to the size of its window was in the middle of that in its picture. So Refracto starts Chromium with a
+  story that reacts to the size of its window was in the middle of that in its picture. On Windows, code also got
+  another font. So Refracto starts Chromium with a
   setting that draws the whole page anyway, and takes the picture without Playwright. Both ways give the same file for a
   story that doesn't react.
 - **Time and randomness:** `new Date()` always returns noon UTC on January 1, 2026. `Math.random` and `crypto` give the same

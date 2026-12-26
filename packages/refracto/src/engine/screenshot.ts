@@ -94,10 +94,11 @@ function holdStill({ animations, caret }: ScreenshotSettings): [width: number, h
     }
   }
 
-  /** No element changes, so a story that watches its own page doesn't notice. */
+  /** Changes no element, so a story that watches its own page doesn't notice. */
   function hideTextCursor() {
+    const fields = "input, textarea, [contenteditable]"
     const sheet = new CSSStyleSheet()
-    sheet.replaceSync("input, textarea, [contenteditable] { caret-color: transparent !important }")
+    sheet.replaceSync(`${fields} { caret-color: transparent !important }`)
 
     for (const root of roots) {
       root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
@@ -105,6 +106,21 @@ function holdStill({ animations, caret }: ScreenshotSettings): [width: number, h
       undo.push(() => {
         root.adoptedStyleSheets = root.adoptedStyleSheets.filter((other) => other !== sheet)
       })
+    }
+
+    for (const { activeElement: focused } of roots) {
+      const isHidden =
+        !(focused instanceof HTMLElement) ||
+        !focused.matches(fields) ||
+        getComputedStyle(focused).caretColor === "rgba(0, 0, 0, 0)"
+
+      // Only the field with the focus has a cursor. The story's own style can be stronger than the style sheet.
+      if (!isHidden) {
+        const { style } = focused
+        const [color, priority] = [style.getPropertyValue("caret-color"), style.getPropertyPriority("caret-color")]
+        style.setProperty("caret-color", "transparent", "important")
+        undo.push(() => style.setProperty("caret-color", color, priority))
+      }
     }
   }
 
