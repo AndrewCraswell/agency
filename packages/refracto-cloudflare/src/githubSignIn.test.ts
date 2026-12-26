@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
+import { openBrowser as openBrowserAt } from "./fixtures/openBrowser.ts"
 import { githubSignIn } from "./githubSignIn.ts"
 
 const ADDRESS = "https://refracto.example.com"
@@ -35,38 +36,12 @@ async function answerAsGithub(input: Request | URL | string): Promise<Response> 
   throw new Error(`Nothing should ask for ${url}.`)
 }
 
-/** Keeps cookies between requests, as a browser does. */
-function openBrowser() {
-  const cookies = new Map<string, string>()
-
-  const toRequest = (path: string) =>
-    new Request(new URL(path, ADDRESS), {
-      headers: { cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; ") }
-    })
-
-  return {
-    toRequest,
-    keepCookies(this: void, response: Response) {
-      for (const cookie of response.headers.getSetCookie()) {
-        const [pair = ""] = cookie.split(";")
-        const [name = "", ...value] = pair.split("=")
-
-        if (/max-age=0/i.test(cookie)) {
-          cookies.delete(name)
-        } else {
-          cookies.set(name, value.join("="))
-        }
-      }
-
-      return response
-    }
-  }
-}
+const openBrowser = () => openBrowserAt(ADDRESS)
 
 it("sends people to GitHub, and remembers them when they come back", async () => {
   const { keepCookies, toRequest } = openBrowser()
 
-  expect(await signIn.findReviewer(toRequest("/runs/7"))).toBeNull()
+  expect(await signIn.findSession(toRequest("/runs/7"))).toBeNull()
 
   const start = keepCookies(await signIn.start(toRequest("/runs/7")))
   const github = new URL(start.headers.get("location")!)
@@ -79,10 +54,9 @@ it("sends people to GitHub, and remembers them when they come back", async () =>
   const back = keepCookies(await signIn.finish(toRequest(`/auth/callback/github?code=one-time&state=${state}`)))
 
   expect(new URL(back.headers.get("location")!, ADDRESS).pathname).toBe("/runs/7")
-  expect(await signIn.findReviewer(toRequest("/runs/7"))).toEqual({
-    name: "Ada Kowalski",
-    email: "ada@example.com",
-    token: "token-of-ada"
+  expect(await signIn.findSession(toRequest("/runs/7"))).toEqual({
+    reviewer: { name: "Ada Kowalski", email: "ada@example.com", token: "token-of-ada" },
+    renewedCookie: null
   })
 })
 
@@ -90,7 +64,7 @@ it("doesn't sign anyone in who didn't start here", async () => {
   const { keepCookies, toRequest } = openBrowser()
   const back = keepCookies(await signIn.finish(toRequest("/auth/callback/github?code=one-time&state=made-up")))
 
-  expect(await signIn.findReviewer(toRequest("/runs"))).toBeNull()
+  expect(await signIn.findSession(toRequest("/runs"))).toBeNull()
   expect(await readProblem(back)).toContain("<h1>You’re not signed in yet</h1>")
 })
 
@@ -114,7 +88,7 @@ it("explains when GitHub doesn't answer, and leads back to the same page", async
   const { back, toRequest } = await comeBack("/runs/7?view=split&zoom=2")
   const problem = await readProblem(back)
 
-  expect(await signIn.findReviewer(toRequest("/runs/7"))).toBeNull()
+  expect(await signIn.findSession(toRequest("/runs/7"))).toBeNull()
   expect(problem).toContain("<h1>GitHub isn’t answering</h1>")
   expect(problem).toContain('<a href="https://refracto.example.com/runs/7?view=split&amp;zoom=2">Try again</a>')
 })

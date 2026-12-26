@@ -1,0 +1,438 @@
+import {
+  AuthenticationException,
+  GenericServerException,
+  NotFoundException,
+  OauthException,
+  RateLimitExceededException,
+  UnprocessableEntityException,
+  WorkOS,
+  type AuthenticationResponse,
+  type User,
+  type WorkOSOptions
+} from "@workos-inc/node"
+import { readCookie, writeCookie } from "./cookies.ts"
+import { isSameSite, refuse } from "./sameSite.ts"
+import { NOT_WORKING, type SignIn } from "./signIn.ts"
+import { findPage } from "./signInProblem.ts"
+
+// A browser only keeps a cookie with `__Host-` if this very host set it, so a site next to it can't slip one in.
+const SESSION = "__Host-refracto-session"
+const ATTEMPT = "__Host-refracto-attempt"
+
+/** The browser forgets the session after this long without a visit. WorkOS decides when it really ends. */
+const SESSION_SECONDS = 30 * 24 * 60 * 60
+
+/** As long as WorkOS's codes work. */
+const ATTEMPT_SECONDS = 10 * 60
+
+const PROVIDERS = new Map([
+  ["/auth/github", "GitHubOAuth"],
+  ["/auth/google", "GoogleOAuth"]
+])
+
+/** When many pictures load with a session that has run out, WorkOS asks some of the requests to wait a moment. */
+const RENEWAL_WAITS_MS = [0, 300, 900]
+const MOST_RENEWALS = 500
+
+const LEFT_ORGANIZATION = new Set(["organization_membership_not_found", "organization_not_found"])
+
+const TIMEOUT_MS = 10_000
+
+/** What the page has to do next: 400 is another try, 410 is a new code, and 401 is signing in from the start. */
+interface Problem {
+  status: 400 | 401 | 410
+  message: string
+}
+
+const WRONG_CODE: Problem = { status: 400, message: "This code isn’t right. Check the email." }
+const TOOK_TOO_LONG: Problem = { status: 401, message: "This took too long. Sign in again." }
+
+/** What WorkOS says about a code that it doesn't take. */
+const CODE_PROBLEMS = new Map<string, Problem>([
+  ["invalid_one_time_code", WRONG_CODE],
+  ["one_time_code_expired", { status: 410, message: "This code has expired. Get a new one." }],
+  ["one_time_code_previously_used", { status: 410, message: "This code was already used. Get a new one." }],
+  [
+    "one_time_code_too_many_attempts",
+    { status: 410, message: "That was the wrong code too many times. Get a new one." }
+  ]
+])
+
+export interface WorkosSignInOptions {
+  /** The dashboard's own address, such as `https://refracto.example.com`. */
+  address: string
+  clientId: string
+  apiKey: string
+  /** Any random text with at least 32 characters. It encrypts the cookies. */
+  secret: string
+  /** Another place that answers like WorkOS, for tests. */
+  server?: Pick<WorkOSOptions, "apiHostname" | "https" | "port">
+}
+
+interface OpenSession {
+  id: string
+  user: User
+  renewedCookie: string | null
+}
+
+/**
+ * Signs people in with GitHub, Google, or a code by email. WorkOS knows the people, and the app shows the pages. The session
+ * is an encrypted cookie. It holds a pass that works for a few minutes, and a key to ask WorkOS for the next one.
+ */
+export function workosSignIn({ address, clientId, apiKey, secret, server }: WorkosSignInOptions): SignIn {
+  // Its own retries can wait for a minute, which is too long for someone who looks at an empty page.
+  const { userManagement: users } = new WorkOS({ ...server, apiKey, clientId, timeout: TIMEOUT_MS, maxRetries: 0 })
+  const session = { sealSession: true, cookiePassword: secret }
+  /** Requests that left with the old cookie can use what an earlier one got. */
+  const renewals = new Map<string, string>()
+
+  async function leave(provider: string, page: string): Promise<Response> {
+    const { url, state, codeVerifier } = await users.getAuthorizationUrlWithPKCE({
+      provider,
+      redirectUri: `${address}/auth/callback`
+    })
+
+    return redirect(url, [writeAttempt({ page, state, codeVerifier })])
+  }
+
+  async function comeBack(request: Request, { searchParams }: URL): Promise<Response> {
+    const attempt = readAttempt(request)
+    const page = findPage(attempt.get("page") ?? "/", address)
+    const code = searchParams.get("code")
+    const codeVerifier = attempt.get("codeVerifier")
+
+    if (!code || !codeVerifier || searchParams.get("state") !== attempt.get("state")) {
+      return redirect(signInPage(page, { problem: "interrupted" }), [forget(ATTEMPT)])
+    }
+
+    const answer = await attempted(
+      enter(() => users.authenticateWithCode({ ...describe(request), session, code, codeVerifier }))
+    )
+
+    if (!(answer instanceof Error)) {
+      return redirect(page, [keepSession(answer), forget(ATTEMPT)])
+    }
+
+    if (answer instanceof AuthenticationException && answer.code === "email_verification_required") {
+      return askToConfirm(page, answer)
+    }
+
+    // The way back took too long, or someone used it twice.
+    if (answer instanceof OauthException && answer.error === "invalid_grant") {
+      return redirect(signInPage(page, { problem: "interrupted" }), [forget(ATTEMPT)])
+    }
+
+    report(answer)
+
+    return redirect(signInPage(page, { problem: "unavailable" }), [forget(ATTEMPT)])
+  }
+
+  /** WorkOS has just sent a code to the address that GitHub or Google named. */
+  async function askToConfirm(page: string, { rawData }: AuthenticationException): Promise<Response> {
+    const verification = await attempted(users.getEmailVerification(String(rawData.email_verification_id)))
+
+    if (verification instanceof Error) {
+      report(verification)
+
+      return redirect(signInPage(page, { problem: "unavailable" }), [forget(ATTEMPT)])
+    }
+
+    const { email, userId } = verification
+    const pendingToken = rawData.pending_authentication_token ?? ""
+
+    return redirect(signInPage(page, { confirm: "email" }), [writeAttempt({ page, pendingToken, email, userId })])
+  }
+
+  /** Someone in several organizations has to choose one here. Refracto shows all of them together, so any one will do. */
+  async function enter(authenticate: () => Promise<AuthenticationResponse>): Promise<AuthenticationResponse> {
+    const answer = await attempted(authenticate())
+
+    if (!(answer instanceof Error)) {
+      return answer
+    }
+
+    const { organizations, pendingToken } =
+      answer instanceof AuthenticationException
+        ? { organizations: answer.rawData.organizations, pendingToken: answer.pendingAuthenticationToken }
+        : {}
+
+    if (!organizations?.[0] || !pendingToken) {
+      throw answer
+    }
+
+    return users.authenticateWithOrganizationSelection({
+      session,
+      organizationId: organizations[0].id,
+      pendingAuthenticationToken: pendingToken
+    })
+  }
+
+  async function sendCode(request: Request): Promise<Response> {
+    const { email = "" } = await readBody(request)
+
+    const answer = await attempted(users.createMagicAuth({ ...describe(request), email }))
+
+    if (answer instanceof Error) {
+      return isRefused(answer) ? refuse(400, "Enter a valid email address.") : explain(answer)
+    }
+
+    // What WorkOS answers contains the code. Only the email may tell it.
+    return done()
+  }
+
+  async function enterWithCode(request: Request): Promise<Response> {
+    const { email = "", code = "" } = await readBody(request)
+
+    // WorkOS also refuses an address that it doesn't know. Saying so would tell strangers who has an account.
+    return takeCode(() => users.authenticateWithMagicAuth({ ...describe(request), session, email, code }), WRONG_CODE)
+  }
+
+  /** The last step for a new account from GitHub or Google, when WorkOS wants to see that the address is theirs. */
+  async function confirmEmail(request: Request): Promise<Response> {
+    const { code = "" } = await readBody(request)
+    const pendingAuthenticationToken = readAttempt(request).get("pendingToken")
+
+    if (!pendingAuthenticationToken) {
+      return refuse(TOOK_TOO_LONG.status, TOOK_TOO_LONG.message)
+    }
+
+    return takeCode(
+      () =>
+        users.authenticateWithEmailVerification({ ...describe(request), session, pendingAuthenticationToken, code }),
+      TOOK_TOO_LONG
+    )
+  }
+
+  /** The page shows where the code went. The address isn't in the page's own address, because that ends up in logs. */
+  function showEmail(request: Request): Response {
+    const email = readAttempt(request).get("email")
+
+    return email ? withCookies(Response.json({ email }), []) : refuse(TOOK_TOO_LONG.status, TOOK_TOO_LONG.message)
+  }
+
+  async function sendConfirmation(request: Request): Promise<Response> {
+    const userId = readAttempt(request).get("userId")
+
+    if (!userId) {
+      return refuse(TOOK_TOO_LONG.status, TOOK_TOO_LONG.message)
+    }
+
+    const answer = await attempted(users.sendVerificationEmail({ userId }))
+
+    if (answer instanceof Error) {
+      return isRefused(answer) ? refuse(TOOK_TOO_LONG.status, TOOK_TOO_LONG.message) : explain(answer)
+    }
+
+    return done()
+  }
+
+  async function takeCode(authenticate: () => Promise<AuthenticationResponse>, otherwise: Problem): Promise<Response> {
+    const answer = await attempted(enter(authenticate))
+
+    if (!(answer instanceof Error)) {
+      return done([keepSession(answer), forget(ATTEMPT)])
+    }
+
+    const code = answer instanceof GenericServerException ? answer.code : undefined
+    const problem = CODE_PROBLEMS.get(code ?? "") ?? (isRefused(answer) ? otherwise : null)
+
+    return problem ? refuse(problem.status, problem.message) : explain(answer)
+  }
+
+  async function signOut(request: Request): Promise<Response> {
+    const open = await openSession(request)
+
+    if (open && open !== "unknown") {
+      // Without this, a copy of the cookie would still work. The browser forgets it either way.
+      await users.revokeSession({ sessionId: open.id }).catch(report)
+    }
+
+    return done([forget(SESSION)])
+  }
+
+  async function openSession(request: Request): Promise<OpenSession | "unknown" | null> {
+    const cookie = readCookie(request, SESSION)
+
+    // A damaged cookie stays damaged, so trying again later wouldn't help. The person signs in again instead.
+    if (!cookie || !(await isReadable(cookie))) {
+      return null
+    }
+
+    const open = await attempted(renewIfNeeded(cookie))
+
+    if (!(open instanceof Error)) {
+      return open
+    }
+
+    // WorkOS doesn't renew the session of someone who has left the organization that it was for. They can sign in again.
+    if (open instanceof OauthException && LEFT_ORGANIZATION.has(open.error ?? "")) {
+      return null
+    }
+
+    report(open)
+
+    return "unknown"
+  }
+
+  async function renewIfNeeded(cookie: string): Promise<OpenSession | "unknown" | null> {
+    for (const wait of RENEWAL_WAITS_MS) {
+      await new Promise((resolve) => setTimeout(resolve, wait))
+      const sessionData = renewals.get(cookie) ?? cookie
+      const saved = users.loadSealedSession({ sessionData, cookiePassword: secret })
+      const current = await saved.authenticate()
+
+      if (current.authenticated) {
+        const renewedCookie = sessionData === cookie ? null : writeSession(sessionData)
+
+        return { id: current.sessionId, user: current.user, renewedCookie }
+      }
+
+      const next = await saved.refresh()
+
+      if (next.authenticated) {
+        remember(cookie, next.sealedSession!)
+
+        return { id: next.sessionId, user: next.user!, renewedCookie: writeSession(next.sealedSession!) }
+      }
+
+      if (!next.retryable) {
+        return null
+      }
+    }
+
+    return "unknown"
+  }
+
+  const isReadable = (sessionData: string) =>
+    users.getSessionFromCookie({ sessionData, cookiePassword: secret }).then(Boolean, () => false)
+
+  function remember(cookie: string, sessionData: string) {
+    const [oldest] = renewals.keys()
+
+    if (renewals.size >= MOST_RENEWALS && oldest) {
+      renewals.delete(oldest)
+    }
+
+    renewals.set(cookie, sessionData)
+  }
+
+  /** The app's page for signing in. It leads back to the page that someone asked for. */
+  function signInPage(page: string, details: Readonly<Record<string, string>> = {}): string {
+    const { pathname, search } = new URL(page)
+
+    return `${address}/sign-in?${new URLSearchParams({ ...details, page: `${pathname}${search}` }).toString()}`
+  }
+
+  return {
+    usesApp: true,
+    async start({ url }) {
+      return redirect(signInPage(url))
+    },
+    async finish(request) {
+      const url = new URL(request.url)
+
+      if (request.method === "GET") {
+        const provider = PROVIDERS.get(url.pathname)
+
+        if (provider) {
+          return leave(provider, findPage(url.searchParams.get("page") ?? "/", address))
+        }
+
+        if (url.pathname === "/auth/email") {
+          return showEmail(request)
+        }
+
+        return url.pathname === "/auth/callback" ? comeBack(request, url) : notFound()
+      }
+
+      const answer = new Map([
+        ["/auth/code", sendCode],
+        ["/auth/session", enterWithCode],
+        ["/auth/email", confirmEmail],
+        ["/auth/email/code", sendConfirmation],
+        ["/auth/sign-out", signOut]
+      ]).get(url.pathname)
+
+      if (!answer || request.method !== "POST") {
+        return notFound()
+      }
+
+      return isSameSite(request) ? answer(request) : refuse(403, "This request came from another website.")
+    },
+    async findSession(request) {
+      const open = await openSession(request)
+
+      if (!open || open === "unknown") {
+        return open
+      }
+
+      const { user, renewedCookie } = open
+      const name = user.name || [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email
+
+      return { reviewer: { name, email: user.email, token: null }, renewedCookie }
+    }
+  }
+}
+
+const writeSession = (value: string) => writeCookie(SESSION, value, { seconds: SESSION_SECONDS })
+const keepSession = ({ sealedSession }: AuthenticationResponse) => writeSession(sealedSession!)
+const forget = (name: string) => writeCookie(name, "", { seconds: 0 })
+
+/** WorkOS says no by throwing, and which no it was decides what comes next. */
+const attempted = <Answer>(answer: Promise<Answer>) => answer.catch((error: Error) => error)
+
+/** What has to survive the way to GitHub or Google and back. */
+const writeAttempt = (attempt: Readonly<Record<string, string>>) =>
+  writeCookie(ATTEMPT, new URLSearchParams(attempt).toString(), { seconds: ATTEMPT_SECONDS })
+
+const readAttempt = (request: Request) => new URLSearchParams(readCookie(request, ATTEMPT))
+
+/** WorkOS uses this to notice attacks, such as one computer that tries many people's codes. */
+function describe({ headers }: Request) {
+  const ipAddress = headers.get("cf-connecting-ip")
+  const userAgent = headers.get("user-agent")
+
+  return { ...(ipAddress && { ipAddress }), ...(userAgent && { userAgent }) }
+}
+
+async function readBody(request: Request): Promise<Partial<Record<"code" | "email", string>>> {
+  const body: Partial<Record<"code" | "email", string>> | null = await request.json().catch(() => null)
+
+  return body ?? {}
+}
+
+/** Whether WorkOS answered, and the answer was no. */
+function isRefused(error: Error): boolean {
+  return (
+    error instanceof NotFoundException ||
+    error instanceof UnprocessableEntityException ||
+    (error instanceof GenericServerException && error.status >= 400 && error.status < 500 && error.status !== 429)
+  )
+}
+
+function explain(error: Error): Response {
+  if (error instanceof RateLimitExceededException) {
+    return refuse(429, "Wait a minute, then try again.")
+  }
+
+  report(error)
+
+  return refuse(503, NOT_WORKING)
+}
+
+/** Nobody can solve this on the page, so it goes to the Worker's log. */
+const report = (error: Error) => console.error("WorkOS didn’t answer as expected.", error)
+
+function redirect(location: string, cookies: readonly string[] = []): Response {
+  return withCookies(new Response(null, { status: 302, headers: { location } }), cookies)
+}
+
+const done = (cookies: readonly string[] = []) => withCookies(new Response(null, { status: 204 }), cookies)
+const notFound = () => new Response("There is nothing at this address.", { status: 404 })
+
+function withCookies(response: Response, cookies: readonly string[]): Response {
+  response.headers.set("cache-control", "no-store")
+  cookies.forEach((cookie) => response.headers.append("set-cookie", cookie))
+
+  return response
+}

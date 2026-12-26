@@ -38,7 +38,7 @@ export function signInProblem({ searchParams, origin }: URL): Response {
 }
 
 /** Anyone can write a link to this page, so it only leads to the dashboard's own pages. */
-function findPage(page: string, origin: string): string {
+export function findPage(page: string, origin: string): string {
   const url = URL.parse(page, origin)
 
   // The whole address, because a browser takes a path that starts with two slashes for another website.

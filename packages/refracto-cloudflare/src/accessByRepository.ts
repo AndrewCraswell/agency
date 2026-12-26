@@ -14,6 +14,12 @@ export function accessByRepository({ host, repository }: AccessByRepositoryOptio
   // Cloudflare keeps a Worker running between requests, so this saves asking the host for every picture.
   const known = new Map<string, { access: RepositoryAccess; checkedAt: number }>()
 
+  const withoutKey: Permission = {
+    isGranted: false,
+    status: 403,
+    message: `You signed in without ${host.name}, so you can’t open the reviews of ${repository} yet.`
+  }
+
   async function readAccess(token: string): Promise<RepositoryAccess | null> {
     const access = await host.readAccess(token, repository)
 
@@ -38,6 +44,10 @@ export function accessByRepository({ host, repository }: AccessByRepositoryOptio
 
   return {
     async canOpen({ token }) {
+      if (token === null) {
+        return withoutKey
+      }
+
       const earlier = known.get(token)
       const isRecent = earlier && Date.now() - earlier.checkedAt < ACCESS_LIFE_MS
 
@@ -48,6 +58,10 @@ export function accessByRepository({ host, repository }: AccessByRepositoryOptio
       )
     },
     async canReview({ token }) {
+      if (token === null) {
+        return withoutKey
+      }
+
       return decide(
         await readAccess(token),
         "canPush",

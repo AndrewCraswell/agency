@@ -59,7 +59,9 @@ arrive with the hosted record store.
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Sign in with GitHub, Google, or a code by email, and sign out | The buttons say that it isn't available. The reviewer's name comes from Git | A `SignIn` with WorkOS, next to the one with GitHub |
+| The page for signing in with GitHub, Google, or a code by email, and signing out | The buttons say that it isn't available. The reviewer's name comes from Git | The server's part is there: [`workosSignIn.ts`](../../refracto-cloudflare/src/workosSignIn.ts) answers everything under `/auth/`. The page has to use it. It also has to ask for a code when the address says `confirm=email`, and explain `problem=interrupted` and `problem=unavailable` |
+| What people can open after signing in with WorkOS | Nothing. The dashboard says that they signed in without GitHub | A `ProjectAccess` that knows companies, projects, and roles, and a way to read the approved pictures without the reviewer's own key |
+| Limit who can ask for codes by email | WorkOS allows three codes a minute for each address, but one computer can ask for many addresses | Turn on WorkOS Radar, or limit the requests of each computer in Cloudflare, before the dashboard is open to everyone |
 | Team page: people, what they look after, review times | An empty state | A list of members, and times measured from saved reviews |
 | Component owners | "No owner" everywhere | Read them from `CODEOWNERS`, or let the team choose |
 

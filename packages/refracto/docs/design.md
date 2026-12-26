@@ -968,6 +968,12 @@ to connect to it.
 
 - **Sign-in** is with GitHub, through Better Auth. The session is an encrypted cookie that lasts 7.5 hours, so there is no
   database.
+- **For several companies, WorkOS signs people in**, with GitHub, Google, or a code by email. One setting switches between the
+  two. The session is an encrypted cookie here too. It holds a pass that works for 5 minutes, which the Worker checks by itself,
+  and a key to get the next one from WorkOS. So a session that ends at WorkOS ends here within 5 minutes, and most requests
+  don't have to ask. When WorkOS doesn't answer, nobody is signed out. They see no data until it does.
+- **The page for signing in belongs to the app**, so with WorkOS that page and the app's code open for everyone. They contain
+  nothing about a project.
 - **Who someone is and what they may do are two separate parts.** `SignIn` answers the first question and `ProjectAccess` the
   second, and the dashboard doesn't know how. Today the second one asks the repository: people who can see it can open the
   dashboard, and people who can push to it can review. A dashboard for several companies needs other answers to both.

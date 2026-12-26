@@ -4,10 +4,12 @@ import { accessByRepository } from "./accessByRepository.ts"
 import { createDashboard, type DashboardOptions } from "./dashboard.ts"
 import { githubSignIn } from "./githubSignIn.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
+import type { SignIn } from "./signIn.ts"
 import { storybookSite } from "./storybookSite.ts"
+import { workosSignIn } from "./workosSignIn.ts"
 
-/** What the Worker is connected to, and its settings. The last three are secrets. */
-interface Environment {
+/** What every dashboard is connected to, and its settings. */
+interface Settings {
   ASSETS: DashboardOptions["assets"]
   BUCKET: R2Bucket
   /** The dashboard's own address, such as `https://refracto.example.com`. */
@@ -23,9 +25,25 @@ interface Environment {
   REPOSITORY: string
   /** The project's folder in the repository. */
   FOLDER: string
+  /** Encrypts the cookies. It is a secret. */
+  SIGN_IN_SECRET: string
+}
+
+/** The second one is a secret. */
+interface GithubSettings {
   GITHUB_CLIENT_ID: string
   GITHUB_CLIENT_SECRET: string
-  SIGN_IN_SECRET: string
+}
+
+/** The second one is a secret. */
+interface WorkosSettings {
+  WORKOS_CLIENT_ID: string
+  WORKOS_API_KEY: string
+}
+
+interface Environment extends Partial<Settings & GithubSettings & WorkosSettings> {
+  /** Who signs people in: `github`, or `workos`. Without it, GitHub does. */
+  SIGN_IN?: string
 }
 
 const SETTINGS = [
@@ -38,33 +56,66 @@ const SETTINGS = [
   "PROJECT",
   "REPOSITORY",
   "FOLDER",
-  "GITHUB_CLIENT_ID",
-  "GITHUB_CLIENT_SECRET",
   "SIGN_IN_SECRET"
-] as const satisfies (keyof Environment)[]
+] as const
+
+const GITHUB_SETTINGS = ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"] as const
+const WORKOS_SETTINGS = ["WORKOS_CLIENT_ID", "WORKOS_API_KEY"] as const
 
 let answer: ((request: Request) => Promise<Response>) | undefined
 
 /** The hosted dashboard, as a Cloudflare Worker. */
 export default {
-  async fetch(request: Request, environment: Partial<Environment>): Promise<Response> {
-    if (!isComplete(environment)) {
-      const missing = SETTINGS.filter((name) => !environment[name]).join(", ")
+  async fetch(request: Request, environment: Environment): Promise<Response> {
+    if (!answer) {
+      const signIn = connectSignIn(environment)
 
-      return new Response(`This dashboard isn’t set up yet. Its Worker still needs: ${missing}.`, { status: 503 })
+      if (!signIn || !hasAll(environment, SETTINGS)) {
+        const needed = [...SETTINGS, ...(environment.SIGN_IN === "workos" ? WORKOS_SETTINGS : GITHUB_SETTINGS)]
+        const missing = needed.filter((name) => !environment[name]).join(", ")
+
+        return new Response(`This dashboard isn’t set up yet. Its Worker still needs: ${missing}.`, { status: 503 })
+      }
+
+      answer = connect(environment, signIn)
     }
-
-    answer ??= connect(environment)
 
     return answer(request)
   }
 }
 
-function isComplete(environment: Partial<Environment>): environment is Environment {
-  return SETTINGS.every((name) => environment[name])
+function hasAll<Name extends keyof Environment>(
+  environment: Environment,
+  names: readonly Name[]
+): environment is Environment & Required<Pick<Environment, Name>> {
+  return names.every((name) => environment[name])
 }
 
-function connect(environment: Environment): (request: Request) => Promise<Response> {
+/** Returns null when a setting for it is missing. */
+function connectSignIn(environment: Environment): SignIn | null {
+  if (!hasAll(environment, ["ADDRESS", "SIGN_IN_SECRET"])) {
+    return null
+  }
+
+  const { ADDRESS: address, SIGN_IN_SECRET: secret } = environment
+
+  if (environment.SIGN_IN === "workos") {
+    return hasAll(environment, WORKOS_SETTINGS)
+      ? workosSignIn({ address, secret, clientId: environment.WORKOS_CLIENT_ID, apiKey: environment.WORKOS_API_KEY })
+      : null
+  }
+
+  return hasAll(environment, GITHUB_SETTINGS)
+    ? githubSignIn({
+        address,
+        secret,
+        clientId: environment.GITHUB_CLIENT_ID,
+        clientSecret: environment.GITHUB_CLIENT_SECRET
+      })
+    : null
+}
+
+function connect(environment: Settings, signIn: SignIn): (request: Request) => Promise<Response> {
   const { ADDRESS: address, STORYBOOK_ADDRESS: siteUrl, SIGN_IN_SECRET: secret } = environment
   const { ORGANIZATION: organization, PROJECT_ID: projectId, REPOSITORY: repository } = environment
   const place = { organization, project: projectId }
@@ -82,12 +133,7 @@ function connect(environment: Environment): (request: Request) => Promise<Respon
   const dashboard = createDashboard({
     assets: environment.ASSETS,
     objects: projectObjects(objects, place),
-    signIn: githubSignIn({
-      address,
-      clientId: environment.GITHUB_CLIENT_ID,
-      clientSecret: environment.GITHUB_CLIENT_SECRET,
-      secret
-    }),
+    signIn,
     access: accessByRepository({ host, repository }),
     storybooks: site.forProject(place),
     projectId,

@@ -20,7 +20,8 @@ import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
 import type { RunStorybook } from "@better-apps/refracto/review/model"
 import type { Permission, ProjectAccess } from "./projectAccess.ts"
-import type { Reviewer, SignIn } from "./signIn.ts"
+import { isSameSite, refuse } from "./sameSite.ts"
+import { NOT_WORKING, type Reviewer, type SignIn } from "./signIn.ts"
 import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
 
 /** Enough for a few weeks, and few enough for the memory and the time that a Worker has. */
@@ -28,6 +29,9 @@ const MOST_RUNS = 30
 
 /** The images in Refracto's comments on pull requests. GitHub loads them without signing in. */
 const COMMENT_IMAGES = "/comment/"
+
+/** What opens without a sign-in when people sign in on a page of the app: that page, and the app's own code. */
+const SIGN_IN_PAGE = /^\/(?:sign-in$|assets\/)/
 
 /** The dashboard's addresses that lead to Storybooks. */
 const STORYBOOKS = "/storybooks"
@@ -70,6 +74,10 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
   }
 
   function openSource({ name, email, token }: Reviewer) {
+    if (token === null) {
+      throw new Error("Reading and approving takes the reviewer's own key to the repository.")
+    }
+
     const baselines = gitBaselines(host.files(token, repository), { folder: `${folder}/.refracto/baselines` })
 
     return createLocalSource({
@@ -141,9 +149,28 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
       : refuse(permission.status, permission.message)
   }
 
+  async function answerReviewer(request: Request, reviewer: Reviewer): Promise<Response> {
+    const { pathname, search } = new URL(request.url)
+    const storybook = pathname.startsWith(STORYBOOKS) ? parseStorybookPath(pathname.slice(STORYBOOKS.length)) : null
+
+    if (!storybook) {
+      return pathname.startsWith("/api/") ? answerData(request, reviewer) : openPage(await assets.fetch(request))
+    }
+
+    const permission = await access.canOpen(reviewer)
+
+    if (!permission.isGranted) {
+      return new Response(permission.message, { status: permission.status })
+    }
+
+    return storybook.project === null || storybook.project === projectId
+      ? openStorybook(storybook.runId, `${storybook.file}${search}`)
+      : new Response(NO_RUN, { status: 404 })
+  }
+
   return async (request) => {
     const url = new URL(request.url)
-    const { pathname, search } = url
+    const { pathname } = url
 
     if (pathname.startsWith("/auth/")) {
       return signIn.finish(request)
@@ -161,27 +188,27 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
       return openPage(await assets.fetch(request))
     }
 
-    const isData = pathname.startsWith("/api/")
-    const storybook = pathname.startsWith(STORYBOOKS) ? parseStorybookPath(pathname.slice(STORYBOOKS.length)) : null
-    const reviewer = await signIn.findReviewer(request)
+    if (signIn.usesApp && SIGN_IN_PAGE.test(pathname)) {
+      return openPage(await assets.fetch(request))
+    }
 
-    if (!reviewer) {
+    const isData = pathname.startsWith("/api/")
+    const session = await signIn.findSession(request)
+
+    if (!session) {
       return isData ? refuse(401, "You’re signed out. Reload the page to sign in.") : signIn.start(request)
     }
 
-    if (storybook) {
-      const permission = await access.canOpen(reviewer)
-
-      if (!permission.isGranted) {
-        return new Response(permission.message, { status: permission.status })
-      }
-
-      return storybook.project === null || storybook.project === projectId
-        ? openStorybook(storybook.runId, `${storybook.file}${search}`)
-        : new Response(NO_RUN, { status: 404 })
+    if (session === "unknown") {
+      // The app has nothing of the project in itself. It asks for the data next, and says why there is none.
+      return isData || pathname.startsWith(STORYBOOKS)
+        ? refuse(503, NOT_WORKING)
+        : openPage(await assets.fetch(request))
     }
 
-    return isData ? answerData(request, reviewer) : openPage(await assets.fetch(request))
+    const answer = await answerReviewer(request, session.reviewer)
+
+    return session.renewedCookie ? renewSession(answer, session.renewedCookie) : answer
   }
 }
 
@@ -208,13 +235,13 @@ function openPage(page: Response): Response {
   return new Response(page.body, { status: page.status, headers })
 }
 
-/** Browsers send another site's address with its requests, and don't let it send JSON without asking first. */
-function isSameSite({ headers, url }: Request): boolean {
-  return headers.get("origin") === new URL(url).origin && headers.get("content-type") === "application/json"
-}
+/** Nobody but this person may get the cookie, so no cache may keep the answer. */
+function renewSession(answer: Response, cookie: string): Response {
+  const headers = new Headers(answer.headers)
+  headers.set("cache-control", "no-store")
+  headers.append("set-cookie", cookie)
 
-function refuse(status: number, message: string): Response {
-  return Response.json({ message }, { status })
+  return new Response(answer.body, { status: answer.status, headers })
 }
 
 /** Remembers the first bytes of each image. The app needs its size on every page, and an image never changes. */

@@ -29,6 +29,7 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
   })
 
   return {
+    usesApp: false,
     async start({ headers, url }) {
       const { pathname, search } = new URL(url)
       // With the dashboard's address, because a browser takes a path that starts with two slashes for another website.
@@ -54,7 +55,7 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
 
       return url.pathname === PROBLEM ? signInProblem(url) : auth.handler(request)
     },
-    async findReviewer({ headers }) {
+    async findSession({ headers }) {
       const session = await auth.api.getSession({ headers })
 
       if (!session) {
@@ -63,7 +64,10 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
 
       const { accessToken } = await auth.api.getAccessToken({ body: { useAccountCookie: true }, headers })
 
-      return { name: session.user.name, email: session.user.email, token: accessToken }
+      return {
+        reviewer: { name: session.user.name, email: session.user.email, token: accessToken },
+        renewedCookie: null
+      }
     }
   }
 }
