@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Keep the results of a farm's run when the connection to the computer that started it breaks for up to 80 seconds.",
-  "packageName": "@better-apps/refracto-cloudflare",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}
