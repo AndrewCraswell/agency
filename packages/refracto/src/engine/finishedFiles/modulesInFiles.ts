@@ -1,5 +1,5 @@
 import { hashBytes } from "../../hash.ts"
-import { readNames, type FinishedStorybook, type Piece } from "./pieces.ts"
+import { readNames, type FinishedStorybook, type Piece, type StoryList } from "./pieces.ts"
 import { findEndOfValue, findNextCode } from "./scriptText.ts"
 
 /*
@@ -69,8 +69,18 @@ const QUOTED = [
 
 /** Tables in the start script that say what the files of each ID are called. They change with every edit to any file. */
 const FILE_TABLE = /([\w$]+)\.(u|miniCssF|k|h|f\.miniCss)\s*=(?=\s*(?:function\b|\(?[\w$#,\s]*\)?\s*=>))/g
+
+/** What the names in a table end with. */
+const NAMED_BY = new Map([
+  ["u", ".js"],
+  ["miniCssF", ".css"],
+  ["k", ".css"]
+])
+
 const BUILD_HASH = /^\s*(?:function\s*\(\)\s*\{\s*return|\(\)\s*=>)\s*\(?\s*"[\da-f]{8,}"\s*\)?\s*;?\s*\}?\s*$/
 const IDS_WITH_STYLES = /\{\s*(?:"[^"\n]+"|[\w$]+)\s*:\s*1(?:\s*,\s*(?:"[^"\n]+"|[\w$]+)\s*:\s*1)*\s*,?\s*\}/
+
+const ID_WITH_STYLES = /"[^"\n]+"|[\w$]+(?=\s*:)/g
 
 /** One entry of such a table: `8:"card"`, `8===e?"card.css"`, or `if(8===e)return"card.css"`. */
 const TABLE_ENTRY = /(?:"([^"\n]+)"|([\w$]+))\s*(?::|===\s*[\w$#]+\s*(?:\?|\)\s*return))\s*"([^"\n]+)"/g
@@ -103,6 +113,18 @@ interface StartScript {
   text: string
   /** The parts that name the styles of each ID. */
   styleTables: readonly string[]
+  /** The IDs that have styles. Null when the script doesn't say. */
+  idsWithStyles: readonly string[] | null
+}
+
+/** A part of that script that says something about the file of each ID. */
+interface FileTable {
+  /** The object that has it. */
+  owner: string
+  name: string
+  from: number
+  end: number
+  value: string
 }
 
 /** A text without the IDs of files, and those. */
@@ -149,28 +171,49 @@ export async function readModulesInFiles(options: {
     return { reason: doubt }
   }
 
-  const styleTables: string[] = []
+  const read = readNames(files)
+  const pageFiles = new Set(read(page).files)
+  const otherStarts: string[] = []
+  const starts: StartScript[] = []
 
   const otherTexts = [...texts].flatMap(([file, text]): [string, string][] => {
     if (modulesByFile.has(file)) {
       return []
     }
 
-    // Only the script that starts the page knows the list as well.
+    // Only the script that starts the page knows the list as well, or one that starts something else, such as a web worker.
     if (file.endsWith(".css") || toRun.has(file) || !text.includes(listName.slice(listName.lastIndexOf(".") + 1))) {
       return [[file, toRun.get(file) ?? text]]
     }
 
-    const script = takeFileTables(text.slice(findNextCode(text, 0)))
-    styleTables.push(...script.styleTables)
+    if (!pageFiles.has(file)) {
+      otherStarts.push(file)
 
-    return [[file, script.text]]
+      return [[file, text]]
+    }
+
+    const start = takeFileTables(text.slice(findNextCode(text, 0)))
+    starts.push(start)
+
+    return [[file, start.text]]
   })
 
-  const stylesById = findStyles(files, styleTables)
-  const isFileId = (id: string) => bundle.fileIds.has(id) || stylesById.has(id)
+  const stylesById = findStyles(
+    files,
+    starts.flatMap(({ styleTables }) => styleTables)
+  )
+
+  const linkedStyles = new Set([...stylesById.values()].flat())
+  const hasOtherStyles = files.some((file) => file.endsWith(".css") && !linkedStyles.has(file))
+  const saysWhatHasStyles = starts.length > 0 && starts.every(({ idsWithStyles }) => idsWithStyles !== null)
+  const idsWithStyles = new Set(starts.flatMap((start) => start.idsWithStyles ?? []))
+
+  // An ID only goes when it's clear what it stands for: the modules in its file count by themselves, but its styles have to
+  // be known.
+  const isFileId = (id: string) =>
+    stylesById.has(id) || (bundle.fileIds.has(id) && !idsWithStyles.has(id) && (saysWhatHasStyles || !hasOtherStyles))
+
   const findStylesOf = (ids: readonly string[]) => ids.flatMap((id) => stylesById.get(id) ?? [])
-  const read = readNames(files)
 
   const readPiece = (text: string, styles: readonly string[] = []): Piece => {
     const { content, files: names } = read(text)
@@ -178,7 +221,7 @@ export async function readModulesInFiles(options: {
     return { hash: hashBytes(content), uses: [...styles, ...names, ...findModuleNames(text, codeById)] }
   }
 
-  const wholeLists = new Map<string, Piece>()
+  const storyLists = new Map<string, StoryList>()
   const linesByStoryFile = new Map<string, Piece[]>([...storyFiles].map((file) => [file, []]))
 
   const modules = [...codeById].map(([id, codes]) => {
@@ -190,11 +233,12 @@ export async function readModulesInFiles(options: {
         linesByStoryFile.get(line.storyFile)?.push(readPiece(line.text, findStylesOf(line.ids)))
       }
 
-      if (list) {
-        wholeLists.set(
-          nameModule(id),
-          readPiece(code, findStylesOf([...list.ids, ...list.lines.flatMap(({ ids }) => ids)]))
-        )
+      if (list && list.lines.length > 0) {
+        storyLists.set(nameModule(id), {
+          // Each file is there with and without its ending.
+          storyFiles: [...new Set(list.lines.map(({ storyFile }) => storyFile))],
+          whole: readPiece(code, findStylesOf([...list.ids, ...list.lines.flatMap(({ ids }) => ids)]))
+        })
       }
 
       return readPiece(text, findStylesOf([...(list?.ids ?? []), ...ids]))
@@ -231,9 +275,10 @@ export async function readModulesInFiles(options: {
         { hash: lines.map(({ hash }) => hash).join(), uses: [nameModule(file), ...lines.flatMap(({ uses }) => uses)] }
       ])
     ),
-    wholeLists,
+    storyLists,
     pieces: new Map([...pieces, ...[...otherFiles].map(([file, hash]) => [file, { hash, uses: [] }] as const)]),
     modulesByFile,
+    otherStarts,
     judgeUnused(names) {
       const unused = new Set(names)
       const id = [...codeById.keys()].find((name) => unused.has(nameModule(name)))
@@ -411,40 +456,53 @@ function takeLoadedFiles(code: string, isFileId: (id: string) => boolean): Witho
 
 /** Takes the names of the files out of the script that loads them. The files themselves count for the stories that use them. */
 function takeFileTables(script: string): StartScript {
-  const tables = [...script.matchAll(FILE_TABLE)].flatMap(({ 0: start, 1: owner, 2: name, index }) => {
-    const from = index + start.length
-    const end = findEndOfValue(script, from)
-
-    return end === null ? [] : [{ owner, name, from, end, value: script.slice(from, end) }]
-  })
-
-  // Code of the app can be in this script, too. Only the bundler's own object has the names of scripts.
-  const loader = tables.find(({ name, value }) => name === "u" && value.includes(".js"))?.owner
-  const styleTables: string[] = []
+  const tables = findFileTables(script)
   let text = ""
   let position = 0
 
-  for (const { name, from, end, value } of tables.filter(({ owner }) => owner === loader)) {
-    if (from < position) {
-      continue
-    }
-
-    const isStyleTable = (name === "miniCssF" || name === "k") && value.includes(".css")
-
-    if (isStyleTable) {
-      styleTables.push(value)
-    }
-
-    if (isStyleTable || name === "u" || (name === "h" && BUILD_HASH.test(value))) {
-      text += script.slice(position, from)
-      position = end
-    } else if (name === "f.miniCss") {
-      text += script.slice(position, from) + value.replace(IDS_WITH_STYLES, "{}")
+  for (const { name, from, end, value } of tables) {
+    if (from >= position && (name !== "h" || BUILD_HASH.test(value))) {
+      text += script.slice(position, from) + (name === "f.miniCss" ? value.replace(IDS_WITH_STYLES, "{}") : "")
       position = end
     }
   }
 
-  return { text: text + script.slice(position), styleTables }
+  return {
+    text: text + script.slice(position),
+    styleTables: tables.filter(({ name }) => name === "miniCssF" || name === "k").map(({ value }) => value),
+    idsWithStyles: findIdsWithStyles(tables)
+  }
+}
+
+/** Finds the bundler's own tables. Code of the app can be in the same script, and have something with such a name. */
+function findFileTables(script: string): FileTable[] {
+  const tables = [...script.matchAll(FILE_TABLE)].flatMap(({ 0: start, 1: owner, 2: name, index }) => {
+    const from = index + start.length
+    const end = findEndOfValue(script, from)
+    const value = end === null ? "" : script.slice(from, end)
+
+    return end !== null && value.includes(NAMED_BY.get(name!) ?? "")
+      ? [{ owner: owner!, name: name!, from, end, value }]
+      : []
+  })
+
+  // Only the bundler's own object has the names of scripts. When two of them look like it, the whole script counts.
+  const [scripts, ...others] = tables.filter(({ name }) => name === "u")
+
+  return scripts && others.length === 0 ? tables.filter(({ owner }) => owner === scripts.owner) : []
+}
+
+/** Finds the IDs of the files that have styles. Returns null when that isn't certain. */
+function findIdsWithStyles(tables: readonly FileTable[]): string[] | null {
+  const loading = tables.find(({ name }) => name === "f.miniCss")
+  const list = loading && IDS_WITH_STYLES.exec(loading.value)?.[0]
+
+  // Rspack's own way to load styles, `k`, has no such list.
+  if (tables.length === 0 || tables.some(({ name }) => name === "k") || (loading && list === undefined)) {
+    return null
+  }
+
+  return [...(list ?? "").matchAll(ID_WITH_STYLES)].map(([id]) => readFileId(id))
 }
 
 /** Finds the styles that the page loads for each ID. */
@@ -453,9 +511,12 @@ function findStyles(files: readonly string[], tables: readonly string[]): Map<st
   const found = new Map<string, readonly string[]>()
 
   for (const [, quoted, word, name] of tables.flatMap((table) => [...table.matchAll(TABLE_ENTRY)])) {
-    const id = quoted ?? (/^\d/.test(word!) ? readFileId(word!) : word!)
+    const id = quoted ?? readFileId(word!)
     const matches = styles.filter((file) => file.includes(name!))
-    found.set(id, [...new Set([...(found.get(id) ?? []), ...matches])])
+
+    if (matches.length > 0) {
+      found.set(id, [...new Set([...(found.get(id) ?? []), ...matches])])
+    }
   }
 
   return found
@@ -483,9 +544,13 @@ function readFileIds(list: string): string[] {
   return [...list.matchAll(FILE_ID)].map(([id]) => readFileId(id))
 }
 
-/** Reads `"card"`, `1000`, or `1e3`, which is a shorter way to write the same number. */
+/** Reads `"card"`, `card`, `1000`, or `1e3`, which is a shorter way to write the same number. */
 function readFileId(id: string): string {
-  return id.startsWith('"') ? id.slice(1, -1) : String(Number(id))
+  if (id.startsWith('"')) {
+    return id.slice(1, -1)
+  }
+
+  return /^\d/.test(id) ? String(Number(id)) : id
 }
 
 function removeEscapes(quoted: string): string {

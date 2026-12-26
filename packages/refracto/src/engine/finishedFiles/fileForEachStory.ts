@@ -13,8 +13,8 @@ const ASSETS_DIR = "assets/"
 /** The names of files to load early. Vite lists them once for each script, and then refers to them by number. */
 const PRELOAD_TABLE = /__vite__mapDeps=\(i,m=__vite__mapDeps,d=\(m\.f\|\|\(m\.f=(\[[^\]]*\])\)\)\)=>i\.map\(i=>d\[i\]\)/
 
-/** Loads a story file that is already there, because something else needs it as well. */
-const NOTHING_TO_LOAD = /^"[^"\n]*":\s*(?:async\s*)?\(\)\s*=>\s*Promise\.resolve\(\)/
+/** A module of another bundler: `"./src/Button.tsx":(e,t,n)=>{…}`. What loads a story file never gets anything. */
+const HAS_PARAMETERS = /^"[^"\n]*":\s*(?:async\s*)?(?:[\w$]+\s*=>|(?:function\s*[\w$]*\s*)?\(\s*[^)\s])/
 const PRELOAD_LIST = /__vite__mapDeps\(\[([\d,]*)\]\)/g
 
 /** Takes apart a build that has a file for each story file. Returns null when it doesn't look as expected. */
@@ -43,22 +43,16 @@ export async function readFileForEachStory(options: {
     return { hash: hashBytes(content), uses: files }
   }
 
-  const lines = [...list.lines].map(([storyFile, line]) => [storyFile, readPiece(line), line] as const)
-
-  // A line that loads nothing can be the code of a story, in a build that keeps many modules in one file.
-  if (lines.some(([, { uses }, line]) => uses.length === 0 && !NOTHING_TO_LOAD.test(line))) {
-    return null
-  }
-
   return {
     page: readPiece(options.page),
-    storyFiles: new Map(lines.map(([storyFile, piece]) => [storyFile, piece])),
-    wholeLists: new Map(),
+    storyFiles: new Map([...list.lines].map(([storyFile, line]) => [storyFile, readPiece(line)])),
+    storyLists: new Map(),
     pieces: new Map([
       ...[...list.texts].map(([file, text]) => [file, readPiece(text)] as const),
       ...[...otherFiles].map(([file, hash]) => [file, { hash, uses: [] }] as const)
     ]),
     modulesByFile: new Map(),
+    otherStarts: [],
     // Nobody knows who loads such a file.
     judgeUnused: (names) => ({ everyStory: names })
   }
@@ -152,7 +146,13 @@ function takeStoryList(
   let position = 0
 
   for (const { storyFile, start, end } of places) {
-    lines.set(storyFile, text.slice(start, end!))
+    const line = text.slice(start, end!)
+
+    if (HAS_PARAMETERS.test(line)) {
+      return null
+    }
+
+    lines.set(storyFile, line)
     rest += text.slice(position, start)
     position = text[end!] === "," ? end! + 1 : end!
   }
