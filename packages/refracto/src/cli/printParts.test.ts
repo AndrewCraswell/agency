@@ -1,8 +1,8 @@
 import { writeFile } from "node:fs/promises"
 import path from "node:path"
 import { expect, it, vi } from "vite-plus/test"
-import { fingerprintViteBuild } from "../adapters/viteBuild.ts"
 import { identifySettings } from "../engine/captureSettings.ts"
+import { fingerprintStories } from "../engine/finishedFiles/fingerprintStories.ts"
 import { saveCaptures } from "../engine/storySelection.ts"
 import { createFakeStorybook, createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
 import { NOTHING_LOADED } from "../fixtures/nothingLoaded.ts"
@@ -61,7 +61,7 @@ it("counts only the stories that a run with the same flag would capture", async 
       environment: createRun([]).environment,
       rendererId: "image-1"
     },
-    fingerprints: await fingerprintViteBuild(before),
+    fingerprints: (await fingerprintStories(before)).fingerprints,
     requestedFiles: new Map(),
     traces: new Map(keys.map((key) => [key, NOTHING_LOADED]))
   })

@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Get the results of a farm run at once when an answer gets stuck on its way. It could take 15 seconds longer before.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

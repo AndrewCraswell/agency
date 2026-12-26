@@ -4,7 +4,6 @@ import { afterAll } from "vite-plus/test"
 import { localFiles } from "../adapters/localFiles.ts"
 import { localFolder } from "../adapters/localFolder.ts"
 import { localRunner } from "../adapters/localRunner.ts"
-import { fingerprintViteBuild } from "../adapters/viteBuild.ts"
 import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { CaptureRunner, CaptureSession } from "../contracts/captureRunner.ts"
 import type { RunRecord, StoryOutcome } from "../contracts/runRecord.ts"
@@ -56,7 +55,6 @@ export async function createProject() {
           | "accessibilityCacheDir"
           | "blobs"
           | "farm"
-          | "fingerprintStories"
           | "modes"
           | "onlyChangedSince"
           | "part"
@@ -86,7 +84,6 @@ export async function createProject() {
         stabilizers: {},
         accessibility: true,
         accessibilityCacheDir: this.accessibilityCacheDir,
-        fingerprintStories: fingerprintViteBuild,
         runner: watchClosing(sharedBrowser, onClose),
         blobs: localFolder(path.join(directory, "images")),
         records,

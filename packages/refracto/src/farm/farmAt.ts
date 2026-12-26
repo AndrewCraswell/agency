@@ -2,15 +2,19 @@ import { imagesIn } from "../adapters/objectStorage.ts"
 import type { CaptureFarm, FarmSession } from "../contracts/captureFarm.ts"
 import { hashBytes } from "../hash.ts"
 import { compressText, decompressText } from "./compressedText.ts"
-import { SIGN_OF_LIFE_MS, type AnswerLine, type Preparation } from "./coordinator.ts"
+import { NEWS_LIMIT_MS, SIGN_OF_LIFE_MS, type AnswerLine, type Preparation } from "./coordinator.ts"
 import { githubIdentity } from "./githubIdentity.ts"
 import { httpObjects, type FarmObjects, type Send } from "./httpObjects.ts"
+import { ownConnection } from "./ownConnection.ts"
 
 const BINARY = "application/octet-stream"
 
 /** How often to try again when the connection to the farm breaks. */
 const ATTEMPTS = 4
 const PAUSE_MS = 250
+
+/** When the farm is silent for longer than it ever should be, the answer is stuck on its way. */
+const SILENT_MS = NEWS_LIMIT_MS + 2000
 
 export interface FarmOptions {
   /** Where the farm is, such as `https://farm.example.com`. */
@@ -35,6 +39,8 @@ export function farmAt({ address: writtenAddress, key }: FarmOptions): CaptureFa
     return fetch(new URL(path, address), { ...request, headers })
   }
 
+  const askAlone = ownConnection(address)
+
   const objects = httpObjects(address, retrying(send))
 
   return {
@@ -52,12 +58,28 @@ export function farmAt({ address: writtenAddress, key }: FarmOptions): CaptureFa
       const { id, machines }: { id: string; machines: number } = JSON.parse(await readAnswer(response))
       const ask: Send = (path, request) => send(`/runs/${id}${path}`, request)
 
-      return openSession({ ask, objects, machines })
+      const askForNews = retrying(async (path, _request, attempt) =>
+        askAlone(new URL(`/runs/${id}${path}`, address), {
+          headers: new Headers({ authorization: await authorize() }),
+          // Each time, it waits longer, in case that the connection is only slow.
+          silentMs: SILENT_MS * 2 ** (attempt - 1)
+        })
+      )
+
+      return openSession({ ask, askForNews, objects, machines })
     }
   }
 }
 
-function openSession({ ask, objects, machines }: { ask: Send; objects: FarmObjects; machines: number }): FarmSession {
+interface SessionParts {
+  ask: Send
+  /** Asks for answers. That is all the build machine does for most of a run, so it has to work when a connection doesn't. */
+  askForNews: Send
+  objects: FarmObjects
+  machines: number
+}
+
+function openSession({ ask, askForNews, objects, machines }: SessionParts): FarmSession {
   const askSafely = retrying(ask)
   // Building the Storybook can take minutes, and the farm hears nothing else during that time.
   const signs = setInterval(() => void ask("/alive", { method: "POST" }).catch(() => undefined), SIGN_OF_LIFE_MS)
@@ -84,7 +106,7 @@ function openSession({ ask, objects, machines }: { ask: Send; objects: FarmObjec
       const body = await compressText(JSON.stringify(tasks))
       await readAnswer(await askSafely("/tasks", { method: "PUT", body }))
       let received = 0
-      let coming = readLines(askSafely, received)
+      let coming = readLines(askForNews, received)
 
       for (;;) {
         const lines = await coming
@@ -93,7 +115,7 @@ function openSession({ ask, objects, machines }: { ask: Send; objects: FarmObjec
 
         // The next ones can already be on their way while these are used.
         if (!last || "answer" in last) {
-          coming = readLines(askSafely, received)
+          coming = readLines(askForNews, received)
           // A failure counts once these answers have been used.
           coming.catch(() => undefined)
         }
@@ -153,13 +175,13 @@ async function readLines(ask: Send, from: number): Promise<AnswerLine[]> {
 }
 
 /** Asks again when there was no complete answer, or when the farm says that it was busy. */
-function retrying(send: Send): Send {
+function retrying(send: (path: string, request: RequestInit | undefined, attempt: number) => Promise<Response>): Send {
   return async (path, request) => {
     for (let attempt = 1; ; attempt += 1) {
       const isLast = attempt === ATTEMPTS
 
       try {
-        const response = await send(path, request)
+        const response = await send(path, request, attempt)
 
         if (isLast || response.status <= 500) {
           // The connection can still break while the content is on its way.

@@ -84,6 +84,8 @@ const approved = manifestOf({ button: "image-of-button", card: "image-of-card" }
 
 type SelectOptions = Parameters<typeof selectStories>[0]
 
+const unreadable = { fingerprints: null, reason: "the files have numbers" }
+
 async function select(changes: Partial<SelectOptions> & { files?: Record<string, string> } = {}) {
   const { files: overrides, ...options } = changes
   const files: SiteFiles = overrides ?? site
@@ -93,7 +95,7 @@ async function select(changes: Partial<SelectOptions> & { files?: Record<string,
     modes,
     since: saved,
     conditions,
-    fingerprints: fingerprintsOf(before),
+    fingerprintResult: { fingerprints: fingerprintsOf(before) },
     manifest: approved,
     readFile: async (file) => (Object.hasOwn(files, file) ? bytes(files[file]!) : null),
     askAgain: async () => null,
@@ -109,7 +111,7 @@ describe("selectStories", () => {
 
     const selection = await select({
       plan: planOf("button", "card", "dialog"),
-      fingerprints: fingerprintsOf(stories)
+      fingerprintResult: { fingerprints: fingerprintsOf(stories) }
     })
 
     expect(selection).toEqual({ captured: ["card", "dialog"], left: ["button"], reason: null })
@@ -141,7 +143,7 @@ describe("selectStories", () => {
       select({
         plan: planOf("button", "online"),
         since: save([resultOf("button"), resultOf("online")], stories),
-        fingerprints: fingerprintsOf(stories),
+        fingerprintResult: { fingerprints: fingerprintsOf(stories) },
         manifest: manifestOf({ button: "image-of-button", online: "image-of-online" }),
         askAgain: async (answer) => {
           asked.push(answer)
@@ -164,11 +166,11 @@ describe("selectStories", () => {
 
   it.each<[string, Parameters<typeof select>[0], string]>([
     ["there is no earlier run", { since: null }, "no earlier run"],
-    ["the build can't be read", { fingerprints: null }, "which files"],
-    ["no build could be read so far", { fingerprints: null, since: null }, "which files"],
+    ["the build can't be read", { fingerprintResult: unreadable }, "the files have numbers"],
+    ["no build could be read so far", { fingerprintResult: unreadable, since: null }, "the files have numbers"],
     [
       "a file that every story loads changed",
-      { fingerprints: { ...fingerprintsOf(before), shared: "another" } },
+      { fingerprintResult: { fingerprints: { ...fingerprintsOf(before), shared: "another" } } },
       "all of them load"
     ],
     ["Refracto changed", { conditions: { ...conditions, settings: "others" } }, "settings changed"],
@@ -206,6 +208,27 @@ describe("saveCaptures", () => {
     )
 
     expect(Object.keys(stories)).toEqual(["stable/default"])
+  })
+
+  it("leaves out every story when nobody knows who asked for a script", () => {
+    const saveWith = (seenFiles: readonly string[]) => {
+      const results = [resultOf("button"), resultOf("card")]
+      const traces = traceStories(results)
+      traces.set("card/default", { ...traces.get("card/default")!, files: seenFiles })
+
+      const saved = saveCaptures({
+        run: createRun(results),
+        conditions,
+        fingerprints: { ...fingerprintsOf(before), expects: (_storyId, file) => file !== "worker.js" },
+        requestedFiles: new Map([["worker.js", bytes("work()")]]),
+        traces
+      })
+
+      return Object.keys(saved!.stories)
+    }
+
+    expect(saveWith(["worker.js"])).toEqual(["button/default"])
+    expect(saveWith([])).toEqual([])
   })
 
   it("keeps nothing when a later run couldn't be certain", () => {

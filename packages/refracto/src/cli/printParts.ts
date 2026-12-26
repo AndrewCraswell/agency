@@ -1,7 +1,7 @@
-import { fingerprintViteBuild } from "../adapters/viteBuild.ts"
 import { planCaptures } from "../engine/capturePlan.ts"
 import { identifySettings } from "../engine/captureSettings.ts"
 import { askAgain } from "../engine/externalFiles.ts"
+import { fingerprintStories } from "../engine/finishedFiles/fingerprintStories.ts"
 import { divideRun } from "../engine/runParts.ts"
 import { readSiteFile } from "../engine/siteServer.ts"
 import { readStories } from "../engine/storybookBuild.ts"
@@ -45,13 +45,13 @@ async function countCaptures(config: ResolvedConfig, flags: PartsFlags): Promise
   const { environment, rendererId } = since
   const { branch, commit } = await readGitDetails(process.cwd(), await findCiProvider()?.readChange(process.env))
 
-  const [settings, fingerprints, manifest] = await Promise.all([
+  const [settings, fingerprintResult, manifest] = await Promise.all([
     identifySettings({
       accessibility: flags.accessibility && config.accessibility,
       stabilizers,
       timeoutMs: storyTimeoutMs
     }),
-    fingerprintViteBuild(buildDir),
+    fingerprintStories(buildDir),
     records.loadBaselines({ project, branch, commit, environment })
   ])
 
@@ -60,7 +60,7 @@ async function countCaptures(config: ResolvedConfig, flags: PartsFlags): Promise
     modes,
     since,
     conditions: { settings, environment, rendererId },
-    fingerprints,
+    fingerprintResult,
     manifest,
     readFile: (file) => readSiteFile(buildDir, file),
     askAgain

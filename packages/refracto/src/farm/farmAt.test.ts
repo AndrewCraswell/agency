@@ -1,8 +1,18 @@
 import { afterEach, expect, it, vi } from "vite-plus/test"
 import { createCoordinator } from "./coordinator.ts"
 import { farmAt } from "./farmAt.ts"
+import type { Ask } from "./ownConnection.ts"
 
 const FARM = "https://farm.example.com"
+
+// The answers come over a connection of their own, which has its own tests.
+const own = vi.hoisted(() => {
+  const ask: Ask = async () => new Response()
+
+  return { ask }
+})
+
+vi.mock("./ownConnection.ts", () => ({ ownConnection: (): Ask => (url, question) => own.ask(url, question) }))
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -10,9 +20,14 @@ afterEach(() => {
 })
 
 /** A run of one machine on a farm whose answers `disturb` can change on their way. */
-async function openRun({ disturb = (response: Response) => response } = {}) {
+async function openRun({
+  disturb = (response) => response
+}: { disturb?(this: void, response: Response, silentMs: number): Response } = {}) {
   const plan = { targetMs: 30_000, machines: 1, isPartial: false }
   const coordinator = createCoordinator({ plan, onNeeded: () => undefined })
+
+  own.ask = async (url, { headers, silentMs }) =>
+    disturb(await coordinator.answerClient(new Request(url, { headers })), silentMs)
 
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const request = new Request(input, init)
@@ -25,9 +40,7 @@ async function openRun({ disturb = (response: Response) => response } = {}) {
       return new Response(null, { status: request.method === "HEAD" ? 404 : 201 })
     }
 
-    const response = await coordinator.answerClient(request)
-
-    return request.url.includes("/answers") ? disturb(response) : response
+    return coordinator.answerClient(request)
   })
 
   let requests = 0
@@ -78,6 +91,29 @@ it("returns every answer once, even if the connection breaks", async () => {
   await work([[0, "answer a"]])
 
   expect(await answers).toEqual(["answer a"])
+})
+
+it("asks again when an answer gets stuck, and waits longer each time", async () => {
+  const limits: number[] = []
+
+  const { session, work } = await openRun({
+    disturb(response, silentMs) {
+      limits.push(silentMs)
+
+      if (limits.length < 3) {
+        throw new Error(`Nothing came for ${silentMs} ms.`)
+      }
+
+      return response
+    }
+  })
+
+  const answers = readAll(session.share([{ name: "a", text: "task a" }]))
+  await expect.poll(async () => (await work()).tasks).toEqual([{ id: 0, text: "task a" }])
+  await work([[0, "answer a"]])
+
+  expect(await answers).toEqual(["answer a"])
+  expect(limits.slice(0, 3)).toEqual([4000, 8000, 16_000])
 })
 
 async function readAll(answers: AsyncIterable<string>): Promise<string[]> {

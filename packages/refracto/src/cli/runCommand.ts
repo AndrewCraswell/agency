@@ -1,6 +1,5 @@
 import path from "node:path"
 import { fileExists, writeFileSafely } from "../adapters/files.ts"
-import { fingerprintViteBuild } from "../adapters/viteBuild.ts"
 import type { FarmSession } from "../contracts/captureFarm.ts"
 import { runStorybook } from "../engine/run.ts"
 import type { RunPart } from "../engine/runParts.ts"
@@ -85,7 +84,6 @@ async function captureStorybook(flags: RunFlags, config: ResolvedConfig, farm?: 
     workers: flags.workers ?? config.workers,
     part: flags.part,
     ...(flags.onlyChanged && { onlyChangedSince: await readCaptures(DATA_DIR) }),
-    fingerprintStories: fingerprintViteBuild,
     timeoutMs: config.storyTimeoutMs,
     stabilizers: config.stabilizers,
     accessibility: flags.accessibility && config.accessibility,
