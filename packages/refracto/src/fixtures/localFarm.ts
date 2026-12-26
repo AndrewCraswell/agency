@@ -20,28 +20,33 @@ registerHooks({ resolve: (specifier, context, next) =>
 /**
  * A farm on this computer. Each of its machines is a process of its own, with the program that a real machine gets.
  * `losesMachine` stops the first machine as soon as it has work. After its first run, `warmsUp` holds back each Storybook
- * until a machine warms up with the last one, and for `warmUpMs` more. `changeLastRun` changes what the farm remembers of a
- * run. `processors` is how many a machine seems to have. Half as many pages work from the start.
+ * until a machine has got the last one to warm up with and `isWarm` settles. `changeLastRun` changes what the farm
+ * remembers of a run. `processors` is how many a machine seems to have. Half as many pages work from the start.
  */
 export async function startLocalFarm({
   losesMachine = false,
   warmsUp = false,
-  warmUpMs = 0,
+  isWarm = async (): Promise<void> => undefined,
   processors = 2,
   changeLastRun = (run: LastRun) => run
 } = {}) {
   const objects = memoryObjects()
   const machines: ReturnType<typeof spawn>[] = []
+  const problems: string[] = []
   let coordinator: Coordinator | undefined
   let lastRun: LastRun | null = null
   let warmUp = Promise.withResolvers<void>()
 
   async function startMachine(own: Coordinator, index: number, program: string) {
     const link = await serve(async (request) => {
+      if (request.url.endsWith("/problem")) {
+        problems.push(await request.clone().text())
+      }
+
       const response = (await answerObject(objects, request)) ?? (await own.answerMachine(String(index), request))
 
       if (lastRun && request.method === "GET" && request.url.endsWith(lastRun.preparation.files)) {
-        setTimeout(warmUp.resolve, warmUpMs)
+        void isWarm().then(warmUp.resolve)
       }
 
       if (losesMachine && index === 0 && request.url.endsWith("/work")) {
@@ -65,7 +70,16 @@ export async function startLocalFarm({
       }
     )
 
-    machine.once("exit", (code) => own.lose(String(index), `It ended with code ${code}.`))
+    machine.once("exit", (code) => {
+      const ending = `It ended with code ${code}.`
+
+      // Stopping it from outside gives no code.
+      if (code) {
+        problems.push(ending)
+      }
+
+      own.lose(String(index), ending)
+    })
     machines.push(machine)
   }
 
@@ -113,7 +127,12 @@ export async function startLocalFarm({
 
   onTestFinished(() => machines.forEach((machine) => machine.kill()))
 
-  return { ...farmAt({ address, key: LOCAL_FARM_KEY }), objects, countMachines: () => machines.length }
+  return {
+    ...farmAt({ address, key: LOCAL_FARM_KEY }),
+    objects,
+    /** Why machines broke. The farm puts others in their place, so the results don't show it. */
+    problems
+  }
 }
 
 /** Serves what a web-style function answers. Returns the address. */

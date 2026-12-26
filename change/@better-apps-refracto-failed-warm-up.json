@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Keep a farm machine's browser open when its warm-up breaks off. Before, the machine could lose it in the middle of a story.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
