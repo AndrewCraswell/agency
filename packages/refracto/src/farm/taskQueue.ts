@@ -7,8 +7,20 @@ import { median } from "./median.ts"
  */
 const MOST_COPIES = 4
 
-/** How many machines a task may lose before it counts as the reason why they stopped. */
+/** How many machines with one page a task may stop before it counts as the reason. */
 const MOST_LOSSES = 3
+
+/**
+ * How many machines with several pages have to stop while they do a task before a machine does it alone. Without that, one
+ * task that stops every machine would go from one to the next, and stop more of them the larger the farm is.
+ */
+const SUSPICIONS_TO_TEST = 2
+
+/** How many of them have to stop before the task counts as the reason even though no machine with one page could try it. */
+const MOST_SUSPICIONS = SUSPICIONS_TO_TEST + MOST_LOSSES
+
+/** How many machines may work on a suspect at once. The second one is only for when the first one doesn't answer anymore. */
+const MOST_SUSPECT_COPIES = 2
 
 /** How much longer than expected the last machine has to take before another one tries the task too. */
 const SLOW_FACTOR = 2
@@ -100,9 +112,15 @@ interface TaskState extends Task {
   takers: Map<string, number>
   /** Since when a page of each machine works on it. A machine takes more tasks than it has pages. */
   begunAt: Map<string, number>
+  /** How many machines with one page have stopped while they did it. */
   losses: number
+  /** How many with several pages have stopped. The others can have been the reason, or they were too many together. */
+  suspicions: number
   isDone: boolean
 }
+
+/** Whether a task could be why machines stop. Doing it alone shows that. */
+const isSuspect = ({ suspicions }: TaskState) => suspicions >= SUSPICIONS_TO_TEST
 
 /** What a machine has to do, and how many tasks it does at once. */
 interface Load {
@@ -132,6 +150,7 @@ export function createTaskQueue(
       takers: new Map(),
       begunAt: new Map(),
       losses: 0,
+      suspicions: 0,
       isDone: false
     }
   })
@@ -140,6 +159,8 @@ export function createTaskQueue(
   const learned = new Map<string, LearnedTask>()
   const usualMs = median(tasks.flatMap(({ expectedMs }) => expectedMs ?? []))
   let waiting = startWithLongest(tasks, usualMs * LONG_FACTOR)
+  /** The tasks that wait for a machine that does nothing else. */
+  let suspects: TaskState[] = []
   let left = tasks.length
   /** How long a task probably takes. Without any earlier run, all count the same. */
   const msOf = ({ expectedMs }: TaskState) => expectedMs ?? (usualMs || 1)
@@ -186,7 +207,8 @@ export function createTaskQueue(
     const startOf = ({ takers }: TaskState) => Math.min(...takers.values())
     const lastStartOf = ({ takers }: TaskState) => Math.max(...takers.values())
     const limitOf = ({ expectedMs }: TaskState) => Math.max((expectedMs ?? usual) * SLOW_FACTOR, SLOWEST_START_MS)
-    const open = tasks.filter(({ isDone, takers }) => !isDone && takers.size > 0 && takers.size < MOST_COPIES)
+    const mostFor = (task: TaskState) => (isSuspect(task) ? MOST_SUSPECT_COPIES : MOST_COPIES)
+    const open = tasks.filter((task) => !task.isDone && task.takers.size > 0 && task.takers.size < mostFor(task))
 
     const slow = open
       .filter((task) => now() - lastStartOf(task) > limitOf(task))
@@ -255,6 +277,8 @@ export function createTaskQueue(
 
   return {
     isFinished: () => left === 0,
+    /** How many tasks wait for a machine that does nothing else. */
+    suspectCount: () => suspects.length,
     /** How long one worker would need for all that is left, going by the finished tasks. */
     workLeftMs(this: void): number {
       return sumBy(tasks, ({ begunAt, expectedMs, isDone }) =>
@@ -278,29 +302,41 @@ export function createTaskQueue(
     },
     /**
      * Returns the next tasks for a machine. There are none when others work on all that is left. With `isAhead`, the
-     * machine still has work. It only gets more while there is enough for everyone.
+     * machine still has work. It only gets more while there is enough for everyone. With `canTest`, it's a machine for tasks
+     * that could be why others stopped. It gets nothing else until such a task is done.
      */
     take(
       this: void,
       machine: string,
-      { isAhead, pages, workers }: { isAhead: boolean; pages: number; workers: number }
+      {
+        canTest = true,
+        isAhead,
+        pages,
+        workers
+      }: { canTest?: boolean; isAhead: boolean; pages: number; workers: number }
     ): Task[] {
       const hasPlenty = waiting.length > workers
       const load = { tasks: loads.get(machine)?.tasks ?? [], pages }
       loads.set(machine, load)
       beginNext(machine)
 
+      const isTest = canTest && suspects.length > 0
       const shareMs = sumBy(waiting, msOf) / (workers * 3)
+
+      // Even a machine that started with one page can have more by now. The others wait until it's done.
+      if (load.tasks.some(isSuspect) || (isTest && load.tasks.length > 0)) {
+        return []
+      }
 
       // A machine whose pages are all busy for long would only keep the next task from one that can begin it now.
       if (isAhead && (!hasPlenty || freeInMs(load) > Math.max(shareMs, averageMs()))) {
         return []
       }
 
-      const next = takeShare(shareMs)
+      const next = isTest ? suspects.splice(0, 1) : takeShare(shareMs)
 
       // One more, so that a worker never waits for the next one while it is still on its way. The last ones aren't slow.
-      if (hasPlenty && !isAhead) {
+      if (hasPlenty && !isAhead && !isTest) {
         next.push(...waiting.splice(-1))
       }
 
@@ -351,6 +387,7 @@ export function createTaskQueue(
       }
 
       waiting = waiting.filter((other) => other !== task)
+      suspects = suspects.filter((other) => other !== task)
       learned.set(task.name, {
         ms: nextMs,
         isFirst,
@@ -363,20 +400,30 @@ export function createTaskQueue(
     },
     /**
      * Makes the tasks of a machine that stopped available again. Returns the one that stops every machine, if any. Without
-     * `isBlamed`, they can't be why it stopped.
+     * `isBlamed`, the machine had several pages, so nobody knows which task it was, or whether they were too many.
      */
     release(this: void, machine: string, { isBlamed = true } = {}): Task | null {
       const lost = tasks.filter(({ isDone, takers }) => !isDone && takers.delete(machine))
+      const begun = lost.filter(({ begunAt }) => begunAt.delete(machine))
       loads.delete(machine)
 
-      lost.forEach((task) => {
-        task.losses += isBlamed ? 1 : 0
-        task.begunAt.delete(machine)
+      begun.forEach((task) => {
+        if (isBlamed) {
+          task.losses += 1
+        } else {
+          task.suspicions += 1
+        }
       })
 
-      waiting = [...lost.filter(({ takers }) => takers.size === 0), ...waiting]
+      const [toTest, others] = partition(
+        lost.filter(({ takers }) => takers.size === 0),
+        isSuspect
+      )
 
-      return lost.find(({ losses }) => losses >= MOST_LOSSES) ?? null
+      suspects.push(...toTest)
+      waiting = [...others, ...waiting]
+
+      return begun.find(({ losses, suspicions }) => losses >= MOST_LOSSES || suspicions >= MOST_SUSPICIONS) ?? null
     }
   }
 }
