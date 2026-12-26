@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { readFile as readAxeFile } from "node:fs/promises"
-import { availableParallelism, cpus } from "node:os"
+import { availableParallelism, cpus, freemem, totalmem } from "node:os"
 import { isEqual, sumBy } from "es-toolkit"
 import { localRunner } from "../adapters/localRunner.ts"
 import { imagesIn } from "../adapters/objectStorage.ts"
@@ -11,7 +11,6 @@ import { captureStories, type CapturedStory, type PlannedStory } from "../engine
 import type { MachineAnswer, MachineDescription, MachineSettings, MachineTimes } from "../engine/farmCrew.ts"
 import { createFileNames } from "../engine/fileNames.ts"
 import { serveSite, type SiteServer } from "../engine/siteServer.ts"
-import { hasNoLook } from "../engine/storyBaseline.ts"
 import { unpackStorybook } from "../engine/storybookPackage.ts"
 import type { Preparation } from "./coordinator.ts"
 import { createExtraPages } from "./extraPages.ts"
@@ -19,7 +18,8 @@ import { fileKey } from "./farmAt.ts"
 import { httpObjects } from "./httpObjects.ts"
 import { connectToRun } from "./machineLink.ts"
 import { objectCache, type ObjectCache } from "./objectCache.ts"
-import { createWarmUp, type ProcessorTimes } from "./warmUp.ts"
+import type { Room } from "./room.ts"
+import { createWarmUp } from "./warmUp.ts"
 import { writeBehind } from "./writeBehind.ts"
 
 /*
@@ -39,13 +39,13 @@ const mostPages = Number(process.env.REFRACTO_PAGES ?? availableParallelism())
 
 /** Two of a cloud's processors are usually one real one, so only half of the pages can always work at full speed. */
 const surePages = Math.ceil(mostPages / 2)
-const pages = createExtraPages({ usual: surePages, most: mostPages })
+const pages = createExtraPages({ usual: surePages, most: mostPages, measure: measureRoom })
 let isPrepared = false
-const taken = new Map<string, { id: number; startedStory: number; isNew: boolean }>()
+const taken = new Map<string, { id: number; startedStory: number }>()
 const { objects, whenWritten } = writeBehind(httpObjects("the farm", run.send))
 let checks: ObjectCache | null = null
 
-const workBefore = readProcessorTimes().worked
+const workBefore = measureRoom().worked
 
 const times: Omit<MachineTimes, "pages" | "startedStory" | "finishedStory" | "roundTripMs" | "processor"> = {
   machine: randomUUID(),
@@ -79,7 +79,9 @@ async function capture() {
   await run.sayReady(JSON.stringify(description))
 
   if (!(await captureWarm(session, preparing))) {
-    await captureWith(session, await preparing, { next: async (_site, page) => takeTask(page) })
+    const loaded = await preparing
+    pages.start()
+    await captureWith(session, loaded, { next: async (_site, page) => takeTask(page) })
   }
 }
 
@@ -103,7 +105,7 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
     stories: loaded.settings.examples,
     sure: surePages,
     isOver: preparing,
-    measure: readProcessorTimes
+    measure: measureRoom
   })
 
   let warmingUp = mostPages
@@ -128,14 +130,18 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
           times.load = warmUp.load()
 
           if (await warmUp.hasRoom()) {
-            pages.addForGood()
+            pages.add()
           }
 
           endWarmUp()
         }
 
         const [prepared] = await Promise.all([preparing, isWarm])
-        isUsable ??= replaceStorybook(loaded, prepared, site)
+
+        if (!isUsable) {
+          pages.start(warmUp.startMs())
+          isUsable = replaceStorybook(loaded, prepared, site)
+        }
       }
 
       return (await isUsable) ? takeTask(page) : null
@@ -212,27 +218,19 @@ async function takeTask(page: number): Promise<PlannedStory | null> {
   }
 
   const story: PlannedStory = JSON.parse(task.text)
-  const isNew = story.known !== null && hasNoLook(story.known)
-  taken.set(story.identity.key, { id: task.id, startedStory: Date.now(), isNew })
-
-  if (isNew) {
-    pages.note(true)
-  }
+  taken.set(story.identity.key, { id: task.id, startedStory: Date.now() })
 
   return story
 }
 
 /** Sends an answer once its pictures are saved. The page doesn't wait for that. */
 function answer({ readTrace, requestedFiles, result, stepTimes }: CapturedStory, { shorten }: FileNames) {
-  const { id, isNew, startedStory } = taken.get(result.key)!
+  const { id, startedStory } = taken.get(result.key)!
   const finishedStory = Date.now()
   const ms = finishedStory - startedStory
   const trace = readTrace()
 
-  // Only the capture shows that a look has changed.
-  if (!isNew) {
-    pages.note(stepTimes.repeat !== undefined)
-  }
+  pages.review(ms)
 
   const machineAnswer: MachineAnswer = {
     result,
@@ -245,7 +243,7 @@ function answer({ readTrace, requestedFiles, result, stepTimes }: CapturedStory,
       startedStory,
       finishedStory,
       roundTripMs: run.roundTripMs(),
-      processor: readProcessorTimes().worked - workBefore
+      processor: measureRoom().worked - workBefore
     }
   }
 
@@ -286,8 +284,13 @@ async function load({ files: name, settings }: Preparation): Promise<Loaded> {
   return { settings: JSON.parse(settings), storybook, fileNames: createFileNames(storybook.siteFiles.keys()) }
 }
 
-function readProcessorTimes(): ProcessorTimes {
+function measureRoom(): Room {
   const worked = sumBy(cpus(), ({ times }) => times.user + times.nice + times.sys + times.irq)
 
-  return { worked, all: worked + sumBy(cpus(), ({ times }) => times.idle) }
+  return {
+    worked,
+    all: worked + sumBy(cpus(), ({ times }) => times.idle),
+    freeMemory: freemem(),
+    allMemory: totalmem()
+  }
 }
