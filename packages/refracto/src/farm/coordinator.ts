@@ -55,6 +55,8 @@ export interface MachinePlan {
 export interface Preparation {
   /** The name of the stored files. */
   files: string
+  /** The name of those that hardly any machine needs. They can still be on their way. */
+  later: string
   settings: string
 }
 
@@ -198,6 +200,16 @@ export function createCoordinator(options: {
     forMachines.send()
   }
 
+  /** Whether a machine started with one page. One that is still on its way gets as many as are needed then. */
+  const hasOnePage = (machine: string) => (startPages.get(machine) ?? 1) === 1
+
+  /**
+   * Whether a machine should do a task that could be why others stopped. If no other one has a single page, any of them has
+   * to. Those that try it already don't count, because they may not answer anymore.
+   */
+  const canTest = (machine: string, trying: ReadonlyMap<string, number>) =>
+    hasOnePage(machine) || ![...left].some((other) => hasOnePage(other) && !trying.has(other))
+
   function lose(machine: string, reason: string) {
     if (!left.delete(machine) || problem || queue?.isFinished()) {
       return
@@ -210,6 +222,7 @@ export function createCoordinator(options: {
     // Several pages can simply have been too much for it. This goes by how many it started with, so it ends with machines
     // that start with one. When those stop too, something else is wrong.
     const wasFull = pages > 1
+    const cause = queue?.release(machine, { isBlamed: !wasFull })
 
     if (wasFull) {
       fullStops += 1
@@ -224,8 +237,6 @@ export function createCoordinator(options: {
     if (isMissed) {
       wanted -= 1
     }
-
-    const cause = queue?.release(machine, { isBlamed: !wasFull })
 
     if (cause) {
       fail(`One of the stories stops every machine that captures it. ${reason}\n${cause.text.slice(0, 200)}`)
@@ -475,7 +486,13 @@ export function createCoordinator(options: {
       }
 
       crew.set(machine, withPages(crew.get(machine), pages))
-      const tasks = queue.take(machine, { isAhead, pages, workers: wanted * pagesEach() })
+
+      const tasks = queue.take(machine, {
+        isAhead,
+        pages,
+        canTest: (trying) => canTest(machine, trying),
+        workers: wanted * pagesEach()
+      })
 
       return tasks.length > 0 ? { tasks, isFinished: false, leftMs: endsAt - Date.now() } : null
     }
@@ -549,13 +566,15 @@ export function createCoordinator(options: {
         }
 
         case "GET /plan": {
-          startPages.set(machine, mostPages ?? USUAL_PAGES)
+          const testers = [...left].filter((other) => startPages.get(other) === 1).length
+          const pages = (queue?.suspectCount() ?? 0) > testers ? 1 : mostPages
+          startPages.set(machine, pages ?? USUAL_PAGES)
 
           return answerWith({
             last: starts.canWarmUp ? (lastRun?.preparation ?? null) : null,
             coldMs: starts.coldMs,
             runMs: plan.targetMs,
-            pages: mostPages
+            pages
           } satisfies MachinePlan)
         }
 

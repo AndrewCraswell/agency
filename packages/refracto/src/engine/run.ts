@@ -1,3 +1,4 @@
+import { once } from "es-toolkit"
 import type { BaselineManifest, BaselineScope } from "../contracts/baselines.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { FarmSession } from "../contracts/captureFarm.ts"
@@ -10,7 +11,7 @@ import { describeRules } from "./accessibility.ts"
 import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
 import { identifySettings } from "./captureSettings.ts"
 import { askAgain } from "./externalFiles.ts"
-import { openFarmCrew } from "./farmCrew.ts"
+import { openFarmCrew, type SentToFarm } from "./farmCrew.ts"
 import { fingerprintStories } from "./finishedFiles/fingerprintStories.ts"
 import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
 import { openLocalCrew } from "./localCrew.ts"
@@ -92,12 +93,24 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     throw new Error("This Storybook has no stories to capture.")
   }
 
-  const opening = options.farm ? openFarmCrew(options.farm, options) : openLocalCrew(options)
+  // Reading all code of a large Storybook keeps this program busy for seconds, and nothing gets sent in that time. So a farm
+  // first gets what it can work with. After an earlier run, the code decides which stories that is.
+  const readCode = once(() => fingerprintStories(buildDir))
+  const neededFirst: SentToFarm = since === undefined ? "stories" : "storybook"
 
-  const [crew, settings, fingerprintResult] = await Promise.all([
+  function onSent(what: SentToFarm) {
+    if (what === neededFirst) {
+      // A failure counts once someone needs the result.
+      readCode().catch(() => undefined)
+    }
+  }
+
+  const opening = options.farm ? openFarmCrew(options.farm, { ...options, onSent }) : openLocalCrew(options)
+
+  const [crew, settings] = await Promise.all([
     opening,
     identifySettings(options),
-    fingerprintStories(buildDir)
+    options.farm ? undefined : readCode()
   ]).catch(async (error: Error) => {
     // Its browsers would stay open, and keep this program running.
     await opening.then((crew) => crew.close()).catch(() => undefined)
@@ -121,7 +134,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
             modes,
             since,
             conditions,
-            fingerprintResult,
+            fingerprintResult: await readCode(),
             manifest,
             readFile: (file) => readSiteFile(buildDir, file),
             askAgain
@@ -192,7 +205,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
         ? saveCaptures({
             run,
             conditions,
-            fingerprints: fingerprintResult.fingerprints,
+            fingerprints: (await readCode()).fingerprints,
             requestedFiles: await readFiles(captured.requestedFiles, buildDir),
             traces: captured.traces
           })

@@ -185,7 +185,10 @@ async function simulateRun(
   await clock.runUntil(() => Date.now() >= builtAt)
   // Compressing takes real time, so the made-up time stands still meanwhile.
   preparedAt = Date.now()
-  await put("/preparation", JSON.stringify({ files: "a", settings: "{}", spentMs } satisfies Arrival))
+  await put(
+    "/preparation",
+    JSON.stringify({ files: "a", later: "source maps", settings: "{}", spentMs } satisfies Arrival)
+  )
   building.resolve()
   const tasks = stories.map(({ name, ms }): NamedTask => ({ name, text: String(ms), isNew }))
   await put("/tasks", await compressText(JSON.stringify(tasks)))

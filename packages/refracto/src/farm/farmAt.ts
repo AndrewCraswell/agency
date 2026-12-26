@@ -52,7 +52,7 @@ export function farmAt({ address: writtenAddress, key }: FarmOptions): CaptureFa
       // The machines ask for the program once they have started, so nobody has to wait for either of these.
       const [response] = await Promise.all([
         send("/runs", { method: "POST", body: JSON.stringify({ ...request, program: name }) }),
-        saveFile(objects, name, program)
+        saveFile(objects, program)
       ])
 
       const { id, machines }: { id: string; machines: number } = JSON.parse(await readAnswer(response))
@@ -81,6 +81,7 @@ interface SessionParts {
 
 function openSession({ ask, askForNews, objects, machines }: SessionParts): FarmSession {
   const askSafely = retrying(ask)
+  let laterFiles: Uint8Array | null = null
   // Building the Storybook can take minutes, and the farm hears nothing else during that time.
   const signs = setInterval(() => void ask("/alive", { method: "POST" }).catch(() => undefined), SIGN_OF_LIFE_MS)
   signs.unref()
@@ -96,44 +97,29 @@ function openSession({ ask, askForNews, objects, machines }: SessionParts): Farm
         }
       }
     },
-    async prepare({ files, settings, spentMs }) {
+    async prepare({ files, later, settings, spentMs }) {
       const began = Date.now()
-      const name = hashBytes(files)
-      await saveFile(objects, name, files)
-      const arrival: Arrival = { files: name, settings, spentMs: spentMs + Date.now() - began }
+      const name = await saveFile(objects, files)
+      const spent = spentMs + Date.now() - began
+      const arrival: Arrival = { files: name, later: hashBytes(later), settings, spentMs: spent }
       const body = JSON.stringify(arrival)
       await readAnswer(await askSafely("/preparation", { method: "PUT", body }))
+      laterFiles = later
     },
-    async *share(tasks) {
+    async share(tasks) {
       const body = await compressText(JSON.stringify(tasks))
       await readAnswer(await askSafely("/tasks", { method: "PUT", body }))
-      let received = 0
-      let coming = readLines(askForNews, received)
 
-      for (;;) {
-        const lines = await coming
-        const last = lines.at(-1)
-        received += lines.length
+      // On a slow connection, they would have held up the tasks. Nobody waits for them at the end either: a story that needs
+      // one isn't done before it's there. If they are missing then, the next run sends them.
+      const problem = Promise.withResolvers<never>()
+      problem.promise.catch(() => undefined)
 
-        // The next ones can already be on their way while these are used.
-        if (!last || "answer" in last) {
-          coming = readLines(askForNews, received)
-          // A failure counts once these answers have been used.
-          coming.catch(() => undefined)
-        }
-
-        for (const line of lines) {
-          if ("problem" in line) {
-            throw new FarmProblem(line.problem)
-          }
-
-          if ("isFinished" in line) {
-            return
-          }
-
-          yield line.answer
-        }
+      if (laterFiles) {
+        saveFile(objects, laterFiles).catch(problem.reject)
       }
+
+      return readAnswers(askForNews, problem.promise)
     },
     async close() {
       clearInterval(signs)
@@ -142,13 +128,50 @@ function openSession({ ask, askForNews, objects, machines }: SessionParts): Farm
   }
 }
 
+/** Returns the answers to all tasks as they come. Stops when `problem` rejects. */
+async function* readAnswers(ask: Send, problem: Promise<never>): AsyncGenerator<string> {
+  let received = 0
+  let coming = readLines(ask, received)
+
+  for (;;) {
+    const lines = await Promise.race([coming, problem])
+    const last = lines.at(-1)
+    received += lines.length
+
+    // The next ones can already be on their way while these are used.
+    if (!last || "answer" in last) {
+      coming = readLines(ask, received)
+      // A failure counts once these answers have been used.
+      coming.catch(() => undefined)
+    }
+
+    for (const line of lines) {
+      if ("problem" in line) {
+        throw new FarmProblem(line.problem)
+      }
+
+      if ("isFinished" in line) {
+        return
+      }
+
+      yield line.answer
+    }
+  }
+}
+
 /** The farm answered, and asking again wouldn't change anything. */
 class FarmProblem extends Error {}
 
-async function saveFile(objects: FarmObjects, name: string, bytes: Uint8Array): Promise<void> {
-  if (!(await objects.has(fileKey(name)))) {
-    await objects.write(fileKey(name), bytes, { contentType: BINARY, isImmutable: true })
+/** Saves a file unless it is there already. Returns its name. */
+async function saveFile(objects: FarmObjects, bytes: Uint8Array): Promise<string> {
+  const name = hashBytes(bytes)
+  const key = fileKey(name)
+
+  if (!(await objects.has(key))) {
+    await objects.write(key, bytes, { contentType: BINARY, isImmutable: true })
   }
+
+  return name
 }
 
 async function readAnswer(response: Response): Promise<string> {

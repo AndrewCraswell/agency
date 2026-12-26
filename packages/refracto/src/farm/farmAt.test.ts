@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vite-plus/test"
+import { hashBytes } from "../hash.ts"
 import { createCoordinator } from "./coordinator.ts"
 import { farmAt } from "./farmAt.ts"
 import type { Ask } from "./ownConnection.ts"
@@ -19,10 +20,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** A run of one machine on a farm whose answers `disturb` can change on their way. */
+/** A run of one machine on a farm whose answers `disturb` can change on their way. `store` answers when a file is sent. */
 async function openRun({
-  disturb = (response) => response
-}: { disturb?(this: void, response: Response, silentMs: number): Response } = {}) {
+  disturb = (response) => response,
+  store = () => new Response(null, { status: 201 })
+}: {
+  disturb?(this: void, response: Response, silentMs: number): Response
+  store?(this: void, request: Request): Response
+} = {}) {
   const plan = { targetMs: 30_000, machines: 1, isPartial: false }
   const coordinator = createCoordinator({ plan, onNeeded: () => undefined })
 
@@ -37,7 +42,7 @@ async function openRun({
     }
 
     if (request.url.includes("/objects/")) {
-      return new Response(null, { status: request.method === "HEAD" ? 404 : 201 })
+      return request.method === "HEAD" ? new Response(null, { status: 404 }) : store(request)
     }
 
     return coordinator.answerClient(request)
@@ -86,7 +91,7 @@ it("returns every answer once, even if the connection breaks", async () => {
     }
   })
 
-  const answers = readAll(session.share([{ name: "a", text: "task a" }]))
+  const answers = readAll(await session.share([{ name: "a", text: "task a" }]))
   await expect.poll(async () => (await work()).tasks).toEqual([{ id: 0, text: "task a" }])
   await work([[0, "answer a"]])
 
@@ -108,12 +113,35 @@ it("asks again when an answer gets stuck, and waits longer each time", async () 
     }
   })
 
-  const answers = readAll(session.share([{ name: "a", text: "task a" }]))
+  const answers = readAll(await session.share([{ name: "a", text: "task a" }]))
   await expect.poll(async () => (await work()).tasks).toEqual([{ id: 0, text: "task a" }])
   await work([[0, "answer a"]])
 
   expect(await answers).toEqual(["answer a"])
   expect(limits.slice(0, 3)).toEqual([4000, 8000, 16_000])
+})
+
+it("sends files that hardly any machine needs after the tasks, and ends the run when that fails", async () => {
+  const saved: string[] = []
+
+  const { session } = await openRun({
+    store(request) {
+      saved.push(new URL(request.url).pathname)
+
+      return new Response(null, { status: saved.length < 3 ? 204 : 403 })
+    }
+  })
+
+  const [files, later] = ["what every page needs", "a source map"].map((text) => new TextEncoder().encode(text))
+  await session.prepare({ files: files!, later: later!, settings: "{}", spentMs: 0 })
+
+  // The first one is the program. More would be in the way of the tasks.
+  expect(saved.slice(1)).toEqual([`/objects/files/${hashBytes(files!)}`])
+
+  const answers = readAll(await session.share([{ name: "a", text: "task a" }]))
+
+  await expect(answers).rejects.toThrow("The farm couldn't use one of its files. It answered with 403.")
+  expect(saved.slice(2)).toEqual([`/objects/files/${hashBytes(later!)}`])
 })
 
 async function readAll(answers: AsyncIterable<string>): Promise<string[]> {

@@ -13,8 +13,8 @@ function startQueue(count: number, memories?: TaskMemories) {
 
   return {
     ...queue,
-    take: (machine: string, { isAhead = false, pages = 1, workers = 2 } = {}) =>
-      queue.take(machine, { isAhead, pages, workers }).map(({ id }) => id),
+    take: (machine: string, { canTest = true, isAhead = false, pages = 1, workers = 2 } = {}) =>
+      queue.take(machine, { canTest: () => canTest, isAhead, pages, workers }).map(({ id }) => id),
     finish: (machine: string, id: number, ms = 1000) => queue.finish(machine, id, { ms, note: `note ${id}` }),
     wait: (ms: number) => void (time += ms)
   }
@@ -278,6 +278,74 @@ it("gives the tasks of a lost machine to another one first", () => {
   expect(take("lost")).toEqual([0])
   expect(release("lost")).toBeNull()
   expect(take("other")).toEqual([0])
+})
+
+it("gives a task that could be why machines stopped to one that does nothing else", () => {
+  const { finish, release, suspectCount, take } = startQueue(9)
+
+  const lost = ["a", "b"].map((machine) => {
+    const begun = take(machine, { pages: 2 }).slice(0, 2)
+    release(machine, { isBlamed: false })
+
+    return begun
+  })
+
+  expect(lost).toEqual([
+    [0, 8],
+    [0, 7]
+  ])
+  expect(suspectCount()).toBe(1)
+  expect(take("full", { canTest: false, pages: 2 })).not.toContain(0)
+  expect(take("alone")).toEqual([0])
+  expect(take("alone", { isAhead: true })).toEqual([])
+  expect(take("alone")).toEqual([])
+
+  finish("alone", 0)
+
+  expect(take("alone")).toContain(8)
+})
+
+it("lets only a machine that does nothing else try such a task too when the first one is slow", () => {
+  const { finish, release, take, wait } = startQueue(2)
+
+  expect(take("busy")).toEqual([0])
+
+  for (const machine of ["a", "b"]) {
+    expect(take(machine, { pages: 2 })).toEqual([1])
+    release(machine, { isBlamed: false })
+  }
+
+  expect(take("alone")).toEqual([1])
+  wait(5000)
+  finish("busy", 0)
+
+  expect(take("full", { canTest: false, pages: 2 })).toEqual([])
+  expect(take("busy")).toEqual([1])
+  expect(take("third")).toEqual([])
+})
+
+it("names a task that stops one machine after the other even if none of them has only one page", () => {
+  const { release, take } = startQueue(1)
+
+  const problems = Array.from({ length: 5 }, (_value, machine) => {
+    take(`${machine}`, { pages: 2 })
+
+    return release(`${machine}`, { isBlamed: false })?.text ?? null
+  })
+
+  expect(problems).toEqual([null, null, null, null, "text 0"])
+})
+
+it("names a task after five machines in all, however many pages they had", () => {
+  const { release, take } = startQueue(1)
+
+  const problems = [2, 2, 2, 2, 1].map((pages, machine) => {
+    take(`${machine}`, { pages })
+
+    return release(`${machine}`, { isBlamed: pages === 1 })?.text ?? null
+  })
+
+  expect(problems).toEqual([null, null, null, null, "text 0"])
 })
 
 it("names the task that stops every machine", () => {

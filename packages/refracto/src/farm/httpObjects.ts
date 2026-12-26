@@ -30,15 +30,23 @@ export function httpObjects(name: string, send: Send): FarmObjects {
         body: Buffer.from(bytes)
       })
 
-      return isFound(response)
+      // Whoever needs the file later would only see that it's missing, and not why.
+      if (!response.ok) {
+        throw problemWith(response)
+      }
+
+      return true
     }
   }
 }
 
 function isFound(response: Response): boolean {
   if (!response.ok && response.status !== 404) {
-    throw new Error(`The farm couldn't use one of its files. It answered with ${response.status}.`)
+    throw problemWith(response)
   }
 
   return response.ok
 }
+
+const problemWith = ({ status }: Response) =>
+  new Error(`The farm couldn't use one of its files. It answered with ${status}.`)

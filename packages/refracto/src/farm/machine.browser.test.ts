@@ -44,6 +44,35 @@ it("captures the same on two machines of a farm as in this computer's own browse
   expect(await farm.images.read(edited?.status === "captured" ? edited.visual.image : "")).not.toBeNull()
 }, 60_000)
 
+it("gives a story its source map and Storybook's own files, which no other machine has to load", async () => {
+  const farm = await startLocalFarm()
+  const project = await createProject()
+
+  const build = await createFakeViteStorybook(
+    {
+      calm: `const texts = await Promise.all(["assets/app.js.map", "sb-manager/runtime.js", "missing.js.map"].map(async (file) => {
+        const response = await fetch(file)
+        return response.ok ? response.text() : response.status
+      }))
+      document.querySelector("#storybook-root").textContent = texts.join()`
+    },
+    { files: { "assets/app.js.map": "a map", "sb-manager/runtime.js": "a window" } }
+  )
+
+  const run = await project.run(build, {
+    farm: await farm.open({ ...HURRY, machines: 1, program: await readMachineProgram() }),
+    blobs: farm.images
+  })
+
+  await project.acceptEverything(run)
+
+  // On the farm, it looks the same as here.
+  const local = await project.run(build, { blobs: farm.images })
+
+  expect(summarizeRun(run)).toMatchObject({ new: 1, failed: 0 })
+  expect(summarizeRun(local)).toMatchObject({ unchanged: 1 })
+}, 60_000)
+
 it("finishes the run when a machine stops with work in its hands", async () => {
   const farm = await startLocalFarm({ losesMachine: true })
   const project = await createProject()

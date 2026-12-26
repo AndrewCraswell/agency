@@ -66,12 +66,20 @@ export interface MachineTimes {
   processor: number
 }
 
+export type FarmCrewOptions = Pick<
+  RunOptions,
+  "accessibility" | "buildDir" | "modes" | "projectDir" | "stabilizers" | "timeoutMs"
+> & {
+  /** Says what the farm has now. Work that keeps this program busy can wait for that. */
+  onSent?(this: void, what: SentToFarm): void
+}
+
+/** What a farm gets, in this order: the Storybook, and then the stories to capture. */
+export type SentToFarm = "storybook" | "stories"
+
 /** Captures on the machines of a farm. They run `captureStories` with the same code as this machine would. */
-export async function openFarmCrew(
-  farm: FarmSession,
-  options: Pick<RunOptions, "accessibility" | "buildDir" | "modes" | "projectDir" | "stabilizers" | "timeoutMs">
-): Promise<CaptureCrew> {
-  const { accessibility, buildDir, modes, projectDir, timeoutMs } = options
+export async function openFarmCrew(farm: FarmSession, options: FarmCrewOptions): Promise<CaptureCrew> {
+  const { accessibility, buildDir, modes, onSent, projectDir, timeoutMs } = options
   const stabilizers = prepareStabilizers(options.stabilizers)
   const began = Date.now()
 
@@ -95,9 +103,11 @@ export async function openFarmCrew(
 
     await farm.prepare({
       files: storybook.bytes,
+      later: storybook.later,
       settings: JSON.stringify(settings),
       spentMs: Date.now() - began
     })
+    onSent?.("storybook")
 
     return createFileNames(storybook.siteFiles)
   }
@@ -116,7 +126,7 @@ export async function openFarmCrew(
       const requestedFiles = new Set<string>()
 
       // Tests take longest. A story that starts last and takes long would hold up the whole run.
-      const answers = farm.share(
+      const answers = await farm.share(
         stories
           .toSorted((a, b) => Number(b.identity.hasTest) - Number(a.identity.hasTest))
           .map((story) => ({
@@ -125,6 +135,8 @@ export async function openFarmCrew(
             ...(story.known && hasNoLook(story.known) && { isNew: true })
           }))
       )
+
+      onSent?.("stories")
 
       for await (const text of answers) {
         const answer: MachineAnswer = JSON.parse(text)

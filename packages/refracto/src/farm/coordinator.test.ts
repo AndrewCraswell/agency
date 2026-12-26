@@ -11,7 +11,7 @@ import {
 } from "./coordinator.ts"
 import type { TaskReport } from "./taskQueue.ts"
 
-const PREPARATION = { files: "the Storybook", settings: "the settings" }
+const PREPARATION = { files: "the Storybook", later: "its source maps", settings: "the settings" }
 
 const createLastRun = (changes: Partial<LastRun> = {}): LastRun => ({
   preparation: PREPARATION,
@@ -198,29 +198,79 @@ it("remembers how long a machine takes until its browser is open", async () => {
   }
 })
 
-it("goes on with fewer pages when machines that started with several stop, and blames no story for it", async () => {
+it("goes on with fewer pages each time that two machines with several have stopped", async () => {
+  const { coordinator, readPlan, share, work } = openRun({ machines: 2, lastRun: createLastRun({ mostPages: 4 }) })
+  await share(namesOf(40))
+  const pages: (number | null)[] = []
+
+  for (const machine of [0, 1, 2, 3, 4]) {
+    pages.push((await readPlan(machine)).pages)
+
+    // The first two work at the same time, so none of the stories is on both.
+    if (machine > 0) {
+      const crew = machine === 1 ? [0, 1] : [machine]
+      await Promise.all(crew.map((member) => work(member, [], { pages: 4 })))
+      crew.forEach((member) => coordinator.lose(String(member), "It had no memory left."))
+    }
+  }
+
+  expect(pages.slice(0, 3)).toEqual([4, 4, 2])
+  expect(pages.at(-1)).toBe(1)
+  expect(coordinator.isOver()).toBe(false)
+})
+
+it("lets a machine with one page do a story that was on two that stopped, and doesn't blame it", async () => {
   const { coordinator, finished, readPlan, share, started, work } = openRun({
     machines: 1,
     lastRun: createLastRun({ mostPages: 4 })
   })
 
   await share(["button"])
-  const pages: (number | null)[] = []
 
-  for (let machine = 0; machine < 6; machine += 1) {
-    pages.push((await readPlan(machine)).pages)
+  for (const machine of [0, 1]) {
+    expect((await readPlan(machine)).pages).toBe(4)
     await work(machine)
     coordinator.lose(String(machine), "It had no memory left.")
   }
 
-  expect(pages).toEqual([4, 4, 2, 2, 1, 1])
-  expect(coordinator.isOver()).toBe(false)
+  expect((await readPlan(2)).pages).toBe(1)
 
-  await work(6)
-  await work(6, [[0, "done", { ms: 100 }]])
+  await work(2)
+  await work(2, [[0, "done", { ms: 100 }]])
 
-  expect(started.length).toBe(7)
-  expect(finished).toMatchObject([{ mostPages: 1 }])
+  expect(started).toEqual([0, 1, 2])
+  expect(finished).toMatchObject([{ mostPages: 2 }])
+})
+
+it("loses only a few machines of a large farm to a story that stops each one", async () => {
+  const lastRun = createLastRun({ workMs: { everything: 2_000_000 }, tasks: memoriesOf(1000, 2000), pages: 2 })
+  const { coordinator, readPlan, share, started, work } = openRun({ lastRun })
+  await share(namesOf(1000))
+  const atFirst = started.length
+  const lost = new Set<number>()
+  const mine = new Map<number, WorkResponse["tasks"]>()
+  const pagesOf = new Map<number, number>()
+
+  for (let round = 0; round < 100 && !coordinator.isOver(); round += 1) {
+    for (const machine of started.filter((number) => !lost.has(number))) {
+      const pages = pagesOf.get(machine) ?? (await readPlan(machine)).pages ?? 2
+      pagesOf.set(machine, pages)
+      const [done, ...rest] = mine.get(machine) ?? []
+      const answers = done ? [[done.id, "done", { ms: 2000 }] satisfies [number, string, TaskReport]] : []
+      const { tasks } = await work(machine, answers, { pages, isAhead: rest.length > 0 })
+      const next = [...rest, ...tasks]
+      mine.set(machine, next)
+
+      if (next.slice(0, pages).some(({ text }) => text === "task 300")) {
+        lost.add(machine)
+        coordinator.lose(String(machine), "It had no memory left.")
+      }
+    }
+  }
+
+  expect(atFirst).toBeGreaterThan(50)
+  expect(coordinator.isOver()).toBe(true)
+  expect(lost.size).toBe(5)
 })
 
 it("keeps the number of pages when the cloud stops a single machine", async () => {

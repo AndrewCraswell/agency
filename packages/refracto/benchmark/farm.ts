@@ -164,20 +164,24 @@ function watch(opened: FarmSession): FarmSession {
       await opened.prepare(preparation)
       note("Storybook sent")
     },
-    async *share(tasks) {
+    async share(tasks) {
       note("work shared")
 
-      for await (const text of opened.share(tasks)) {
-        const { result, stepTimes, times }: MachineAnswer = JSON.parse(text)
-        answers.push({ result, stepTimes, times, at: Date.now(), bytes: text.length })
-        note("first answer")
-        yield text
-      }
-
-      note("last answer")
+      return watchAnswers(await opened.share(tasks), note)
     },
     close: () => opened.close().finally(() => note("closed"))
   }
+}
+
+async function* watchAnswers(texts: AsyncIterable<string>, note: (name: string) => void): AsyncGenerator<string> {
+  for await (const text of texts) {
+    const { result, stepTimes, times }: MachineAnswer = JSON.parse(text)
+    answers.push({ result, stepTimes, times, at: Date.now(), bytes: text.length })
+    note("first answer")
+    yield text
+  }
+
+  note("last answer")
 }
 
 /** Shows how long each step took, as someone with a clock would see it. */
