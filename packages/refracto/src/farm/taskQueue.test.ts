@@ -166,6 +166,14 @@ it("expects a long task to be long again, although it was the first of its page"
   expect(nextWorkMs()).toBe(30_100)
 })
 
+it("notices that a long task has become faster, although it is always the first of its page", () => {
+  const { finish, memories, nextWorkMs } = createTaskQueue([{ name: "long", text: "" }], { long: { ms: 30_000 } })
+  finish("a", 0, { ms: 22_000, isFirst: true, startMs: 20_000 })
+
+  expect(nextWorkMs()).toBe(2000)
+  expect(memories()).toEqual({ long: { ms: 16_000 } })
+})
+
 it("goes by the finished tasks to tell how much work is left", () => {
   const { finish, take, wait, workLeftMs } = startQueue(4, {
     "task 0": { ms: 1000 },

@@ -223,6 +223,19 @@ it("goes on with fewer pages when a machine that started with several stops, and
   expect(finished).toMatchObject([{ mostPages: 1 }])
 })
 
+it("keeps the number of pages when a machine that isn't needed goes home", async () => {
+  const lastRun = createLastRun({ workMs: { everything: 400_000 }, tasks: memoriesOf(3, 1000) })
+  const { coordinator, finished, readPlan, share, work } = openRun({ lastRun })
+  await Promise.all([readPlan(0), readPlan(1)])
+  await share(["task 0"])
+  await work(0)
+  await work(1)
+  coordinator.lose("1", "It has stopped.")
+  await work(0, [[0, "done", { ms: 100 }]])
+
+  expect(finished).toMatchObject([{ mostPages: null }])
+})
+
 it("doesn't replace machines forever that take more pages by themselves and then stop", async () => {
   const { coordinator, readPlan, share, started, work } = openRun({ machines: 1 })
   await share(["button"])

@@ -86,6 +86,8 @@ export type TaskMemories = Readonly<Record<string, TaskMemory>>
 interface LearnedTask extends TaskMemory {
   rememberedMs: number | null
   isFirst: boolean
+  /** How long the code took to start, if its machine said so. */
+  startMs?: number
 }
 
 interface TaskState extends Task {
@@ -211,8 +213,19 @@ export function createTaskQueue(
 
     return {
       beforeMs,
-      /** How long a task took. The first one of a page takes long whatever it is, so its time says nothing about it. */
-      ownMs: (task: LearnedTask) => (task.isFirst ? (beforeMs(task) ?? Math.min(task.ms, averageNextMs())) : task.ms)
+      /**
+       * How long a task took. The first one of a page takes long whatever it is. The longest ones always come first, so
+       * without subtracting the start, the farm would never notice that one has become faster.
+       */
+      ownMs(task: LearnedTask): number {
+        if (!task.isFirst) {
+          return task.ms
+        }
+
+        return task.startMs === undefined
+          ? (beforeMs(task) ?? Math.min(task.ms, averageNextMs()))
+          : Math.max(0, task.ms - task.startMs)
+      }
     }
   }
 
@@ -305,7 +318,7 @@ export function createTaskQueue(
       this: void,
       machine: string,
       id: number,
-      { ms, nextMs = ms, note, isFirst = false }: TaskReport,
+      { ms, nextMs = ms, note, isFirst = false, startMs }: TaskReport,
       { isUsual = true } = {}
     ): boolean {
       const task = tasks[id]
@@ -335,7 +348,13 @@ export function createTaskQueue(
       }
 
       waiting = waiting.filter((other) => other !== task)
-      learned.set(task.name, { ms: nextMs, isFirst, rememberedMs: task.rememberedMs, ...(note && { note }) })
+      learned.set(task.name, {
+        ms: nextMs,
+        isFirst,
+        rememberedMs: task.rememberedMs,
+        ...(startMs !== undefined && { startMs }),
+        ...(note && { note })
+      })
 
       return true
     },

@@ -171,10 +171,8 @@ async function simulateRun(
       },
       stop: (reason) => {
         stop(machine)
-
-        if (reason) {
-          coordinator.lose(machine, reason)
-        }
+        // A cloud also says so when a machine has simply gone home.
+        coordinator.lose(machine, reason)
       }
     })
   }
@@ -213,7 +211,7 @@ async function simulateMachine(options: {
   building: Promise<void>
   send(this: void, path: string, request?: RequestInit): Promise<Response>
   onCaptured(this: void, id: number): void
-  stop(this: void, reason?: string): void
+  stop(this: void, reason: string): void
 }): Promise<void> {
   const { building, cloud, isNew, isPrepared, isStopped, kind, onCaptured, random, send, stop } = options
   const { busyMachines = Infinity, load, memory = 0.4, newCode = 0.1, startMs } = kind
@@ -367,7 +365,7 @@ async function simulateMachine(options: {
     })
   )
 
-  stop()
+  stop("It has nothing left to do.")
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))

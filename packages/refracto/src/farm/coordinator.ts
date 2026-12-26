@@ -199,17 +199,16 @@ export function createCoordinator(options: {
       return
     }
 
+    // One that the run doesn't need goes on its own.
+    const isMissed = crew.delete(machine) || crew.size < wanted
+    const pages = startPages.get(machine) ?? 1
     // Several pages can simply have been too much for it. The next ones start with fewer then. This goes by how many it
     // started with, so it ends with machines that start with one. When those stop too, something else is wrong.
-    const pages = startPages.get(machine) ?? 1
-    const wasFull = pages > 1
+    const wasFull = isMissed && pages > 1
 
     if (wasFull) {
       mostPages = Math.min(mostPages ?? pages, Math.floor(pages / 2))
     }
-
-    // One that the run doesn't need goes on its own.
-    const isMissed = crew.delete(machine) || crew.size < wanted
 
     if (isMissed) {
       wanted -= 1
