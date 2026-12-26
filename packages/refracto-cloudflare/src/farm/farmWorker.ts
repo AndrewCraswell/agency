@@ -35,6 +35,12 @@ const MACHINE_LIMIT_MS = 30 * 60 * 1000
 /** How often a run looks whether the computer that started it is still there. */
 const CHECK_MS = 30_000
 
+/**
+ * Cloudflare forgets an object that has had no request and no timer for 10 seconds. A run is that quiet when its last picture
+ * is done and the connection to the computer that started it breaks for a moment. A timer keeps the results until then.
+ */
+const STAY_AWAKE_MS = 5000
+
 /** The image's name in the Worker's config. */
 const IMAGE = "farm"
 
@@ -88,6 +94,7 @@ export class FarmRun extends DurableObject<Environment> {
   /** The ones that don't have to start yet. Null once they have. */
   #waiting: number[] | null = []
   #startsAt: ReturnType<typeof setTimeout> | undefined
+  #awake: ReturnType<typeof setTimeout> | undefined
   /** From then on, no machine may start. */
   #isClosed = false
 
@@ -117,10 +124,21 @@ export class FarmRun extends DurableObject<Environment> {
       }
     })
 
+    this.#stayAwake()
+
     // Machines cost money while they wait. If the Storybook comes sooner than last time, they start right then.
     this.#startsAt = setTimeout(() => this.#stopWaiting(), Math.max(0, (lastRun?.waitedMs ?? 0) - GET_READY_MS))
 
     return this.#coordinator.machines()
+  }
+
+  /** Lasts until the computer that started the run closes it, or hasn't been heard of for too long. */
+  #stayAwake(): void {
+    this.#awake = setTimeout(() => {
+      if (!this.#coordinator?.isAbandoned()) {
+        this.#stayAwake()
+      }
+    }, STAY_AWAKE_MS)
   }
 
   #stopWaiting(): void {
@@ -199,6 +217,7 @@ export class FarmRun extends DurableObject<Environment> {
     }
 
     if (request.method === "POST" && new URL(request.url).pathname.endsWith("/close")) {
+      clearTimeout(this.#awake)
       await this.close()
 
       return new Response(null, { status: 204 })
