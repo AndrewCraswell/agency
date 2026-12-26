@@ -871,7 +871,7 @@ only suits one kind of project fails there.
 
 A new picture is captured twice, but the farm only remembers the time of the first capture. Otherwise the run after a big
 change would get far too many machines. The review app in seven sizes has 2,184 screenshots. They took 7.3 seconds on 180
-machines. With the target, they take NEWTIME seconds on NEWMACHINES. About 60% of the cost is the screenshots themselves, each
+machines. With the target, they take 22 to 24 seconds on 44 to 56 machines. About 60% of the cost is the screenshots themselves, each
 with about 1 second of processor time.
 
 **macOS and Windows pictures need machines of their own.** The Linux image already gives people on a Mac or on Windows the
