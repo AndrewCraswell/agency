@@ -20,13 +20,13 @@ registerHooks({ resolve: (specifier, context, next) =>
 /**
  * A farm on this computer. Each of its machines is a process of its own, with the program that a real machine gets.
  * `losesMachine` stops the first machine as soon as it has work. After its first run, `warmsUp` holds back each Storybook
- * until a machine warms up with the last one, and for `warmUpMs` more. `changeLastRun` changes what the farm remembers of a
- * run. `processors` is how many a machine seems to have. Half as many pages work from the start.
+ * until a machine has got the last one to warm up with and `isWarm` settles. `changeLastRun` changes what the farm
+ * remembers of a run. `processors` is how many a machine seems to have. Half as many pages work from the start.
  */
 export async function startLocalFarm({
   losesMachine = false,
   warmsUp = false,
-  warmUpMs = 0,
+  isWarm = async (): Promise<void> => undefined,
   processors = 2,
   changeLastRun = (run: LastRun) => run
 } = {}) {
@@ -46,7 +46,7 @@ export async function startLocalFarm({
       const response = (await answerObject(objects, request)) ?? (await own.answerMachine(String(index), request))
 
       if (lastRun && request.method === "GET" && request.url.endsWith(lastRun.preparation.files)) {
-        setTimeout(warmUp.resolve, warmUpMs)
+        void isWarm().then(warmUp.resolve)
       }
 
       if (losesMachine && index === 0 && request.url.endsWith("/work")) {

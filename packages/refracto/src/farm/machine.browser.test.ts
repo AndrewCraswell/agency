@@ -185,7 +185,7 @@ it("doesn't wait for the end of a warm-up when most of the code is new", async (
 
   const farm = await startLocalFarm({
     warmsUp: true,
-    warmUpMs: 3000,
+    isWarm: () => new Promise((resolve) => setTimeout(resolve, 3000)),
     changeLastRun: (run) => ({ ...run, preparation: { ...run.preparation, files } })
   })
 
@@ -272,4 +272,49 @@ it("leaves the browser alone after a warm-up that broke off", async () => {
   expect(farm.problems).toEqual([])
   // Without its browser, the machine would have to open the story again.
   expect(shown).toBe(1)
+}, 60_000)
+
+it("gives up the address of a warm-up that it can't use before it starts again", async () => {
+  const addresses: string[] = []
+  let shown = Promise.withResolvers<void>()
+  let isTaken = false
+
+  const host = await startHost(async ({ headers: { origin = "" } }) => {
+    const last = addresses.at(-1)
+    // The port can be another one if a second run on this computer has the usual one.
+    isTaken = last !== undefined && last !== origin && (await fetch(last).then(Boolean, () => false))
+    addresses.push(origin)
+    shown.resolve()
+
+    return { headers: { "access-control-allow-origin": "*" } }
+  })
+
+  const farm = await startLocalFarm({
+    warmsUp: true,
+    isWarm: () => shown.promise,
+    changeLastRun: (run) => {
+      const settings = { ...JSON.parse(run.preparation.settings), timeoutMs: 20_000 }
+
+      return { ...run, preparation: { ...run.preparation, settings: JSON.stringify(settings) } }
+    }
+  })
+
+  const project = await createProject()
+  const program = await readMachineProgram()
+
+  const runOnFarm = async () =>
+    project.run(
+      { calm: `await fetch("${host}"); root.innerHTML = "<h1>Calm</h1>"` },
+      { farm: await farm.open({ ...HURRY, machines: 1, program }), blobs: farm.images }
+    )
+
+  await project.acceptEverything(await runOnFarm())
+  addresses.length = 0
+  shown = Promise.withResolvers()
+
+  expect(summarizeRun(await runOnFarm())).toMatchObject({ unchanged: 1, failed: 0 })
+  expect(farm.problems).toEqual([])
+  // The warm-up shows the story as well.
+  expect(addresses.length).toBeGreaterThan(1)
+  expect(isTaken).toBe(false)
 }, 60_000)
