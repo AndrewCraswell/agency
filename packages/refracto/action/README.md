@@ -7,7 +7,7 @@ until someone approves what changed.
 It runs on your own build machines and needs no account, no secret, and no cloud storage. Everyone captures in the same
 Linux image, so your computer and the build machine draw the same pixels.
 
-Your Storybook has to be built with Vite, and you need Node 24 or later.
+Your Storybook can use any builder that `storybook build` runs, such as Vite or webpack. You need Node 24 or later.
 
 ## Set up your project
 

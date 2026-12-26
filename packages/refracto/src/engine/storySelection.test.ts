@@ -165,6 +165,7 @@ describe("selectStories", () => {
   it.each<[string, Parameters<typeof select>[0], string]>([
     ["there is no earlier run", { since: null }, "no earlier run"],
     ["the build can't be read", { fingerprints: null }, "which files"],
+    ["no build could be read so far", { fingerprints: null, since: null }, "which files"],
     [
       "a file that every story loads changed",
       { fingerprints: { ...fingerprintsOf(before), shared: "another" } },

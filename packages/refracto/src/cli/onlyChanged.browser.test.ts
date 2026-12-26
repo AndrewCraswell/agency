@@ -1,7 +1,7 @@
 import { access, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { expect, it } from "vite-plus/test"
-import { createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
+import { createFakeStorybook, createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
 import { createRunProject } from "../fixtures/runProject.ts"
 
 const heading = (text: string) => `root.innerHTML = "<h1>${text}</h1>"`
@@ -54,6 +54,21 @@ it(
     await access(path.join(project.directory, ".refracto", "cache", "captures.json"))
   }
 )
+
+it("captures every story of a build that it can't read, and says why", { timeout: 120_000 }, async () => {
+  const project = await createRunProject()
+  await writeFile(path.join(project.directory, "refracto.config.ts"), CONFIG)
+  const build = await createFakeStorybook(stories)
+  await writeFile(path.join(build, "project.json"), JSON.stringify({ builder: "@storybook/builder-webpack5" }))
+
+  await project.refracto("run", "--build-dir", build)
+  await project.refracto("accept", "--all")
+  const { code, output } = await project.refracto("run", "--build-dir", build, "--only-changed")
+
+  expect(output).toContain("Capturing every story, because Refracto can’t tell which files each one loads.")
+  expect(output).toContain("3 results: 3 unchanged.")
+  expect(code).toBe(0)
+})
 
 it(
   "captures every story with this computer's own browser, because its fonts can change",

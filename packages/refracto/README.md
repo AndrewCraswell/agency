@@ -4,7 +4,7 @@ Visual regression testing for Storybook that runs on your own machine. Refracto 
 compares it with an approved baseline, checks accessibility, and tells CI whether the change can merge. "Refracto" is a
 working name.
 
-It currently supports Storybooks built with Vite, and Chromium on Windows, macOS, and Linux. It has been tested on
+It captures any finished Storybook, whatever built it, with Chromium on Windows, macOS, and Linux. It has been tested on
 Windows and on GitHub's Linux machines, but not on a Mac. The [design](docs/design.md) covers how it works and what
 comes next, and the [benchmark](docs/benchmark.md) shows how fast it is.
 
@@ -284,6 +284,9 @@ Refracto captures every story when it can't be sure, and says why. This happens 
 story loads, to a file from Storybook's `staticDirs` that a story used, to the browser or the container's image, or to
 Refracto itself. A changed lockfile alone isn't a reason, because an updated package shows in the files of the stories
 that use it.
+
+So far, this only works with a Storybook that Vite built. In any other, Refracto can't tell what each story loads, and
+captures all of them.
 
 The terminal, the reports, and the review app say which results come from the earlier run. They count as unchanged, and
 never as removed. The earlier results are in `.refracto/cache/captures.json`, which every full run replaces. Delete the
