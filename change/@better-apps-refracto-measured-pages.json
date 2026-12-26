@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Fix failed stories on a farm for projects with much code. A machine only opens more pages once it has measured that it has room for them.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

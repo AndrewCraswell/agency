@@ -1,51 +1,71 @@
 import { expect, it } from "vite-plus/test"
 import { createExtraPages } from "./extraPages.ts"
 
-const PAGES = { usual: 2, most: 4 }
+/** Two pages, and two more if there is room, on a machine that is as busy as a test says. */
+function startPages() {
+  const room = { worked: 0, all: 0, freeMemory: 3, allMemory: 4 }
+  let time = 0
+  const pages = createExtraPages({ usual: 2, most: 4, measure: () => ({ ...room }), now: () => time })
 
-it("adds pages while most stories are captured twice, and takes them back afterwards", async () => {
-  const { count, isWanted, note } = createExtraPages(PAGES)
-  const third = isWanted(2)
-  const before = count()
-  note(true)
-  note(true)
+  return {
+    ...pages,
+    /** Captures for some seconds, and tells how many pages work afterwards. */
+    work(
+      this: void,
+      seconds: number,
+      { load, freeMemory = 3, storyMs = 500 }: { load: number; freeMemory?: number; storyMs?: number }
+    ) {
+      time += seconds * 1000
+      room.all += seconds * 4000
+      room.worked += seconds * 4000 * load
+      room.freeMemory = freeMemory
+      pages.review(storyMs)
 
-  expect(before).toBe(2)
-  expect(await third).toBe(true)
-  expect(count()).toBe(4)
-
-  for (let story = 0; story < 4; story += 1) {
-    note(false)
+      return pages.count()
+    }
   }
+}
 
-  expect(count()).toBe(2)
+it("adds pages once the usual ones leave the processors enough time", async () => {
+  const { isWanted, work } = startPages()
+  const third = isWanted(2)
+
+  expect([work(4, { load: 0.9 }), work(1, { load: 0.4 }), work(3, { load: 0.4 })]).toEqual([2, 2, 4])
+  expect(await third).toBe(true)
 })
 
-it("adds no pages for a few new stories among many", () => {
-  const { count, note } = createExtraPages(PAGES)
+it("adds no page when the usual ones already need most of the memory", () => {
+  const { work } = startPages()
 
-  const counts = [false, true, false, false, true, false].map((isTwice) => {
-    note(isTwice)
+  expect([work(4, { load: 0.4, freeMemory: 1.4 }), work(4, { load: 0.4 })]).toEqual([2, 4])
+})
 
-    return count()
-  })
+it("adds no page to a project whose code takes long to start", () => {
+  const { work } = startPages()
 
-  expect(counts).toEqual([2, 2, 2, 2, 2, 2])
+  expect([work(20, { load: 0.9, storyMs: 20_000 }), work(4, { load: 0.3 })]).toEqual([2, 2])
+})
+
+it("goes by the warm-up, because the pages already have the code after that", () => {
+  const { start, work } = startPages()
+  start(20_000)
+
+  expect(work(4, { load: 0.3 })).toBe(2)
+})
+
+it("doesn't count what the processors did before the real work", () => {
+  const { start, work } = startPages()
+  work(2, { load: 0 })
+  start()
+
+  expect(work(4, { load: 0.8 })).toBe(2)
 })
 
 it("lets a waiting page go when the work is done", async () => {
-  const { end, isWanted } = createExtraPages(PAGES)
+  const { end, isWanted } = startPages()
   const third = isWanted(2)
   end()
 
   expect(await third).toBe(false)
   expect(await isWanted(0)).toBe(true)
-})
-
-it("keeps all pages when the machine has room for them anyway", () => {
-  const { addForGood, count, note } = createExtraPages(PAGES)
-  addForGood()
-  note(false)
-
-  expect(count()).toBe(4)
 })

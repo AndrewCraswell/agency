@@ -811,13 +811,16 @@ What makes it fast, each measured with the review app's own Storybook on machine
   unusually long is also given to a second machine.
 - **Two pages for each machine, or four.** Four of a cloud's processors are usually two real ones. With heavy stories, more
   than two pages only slow each other down. With light ones, four finish 40% more. Projects differ too much for one number,
-  so each machine measures during its warm-up how busy two pages keep it, and then decides.
-- **More pages while most pictures are new.** A story without an approved picture is captured twice, and the second time
-  waits half a second longer for late changes. With two pages, that left the processors idle more than half of the time in a
-  project's first run, and also after a change to everything. So all four pages take part while most stories are like that.
+  so each machine measures how busy two pages keep it. It adds the other two once the processors and the memory have room
+  for them, during its warm-up or later. That also helps a project's first run: a story without an approved picture is
+  captured twice, and the second time mostly waits for late changes. A project whose pages take longer than 8 seconds to
+  start keeps two, because more would do too little before the run ends.
 - **Nothing waits for the network.** A machine gets its next stories and their earlier accessibility results ahead of time,
   and saves pictures in the background. Everything between the farm and the build machine is compressed, which makes it
   more than ten times smaller. A weak connection had held up a run for 6 seconds before that.
+- **Pages keep their code.** On Linux, Chromium forgets every file above 3 MB when a page goes to the next story, and then
+  reads and compiles it again. An app that Webpack puts into one large file needed 10 seconds of processor time for each
+  story. With the limits that Chromium has on Windows and macOS, it needs 2.
 
 **As few machines as fit into 30 seconds.** Each machine needs about 13 seconds of processor time to get ready, so every
 one that isn't needed costs money. `farm/machinePlan.ts` decides how many a run gets, from `targetMs` in the config:
