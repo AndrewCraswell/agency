@@ -1,19 +1,8 @@
 import { takeInTurn } from "../engine/queue.ts"
+import { hasRoom as hasRoomNow, LONGEST_START_MS, measureLoad, type Room } from "./room.ts"
 
 /** How many stories each page captures to warm up. Later ones get faster still, but cost more than they save. */
 const STORIES = 1
-
-/**
- * More pages only help while the processors have time for them. A cloud's processors work in pairs that share most of
- * their parts, so from about here on every page makes the others slower.
- */
-const MOST_LOAD = 0.62
-
-/** How long all processors have worked so far, and how long they have been there, in milliseconds. */
-export interface ProcessorTimes {
-  worked: number
-  all: number
-}
 
 /**
  * Hands out stories to warm up with. The first `sure` pages start. Once they are warm, one more story each shows how much
@@ -26,16 +15,20 @@ export function createWarmUp<Story>(options: {
   sure: number
   /** Settles when the real work is there, or can't come any more. Then nobody gets another story. */
   isOver: Promise<unknown>
-  measure(this: void): ProcessorTimes
+  measure(this: void): Room
+  now?(this: void): number
 }) {
-  const { isOver, measure, stories, sure } = options
+  const { isOver, measure, now: readTime = Date.now, stories, sure } = options
   const take = takeInTurn(stories)
   const taken = new Map<number, number>()
   const isWarm = createMeeting(sure)
   const hasRoom = Promise.withResolvers<boolean>()
-  let before: ProcessorTimes | null = null
+  let before: Room | null = null
   let isStopped = false
   let load: number | null = null
+  /** When each page got its first story. */
+  const began = new Map<number, number>()
+  let startMs: number | null = null
 
   function stop() {
     isStopped = true
@@ -60,8 +53,8 @@ export function createWarmUp<Story>(options: {
     // The first page that is finished ends the measurement, because from now on it does nothing.
     if (before && load === null && !isStopped) {
       const now = measure()
-      load = (now.worked - before.worked) / Math.max(1, now.all - before.all)
-      hasRoom.resolve(load < MOST_LOAD)
+      load = measureLoad(before, now)
+      hasRoom.resolve((startMs ?? 0) <= LONGEST_START_MS && hasRoomNow(before, now))
     }
 
     return null
@@ -71,10 +64,18 @@ export function createWarmUp<Story>(options: {
     /** Whether the other pages can take part in the real work too. */
     hasRoom: (): Promise<boolean> => hasRoom.promise,
     load: () => load,
+    /** How long the first story of a page took. Null when no page has finished one. */
+    startMs: (): number | null => startMs,
     /** Returns the next story for a page, or null when it is warm. */
     async next(this: void, page: number): Promise<Story | null> {
       const count = taken.get(page) ?? 0
       taken.set(page, count + 1)
+
+      if (count === 0) {
+        began.set(page, readTime())
+      } else {
+        startMs ??= readTime() - began.get(page)!
+      }
 
       if (isStopped) {
         return null
