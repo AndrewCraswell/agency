@@ -201,7 +201,8 @@ Four boundaries matter most:
 Each contract has a shared Vitest suite that every adapter in this repo must pass.
 
 A contract enters the code when it has two adapters to describe, so `SitePublisher` exists only in this document for now. The
-hosted dashboard needs less: `StorybookStore` saves a build under the ID of its run.
+hosted dashboard needs less: `StorybookStore` saves a build under the ID of its run. `RepositoryHost` is an exception. It has
+only GitHub so far, but Azure DevOps comes next.
 
 ### What changed while building the local path
 
@@ -921,7 +922,10 @@ The same review app, on a Cloudflare Worker in the user's own account. `packages
 to connect to it.
 
 - **Sign-in** is with GitHub, through Better Auth. The session is an encrypted cookie that lasts 7.5 hours, so there is no
-  database. People who can see the repository can open the dashboard, and people who can push to it can review.
+  database.
+- **Who someone is and what they may do are two separate parts.** `SignIn` answers the first question and `ProjectAccess` the
+  second, and the dashboard doesn't know how. Today the second one asks the repository: people who can see it can open the
+  dashboard, and people who can push to it can review. A dashboard for several companies needs other answers to both.
 - **One Worker shows one project.** Its newest 30 runs are enough for a few weeks, and fit in a Worker's memory.
 
 ## Keeping the review app fast

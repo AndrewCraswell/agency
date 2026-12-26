@@ -7,16 +7,19 @@ export interface GithubApiOptions {
   apiUrl?: string | undefined
 }
 
-/** Sends requests about one repository to GitHub. The path starts after the repository's name. */
+/**
+ * Sends requests about one repository to GitHub. The path starts after the repository's name. Without a path, the request is
+ * about the repository itself.
+ */
 export function githubApi({ repository, readToken, apiUrl = "https://api.github.com" }: GithubApiOptions) {
   return async (
-    path: string,
+    path = "",
     {
       accept = "application/vnd.github+json",
       ...init
     }: Omit<RequestInit, "headers"> & { accept?: string; headers?: Record<string, string> } = {}
   ): Promise<Response> =>
-    fetch(`${apiUrl}/repos/${repository}/${path}`, {
+    fetch(`${apiUrl}/repos/${repository}${path && `/${path}`}`, {
       ...init,
       headers: {
         ...init.headers,
