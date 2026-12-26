@@ -13,6 +13,9 @@ import {
 /** How long a question stays open before the one who asks has to ask again. Longer ones can be cut off on the way. */
 const ANSWER_LIMIT_MS = 20_000
 
+/** The same for the computer that started the run. It notices a stuck connection by hearing nothing for longer than this. */
+export const NEWS_LIMIT_MS = 2000
+
 /** The computer that started the run says at least this often that it is still there. */
 export const SIGN_OF_LIFE_MS = 20_000
 const SILENCE_LIMIT_MS = SIGN_OF_LIFE_MS * 4
@@ -163,9 +166,9 @@ export function createCoordinator(options: {
   async function waitFor<Value>(
     signal: Signal,
     read: () => Value | null,
-    everyMs = ANSWER_LIMIT_MS
+    { limitMs = ANSWER_LIMIT_MS, everyMs = limitMs }: { limitMs?: number; everyMs?: number } = {}
   ): Promise<Value | null> {
-    const end = Date.now() + ANSWER_LIMIT_MS
+    const end = Date.now() + limitMs
 
     for (let value = read(); ; value = read()) {
       if (value !== null || Date.now() >= end) {
@@ -283,7 +286,7 @@ export function createCoordinator(options: {
       return tasks.length > 0 ? { tasks, isFinished: false } : null
     }
 
-    const response = isAhead ? findWork() : await waitFor(forMachines, findWork, LOOK_AGAIN_MS)
+    const response = isAhead ? findWork() : await waitFor(forMachines, findWork, { everyMs: LOOK_AGAIN_MS })
 
     return response ?? { tasks: [], isFinished: false }
   }
@@ -306,7 +309,8 @@ export function createCoordinator(options: {
 
   /** Waits for answers that the client doesn't have yet, and returns all of them. */
   async function readAnswers(from: number): Promise<Response> {
-    const isThere = await waitFor(forClient, () => (from < lines.length || queue?.isFinished() ? true : null))
+    const hasNews = () => (from < lines.length || queue?.isFinished() ? true : null)
+    const isThere = await waitFor(forClient, hasNews, { limitMs: NEWS_LIMIT_MS })
 
     if (!isThere) {
       return empty()

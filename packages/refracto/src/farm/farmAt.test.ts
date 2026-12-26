@@ -4,13 +4,21 @@ import { farmAt } from "./farmAt.ts"
 
 const FARM = "https://farm.example.com"
 
+// The answers come over a connection of their own, which has its own tests.
+vi.mock("./ownConnection.ts", () => ({
+  ownConnection: () => (url: URL, request: RequestInit) => fetch(url, request)
+}))
+
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
 })
 
 /** A run of one machine on a farm whose answers `disturb` can change on their way. */
-async function openRun({ disturb = (response: Response) => response } = {}) {
+async function openRun({
+  disturb = (response) => response
+}: { disturb?(this: void, response: Response, signal: AbortSignal | null): Response | Promise<Response> } = {}) {
   const plan = { targetMs: 30_000, machines: 1, isPartial: false }
   const coordinator = createCoordinator({ plan, onNeeded: () => undefined })
 
@@ -27,7 +35,7 @@ async function openRun({ disturb = (response: Response) => response } = {}) {
 
     const response = await coordinator.answerClient(request)
 
-    return request.url.includes("/answers") ? disturb(response) : response
+    return request.url.includes("/answers") ? disturb(response, init?.signal ?? null) : response
   })
 
   let requests = 0
@@ -78,6 +86,39 @@ it("returns every answer once, even if the connection breaks", async () => {
   await work([[0, "answer a"]])
 
   expect(await answers).toEqual(["answer a"])
+})
+
+it("asks again when an answer gets stuck on its way", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  let isStuck = true
+
+  const { session, work } = await openRun({
+    async disturb(response, signal) {
+      if (isStuck) {
+        isStuck = false
+        signal?.throwIfAborted()
+        await new Promise((_resolve, reject) => signal?.addEventListener("abort", () => reject(signal.reason)))
+      }
+
+      return response
+    }
+  })
+
+  let received: string[] = []
+  void readAll(session.share([{ name: "a", text: "task a" }])).then((answers) => (received = answers))
+  await expect.poll(async () => (await work()).tasks).toEqual([{ id: 0, text: "task a" }])
+  await work([[0, "answer a"]])
+
+  await expect
+    .poll(
+      async () => {
+        await vi.advanceTimersByTimeAsync(1000)
+
+        return received
+      },
+      { timeout: 4000 }
+    )
+    .toEqual(["answer a"])
 })
 
 async function readAll(answers: AsyncIterable<string>): Promise<string[]> {
