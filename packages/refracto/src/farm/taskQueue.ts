@@ -145,7 +145,7 @@ export function createTaskQueue(
   const msOf = ({ expectedMs }: TaskState) => expectedMs ?? (usualMs || 1)
   let nextLookAt = 0
   /** How long the finished tasks took, and how long they had been expected to take. Leaves out the first one of each page. */
-  const finished = { count: 0, ms: 0, nextMs: 0, knownMs: 0, expectedMs: 0 }
+  const finished = { count: 0, ms: 0, nextMs: 0, startMs: 0, knownMs: 0, expectedMs: 0 }
 
   /**
    * What each machine has, in the order in which its pages do it. It also does a task to the end that another machine has
@@ -205,6 +205,7 @@ export function createTaskQueue(
     const usual = [...learned.values()].filter(({ isFirst }) => !isFirst)
     const known = usual.filter(({ rememberedMs }) => rememberedMs !== null)
     const rememberedMs = sumBy(known, (task) => task.rememberedMs!)
+    const usualStartMs = finished.startMs / Math.max(1, finished.count)
     // Every task can get faster at once, for example on warm machines. The next run has to expect that right away.
     const pace = known.length < ENOUGH_FOR_PACE ? 1 : sumBy(known, ({ ms }) => ms) / Math.max(1, rememberedMs)
 
@@ -215,7 +216,8 @@ export function createTaskQueue(
       beforeMs,
       /**
        * How long a task took. The first one of a page takes long whatever it is. The longest ones always come first, so
-       * without subtracting the start, the farm would never notice that one has become faster.
+       * without subtracting the start, the farm would never notice that one has become faster. Each task needs a little time
+       * for its own code, so only what goes beyond that counts as the start.
        */
       ownMs(this: void, task: LearnedTask): number {
         if (!task.isFirst) {
@@ -224,7 +226,7 @@ export function createTaskQueue(
 
         return task.startMs === undefined
           ? (beforeMs(task) ?? Math.min(task.ms, averageNextMs()))
-          : Math.max(0, task.ms - task.startMs)
+          : Math.max(0, task.ms - Math.max(0, task.startMs - usualStartMs))
       }
     }
   }
@@ -340,6 +342,7 @@ export function createTaskQueue(
         finished.count += 1
         finished.ms += ms
         finished.nextMs += nextMs
+        finished.startMs += startMs ?? 0
       }
 
       if (task.expectedMs !== null && isUsual && !isFirst) {

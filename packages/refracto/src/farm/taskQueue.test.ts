@@ -174,6 +174,18 @@ it("notices that a long task has become faster, although it is always the first 
   expect(memories()).toEqual({ long: { ms: 16_000 } })
 })
 
+it("counts the time that every task needs for its own code, for the first one of a page too", () => {
+  const { finish, nextWorkMs } = createTaskQueue([
+    { name: "first", text: "" },
+    { name: "later", text: "" }
+  ])
+
+  finish("a", 0, { ms: 6000, isFirst: true, startMs: 5000 })
+  finish("a", 1, { ms: 2000, startMs: 1000 })
+
+  expect(nextWorkMs()).toBe(4000)
+})
+
 it("goes by the finished tasks to tell how much work is left", () => {
   const { finish, take, wait, workLeftMs } = startQueue(4, {
     "task 0": { ms: 1000 },
