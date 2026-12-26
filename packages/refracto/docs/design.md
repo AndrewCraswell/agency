@@ -982,7 +982,8 @@ bundler writes another format, Refracto captures more stories, and not fewer.
 **How it checks itself.** A script can put a file's address together from pieces, and then no name shows that it needs the
 file. So a full run compares what each story really asks for with what its fingerprint includes. A story that asks for
 another built file is captured each time. So is one that starts a web worker with its own way to load modules, because
-nothing says which ones it uses.
+nothing says which ones it uses. A page doesn't report the script of a service worker, so with one of those, every story is
+captured each time.
 
 **What else counts.** The engine keeps the results of a full run in `captures.json`, with everything else that decides how
 a capture turns out:

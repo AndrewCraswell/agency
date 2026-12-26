@@ -158,8 +158,13 @@ describe("a build with a file for each story file", () => {
     expect(findSame(before, after)).toEqual(["button", "menu"])
   })
 
-  it("doesn't take the modules of another bundler for a list of stories", async () => {
-    const modules = Object.keys(stories).map((id) => `"./src/${id}.stories.ts":(e,t,n)=>{n("./src/menu.stories.ts")}`)
+  it.each([
+    "(e,t,n)=>{n('./src/menu.stories.ts')}",
+    "function(e,t,n){n('./src/menu.stories.ts')}",
+    "e=>{e.exports=1}",
+    "\n/*!*** ./src ***!*/\n/***/ ((module, exports, load) => {\n\nload('./src/menu.stories.ts')\n\n/***/ })"
+  ])("doesn't take the modules of another bundler for a list of stories: %j", async (code) => {
+    const modules = Object.keys(stories).map((id) => `"./src/${id}.stories.ts":${code}`)
     const buildDir = await createFakeViteStorybook(stories)
     await editFiles(buildDir, /iframe-/, () => `({${modules.join(",")}})`)
 

@@ -210,6 +210,27 @@ describe("saveCaptures", () => {
     expect(Object.keys(stories)).toEqual(["stable/default"])
   })
 
+  it("leaves out every story when nobody knows who asked for a script", () => {
+    const saveWith = (seenFiles: readonly string[]) => {
+      const results = [resultOf("button"), resultOf("card")]
+      const traces = traceStories(results)
+      traces.set("card/default", { ...traces.get("card/default")!, files: seenFiles })
+
+      const saved = saveCaptures({
+        run: createRun(results),
+        conditions,
+        fingerprints: { ...fingerprintsOf(before), expects: (_storyId, file) => file !== "worker.js" },
+        requestedFiles: new Map([["worker.js", bytes("work()")]]),
+        traces
+      })
+
+      return Object.keys(saved!.stories)
+    }
+
+    expect(saveWith(["worker.js"])).toEqual(["button/default"])
+    expect(saveWith([])).toEqual([])
+  })
+
   it("keeps nothing when a later run couldn't be certain", () => {
     const options = {
       run: createRun([]),

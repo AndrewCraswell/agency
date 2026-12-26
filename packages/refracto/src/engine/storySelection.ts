@@ -183,11 +183,20 @@ export function saveCaptures(options: {
     return null
   }
 
+  const seenFiles = new Set([...traces.values()].flatMap(({ files }) => files))
+  const storyIds = [...fingerprints.stories.keys()]
+
+  // A page doesn't report the script of a service worker. When no story should ask for such a file, any of them can depend
+  // on it.
+  const hasUnknownFile = [...requestedFiles.keys()].some(
+    (file) => !seenFiles.has(file) && !storyIds.some((storyId) => fingerprints.expects(storyId, file))
+  )
+
   const stories = run.results.flatMap(({ key, storyId, mode, outcome }): [string, SavedStory][] => {
     const fingerprint = fingerprintCapture(fingerprints, storyId, run.modes[mode])
     const { externalAnswers = null, files = [] } = traces.get(key) ?? {}
     // It asked for a file that nobody expected it to, so its fingerprint isn't complete.
-    const isSurprising = files.some((file) => !fingerprints.expects(storyId, file))
+    const isSurprising = hasUnknownFile || files.some((file) => !fingerprints.expects(storyId, file))
 
     if (outcome.status !== "captured" || fingerprint === null || !externalAnswers || isSurprising) {
       return []

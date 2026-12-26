@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { hashBytes } from "../../hash.ts"
 import { readNames, type FinishedStorybook, type Piece } from "./pieces.ts"
-import { findEndOfValue } from "./scriptText.ts"
+import { findEndOfValue, findNextCode } from "./scriptText.ts"
 
 /*
  * Vite writes a file for each story file, and more for what several of them share. One script has a list with a line for each
@@ -13,8 +13,8 @@ const ASSETS_DIR = "assets/"
 /** The names of files to load early. Vite lists them once for each script, and then refers to them by number. */
 const PRELOAD_TABLE = /__vite__mapDeps=\(i,m=__vite__mapDeps,d=\(m\.f\|\|\(m\.f=(\[[^\]]*\])\)\)\)=>i\.map\(i=>d\[i\]\)/
 
-/** A module of another bundler: `"./src/Button.tsx":(e,t,n)=>{…}`. What loads a story file never gets anything. */
-const HAS_PARAMETERS = /^"[^"\n]*":\s*(?:async\s*)?(?:[\w$]+\s*=>|(?:function\s*[\w$]*\s*)?\(\s*[^)\s])/
+/** A module of another bundler: `(e,t,n)=>{…}`. What loads a story file never gets anything. */
+const HAS_PARAMETERS = /^(?:\(\s*)?(?:async\b\s*)?(?:[\w$]+\s*=>|(?:function\b\s*[\w$]*\s*)?\(\s*[^()\s])/
 const PRELOAD_LIST = /__vite__mapDeps\(\[([\d,]*)\]\)/g
 
 /** Takes apart a build that has a file for each story file. Returns null when it doesn't look as expected. */
@@ -132,12 +132,13 @@ function takeStoryList(
         storyFile,
         start,
         end: findEndOfValue(text, start + key.length),
-        isOnly: !text.includes(key, start + 1)
+        isOnly: !text.includes(key, start + 1),
+        isModule: HAS_PARAMETERS.test(text.slice(findNextCode(text, start + key.length)))
       }
     })
     .toSorted((a, b) => a.start - b.start)
 
-  if (places.some(({ end, isOnly }) => end === null || !isOnly)) {
+  if (places.some(({ end, isOnly, isModule }) => end === null || !isOnly || isModule)) {
     return null
   }
 
@@ -146,13 +147,7 @@ function takeStoryList(
   let position = 0
 
   for (const { storyFile, start, end } of places) {
-    const line = text.slice(start, end!)
-
-    if (HAS_PARAMETERS.test(line)) {
-      return null
-    }
-
-    lines.set(storyFile, line)
+    lines.set(storyFile, text.slice(start, end!))
     rest += text.slice(position, start)
     position = text[end!] === "," ? end! + 1 : end!
   }

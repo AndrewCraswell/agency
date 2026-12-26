@@ -4,9 +4,9 @@ import { parseArgs } from "node:util"
 import { sum, sumBy } from "es-toolkit"
 import { localFiles } from "../src/adapters/localFiles.ts"
 import { localRunner } from "../src/adapters/localRunner.ts"
-import { fingerprintViteBuild } from "../src/adapters/viteBuild.ts"
 import type { FarmSession } from "../src/contracts/captureFarm.ts"
 import type { CaptureMode } from "../src/contracts/captureMode.ts"
+import { parseKey } from "../src/engine/capturePlan.ts"
 import { applyDecisions } from "../src/engine/decisions.ts"
 import type { MachineAnswer, MachineTimes } from "../src/engine/farmCrew.ts"
 import { summarizeRun } from "../src/engine/gate.ts"
@@ -108,8 +108,7 @@ const run = await runStorybook({
   farm: session,
   blobs: farm.images,
   records: { ...records, saveRun: async () => undefined },
-  fingerprintStories: values.changed ? changeStories(Number(values.changed)) : fingerprintViteBuild,
-  ...(since && { onlyChangedSince: since }),
+  ...(since && { onlyChangedSince: changeStories(since, Number(values.changed)) }),
   onStart: ({ reason, total }) => {
     if (reason) {
       console.warn(`Captures all ${total}, because ${reason}`)
@@ -140,20 +139,17 @@ if (values.save) {
 }
 
 /** Makes this share of the stories look as if a file that they load had changed. They are spread over the whole Storybook. */
-function changeStories(percent: number): typeof fingerprintViteBuild {
-  return async (buildDir) => {
-    const fingerprints = await fingerprintViteBuild(buildDir)
-    const isChanged = (index: number) => Math.floor((index * percent) / 100) < Math.floor(((index + 1) * percent) / 100)
+function changeStories(captures: SavedCaptures, percent: number): SavedCaptures {
+  const ids = [...new Set(Object.keys(captures.stories).map((key) => parseKey(key).storyId))]
+  const isChanged = (index: number) => Math.floor((index * percent) / 100) < Math.floor(((index + 1) * percent) / 100)
+  const changed = new Set(ids.filter((_id, index) => isChanged(index)))
 
-    return (
-      fingerprints && {
-        ...fingerprints,
-        stories: new Map(
-          [...fingerprints.stories].map(([id, hash], index) => [id, isChanged(index) ? `changed ${hash}` : hash])
-        )
-      }
-    )
-  }
+  const stories = Object.entries(captures.stories).map(([key, story]) => [
+    key,
+    changed.has(parseKey(key).storyId) ? { ...story, fingerprint: `changed ${story.fingerprint}` } : story
+  ])
+
+  return { ...captures, stories: Object.fromEntries(stories) }
 }
 
 /** Notes when each step of a run starts and ends. */
