@@ -9,8 +9,8 @@ import { findEndOfValue, findNextCode } from "./scriptText.ts"
  * One module has a list with a line for each story file: `"./Button.stories.tsx":["./src/Button.stories.tsx",["8y"]]`. The line
  * says which module it is, and the IDs of the files that the page needs for it.
  *
- * All text counts as it is, and so do those IDs. They only change when other modules end up in a file, and the bundler then
- * writes the code in it differently, too. Leaving them out saved no capture in any project that was tried.
+ * All text counts as it is, and so do those IDs, except for one thing. The bundler sometimes makes several files with the
+ * same content, and it's chance which of them a line gets. So one ID stands for all of those.
  */
 
 /**
@@ -23,7 +23,7 @@ const LISTS = [
 ]
 
 /** `.push([["8y"],{`, with the IDs of the file. */
-const MODULES_START = /\.push\(\s*\[\s*\[[^\]]*\]\s*,\s*\{/y
+const MODULES_START = /\.push\(\s*\[\s*\[([^\]]*)\]\s*,\s*\{/y
 
 const MODULE_NAME = /(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|([\w$]+))(?=\s*(?:[(:]|\/\*))/y
 
@@ -42,20 +42,23 @@ const CALLED_AT_ONCE = /["'`]\s*\)\s*\(/y
 const LIST_LINE =
   /("[^"\n]{1,1000}"\s*:\s*\[\s*"([^"\n]{1,1000})"((?:\s*,\s*(?:\d+|"[^"\n]*"|\[[^[\]]*\])){0,500})\s*,?\s*\])\s*,?\s*/g
 
-/** The ID of a file that a module loads on demand. */
-const LOADED_ID = /\.e\(\s*(?:\/\*[^]*?\*\/\s*)?("[^"\n]*"|\d\w*)/g
+/** The IDs of files in a line, which have a list of their own. A number before it says how to import the story. */
+const LIST_OF_IDS = /\[[^[\]]*\]/g
+
+/** The ID of a file that a module loads on demand, as in `n.e(8)`, or that it makes an address from, as in `n.u(8)`. */
+const LOADED_ID = /\.[eu]\(\s*(?:\/\*[^]*?\*\/\s*)?("[^"\n]*"|\d\w*)/g
+
+/** What a module gets: `(e,t,n){…}`, `e=>{…}`, `((e,t,n)=>{…})`, or `function(e,t,n){…}`. */
+const PARAMETERS =
+  /^\(*\s*(?:function\b\s*[\w$]*\s*)?(?:([\w$]+)\s*=>|\(\s*((?:[\w$]+(?:\s*,\s*[\w$]+)*)?)\s*\)\s*(?:=>|\{))/
 
 const FILE_ID = /"[^"\n]*"|\d\w*/g
+const NUMBER = /(?<![\w$])\d\w*/g
 
 /** `\"`, or a letter by its number, as in `\xfc`, `\u00fc`, and `\u{fc}`. */
 const ESCAPE = /\\(?:x([\da-fA-F]{2})|u([\da-fA-F]{4})|u\{([\da-fA-F]{1,5})\}|(.))/g
 
-/** Finds everything between two quotes of a kind. That includes text between two strings, which is never a module's name. */
-const QUOTED = [
-  /"((?:[^"\\\n]|\\.){1,5000})(?=")/g,
-  /'((?:[^'\\\n]|\\.){1,5000})(?=')/g,
-  /`((?:[^`\\\n]|\\.){1,5000})(?=`)/g
-]
+const QUOTES = [`"`, "'", "`"]
 
 /** Tables in the start script that say what the files of each ID are called. They change with every edit to any file. */
 const FILE_TABLE = /([\w$]+)\.(u|miniCssF|k|h|f\.miniCss)\s*=(?=\s*(?:function\b|\(?[\w$#,\s]*\)?\s*=>))/g
@@ -81,14 +84,24 @@ interface Bundle {
   /** The code of each module. Two files can have a copy of the same one, with other names for the variables. */
   codeById: Map<string, Set<string>>
   modulesByFile: Map<string, readonly string[]>
+  /** The same for all files, with what only some of the rules need. */
+  contents: Map<string, FileContent>
   /** What the page runs besides, by file. */
   toRun: Map<string, string>
   /** A file whose modules can't be told apart. */
   unreadable: string | null
 }
 
+interface FileContent {
+  ids: readonly string[]
+  modules: readonly string[]
+  hash: string
+}
+
 interface ModulesStart {
   listName: string
+  /** The IDs of the file. */
+  ids: readonly string[]
   /** Where the first module starts. */
   index: number
 }
@@ -119,6 +132,7 @@ interface StoryLine {
 
 /** A list without the lines of story files, and those. */
 interface ListModule {
+  whole: string
   text: string
   ids: readonly string[]
   lines: readonly StoryLine[]
@@ -158,6 +172,7 @@ export async function readModulesInFiles(options: {
   const pageFiles = new Set(read(page).files)
   const otherStarts: string[] = []
   const starts: StartScript[] = []
+  const findModuleNames = createModuleFinder(codeById)
 
   const otherTexts = [...texts].flatMap(([file, text]): [string, string][] => {
     if (modulesByFile.has(file)) {
@@ -188,10 +203,16 @@ export async function readModulesInFiles(options: {
 
   const findStylesOf = (ids: readonly string[]) => ids.flatMap((id) => stylesById.get(id) ?? [])
 
+  // The styles of a file count by themselves, but only when it's known which ones those are. If not, only the ID shows a change.
+  const placedFiles = new Set([...pageFiles, ...[...stylesById.values()].flat()])
+  const loadsStyles = starts.length === 0 || starts.some(({ text }) => text.includes("stylesheet"))
+  const knowsStyles = !loadsStyles || files.every((file) => !file.endsWith(".css") || placedFiles.has(file))
+  const equalFiles = knowsStyles ? findEqualFiles(bundle) : new Map<string, string>()
+
   const readPiece = (text: string, styles: readonly string[] = []): Piece => {
     const { content, files: names } = read(text)
 
-    return { hash: hashBytes(content), uses: [...styles, ...names, ...findModuleNames(text, codeById)] }
+    return { hash: hashBytes(content), uses: [...styles, ...names, ...findModuleNames(text)] }
   }
 
   const storyLists = new Map<string, StoryList>()
@@ -199,7 +220,7 @@ export async function readModulesInFiles(options: {
 
   const modules = [...codeById].map(([id, codes]) => {
     const versions = [...codes].map((code) => {
-      const list = LIST_NAME.test(id) ? takeListLines(code, storyFiles) : null
+      const list = LIST_NAME.test(id) ? takeListLines(code, storyFiles, equalFiles) : null
       const loadedIds = [...code.matchAll(LOADED_ID)].map(([, id]) => readFileId(id!))
 
       for (const line of list?.lines ?? []) {
@@ -210,7 +231,7 @@ export async function readModulesInFiles(options: {
         storyLists.set(nameModule(id), {
           // Each file is there with and without its ending.
           storyFiles: [...new Set(list.lines.map(({ storyFile }) => storyFile))],
-          whole: readPiece(code, findStylesOf([...list.ids, ...list.lines.flatMap(({ ids }) => ids)]))
+          whole: readPiece(list.whole, findStylesOf([...list.ids, ...list.lines.flatMap(({ ids }) => ids)]))
         })
       }
 
@@ -254,11 +275,20 @@ export async function readModulesInFiles(options: {
     otherStarts,
     judgeUnused(names) {
       const unused = new Set(names)
-      const id = [...codeById.keys()].find((name) => unused.has(nameModule(name)))
+      const unusedIds = [...codeById.keys()].filter((id) => unused.has(nameModule(id)))
 
-      // Bundlers leave out what nobody uses, so something uses this module in a way that isn't known here. The same goes for
-      // styles. Any other file can be one that was only copied, and a run notices when a story asks for it. That wouldn't be
-      // enough for a style sheet, because a new one can appear without a change to any script.
+      const scripts = [
+        ...toRun.values(),
+        ...starts.map(({ text }) => text),
+        ...otherStarts.map((file) => texts.get(file)!)
+      ]
+
+      const leftovers = unusedIds.length > 0 ? findLeftovers(bundle, unused, [page, ...scripts]) : new Set<string>()
+      const id = unusedIds.find((name) => !leftovers.has(nameModule(name)))
+
+      // Apart from such files, bundlers leave out what nobody uses. So something uses this module in a way that isn't known here.
+      // The same goes for styles. Any other file can be one that was only copied, and a run notices when a story asks for it.
+      // That wouldn't be enough for a style sheet, because a new one can appear without a change to any script.
       return id === undefined
         ? { everyStory: names.filter((name) => name.endsWith(".css")) }
         : { reason: `Refracto can’t tell which stories use ${id}` }
@@ -280,18 +310,19 @@ function findBundle(
       continue
     }
 
-    const { listName, index } = start
+    const { listName } = start
 
     const bundle: Bundle = bundles.get(listName) ?? {
       codeById: new Map(),
       modulesByFile: new Map(),
+      contents: new Map(),
       toRun: new Map(),
       unreadable: null
     }
 
     bundles.set(listName, bundle)
 
-    addModules(bundle, file, text, index)
+    addModules(bundle, file, text, start)
   }
 
   const countStories = ({ codeById }: Bundle) => [...storyFiles].filter((file) => codeById.has(file)).length
@@ -311,9 +342,10 @@ function findModules(script: string): ModulesStart | null {
     pattern.lastIndex = start
     const listName = pattern.exec(script)?.[1]
     MODULES_START.lastIndex = pattern.lastIndex
+    const ids = listName === undefined ? undefined : MODULES_START.exec(script)?.[1]
 
-    if (listName !== undefined && MODULES_START.test(script)) {
-      return { listName, index: MODULES_START.lastIndex }
+    if (listName !== undefined && ids !== undefined) {
+      return { listName, ids: readFileIds(ids), index: MODULES_START.lastIndex }
     }
   }
 
@@ -321,10 +353,10 @@ function findModules(script: string): ModulesStart | null {
 }
 
 /** Takes the modules out of a file, and adds them to the others. */
-function addModules(bundle: Bundle, file: string, text: string, start: number): void {
-  const { codeById, modulesByFile, toRun } = bundle
-  const ids: string[] = []
-  let index = findNextCode(text, start)
+function addModules(bundle: Bundle, file: string, text: string, start: ModulesStart): void {
+  const { codeById, modulesByFile, contents, toRun } = bundle
+  const modules: string[] = []
+  let index = findNextCode(text, start.index)
 
   while (text[index] !== "}") {
     MODULE_NAME.lastIndex = index
@@ -341,14 +373,15 @@ function addModules(bundle: Bundle, file: string, text: string, start: number): 
 
     const id = removeEscapes(name[1] ?? name[2] ?? name[3]!)
     codeById.set(id, (codeById.get(id) ?? new Set()).add(text.slice(codeStart, end)))
-    ids.push(id)
+    modules.push(nameModule(id))
     index = findNextCode(text, text[end] === "," ? end + 1 : end)
   }
 
   const rest = text.slice(index)
+  contents.set(file, { ids: start.ids, modules, hash: hashBytes(text.slice(start.index)) })
 
   if (NOTHING_TO_RUN.test(rest)) {
-    modulesByFile.set(file, ids.map(nameModule))
+    modulesByFile.set(file, modules)
   } else {
     toRun.set(file, rest)
   }
@@ -373,17 +406,63 @@ function findDoubt({ codeById, unreadable }: Bundle, storyFiles: ReadonlySet<str
   return missing === undefined ? null : `Refracto can’t find ${missing} in the finished Storybook`
 }
 
+/**
+ * Finds what each file is loaded by. Besides its own ID, a file has those of smaller files that it includes, so that the page
+ * doesn't load them again. Files with the same modules include each other.
+ */
+function findOwnIds({ contents }: Bundle): ReadonlyMap<string, readonly string[]> {
+  const shortest = new Map<string, number>()
+
+  for (const { ids } of contents.values()) {
+    for (const id of ids) {
+      shortest.set(id, Math.min(ids.length, shortest.get(id) ?? ids.length))
+    }
+  }
+
+  return new Map([...contents].map(([file, { ids }]) => [file, ids.filter((id) => shortest.get(id) === ids.length)]))
+}
+
+/** Finds the IDs of files with the same content, and picks one of the IDs for all of those files. */
+function findEqualFiles(bundle: Bundle): ReadonlyMap<string, string> {
+  const ownIds = findOwnIds(bundle)
+  const groups = Map.groupBy(ownIds.keys(), (file) => JSON.stringify(ownIds.get(file)!.toSorted()))
+
+  return new Map(
+    [...groups.values()].flatMap((files) => {
+      const ids = ownIds.get(files[0]!)!.toSorted()
+      const hashes = new Set(files.map((file) => bundle.contents.get(file)!.hash))
+
+      return files.length === ids.length && hashes.size === 1 ? ids.map((id) => [id, ids[0]!] as const) : []
+    })
+  )
+}
+
 /** Takes the lines of the story files out of a list. */
-function takeListLines(code: string, storyFiles: ReadonlySet<string>): ListModule {
+function takeListLines(
+  code: string,
+  storyFiles: ReadonlySet<string>,
+  equalFiles: ReadonlyMap<string, string>
+): ListModule {
   const lines: StoryLine[] = []
   const otherIds: string[] = []
+
+  const nameEqualFiles = (end: string) =>
+    end.replaceAll(LIST_OF_IDS, (list) =>
+      list.replaceAll(FILE_ID, (id) => {
+        const first = equalFiles.get(readFileId(id))
+
+        return first === undefined ? id : JSON.stringify(first)
+      })
+    )
 
   const text = code.replaceAll(LIST_LINE, (_whole, line: string, quotedId: string, end: string) => {
     const storyFile = removeEscapes(quotedId)
     const ids = readFileIds(end)
+    const endStart = line.lastIndexOf(end)
+    const named = line.slice(0, endStart) + nameEqualFiles(line.slice(endStart))
 
     if (storyFiles.has(storyFile)) {
-      lines.push({ storyFile, text: line, ids })
+      lines.push({ storyFile, text: named, ids })
 
       return ""
     }
@@ -391,10 +470,63 @@ function takeListLines(code: string, storyFiles: ReadonlySet<string>): ListModul
     otherIds.push(...ids)
 
     // Whether a comma follows depends on the line after it, which can be one of those that go.
-    return `${line},`
+    return `${named},`
   })
 
-  return { text, ids: otherIds, lines }
+  return { whole: [text, ...lines.map((line) => line.text)].join("\n"), text, ids: otherIds, lines }
+}
+
+/**
+ * Finds the modules that nothing can run. The bundler makes a file for every `import()` in the source. When it then removes
+ * the code around one, because nobody runs that, the file stays.
+ *
+ * Any mention of a file's ID counts as a use, wherever the ID can stand for a file. If a module works out an ID while the page
+ * runs, it can be that of any file, so there are no leftovers. A story that still loads one asks for a file that nobody
+ * expects, and a run doesn't keep the result of such a story.
+ */
+function findLeftovers(bundle: Bundle, unused: ReadonlySet<string>, scripts: readonly string[]): ReadonlySet<string> {
+  const { codeById, contents } = bundle
+  const codes = [...codeById].flatMap(([id, versions]) => [...versions].map((code) => ({ id, code })))
+  const { lists = [], others = [] } = Object.groupBy(codes, ({ id }) => (LIST_NAME.test(id) ? "lists" : "others"))
+
+  if (others.some(({ code }) => worksOutFileId(code))) {
+    return new Set()
+  }
+
+  const text = [...scripts, ...lists.map(({ code }) => code)].join("\n")
+
+  const usedIds = new Set([
+    ...[...text.matchAll(NUMBER)].map(([number]) => readFileId(number)),
+    ...others.flatMap(({ code }) => [...code.matchAll(LOADED_ID)].map(([, id]) => readFileId(id!)))
+  ])
+
+  const isUsed = (id: string) => usedIds.has(id) || QUOTES.some((quote) => text.includes(quote + id + quote))
+  const ownIds = findOwnIds(bundle)
+  const isLeftover = (file: string) => unused.has(file) && !ownIds.get(file)!.some(isUsed)
+  const { left = [], used = [] } = Object.groupBy(contents.keys(), (file) => (isLeftover(file) ? "left" : "used"))
+  const modulesOf = (files: readonly string[]) => files.flatMap((file) => contents.get(file)!.modules)
+  const usedModules = new Set(modulesOf(used))
+
+  return new Set(modulesOf(left).filter((name) => !usedModules.has(name)))
+}
+
+/**
+ * Whether a module can load a file whose ID isn't in its code, as in `n.e(id)`. An app can do that with
+ * `__webpack_chunk_load__`. The third thing that a module gets loads modules and files. When it isn't certain what that is
+ * called, everything that looks like such a call counts.
+ */
+function worksOutFileId(code: string): boolean {
+  const [, only, list = only] = PARAMETERS.exec(code) ?? []
+  const names = list?.split(",").map((name) => name.trim())
+
+  if (names && names.length < 3) {
+    return false
+  }
+
+  const loader = names ? String.raw`(?<![\w$.])${names[2]!.replaceAll("$", String.raw`\$`)}\s*` : ""
+  const fixedId = String.raw`\s*\(\s*(?:/\*[^]*?\*/\s*)?(?:"[^"\n]*"|\d\w*)\s*[,)]`
+
+  return new RegExp(String.raw`${loader}\.\s*[eu](?![\w$])(?!${fixedId})`).test(code)
 }
 
 /** Takes the names of the files out of the script that loads them. The files themselves count for the stories that use them. */
@@ -452,28 +584,39 @@ function findStyles(files: readonly string[], tables: readonly string[]): Map<st
 }
 
 /** Finds the modules that a text mentions, in the order it does. A list that the text can use many times counts twice. */
-function findModuleNames(text: string, codeById: ReadonlyMap<string, unknown>): string[] {
-  const found: [index: number, name: string][] = []
+function createModuleFinder(codeById: ReadonlyMap<string, unknown>): (text: string) => string[] {
+  // The name of a module can be a whole image, and a letter in it can take six characters, as in `\u00fc`. Without any limit,
+  // a data file with one long text would take too much memory.
+  const longest = [...codeById.keys()].reduce((length, id) => Math.max(length, id.length * 6), 5000)
 
-  for (const pattern of QUOTED) {
-    // One by one, because a module can be a data file with millions of quoted words.
-    for (const { 0: whole, 1: quoted, index } of text.matchAll(pattern)) {
-      const id = removeEscapes(quoted!)
+  // Finds everything between two quotes of a kind. That includes text between two strings, which is never a module's name.
+  const quoted = QUOTES.map(
+    (quote) => new RegExp(String.raw`${quote}((?:[^${quote}\\\n]|\\.){1,${longest}})(?=${quote})`, "g")
+  )
 
-      if (!codeById.has(id)) {
-        continue
-      }
+  return (text) => {
+    const found: [index: number, name: string][] = []
 
-      found.push([index, nameModule(id)])
-      CALLED_AT_ONCE.lastIndex = index + whole.length
+    for (const pattern of quoted) {
+      // One by one, because a module can be a data file with millions of quoted words.
+      for (const { 0: whole, 1: content, index } of text.matchAll(pattern)) {
+        const id = removeEscapes(content!)
 
-      if (LIST_NAME.test(id) && !CALLED_AT_ONCE.test(text)) {
+        if (!codeById.has(id)) {
+          continue
+        }
+
         found.push([index, nameModule(id)])
+        CALLED_AT_ONCE.lastIndex = index + whole.length
+
+        if (LIST_NAME.test(id) && !CALLED_AT_ONCE.test(text)) {
+          found.push([index, nameModule(id)])
+        }
       }
     }
-  }
 
-  return found.toSorted(([a], [b]) => a - b).map(([, name]) => name)
+    return found.toSorted(([a], [b]) => a - b).map(([, name]) => name)
+  }
 }
 
 function readFileIds(list: string): string[] {

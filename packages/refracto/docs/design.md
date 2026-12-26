@@ -978,11 +978,20 @@ ways to keep the code in them:
 | Written by | Vite, with Rollup or Rolldown | webpack and Rspack, and so Next.js, Angular, and Rsbuild |
 | A piece is | A file | A module, which has its path as a name. Which modules share a file depends on the size of all of them, so only the modules count |
 | The list of stories | One script has a line for each story file | One module has a line for each story file, with the module and the IDs of the files that it needs |
-| A piece that no name leads to | Counts for every story, together with its path | A style sheet: counts for every story. A module: every story is captured, because something uses it in an unknown way. Any other file: every story is captured if one of them asked for it |
+| A piece that no name leads to | Counts for every story, together with its path | A style sheet: counts for every story. A module: every story is captured, because something uses it in an unknown way. A module in a file that nothing loads: doesn't count. Any other file: every story is captured if one of them asked for it |
 
-In the second format, the bundler gives each file an ID. Those IDs count like all other text. They only change when other
-modules end up in a file, and then the bundler writes the code in it differently, too. Leaving the IDs out saved no capture
-in any project of the benchmark. The short names that a minifier makes up for variables count as well. They can be different
+In the second format, the bundler gives each file an ID. Those IDs count like all other text, because one can stand for
+other modules after an edit. There is one exception. webpack sometimes writes two or more files with exactly the same
+modules, and it's chance which of them a story gets. The same commit, built twice, then gives some stories another ID. So
+Refracto treats the IDs of such files as one. It keeps them apart when it can't tell which style sheet comes with which ID.
+
+webpack also leaves files behind that nothing loads. It makes one for every `import()` in the source code. When the minifier
+later removes the code around an `import()`, because it never runs, the file stays. Refracto ignores the modules in such a
+file, but only if nothing mentions its ID: no module that loads files, no line in a list, and neither the page nor its
+scripts, which also load files at the start or early. If any module works out an ID while the page runs, it could be the ID
+of any file, so Refracto captures every story.
+
+The short names that a minifier makes up for variables count as well. They can be different
 after an edit to another module in the same file, but only a full JavaScript parser could tell them from other words for
 certain. Refracto takes only three things out of the script that starts the page: the tables with the names of all files,
 the list of files with styles, and the hash of the whole build.
