@@ -240,17 +240,79 @@ describe("a build with many modules in one file", () => {
     expect(after.shared).not.toBe(before.shared)
   })
 
-  it("doesn't mind other short names for the same variables", async () => {
-    const before = await read(build())
+  it.each<[string, (text: string) => string]>([
+    ["data that looks like the list of stories", (text) => `draw({"a":["./src/size.js","${text}"]})`],
+    ["data that looks like the line of a story", (text) => `draw({"${text}":["./src/menu.stories.ts","${text}"]})`],
+    ["a method that looks as if it loads a file", (text) => `draw.e("${text}").then(draw)`],
+    ["a word in a regular expression", (text) => `try{draw()}catch{}/^${text}$/.test(id)`],
+    ["the name of a field", (text) => `draw(new class extends Object{${text}=1})`]
+  ])("notices a change to %s", async (_name, write) => {
+    // Both words are the IDs of files, too.
+    const before = await read(build({ button: `load('./src/size.js');${write("card")}` }))
+    const after = await read(build({ button: `load('./src/size.js');${write("menu")}` }))
 
-    expect(findSame(before, await read(build({}, { names: ["n", "r", "e"] })))).toEqual(["button", "card", "menu"])
+    expect(findSame(before, after)).toEqual(["card", "menu"])
   })
 
-  it("keeps data that looks like the list of stories", async () => {
-    const withTags = (tag: string) =>
-      build({}, { modules: { "./src/size.js": `module.exports={"tags":["small","${tag}"]}` } })
+  it("notices a change to text in a style sheet that looks like a comment", async () => {
+    const withText = (text: string) => build({}, { styles: { button: `h1:after{content:"/*# ${text} */"}` } })
 
-    expect(findSame(await read(withTags("old")), await read(withTags("new")))).toEqual(["card", "menu"])
+    expect(findSame(await read(withText("one")), await read(withText("two")))).toEqual(["card", "menu"])
+  })
+
+  it("notices a change that another story gets from a file with quotes in its name", async () => {
+    const withQuotes = (text: string) =>
+      build(
+        {
+          card: `draw(load("./src/What's new.js"))`,
+          menu: `load('./src/items.js');draw(load('./font.js?{"family":"Inter"}'))`
+        },
+        { modules: { "./src/What's new.js": `module.exports='${text}'`, './font.js?{\\"family\\":\\"Inter\\"}': text } }
+      )
+
+    expect(findSame(await read(withQuotes("one")), await read(withQuotes("two")))).toEqual(["button"])
+  })
+
+  it.each<[string, (color: string) => Promise<string>]>([
+    [
+      "a script that the page loads itself",
+      async (color) =>
+        editFiles(
+          await build({}, { files: { "theme.js": `var ${color}="#111"` } }),
+          /^iframe\.html$/,
+          (page) => `${page}<script src="./theme.js"></script>`
+        )
+    ],
+    [
+      "code before the modules of a file",
+      async (color) => editFiles(await build(), /^main/, (script) => `window.color="${color}",${script}`)
+    ]
+  ])("never leaves out a story after a change to %s", async (_name, buildWith) => {
+    const before = await buildWith("fg")
+    const after = await buildWith("bg")
+    const isNoticed = (await readReason(after)) !== null || findSame(await read(before), await read(after)).length === 0
+
+    expect(isNoticed).toBe(true)
+  })
+
+  it("isn't confused by a bundle that was only copied", async () => {
+    const files = {
+      "chart.js": `(self.webpackChunkchart=self.webpackChunkchart||[]).push([[1],{23:e=>{e.exports=1}}]);`
+    }
+
+    const before = await read(build({}, { files }))
+    const after = await read(build({ card: "draw('Bigger card')" }, { files }))
+
+    expect(findSame(before, after)).toEqual(["button", "menu"])
+  })
+
+  it("reads a long table with a name that it doesn't expect", async () => {
+    const styles = Object.fromEntries(Array.from({ length: 40 }, (_, index) => [String(index + 10), "h1{color:red}"]))
+    const buildDir = await build({}, { styles: { ...styles, über: "h1{color:red}" } })
+
+    await editFiles(buildDir, /^runtime/, (script) => script.replaceAll(/"(\d\d|über)":1/g, "$1:1"))
+
+    expect(await readReason(buildDir)).toBeNull()
   })
 
   it("expects a story to ask for a file only if it has one of the story's modules", async () => {

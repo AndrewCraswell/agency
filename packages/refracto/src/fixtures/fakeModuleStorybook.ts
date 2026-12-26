@@ -12,12 +12,11 @@ interface ModuleStorybookOptions {
   files?: Texts
   /** Runs before every story. */
   preview?: string
-  /** What `module`, `exports`, and `load` are called. A minifier picks other letters after each change. */
-  names?: readonly [module: string, exports: string, load: string]
   /** Writes one statement to a line, with comments, like a build that isn't minified. */
   isSpacedOut?: boolean
 }
 
+const SHORT_NAMES = ["e", "t", "n"] as const
 const LONG_NAMES = ["__unused_webpack_module", "__webpack_exports__", "__webpack_require__"] as const
 const STORY_LIST = String.raw`./src lazy recursive ^\\.\\/.*$`
 
@@ -27,16 +26,9 @@ const STORY_LIST = String.raw`./src lazy recursive ^\\.\\/.*$`
  */
 export async function createFakeModuleStorybook(
   stories: Texts,
-  {
-    modules = {},
-    styles = {},
-    files = {},
-    preview = "",
-    names = ["e", "t", "n"],
-    isSpacedOut
-  }: ModuleStorybookOptions = {}
+  { modules = {}, styles = {}, files = {}, preview = "", isSpacedOut }: ModuleStorybookOptions = {}
 ): Promise<string> {
-  const [module, exports, load] = isSpacedOut ? LONG_NAMES : names
+  const [module, exports, load] = isSpacedOut ? LONG_NAMES : SHORT_NAMES
   const written: Record<string, string> = {}
 
   const rename = (code: string) =>

@@ -4,7 +4,7 @@ import { z } from "zod"
 import type { FingerprintResult } from "../../contracts/storyFingerprints.ts"
 import { hashBytes, hashCode } from "../../hash.ts"
 import { readFileForEachStory } from "./fileForEachStory.ts"
-import { hasModules, readModulesInFiles } from "./modulesInFiles.ts"
+import { readModulesInFiles } from "./modulesInFiles.ts"
 import { followPieces, TEXT_FILE, type FinishedStorybook } from "./pieces.ts"
 
 /*
@@ -106,20 +106,24 @@ async function takeApart(
     ].map(([file, bytes]) => [file, new TextDecoder().decode(bytes)])
   )
 
-  if ([...texts.values()].some(hasModules)) {
-    return readModulesInFiles({ page, files, texts, storyFiles, hashFiles: (names) => hashFiles(buildDir, names) })
+  const options = {
+    page,
+    files,
+    texts,
+    storyFiles,
+    hashFiles: (names: readonly string[]) => hashFiles(buildDir, names)
   }
 
+  const modules = await readModulesInFiles(options)
+
+  if (modules && !("reason" in modules)) {
+    return modules
+  }
+
+  // A script that was only copied into the Storybook can have modules, too.
   return (
-    (await readFileForEachStory({
-      page,
-      files,
-      texts,
-      storyFiles,
-      hashFiles: (names) => hashFiles(buildDir, names)
-    })) ?? {
-      reason: "Refracto doesn’t recognize the finished files of this Storybook"
-    }
+    (await readFileForEachStory(options)) ??
+    modules ?? { reason: "Refracto doesn’t recognize the finished files of this Storybook" }
   )
 }
 

@@ -1,6 +1,6 @@
 import { hashBytes } from "../../hash.ts"
 import { readNames, type FinishedStorybook, type Piece } from "./pieces.ts"
-import { findEndOfValue, findNextCode, normalizeScript } from "./scriptText.ts"
+import { findEndOfValue, findNextCode } from "./scriptText.ts"
 
 /*
  * webpack and Rspack put many modules into one file: `push([["8y"],{"./src/Button.tsx"(e,t,n){…}}])`. Each has its path as a
@@ -8,35 +8,86 @@ import { findEndOfValue, findNextCode, normalizeScript } from "./scriptText.ts"
  *
  * One module has a list with a line for each story file: `"./Button.stories.tsx":["./src/Button.stories.tsx",["8y"]]`. The line
  * says which module it is, and the IDs of the files that the page needs for it.
+ *
+ * Those IDs change with every edit, so they are left out where the bundler wrote them. All other text counts as it is.
  */
 
-const MODULES_START = /(?:["']use strict["'];\s*)?[^;{}]{1,400}?\.push\(\s*\[\s*\[[^\]]*\]\s*,\s*\{/y
+/**
+ * The list that all files of a bundle add their modules to: `(self.list=self.list||[])`, or
+ * `(Array.isArray(self.list)?self.list:self.list=[])`.
+ */
+const LISTS = [
+  /(?:["']use strict["'];\s*)?\(([\w$.]+(?:\["[^"\n]+"\])?)\s*=\s*\1\s*\|\|\s*\[\s*\]\s*\)/y,
+  /(?:["']use strict["'];\s*)?\(Array\.isArray\(([\w$.]+(?:\["[^"\n]+"\])?)\)\s*\?\s*\1\s*:\s*\(?\1\s*=\s*\[\s*\]\s*\)?\s*\)/y
+]
+
+/** `.push([["8y"],{`, with the IDs of the file. */
+const MODULES_START = /\.push\(\s*\[\s*\[([^\]]*)\]\s*,\s*\{/y
+
 const MODULE_NAME = /(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|([\w$]+))(?=\s*(?:[(:]|\/\*))/y
 
 /** What follows the modules in a file that has nothing to run. */
-const NOTHING_TO_RUN = /^\(\[\s*\]\s*\)\s*;?\s*$/
+const NOTHING_TO_RUN = /^\s*\}\s*\]\s*\)\s*;?\s*$/
+
+/** The files that have to be there before the page can start. */
+const FILES_TO_WAIT_FOR = /\.O\(0,\s*\[[^\]]*\]/
 
 /** A development build keeps the code of each module in a string. */
 const CODE_IN_STRING = /^[^{]{0,200}\{\s*(?:["']use strict["'];\s*)?eval\(/
 
+/** The bundler's name for a module with a list of files to choose from while the page runs. */
+const LIST_NAME = / lazy recursive\b/
+
 const LIST_LINE =
-  /"[^"\n]{1,1000}"\s*:\s*\[\s*"([^"\n]{1,1000})"((?:\s*,\s*(?:\d+|"[^"\n]*"|\[[^[\]]*\]))*)\s*,?\s*\]\s*,?\s*/g
+  /("[^"\n]{1,1000}"\s*:\s*\[\s*"([^"\n]{1,1000})")((?:\s*,\s*(?:\d+|"[^"\n]*"|\[[^[\]]*\])){0,500})\s*,?\s*\]\s*,?\s*/g
 
-/** Loads files on demand, and then goes on with a module in them. */
+/** The names that a module has for itself, its exports, and what loads other modules. */
+const PARAMETERS = /^(?:function\s*[\w$]*\s*)?\(([^()]*)\)/
+
 const LOAD_FILES =
-  /(?<![\w$#])(?:Promise\.all\(\s*\[(?:\s*[\w$#]+\.e\([^()]*\)\s*,?)+\s*\]\s*\)|[\w$#]+\.e\([^()]*\))(?=\s*\.then\()/g
+  /(?<![\w$#.])(?:Promise\.all\(\s*\[((?:\s*[\w$]+\.e\([^()]*\)\s*,?){1,500})\s*\]\s*\)|([\w$]+\.e\([^()]*\)))(?=\s*\.then\()/g
 
-const LOAD_FILE = /\.e\(\s*("[^"\n]*"|\d+)[^()]*\)/g
-const FILE_IDS = /\d+|"([^"]*)"/g
-const QUOTED = /["'`]([^"'`\n]{1,5000})(?=["'`])/g
+const LOAD_FILE = /([\w$]+)\.e\(\s*("[^"\n]*"|\d+)?([^()]*)\)/g
+
+const FILE_ID = /\d+|"([^"\n]*)"/g
+
+/** Finds everything between two quotes of a kind. That includes text between two strings, which is never a module's name. */
+const QUOTED = [
+  /"((?:[^"\\\n]|\\.){1,5000})(?=")/g,
+  /'((?:[^'\\\n]|\\.){1,5000})(?=')/g,
+  /`((?:[^`\\\n]|\\.){1,5000})(?=`)/g
+]
 
 /** Tables in the start script that say what the files of each ID are called. They change with every edit to any file. */
 const FILE_TABLE = /\.(u|miniCssF|k|h|f\.miniCss)\s*=(?=\s*(?:function\b|\(?[\w$#,\s]*\)?\s*=>))/g
 const BUILD_HASH = /^\s*(?:function\s*\(\)\s*\{\s*return|\(\)\s*=>)\s*\(?\s*"[\da-f]+"\s*\)?\s*;?\s*\}?\s*$/
-const IDS_WITH_STYLES = /\{\s*(?:(?:\d+|"[^"\n]+"|[\w$]+)\s*:\s*1\s*,?\s*)+\}/
+const IDS_WITH_STYLES = /\{\s*(?:"[^"\n]+"|[\w$]+)\s*:\s*1(?:\s*,\s*(?:"[^"\n]+"|[\w$]+)\s*:\s*1)*\s*,?\s*\}/
 
 /** One entry of such a table: `8:"card"`, `8===e?"card.css"`, or `if(8===e)return"card.css"`. */
-const TABLE_ENTRY = /(?:(\d+)|"([^"\n]+)"|([\w$]+))\s*(?::|===\s*[\w$#]+\s*(?:\?|\)\s*return))\s*"([^"\n]+)"/g
+const TABLE_ENTRY = /(?:"([^"\n]+)"|([\w$]+))\s*(?::|===\s*[\w$#]+\s*(?:\?|\)\s*return))\s*"([^"\n]+)"/g
+
+/** The last line of a file, with the name of a file that no story loads. */
+const SOURCE_MAP_LINK = /(?:\/\/|\/\*)# sourceMappingURL=[^\n*]*(?:\*\/)?\s*$/
+
+/** The files that belong together, because they add their modules to the same list. */
+interface Bundle {
+  /** The code of each module. Two files can have a copy of the same one, with other names for the variables. */
+  codeById: Map<string, Set<string>>
+  /** The IDs of the files, which the bundler uses to load them. */
+  fileIds: Set<string>
+  modulesByFile: Map<string, readonly string[]>
+  /** What the page runs besides, by file. */
+  toRun: Map<string, string>
+  /** A file whose modules can't be told apart. */
+  unreadable: string | null
+}
+
+interface ModulesStart {
+  listName: string
+  fileIds: readonly string[]
+  /** Where the first module starts. */
+  index: number
+}
 
 /** The script that starts the page, without the names of the files in it. */
 interface StartScript {
@@ -45,19 +96,26 @@ interface StartScript {
   styleTables: readonly string[]
 }
 
-interface ModuleFile {
-  modules: readonly (readonly [id: string, code: string])[]
-  /** What the page runs besides, or null if there is nothing else in the file. */
-  toRun: string | null
+/** A text without the IDs of files, and those. */
+interface WithoutFileIds {
+  text: string
+  ids: readonly string[]
+}
+
+interface StoryLine extends WithoutFileIds {
+  storyFile: string
+}
+
+interface ListModule extends WithoutFileIds {
+  lines: readonly StoryLine[]
 }
 
 const nameModule = (id: string) => `module ${id}`
 
-export function hasModules(script: string): boolean {
-  return findModules(script) !== null
-}
-
-/** Takes apart a build that keeps many modules in one file. Returns the reason when it can't be certain of something. */
+/**
+ * Takes apart a build that keeps many modules in one file. Returns the reason when it can't be certain of something, and null
+ * if no file has such modules.
+ */
 export async function readModulesInFiles(options: {
   page: string
   files: readonly string[]
@@ -65,108 +123,66 @@ export async function readModulesInFiles(options: {
   texts: ReadonlyMap<string, string>
   storyFiles: ReadonlySet<string>
   hashFiles(this: void, files: readonly string[]): Promise<ReadonlyMap<string, string>>
-}): Promise<FinishedStorybook | { reason: string }> {
-  const { page, files, texts, storyFiles, hashFiles } = options
-  const codeById = new Map<string, Set<string>>()
-  const modulesByFile = new Map<string, readonly string[]>()
-  /** What is left to read after the modules. */
-  const rest = new Map<string, string>()
-  const styleTables: string[] = []
+}): Promise<FinishedStorybook | { reason: string } | null> {
+  const { page, files, storyFiles, hashFiles } = options
+  const texts = new Map([...options.texts].map(([file, text]) => [file, text.replace(SOURCE_MAP_LINK, "")]))
+  const found = findBundle(texts, storyFiles)
 
-  for (const [file, text] of texts) {
-    if (file.endsWith(".css")) {
-      rest.set(file, text.replaceAll(/\/\*#[^]*?\*\//g, ""))
-      continue
-    }
-
-    const start = findModules(text)
-
-    if (start === null) {
-      const script = takeFileTables(normalizeScript(text))
-      rest.set(file, script.text)
-      styleTables.push(...script.styleTables)
-      continue
-    }
-
-    const content = takeModules(text, start)
-
-    if (!content) {
-      return { reason: `Refracto can’t read ${file} in this Storybook` }
-    }
-
-    for (const [id, code] of content.modules) {
-      codeById.set(id, (codeById.get(id) ?? new Set()).add(code))
-    }
-
-    if (content.toRun === null) {
-      const names = content.modules.map(([id]) => nameModule(id))
-      modulesByFile.set(file, names)
-    } else {
-      rest.set(file, content.toRun)
-    }
+  if (!found) {
+    return null
   }
 
-  const doubt = findDoubt(codeById, storyFiles)
+  const [listName, bundle] = found
+  const { codeById, modulesByFile, toRun } = bundle
+  const doubt = findDoubt(bundle, storyFiles)
 
   if (doubt !== null) {
     return { reason: doubt }
   }
 
-  const stylesById = findStyles(files, styleTables)
-  const stylesByStoryFile = new Map<string, readonly string[]>()
-  const read = readNames(files)
+  const styleTables: string[] = []
 
-  const findListedStyles = (ids: string) =>
-    [...ids.matchAll(FILE_IDS)].flatMap(([number, name]) => stylesById.get(name ?? number) ?? [])
-
-  const readPiece = (text: string): Piece => {
-    const styles: string[] = []
-
-    const withoutIds = text
-      .replaceAll(LIST_LINE, (line, quotedId: string, ids: string) => {
-        const id = removeEscapes(quotedId)
-
-        // Other data can look like such a line, and has to stay as it is.
-        if (!codeById.has(id)) {
-          return line
-        }
-
-        if (storyFiles.has(id)) {
-          stylesByStoryFile.set(id, [...(stylesByStoryFile.get(id) ?? []), ...findListedStyles(ids)])
-
-          return ""
-        }
-
-        styles.push(...findListedStyles(ids))
-
-        return line.replace(ids, "")
-      })
-      .replaceAll(LOAD_FILES, (calls) =>
-        calls.replaceAll(LOAD_FILE, (_call, id: string) => {
-          styles.push(...findListedStyles(id))
-
-          return ".e()"
-        })
-      )
-
-    const { content, files: names } = read(withoutIds)
-
-    const modules: string[] = []
-
-    // One by one, because a module can be a data file with millions of quoted words.
-    for (const [, quoted] of withoutIds.matchAll(QUOTED)) {
-      const id = removeEscapes(quoted!)
-
-      if (codeById.has(id)) {
-        modules.push(nameModule(id))
-      }
+  const otherTexts = [...texts].flatMap(([file, text]): [string, string][] => {
+    if (modulesByFile.has(file)) {
+      return []
     }
 
-    return { hash: hashBytes(content), uses: [...styles, ...names, ...modules] }
+    // Only the script that starts the page knows the list as well.
+    if (file.endsWith(".css") || toRun.has(file) || !text.includes(listName.slice(listName.lastIndexOf(".") + 1))) {
+      return [[file, toRun.get(file) ?? text]]
+    }
+
+    const script = takeFileTables(text.slice(findNextCode(text, 0)))
+    styleTables.push(...script.styleTables)
+
+    return [[file, script.text]]
+  })
+
+  const stylesById = findStyles(files, styleTables)
+  const isFileId = (id: string) => bundle.fileIds.has(id) || stylesById.has(id)
+  const findStylesOf = (ids: readonly string[]) => ids.flatMap((id) => stylesById.get(id) ?? [])
+  const read = readNames(files)
+
+  const readPiece = (text: string, styles: readonly string[] = []): Piece => {
+    const { content, files: names } = read(text)
+
+    return { hash: hashBytes(content), uses: [...styles, ...names, ...findModuleNames(text, codeById)] }
   }
 
+  const linesByStoryFile = new Map<string, Piece[]>([...storyFiles].map((file) => [file, []]))
+
   const modules = [...codeById].map(([id, codes]) => {
-    const versions = [...codes].map((code) => readPiece(normalizeScript(code)))
+    const versions = [...codes].map((code) => {
+      const list = LIST_NAME.test(id) ? takeListLines(code, storyFiles, isFileId) : null
+      const { text, ids } = takeLoadedFiles(list?.text ?? code, isFileId)
+
+      for (const line of list?.lines ?? []) {
+        linesByStoryFile.get(line.storyFile)?.push(readPiece(line.text, findStylesOf(line.ids)))
+      }
+
+      return readPiece(text, findStylesOf([...(list?.ids ?? []), ...ids]))
+    })
+
     const hashes = new Set(versions.map(({ hash }) => hash))
 
     return [
@@ -177,21 +193,25 @@ export async function readModulesInFiles(options: {
 
   const pieces = new Map<string, Piece>([
     ...modules,
-    ...[...rest].map(([file, text]) => [file, readPiece(text)] as const),
+    ...otherTexts.map(([file, text]) => [file, readPiece(text)] as const),
     // Other files can name one of these, which alone says nothing about the modules in it.
     ...[...modulesByFile.keys()].map((file) => [file, { hash: "", uses: [] }] as const)
   ])
 
   const pagePiece = readPiece(page)
-  const usedNames = new Set([pagePiece, ...pieces.values()].flatMap(({ uses }) => uses))
+
+  const usedNames = new Set(
+    [pagePiece, ...pieces.values(), ...[...linesByStoryFile.values()].flat()].flatMap(({ uses }) => uses)
+  )
+
   const otherFiles = await hashFiles([...usedNames].filter((name) => !pieces.has(name)))
 
   return {
     page: pagePiece,
     storyFiles: new Map(
-      [...storyFiles].map((file) => [
+      [...linesByStoryFile].map(([file, lines]) => [
         file,
-        { hash: "", uses: [nameModule(file), ...(stylesByStoryFile.get(file) ?? [])] }
+        { hash: lines.map(({ hash }) => hash).join(), uses: [nameModule(file), ...lines.flatMap(({ uses }) => uses)] }
       ])
     ),
     pieces: new Map([...pieces, ...[...otherFiles].map(([file, hash]) => [file, { hash, uses: [] }] as const)]),
@@ -207,8 +227,105 @@ export async function readModulesInFiles(options: {
   }
 }
 
+/** Finds the bundle with the stories. A copied script can be another one. */
+function findBundle(
+  texts: ReadonlyMap<string, string>,
+  storyFiles: ReadonlySet<string>
+): [listName: string, bundle: Bundle] | null {
+  const bundles = new Map<string, Bundle>()
+
+  for (const [file, text] of texts) {
+    const start = file.endsWith(".css") ? null : findModules(text)
+
+    if (!start) {
+      continue
+    }
+
+    const { listName, fileIds, index } = start
+
+    const bundle: Bundle = bundles.get(listName) ?? {
+      codeById: new Map(),
+      fileIds: new Set(),
+      modulesByFile: new Map(),
+      toRun: new Map(),
+      unreadable: null
+    }
+
+    bundles.set(listName, bundle)
+
+    for (const id of fileIds) {
+      bundle.fileIds.add(id)
+    }
+
+    addModules(bundle, file, text, index)
+  }
+
+  const countStories = ({ codeById }: Bundle) => [...storyFiles].filter((file) => codeById.has(file)).length
+
+  return (
+    [...bundles]
+      .toSorted(([, a], [, b]) => countStories(b) - countStories(a) || b.codeById.size - a.codeById.size)
+      .at(0) ?? null
+  )
+}
+
+/** Finds where the first module starts. Returns null for a script without any. */
+function findModules(script: string): ModulesStart | null {
+  const start = findNextCode(script, 0)
+
+  for (const pattern of LISTS) {
+    pattern.lastIndex = start
+    const listName = pattern.exec(script)?.[1]
+    MODULES_START.lastIndex = pattern.lastIndex
+    const ids = listName === undefined ? undefined : MODULES_START.exec(script)?.[1]
+
+    if (listName !== undefined && ids !== undefined) {
+      return { listName, fileIds: readFileIds(ids), index: MODULES_START.lastIndex }
+    }
+  }
+
+  return null
+}
+
+/** Takes the modules out of a file, and adds them to the others. */
+function addModules(bundle: Bundle, file: string, text: string, start: number): void {
+  const { codeById, modulesByFile, toRun } = bundle
+  const ids: string[] = []
+  let index = findNextCode(text, start)
+
+  while (text[index] !== "}") {
+    MODULE_NAME.lastIndex = index
+    const name = MODULE_NAME.exec(text)
+    const codeStart = MODULE_NAME.lastIndex
+    const end = name && findEndOfValue(text, codeStart)
+
+    if (!name || end === null || !",}".includes(text[end] ?? "-")) {
+      bundle.unreadable = file
+
+      return
+    }
+
+    const id = removeEscapes(name[1] ?? name[2] ?? name[3]!)
+    codeById.set(id, (codeById.get(id) ?? new Set()).add(text.slice(codeStart, end)))
+    ids.push(id)
+    index = findNextCode(text, text[end] === "," ? end + 1 : end)
+  }
+
+  const rest = text.slice(index)
+
+  if (NOTHING_TO_RUN.test(rest)) {
+    modulesByFile.set(file, ids.map(nameModule))
+  } else {
+    toRun.set(file, rest.replace(FILES_TO_WAIT_FOR, ".O(0,[]"))
+  }
+}
+
 /** Finds something in the modules that means that names don't lead from one to the next. */
-function findDoubt(codeById: ReadonlyMap<string, ReadonlySet<string>>, storyFiles: ReadonlySet<string>): string | null {
+function findDoubt({ codeById, unreadable }: Bundle, storyFiles: ReadonlySet<string>): string | null {
+  if (unreadable !== null) {
+    return `Refracto can’t read ${unreadable} in this Storybook`
+  }
+
   if ([...codeById.keys()].some((id) => /^\d+$/.test(id))) {
     return "the modules in this Storybook have numbers instead of names"
   }
@@ -222,36 +339,57 @@ function findDoubt(codeById: ReadonlyMap<string, ReadonlySet<string>>, storyFile
   return missing === undefined ? null : `Refracto can’t find ${missing} in the finished Storybook`
 }
 
-/** Returns where the first module starts, or null in a file without any. */
-function findModules(script: string): number | null {
-  MODULES_START.lastIndex = findNextCode(script, 0)
+/** Takes the lines of the story files out of a list, and the IDs of files out of the other lines. */
+function takeListLines(code: string, storyFiles: ReadonlySet<string>, isFileId: (id: string) => boolean): ListModule {
+  const lines: StoryLine[] = []
+  const ids: string[] = []
 
-  return MODULES_START.test(script) ? MODULES_START.lastIndex : null
-}
+  const text = code.replaceAll(LIST_LINE, (_line, start: string, quotedId: string, end: string) => {
+    const lineIds = readFileIds(end).filter(isFileId)
 
-/** Takes the modules out of a file. Returns null if it isn't clear where one of them ends. */
-function takeModules(text: string, start: number): ModuleFile | null {
-  const modules: [string, string][] = []
-  let index = findNextCode(text, start)
+    // How many files there are says nothing about the module, so the commas between them go, too.
+    const rest = end.replaceAll(FILE_ID, (id) => (isFileId(removeQuotes(id)) ? "" : id)).replaceAll(/[\s,]+/g, ",")
 
-  while (text[index] !== "}") {
-    MODULE_NAME.lastIndex = index
-    const name = MODULE_NAME.exec(text)
-    const codeStart = MODULE_NAME.lastIndex
-    const end = name && findEndOfValue(text, codeStart)
+    const lineText = `${start}${rest}],`
+    const storyFile = removeEscapes(quotedId)
 
-    if (!name || end === null || !",}".includes(text[end] ?? "-")) {
-      return null
+    if (storyFiles.has(storyFile)) {
+      lines.push({ storyFile, text: lineText, ids: lineIds })
+
+      return ""
     }
 
-    modules.push([removeEscapes(name[1] ?? name[2] ?? name[3]!), text.slice(codeStart, end)])
-    index = findNextCode(text, text[end] === "," ? end + 1 : end)
+    ids.push(...lineIds)
+
+    return lineText
+  })
+
+  return { text, ids, lines }
+}
+
+/** Takes out the IDs of the files that a module loads on demand, before it goes on with another module in them. */
+function takeLoadedFiles(code: string, isFileId: (id: string) => boolean): WithoutFileIds {
+  const loader = PARAMETERS.exec(code)?.[1]?.split(",")[2]?.trim()
+  const ids: string[] = []
+
+  if (loader === undefined) {
+    return { text: code, ids }
   }
 
-  const toRun = normalizeScript(`([${text.slice(index + 1)}`)
+  const text = code.replaceAll(LOAD_FILES, (whole, many: string | undefined, one: string | undefined) => {
+    const calls = [...(many ?? one!).matchAll(LOAD_FILE)]
+    const loaded = calls.map(([, , id = ""]) => removeQuotes(id))
 
-  // The other files that have to be there first.
-  return { modules, toRun: NOTHING_TO_RUN.test(toRun) ? null : toRun.replace(/\.O\(0,\s*\[[^\]]*\]/, ".O(0,[]") }
+    if (!calls.every(([, name, , more]) => name === loader && more === "") || !loaded.every(isFileId)) {
+      return whole
+    }
+
+    ids.push(...loaded)
+
+    return `${loader}.e()`
+  })
+
+  return { text, ids }
 }
 
 /** Takes the names of the files out of the script that loads them. The files themselves count for the stories that use them. */
@@ -292,13 +430,39 @@ function findStyles(files: readonly string[], tables: readonly string[]): Map<st
   const styles = files.filter((file) => file.endsWith(".css"))
   const found = new Map<string, readonly string[]>()
 
-  for (const [, number, quoted, word, name] of tables.flatMap((table) => [...table.matchAll(TABLE_ENTRY)])) {
-    const id = number ?? quoted ?? word!
+  for (const [, quoted, word, name] of tables.flatMap((table) => [...table.matchAll(TABLE_ENTRY)])) {
+    const id = quoted ?? word!
     const matches = styles.filter((file) => file.includes(name!))
     found.set(id, [...new Set([...(found.get(id) ?? []), ...matches])])
   }
 
   return found
+}
+
+/** Finds the modules that a text mentions, in the order it does. */
+function findModuleNames(text: string, codeById: ReadonlyMap<string, unknown>): string[] {
+  const found: [index: number, name: string][] = []
+
+  for (const pattern of QUOTED) {
+    // One by one, because a module can be a data file with millions of quoted words.
+    for (const { 1: quoted, index } of text.matchAll(pattern)) {
+      const id = removeEscapes(quoted!)
+
+      if (codeById.has(id)) {
+        found.push([index, nameModule(id)])
+      }
+    }
+  }
+
+  return found.toSorted(([a], [b]) => a - b).map(([, name]) => name)
+}
+
+function readFileIds(list: string): string[] {
+  return [...list.matchAll(FILE_ID)].map(([id]) => removeQuotes(id))
+}
+
+function removeQuotes(id: string): string {
+  return id.replaceAll('"', "")
 }
 
 function removeEscapes(quoted: string): string {

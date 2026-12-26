@@ -1,105 +1,70 @@
 /*
- * Just enough JavaScript to find where a value ends, and to tell a variable from a property. Bundlers write a module of the
- * app next to the next one in the same file, so this is what keeps them apart.
+ * Just enough JavaScript to find where a value ends. Bundlers write a module of the app next to the next one in the same file,
+ * so this is what keeps them apart.
  */
 
 type PartKind = "comment" | "mark" | "pattern" | "space" | "string" | "template" | "word"
 
-/** What a bracket holds. It decides whether a slash after it divides, and whether a word in it is the name of a property. */
-type Bracket = "block" | "class" | "condition" | "group" | "insert" | "list" | "object"
+/** What a bracket holds. It decides whether a slash after it divides, or starts a regular expression. */
+type Bracket = "block" | "condition" | "group" | "insert" | "list" | "object"
 
 const CLOSED_BY: Readonly<Record<")" | "]" | "}", readonly Bracket[]>> = {
   ")": ["condition", "group"],
   "]": ["list"],
-  "}": ["block", "class", "object"]
+  "}": ["block", "object"]
 }
 
 interface Reader {
-  /** The brackets that are open, from the outside in. */
-  open: Bracket[]
+  /** The brackets that are open, from the outside in, each with the question marks that still need their colon. */
+  open: { bracket: Bracket; questions: number }[]
   /** The last word or mark. A quote stands for any text or pattern, and a letter for the name of a property. */
   last: string
   /** The last bracket that closed. */
   closed: Bracket
-  /** Whether the name of a method comes next, as after `async` or `get`. */
-  isKeyNext: boolean
-  /** How many brackets were open at the last `class` whose body hasn't started. */
-  classDepth: number
 }
 
-interface Place {
-  /** How many brackets are open. */
-  depth: number
-  /** Whether a word here names a property or a method, such as `a` in `{ a: 1 }`. */
-  isKey: boolean
-  /** Whether a word here follows a dot. */
-  isProperty: boolean
-}
-
-const WORD = /[\p{ID_Continue}$\u200c\u200d]+/uy
+/** A number, which can have a dot at its end, or a word. */
+const WORD = /\.?\d[\w.]*|[\p{ID_Continue}$\u200c\u200d]+/uy
 const SPACE = /\s+/y
-const MARK = /=>|\+\+|--|\.\.\.|\?\.(?!\d)|[^]/uy
+const MARK = /=>|\+\+|--|\.\.\.|\?\?|\?\.(?!\d)|[^]/uy
 
 const BEFORE_CONDITION = new Set(["if", "while", "for", "with"])
-const BEFORE_BLOCK = new Set(["", ")", ";", "{", "}", "=>", "do", "else", "finally", "static", "try"])
 
+/** Words with a value after them. A slash then starts a regular expression, and a brace an object. */
 const BEFORE_VALUE = new Set(
-  "await case delete do else extends in instanceof new of return throw typeof void yield".split(" ")
+  "await case delete do else extends in instanceof new return throw typeof void yield".split(" ")
 )
 
-const MODIFIERS = new Set(["*", "async", "get", "set", "static"])
+const BEFORE_BLOCK = new Set(["", ")", ";", "{", "}", "=>", "]", '"', "do", "else"])
 
-/** Words that are as short as the names that a minifier makes up. */
-const SHORT_KEYWORDS = new Set(["as", "do", "if", "in", "of"])
-const LONGEST_MADE_UP_NAME = 2
+/** Other words with an object after them. `of` can also be a short name that a minifier made up. */
+const BEFORE_OBJECT = new Set(["const", "default", "export", "import", "let", "of", "var"])
 
 /**
  * Finds where a value ends: at the next comma, semicolon, or closing bracket that isn't inside it. Returns null for text that
  * doesn't seem to be JavaScript.
  */
 export function findEndOfValue(text: string, start: number): number | null {
-  return scan(
-    text,
-    start,
-    (kind, from, _to, { depth }) => kind === "mark" && depth === 0 && ",;)]}".includes(text[from]!)
-  )
-}
+  const reader: Reader = { open: [], last: "", closed: "group" }
+  let index = start
 
-/**
- * Leaves out comments, and numbers short variables in the order they appear in. A minifier gives the shortest names to the
- * variables that a whole file uses most. So an edit to one module renames the variables of all others in the file.
- */
-export function normalizeScript(text: string): string {
-  const numbers = new Map<string, number>()
-  const parts: string[] = []
+  while (index < text.length) {
+    const kind = nameKind(text, index, reader)
 
-  const end = scan(text, 0, (kind, from, to, { isKey, isProperty }) => {
-    const part = text.slice(from, to)
-
-    if (kind === "comment") {
-      return false
+    if (kind === "mark" && reader.open.length === 0 && ",;)]}".includes(text[index]!)) {
+      return index
     }
 
-    const isMadeUp =
-      kind === "word" && part.length <= LONGEST_MADE_UP_NAME && !/^\d/.test(part) && !SHORT_KEYWORDS.has(part)
+    const end = findEndOfPart(text, index, kind)
 
-    const next = isMadeUp && isKey ? (text[findNextCode(text, to)] ?? "") : ""
-
-    if (!isMadeUp || isProperty || (isKey && !",}=".includes(next))) {
-      parts.push(part)
-
-      return false
+    if (end === null || !moveOn(reader, kind, text.slice(index, end))) {
+      return null
     }
 
-    const number = numbers.get(part) ?? numbers.size
-    numbers.set(part, number)
-    // `{ a }` is short for `{ a: a }`, where only the second one is a variable.
-    parts.push(isKey ? `${part}:#${number}` : `#${number}`)
+    index = end
+  }
 
-    return false
-  })
-
-  return end === text.length ? parts.join("") : text
+  return reader.open.length === 0 ? index : null
 }
 
 /** Skips spaces and comments. */
@@ -127,48 +92,6 @@ function isComment(text: string, index: number): boolean {
   return text[index] === "/" && (text[index + 1] === "*" || text[index + 1] === "/")
 }
 
-/**
- * Reads a script part by part until `visit` returns true, and returns where that part starts. Returns the length of the text if
- * it gets to the end, and null if it can't make sense of the text.
- */
-function scan(
-  text: string,
-  start: number,
-  visit: (kind: PartKind, from: number, to: number, place: Place) => boolean
-): number | null {
-  const reader: Reader = { open: [], last: "", closed: "group", isKeyNext: false, classDepth: -1 }
-  let index = start
-
-  while (index < text.length) {
-    const kind = nameKind(text, index, reader)
-    const end = findEndOfPart(text, index, kind)
-
-    if (end === null) {
-      return null
-    }
-
-    const { open, last } = reader
-
-    const place = {
-      depth: open.length,
-      isKey: isKeyPlace(reader),
-      isProperty: last === "." || last === "?." || last === "#"
-    }
-
-    if (visit(kind, index, end, place)) {
-      return index
-    }
-
-    if (!moveOn(reader, kind, text.slice(index, end), place)) {
-      return null
-    }
-
-    index = end
-  }
-
-  return reader.open.length === 0 ? index : null
-}
-
 function nameKind(text: string, index: number, { open, last, closed }: Reader): PartKind {
   const character = text[index]!
 
@@ -180,7 +103,7 @@ function nameKind(text: string, index: number, { open, last, closed }: Reader): 
     return isValueNext(last, closed) ? "pattern" : "mark"
   }
 
-  if (character === "`" || (character === "}" && open.at(-1) === "insert")) {
+  if (character === "`" || (character === "}" && open.at(-1)?.bracket === "insert")) {
     return "template"
   }
 
@@ -219,37 +142,11 @@ function findEndOfPart(text: string, start: number, kind: PartKind): number | nu
   }
 }
 
-function isKeyPlace({ open, last, isKeyNext }: Reader): boolean {
-  const inside = open.at(-1)
-
-  return (
-    isKeyNext ||
-    (inside === "object" && (last === "{" || last === ",")) ||
-    (inside === "class" && (last === "{" || last === "}" || last === ";"))
-  )
-}
-
 /** Remembers a part that was read. Returns false if it closes a bracket of another kind than the last one that opened. */
-function moveOn(reader: Reader, kind: PartKind, part: string, { isKey, isProperty }: Place): boolean {
+function moveOn(reader: Reader, kind: PartKind, part: string): boolean {
   const { open, last } = reader
 
   if (kind === "comment" || kind === "space") {
-    return true
-  }
-
-  reader.isKeyNext = isKey && MODIFIERS.has(part)
-
-  if (kind === "template") {
-    if (part.startsWith("}")) {
-      open.pop()
-    }
-
-    if (part.endsWith("{")) {
-      open.push("insert")
-    }
-
-    reader.last = part.endsWith("{") ? "(" : '"'
-
     return true
   }
 
@@ -259,47 +156,84 @@ function moveOn(reader: Reader, kind: PartKind, part: string, { isKey, isPropert
     return true
   }
 
-  if (last === "class" && ":(,}".includes(part)) {
-    // It was the name of a property.
-    reader.classDepth = -1
+  if (kind === "template") {
+    if (part.startsWith("}")) {
+      open.pop()
+    }
+
+    const isInsertNext = part.endsWith("${")
+
+    if (isInsertNext) {
+      open.push({ bracket: "insert", questions: 0 })
+    }
+
+    reader.last = isInsertNext ? "(" : '"'
+
+    return true
   }
 
-  if (part === "class" && !isProperty) {
-    reader.classDepth = open.length
-  } else if (part === "(") {
-    open.push(BEFORE_CONDITION.has(last) ? "condition" : "group")
-  } else if (part === "[") {
-    open.push("list")
-  } else if (part === "{" && reader.classDepth === open.length) {
-    open.push("class")
-    reader.classDepth = -1
-  } else if (part === "{") {
-    // Takes braces for an object when in doubt, because names in an object stay as they are.
-    open.push(BEFORE_BLOCK.has(last) ? "block" : "object")
-  } else if (part === ")" || part === "]" || part === "}") {
-    reader.closed = open.pop() ?? "insert"
+  if (kind === "word") {
+    reader.last = [".", "?.", "#"].includes(last) ? "a" : part
 
-    if (!CLOSED_BY[part].includes(reader.closed)) {
+    return true
+  }
+
+  reader.last = part
+  const inside = open.at(-1)
+
+  if (part === "?" && inside) {
+    inside.questions += 1
+  } else if (part === ":" && inside) {
+    if (inside.questions > 0) {
+      inside.questions -= 1
+    } else if (inside.bracket === "block") {
+      // It ends `case 1`, `default`, or the name of a loop, and a new statement starts.
+      reader.last = ";"
+    }
+  } else if (part === "(") {
+    open.push({ bracket: BEFORE_CONDITION.has(last) ? "condition" : "group", questions: 0 })
+  } else if (part === "[") {
+    open.push({ bracket: "list", questions: 0 })
+  } else if (part === "{") {
+    open.push({ bracket: isBlockNext(last) ? "block" : "object", questions: 0 })
+  } else if (part === ")" || part === "]" || part === "}") {
+    const closed = open.pop()?.bracket
+
+    if (closed === undefined || !CLOSED_BY[part].includes(closed)) {
       return false
     }
-  }
 
-  reader.last = kind === "word" && isProperty ? "a" : part
+    reader.closed = closed
+  }
 
   return true
 }
 
-/** Whether a value comes next, and not an operator. A slash then starts a regular expression. */
+/** Whether a brace starts a block, a function, or a class, and not an object. */
+function isBlockNext(last: string): boolean {
+  return BEFORE_BLOCK.has(last) || (isWord(last) && !BEFORE_VALUE.has(last) && !BEFORE_OBJECT.has(last))
+}
+
+/** Whether a value comes next, and not an operator. */
 function isValueNext(last: string, closed: Bracket): boolean {
   if (last === ")") {
     return closed === "condition"
   }
 
+  // Nobody divides a function or a class, so a new statement starts here.
   if (last === "}") {
     return closed === "block"
   }
 
-  return /^[\p{ID_Continue}$"\]]|^(?:\+\+|--)$/u.test(last) ? BEFORE_VALUE.has(last) : true
+  if (isWord(last)) {
+    return BEFORE_VALUE.has(last)
+  }
+
+  return !['"', "]", "++", "--"].includes(last)
+}
+
+function isWord(part: string): boolean {
+  return /^[\p{ID_Continue}$.]*[\p{ID_Continue}$]/u.test(part)
 }
 
 function findEndOfComment(text: string, start: number): number | null {
