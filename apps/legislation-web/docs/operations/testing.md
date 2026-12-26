@@ -20,12 +20,12 @@ Run from W (`apps/legislation-web`), or use `pnpm --filter legislation-web <scri
 
 | Command | Scope |
 | --- | --- |
-| `pnpm test` | W fast tests and every Storybook story; accepts an optional test-file filter. |
+| `pnpm test` | W fast tests; accepts an optional test-file filter. |
 | `pnpm test:watch` | Web tests in watch mode. |
 | `pnpm test:backend` | W API, query and serving units, not core or worker tests. |
 | `pnpm test:database` | Real-database suites, run one file at a time. |
 | `pnpm test:acceptance` | Built Next.js routing and smoke-harness tests. Builds and starts a local production server. |
-| `pnpm test:coverage` | The same tests as `pnpm test`, with coverage. |
+| `pnpm test:coverage` | W web and backend coverage profiles. |
 | `pnpm test:webhook-verification-receiver` | Node receiver tests, excluded from Vitest. |
 
 Use an exact file for focused work, including files outside the web project:
@@ -128,11 +128,13 @@ fail, or when an error boundary catches an error in it. The last check is in `.s
 boundary shows its fallback and Storybook would count the story as working. `pnpm storybook:build` finds none of these:
 it passes even when every story is broken.
 
-Stories run at 1200 by 900 pixels unless they set their own viewport. Run one file, or only the stories, with:
+CI runs these tests on every pull request. The push hook and `pnpm verify` don't, so running them locally is optional.
+
+Stories run at 1200 by 900 pixels unless they set their own viewport. Run all stories, or one file, with:
 
 ```powershell
-pnpm test DiffViewer.stories
 pnpm exec vp test run --project storybook
+pnpm exec vp test run --project storybook DiffViewer
 ```
 
 The project needs the Chromium that matches the app's Playwright version. Install it once, and again after a Playwright

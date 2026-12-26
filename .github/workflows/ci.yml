@@ -41,6 +41,8 @@ jobs:
     name: Required verification
     uses: betterapps-hq/pipelines/.github/workflows/ci-verify.yml@main
     with:
+      # Storybook tests stay out of the push hook and `pnpm verify`, so CI runs them here.
+      command: pnpm verify && pnpm --filter legislation-web exec vp test run --project storybook
       # The full history this job has always fetched.
       fetch-depth: 0
       # A called workflow doesn't get this one's env, so its settings go here. Vitest's workers are capped to keep

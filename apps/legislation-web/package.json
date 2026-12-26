@@ -39,11 +39,11 @@
     "smoke:dependencies": "node scripts/smoke-dependencies.mjs",
     "smoke:foundation": "node scripts/smoke-foundation.mjs",
     "smoke:local": "node scripts/smoke-local.mjs",
-    "test": "vp test run --project web --project backend --project storybook",
+    "test": "vp test run --project web --project backend",
     "test:backend": "vp test run --project backend",
     "test:database": "vp test run --project database",
     "test:acceptance": "vp test run --project acceptance",
-    "test:coverage": "vp test run --project web --project backend --project storybook --coverage",
+    "test:coverage": "vp test run --project web --project backend --coverage",
     "test:webhook-verification-receiver": "node --test scripts/webhook-verification-receiver/receiver.test.mjs",
     "test:watch": "vp test --project web --project backend",
     "tool": "node scripts/tool.mjs"
