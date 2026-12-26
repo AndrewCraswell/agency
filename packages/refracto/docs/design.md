@@ -52,7 +52,7 @@ export default defineConfig({
 |---|---|---|
 | `contracts/` | Adapter interfaces and the data types they exchange | Nothing else in Refracto |
 | `engine/` | Plan, capture, compare, and review logic | `contracts/` |
-| `adapters/` | Local runner, local folder, reporters, GitHub Actions | `contracts/` |
+| `adapters/` | Local runner, local folder, reporters, and a folder for each [git host](#git-hosts) | `contracts/` |
 | `review/` | What the review app shows and can do, its web server, and `local/`, which reads saved runs | `contracts/`, and `engine/` for decisions |
 | `web/` | The review app, in React and Fluent UI v9 | The types in `review/` |
 | `farm/` | What a [farm](#capturing-on-a-farm) needs that is the same in every cloud: the program of its machines, the coordinator, and the connection to them | `contracts/`, `engine/`, `adapters/` |
@@ -173,6 +173,7 @@ interface CiProvider {
   name: string
   detect(env: Env): boolean
   readChange(env: Env): Promise<{ commit: string; branch: string }> // the change that is tested, which git can't tell
+  requestProof(audience: string, env: Env): Promise<RunProof> // shows one server which repository the run belongs to
   reporter: Reporter // shows the result on the service's own page
 }
 
@@ -201,8 +202,33 @@ Four boundaries matter most:
 Each contract has a shared Vitest suite that every adapter in this repo must pass.
 
 A contract enters the code when it has two adapters to describe, so `SitePublisher` exists only in this document for now. The
-hosted dashboard needs less: `StorybookStore` saves a build under the ID of its run. `RepositoryHost` is an exception. It has
-only GitHub so far, but Azure DevOps comes next.
+hosted dashboard needs less: `StorybookStore` saves a build under the ID of its run. The contracts for
+[git hosts](#git-hosts) are an exception. They have only GitHub so far, but Azure DevOps comes next.
+
+### Git hosts
+
+Everything outside of `adapters/github/` asks a contract and doesn't know which host answers. A lint rule enforces that.
+
+| Contract | Question |
+|---|---|
+| `CiProvider` | What is tested, and how does the run show which repository it belongs to? |
+| `RepositoryHost` | Is that proof real, and what may this person do in the repository? |
+| `BranchFiles` | What is on a branch, and how is a file committed to it? |
+| `PullRequests` | Where do the statuses and the comment go? |
+| `RepositoryList` | Which repositories can this person see, and [what is in them](#finding-the-storybooks-in-a-repository)? |
+
+- **What is the same for every host exists once.** `gitBaselines` has the rules for approvals, and starts again when someone
+  else committed first. `reviewComment.ts` decides what a comment says. An adapter only reads, writes, and draws.
+- **Few places choose a host.** `ciProviders.ts` has the list for build machines. On a server, only `worker.ts` and
+  `farmWorker.ts` name one.
+- **What only one host can do isn't part of a contract.** `refracto follow` is the only command that knows GitHub. It needs a
+  second workflow that GitHub starts [with the code on the main branch](#two-workflows-at-the-same-time).
+- **A repository has the address of its host, an ID, and a name.** The ID survives a new name. The address is there because a
+  company's own server has IDs of its own.
+
+Another host needs a folder with an adapter for each of these contracts, and the adapters have to pass the shared tests. It
+also needs a line in each place that chooses a host, its logo, and a template for its pipelines. If it needs more than that,
+the contract is wrong and changes first.
 
 ### What changed while building the local path
 
