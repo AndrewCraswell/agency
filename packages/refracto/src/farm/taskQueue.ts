@@ -115,8 +115,8 @@ export function createTaskQueue(
   /** How long a task probably takes. Without any earlier run, all count the same. */
   const msOf = ({ expectedMs }: TaskState) => expectedMs ?? (usualMs || 1)
   let nextLookAt = 0
-  /** How long the finished tasks took, and how long they had been expected to take. The first ones of a page are apart. */
-  const finished = { count: 0, ms: 0, nextMs: 0, knownMs: 0, expectedMs: 0, firstCount: 0, firstMs: 0 }
+  /** How long the finished tasks took, and how long they had been expected to take. Leaves out the first one of each page. */
+  const finished = { count: 0, ms: 0, nextMs: 0, knownMs: 0, expectedMs: 0 }
 
   /** Takes tasks that together need about this long. A slow one goes alone, so that nobody gets several of them. */
   function takeShare(ms: number): TaskState[] {
@@ -154,6 +154,25 @@ export function createTaskQueue(
     return slow.find(({ takers }) => !takers.has(machine))
   }
 
+  /** What the finished tasks say about the next run. */
+  function learn() {
+    const usual = [...learned.values()].filter(({ isFirst }) => !isFirst)
+    const known = usual.filter(({ rememberedMs }) => rememberedMs !== null)
+    const rememberedMs = sumBy(known, (task) => task.rememberedMs!)
+    // Every task can get faster at once, for example on warm machines. The next run has to expect that right away.
+    const pace = known.length < ENOUGH_FOR_PACE ? 1 : sumBy(known, ({ ms }) => ms) / Math.max(1, rememberedMs)
+
+    /** How long a task should have taken, going by earlier runs. */
+    const beforeMs = (task: LearnedTask) => (task.rememberedMs === null ? null : task.rememberedMs * pace)
+
+    return {
+      beforeMs,
+      /** How long a task took. The first one of a page takes long whatever it is, so its time says nothing about it. */
+      ownMs: (task: LearnedTask) =>
+        task.isFirst && usual.length > 0 ? (beforeMs(task) ?? finished.nextMs / finished.count) : task.ms
+    }
+  }
+
   const averageMs = () => (finished.count > 0 ? finished.ms / finished.count : usualMs || GUESS_MS)
 
   return {
@@ -172,27 +191,12 @@ export function createTaskQueue(
       })
     },
     /** How long one worker would need for all finished tasks the next time. */
-    nextWorkMs: () =>
-      finished.count > 0 ? finished.nextMs * (1 + finished.firstCount / finished.count) : finished.firstMs,
+    nextWorkMs: () => sumBy([...learned.values()], learn().ownMs),
     /** What the next run can start from. */
     memories(this: void): TaskMemories {
-      const usual = [...learned.values()].filter(({ isFirst }) => !isFirst)
-      const known = usual.filter(({ rememberedMs }) => rememberedMs !== null)
-      const rememberedMs = sumBy(known, (task) => task.rememberedMs!)
-      // Every task can get faster at once, for example on warm machines. The next run has to expect that right away.
-      const pace = known.length < ENOUGH_FOR_PACE ? 1 : sumBy(known, ({ ms }) => ms) / Math.max(1, rememberedMs)
-
-      const nextMsOf = (task: LearnedTask) => {
-        const before = task.rememberedMs === null ? null : task.rememberedMs * pace
-
-        // The first task of a page takes long whatever it is, so its time says nothing about it.
-        if (task.isFirst && usual.length > 0) {
-          return before ?? finished.nextMs / finished.count
-        }
-
-        // How tasks differ from each other changes little, but machines aren't equally fast, so one run alone says little.
-        return ((before ?? task.ms) + task.ms) / 2
-      }
+      const { beforeMs, ownMs } = learn()
+      // How tasks differ from each other changes little, but machines aren't equally fast, so one run alone says little.
+      const nextMsOf = (task: LearnedTask) => ((beforeMs(task) ?? ownMs(task)) + ownMs(task)) / 2
 
       return Object.fromEntries(
         [...learned].map(([name, task]) => [
@@ -245,10 +249,7 @@ export function createTaskQueue(
       task.isDone = true
       left -= 1
 
-      if (isFirst) {
-        finished.firstCount += 1
-        finished.firstMs += nextMs
-      } else {
+      if (!isFirst) {
         finished.count += 1
         finished.ms += ms
         finished.nextMs += nextMs

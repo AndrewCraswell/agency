@@ -53,10 +53,11 @@ function openRun({ lastRun = null, ...plan }: Partial<RunPlan> & { lastRun?: Las
       {
         number = (requests += 1),
         pages = 1,
-        isAhead = false
-      }: { number?: number; pages?: number; isAhead?: boolean } = {}
+        isAhead = false,
+        isWarmUpUseless = false
+      }: Partial<Omit<WorkRequest, "answers">> = {}
     ) {
-      const body = JSON.stringify({ number, answers, isAhead, pages } satisfies WorkRequest)
+      const body = JSON.stringify({ number, answers, isAhead, isWarmUpUseless, pages } satisfies WorkRequest)
       const response = await coordinator.answerMachine(String(machine), ask("POST", "/work", body))
       const work: WorkResponse = await response.json()
 
@@ -150,14 +151,23 @@ it("starts more machines for a project whose pages take long for their first sto
   expect(slow.started.length).toBe(18)
 })
 
-it.each([
-  ["warm up", 1000, 200],
-  ["wait, because a warm-up didn't help last time", 20_000, 204]
-])("lets machines %s", async (_name, startMs, status) => {
-  const { coordinator } = openRun({ lastRun: createLastRun({ startMs }) })
-  const response = await coordinator.answerMachine("0", new Request("http://farm/last-preparation"))
+it("goes without a warm-up for some runs after a useless one, and then tries again", async () => {
+  const run = async (lastRun: LastRun, isWarmUpUseless = false) => {
+    const { finished, readLastPreparation, share, work } = openRun({ machines: 1, lastRun })
+    const { status } = await readLastPreparation()
+    await share(["button"])
+    const { tasks } = await work(0, [], { isWarmUpUseless })
+    await work(0, [[tasks[0]!.id, "done", { ms: 20_000, isFirst: true }]], { isWarmUpUseless })
 
-  expect(response.status).toBe(status)
+    return { lastRun: finished[0]!, isWarm: status === 200 }
+  }
+
+  const useless = await run(createLastRun({ startMs: 20_000 }), true)
+  const after = await run(useless.lastRun)
+  const later = await run({ ...after.lastRun, runsWithoutWarmUp: 0 })
+
+  expect([useless, after, later].map(({ isWarm }) => isWarm)).toEqual([true, false, true])
+  expect([useless, after].map(({ lastRun }) => lastRun.runsWithoutWarmUp)).toEqual([10, 9])
 })
 
 it("remembers how many pages were at work, not how many there were in the end", async () => {

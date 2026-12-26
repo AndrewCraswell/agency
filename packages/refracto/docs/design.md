@@ -833,9 +833,11 @@ one that isn't needed costs money. `farm/machinePlan.ts` decides how many a run 
 
 A page's first story also starts the code of the whole Storybook. That takes a second in most projects, but 20 in one whose
 build puts 60 MB of code into a single file. The farm keeps that time apart from the time of the stories, and plans with what
-is left after it. If a page's start still takes longer than 8 seconds after a warm-up, most of the code is new in each build.
-Machines of such a project don't warm up, because that would only keep them from starting with the new code. Bitwarden's
-Storybook is one: its later runs went from 57 to 50 seconds without it.
+is left after it.
+
+A warm-up doesn't help such a project, because that file is new in each build. If a machine is still warming up when the new
+Storybook arrives, it compares the two. When most of the code is new, it closes the pages and starts with the new one. If the
+pages were also slow to start, the next 10 runs go without a warm-up, which would only cost money. Then the farm tries again.
 
 A new picture is captured twice, but the farm only remembers the time of the first capture. Otherwise the run after a big
 change would get far too many machines. The review app in seven sizes has 2,184 screenshots. They took 7.3 seconds on 180

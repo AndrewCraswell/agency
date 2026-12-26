@@ -110,8 +110,20 @@ it("doesn't take the time that a page needed to start for the time of its first 
   finish("a", 2, { ms: 1000 })
 
   expect(memories()).toEqual({ known: { ms: 800 }, new: { ms: 1000 }, usual: { ms: 1000 } })
-  expect(nextWorkMs()).toBe(3000)
+  expect(nextWorkMs()).toBe(800 + 1000 + 1000)
   expect(workLeftMs()).toBe(1000)
+})
+
+it("expects a long task to be long again, although it was the first of its page", () => {
+  const { finish, nextWorkMs } = createTaskQueue(
+    ["long", "short"].map((name) => ({ name, text: name })),
+    { long: { ms: 30_000 }, short: { ms: 100 } }
+  )
+
+  finish("a", 0, { ms: 32_000, isFirst: true })
+  finish("a", 1, { ms: 100 })
+
+  expect(nextWorkMs()).toBe(30_100)
 })
 
 it("goes by the finished tasks to tell how much work is left", () => {

@@ -1,7 +1,6 @@
 import { sumBy } from "es-toolkit"
 import { compressText, decompressText } from "./compressedText.ts"
 import { countMachines, countMissing, LATE_START_MS, type Workload } from "./machinePlan.ts"
-import { LONGEST_START_MS } from "./room.ts"
 import {
   createTaskQueue,
   LOOK_AGAIN_MS,
@@ -27,6 +26,8 @@ export interface WorkRequest {
   isAhead: boolean
   /** How many tasks it does at once. */
   pages: number
+  /** Whether warming up took long, and most of the code was new after that. */
+  isWarmUpUseless: boolean
 }
 
 export interface WorkResponse {
@@ -52,6 +53,8 @@ export interface LastRun {
   pages: number
   /** How much longer a page took for its first story than for others. An older version didn't keep that. */
   startMs?: number
+  /** How many more runs go without a warm-up. An older version didn't keep that. */
+  runsWithoutWarmUp?: number
 }
 
 export interface RunPlan {
@@ -71,6 +74,9 @@ const AROUND_MS = 3000
 
 /** Of how many requests a machine can still ask for the answer again. It has one on its way for each page, and one more. */
 const MOST_REQUESTS = 50
+
+/** How many runs go without a warm-up after a useless one. Then the farm tries again, because a project can change. */
+const RUNS_WITHOUT_WARM_UP = 10
 
 /** How many lost machines get another one in their place. If more are lost, the farm itself has a problem. */
 const MOST_REPLACED = 5
@@ -112,6 +118,8 @@ export function createCoordinator(options: {
   let workingSince = 0
   /** How many pages each machine starts with. Some get more later. */
   let fewestPages = Infinity
+  const pausedFor = lastRun?.runsWithoutWarmUp ?? 0
+  let wasWarmUpUseless = false
   /** The last answers that each machine got, by the number of its request. */
   const given = new Map<string, Map<number, Promise<WorkResponse>>>()
   let count = 0
@@ -188,12 +196,6 @@ export function createCoordinator(options: {
 
   const pagesEach = () =>
     crew.size > 0 ? sumBy([...crew.values()], (pages) => pages) / crew.size : (lastRun?.pages ?? USUAL_PAGES)
-
-  /**
-   * Machines warm up with the last Storybook. When their pages still take long after that, most of the code is new in each
-   * build, for example because it is all in one file. The warm-up would then only keep them from starting with the new one.
-   */
-  const isWarmUpUseful = (lastRun?.startMs ?? 0) <= LONGEST_START_MS
 
   /** How much longer a page needs for its first story, in this run if that is known already, or in the last one. */
   const startMs = () =>
@@ -275,7 +277,12 @@ export function createCoordinator(options: {
     return response
   }
 
-  async function work(machine: string, { answers, isAhead, pages }: WorkRequest): Promise<WorkResponse> {
+  async function work(
+    machine: string,
+    { answers, isAhead, isWarmUpUseless, pages }: WorkRequest
+  ): Promise<WorkResponse> {
+    wasWarmUpUseless ||= isWarmUpUseless
+
     for (const [id, answer, report] of answers) {
       if (queue?.finish(machine, id, report, { isUsual: !late.has(machine) })) {
         lines.push({ answer })
@@ -341,6 +348,7 @@ export function createCoordinator(options: {
         workMs,
         pages: pagesAtWork(),
         startMs: Math.round(startMs()),
+        runsWithoutWarmUp: wasWarmUpUseless ? RUNS_WITHOUT_WARM_UP : Math.max(0, pausedFor - 1),
         tasks: Object.fromEntries(all.slice(-MOST_MEMORIES))
       })
     }
@@ -387,7 +395,7 @@ export function createCoordinator(options: {
         }
 
         case "GET /last-preparation": {
-          return answerWith(isWarmUpUseful ? (lastRun?.preparation ?? null) : null)
+          return answerWith(pausedFor > 0 ? null : (lastRun?.preparation ?? null))
         }
 
         case "POST /work": {
