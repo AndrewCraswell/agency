@@ -48,6 +48,21 @@ it("lets a free machine try what another one is slow with, and counts only the f
   expect(finish("slow", 1)).toBe(false)
 })
 
+it("lets another machine try when the second one is slow as well", () => {
+  const { take, wait } = startQueue(1)
+  const takers: string[] = []
+
+  for (const machine of ["a", "b", "c", "d", "e"]) {
+    if (take(machine).length > 0) {
+      takers.push(machine)
+    }
+
+    wait(2500)
+  }
+
+  expect(takers).toEqual(["a", "b", "c", "d"])
+})
+
 it("gives more to a machine that still has work only while there is enough for everyone", () => {
   const { take } = startQueue(4)
 
