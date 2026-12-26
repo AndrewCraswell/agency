@@ -22,6 +22,9 @@ export const LOOK_AGAIN_MS = 250
 /** How long a task probably takes when nobody has done one yet. A new project has no approved pictures, so it takes longer. */
 const GUESS_MS = 2000
 
+/** How many tasks it takes to tell whether all of them have become faster or slower. In fewer, one slow task decides. */
+const ENOUGH_FOR_PACE = 50
+
 /** What someone wants to have done. */
 export interface NamedTask {
   /** Stays the same from run to run, so that the farm can remember how long it takes. */
@@ -84,7 +87,8 @@ export function createTaskQueue(
     }
   })
 
-  const learned = new Map<string, TaskMemory>()
+  /** What the finished tasks need the next time, and what they had been expected to need. */
+  const learned = new Map<string, TaskMemory & { expectedMs: number | null }>()
   const usualMs = median(tasks.flatMap(({ expectedMs }) => expectedMs ?? []))
   let waiting = startWithLongest(tasks, usualMs * LONG_FACTOR)
   let left = tasks.length
@@ -146,7 +150,20 @@ export function createTaskQueue(
     /** How long one worker would need for all finished tasks the next time. */
     nextWorkMs: () => finished.nextMs,
     /** What the next run can start from. */
-    memories: (): TaskMemories => Object.fromEntries(learned),
+    memories(this: void): TaskMemories {
+      const known = [...learned.values()].filter(({ expectedMs }) => expectedMs !== null)
+      const expectedMs = sumBy(known, (task) => task.expectedMs!)
+      // Every task can get faster at once, for example on warm machines. The next run has to expect that right away.
+      const pace = known.length < ENOUGH_FOR_PACE ? 1 : sumBy(known, ({ ms }) => ms) / Math.max(1, expectedMs)
+
+      return Object.fromEntries(
+        [...learned].map(([name, { expectedMs, ms, note }]) => [
+          name,
+          // How tasks differ from each other changes little, but machines aren't equally fast, so one run alone says little.
+          { ms: Math.round(((expectedMs === null ? ms : expectedMs * pace) + ms) / 2), ...(note && { note }) }
+        ])
+      )
+    },
     /**
      * Returns the next tasks for a machine. There are none when others work on all that is left. With `isAhead`, the
      * machine still has work. It only gets more while there is enough for everyone.
@@ -200,8 +217,7 @@ export function createTaskQueue(
       }
 
       waiting = waiting.filter((other) => other !== task)
-      // Machines aren't equally fast, so one run alone says little.
-      learned.set(task.name, { ms: Math.round(((task.expectedMs ?? nextMs) + nextMs) / 2), ...(note && { note }) })
+      learned.set(task.name, { ms: nextMs, expectedMs: task.expectedMs, ...(note && { note }) })
 
       return true
     },

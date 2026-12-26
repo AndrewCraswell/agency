@@ -841,14 +841,16 @@ one that isn't needed costs money. `farm/machinePlan.ts` decides how many a run 
 
 1. Before the Storybook is there, the work of the last run decides. Runs of only what changed have a memory of their own.
    A project that the farm doesn't know gets 5 machines.
-2. Once the stories are known, their earlier times decide. Machines that aren't needed go home, or more start.
+2. Once the stories are known, their earlier times decide. Machines that aren't needed go home, or more start. A story's time
+   is the average of its last runs, but scaled so that all stories together take as long as in the very last one. Otherwise
+   it takes many runs until the farm notices that everything has become faster.
 3. During the run, the farm compares how long stories take with what it expected, and adds machines if the run would take
    too long. They come about 10 seconds later, so it never waits for the end to decide.
 
 A new picture is captured twice, but the farm only remembers the time of the first capture. Otherwise the run after a big
-change would get far too many machines. The review app's 2,184 screenshots took 7.3 seconds on 180 machines and cost $0.17.
-With the target, they take 19 seconds on 61 machines and cost $0.08. Most of that is the screenshots themselves, about 1
-second of processor time each, so even fewer machines would save little.
+change would get far too many machines. The review app in seven sizes has 2,184 screenshots. They took 7.3 seconds on 180
+machines and cost $0.17. With the target, they take 24 seconds on 37 machines and cost $0.07. About 60% of that is the
+screenshots themselves, each with about 1 second of processor time.
 
 **macOS and Windows pictures need machines of their own.** The Linux image already gives people on a Mac or on Windows the
 same pixels. Pictures of how Safari, or Windows itself, draws a story can't come from it. They need virtual machines, for
