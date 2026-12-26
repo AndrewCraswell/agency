@@ -1,7 +1,7 @@
 import { setTimeout } from "node:timers/promises"
 import { z } from "zod"
 import type { RunRecord } from "../contracts/runRecord.ts"
-import { checkAnswer, githubApi, type GithubApiOptions } from "./githubApi.ts"
+import { checkAnswer, githubApi, type GithubApiOptions } from "./github/api.ts"
 
 /** GitHub doesn't count an answer that nothing changed, so asking this often doesn't use up the limit of requests. */
 const POLL_MS = 5000

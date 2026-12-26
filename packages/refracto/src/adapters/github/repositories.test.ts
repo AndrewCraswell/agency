@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test"
-import { startHost } from "../fixtures/startHost.ts"
-import { githubRepositories } from "./githubRepositories.ts"
+import { startHost } from "../../fixtures/startHost.ts"
+import { githubRepositories } from "./repositories.ts"
 
 /** Stands in for GitHub. Answers each address with the JSON that the test says, and only to Ada. */
 async function openGithub(answers: Record<string, string>, status = 200) {

@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { BranchFiles } from "../../contracts/branchFiles.ts"
-import { checkAnswer, describeAnswer, githubApi, type GithubApiOptions } from "../githubApi.ts"
+import { checkAnswer, describeAnswer, githubApi, type GithubApiOptions } from "./api.ts"
 
 const NOT_FOUND = 404
 

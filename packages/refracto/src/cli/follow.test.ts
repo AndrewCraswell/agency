@@ -1,6 +1,7 @@
 import { cp, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { expect, it, onTestFinished, vi } from "vite-plus/test"
+import { githubPullRequests } from "../adapters/github/pullRequests.ts"
 import { localFiles } from "../adapters/localFiles.ts"
 import { localFolder } from "../adapters/localFolder.ts"
 import { runsIn } from "../adapters/objectStorage.ts"
@@ -117,6 +118,7 @@ async function startFollowing({
       url: CAPTURE_LOG
     },
     github: { ...github.api, pollMs: 5 },
+    pullRequests: githubPullRequests(github.api),
     artifactId: "shop",
     dashboardUrl: DASHBOARD,
     logUrl: LOG,

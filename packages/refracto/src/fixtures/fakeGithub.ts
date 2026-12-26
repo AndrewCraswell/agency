@@ -2,7 +2,7 @@ import { createServer } from "node:http"
 import { json } from "node:stream/consumers"
 import { onTestFinished } from "vite-plus/test"
 import { z } from "zod"
-import type { GithubApiOptions } from "../adapters/githubApi.ts"
+import type { GithubApiOptions } from "../adapters/github/api.ts"
 import { hashBytes } from "../hash.ts"
 
 export interface FakeComment {

@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { RepositoryHost } from "../../contracts/repositoryHost.ts"
-import { githubApi } from "../githubApi.ts"
+import { githubApi } from "./api.ts"
 import { githubBranchFiles } from "./branchFiles.ts"
 
 const TOO_MANY_REQUESTS = 429

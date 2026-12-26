@@ -1,7 +1,7 @@
 import { limitAsync } from "es-toolkit"
 import { z } from "zod"
-import type { RepositoryFiles, RepositoryList } from "../contracts/repositoryList.ts"
-import { checkAnswer, type GithubAccess, githubApi, githubRequest } from "./githubApi.ts"
+import type { RepositoryFiles, RepositoryList } from "../../contracts/repositoryList.ts"
+import { checkAnswer, type GithubAccess, githubApi, githubRequest } from "./api.ts"
 
 const PAGE_SIZE = 100
 const EMPTY_REPOSITORY = 409

@@ -27,9 +27,7 @@
     "./adapters/files": null,
     "./adapters/github/*": null,
     "./adapters/github/host": "./src/adapters/github/host.ts",
-    "./adapters/githubApi": null,
     "./adapters/githubRun": null,
-    "./adapters/githubStatus": null,
     "./adapters/manifests": null,
     "./contract-tests/*": "./src/contract-tests/*.ts",
     "./contracts/*": "./src/contracts/*.ts",
@@ -132,9 +130,7 @@
         "types": "./dist/adapters/github/host.d.ts",
         "default": "./dist/adapters/github/host.js"
       },
-      "./adapters/githubApi": null,
       "./adapters/githubRun": null,
-      "./adapters/githubStatus": null,
       "./adapters/manifests": null,
       "./contracts/*": {
         "types": "./dist/contracts/*.d.ts",
