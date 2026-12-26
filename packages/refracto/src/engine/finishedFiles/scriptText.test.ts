@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test"
-import { findEndOfValue } from "./scriptText.ts"
+import { findEndOfValue, findPatterns } from "./scriptText.ts"
 
 describe("findEndOfValue", () => {
   it.each([
@@ -28,4 +28,22 @@ describe("findEndOfValue", () => {
       expect(findEndOfValue(text, 0) ?? text.length).toBe(text.length)
     }
   )
+})
+
+describe("findPatterns", () => {
+  it("finds the regular expressions of a script, without what only looks like one", () => {
+    const script = `(()=>{var a=1/2/3,b="/no/";/* /no/ */if(!/^[5-9]$/.test(a))b=\`/no/\${/[/]x/gi.test(b)}\`})();`
+
+    expect(findPatterns(script)).toEqual([/^[5-9]$/, /[/]x/i])
+  })
+
+  it("finds the same text again, although the pattern goes on from its last match", () => {
+    const [pattern] = findPatterns("/5/g")!
+
+    expect([pattern!.test("5"), pattern!.test("5")]).toEqual([true, true])
+  })
+
+  it.each(["(/5/", "/5", "/(/.test(e)"])("doesn't guess what %j has", (script) => {
+    expect(findPatterns(script)).toBeNull()
+  })
 })

@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Leave out unchanged stories when webpack or Rspack only gives their files other numbers.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

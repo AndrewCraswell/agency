@@ -26,6 +26,7 @@ interface Reader {
 /** A number, which can have a dot at its end, or a word. */
 const WORD = /\.?\d[\w.]*|[\p{ID_Continue}$\u200c\u200d]+/uy
 const SPACE = /\s+/y
+const FLAGS = /[a-z]*/y
 const MARK = /=>|\+\+|--|\.\.\.|\?\?|\?\.(?!\d)|[^]/uy
 
 const BEFORE_CONDITION = new Set(["if", "while", "for", "with"])
@@ -55,9 +56,9 @@ export function findEndOfValue(text: string, start: number): number | null {
       return index
     }
 
-    const end = findEndOfPart(text, index, kind)
+    const end = readPart(reader, text, index, kind)
 
-    if (end === null || !moveOn(reader, kind, text.slice(index, end))) {
+    if (end === null) {
       return null
     }
 
@@ -65,6 +66,38 @@ export function findEndOfValue(text: string, start: number): number | null {
   }
 
   return reader.open.length === 0 ? index : null
+}
+
+/** Finds the regular expressions in a script. Returns null for text that doesn't seem to be JavaScript. */
+export function findPatterns(text: string): RegExp[] | null {
+  const reader: Reader = { open: [], last: "", closed: "group" }
+  const patterns: RegExp[] = []
+  let index = 0
+
+  while (index < text.length) {
+    const kind = nameKind(text, index, reader)
+    const end = readPart(reader, text, index, kind)
+
+    if (end === null) {
+      return null
+    }
+
+    if (kind === "pattern") {
+      FLAGS.lastIndex = end
+      const flags = FLAGS.exec(text)?.[0] ?? ""
+
+      try {
+        // With these two, a pattern starts where its last match ended.
+        patterns.push(new RegExp(text.slice(index + 1, end - 1), flags.replaceAll(/[gy]/g, "")))
+      } catch {
+        return null
+      }
+    }
+
+    index = end
+  }
+
+  return reader.open.length === 0 ? patterns : null
 }
 
 /** Skips spaces and comments. */
@@ -140,6 +173,13 @@ function findEndOfPart(text: string, start: number, kind: PartKind): number | nu
       return pattern.lastIndex
     }
   }
+}
+
+/** Reads one part, and returns where it ends. Returns null when it doesn't fit there. */
+function readPart(reader: Reader, text: string, start: number, kind: PartKind): number | null {
+  const end = findEndOfPart(text, start, kind)
+
+  return end !== null && moveOn(reader, kind, text.slice(start, end)) ? end : null
 }
 
 /** Remembers a part that was read. Returns false if it closes a bracket of another kind than the last one that opened. */

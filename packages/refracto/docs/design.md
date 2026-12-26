@@ -1028,10 +1028,33 @@ ways to keep the code in them:
 | The list of stories | One script has a line for each story file | One module has a line for each story file, with the module and the IDs of the files that it needs |
 | A piece that no name leads to | Counts for every story, together with its path | A style sheet: counts for every story. A module: every story is captured, because something uses it in an unknown way. A module in a file that nothing loads: doesn't count. Any other file: every story is captured if one of them asked for it |
 
-In the second format, the bundler gives each file an ID. Those IDs count like all other text, because one can stand for
-other modules after an edit. There is one exception. webpack sometimes writes two or more files with exactly the same
-modules, and it's chance which of them a story gets. The same commit, built twice, then gives some stories another ID. So
-Refracto treats the IDs of such files as one. It keeps them apart when it can't tell which style sheet comes with which ID.
+In the second format, the bundler gives each file an ID, and a story's line has the IDs of the files that it needs. The same
+files can get other IDs after a small edit, such as a new version of a tool. So in a story's line, Refracto compares what it
+does to load each file, and not the ID:
+
+- The modules that the file adds, by name. What is in a module counts by itself.
+- The code of a module when another file has a different version of it, because then it depends on the files which one a
+  story gets.
+- The whole file when it also runs something at once.
+- The style sheets that come with the ID. The order of the files counts, too, because style sheets in another order can look
+  different.
+
+Every ID counts as it is when Refracto doesn't know all that the script that starts the page does with IDs:
+
+- That script has a loader that isn't one of webpack's or Rspack's own. Each loader gets the ID of every file, so an unknown one
+  could do anything with it. The same goes for a loader that is set twice, or in a way that Refracto can't read,
+  and for a script with an escape such as `\x65`, which could be a part of an ID.
+- Refracto doesn't recognize that script at all, or can't tell which style sheet comes with which ID.
+
+If it knows the script, a single ID still counts whenever it could mean more than its file:
+
+- The script mentions it, or has a pattern that fits it, such as `[5-9]`. A known loader can have a rule for an ID, such as for
+  packages that several apps share.
+- It has a special letter or an escape, because each file can write it in another way.
+- No file has the ID, or more than one has it. webpack sometimes writes files with exactly the same modules, which then have
+  all of their IDs in common. It's chance which of them a story gets, so their IDs only count if the files don't all do the same.
+
+Everywhere else, an ID counts like all other text, because an app can have a method that looks as if it loads a file.
 
 webpack also leaves files behind that nothing loads. It makes one for every `import()` in the source code. When the minifier
 later removes the code around an `import()`, because it never runs, the file stays. Refracto ignores the modules in such a

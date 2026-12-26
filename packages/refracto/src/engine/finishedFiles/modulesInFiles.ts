@@ -1,6 +1,6 @@
 import { hashBytes } from "../../hash.ts"
 import { readNames, type FinishedStorybook, type Piece, type StoryList } from "./pieces.ts"
-import { findEndOfValue, findNextCode } from "./scriptText.ts"
+import { findEndOfValue, findNextCode, findPatterns } from "./scriptText.ts"
 
 /*
  * webpack and Rspack put many modules into one file: `push([["8y"],{"./src/Button.tsx"(e,t,n){…}}])`. Each has its path as a
@@ -54,6 +54,7 @@ const PARAMETERS =
 
 const FILE_ID = /"[^"\n]*"|\d\w*/g
 const NUMBER = /(?<![\w$])\d\w*/g
+const WORD = /[\w$]+/g
 
 /** `\"`, or a letter by its number, as in `\xfc`, `\u00fc`, and `\u{fc}`. */
 const ESCAPE = /\\(?:x([\da-fA-F]{2})|u([\da-fA-F]{4})|u\{([\da-fA-F]{1,5})\}|(.))/g
@@ -69,6 +70,18 @@ const NAMED_BY = new Map([
   ["miniCssF", ".css"],
   ["k", ".css"]
 ])
+
+/** What webpack and Rspack call their own loaders. The page gives the ID of a file to each of them. */
+const LOADERS = ["consumes", "css", "j", "miniCss", "prefetch", "preload", "remotes", "wasm"]
+
+/** Every use of the list of loaders. The group has what follows, if it's a way to write it that is known. */
+const LOADER_LIST = new RegExp(
+  String.raw`\.f(?![\w$])(\s*=\s*\{\s*\}|\.(?:${LOADERS.join("|")})(?![\w$])|\)\.reduce\(|\[[\w$]+\]\()?`,
+  "g"
+)
+
+/** Where the start script says how to load a file, or sets the list of loaders or one of them. */
+const LOADING_SET = /\.(e|f(?:\.[\w$]+)?)\s*=(?![=>])/g
 
 const BUILD_HASH = /^\s*(?:function\s*\(\)\s*\{\s*return|\(\)\s*=>)\s*\(?\s*"[\da-f]{8,}"\s*\)?\s*;?\s*\}?\s*$/
 const IDS_WITH_STYLES = /\{\s*(?:"[^"\n]+"|[\w$]+)\s*:\s*1(?:\s*,\s*(?:"[^"\n]+"|[\w$]+)\s*:\s*1)*\s*,?\s*\}/
@@ -94,7 +107,8 @@ interface Bundle {
 
 interface FileContent {
   ids: readonly string[]
-  modules: readonly string[]
+  /** Its code of each module, by the name of the module. */
+  modules: ReadonlyMap<string, string>
   hash: string
 }
 
@@ -207,7 +221,8 @@ export async function readModulesInFiles(options: {
   const placedFiles = new Set([...pageFiles, ...[...stylesById.values()].flat()])
   const loadsStyles = starts.length === 0 || starts.some(({ text }) => text.includes("stylesheet"))
   const knowsStyles = !loadsStyles || files.every((file) => !file.endsWith(".css") || placedFiles.has(file))
-  const equalFiles = knowsStyles ? findEqualFiles(bundle) : new Map<string, string>()
+  const knowsLoading = knowsStyles && starts.length > 0 && starts.every(({ text }) => hasOnlyKnownLoaders(text))
+  const effects = knowsLoading ? findEffects(bundle, starts) : new Map<string, string>()
 
   const readPiece = (text: string, styles: readonly string[] = []): Piece => {
     const { content, files: names } = read(text)
@@ -220,7 +235,7 @@ export async function readModulesInFiles(options: {
 
   const modules = [...codeById].map(([id, codes]) => {
     const versions = [...codes].map((code) => {
-      const list = LIST_NAME.test(id) ? takeListLines(code, storyFiles, equalFiles) : null
+      const list = LIST_NAME.test(id) ? takeListLines(code, storyFiles, effects) : null
       const loadedIds = [...code.matchAll(LOADED_ID)].map(([, id]) => readFileId(id!))
 
       for (const line of list?.lines ?? []) {
@@ -355,7 +370,7 @@ function findModules(script: string): ModulesStart | null {
 /** Takes the modules out of a file, and adds them to the others. */
 function addModules(bundle: Bundle, file: string, text: string, start: ModulesStart): void {
   const { codeById, modulesByFile, contents, toRun } = bundle
-  const modules: string[] = []
+  const modules = new Map<string, string>()
   let index = findNextCode(text, start.index)
 
   while (text[index] !== "}") {
@@ -372,8 +387,9 @@ function addModules(bundle: Bundle, file: string, text: string, start: ModulesSt
     }
 
     const id = removeEscapes(name[1] ?? name[2] ?? name[3]!)
-    codeById.set(id, (codeById.get(id) ?? new Set()).add(text.slice(codeStart, end)))
-    modules.push(nameModule(id))
+    const code = text.slice(codeStart, end)
+    codeById.set(id, (codeById.get(id) ?? new Set()).add(code))
+    modules.set(nameModule(id), code)
     index = findNextCode(text, text[end] === "," ? end + 1 : end)
   }
 
@@ -381,7 +397,7 @@ function addModules(bundle: Bundle, file: string, text: string, start: ModulesSt
   contents.set(file, { ids: start.ids, modules, hash: hashBytes(text.slice(start.index)) })
 
   if (NOTHING_TO_RUN.test(rest)) {
-    modulesByFile.set(file, modules)
+    modulesByFile.set(file, [...modules.keys()])
   } else {
     toRun.set(file, rest)
   }
@@ -422,17 +438,67 @@ function findOwnIds({ contents }: Bundle): ReadonlyMap<string, readonly string[]
   return new Map([...contents].map(([file, { ids }]) => [file, ids.filter((id) => shortest.get(id) === ids.length)]))
 }
 
-/** Finds the IDs of files with the same content, and picks one of the IDs for all of those files. */
-function findEqualFiles(bundle: Bundle): ReadonlyMap<string, string> {
+/**
+ * Whether the start script loads files only in the ways of webpack and Rspack. Anything else gets the ID of each file, too, and
+ * could do something for some of them, such as `e<8&&…`. No search for an ID finds all ways to write that. An escape could be a
+ * part of an ID, so a script with one isn't known either.
+ */
+function hasOnlyKnownLoaders(script: string): boolean {
+  const set = [...script.matchAll(LOADING_SET)].map(([, name]) => name!)
+
+  return (
+    ["e", "f"].every((name) => set.includes(name)) &&
+    new Set(set).size === set.length &&
+    !/\\[xu]/.test(script) &&
+    [...script.matchAll(LOADER_LIST)].every(([, known]) => known !== undefined)
+  )
+}
+
+/**
+ * Finds what it does to load the file of each ID, because the same files can have other IDs in the next build. Loading a file
+ * runs some code or adds modules, and an app can look up which ones are there. What a module does counts by itself, except
+ * that two files can have different versions of one. Then it depends on the files, and their order, which one a story gets.
+ *
+ * Leaves out each ID that can mean more than that. A known loader can have a rule for an ID, such as for packages that several
+ * apps share. Any mention of the ID counts as one, and so does a pattern that fits it, because webpack
+ * and Rspack write 5, 6, and 7 as `[5-7]`.
+ */
+function findEffects(bundle: Bundle, starts: readonly StartScript[]): ReadonlyMap<string, string> {
+  const { codeById, contents, toRun } = bundle
+  const sameEverywhere = new Set([...codeById].flatMap(([id, codes]) => (codes.size === 1 ? [nameModule(id)] : [])))
   const ownIds = findOwnIds(bundle)
   const groups = Map.groupBy(ownIds.keys(), (file) => JSON.stringify(ownIds.get(file)!.toSorted()))
+  const startText = starts.map(({ text }) => text).join("\n")
+  const startWords = new Set([...startText.matchAll(WORD)].map(([word]) => readFileId(word)))
+  const patterns = findPatterns(startText)
+
+  // An ID with a special letter or an escape can look different in each file, such as `"über"`, `über`, and `"\xfcber"`.
+  const hasRule = (id: string) =>
+    /[^ -~]|\\/.test(id) ||
+    startWords.has(id) ||
+    QUOTES.some((quote) => startText.includes(quote + id + quote)) ||
+    patterns === null ||
+    patterns.some((pattern) => pattern.test(id))
+
+  const describeFile = (file: string): string => {
+    const { hash, modules } = contents.get(file)!
+
+    return toRun.has(file)
+      ? hash
+      : hashBytes(
+          JSON.stringify([...modules].map(([name, code]) => (sameEverywhere.has(name) ? [name] : [name, code])))
+        )
+  }
 
   return new Map(
     [...groups.values()].flatMap((files) => {
-      const ids = ownIds.get(files[0]!)!.toSorted()
-      const hashes = new Set(files.map((file) => bundle.contents.get(file)!.hash))
+      const ids = ownIds.get(files[0]!)!
+      const effects = new Set(files.map(describeFile))
 
-      return files.length === ids.length && hashes.size === 1 ? ids.map((id) => [id, ids[0]!] as const) : []
+      // Files that include each other have the same IDs, and nothing says which ID belongs to which of them.
+      return files.length === ids.length && effects.size === 1 && !ids.some(hasRule)
+        ? ids.map((id) => [id, [...effects][0]!] as const)
+        : []
     })
   )
 }
@@ -441,25 +507,19 @@ function findEqualFiles(bundle: Bundle): ReadonlyMap<string, string> {
 function takeListLines(
   code: string,
   storyFiles: ReadonlySet<string>,
-  equalFiles: ReadonlyMap<string, string>
+  effects: ReadonlyMap<string, string>
 ): ListModule {
   const lines: StoryLine[] = []
   const otherIds: string[] = []
 
-  const nameEqualFiles = (end: string) =>
-    end.replaceAll(LIST_OF_IDS, (list) =>
-      list.replaceAll(FILE_ID, (id) => {
-        const first = equalFiles.get(readFileId(id))
-
-        return first === undefined ? id : JSON.stringify(first)
-      })
-    )
+  const describeFiles = (end: string) =>
+    end.replaceAll(LIST_OF_IDS, (list) => JSON.stringify(readFileIds(list).map((id) => effects.get(id) ?? id)))
 
   const text = code.replaceAll(LIST_LINE, (_whole, line: string, quotedId: string, end: string) => {
     const storyFile = removeEscapes(quotedId)
     const ids = readFileIds(end)
     const endStart = line.lastIndexOf(end)
-    const named = line.slice(0, endStart) + nameEqualFiles(line.slice(endStart))
+    const named = line.slice(0, endStart) + describeFiles(line.slice(endStart))
 
     if (storyFiles.has(storyFile)) {
       lines.push({ storyFile, text: named, ids })
@@ -504,7 +564,7 @@ function findLeftovers(bundle: Bundle, unused: ReadonlySet<string>, scripts: rea
   const ownIds = findOwnIds(bundle)
   const isLeftover = (file: string) => unused.has(file) && !ownIds.get(file)!.some(isUsed)
   const { left = [], used = [] } = Object.groupBy(contents.keys(), (file) => (isLeftover(file) ? "left" : "used"))
-  const modulesOf = (files: readonly string[]) => files.flatMap((file) => contents.get(file)!.modules)
+  const modulesOf = (files: readonly string[]) => files.flatMap((file) => [...contents.get(file)!.modules.keys()])
   const usedModules = new Set(modulesOf(used))
 
   return new Set(modulesOf(left).filter((name) => !usedModules.has(name)))
