@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Give the first story of each page more time, because it also starts the code of the whole Storybook. Large apps no longer fail on a busy machine.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

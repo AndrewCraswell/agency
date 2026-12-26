@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Capture apps with code files above 3 MB up to five times faster on Linux, because pages keep that code from story to story.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
