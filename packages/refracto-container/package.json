@@ -1,7 +1,7 @@
 {
   "name": "@better-apps/refracto-container",
   "version": "0.0.0",
-  "license": "MIT",
+  "license": "FSL-1.1-MIT",
   "type": "module",
   "description": "Captures Refracto's screenshots in one pinned Linux image, so every computer draws the same pixels.",
   "keywords": [

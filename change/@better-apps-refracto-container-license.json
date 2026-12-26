@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Use the Functional Source License (FSL-1.1-MIT) instead of the MIT license. Using, changing, and hosting it stays free.",
+  "packageName": "@better-apps/refracto-container",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

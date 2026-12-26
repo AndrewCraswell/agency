@@ -459,3 +459,13 @@ stories, so it adds none of Refracto's other code to your Storybook. It also has
 | `pnpm --filter @better-apps/refracto lint`         | Lint, including which folders may import each other |
 
 Each adapter must pass the shared tests for its contract in `src/contract-tests/`.
+
+## License
+
+Refracto is fair source. All of its packages use the [Functional Source License](LICENSE) (FSL-1.1-MIT):
+
+- **Free to use:** individuals and companies of any size can use Refracto, change it, and host it themselves.
+- **One limit:** you can't offer Refracto, or something much like it, to others as a commercial product or service.
+- **MIT after two years:** each version also becomes available under the MIT license two years after its release.
+
+This is a summary. The license text is what counts.

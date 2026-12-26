@@ -1,3 +1,13 @@
+Copyright (c) 2026 Andrew Craswell
+
+Parts of this repository have different licenses:
+
+- Every folder in "packages/" whose name starts with "refracto" is licensed under the Functional Source License,
+  Version 1.1, MIT Future License (FSL-1.1-MIT). The text is in "packages/refracto/LICENSE". This also applies to such
+  folders that are added later.
+- Third-party components keep the license that their owner gave them.
+- Everything else is licensed under the MIT License, as follows.
+
 MIT License
 
 Copyright (c) 2026 Andrew Craswell
