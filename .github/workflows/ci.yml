@@ -51,8 +51,8 @@ jobs:
         TURBO_TEAM=${{ vars.TURBO_TEAM }}
       prepare: |
         sudo apt-get update && sudo apt-get install --yes ngspice
-        # Storybook browser tests run through Playwright.
-        pnpm --filter blog-writer exec playwright install --with-deps chromium
+        # Legislation's Storybook tests run in the Chromium of its own Playwright version.
+        pnpm --filter legislation-web exec playwright install --with-deps chromium
     secrets:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
