@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test"
 import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { StoryOutcome, StoryResult } from "../contracts/runRecord.ts"
-import type { StoryFingerprints } from "../contracts/storybookBuilder.ts"
+import type { StoryFingerprints } from "../contracts/storyFingerprints.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { planCaptures } from "./capturePlan.ts"
 import { joinSavedCaptures, saveCaptures, selectStories, takeOverResult, type SavedCaptures } from "./storySelection.ts"

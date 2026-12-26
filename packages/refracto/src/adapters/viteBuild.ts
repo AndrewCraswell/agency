@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import { z } from "zod"
-import type { StoryFingerprints } from "../contracts/storybookBuilder.ts"
+import type { StoryFingerprints } from "../contracts/storyFingerprints.ts"
 import { hashBytes } from "../hash.ts"
 
 /*

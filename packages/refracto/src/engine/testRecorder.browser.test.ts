@@ -2,9 +2,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, expect, it } from "vite-plus/test"
-import { pnpm } from "../adapters/pnpm.ts"
-import { vite } from "../adapters/vite.ts"
-import { createRunBinary } from "../cli/processes.ts"
+import { runOrFail } from "../cli/processes.ts"
 import type { RunRecord, StoryOutcome } from "../contracts/runRecord.ts"
 import type { TestRecord } from "../contracts/testRecord.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
@@ -18,12 +16,8 @@ let build = ""
 // Only a real Storybook reports steps the way Storybook does.
 beforeAll(async () => {
   build = await mkdtemp(path.join(tmpdir(), "refracto-storybook-"))
-  const run = createRunBinary(pnpm(), projectDir)
-  await vite().build({
-    projectDir,
-    outputDir: build,
-    run: (binary, args) => run(binary, [...args, "--config-dir", STORIES])
-  })
+  const flags = ["--output-dir", build, "--config-dir", STORIES]
+  await runOrFail("pnpm", ["exec", "storybook", "build", ...flags], projectDir)
 }, 180_000)
 
 afterAll(() => rm(build, { recursive: true, force: true, maxRetries: 5 }))

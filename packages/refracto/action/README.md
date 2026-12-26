@@ -7,7 +7,8 @@ until someone approves what changed.
 It runs on your own build machines and needs no account, no secret, and no cloud storage. Everyone captures in the same
 Linux image, so your computer and the build machine draw the same pixels.
 
-Your Storybook can use any builder that `storybook build` runs, such as Vite or webpack. You need Node 24 or later.
+Your Storybook can use any builder, such as Vite, webpack, or Rsbuild. The workflow builds it with your own script, such
+as `build-storybook`. You need Node 24 or later.
 
 ## Set up your project
 
@@ -38,8 +39,7 @@ Your Storybook can use any builder that `storybook build` runs, such as Vite or 
 
 4. Commit `refracto.config.ts` and the `.refracto` folder. Git leaves the pictures out by itself.
 
-With npm, use `npm install --save-dev` and `npx`. Refracto can't build your Storybook with npm yet, so build it first
-and pass it on: `npx storybook build -o .refracto/storybook`, then `npx refracto run --build-dir .refracto/storybook`.
+With npm, use `npm install --save-dev` and `npx`.
 
 ## GitHub Actions
 
@@ -75,6 +75,8 @@ These settings go under `with:`. All of them are optional.
 | `node-version` | `24`                       | The version of Node                                                                   |
 
 To check several projects, add a job for each one with its own `folder`.
+
+Yarn 2 and later need `corepack enable` in both `install` and `before-build`, because later runs skip `install`.
 
 ## A dashboard for your team
 

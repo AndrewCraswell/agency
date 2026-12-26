@@ -18,8 +18,6 @@ it("works without a config file", async () => {
     project: "shop",
     modes: { default: { viewport: { width: 1280, height: 800 } } },
     accessibility: true,
-    builder: { name: "vite" },
-    packageManager: { name: "pnpm" },
     runner: { name: "local" }
   })
   expect(config.reporters.map(({ name }) => name)).toEqual(["JSON", "JUnit"])

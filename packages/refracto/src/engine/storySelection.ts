@@ -2,7 +2,7 @@ import type { BaselineManifest, CaptureEnvironment } from "../contracts/baseline
 import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { IgnoredElements } from "../contracts/ignoredElements.ts"
 import type { AccessibilityResult, Box, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
-import type { StoryFingerprints } from "../contracts/storybookBuilder.ts"
+import type { StoryFingerprints } from "../contracts/storyFingerprints.ts"
 import { hashBytes } from "../hash.ts"
 import { markNewViolations } from "./accessibility.ts"
 import { findSameAnswers, type ExternalAnswer, type ExternalAnswers } from "./externalFiles.ts"

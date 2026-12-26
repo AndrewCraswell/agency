@@ -47,12 +47,13 @@ jobs:
           if command -v refracto-container > /dev/null; then
             refracto-container fetch &
           fi
-          storybook build --disable-telemetry --output-dir .refracto/storybook
+          refracto build
           wait
         displayName: Build the Storybook
         workingDirectory: ${{ parameters.folder }}
         env:
           BEFORE_BUILD: ${{ parameters.beforeBuild }}
+          STORYBOOK_DISABLE_TELEMETRY: "1"
       - bash: |
           set -euo pipefail
           parts=$(refracto parts --build-dir .refracto/storybook)

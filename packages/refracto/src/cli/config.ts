@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { lilconfig } from "lilconfig"
@@ -8,15 +7,16 @@ import { junit } from "../adapters/junit.ts"
 import { localFiles } from "../adapters/localFiles.ts"
 import { localFolder } from "../adapters/localFolder.ts"
 import { localRunner } from "../adapters/localRunner.ts"
-import { pnpm } from "../adapters/pnpm.ts"
-import { vite } from "../adapters/vite.ts"
 import type { RefractoConfig } from "../config.ts"
 import type { Stabilizer } from "../contracts/stabilizer.ts"
 import { writeFunction } from "../engine/pageStabilizers.ts"
 import { isBuiltIn, listStabilizers } from "../engine/stabilizers/list.ts"
+import { readPackageFile } from "./packageFile.ts"
 
-export type ResolvedConfig = Required<Omit<RefractoConfig, "farm" | "storybooks" | "workers">> &
-  Pick<RefractoConfig, "farm" | "storybooks" | "workers"> & {
+type Optional = "buildScript" | "farm" | "storybooks" | "workers"
+
+export type ResolvedConfig = Required<Omit<RefractoConfig, Optional>> &
+  Pick<RefractoConfig, Optional> & {
     /** Relative to the project, or null when it has none. */
     configFile: string | null
   }
@@ -89,8 +89,7 @@ const configSchema = z.strictObject({
   workers: z.int().positive().optional(),
   storyTimeoutMs: z.int().positive().optional(),
   stabilizers: stabilizersSchema.optional(),
-  builder: adapter<NonNullable<RefractoConfig["builder"]>>().optional(),
-  packageManager: adapter<NonNullable<RefractoConfig["packageManager"]>>().optional(),
+  buildScript: z.string().min(1).optional(),
   runner: adapter<NonNullable<RefractoConfig["runner"]>>().optional(),
   farm: adapter<NonNullable<RefractoConfig["farm"]>>().optional(),
   machines: z.int().positive().optional(),
@@ -132,14 +131,13 @@ export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
 
   return {
     configFile: found && path.relative(projectDir, found.filepath),
-    project: config.project ?? (await readPackageName(projectDir)),
+    project: config.project ?? (await readPackageFile(projectDir)).name ?? path.basename(projectDir),
     modes: config.modes ?? { default: { viewport: { width: 1280, height: 800 } } },
     accessibility: config.accessibility ?? true,
     workers: config.workers,
     storyTimeoutMs: config.storyTimeoutMs ?? 30_000,
     stabilizers: config.stabilizers ?? {},
-    builder: config.builder ?? vite(),
-    packageManager: config.packageManager ?? pnpm(),
+    buildScript: config.buildScript,
     runner: config.runner ?? localRunner(),
     farm: config.farm,
     machines: config.machines ?? 200,
@@ -149,12 +147,4 @@ export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
     storybooks: config.storybooks,
     reporters: config.reporters ?? [json(), junit()]
   }
-}
-
-async function readPackageName(projectDir: string): Promise<string> {
-  const file = path.join(projectDir, "package.json")
-  const content = await readFile(file, "utf8").catch(() => null)
-  const name = content === null ? null : z.object({ name: z.string().optional() }).parse(JSON.parse(content)).name
-
-  return name ?? path.basename(projectDir)
 }

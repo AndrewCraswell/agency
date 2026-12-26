@@ -1,18 +1,20 @@
 import path from "node:path"
 import { fileExists, writeFileSafely } from "../adapters/files.ts"
+import { fingerprintViteBuild } from "../adapters/viteBuild.ts"
 import type { FarmSession } from "../contracts/captureFarm.ts"
 import { runStorybook } from "../engine/run.ts"
 import type { RunPart } from "../engine/runParts.ts"
 import { plural } from "../plural.ts"
+import { buildStorybook } from "./buildStorybook.ts"
 import { readCaptures, writeCaptures } from "./capturesFile.ts"
 import { findCiProvider } from "./ci.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
 import { formatSeconds, print } from "./output.ts"
 import { startPart } from "./partFiles.ts"
-import { createRunBinary, readGitDetails } from "./processes.ts"
+import { readGitDetails } from "./processes.ts"
 import { reportRun } from "./reportRun.ts"
-import { forgetStorybook, saveStorybookRun } from "./savedStorybook.ts"
+import { saveStorybookRun } from "./savedStorybook.ts"
 import { startFarm } from "./startFarm.ts"
 
 /** How long the browsers can take to close before the terminal says why nothing is happening. */
@@ -67,15 +69,7 @@ async function captureStorybook(flags: RunFlags, config: ResolvedConfig, farm?: 
   const buildDir = path.resolve(flags.buildDir ?? STORYBOOK_DIR)
 
   if (!flags.buildDir) {
-    print("Building the Storybook.")
-    await forgetStorybook(buildDir)
-    const startedAt = performance.now()
-    await config.builder.build({
-      projectDir,
-      outputDir: buildDir,
-      run: createRunBinary(config.packageManager, projectDir)
-    })
-    print(`Built in ${formatSeconds(performance.now() - startedAt)}.`)
+    await buildStorybook({ projectDir, outputDir: buildDir, buildScript: config.buildScript })
   }
 
   const progress = createProgress()
@@ -91,7 +85,7 @@ async function captureStorybook(flags: RunFlags, config: ResolvedConfig, farm?: 
     workers: flags.workers ?? config.workers,
     part: flags.part,
     ...(flags.onlyChanged && { onlyChangedSince: await readCaptures(DATA_DIR) }),
-    fingerprintStories: config.builder.fingerprintStories,
+    fingerprintStories: fingerprintViteBuild,
     timeoutMs: config.storyTimeoutMs,
     stabilizers: config.stabilizers,
     accessibility: flags.accessibility && config.accessibility,
@@ -144,6 +138,13 @@ async function captureStorybook(flags: RunFlags, config: ResolvedConfig, farm?: 
   print(`\nTotal time: ${formatSeconds(performance.now())}.`)
 
   return passed ? 0 : 1
+}
+
+/** Builds the Storybook without capturing it, so that several machines can share the captures. */
+export async function build(): Promise<void> {
+  const { buildScript } = await loadConfig(process.cwd())
+  await ignoreLocalData()
+  await buildStorybook({ projectDir: process.cwd(), outputDir: path.resolve(STORYBOOK_DIR), buildScript })
 }
 
 /** Keeps everything except the approved baselines out of git. */

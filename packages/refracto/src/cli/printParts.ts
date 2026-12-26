@@ -1,3 +1,4 @@
+import { fingerprintViteBuild } from "../adapters/viteBuild.ts"
 import { planCaptures } from "../engine/capturePlan.ts"
 import { identifySettings } from "../engine/captureSettings.ts"
 import { askAgain } from "../engine/externalFiles.ts"
@@ -32,7 +33,7 @@ export async function printParts(flags: PartsFlags): Promise<void> {
  * wrong, the run captures every story, only with fewer machines than it would have got.
  */
 async function countCaptures(config: ResolvedConfig, flags: PartsFlags): Promise<number> {
-  const { builder, modes, project, records, stabilizers, storyTimeoutMs } = config
+  const { modes, project, records, stabilizers, storyTimeoutMs } = config
   const { buildDir } = flags
   const plan = planCaptures(await readStories(buildDir), modes)
   const since = flags.onlyChanged ? await readCaptures(DATA_DIR) : null
@@ -50,7 +51,7 @@ async function countCaptures(config: ResolvedConfig, flags: PartsFlags): Promise
       stabilizers,
       timeoutMs: storyTimeoutMs
     }),
-    builder.fingerprintStories?.(buildDir) ?? null,
+    fingerprintViteBuild(buildDir),
     records.loadBaselines({ project, branch, commit, environment })
   ])
 

@@ -1,7 +1,7 @@
 import { readdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { expect, it } from "vite-plus/test"
-import type { StoryFingerprints } from "../contracts/storybookBuilder.ts"
+import type { StoryFingerprints } from "../contracts/storyFingerprints.ts"
 import { createFakeStorybook, createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
 import { fingerprintViteBuild } from "./viteBuild.ts"
 

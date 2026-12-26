@@ -1,19 +1,14 @@
 import { spawn } from "node:child_process"
-import type { PackageManager } from "../contracts/packageManager.ts"
 import type { Author } from "../contracts/runRecord.ts"
-import type { RunBinary } from "../contracts/storybookBuilder.ts"
 
 const OUTPUT_LIMIT = 8000
 
-/** Runs one of the project's binaries, and shows what it printed only if it fails. */
-export function createRunBinary(packageManager: PackageManager, projectDir: string): RunBinary {
-  return async (binary, args) => {
-    const { command, args: commandArgs } = packageManager.commandFor(binary, args)
-    const { code, output } = await runCommand(command, commandArgs, projectDir)
+/** Runs a command, and shows what it printed only if it fails. */
+export async function runOrFail(command: string, args: readonly string[], cwd: string): Promise<void> {
+  const { code, output } = await runCommand(command, args, cwd)
 
-    if (code !== 0) {
-      throw new Error(`\`${[command, ...commandArgs].join(" ")}\` failed.\n${output.slice(-OUTPUT_LIMIT)}`)
-    }
+  if (code !== 0) {
+    throw new Error(`\`${[command, ...args].join(" ")}\` failed.\n${output.slice(-OUTPUT_LIMIT)}`)
   }
 }
 

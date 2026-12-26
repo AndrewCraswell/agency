@@ -8,7 +8,7 @@ import { merge } from "./merge.ts"
 import { openApp, type OpenFlags } from "./openApp.ts"
 import { printParts, type PartsFlags } from "./printParts.ts"
 import { review } from "./review.ts"
-import { run, type RunFlags } from "./runCommand.ts"
+import { build, run, type RunFlags } from "./runCommand.ts"
 import { status, type StatusFlags } from "./status.ts"
 
 /** Refracto itself failed. Codes 0 and 1 report whether the Storybook passed. */
@@ -30,6 +30,13 @@ program
   .option("--part <index/count>", "capture only one share of the stories, such as 2/4", parsePart)
   .action(async (flags: RunFlags) => {
     process.exitCode = await run(flags)
+  })
+
+program
+  .command("build")
+  .description("build the Storybook without capturing it, for several machines that share a run")
+  .action(async () => {
+    await build()
   })
 
 program
