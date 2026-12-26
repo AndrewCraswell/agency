@@ -36,7 +36,8 @@ jobs:
           HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: node scripts/legislation-change-detection.mjs --base "$BASE_SHA" --head "$HEAD_SHA"
 
-  # Its check is "Required verification / Verify (ubuntu-latest)". No branch rule or workflow needs it by name.
+  # A rule on GitHub blocks merging into `main` until "Required verification / Verify (ubuntu-latest)" passes. It needs
+  # the check by that name, so change the rule too when you rename this job.
   verify:
     name: Required verification
     uses: betterapps-hq/pipelines/.github/workflows/ci-verify.yml@main
