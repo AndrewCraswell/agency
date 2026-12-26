@@ -154,9 +154,10 @@ Then name the farm in the project's [Refracto config](../refracto/README.md#capt
 Refracto works with the same image. Build a new one only when the capture image changes.
 
 You pay only while machines run, by Cloudflare's
-[prices for containers](https://developers.cloudflare.com/containers/pricing/). The farm uses as few machines as it can
-to finish within 30 seconds, which you can [change](../refracto/README.md#capture-on-a-farm). Measured in December 2026,
-after a project's first run, without what the paid plan includes:
+[prices for containers](https://developers.cloudflare.com/containers/platform/pricing/). The farm uses as few machines
+as it can to finish within 30 seconds, which you can [change](../refracto/README.md#capture-on-a-farm). These runs were
+measured in December 2026, after each project's first one. The Workers Paid plan already includes some use every month,
+so small projects pay less:
 
 | Storybook                        | Screenshots | Machines | Time   | Cost   |
 | -------------------------------- | ----------- | -------- | ------ | ------ |
