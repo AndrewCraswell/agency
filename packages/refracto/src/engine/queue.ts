@@ -19,9 +19,11 @@ export async function runQueue<Item>(options: {
   const take = (index: number) => Promise.race([next(index), failed.promise])
 
   async function work(index: number) {
-    const worker = await startWorker()
+    let worker: QueueWorker<Item> | null = null
 
     try {
+      worker = await startWorker()
+
       for (let item = await take(index); item !== null && !stopped; item = await take(index)) {
         await worker.run(item)
       }
@@ -30,7 +32,7 @@ export async function runQueue<Item>(options: {
       failed.resolve(null)
       throw error
     } finally {
-      await worker.stop()
+      await worker?.stop()
     }
   }
 

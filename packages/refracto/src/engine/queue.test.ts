@@ -70,3 +70,30 @@ it("doesn't wait for more items after a failure", async () => {
 
   await expect(result).rejects.toThrow("The browser is gone.")
 })
+
+it("doesn't wait for more items when a worker can't start", async () => {
+  let started = 0
+  let stopped = 0
+
+  const result = runQueue({
+    next: () => new Promise<never>(() => undefined),
+    workers: 2,
+    startWorker: async () => {
+      started += 1
+
+      if (started === 2) {
+        throw new Error("The page didn't open.")
+      }
+
+      return {
+        run: () => Promise.resolve(),
+        stop: async () => {
+          stopped += 1
+        }
+      }
+    }
+  })
+
+  await expect(result).rejects.toThrow("The page didn't open.")
+  expect(stopped).toBe(1)
+})
