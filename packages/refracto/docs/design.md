@@ -966,12 +966,17 @@ ways to keep the code in them:
 | The list of stories | One script has a line for each story file | One module has a line for each story file, with the module and the IDs of the files that it needs |
 | A piece that no name leads to | Counts for every story, together with its path | A style sheet: counts for every story. A module: every story is captured, because something uses it in an unknown way. Any other file: every story is captured if one of them asked for it |
 
-In the second format, the bundler gives each file an ID. Those change with nearly every edit, so Refracto leaves them out in
-the three places where the bundler writes them: the list of stories, the calls that load a file on demand, and the tables in
-the start script that turn an ID into a file name. An ID stays in the text when its file can have styles that the tables
-don't name. All other text counts exactly as it is. That includes the short names that a minifier makes up for variables,
-which can be different after an edit to another module in the same file. Only a full JavaScript parser could tell them from
-other words for certain, and in the projects of the benchmark, ignoring them saved almost no captures.
+In the second format, the bundler gives each file an ID. Those IDs count like all other text. They only change when other
+modules end up in a file, and then the bundler writes the code in it differently, too. Leaving the IDs out saved no capture
+in any project of the benchmark. The short names that a minifier makes up for variables count as well. They can be different
+after an edit to another module in the same file, but only a full JavaScript parser could tell them from other words for
+certain. Refracto takes only three things out of the script that starts the page: the tables with the names of all files,
+the list of files with styles, and the hash of the whole build.
+
+**Rules come from the bundlers, not from projects.** Each rule rests on what webpack, Rspack, or Vite write for every
+project. For the benchmark, the rules were switched off one at a time, and the builds of all projects were compared again. A
+rule that leaves something out of the comparison could also hide a change, so it stays only if it saves captures, or if the
+check below needs it. A rule that only one project needs doesn't belong here. That project captures more stories instead.
 
 **When it isn't certain**, there is no fingerprint, and every story is captured. The run says why in one line. This happens
 when a story file isn't in the build, the modules have numbers instead of names, the code is in strings as in a development

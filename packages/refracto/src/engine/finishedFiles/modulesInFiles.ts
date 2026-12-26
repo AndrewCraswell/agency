@@ -9,7 +9,8 @@ import { findEndOfValue, findNextCode } from "./scriptText.ts"
  * One module has a list with a line for each story file: `"./Button.stories.tsx":["./src/Button.stories.tsx",["8y"]]`. The line
  * says which module it is, and the IDs of the files that the page needs for it.
  *
- * Those IDs change with every edit, so they are left out where the bundler wrote them. All other text counts as it is.
+ * All text counts as it is, and so do those IDs. They only change when other modules end up in a file, and the bundler then
+ * writes the code in it differently, too. Leaving them out saved no capture in any project that was tried.
  */
 
 /**
@@ -22,15 +23,12 @@ const LISTS = [
 ]
 
 /** `.push([["8y"],{`, with the IDs of the file. */
-const MODULES_START = /\.push\(\s*\[\s*\[([^\]]*)\]\s*,\s*\{/y
+const MODULES_START = /\.push\(\s*\[\s*\[[^\]]*\]\s*,\s*\{/y
 
 const MODULE_NAME = /(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|([\w$]+))(?=\s*(?:[(:]|\/\*))/y
 
 /** What follows the modules in a file that has nothing to run. */
 const NOTHING_TO_RUN = /^\s*\}\s*\]\s*\)\s*;?\s*$/
-
-/** The files that have to be there before the page can start. */
-const FILES_TO_WAIT_FOR = /\.O\(0,\s*\[[^\]]*\]/
 
 /** A development build keeps the code of each module in a string. */
 const CODE_IN_STRING = /^[^{]{0,200}\{\s*(?:["']use strict["'];\s*)?eval\(/
@@ -42,21 +40,10 @@ const LIST_NAME = / lazy recursive\b/
 const CALLED_AT_ONCE = /["'`]\s*\)\s*\(/y
 
 const LIST_LINE =
-  /("[^"\n]{1,1000}"\s*:\s*\[\s*"([^"\n]{1,1000})")(\s*,\s*[1379](?=\s*[,\]]))?((?:\s*,\s*(?:\d+|"[^"\n]*"|\[[^[\]]*\])){0,500})\s*,?\s*\]\s*,?\s*/g
+  /("[^"\n]{1,1000}"\s*:\s*\[\s*"([^"\n]{1,1000})"((?:\s*,\s*(?:\d+|"[^"\n]*"|\[[^[\]]*\])){0,500})\s*,?\s*\])\s*,?\s*/g
 
-/** The names that a module has for itself, its exports, and what loads other modules. */
-const PARAMETERS = /^(?:\(\s*)?(?:function\s*[\w$]*\s*)?\(([^()]*)\)/
-
-const LOAD_FILES =
-  /(?<![\w$#.])(?:Promise\.all\(\s*\[((?:\s*[\w$]+\.e\([^()]*\)\s*,?){1,500})\s*\]\s*\)|([\w$]+\.e\([^()]*\)))(?=\s*\.then\()/g
-
-const LOAD_FILE = /([\w$]+)\.e\(\s*("[^"\n]*"|\d\w*)?([^()]*)\)/g
-
+/** The ID of a file that a module loads on demand. */
 const LOADED_ID = /\.e\(\s*(?:\/\*[^]*?\*\/\s*)?("[^"\n]*"|\d\w*)/g
-
-/** `.then(n.bind(n,"./Dialog.js"))` or `.then(()=>n("./Dialog.js"))`, with the name of what loads the module. */
-const LOAD_MODULE_NEXT =
-  /\.then\(\s*(?:(?:\(\)\s*=>|function\s*\(\)\s*\{\s*return\b)[\s(]*)?([\w$]+)(?:\.t)?(?:\.bind\(|\(\s*["'`])/y
 
 const FILE_ID = /"[^"\n]*"|\d\w*/g
 
@@ -83,8 +70,6 @@ const NAMED_BY = new Map([
 const BUILD_HASH = /^\s*(?:function\s*\(\)\s*\{\s*return|\(\)\s*=>)\s*\(?\s*"[\da-f]{8,}"\s*\)?\s*;?\s*\}?\s*$/
 const IDS_WITH_STYLES = /\{\s*(?:"[^"\n]+"|[\w$]+)\s*:\s*1(?:\s*,\s*(?:"[^"\n]+"|[\w$]+)\s*:\s*1)*\s*,?\s*\}/
 
-const ID_WITH_STYLES = /"[^"\n]+"|[\w$]+(?=\s*:)/g
-
 /** One entry of such a table: `8:"card"`, `8===e?"card.css"`, or `if(8===e)return"card.css"`. */
 const TABLE_ENTRY = /(?:"([^"\n]+)"|([\w$]+))\s*(?::|===\s*[\w$#]+\s*(?:\?|\)\s*return))\s*"([^"\n]+)"/g
 
@@ -95,8 +80,6 @@ const SOURCE_MAP_LINK = /(?:\/\/|\/\*)# sourceMappingURL=[^\s"'`*]*(?:\*\/)?\s*$
 interface Bundle {
   /** The code of each module. Two files can have a copy of the same one, with other names for the variables. */
   codeById: Map<string, Set<string>>
-  /** The IDs of the files, which the bundler uses to load them. */
-  fileIds: Set<string>
   modulesByFile: Map<string, readonly string[]>
   /** What the page runs besides, by file. */
   toRun: Map<string, string>
@@ -106,7 +89,6 @@ interface Bundle {
 
 interface ModulesStart {
   listName: string
-  fileIds: readonly string[]
   /** Where the first module starts. */
   index: number
 }
@@ -116,8 +98,6 @@ interface StartScript {
   text: string
   /** The parts that name the styles of each ID. */
   styleTables: readonly string[]
-  /** The IDs that have styles. Null when the script doesn't say. */
-  idsWithStyles: readonly string[] | null
 }
 
 /** A part of that script that says something about the file of each ID. */
@@ -130,17 +110,17 @@ interface FileTable {
   value: string
 }
 
-/** A text without the IDs of files, and those. */
-interface WithoutFileIds {
+interface StoryLine {
+  storyFile: string
   text: string
+  /** The files that the page needs for it. */
   ids: readonly string[]
 }
 
-interface StoryLine extends WithoutFileIds {
-  storyFile: string
-}
-
-interface ListModule extends WithoutFileIds {
+/** A list without the lines of story files, and those. */
+interface ListModule {
+  text: string
+  ids: readonly string[]
   lines: readonly StoryLine[]
 }
 
@@ -206,16 +186,6 @@ export async function readModulesInFiles(options: {
     starts.flatMap(({ styleTables }) => styleTables)
   )
 
-  const linkedStyles = new Set([...stylesById.values()].flat())
-  const hasOtherStyles = files.some((file) => file.endsWith(".css") && !linkedStyles.has(file))
-  const saysWhatHasStyles = starts.length > 0 && starts.every(({ idsWithStyles }) => idsWithStyles !== null)
-  const idsWithStyles = new Set(starts.flatMap((start) => start.idsWithStyles ?? []))
-
-  // An ID only goes when it's clear what it stands for: the modules in its file count by themselves, but its styles have to
-  // be known.
-  const isFileId = (id: string) =>
-    stylesById.has(id) || (bundle.fileIds.has(id) && !idsWithStyles.has(id) && (saysWhatHasStyles || !hasOtherStyles))
-
   const findStylesOf = (ids: readonly string[]) => ids.flatMap((id) => stylesById.get(id) ?? [])
 
   const readPiece = (text: string, styles: readonly string[] = []): Piece => {
@@ -229,8 +199,8 @@ export async function readModulesInFiles(options: {
 
   const modules = [...codeById].map(([id, codes]) => {
     const versions = [...codes].map((code) => {
-      const list = LIST_NAME.test(id) ? takeListLines(code, storyFiles, isFileId) : null
-      const { text, ids } = takeLoadedFiles(list?.text ?? code, isFileId)
+      const list = LIST_NAME.test(id) ? takeListLines(code, storyFiles) : null
+      const loadedIds = [...code.matchAll(LOADED_ID)].map(([, id]) => readFileId(id!))
 
       for (const line of list?.lines ?? []) {
         linesByStoryFile.get(line.storyFile)?.push(readPiece(line.text, findStylesOf(line.ids)))
@@ -244,7 +214,7 @@ export async function readModulesInFiles(options: {
         })
       }
 
-      return readPiece(text, findStylesOf([...(list?.ids ?? []), ...ids]))
+      return readPiece(list?.text ?? code, findStylesOf([...(list?.ids ?? []), ...loadedIds]))
     })
 
     const hashes = new Set(versions.map(({ hash }) => hash))
@@ -310,21 +280,16 @@ function findBundle(
       continue
     }
 
-    const { listName, fileIds, index } = start
+    const { listName, index } = start
 
     const bundle: Bundle = bundles.get(listName) ?? {
       codeById: new Map(),
-      fileIds: new Set(),
       modulesByFile: new Map(),
       toRun: new Map(),
       unreadable: null
     }
 
     bundles.set(listName, bundle)
-
-    for (const id of fileIds) {
-      bundle.fileIds.add(id)
-    }
 
     addModules(bundle, file, text, index)
   }
@@ -346,10 +311,9 @@ function findModules(script: string): ModulesStart | null {
     pattern.lastIndex = start
     const listName = pattern.exec(script)?.[1]
     MODULES_START.lastIndex = pattern.lastIndex
-    const ids = listName === undefined ? undefined : MODULES_START.exec(script)?.[1]
 
-    if (listName !== undefined && ids !== undefined) {
-      return { listName, fileIds: readFileIds(ids), index: MODULES_START.lastIndex }
+    if (listName !== undefined && MODULES_START.test(script)) {
+      return { listName, index: MODULES_START.lastIndex }
     }
   }
 
@@ -386,7 +350,7 @@ function addModules(bundle: Bundle, file: string, text: string, start: number): 
   if (NOTHING_TO_RUN.test(rest)) {
     modulesByFile.set(file, ids.map(nameModule))
   } else {
-    toRun.set(file, rest.replace(FILES_TO_WAIT_FOR, ".O(0,[]"))
+    toRun.set(file, rest)
   }
 }
 
@@ -409,52 +373,28 @@ function findDoubt({ codeById, unreadable }: Bundle, storyFiles: ReadonlySet<str
   return missing === undefined ? null : `Refracto can’t find ${missing} in the finished Storybook`
 }
 
-/** Takes the lines of the story files out of a list, and the IDs of files out of the other lines. */
-function takeListLines(code: string, storyFiles: ReadonlySet<string>, isFileId: (id: string) => boolean): ListModule {
+/** Takes the lines of the story files out of a list. */
+function takeListLines(code: string, storyFiles: ReadonlySet<string>): ListModule {
   const lines: StoryLine[] = []
-  const ids: string[] = []
+  const otherIds: string[] = []
 
-  const text = code.replaceAll(
-    LIST_LINE,
-    (_line, start: string, quotedId: string, type: string | undefined, end: string) => {
-      const lineIds = readFileIds(`${type ?? ""}${end}`).filter(isFileId)
+  const text = code.replaceAll(LIST_LINE, (_whole, line: string, quotedId: string, end: string) => {
+    const storyFile = removeEscapes(quotedId)
+    const ids = readFileIds(end)
 
-      // How many files there are says nothing about the module, so the commas between them go, too.
-      const rest = end.replaceAll(FILE_ID, (id) => (isFileId(readFileId(id)) ? "" : id)).replaceAll(/[\s,]+/g, ",")
+    if (storyFiles.has(storyFile)) {
+      lines.push({ storyFile, text: line, ids })
 
-      const lineText = `${start}${type ?? ""}${rest}],`
-      const storyFile = removeEscapes(quotedId)
-
-      if (storyFiles.has(storyFile)) {
-        lines.push({ storyFile, text: lineText, ids: lineIds })
-
-        return ""
-      }
-
-      ids.push(...lineIds)
-
-      return lineText
+      return ""
     }
-  )
 
-  return { text, ids, lines }
-}
+    otherIds.push(...ids)
 
-/** Takes out the IDs of the files that a module loads on demand, before it goes on with another module in them. */
-function takeLoadedFiles(code: string, isFileId: (id: string) => boolean): WithoutFileIds {
-  const loader = PARAMETERS.exec(code)?.[1]?.split(",")[2]?.trim()
-
-  const text = code.replaceAll(LOAD_FILES, (whole: string, many?: string, one?: string, index = 0) => {
-    const calls = [...(many ?? one!).matchAll(LOAD_FILE)]
-    LOAD_MODULE_NEXT.lastIndex = index + whole.length
-    const names = [LOAD_MODULE_NEXT.exec(code)?.[1], ...calls.map(([, name]) => name)]
-    const isKnown = calls.every(([, , id, more]) => id !== undefined && isFileId(readFileId(id)) && more === "")
-
-    return loader !== undefined && isKnown && names.every((name) => name === loader) ? `${loader}.e()` : whole
+    // Whether a comma follows depends on the line after it, which can be one of those that go.
+    return `${line},`
   })
 
-  // The styles of a file count for anything that looks like a call to load it.
-  return { text, ids: [...code.matchAll(LOADED_ID)].map(([, id]) => readFileId(id!)) }
+  return { text, ids: otherIds, lines }
 }
 
 /** Takes the names of the files out of the script that loads them. The files themselves count for the stories that use them. */
@@ -472,8 +412,7 @@ function takeFileTables(script: string): StartScript {
 
   return {
     text: text + script.slice(position),
-    styleTables: tables.filter(({ name }) => name === "miniCssF" || name === "k").map(({ value }) => value),
-    idsWithStyles: findIdsWithStyles(tables)
+    styleTables: tables.filter(({ name }) => name === "miniCssF" || name === "k").map(({ value }) => value)
   }
 }
 
@@ -493,19 +432,6 @@ function findFileTables(script: string): FileTable[] {
   const [scripts, ...others] = tables.filter(({ name }) => name === "u")
 
   return scripts && others.length === 0 ? tables.filter(({ owner }) => owner === scripts.owner) : []
-}
-
-/** Finds the IDs of the files that have styles. Returns null when that isn't certain. */
-function findIdsWithStyles(tables: readonly FileTable[]): string[] | null {
-  const loading = tables.find(({ name }) => name === "f.miniCss")
-  const list = loading && IDS_WITH_STYLES.exec(loading.value)?.[0]
-
-  // Rspack's own way to load styles, `k`, has no such list.
-  if (tables.length === 0 || tables.some(({ name }) => name === "k") || (loading && list === undefined)) {
-    return null
-  }
-
-  return [...(list ?? "").matchAll(ID_WITH_STYLES)].map(([id]) => readFileId(id))
 }
 
 /** Finds the styles that the page loads for each ID. */
