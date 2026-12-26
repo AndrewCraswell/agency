@@ -55,8 +55,8 @@ export interface MachinePlan {
 export interface Preparation {
   /** The name of the stored files. */
   files: string
-  /** The name of those that hardly any machine needs. They can still be on their way. An older version didn't have any. */
-  later?: string
+  /** The name of those that hardly any machine needs. They can still be on their way. */
+  later: string
   settings: string
 }
 

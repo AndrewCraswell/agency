@@ -11,7 +11,7 @@ import {
 } from "./coordinator.ts"
 import type { TaskReport } from "./taskQueue.ts"
 
-const PREPARATION = { files: "the Storybook", settings: "the settings" }
+const PREPARATION = { files: "the Storybook", later: "its source maps", settings: "the settings" }
 
 const createLastRun = (changes: Partial<LastRun> = {}): LastRun => ({
   preparation: PREPARATION,

@@ -371,10 +371,6 @@ async function load({ files: name, later, settings }: Preparation, { isComplete 
   }
 
   const storybook = await unpackStorybook(files.bytes, async () => {
-    if (!later) {
-      return null
-    }
-
     if (!isComplete) {
       await waitForObject(farmObjects, fileKey(later))
     }
