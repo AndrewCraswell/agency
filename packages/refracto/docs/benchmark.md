@@ -182,10 +182,10 @@ deleted story file, and the preview.
 Storybook's list missed the imported style sheet, the Sass partial, the Tailwind theme, the image in a style sheet, and the
 value from the environment, though not each of them in every project.
 
-**Unusual builds.** Rsbuild and Next.js were also built in 14 other ways, each before and after a change to a shared
-component. Nothing was missed. In nine of them, Refracto still leaves stories out: minified or not, with modules joined or
-not, with named or own file names, with everything in one file, and with another global name. In the other five, it captures
-every story and says why: modules with numbers or hashes for names, a development build, and module scripts.
+**Unusual builds.** Rsbuild and Next.js were also built in 13 other ways, each before and after a change to a shared
+component. Nothing was missed. In seven of them, Refracto still leaves stories out: minified or not, with modules joined or
+not, with named or own file names, and with another global name. In the other six, it captures every story: everything in one
+file, modules with numbers or hashes for names, a development build, and module scripts.
 
 **Two large projects**, with a small edit to one component. Of each project, 40 to 48 stories were captured before and
 after, most of them among those that Refracto would leave out. None of those had changed.
@@ -200,6 +200,18 @@ after, most of them among those that Refracto would leave out. None of those had
 Many of the Angular project's components import each other through one file, so an edit to a small one reaches many stories.
 A run that captured all 380 stories of the React project kept 360 of them for later runs. Of the other 20, 14 looked
 different in two captures of the same run, and five put the address of an icon together themselves.
+
+**This repository** uses Vite. The reader that only knew Vite was compared with the new one on 24 changes: 16 commits, and an
+edit each to a style, an npm package, a font, a compiler setting, a shared component, and an image, plus a new and a deleted
+story file. Both select the same stories in all of them. Reading takes 0.15 s instead of 0.14 s.
+
+Nine of the 24 change something that every story loads. The image is a static file, so that edit captures every story, too.
+The other 14 were captured with `--only-changed` and in full:
+
+| | Changes | Left out | Different | Changed, and captured |
+|---|---|---|---|---|
+| `apps/legislation-web` | 5 | 828 of 909 | 0 | 2 |
+| The review app | 9 | 2,242 of 2,841 | 0 | 76 |
 
 ### Doing more at once
 

@@ -967,21 +967,22 @@ ways to keep the code in them:
 | A piece that no name leads to | Counts for every story, together with its path | A style sheet: counts for every story. A module: every story is captured, because something uses it in an unknown way. Any other file: every story is captured if one of them asked for it |
 
 In the second format, the bundler gives each file an ID. Those change with nearly every edit, so Refracto leaves them out in
-the three places where the bundler writes them: the list of stories, the calls that load a file on demand, and the tables
-in the start script that turn an ID into a file name. All other text counts exactly as it is. That includes the short names
-that a minifier makes up for variables, which can be different after an edit to another module in the same file. Only a full
-JavaScript parser could tell them from other words for certain, and in the projects of the benchmark, ignoring them saved
-almost no captures.
+the three places where the bundler writes them: the list of stories, the calls that load a file on demand, and the tables in
+the start script that turn an ID into a file name. An ID stays in the text when its file can have styles that the tables
+don't name. All other text counts exactly as it is. That includes the short names that a minifier makes up for variables,
+which can be different after an edit to another module in the same file. Only a full JavaScript parser could tell them from
+other words for certain, and in the projects of the benchmark, ignoring them saved almost no captures.
 
 **When it isn't certain**, there is no fingerprint, and every story is captured. The run says why in one line. This happens
 when a story file isn't in the build, the modules have numbers instead of names, the code is in strings as in a development
-build, a script can't be read to its end, or reading fails for any other reason. If only the list of stories looks
-different, its text counts for every story. So when a new version of a bundler writes another format, Refracto captures more
-stories, and not fewer.
+build, something that all stories load can show other stories, a script can't be read to its end, or reading fails for any
+other reason. If only the list of stories looks different, its text counts for every story. So when a new version of a
+bundler writes another format, Refracto captures more stories, and not fewer.
 
 **How it checks itself.** A script can put a file's address together from pieces, and then no name shows that it needs the
 file. So a full run compares what each story really asks for with what its fingerprint includes. A story that asks for
-another built file is captured each time.
+another built file is captured each time. So is one that starts a web worker with its own way to load modules, because
+nothing says which ones it uses.
 
 **What else counts.** The engine keeps the results of a full run in `captures.json`, with everything else that decides how
 a capture turns out:
