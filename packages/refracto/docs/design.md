@@ -798,6 +798,10 @@ support another cloud, write a few things: something that starts and stops conta
 lives, an object store, and a check of who may use it. `farm/coordinator.ts` and `farm/answerObject.ts` answer all other
 questions with nothing but web standards. The client, `farmAt`, is the same for each cloud.
 
+**A stuck answer doesn't hold up a run.** The coordinator answers the build machine at least every 2 seconds, even without
+news. After 4 seconds of silence, the build machine asks again, over a new connection. Node's `fetch` would take the same one
+again, and a computer needs about 15 seconds to recover that.
+
 **The pictures are the same.** The machines run the shared image, and each run first draws the test page, because the
 processor can differ. All 329 stories of the review app come out byte for byte as on GitHub.
 
