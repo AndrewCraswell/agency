@@ -8,6 +8,13 @@ export interface Piece {
   uses: readonly string[]
 }
 
+/** A list that the page takes the current story from. */
+export interface StoryList {
+  storyFiles: readonly string[]
+  /** The list with its lines, which are not in the piece with its name. A story can load any other one from it. */
+  whole: Piece
+}
+
 /** A finished Storybook, taken apart. */
 export interface FinishedStorybook {
   /** What every story starts with. */
@@ -15,10 +22,11 @@ export interface FinishedStorybook {
   /** What each story file adds to that. */
   storyFiles: ReadonlyMap<string, Piece>
   pieces: ReadonlyMap<string, Piece>
-  /** Lists of stories as they are for a story that loads others from them: with the lines, which `pieces` leaves out. */
-  wholeLists: ReadonlyMap<string, Piece>
+  storyLists: ReadonlyMap<string, StoryList>
   /** The files that only hold modules, with the names of those. The modules count, and not the file. */
   modulesByFile: ReadonlyMap<string, readonly string[]>
+  /** Scripts that load modules on their own, such as those of web workers. Nothing says which modules they use. */
+  otherStarts: readonly string[]
   /** Says what it means that nothing leads to these pieces: they count for every story, or the build isn't understood. */
   judgeUnused(this: void, names: readonly string[]): { everyStory: readonly string[] } | { reason: string }
 }

@@ -61,13 +61,17 @@ async function fingerprintPage(buildDir: string, page: string): Promise<Fingerpr
     return { fingerprints: null, reason: storybook.reason }
   }
 
-  const { pieces, wholeLists, modulesByFile } = storybook
+  const { pieces, storyLists, modulesByFile, otherStarts } = storybook
   const load = (name: string) => pieces.get(name)!
   const shared = followPieces([storybook.page], load)
 
+  if (usesListTwice(storybook, shared.numbers.keys())) {
+    return { fingerprints: null, reason: "something that all stories load can show other stories" }
+  }
+
   // The page only uses the line of the current story in these lists, but a story can use all of them.
-  const known = new Map([...shared.numbers].filter(([name]) => !wholeLists.has(name)))
-  const loadForStory = (name: string) => wholeLists.get(name) ?? load(name)
+  const known = new Map([...shared.numbers].filter(([name]) => !storyLists.has(name)))
+  const loadForStory = (name: string) => storyLists.get(name)?.whole ?? load(name)
 
   const own = new Map(
     [...storybook.storyFiles].map(([file, piece]) => [file, followPieces([piece], loadForStory, known)] as const)
@@ -84,7 +88,16 @@ async function fingerprintPage(buildDir: string, page: string): Promise<Fingerpr
   // change places.
   const unexplained = judgement.everyStory.toSorted().map((file) => [file, load(file).hash])
   const everyStory = hashBytes(JSON.stringify([ownCode, shared.hash, unexplained]))
-  const covered = new Set(["iframe.html", "index.json", ...reached, ...judgement.everyStory, ...modulesByFile.keys()])
+
+  const covered = new Set([
+    "iframe.html",
+    "index.json",
+    ...reached,
+    ...judgement.everyStory,
+    ...modulesByFile.keys(),
+    ...otherStarts
+  ])
+
   const importPaths = new Map(entries.map(({ id, importPath }) => [id, importPath]))
 
   return {
@@ -98,6 +111,11 @@ async function fingerprintPage(buildDir: string, page: string): Promise<Fingerpr
       // The page asks for the index, but it only uses the story's own entry.
       covers: (file) => covered.has(file),
       expects(storyId, file) {
+        // Its modules can be in files that the story asks for anyway, so no other request would show them.
+        if (otherStarts.includes(file)) {
+          return false
+        }
+
         const numbers = own.get(importPaths.get(storyId) ?? "")?.numbers
         const isOwn = (name: string) => shared.numbers.has(name) || numbers?.has(name) === true
         const modules = modulesByFile.get(file)
@@ -107,6 +125,22 @@ async function fingerprintPage(buildDir: string, page: string): Promise<Fingerpr
       }
     }
   }
+}
+
+/**
+ * Whether the page does more with a list of stories than to open the current one, such as a decorator that shows another
+ * story. Otherwise, one module of Storybook uses each list, and no story is in two of them. A list also mentions itself.
+ */
+function usesListTwice({ page, pieces, storyLists }: FinishedStorybook, shared: Iterable<string>): boolean {
+  const usesOfOthers = [...shared].map((name) => pieces.get(name)!.uses.filter((used) => used !== name))
+
+  const lists = [page.uses, ...usesOfOthers].flatMap((uses) =>
+    [...new Set(uses)].filter((name) => storyLists.has(name))
+  )
+
+  const storyFiles = lists.flatMap((name) => storyLists.get(name)!.storyFiles)
+
+  return new Set(storyFiles).size < storyFiles.length
 }
 
 /** Recognizes how the build keeps its code, and takes it apart that way. */

@@ -166,6 +166,18 @@ describe("a build with a file for each story file", () => {
     expect(await readReason(buildDir)).toContain("doesn’t recognize the finished files")
   })
 
+  it("reads a list with a story that the page already has", async () => {
+    const buildWith = async (text: string) =>
+      editFiles(await createFakeViteStorybook({ ...stories, card: `draw('${text}')` }), /iframe-/, (script) =>
+        script.replace(
+          /(?<="\.\/src\/menu\.stories\.ts":).*?(?=,\s*"|\s*\})/s,
+          "()=>n(()=>Promise.resolve().then(()=>x),void 0)"
+        )
+      )
+
+    expect(findSame(await read(buildWith("one")), await read(buildWith("two")))).toEqual(["button", "menu"])
+  })
+
   it("covers what Vite built, and not the files that are only copied", async () => {
     const { covers } = await read(createFakeViteStorybook(stories, { files: { "assets/a-1.png": "", "logo.svg": "" } }))
 
@@ -310,6 +322,48 @@ describe("a build with many modules in one file", () => {
     expect(findSame(before, after)).not.toContain("card")
   })
 
+  it.each<[string, (script: string) => string]>([
+    ["the same name for all of them", (script) => script.replace(/n\.miniCssF=.*/, `n.miniCssF=e=>e+".css";`)],
+    ["Rspack's own way to load it", (script) => script.replace(/n\.miniCssF=.*/, `n.k=e=>e+".css";`)],
+    [
+      "a list that looks different",
+      (script) =>
+        script
+          .replace(/n\.miniCssF=.*/, `n.miniCssF=e=>e+".css";`)
+          .replace(/\(\{"shared":1\}\)\[e\]/, "/shared/.test(e)")
+    ]
+  ])("notices when a story starts to use a style that others use, with %s", async (_name, edit) => {
+    const buildWith = async (files: string) =>
+      editFiles(
+        await editFiles(await build({}, { styles: { shared: "h1{color:red}" } }), /^main/, (script) =>
+          script.replace(/(?<="\.\/src\/button\.stories\.ts",)\[.*?\]/, files)
+        ),
+        /^runtime/,
+        edit
+      )
+
+    const before = await read(buildWith(`["menu","button"]`))
+    const after = await read(buildWith(`["shared","button"]`))
+
+    expect(findSame(before, after)).toEqual(["card", "menu"])
+  })
+
+  it("doesn't guess when the page can show other stories", async () => {
+    const list = String.raw`"./src lazy recursive stories$"(e,t,n){var o={"./menu.stories.ts":["./src/menu.stories.ts",["menu"]]};e.exports=o}`
+    const preview = `load("./src lazy recursive stories$")`
+    const buildDir = await build({}, { preview })
+    await editFiles(buildDir, /^main/, (script) => script.replace(`,{"./entry.js"`, `,{${list},"./entry.js"`))
+
+    expect(await readReason(buildDir)).toBe("something that all stories load can show other stories")
+  })
+
+  it("expects no story to start a web worker that shares modules with the page", async () => {
+    const worker = `var l=self.webpackChunkfake=self.webpackChunkfake||[];importScripts("shared.js")`
+    const { covers, expects } = await read(build({}, { files: { "worker.js": worker } }))
+
+    expect([covers("worker.js"), expects("card", "worker.js")]).toEqual([true, false])
+  })
+
   it("notices a new style that it can't connect to a story", async () => {
     const before = await read(build())
     const after = await read(build({}, { files: { "card.css": "h1{color:red}" } }))
@@ -324,9 +378,13 @@ describe("a build with many modules in one file", () => {
     expect(findSame(await withSize("small"), await withSize("large"))).toEqual(["card", "menu"])
   })
 
-  it("notices a change to code of the app in the script that starts the page", async () => {
+  it.each<[string, (color: string) => string]>([
+    ["another object", (color) => `var t={};t.h=()=>"${color}"`],
+    ["the names of other scripts", (color) => `var t={};t.u=e=>"/${color}/"+e+".js"`],
+    ["an object with the same name", (color) => `(n=>{n.u=e=>"${color}"})({})`]
+  ])("notices a change to code of the app in the script that starts the page: %s", async (_name, write) => {
     const withColor = async (color: string) =>
-      editFiles(await build(), /^runtime/, (script) => `${script};var t={};t.h=()=>"${color}"`)
+      editFiles(await build(), /^runtime/, (script) => `${write(color)};${script}`)
 
     expect(findSame(await read(withColor("fade")), await read(withColor("beef")))).toEqual([])
   })

@@ -70,17 +70,17 @@ export async function createFakeModuleStorybook(
 
   const styleHashes = Object.fromEntries(Object.entries(styles).map(([id, style]) => [id, addFile(id, style, "css")]))
 
-  const lines = Object.entries(stories).map(([id, script]) => {
+  const lines = Object.entries(stories).flatMap(([id, script]) => {
     const files = [...(/\bload\(/.test(script) ? ["shared"] : []), id]
 
-    return `"./${id}.stories.ts":["./src/${id}.stories.ts",${JSON.stringify(files)}]`
+    return ["", ".ts"].map((ending) => `"./${id}.stories${ending}":["./src/${id}.stories.ts",${JSON.stringify(files)}]`)
   })
 
   const main = addModules(
     "main",
     {
       "./entry.js": `${preview};show(async()=>(await load("${STORY_LIST}")("./"+id+".stories.ts")).default())`,
-      [STORY_LIST]: `var o={${lines.join(",")}};module.exports=(id)=>Promise.all(o[id][1].map(load.e)).then(()=>load(o[id][0]))`
+      [STORY_LIST]: `var o={${lines.join(",")}};module.exports=(id)=>Promise.all(o[id][1].map(load.e)).then(()=>load(o[id][0]));module.exports.id="${STORY_LIST}"`
     },
     `,${load}=>{${load}.O(0,["shared"],()=>${load}("./entry.js"))}`
   )
