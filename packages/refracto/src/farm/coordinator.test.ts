@@ -248,6 +248,24 @@ it("keeps the number of pages when a machine that isn't needed goes home", async
   expect(finished).toMatchObject([{ mostPages: null }])
 })
 
+it("goes on when many machines can't start that it doesn't need", async () => {
+  const lastRun = createLastRun({ workMs: { everything: 2_000_000 }, tasks: memoriesOf(3, 1000) })
+  const { coordinator, share, started, work } = openRun({ lastRun })
+  await share(namesOf(3))
+  const kept = started.at(-1)!
+  started.slice(0, -1).forEach((machine) => coordinator.lose(String(machine), "There is no room for it."))
+
+  expect(started.length).toBeGreaterThan(20)
+  expect((await work(kept)).tasks).not.toEqual([])
+})
+
+it("doesn't ask for far more machines after a run whose Storybook took very long to arrive", () => {
+  const lastRun = createLastRun({ workMs: { everything: 400_000 } })
+  const countFor = (spentMs: number) => openRun({ lastRun: { ...lastRun, spentMs } }).started.length
+
+  expect(countFor(60_000)).toBeLessThan(countFor(1000) * 3)
+})
+
 it("doesn't replace machines forever that take more pages by themselves and then stop", async () => {
   const { coordinator, readPlan, share, started, work } = openRun({ machines: 1 })
   await share(["button"])

@@ -1,6 +1,6 @@
 import { sumBy } from "es-toolkit"
 import { compressText, decompressText } from "./compressedText.ts"
-import { BUSY_SHARE, countMachines, countMissing, type Crew, type Workload } from "./machinePlan.ts"
+import { BUSY_SHARE, countMachines, countMissing, LEAST_SHARE, type Crew, type Workload } from "./machinePlan.ts"
 import { median } from "./median.ts"
 import { createPageStarts, type StartMemory } from "./pageStarts.ts"
 import {
@@ -203,12 +203,13 @@ export function createCoordinator(options: {
       return
     }
 
-    // One that the run doesn't need goes on its own.
-    const isMissed = crew.delete(machine) || crew.size < wanted
+    crew.delete(machine)
+    // More than the run needs can still be on their way. A cloud that has no room for all of them is no problem then.
+    const isMissed = left.size < wanted
     const pages = startPages.get(machine) ?? 1
     // Several pages can simply have been too much for it. This goes by how many it started with, so it ends with machines
     // that start with one. When those stop too, something else is wrong.
-    const wasFull = isMissed && pages > 1
+    const wasFull = pages > 1
 
     if (wasFull) {
       fullStops += 1
@@ -308,7 +309,13 @@ export function createCoordinator(options: {
   /** Once machines have had room for more pages, the next ones can start with more again. */
   const nextMostPages = () => mostPages && Math.max(mostPages, Math.floor(averagePages()))
 
-  const timeLeft = () => plan.targetMs - AROUND_MS - spentMs - (preparedAt > 0 ? Date.now() - preparedAt : 0)
+  /**
+   * When a slow computer or connection has used up most of the time, only many times the machines could make up for it. So
+   * they always plan with a part of the target, and the run takes longer instead.
+   */
+  const timeForMachines = () => Math.max(plan.targetMs - AROUND_MS - spentMs, plan.targetMs * LEAST_SHARE)
+
+  const timeLeft = () => timeForMachines() - (preparedAt > 0 ? Date.now() - preparedAt : 0)
 
   const describeLoad = (workMs: number, pageStarts: readonly number[]): Workload => ({
     workMs,
@@ -462,6 +469,8 @@ export function createCoordinator(options: {
 
       // The first ones to ask are the ones that are ready.
       if (!crew.has(machine) && crew.size >= wanted) {
+        left.delete(machine)
+
         return { tasks: [], isFinished: true, leftMs: 0 }
       }
 

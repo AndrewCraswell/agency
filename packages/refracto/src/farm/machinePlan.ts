@@ -33,11 +33,11 @@ export interface Crew {
 export const BUSY_SHARE = 0.75
 
 /**
- * Which share of its time a new page has to capture for at least, instead of starting. It limits what being in time may cost:
- * a run that can't be in time takes longer with fewer machines. Those would also slow each other down, because all pages
+ * Which share of its time a page has to capture for at least, and which share of a run is always for the machines. It limits
+ * what being in time may cost: a run that can't be in time takes longer with fewer machines. Those would also slow each other down, because all pages
  * that start at the same moment need as much of the cloud's processors as they can get.
  */
-const LEAST_SHARE = 0.4
+export const LEAST_SHARE = 0.4
 
 /** How long a page captures on average in a time that begins with its start. */
 function capturingMs(ms: number, starts: readonly number[]): number {
