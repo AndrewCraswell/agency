@@ -813,12 +813,10 @@ What makes it fast, each measured with the review app's own Storybook on machine
 - **One queue, and the slowest stories first.** Each machine asks for more when it has almost nothing left. The farm
   remembers how long each story took, starts with the slowest, and hands out work by expected time. A story that takes
   unusually long is also given to a second machine, and later to a third and fourth.
-- **Two pages for each machine, or four.** Four of a cloud's processors are usually two real ones. With heavy stories, more
-  than two pages only slow each other down. With light ones, four finish 40% more. Projects differ too much for one number,
-  so each machine measures how busy two pages keep it. It adds the other two once the processors and the memory have room
-  for them, during its warm-up or later. That also helps a project's first run: a story without an approved picture is
-  captured twice, and the second time mostly waits for late changes. A project whose pages take longer than 8 seconds to
-  start keeps two, because more would do too little before the run ends.
+- **As many pages for each machine as it has room for.** Four of a cloud's processors are usually two real ones. With heavy
+  stories, more than two pages only slow each other down. With light ones, four finish 40% more. So each machine measures how
+  busy two pages keep it and how much memory they need. It adds two more, during its warm-up or later, when there is room for
+  them and the run still lasts long enough to make up for their start.
 - **Nothing waits for the network.** A machine gets its next stories and their earlier accessibility results ahead of time,
   and saves pictures in the background. Everything between the farm and the build machine is compressed, which makes it
   more than ten times smaller. A weak connection had held up a run for 6 seconds before that.
@@ -835,22 +833,41 @@ one that isn't needed costs money. `farm/machinePlan.ts` decides how many a run 
    is the average of its last runs, but scaled so that all stories together take as long as in the very last one. Otherwise
    it takes many runs until the farm notices that everything has become faster.
 3. During the run, the farm compares how long stories take with what it expected, and adds machines if the run would take
-   too long. They come about 10 seconds later, so it never waits for the end to decide. A run that is late anyway still
-   gets machines, enough to do the rest soon after they have started. A machine gets several stories at a time, and those
-   that it can't have begun yet still count in full.
+   too long. It knows when they will come, so it never waits for the end to decide. A machine gets several stories at a
+   time, and those that it can't have begun yet still count in full.
 
-A page's first story also starts the code of the whole Storybook. That takes a second in most projects, but 20 in one whose
-build puts 60 MB of code into a single file. The farm keeps that time apart from the time of the stories, and plans with what
-is left after it.
+**What differs between projects is measured.** A fixed number would suit the project it was tried with, and be wrong for the
+next one. So the farm measures these in each run, and starts the next run with them:
+
+| What | Used for | In a project's first run | At worst |
+| --- | --- | --- | --- |
+| How long the code of the whole Storybook takes to start, as a spread, because some machines need twice as long as others | How much of the time is left for stories | Pages that are still starting count with the time they have needed so far. More machines come once that shows | New machines have to spend a fifth of their time on stories, so there are at most five times as many as the stories alone need. If that isn't enough, the run takes longer than its target, with machines that spend a third of their time on stories |
+| Whether a warm-up made that start at least twice as fast | Whether the next run warms up | There is nothing to warm up with | A project that it never helps pays for it in the first run, then after 1, 2, 4, and at most 64 runs without one |
+| How long a machine takes until its browser is open | When to start machines before the Storybook is there, and when added ones can help | 10 seconds, until the first machine is ready | A few machines too many or too few |
+| How busy the first pages keep the processors | Whether a machine gets more pages | The same, because each machine measures it for itself | The new pages slow the others down until they have started. That only happens when the run lasts long enough to make up for it |
+| How much memory the first pages need | The same, and with how many pages the next machines start | Two pages. If a machine stops, the next ones start with half as many, and no story is blamed | One stopped machine for each halving, and its stories are captured again |
+| How long the stories take | How many machines there are, and which stories come first | A first guess that every finished story corrects | The first run gets more machines than later ones |
+
+The code of the whole Storybook starts in a page's first story. That takes a second in most projects, but 20 in one whose
+build puts 60 MB of code into a single file. Storybook says when that code and the story's own are there, so a slow start is
+never mistaken for a slow story. It also has a time limit of its own, three times that of a story. The story's own limit
+counts from then.
 
 A warm-up doesn't help such a project, because that file is new in each build. If a machine is still warming up when the new
-Storybook arrives, it compares the two. When most of the code is new, it closes the pages and starts with the new one. If the
-pages were also slow to start, the next 10 runs go without a warm-up, which would only cost money. Then the farm tries again.
+Storybook arrives, it compares the two. When most of the code is new, it closes the pages and starts with the new one.
+Otherwise it finishes the warm-up, but never waits longer for that than starting again would take.
+
+If the browser fails in a story while several pages are at work, the machine goes on with one page and tries that story once
+more. So a machine with too many pages for its memory never makes a story fail.
+
+`farm/simulatedRuns.test.ts` runs the real coordinator with made-up machines and projects that have little in common, such as
+one with a very slow start, one whose pages need 2 GB each, and a cloud that needs 25 seconds to start a machine. A rule that
+only suits one kind of project fails there.
 
 A new picture is captured twice, but the farm only remembers the time of the first capture. Otherwise the run after a big
 change would get far too many machines. The review app in seven sizes has 2,184 screenshots. They took 7.3 seconds on 180
-machines and cost $0.17. With the target, they take 22 seconds on 41 machines and cost $0.07. About 60% of that is the
-screenshots themselves, each with about 1 second of processor time.
+machines. With the target, they take NEWTIME seconds on NEWMACHINES. About 60% of the cost is the screenshots themselves, each
+with about 1 second of processor time.
 
 **macOS and Windows pictures need machines of their own.** The Linux image already gives people on a Mac or on Windows the
 same pixels. Pictures of how Safari, or Windows itself, draws a story can't come from it. They need virtual machines, for

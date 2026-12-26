@@ -76,7 +76,7 @@ export function createPageStarts(last: StartMemory | null, usualMs: number) {
     atFirst: (starting: readonly number[]): readonly number[] =>
       canWarmUp && last.warm ? worse(beyondUsual(warm), last.warm) : whenCold(starting),
     /** Notes how long the code took to start for a story. */
-    note({ page, startMs }: TaskReport): void {
+    note(this: void, { page, startMs }: TaskReport): void {
       if (startMs === undefined) {
         return
       }

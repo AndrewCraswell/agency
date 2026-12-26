@@ -21,8 +21,8 @@ interface Environment {
 const MOST_MACHINES = 250
 
 /**
- * What each machine has. Two pages always work at once, and up to four when the stories are light. A browser with four
- * needs less than 3 GB.
+ * What each machine has. Usually two pages work at once, up to four when the stories are light, and only one when more would
+ * be too much for the memory. For most projects, a browser with four needs less than 3 GB.
  */
 const MACHINE = { vcpu: 4, memoryMib: 4096, diskMb: 4000 }
 

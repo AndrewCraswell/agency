@@ -199,12 +199,12 @@ async function simulateMachine(options: {
   kind: ProjectKind
   random: Random
   isNew: boolean
-  isStopped(): boolean
-  isPrepared(): boolean
+  isStopped(this: void): boolean
+  isPrepared(this: void): boolean
   building: Promise<void>
-  send(path: string, request?: RequestInit): Promise<Response>
-  onCaptured(id: number): void
-  stop(reason?: string): void
+  send(this: void, path: string, request?: RequestInit): Promise<Response>
+  onCaptured(this: void, id: number): void
+  stop(this: void, reason?: string): void
 }): Promise<void> {
   const { building, isNew, isPrepared, isStopped, kind, onCaptured, random, send, stop } = options
   const { load, memory = 0.4, newCode = 0.1, startMs } = kind

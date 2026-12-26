@@ -290,8 +290,9 @@ async function takeTask(page: number): Promise<PlannedStory | null> {
  * Whether the browser failed while several pages worked, which can be too much for a machine's memory. Then it's no sign yet
  * that something is wrong with the story.
  */
-const wasTooMuch = ({ outcome }: CapturedStory["result"], task: Task, pagesThen: number) =>
-  outcome.status === "failed" && outcome.reason === "browser" && pagesThen > 1 && !retried.has(task.id)
+function wasTooMuch({ outcome }: CapturedStory["result"], task: Task, pagesThen: number): boolean {
+  return outcome.status === "failed" && outcome.reason === "browser" && pagesThen > 1 && !retried.has(task.id)
+}
 
 /** Sends an answer once its pictures are saved. The page doesn't wait for that. */
 function answer({ readTrace, requestedFiles, result, stepTimes }: CapturedStory, { shorten }: FileNames) {
