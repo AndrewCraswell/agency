@@ -114,6 +114,18 @@ it("doesn't take the time that a page needed to start for the time of its first 
   expect(workLeftMs()).toBe(1000)
 })
 
+it.each([
+  ["a known task", { story: { ms: 1000 } }, 1000],
+  ["a new task", {}, 1500]
+])("leaves out the start of a page when %s was the only one", (_case, before, ms) => {
+  const { expectedMs, finish, memories, nextWorkMs } = createTaskQueue([{ name: "story", text: "" }], before)
+  const startMs = 21_000 - expectedMs(0)
+  finish("a", 0, { ms: 21_000, isFirst: true })
+
+  expect(memories()).toEqual({ story: { ms } })
+  expect(startMs + nextWorkMs()).toBe(21_000)
+})
+
 it("expects a long task to be long again, although it was the first of its page", () => {
   const { finish, nextWorkMs } = createTaskQueue(
     ["long", "short"].map((name) => ({ name, text: name })),

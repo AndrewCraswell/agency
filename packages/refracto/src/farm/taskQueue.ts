@@ -168,12 +168,12 @@ export function createTaskQueue(
     return {
       beforeMs,
       /** How long a task took. The first one of a page takes long whatever it is, so its time says nothing about it. */
-      ownMs: (task: LearnedTask) =>
-        task.isFirst && usual.length > 0 ? (beforeMs(task) ?? finished.nextMs / finished.count) : task.ms
+      ownMs: (task: LearnedTask) => (task.isFirst ? (beforeMs(task) ?? Math.min(task.ms, averageNextMs())) : task.ms)
     }
   }
 
   const averageMs = () => (finished.count > 0 ? finished.ms / finished.count : usualMs || GUESS_MS)
+  const averageNextMs = () => (finished.count > 0 ? finished.nextMs / finished.count : averageMs())
 
   /** What was expected before the run, corrected by how fast this one really is. */
   const expectedNow = (expectedMs: number | null) =>
