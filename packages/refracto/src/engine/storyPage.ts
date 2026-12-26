@@ -165,7 +165,9 @@ export async function openStoryPage(
         withLimit(page.evaluate(waitForStory, { url, timeoutMs, startLimitMs }), limitMs + RESPONSE_LIMIT_MS)
       )
 
-      clock.add("start", startedMs ?? 0)
+      if (startedMs !== null) {
+        clock.add("start", startedMs)
+      }
 
       if (readiness.status === "ready") {
         const rest = await clock.time("settle", waitForPage(stillness))

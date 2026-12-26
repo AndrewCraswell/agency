@@ -33,11 +33,11 @@ export interface Crew {
 export const BUSY_SHARE = 0.75
 
 /**
- * Which share of its time a new page has to capture for at least, instead of starting. It limits what being in time may cost.
- * When a run can't be in time, its machines have to be worth more, so it takes longer with fewer of them.
+ * Which share of its time a new page has to capture for at least, instead of starting. It limits what being in time may cost:
+ * a run that can't be in time takes longer with fewer machines. Those would also slow each other down, because all pages
+ * that start at the same moment need as much of the cloud's processors as they can get.
  */
-const LEAST_SHARE = 0.2
-const LEAST_SHARE_LATE = 1 / 3
+const LEAST_SHARE = 0.4
 
 /** How long a page captures on average in a time that begins with its start. */
 function capturingMs(ms: number, starts: readonly number[]): number {
@@ -46,16 +46,11 @@ function capturingMs(ms: number, starts: readonly number[]): number {
 
 /** Returns the time that is left, or more if new pages couldn't do enough in it. They only start after `lateMs`. */
 function timeToPlan(withinMs: number, starts: readonly number[], lateMs = 0): number {
-  const isEnough = (ms: number, share: number) => capturingMs(ms - lateMs, starts) >= ms * share
+  const isEnough = (ms: number) => capturingMs(ms - lateMs, starts) >= ms * LEAST_SHARE
   let enough = Math.max(1000, withinMs)
-
-  if (isEnough(enough, LEAST_SHARE)) {
-    return enough
-  }
-
   let tooShort = enough
 
-  while (!isEnough(enough, LEAST_SHARE_LATE)) {
+  while (!isEnough(enough)) {
     tooShort = enough
     enough *= 2
   }
@@ -63,7 +58,7 @@ function timeToPlan(withinMs: number, starts: readonly number[], lateMs = 0): nu
   while (enough - tooShort > 100) {
     const middle = (enough + tooShort) / 2
 
-    if (isEnough(middle, LEAST_SHARE_LATE)) {
+    if (isEnough(middle)) {
       enough = middle
     } else {
       tooShort = middle

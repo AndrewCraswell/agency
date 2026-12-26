@@ -842,7 +842,7 @@ next one. So the farm measures these in each run, and starts the next run with t
 
 | What | Used for | In a project's first run | At worst |
 | --- | --- | --- | --- |
-| How long the code of the whole Storybook takes to start, as a spread, because some machines need twice as long as others | How much of the time is left for stories | Pages that are still starting count with the time they have needed so far. More machines come once that shows | New machines have to spend a fifth of their time on stories, so there are at most five times as many as the stories alone need. If that isn't enough, the run takes longer than its target, with machines that spend a third of their time on stories |
+| How long the code of the whole Storybook takes to start, as a spread, because some machines need twice as long as others | How much of the time is left for stories | Pages that are still starting count with the time they have needed so far. More machines come once that shows | A machine has to spend at least 40% of its time on stories, so it costs at most 2.5 times what the stories alone need. A run that can't be in time with that takes longer |
 | Whether a warm-up made that start at least twice as fast | Whether the next run warms up | There is nothing to warm up with | A project that it never helps pays for it in the first run, then after 1, 2, 4, and at most 64 runs without one |
 | How much of the time is over when the Storybook has arrived | How much is left for the machines | 1 second, until it arrives | The first run gets a few machines late |
 | How long a machine takes until its browser is open | When to start machines before the Storybook is there, and when added ones can help | 10 seconds, until the first machine is ready | A few machines too many or too few |
@@ -861,6 +861,9 @@ Otherwise it finishes the warm-up, but never waits longer for that than starting
 
 If the browser fails in a story while several pages are at work, the machine goes on with one page and tries that story once
 more. So a machine with too many pages for its memory never makes a story fail.
+
+More machines don't always make a run faster. They share the cloud's processors, so many that start a large Storybook at the
+same moment slow each other down: 128 machines needed longer for one project than 55. That is the second reason for the 40%.
 
 `farm/simulatedRuns.test.ts` runs the real coordinator with made-up machines and projects that have little in common, such as
 one with a very slow start, one whose pages need 2 GB each, and a cloud that needs 25 seconds to start a machine. A rule that

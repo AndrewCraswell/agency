@@ -39,6 +39,8 @@ export interface ProjectKind {
   bootMs?: number
   /** How much the speed of machines differs. */
   machineSpread?: number
+  /** How many machines can be fully busy at once. When more are, all get slower, because they share a cloud's processors. */
+  busyMachines?: number
   targetMs?: number
 }
 
@@ -129,6 +131,7 @@ async function simulateRun(
   let finishedAt = 0
   let preparedAt = Infinity
   const building = Promise.withResolvers<void>()
+  const cloud = { load: 0 }
 
   const coordinator = createCoordinator({
     plan: { machines: 200, targetMs: kind.targetMs ?? 30_000, isPartial },
@@ -152,6 +155,7 @@ async function simulateRun(
 
     void simulateMachine({
       kind,
+      cloud,
       random,
       isNew,
       isStopped: () => !alive.has(machine),
@@ -200,6 +204,8 @@ const connections = new Map<string, (path: string, request?: RequestInit) => Pro
 /** Does what `machine.ts` does, without a browser. */
 async function simulateMachine(options: {
   kind: ProjectKind
+  /** How much all machines have to do, where 1 is one that is fully busy. */
+  cloud: { load: number }
   random: Random
   isNew: boolean
   isStopped(this: void): boolean
@@ -209,8 +215,8 @@ async function simulateMachine(options: {
   onCaptured(this: void, id: number): void
   stop(this: void, reason?: string): void
 }): Promise<void> {
-  const { building, isNew, isPrepared, isStopped, kind, onCaptured, random, send, stop } = options
-  const { load, memory = 0.4, newCode = 0.1, startMs } = kind
+  const { building, cloud, isNew, isPrepared, isStopped, kind, onCaptured, random, send, stop } = options
+  const { busyMachines = Infinity, load, memory = 0.4, newCode = 0.1, startMs } = kind
   const slowness = random.spread(kind.machineSpread ?? 0.18)
   const address = `http://machine-${connections.size}`
   connections.set(address, send)
@@ -221,8 +227,10 @@ async function simulateMachine(options: {
   let measuredAt = Date.now()
   const opened = new Set<number>()
 
+  const loadNow = () => Math.min(1, busy * load)
+
   function measure(): Room {
-    worked += Math.min(1, busy * load) * (Date.now() - measuredAt)
+    worked += loadNow() * (Date.now() - measuredAt)
     measuredAt = Date.now()
 
     return {
@@ -235,22 +243,29 @@ async function simulateMachine(options: {
   const pages = createExtraPages({ usual: MOST_PAGES / 2, most: MOST_PAGES, measure })
   const run = connectToRun(address, { onTasks: () => undefined, pages: () => pages.count() })
 
+  function changeBusy(by: number) {
+    measure()
+    cloud.load -= loadNow()
+    busy += by
+    cloud.load += loadNow()
+  }
+
   /** Keeps a page busy. It takes longer while the others are busy too. */
   async function work(page: number, ms: number, isOver = () => false): Promise<void> {
-    measure()
-    busy += 1
+    changeBusy(1)
     opened.add(page)
 
     for (let left = ms * slowness; left > 0 && !isOver() && !isStopped(); left -= STEP_MS) {
-      await sleep(Math.min(left, STEP_MS) * Math.max(1, (busy * load) / FULL_LOAD))
+      await sleep(
+        Math.min(left, STEP_MS) * Math.max(1, (busy * load) / FULL_LOAD) * Math.max(1, cloud.load / busyMachines)
+      )
 
       if (BROWSER_MEMORY + opened.size * memory > MACHINE_MEMORY) {
         stop("It ran out of memory.")
       }
     }
 
-    measure()
-    busy -= 1
+    changeBusy(-1)
   }
 
   await sleep((kind.bootMs ?? 4000) * random.spread(0.15))

@@ -8,7 +8,7 @@ it.each([
   [
     "still adds machines to a run that is late, because it would take minutes otherwise",
     { workMs: 400_000, withinMs: -5000 },
-    104
+    77
   ],
   ["adds none when the ones that are there soon finish a late run", { workMs: 5000, withinMs: -5000 }, 0]
 ])("%s", (_name, load, missing) => {
@@ -33,7 +33,7 @@ it("plans with less time for a project whose pages start slowly", () => {
 it("gives a run more time than it should have when its machines would do little else than start", () => {
   const load = { workMs: 340_000, pages: 2, withinMs: 25_000 }
 
-  expect([20_000, 60_000].map((start) => countMachines({ ...load, starts: [start] }))).toEqual([46, 8])
+  expect([20_000, 60_000].map((start) => countMachines({ ...load, starts: [start] }))).toEqual([17, 6])
 })
 
 it("describes many values with a few", () => {
