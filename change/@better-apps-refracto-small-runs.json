@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Add machines sooner when a small run on a farm gets slow ones",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

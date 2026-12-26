@@ -829,7 +829,8 @@ one that isn't needed costs money. `farm/machinePlan.ts` decides how many a run 
    it takes many runs until the farm notices that everything has become faster.
 3. During the run, the farm compares how long stories take with what it expected, and adds machines if the run would take
    too long. They come about 10 seconds later, so it never waits for the end to decide. A run that is late anyway still
-   gets machines, enough to do the rest soon after they have started.
+   gets machines, enough to do the rest soon after they have started. A machine gets several stories at a time, and those
+   that it can't have begun yet still count in full.
 
 A page's first story also starts the code of the whole Storybook. That takes a second in most projects, but 20 in one whose
 build puts 60 MB of code into a single file. The farm keeps that time apart from the time of the stories, and plans with what

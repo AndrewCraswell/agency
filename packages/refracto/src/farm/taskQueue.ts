@@ -81,6 +81,8 @@ interface TaskState extends Task {
   expectedMs: number | null
   /** Who works on it, and since when. */
   takers: Map<string, number>
+  /** Since when a page of each machine works on it. A machine takes more tasks than it has pages. */
+  begunAt: Map<string, number>
   losses: number
   isDone: boolean
 }
@@ -105,6 +107,7 @@ export function createTaskQueue(
       rememberedMs: memory?.ms ?? null,
       expectedMs: memory ? memory.ms * (isNew ? NEW_FACTOR : 1) : null,
       takers: new Map(),
+      begunAt: new Map(),
       losses: 0,
       isDone: false
     }
@@ -120,6 +123,22 @@ export function createTaskQueue(
   let nextLookAt = 0
   /** How long the finished tasks took, and how long they had been expected to take. Leaves out the first one of each page. */
   const finished = { count: 0, ms: 0, nextMs: 0, knownMs: 0, expectedMs: 0 }
+
+  /**
+   * What each machine has, in the order in which its pages do it. It also does a task to the end that another machine has
+   * finished in the meantime.
+   */
+  const loads = new Map<string, { tasks: TaskState[]; pages: number }>()
+
+  /** Notes which tasks the pages of a machine work on now. */
+  function beginNext(machine: string): void {
+    const load = loads.get(machine)
+
+    load?.tasks
+      .slice(0, load.pages)
+      .filter(({ begunAt }) => !begunAt.has(machine))
+      .forEach(({ begunAt }) => begunAt.set(machine, now()))
+  }
 
   /** Takes tasks that together need about this long. A slow one goes alone, so that nobody gets several of them. */
   function takeShare(ms: number): TaskState[] {
@@ -193,11 +212,9 @@ export function createTaskQueue(
     },
     /** How long one worker would need for all that is left, going by the finished tasks. */
     workLeftMs(this: void): number {
-      return sumBy(tasks, ({ expectedMs, isDone, takers }) => {
-        const ms = expectedNow(expectedMs)
-
-        return isDone ? 0 : Math.max(0, ms - (takers.size > 0 ? now() - Math.min(...takers.values()) : 0))
-      })
+      return sumBy(tasks, ({ begunAt, expectedMs, isDone }) =>
+        isDone ? 0 : Math.max(0, expectedNow(expectedMs) - (now() - Math.min(now(), ...begunAt.values())))
+      )
     },
     /** How long one worker would need for all finished tasks the next time. */
     nextWorkMs: () => sumBy([...learned.values()], learn().ownMs),
@@ -218,8 +235,15 @@ export function createTaskQueue(
      * Returns the next tasks for a machine. There are none when others work on all that is left. With `isAhead`, the
      * machine still has work. It only gets more while there is enough for everyone.
      */
-    take(this: void, machine: string, { isAhead, workers }: { isAhead: boolean; workers: number }): Task[] {
+    take(
+      this: void,
+      machine: string,
+      { isAhead, pages, workers }: { isAhead: boolean; pages: number; workers: number }
+    ): Task[] {
       const hasPlenty = waiting.length > workers
+      const load = { tasks: loads.get(machine)?.tasks ?? [], pages }
+      loads.set(machine, load)
+      beginNext(machine)
 
       if (isAhead && !hasPlenty) {
         return []
@@ -235,6 +259,8 @@ export function createTaskQueue(
       const slow = next.length === 0 ? findSlow(machine) : undefined
       const taken = slow ? [slow] : next
       taken.forEach(({ takers }) => takers.set(machine, now()))
+      load.tasks.push(...taken)
+      beginNext(machine)
 
       return taken.map(({ id, text, note }) => ({ id, text, ...(note && { note }) }))
     },
@@ -250,6 +276,12 @@ export function createTaskQueue(
       { isUsual = true } = {}
     ): boolean {
       const task = tasks[id]
+      const load = loads.get(machine)
+
+      if (load) {
+        load.tasks = load.tasks.filter((other) => other !== task)
+        beginNext(machine)
+      }
 
       if (!task || task.isDone) {
         return false
@@ -277,7 +309,13 @@ export function createTaskQueue(
     /** Makes the tasks of a machine that stopped available again. Returns the one that stops every machine, if any. */
     release(this: void, machine: string): Task | null {
       const lost = tasks.filter(({ isDone, takers }) => !isDone && takers.delete(machine))
-      lost.forEach((task) => (task.losses += 1))
+      loads.delete(machine)
+
+      lost.forEach((task) => {
+        task.losses += 1
+        task.begunAt.delete(machine)
+      })
+
       waiting = [...lost.filter(({ takers }) => takers.size === 0), ...waiting]
 
       return lost.find(({ losses }) => losses >= MOST_LOSSES) ?? null
