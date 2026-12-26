@@ -22,10 +22,25 @@ const indexSchema = z.object({
   entries: z.record(z.string(), z.looseObject({ id: z.string(), type: z.string(), importPath: z.string() }))
 })
 
-/** Fingerprints the stories of a finished Storybook, whatever built it. Never guesses: it says what it isn't certain of. */
+/**
+ * Fingerprints the stories of a finished Storybook, whatever built it. Never guesses: it says what it isn't certain of. That
+ * includes any trouble with reading the files, because a run can always capture every story instead.
+ */
 export async function fingerprintStories(buildDir: string): Promise<FingerprintResult> {
-  const [page, index, ownCode, files] = await Promise.all([
-    readFile(path.join(buildDir, "iframe.html"), "utf8"),
+  // Without a page, there is nothing to capture either.
+  const page = await readFile(path.join(buildDir, "iframe.html"), "utf8")
+
+  try {
+    return await fingerprintPage(buildDir, page)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+
+    return { fingerprints: null, reason: `reading the finished files failed (${message})` }
+  }
+}
+
+async function fingerprintPage(buildDir: string, page: string): Promise<FingerprintResult> {
+  const [index, ownCode, files] = await Promise.all([
     readFile(path.join(buildDir, "index.json"), "utf8"),
     // After a change to how this folder reads a build, no fingerprint may match one from before.
     hashCode(import.meta.dirname),

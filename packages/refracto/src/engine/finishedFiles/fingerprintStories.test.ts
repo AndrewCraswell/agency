@@ -9,6 +9,8 @@ import { fingerprintStories } from "./fingerprintStories.ts"
 
 const stories = { button: "draw('Button')", card: "draw('Card')", menu: "draw('Menu')" }
 
+const COPIED_BUNDLE = "(self.webpackChunkchart=self.webpackChunkchart||[]).push([[1],{23:e=>{e.exports=1}}]);"
+
 async function read(buildDir: string | Promise<string>): Promise<StoryFingerprints> {
   const result = await fingerprintStories(await buildDir)
 
@@ -146,6 +148,14 @@ describe("a build with a file for each story file", () => {
     await editFiles(page, /iframe-.*\.js$/, (script) => `globalThis.theme="dark";${script}`)
 
     expect((await read(page)).shared).not.toBe(before.shared)
+  })
+
+  it("isn't confused by a bundle from webpack that was only copied", async () => {
+    const files = { "chart.js": COPIED_BUNDLE }
+    const before = await read(createFakeViteStorybook(stories, { files }))
+    const after = await read(createFakeViteStorybook({ ...stories, card: "draw('Bigger card')" }, { files }))
+
+    expect(findSame(before, after)).toEqual(["button", "menu"])
   })
 
   it("covers what Vite built, and not the files that are only copied", async () => {
@@ -304,6 +314,12 @@ describe("a build with many modules in one file", () => {
     const after = await read(build({ card: "draw('Bigger card')" }, { files }))
 
     expect(findSame(before, after)).toEqual(["button", "menu"])
+  })
+
+  it("reads a module with a long list of numbers", async () => {
+    const numbers = `module.exports={"data":["temperature",${"1,[2],".repeat(1_000_000)}3]}`
+
+    expect(await readReason(build({}, { modules: { "./src/size.js": numbers } }))).toBeNull()
   })
 
   it("reads a long table with a name that it doesn't expect", async () => {
@@ -465,6 +481,12 @@ it("says so when it doesn't recognize the files at all", async () => {
   expect(await readReason(createFakeStorybook(stories))).toBe(
     "Refracto doesn’t recognize the finished files of this Storybook"
   )
+})
+
+it("gives a reason instead of an error when it can't read a file", async () => {
+  const buildDir = await editFiles(await createFakeViteStorybook(stories), /^index\.json$/, (index) => index.slice(1))
+
+  expect(await readReason(buildDir)).toMatch(/^reading the finished files failed \(.*JSON.*\)$/)
 })
 
 /*
