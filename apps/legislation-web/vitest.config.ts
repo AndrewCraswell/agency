@@ -1,6 +1,8 @@
 import { fileURLToPath } from "node:url"
+import { storybookTest } from "@storybook/addon-vitest/vitest-plugin"
 import { vanillaExtractPlugin } from "@vanilla-extract/vite-plugin"
 import { configDefaults, defineConfig } from "vite-plus"
+import { playwright } from "vite-plus/test/browser-playwright"
 
 const webTests = [
   "src/app/**/*.test.{ts,tsx}",
@@ -44,6 +46,24 @@ export default defineConfig({
           include: ["**/*.test.{ts,tsx,mjs}"],
           exclude: [...configDefaults.exclude, ...webTests, ...databaseTests, ...acceptanceTests, ...nodeTests],
           sequence: { groupOrder: 0 }
+        }
+      },
+      {
+        extends: true,
+        plugins: [storybookTest({ configDir: fileURLToPath(new URL("./.storybook", import.meta.url)) })],
+        // Storybook 10 sets each story's viewport through two names that Vitest 5 dropped. Without them, it skips that
+        // step silently and every story runs at phone width. Storybook 11 supports Vitest 5 and needs neither.
+        resolve: { alias: { "@vitest/browser/context": "vitest/browser" } },
+        define: { "globalThis.__vitest_browser__": "true" },
+        test: {
+          name: "storybook",
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: "chromium" }]
+          },
+          sequence: { groupOrder: 1 }
         }
       },
       {
