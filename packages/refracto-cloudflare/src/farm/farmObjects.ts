@@ -10,6 +10,10 @@ const FARM_FILE =
 /** Files whose name says what is in them. */
 const NAMED_BY_CONTENT = /^(?:images|files)\/(?<hash>[\da-f]{64})/
 
+/** How often to try to save a file. R2 takes one write per second for each name, and refuses the others. */
+const ATTEMPTS = 5
+const PAUSE_MS = 300
+
 /**
  * Limits what a machine can do to the farm's own files. A machine runs the code of a branch that nobody has reviewed yet, so
  * it must not be able to change an approved picture.
@@ -26,8 +30,22 @@ export function farmObjects(objects: ObjectStore): FarmObjects {
         return false
       }
 
-      // Every file here stays as it was first written.
-      return (await objects.has(key)) || objects.write(key, bytes, options)
+      for (let attempt = 1; ; attempt += 1) {
+        // Every file here stays as it was first written. So if two save the same one at once, either will do.
+        if (await objects.has(key)) {
+          return true
+        }
+
+        try {
+          return await objects.write(key, bytes, options)
+        } catch (error) {
+          if (attempt === ATTEMPTS) {
+            throw error
+          }
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, PAUSE_MS))
+      }
     }
   }
 }
