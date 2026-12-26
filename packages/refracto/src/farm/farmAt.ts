@@ -1,5 +1,5 @@
 import { imagesIn } from "../adapters/objectStorage.ts"
-import type { CaptureFarm, FarmSession } from "../contracts/captureFarm.ts"
+import type { CaptureFarm, FarmSession, LaterFiles } from "../contracts/captureFarm.ts"
 import { hashBytes } from "../hash.ts"
 import { compressText, decompressText } from "./compressedText.ts"
 import { NEWS_LIMIT_MS, SIGN_OF_LIFE_MS, type AnswerLine, type Arrival } from "./coordinator.ts"
@@ -81,9 +81,7 @@ interface SessionParts {
 
 function openSession({ ask, askForNews, objects, machines }: SessionParts): FarmSession {
   const askSafely = retrying(ask)
-  /** Rejects when the files that hardly any machine needs couldn't be sent. That counts once someone reads the answers. */
-  const laterFiles = Promise.withResolvers<never>()
-  laterFiles.promise.catch(() => undefined)
+  let laterFiles: LaterFiles | null = null
   // Building the Storybook can take minutes, and the farm hears nothing else during that time.
   const signs = setInterval(() => void ask("/alive", { method: "POST" }).catch(() => undefined), SIGN_OF_LIFE_MS)
   signs.unref()
@@ -106,13 +104,21 @@ function openSession({ ask, askForNews, objects, machines }: SessionParts): Farm
       const arrival: Arrival = { files: name, later: later.name, settings, spentMs: spentMs + Date.now() - began }
       const body = JSON.stringify(arrival)
       await readAnswer(await askSafely("/preparation", { method: "PUT", body }))
-      saveFile(objects, later.name, later.pack).catch(laterFiles.reject)
+      laterFiles = later
     },
     async share(tasks) {
       const body = await compressText(JSON.stringify(tasks))
       await readAnswer(await askSafely("/tasks", { method: "PUT", body }))
 
-      return readAnswers(askForNews, laterFiles.promise)
+      // On a slow connection, they would have held up the tasks. A failure counts once someone reads the answers.
+      const problem = Promise.withResolvers<never>()
+      problem.promise.catch(() => undefined)
+
+      if (laterFiles) {
+        saveFile(objects, laterFiles.name, laterFiles.pack).catch(problem.reject)
+      }
+
+      return readAnswers(askForNews, problem.promise)
     },
     async close() {
       clearInterval(signs)

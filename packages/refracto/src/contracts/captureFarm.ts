@@ -32,8 +32,8 @@ export interface FarmSession {
   /** Resolves with what the first machine says about itself once it is ready. Rejects when no machine can start. */
   waitForMachine(): Promise<string>
   /**
-   * Sends what every machine needs, so that they can get ready before there is work. Resolves before the farm has the files
-   * in `later`. If those can't be sent, `share` rejects.
+   * Sends what every machine needs, so that they can get ready before there is work. The files in `later` can follow after
+   * the tasks. If they can't be sent, reading the answers rejects.
    */
   prepare(run: FarmPreparation): Promise<void>
   /**

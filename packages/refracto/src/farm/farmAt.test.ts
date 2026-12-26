@@ -122,6 +122,7 @@ it("asks again when an answer gets stuck, and waits longer each time", async () 
 
 it("doesn't wait for files that hardly any machine needs, but ends the run when they can't be sent", async () => {
   const packing = Promise.withResolvers<Uint8Array>()
+  const pack = vi.fn<() => Promise<Uint8Array>>(() => packing.promise)
   let isFull = false
 
   const { session } = await openRun({
@@ -130,10 +131,13 @@ it("doesn't wait for files that hardly any machine needs, but ends the run when 
 
   await session.prepare({
     files: new Uint8Array(),
-    later: { name: "later", pack: () => packing.promise },
+    later: { name: "later", pack },
     settings: "{}",
     spentMs: 0
   })
+
+  // They would be in the way of the tasks.
+  expect(pack).not.toHaveBeenCalled()
 
   const answers = readAll(await session.share([{ name: "a", text: "task a" }]))
   isFull = true

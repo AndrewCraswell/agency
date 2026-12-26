@@ -822,7 +822,7 @@ What makes it fast, each measured with the review app's own Storybook on machine
   and saves pictures in the background. Everything between the farm and the build machine is compressed, which makes it
   more than ten times smaller. A weak connection had held up a run for 6 seconds before that.
 - **The farm gets first what every page needs.** Storybook's own window, source maps, and `preview-stats.json` can be more
-  than everything else, and hardly any page asks for them. They follow in a second package in the background. A machine only
+  than everything else, and hardly any page asks for them. They follow in a second package after the stories. A machine only
   fetches that one when a page does ask, so such a story looks the same as elsewhere. To say what each story uses, the build
   machine reads all code of the Storybook, which keeps it busy for seconds. It does that once the machines have their stories.
   With `--only-changed`, the result decides which stories they get, so then it only waits until they have the Storybook.
