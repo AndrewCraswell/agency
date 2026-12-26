@@ -338,7 +338,7 @@ export function createCoordinator(options: {
       crew.set(machine, pages)
       workingSince ||= Date.now()
       fewestPages = Math.min(fewestPages, pages)
-      const tasks = queue.take(machine, { isAhead, workers: wanted * pagesEach() })
+      const tasks = queue.take(machine, { isAhead, pages, workers: wanted * pagesEach() })
 
       return tasks.length > 0 ? { tasks, isFinished: false } : null
     }

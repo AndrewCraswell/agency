@@ -13,8 +13,8 @@ function startQueue(count: number, memories?: TaskMemories) {
 
   return {
     ...queue,
-    take: (machine: string, { isAhead = false, workers = 2 } = {}) =>
-      queue.take(machine, { isAhead, workers }).map(({ id }) => id),
+    take: (machine: string, { isAhead = false, pages = 1, workers = 2 } = {}) =>
+      queue.take(machine, { isAhead, pages, workers }).map(({ id }) => id),
     finish: (machine: string, id: number, ms = 1000) => queue.finish(machine, id, { ms, note: `note ${id}` }),
     wait: (ms: number) => void (time += ms)
   }
@@ -170,6 +170,73 @@ it("goes by the finished tasks to tell how much work is left", () => {
   wait(500)
 
   expect(workLeftMs()).toBeLessThan(10_000)
+})
+
+it("counts the full time of tasks that a machine has but hasn't begun", () => {
+  const times = Object.fromEntries(Array.from({ length: 12 }, (_value, index) => [`task ${index}`, { ms: 1000 }]))
+  const { finish, take, wait, workLeftMs } = startQueue(12, times)
+
+  expect(take("a", { pages: 2, workers: 1 }).length).toBeGreaterThan(3)
+  wait(500)
+  expect(workLeftMs()).toBe(12_000 - 2 * 500)
+
+  wait(500)
+  finish("a", 0, 1000)
+  finish("a", 1, 1000)
+  expect(workLeftMs()).toBe(10_000)
+})
+
+it("knows how far the other pages of a machine are when one finishes a task", () => {
+  const { finish, take, wait, workLeftMs } = startQueue(3, {
+    "task 0": { ms: 20_000 },
+    "task 1": { ms: 20_000 },
+    "task 2": { ms: 1000 }
+  })
+
+  const taken = Array.from({ length: 3 }, () => take("a", { pages: 3, workers: 3 })).flat()
+  wait(1000)
+  finish("a", 2, 1000)
+
+  expect(taken.toSorted((a, b) => a - b)).toEqual([0, 1, 2])
+  expect(workLeftMs()).toBe(2 * 19_000)
+})
+
+it("knows what a machine does next when another one was faster with its task", () => {
+  const { finish, take, wait, workLeftMs } = startQueue(2, { "task 0": { ms: 10_000 }, "task 1": { ms: 10_000 } })
+  const [first, second] = [...take("slow", { workers: 1 }), ...take("slow", { workers: 1 })]
+  wait(40_000)
+  expect(take("fast", { workers: 1 })).toEqual([first])
+  finish("fast", first!, 10_000)
+  const before = workLeftMs()
+
+  // The slow machine gives its own answer too, and only then goes on with the second task.
+  wait(1000)
+  finish("slow", first!, 41_000)
+  wait(5000)
+
+  expect(second).toBeDefined()
+  expect([before, workLeftMs()]).toEqual([10_000, 5000])
+})
+
+it("counts only the time of the machine that is left when two did the same task", () => {
+  const { release, take, wait, workLeftMs } = startQueue(1, { "task 0": { ms: 10_000 } })
+  take("lost")
+  wait(40_000)
+  take("other")
+  wait(2000)
+  release("lost")
+
+  expect(workLeftMs()).toBe(8000)
+})
+
+it("counts the full time of a lost machine's tasks again", () => {
+  const { release, take, wait, workLeftMs } = startQueue(1, { "task 0": { ms: 3000 } })
+  take("lost")
+  wait(2000)
+  const before = workLeftMs()
+  release("lost")
+
+  expect([before, workLeftMs()]).toEqual([1000, 3000])
 })
 
 it("gives the tasks of a lost machine to another one first", () => {
