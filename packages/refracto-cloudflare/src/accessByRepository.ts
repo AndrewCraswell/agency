@@ -4,7 +4,7 @@ import type { Permission, ProjectAccess } from "./projectAccess.ts"
 const ACCESS_LIFE_MS = 5 * 60_000
 
 export interface AccessByRepositoryOptions {
-  host: RepositoryHost
+  host: Pick<RepositoryHost, "name" | "readAccess">
   /** The repository's name, such as `ada/shop`. */
   repository: string
 }

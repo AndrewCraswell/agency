@@ -25,6 +25,8 @@
     ".": "./src/config.ts",
     "./adapters/*": "./src/adapters/*.ts",
     "./adapters/files": null,
+    "./adapters/github/*": null,
+    "./adapters/github/host": "./src/adapters/github/host.ts",
     "./adapters/githubApi": null,
     "./adapters/githubRun": null,
     "./adapters/githubStatus": null,
@@ -36,6 +38,7 @@
     "./farm/coordinator": "./src/farm/coordinator.ts",
     "./farm/farmAt": "./src/farm/farmAt.ts",
     "./farm/waitForObject": "./src/farm/waitForObject.ts",
+    "./forkBranch": "./src/forkBranch.ts",
     "./hash": "./src/hash.ts",
     "./review/*": "./src/review/*.ts",
     "./story": "./src/story.ts"
@@ -124,6 +127,11 @@
         "default": "./dist/adapters/*.js"
       },
       "./adapters/files": null,
+      "./adapters/github/*": null,
+      "./adapters/github/host": {
+        "types": "./dist/adapters/github/host.d.ts",
+        "default": "./dist/adapters/github/host.js"
+      },
       "./adapters/githubApi": null,
       "./adapters/githubRun": null,
       "./adapters/githubStatus": null,

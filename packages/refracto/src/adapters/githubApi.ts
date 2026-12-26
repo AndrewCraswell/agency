@@ -32,14 +32,17 @@ export function githubApi({ repository, readToken, apiUrl = "https://api.github.
 }
 
 export async function checkAnswer(response: Response): Promise<void> {
-  if (response.ok) {
-    return
+  if (!response.ok) {
+    throw new Error(await describeAnswer(response))
   }
+}
 
+/** Says why GitHub refused. */
+export async function describeAnswer(response: Response): Promise<string> {
   const { message } = z
     .object({ message: z.string() })
     .catch({ message: "no details" })
     .parse(await response.json().catch(() => null))
 
-  throw new Error(`GitHub answered with ${response.status} (${message}).`)
+  return `GitHub answered with ${response.status} (${message}).`
 }

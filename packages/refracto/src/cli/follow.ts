@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
 import type { GithubApiOptions } from "../adapters/githubApi.ts"
-import { isForkBranch } from "../adapters/githubBaselines.ts"
 import {
   commentOnPullRequest,
   describeCapturing,
@@ -14,6 +13,7 @@ import { showStatus, type GithubStatus } from "../adapters/githubStatus.ts"
 import type { RunSummary } from "../contracts/reporter.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { summarizeRun } from "../engine/gate.ts"
+import { isForkBranch } from "../forkBranch.ts"
 import { runAddress, storybookAddress } from "../reviewAddress.ts"
 import { findCiProvider } from "./ci.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"

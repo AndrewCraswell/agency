@@ -1,6 +1,6 @@
 import { createServer } from "node:http"
 import { expect, it, onTestFinished } from "vite-plus/test"
-import { githubHost } from "./githubHost.ts"
+import { githubHost } from "./host.ts"
 
 /** Stands in for GitHub, and answers about `ada/shop` with what the test says. */
 async function askAbout({ status = 200, body = "" }: { status?: number; body?: string }) {
