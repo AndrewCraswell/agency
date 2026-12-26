@@ -174,7 +174,7 @@ deleted story file, and the preview.
 | | Rsbuild 2.3 | Next.js 16.5 with webpack | Vite 7.3 |
 |---|---|---|---|
 | Stories that changed, in all 19 together | 33 of 247 | 32 of 247 | 33 of 247 |
-| Captured with the finished files | 65 | 76 | 101 |
+| Captured with the finished files | 67 | 76 | 101 |
 | Changed stories that this missed | 0 | 0 | 0 |
 | Captured with Storybook's own list, from `--stats-json` | 57 | 57 | 92 |
 | Changed stories that this missed | 5 | 5 | 2 |
@@ -194,7 +194,7 @@ after, most of them among those that Refracto would leave out. None of those had
 |---|---|---|
 | Stories | 1,104 | 380 |
 | To capture after the edit | 360 and 442, but all of them with Compodoc's `documentation.json` in the preview | 49 in two edits, and 53 in one to another package |
-| Reading the finished files | 4.5 to 5.5 s, with up to 0.9 GB of memory | 2.7 s |
+| Reading the finished files | 3 s, with 0.6 GB of memory | 1 s, with 0.2 GB |
 | Building the Storybook | 3:32 | 29 s |
 
 Many of the Angular project's components import each other through one file, so an edit to a small one reaches many stories.

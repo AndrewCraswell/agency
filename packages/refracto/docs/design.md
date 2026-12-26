@@ -950,8 +950,8 @@ and so on. Comparing files directly would find a change in all of them. `engine/
 2. It finds the list of story files, and takes each story's line out of it.
 3. It follows the names, starting from the page and from each story's line. That includes what a script would only load
    later.
-4. It hashes the contents together with the way the pieces refer to each other, without the hashes in the names. The rest of
-   a name counts, because a story can show it.
+4. It hashes the contents together with the way the pieces refer to each other, without the hashes in the names of scripts
+   and styles. The rest of a name counts, because a story can show it.
 
 **Two formats, and no adapters.** Refracto never asks which tool built the Storybook. It looks at the files, and there are two
 ways to keep the code in them:
@@ -961,13 +961,19 @@ ways to keep the code in them:
 | Written by | Vite, with Rollup or Rolldown | webpack and Rspack, and so Next.js, Angular, and Rsbuild |
 | A piece is | A file | A module, which has its path as a name. Which modules share a file depends on the size of all of them, so only the modules count |
 | The list of stories | One script has a line for each story file | One module has a line for each story file, with the module and the IDs of the files that it needs |
-| Left out of the comparison | Nothing else | The tables that give each ID its file name, and the short names of variables. Rspack picks new ones for a whole file after one edit |
-| A piece that no name leads to | Counts for every story, together with its path | Every story is captured, because something uses that module in an unknown way |
+| A piece that no name leads to | Counts for every story, together with its path | A module: every story is captured, because something uses it in an unknown way. Another file: it counts once a story asks for it |
+
+In the second format, the bundler gives each file an ID. Those change with nearly every edit, so Refracto leaves them out in
+the three places where the bundler writes them: the list of stories, the calls that load a file on demand, and the tables
+in the start script that turn an ID into a file name. All other text counts exactly as it is. That includes the short names
+that a minifier makes up for variables, which can be different after an edit to another module in the same file. Only a full
+JavaScript parser could tell them from other words for certain, and in the projects of the benchmark, ignoring them saved
+almost no captures.
 
 **When it isn't certain**, there is no fingerprint, and every story is captured. The run says why in one line. This happens
-when the list of stories is missing, a story has no module, the modules have numbers instead of names, the code is in
-strings as in a development build, or a script can't be read to its end. So a new version of a bundler with another format
-costs time, but it hides nothing.
+when a story file isn't in the build, the modules have numbers instead of names, the code is in strings as in a development
+build, or a script can't be read to its end. If only the list of stories looks different, its text counts for every story.
+So a new version of a bundler with another format costs time, but it hides nothing.
 
 **How it checks itself.** A script can put a file's address together from pieces, and then no name shows that it needs the
 file. So a full run compares what each story really asks for with what its fingerprint includes. A story that asks for

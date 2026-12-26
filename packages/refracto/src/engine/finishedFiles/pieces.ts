@@ -2,7 +2,7 @@ import { hashBytes } from "../../hash.ts"
 
 /** A file of a finished Storybook, or one of the modules in it. */
 export interface Piece {
-  /** Stays the same when only the names of the other pieces changed. */
+  /** Stays the same when only the hashes in the names of other files changed. */
   hash: string
   /** The names of the pieces that this one leads to, in the order it mentions them. */
   uses: readonly string[]
@@ -66,8 +66,8 @@ export function readNames(files: Iterable<string>): (text: string) => { content:
 }
 
 /**
- * Follows names from one piece to the next. Pieces count by content and by who uses them, whatever their names are. The
- * `known` ones only count as something to refer to.
+ * Follows names from one piece to the next. Pieces count by content and by who uses them. The `known` ones only count as
+ * something to refer to.
  */
 export function followPieces(
   start: readonly Piece[],
