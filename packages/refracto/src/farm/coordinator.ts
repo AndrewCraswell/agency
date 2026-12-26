@@ -264,7 +264,8 @@ export function createCoordinator(options: {
     }
 
     const findWork = (): WorkResponse | null => {
-      if (problem || queue?.isFinished()) {
+      // A question can still be open when the machine that asked has stopped. Others have to do its work then.
+      if (problem || queue?.isFinished() || !left.has(machine)) {
         return { tasks: [], isFinished: true }
       }
 

@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Finish a run on a farm when a machine stops while it asks for work. Its stories could go back to that same machine.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

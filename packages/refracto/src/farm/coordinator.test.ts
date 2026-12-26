@@ -128,6 +128,18 @@ it("replaces a machine that stops", async () => {
   expect((await work(1)).tasks).toEqual([{ id: 0, text: "button" }])
 })
 
+it("gives nothing more to a machine that has stopped, even if it had asked before", async () => {
+  const { coordinator, share, work } = openRun({ machines: 1 })
+  await share(["button"])
+  await work(0)
+  const question = work(0)
+  coordinator.lose("0", "It had no memory left.")
+
+  expect(await question).toEqual({ tasks: [], isFinished: true })
+  expect(await work(0)).toEqual({ tasks: [], isFinished: true })
+  expect((await work(1)).tasks).toEqual([{ id: 0, text: "button" }])
+})
+
 it.each([
   ["every machine stops", 0],
   ["one task stops every machine that does it", 1]
