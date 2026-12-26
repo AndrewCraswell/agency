@@ -1,4 +1,4 @@
-import type { Mode } from "../../review/model.ts"
+import type { ScreenSize } from "../../review/model.ts"
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
@@ -14,8 +14,14 @@ export function formatPercent(percent: number): string {
   return percent > 0 && percent < 0.005 ? "<0.01%" : `${percent.toFixed(2)}%`
 }
 
+/** Says how long one step took, such as "34 ms" or "5.02 s". */
 export function formatDuration(milliseconds: number): string {
-  return milliseconds < 1000 ? `${Math.round(milliseconds)}ms` : `${(milliseconds / 1000).toFixed(2)}s`
+  return milliseconds < 1000 ? `${Math.round(milliseconds)} ms` : `${(milliseconds / 1000).toFixed(2)} s`
+}
+
+/** Says how long something with many steps took, such as "0.4 s". */
+export function formatSeconds(milliseconds: number): string {
+  return `${(milliseconds / 1000).toFixed(1)} s`
 }
 
 /** Says how long a whole run took, such as "1 min 12 s". */
@@ -71,9 +77,14 @@ export function inSentence(age: string): string {
   return age === "Yesterday" || age === "Just now" ? age.toLowerCase() : age
 }
 
-/** Names a mode the way every picture does, such as "Light, 1280 × 800". */
-export function formatMode({ theme, width, height }: Mode): string {
-  return `${theme}, ${width} × ${height}`
+/** A size never breaks across two lines, wherever it is. */
+export function formatScreen({ width, height }: ScreenSize): string {
+  return `${width}\u00a0×\u00a0${height}`
+}
+
+/** Names a mode with its exact screen size, such as "Light Mobile, 390 × 844". */
+export function formatMode(name: string, size: ScreenSize | null): string {
+  return size ? `${name}, ${formatScreen(size)}` : name
 }
 
 export function capitalize(text: string): string {

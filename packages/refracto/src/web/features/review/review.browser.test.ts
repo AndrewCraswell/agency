@@ -1,14 +1,16 @@
+import { sortBy } from "es-toolkit"
 import type { Locator, Page } from "playwright"
 import { PNG } from "pngjs"
 import { describe, expect, it, vi } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import { localFolder } from "../../../adapters/localFolder.ts"
+import type { CaptureModes } from "../../../contracts/captureMode.ts"
 import { createProject } from "../../../fixtures/fakeProject.ts"
 import { createLocalSource } from "../../../review/local/createLocalSource.ts"
 import type { RunStorybook } from "../../../review/model.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
-import { withBlockedStories, withChange, withKnownFailure } from "../../testing/sources.ts"
+import { withBlockedStories, withChange, withKnownFailure, withLongTestError } from "../../testing/sources.ts"
 
 const openApp = prepareApp()
 
@@ -29,6 +31,35 @@ const modeOf = (page: Page) => () => new URL(page.url()).searchParams.get("mode"
 async function approveAll(page: Page) {
   await page.getByRole("button", { name: "Approve all" }).click()
   await page.getByRole("dialog").getByRole("button", { name: "Approve all" }).click()
+}
+
+interface Version {
+  story: string
+  modes?: CaptureModes
+}
+
+/** Runs Refracto on two versions of a story, and opens what it found. */
+async function openRun(before: Version, after: Version) {
+  const project = await createProject()
+  const capture = ({ story, ...options }: Version) => project.run({ office: story }, options)
+  await project.acceptEverything(await capture(before))
+  const run = await capture(after)
+
+  const source = createLocalSource({
+    project: run.project,
+    projectDir: project.imagesDir,
+    configFile: null,
+    blobs: localFolder(project.imagesDir),
+    records: project.records,
+    readCheckout: async () => run,
+    me: { name: "Kat Larsson", email: "kat@example.com" },
+    findStorybook: async () => ({ state: "missing" })
+  })
+
+  const { page } = await openApp(`/runs/${run.id}/office`, { source })
+  await waitForPictures(page)
+
+  return page
 }
 
 /** Every button of the bar that isn't fully inside the picture's area, where a small window would cut it off. */
@@ -335,19 +366,86 @@ describe("reviewing a run", () => {
     const { page } = await openApp("/runs/1042/button--primary")
     await waitForPictures(page)
     const header = page.locator("[data-part=story-header]")
-    await header.getByText("Light", { exact: true }).waitFor()
+    await header.getByText("Light Desktop", { exact: true }).waitFor()
 
     await page.getByRole("region", { name: "Modes" }).getByRole("button", { name: /^Dark/ }).click()
 
-    await expect.poll(isShown(header.getByText("Dark", { exact: true }))).toBe(true)
+    await expect.poll(isShown(header.getByText("Dark Desktop", { exact: true }))).toBe(true)
   })
 
   it("says how much each mode changed", async () => {
     const { page } = await openApp("/runs/1042/switch--checked")
     const modes = page.getByRole("region", { name: "Modes" })
 
-    await expect.poll(() => modes.getByRole("button", { pressed: true }).textContent()).toContain("Dark1280 × 8002.34%")
+    await expect
+      .poll(() => modes.getByRole("button", { pressed: true }).textContent())
+      .toContain("Dark Desktop1280\u00a0×\u00a08002.34%")
     expect(await modes.getByRole("button", { pressed: false }).textContent()).toContain("No change")
+  })
+
+  it("shows where a test failed, and why", async () => {
+    const { page } = await openApp("/runs/1042/dialog--default")
+    const steps = page.getByRole("list", { name: "Steps" })
+
+    await expect.poll(() => steps.locator("[aria-current=step]").textContent()).toBe("Expect “Success”5.02 s")
+    expect(await steps.getByRole("img", { name: "Passed" }).count()).toBe(3)
+    expect(await steps.getByRole("img", { name: "Skipped" }).count()).toBe(2)
+    await page.getByText("heading “Submit form?”", { exact: true }).waitFor()
+    await page.getByRole("button", { name: "Dialog.stories.tsx:42" }).waitFor()
+    await page.getByText("Can’t be approved until this test passes.").waitFor()
+  })
+
+  it.each([1440, 420])("keeps a long error above the bar in a window of %i pixels, and scrolls it", async (width) => {
+    const { page } = await openApp("/runs/1042/dialog--default", {
+      width,
+      source: withLongTestError(createDemoSource())
+    })
+
+    const reason = page.getByRole("region", { name: "Why the test failed" })
+    const lastLine = reason.getByText("</ul>")
+    const topOf = async (part: Locator) => (await part.boundingBox())!.y
+    await reason.waitFor()
+    await waitForPictures(page)
+
+    const { y, height } = (await reason.boundingBox())!
+    expect(y + height).toBeLessThan(await topOf(page.getByRole("region", { name: "Review", exact: true })))
+
+    const start = await topOf(lastLine)
+    await reason.press("Space")
+    await expect.poll(() => topOf(lastLine)).toBeLessThan(start)
+  })
+
+  it("shows the reason only while people look at the test", async () => {
+    const { page } = await openApp("/runs/1042/dialog--default")
+    const reason = page.getByRole("region", { name: "Why the test failed" })
+    await reason.waitFor()
+
+    await page.getByRole("tab", { name: "Visual" }).click()
+
+    await expect.poll(() => reason.count()).toBe(0)
+  })
+
+  it("lists the accessibility checks that a story passes", async () => {
+    const { page } = await openApp("/runs/1042/button--primary")
+    await page.getByRole("tab", { name: "Accessibility" }).click()
+
+    const passed = page.getByRole("list", { name: "Passed" }).getByRole("listitem")
+    await expect
+      .poll(() => passed.first().textContent())
+      .toBe("ARIA attributes existaria-valid-attrWCAG 4.1.2Level A6 elements")
+    expect(await passed.count()).toBe(14)
+  })
+
+  it("opens another accessibility issue with the space bar", async () => {
+    const { page } = await openApp("/runs/1042/button--form")
+    const second = page.getByRole("checkbox", { name: "Show issue 2 on the picture" })
+
+    await page.getByText("Add an aria-label such as “Send”.").waitFor()
+    await second.press("Space")
+
+    await page.getByText("Set aria-checked to match the switch.").waitFor()
+    expect(await second.isChecked()).toBe(true)
+    expect(await page.getByText("Add an aria-label such as “Send”.").count()).toBe(0)
   })
 
   it("holds back a story with new accessibility issues until someone ignores each one, with a reason", async () => {
@@ -360,19 +458,58 @@ describe("reviewing a run", () => {
     const ignore = page.getByRole("button", { name: "Ignore", exact: true })
     expect(await page.getByRole("button", { name: /accept/i }).count()).toBe(0)
 
-    for (let left = await ignore.count(); left > 0; left -= 1) {
-      await ignore.first().click()
+    for (const issue of ["Icon button has no name", "Switch is missing its state"]) {
+      // Only the first new issue is open, and ignoring it opens the next one.
+      await page.getByText(issue).waitFor()
+      await ignore.click()
       expect(await page.getByRole("button", { name: "Ignore issue" }).getAttribute("aria-disabled")).toBe("true")
       await page.getByRole("combobox", { name: "Reason" }).click()
       await page.getByRole("option", { name: "Fix is planned" }).click()
       await page.getByRole("button", { name: "Ignore issue" }).click()
-      await expect.poll(() => ignore.count()).toBe(left - 1)
+      await expect.poll(() => page.getByText(issue).count()).toBe(0)
     }
+
+    expect(await ignore.count()).toBe(0)
+    await page.getByRole("button", { name: "Ignored" }).click()
+    expect(await page.getByText("Fix is planned").count()).toBe(2)
+    // Someone ignored this one before the review.
+    expect(await page.getByText("Only used in Storybook").count()).toBe(1)
 
     const mode = modeOf(page)()
     await approveOf(page).click()
     await expect.poll(modeOf(page)).not.toBe(mode)
     expect(pathOf(page)()).toBe("/runs/1042/button--form")
+  })
+
+  it("says why an issue was ignored in the terminal or another browser, in each mode", async () => {
+    const link = `https://example.com/issues/${"1".repeat(80)}`
+
+    const { page, goTo } = await openApp("/runs/1042/button--form?mode=dark-d", {
+      width: 420,
+      source: withChange("button--form", ({ issues }) => ({
+        issues: issues.slice(0, 1).map((issue) => ({
+          ...issue,
+          states: { "light-d": "new", "dark-d": "ignored", "hc-d": "ignored" },
+          reasons: { "dark-d": `The brand needs this color, see ${link}`, "hc-d": "Not a real issue" }
+        }))
+      }))(createDemoSource())
+    })
+
+    const openIgnored = async () => {
+      await page.getByRole("button", { name: "Details" }).click()
+      await page.getByRole("tab", { name: "Accessibility" }).click()
+      await page.getByRole("button", { name: "Ignored" }).click()
+    }
+
+    await openIgnored()
+    const row = page.getByRole("listitem").filter({ hasText: "The brand needs this color" })
+    await row.waitFor()
+    expect(await row.evaluate(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)).toBe(true)
+
+    await goTo("/runs/1042/button--form?mode=hc-d")
+    await openIgnored()
+    await page.getByText("Not a real issue").waitFor()
+    expect(await page.getByText("The brand needs this color").count()).toBe(0)
   })
 
   it("is done with a mode where only an issue is new once someone ignores that issue", async () => {
@@ -754,7 +891,7 @@ describe("a story that already fails on main", () => {
     const { page } = await openWithFailure("/runs/1040")
 
     await expect.poll(isShown(knownOf(page).getByText("Dialog", { exact: true }))).toBe(true)
-    await expect.poll(isShown(page.getByText("Expected “Success”, found “Submit form”"))).toBe(true)
+    await expect.poll(isShown(page.getByText("heading “Submit form?”", { exact: true }))).toBe(true)
     await expect.poll(isShown(stageOf(page).getByText("Already failing on main"))).toBe(true)
     expect(await page.getByRole("button", { name: "Approve", exact: true }).count()).toBe(0)
   })
@@ -895,6 +1032,50 @@ describe("comparing two pictures", () => {
   })
 })
 
+describe("a project that names its own modes", () => {
+  it("shows each name from the settings, also when two have the same theme and one is gone", async () => {
+    const dark = { viewport: { width: 390, height: 300 }, colorScheme: "dark" } as const
+    const modes = { "dark-mobile": dark, "Phone, dark": dark }
+    const tablet = { viewport: { width: 820, height: 300 } }
+
+    const page = await openRun(
+      { story: "root.textContent = 'Seattle'", modes: { ...modes, "light-tablet": tablet } },
+      { story: "root.textContent = 'Seattle and Redmond'", modes }
+    )
+
+    const buttons = page.getByRole("region", { name: "Modes" }).getByRole("button")
+    const shown = (await buttons.allInnerTexts()).map((text) => text.split("\n").slice(0, 2))
+
+    expect(sortBy(shown, [([name]) => name])).toEqual([
+      ["Dark Mobile", "390\u00a0×\u00a0300"],
+      ["Light Tablet", "Removed"],
+      ["Phone, dark", "390\u00a0×\u00a0300"]
+    ])
+
+    await buttons.filter({ hasText: "Phone, dark" }).click()
+    const header = page.locator("[data-part=story-header]")
+    await expect.poll(isShown(header.getByText("Phone, dark", { exact: true }))).toBe(true)
+  })
+
+  it("wraps a long name on a phone instead of cutting it off", async () => {
+    const name = "highContrastWithLargeText".repeat(3)
+
+    const { page } = await openApp("/runs/1042/button--primary", {
+      width: 390,
+      source: withChange("button--primary", ({ shots }) => ({
+        shots: shots.map((shot) => ({ ...shot, modeName: name }))
+      }))(createDemoSource())
+    })
+
+    const menu = page.getByRole("button", { name })
+    await menu.waitFor()
+    const { x, width } = (await menu.boundingBox())!
+
+    expect(x + width).toBeLessThanOrEqual(390)
+    expect(await menu.evaluate(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)).toBe(true)
+  })
+})
+
 describe("a story with an ignored element", () => {
   const PAGE_COLOR = [255, 240, 200]
   const TITLE_HEIGHT = 40
@@ -911,29 +1092,6 @@ describe("a story with an ignored element", () => {
       `<h1 style="margin: 0; height: ${titleHeight}px; color: ${color}">Seattle</h1>
        <div data-refracto-ignore style="width: ${ELEMENT_WIDTH}px; height: ${height}px; background: rgb(0, 160, 0)">${content}</div>`
     )}`
-
-  /** Runs Refracto on two versions of the story, and opens what it found. */
-  async function openOffice(before: string, after: string) {
-    const project = await createProject()
-    await project.acceptEverything(await project.run({ office: before }))
-    const run = await project.run({ office: after })
-
-    const source = createLocalSource({
-      project: run.project,
-      projectDir: project.imagesDir,
-      configFile: null,
-      blobs: localFolder(project.imagesDir),
-      records: project.records,
-      readCheckout: async () => run,
-      me: { name: "Kat Larsson", email: "kat@example.com" },
-      findStorybook: async () => ({ state: "missing" })
-    })
-
-    const { page } = await openApp(`/runs/${run.id}/office`, { source })
-    await waitForPictures(page)
-
-    return page
-  }
 
   const stripesOf = (page: Page) => stageOf(page).locator("[data-custom='ignored area']")
 
@@ -973,7 +1131,7 @@ describe("a story with an ignored element", () => {
   }
 
   it("has stripes on an empty area in every view, wherever the element ends", async () => {
-    const page = await openOffice(office("black", 100), office("rgb(0, 0, 200)", 500))
+    const page = await openRun({ story: office("black", 100) }, { story: office("rgb(0, 0, 200)", 500) })
 
     for (const [view, count] of [
       ["Side by side", 2],
@@ -1004,7 +1162,7 @@ describe("a story with an ignored element", () => {
   })
 
   it("marks what makes the page itself longer, although that is empty and the element comes after it", async () => {
-    const page = await openOffice(office("black", 100, "", 350), office("black", 100, "", 380))
+    const page = await openRun({ story: office("black", 100, "", 350) }, { story: office("black", 100, "", 380) })
 
     await page.getByRole("radio", { name: "Difference" }).click()
 
@@ -1014,7 +1172,7 @@ describe("a story with an ignored element", () => {
   })
 
   it("shows the element itself beside its accessibility issues, and in the list", async () => {
-    const page = await openOffice(office("black", 100), office("black", 100, "<button></button>"))
+    const page = await openRun({ story: office("black", 100) }, { story: office("black", 100, "<button></button>") })
     const urlOf = (picture: Locator) => picture.getAttribute("src")
     const shown = stageOf(page).getByRole("img", { name: /after$/ })
     const listed = page.getByRole("listitem").filter({ hasText: "office" }).locator("img")

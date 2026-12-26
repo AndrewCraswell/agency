@@ -15,7 +15,7 @@ const data: DemoProject = {
     modes: [
       {
         id: "light-d",
-        theme: "Light",
+        name: "Light Desktop",
         width: 1280,
         height: 800,
         storyCount: 318,
@@ -29,7 +29,7 @@ const data: DemoProject = {
       },
       {
         id: "dark-d",
-        theme: "Dark",
+        name: "Dark Desktop",
         width: 1280,
         height: 800,
         storyCount: 304,
@@ -43,7 +43,7 @@ const data: DemoProject = {
       },
       {
         id: "light-m",
-        theme: "Light",
+        name: "Light Mobile",
         width: 390,
         height: 844,
         storyCount: 287,
@@ -57,7 +57,7 @@ const data: DemoProject = {
       },
       {
         id: "dark-m",
-        theme: "Dark",
+        name: "Dark Mobile",
         width: 390,
         height: 844,
         storyCount: 236,
@@ -71,7 +71,7 @@ const data: DemoProject = {
       },
       {
         id: "light-t",
-        theme: "Light",
+        name: "Light Tablet",
         width: 820,
         height: 1180,
         storyCount: 181,
@@ -85,7 +85,7 @@ const data: DemoProject = {
       },
       {
         id: "light-x",
-        theme: "Light",
+        name: "Light Wide",
         width: 1920,
         height: 1080,
         storyCount: 118,
@@ -99,7 +99,7 @@ const data: DemoProject = {
       },
       {
         id: "hc-d",
-        theme: "High contrast",
+        name: "High Contrast Desktop",
         width: 1280,
         height: 800,
         storyCount: 24,
@@ -401,7 +401,6 @@ const data: DemoProject = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-default.png",
@@ -455,7 +454,6 @@ const data: DemoProject = {
               storyId: "accordion--open",
               file: "src/accordion/accordion.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/accordion-open.png",
@@ -505,7 +503,6 @@ const data: DemoProject = {
               storyId: "messagebar--default",
               file: "src/messagebar/messagebar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/messagebar-default.png",
@@ -562,7 +559,6 @@ const data: DemoProject = {
               storyId: "toast--success",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-success.png",
@@ -618,7 +614,6 @@ const data: DemoProject = {
               storyId: "dialog--confirm",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-confirm.png",
@@ -676,7 +671,6 @@ const data: DemoProject = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/list-default.png",
@@ -734,7 +728,6 @@ const data: DemoProject = {
               storyId: "button--outline",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-outline.png",
@@ -788,7 +781,6 @@ const data: DemoProject = {
               storyId: "persona--default",
               file: "src/persona/persona.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/persona-default.png",
@@ -842,7 +834,6 @@ const data: DemoProject = {
               storyId: "card--elevated",
               file: "src/card/card.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/card-elevated.png",
@@ -917,7 +908,6 @@ const data: DemoProject = {
               storyId: "menu--context",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-context.png",
@@ -993,7 +983,6 @@ const data: DemoProject = {
               storyId: "dialog--default",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-default.png",
@@ -1054,7 +1043,6 @@ const data: DemoProject = {
               storyId: "dialog--default",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-default--dark-d.png",
@@ -1109,7 +1097,6 @@ const data: DemoProject = {
               storyId: "dialog--default",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/dialog-default--light-m.png",
@@ -1162,41 +1149,54 @@ const data: DemoProject = {
           issues: [],
           test: {
             hasFailed: true,
-            steps: [
-              {
-                label: "Render",
-                status: "passed",
-                durationMs: 12
-              },
-              {
-                label: "Click “Submit form”",
-                status: "passed",
-                durationMs: 34
-              },
-              {
-                label: "Wait for dialog",
-                status: "passed",
-                durationMs: 210
-              },
-              {
-                label: "Expect “Success”",
-                status: "failed",
-                durationMs: 5020
-              },
-              {
-                label: "Check the toast",
-                status: "skipped",
-                durationMs: null
-              },
-              {
-                label: "Reset the form",
-                status: "skipped",
-                durationMs: null
-              }
-            ],
             message: {
-              title: "Expected “Success”, found “Submit form”",
-              details: "The heading never changed after the click. Waited 5 seconds in Chromium."
+              title: "The interaction test failed",
+              details: "expected “Submit form?” to equal “Success”\nWaited 5,000 ms for the heading to change"
+            },
+            details: {
+              durationMs: 5276,
+              renderMs: 12,
+              steps: [
+                {
+                  label: "Click “Submit form”",
+                  status: "passed",
+                  durationMs: 34,
+                  depth: 0
+                },
+                {
+                  label: "Wait for the dialog",
+                  status: "passed",
+                  durationMs: 210,
+                  depth: 0
+                },
+                {
+                  label: "Expect “Success”",
+                  status: "failed",
+                  durationMs: 5020,
+                  depth: 0
+                },
+                {
+                  label: "Check the toast",
+                  status: "skipped",
+                  durationMs: null,
+                  depth: 0
+                },
+                {
+                  label: "Reset the form",
+                  status: "skipped",
+                  durationMs: null,
+                  depth: 0
+                }
+              ],
+              leftOutCount: 0,
+              failure: {
+                error: "AssertionError",
+                expected: "heading “Success”",
+                received: "heading “Submit form?”",
+                stack: ["at play (src/components/Dialog/Dialog.stories.tsx:42)", "at runStep (src/testing/play.ts:88)"],
+                file: "src/components/Dialog/Dialog.stories.tsx",
+                line: 42
+              }
             }
           },
           flaky: null,
@@ -1219,7 +1219,6 @@ const data: DemoProject = {
               storyId: "button--form",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-form.png",
@@ -1275,7 +1274,6 @@ const data: DemoProject = {
               storyId: "button--form",
               file: "src/button/button.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-form--dark-d.png",
@@ -1331,7 +1329,6 @@ const data: DemoProject = {
               storyId: "button--form",
               file: "src/button/button.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/button-form--light-m.png",
@@ -1387,7 +1384,6 @@ const data: DemoProject = {
               storyId: "button--form",
               file: "src/button/button.stories.tsx",
               modeId: "hc-d",
-              label: "High contrast, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-form--hc-d.png",
@@ -1449,7 +1445,11 @@ const data: DemoProject = {
               rule: "button-name",
               level: "Critical",
               element: "button.fui-Button",
-              standard: "WCAG 4.1.2 A",
+              standard: {
+                criterion: "4.1.2",
+                level: "A"
+              },
+              helpUrl: "https://dequeuniversity.com/rules/axe/4.12/button-name",
               advice: "Add an aria-label such as “Send”.",
               isNew: true,
               canAccept: true,
@@ -1467,7 +1467,11 @@ const data: DemoProject = {
               rule: "aria-required-attr",
               level: "Critical",
               element: "input.fui-Switch__input",
-              standard: "WCAG 4.1.2 A",
+              standard: {
+                criterion: "4.1.2",
+                level: "A"
+              },
+              helpUrl: "https://dequeuniversity.com/rules/axe/4.12/aria-required-attr",
               advice: "Set aria-checked to match the switch.",
               isNew: true,
               canAccept: true,
@@ -1479,13 +1483,40 @@ const data: DemoProject = {
               }
             },
             {
-              id: "color-contrast button.fui-Button",
+              id: "target-size input.fui-Switch__input",
               number: 3,
+              title: "Too small to tap",
+              rule: "target-size",
+              level: "Serious",
+              element: "input.fui-Switch__input",
+              standard: {
+                criterion: "2.5.8",
+                level: "AA"
+              },
+              helpUrl: "https://dequeuniversity.com/rules/axe/4.12/target-size",
+              advice: "The switch is 20px high and needs 24px.",
+              isNew: true,
+              ignoreReason: "Only used in Storybook",
+              canAccept: true,
+              boxes: {
+                "light-d": [[108, 44, 129.1875, 36]],
+                "dark-d": [[108, 44, 129.1875, 36]],
+                "light-m": [[108, 44, 105.96875, 56]],
+                "hc-d": [[108, 44, 129.1875, 36]]
+              }
+            },
+            {
+              id: "color-contrast button.fui-Button",
+              number: 4,
               title: "Text is too faint",
               rule: "color-contrast",
               level: "Serious",
               element: "button.fui-Button",
-              standard: "WCAG 1.4.3 AA",
+              standard: {
+                criterion: "1.4.3",
+                level: "AA"
+              },
+              helpUrl: "https://dequeuniversity.com/rules/axe/4.12/color-contrast",
               advice: "Contrast is 3.79:1 and needs 4.5:1.",
               isNew: false,
               canAccept: true,
@@ -1494,6 +1525,50 @@ const data: DemoProject = {
                 "dark-d": [[265.1875, 46, 96, 32]],
                 "light-m": [[241.96875, 56, 96, 32]],
                 "hc-d": [[265.1875, 46, 96, 32]]
+              }
+            },
+            {
+              id: "region form",
+              number: 5,
+              title: "Content is outside every area",
+              rule: "region",
+              level: "Moderate",
+              element: "form",
+              standard: {
+                criterion: null,
+                level: null
+              },
+              helpUrl: "https://dequeuniversity.com/rules/axe/4.12/region",
+              advice: "Put the form inside a main area.",
+              isNew: false,
+              canAccept: true,
+              boxes: {
+                "light-d": [[265.1875, 46, 96, 32]],
+                "dark-d": [[265.1875, 46, 96, 32]],
+                "light-m": [[241.96875, 56, 96, 32]],
+                "hc-d": [[265.1875, 46, 96, 32]]
+              }
+            },
+            {
+              id: "page-has-heading-one html",
+              number: 6,
+              title: "No main heading",
+              rule: "page-has-heading-one",
+              level: "Moderate",
+              element: "html",
+              standard: {
+                criterion: null,
+                level: null
+              },
+              helpUrl: "https://dequeuniversity.com/rules/axe/4.12/page-has-heading-one",
+              advice: "Add a level 1 heading.",
+              isNew: false,
+              canAccept: true,
+              boxes: {
+                "light-d": [],
+                "dark-d": [],
+                "light-m": [],
+                "hc-d": []
               }
             }
           ],
@@ -1518,7 +1593,6 @@ const data: DemoProject = {
               storyId: "input--error",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-error.png",
@@ -1564,7 +1638,6 @@ const data: DemoProject = {
               storyId: "input--error",
               file: "src/input/input.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-error--dark-d.png",
@@ -1616,7 +1689,11 @@ const data: DemoProject = {
               rule: "aria-valid-attr-value",
               level: "Critical",
               element: "input.fui-Input__input",
-              standard: "WCAG 4.1.2 A",
+              standard: {
+                criterion: "4.1.2",
+                level: "A"
+              },
+              helpUrl: "https://dequeuniversity.com/rules/axe/4.12/aria-valid-attr-value",
               advice: "Point aria-describedby at the error message.",
               isNew: true,
               canAccept: true,
@@ -1647,7 +1724,6 @@ const data: DemoProject = {
               storyId: "button--primary",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-primary.png",
@@ -1699,7 +1775,6 @@ const data: DemoProject = {
               storyId: "button--primary",
               file: "src/button/button.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-primary--dark-d.png",
@@ -1751,7 +1826,6 @@ const data: DemoProject = {
               storyId: "button--primary",
               file: "src/button/button.stories.tsx",
               modeId: "hc-d",
-              label: "High contrast, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-primary--hc-d.png",
@@ -1823,7 +1897,6 @@ const data: DemoProject = {
               storyId: "card--elevated",
               file: "src/card/card.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/card-elevated.png",
@@ -1844,7 +1917,6 @@ const data: DemoProject = {
               storyId: "card--elevated",
               file: "src/card/card.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/card-elevated--dark-d.png",
@@ -1865,7 +1937,6 @@ const data: DemoProject = {
               storyId: "card--elevated",
               file: "src/card/card.stories.tsx",
               modeId: "light-t",
-              label: "Light, 820 × 1180",
               example: null,
               after: {
                 url: "/pictures/card-elevated--light-t.png",
@@ -1886,7 +1957,6 @@ const data: DemoProject = {
               storyId: "card--elevated",
               file: "src/card/card.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/card-elevated--light-m.png",
@@ -1927,7 +1997,6 @@ const data: DemoProject = {
               storyId: "dropdown--open",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dropdown-open.png",
@@ -1967,7 +2036,6 @@ const data: DemoProject = {
               storyId: "dropdown--open",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dropdown-open--dark-d.png",
@@ -2007,7 +2075,6 @@ const data: DemoProject = {
               storyId: "dropdown--open",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/dropdown-open--light-m.png",
@@ -2047,7 +2114,6 @@ const data: DemoProject = {
               storyId: "dropdown--open",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "dark-m",
-              label: "Dark, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/dropdown-open--dark-m.png",
@@ -2086,7 +2152,42 @@ const data: DemoProject = {
           size: null,
           spread: null,
           issues: [],
-          test: null,
+          test: {
+            hasFailed: false,
+            message: null,
+            details: {
+              durationMs: 351,
+              renderMs: 14,
+              steps: [
+                {
+                  label: "Click “Choose a team”",
+                  status: "passed",
+                  durationMs: 38,
+                  depth: 0
+                },
+                {
+                  label: "Expect “Design” to be visible",
+                  status: "passed",
+                  durationMs: 206,
+                  depth: 0
+                },
+                {
+                  label: "Press Escape",
+                  status: "passed",
+                  durationMs: 21,
+                  depth: 0
+                },
+                {
+                  label: "Expect the list to be closed",
+                  status: "passed",
+                  durationMs: 72,
+                  depth: 0
+                }
+              ],
+              leftOutCount: 0,
+              failure: null
+            }
+          },
           flaky: null,
           isUnstable: false,
           owner: {
@@ -2107,7 +2208,6 @@ const data: DemoProject = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tabs-vertical.png",
@@ -2152,7 +2252,6 @@ const data: DemoProject = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-t",
-              label: "Light, 820 × 1180",
               example: null,
               after: {
                 url: "/pictures/tabs-vertical--light-t.png",
@@ -2197,7 +2296,6 @@ const data: DemoProject = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/tabs-vertical--light-m.png",
@@ -2262,7 +2360,6 @@ const data: DemoProject = {
               storyId: "checkbox--checked",
               file: "src/checkbox/checkbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/checkbox-checked.png",
@@ -2322,7 +2419,6 @@ const data: DemoProject = {
               storyId: "menu--nested",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-nested.png",
@@ -2343,7 +2439,6 @@ const data: DemoProject = {
               storyId: "menu--nested",
               file: "src/menu/menu.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-nested--dark-d.png",
@@ -2384,7 +2479,6 @@ const data: DemoProject = {
               storyId: "switch--checked",
               file: "src/switch/switch.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/switch-checked.png",
@@ -2411,7 +2505,6 @@ const data: DemoProject = {
               storyId: "switch--checked",
               file: "src/switch/switch.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/switch-checked--dark-d.png",
@@ -2471,7 +2564,6 @@ const data: DemoProject = {
               storyId: "toast--success",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-success.png",
@@ -2523,7 +2615,6 @@ const data: DemoProject = {
               storyId: "toast--success",
               file: "src/toast/toast.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-success--dark-d.png",
@@ -2550,7 +2641,6 @@ const data: DemoProject = {
               storyId: "toast--success",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/toast-success--light-m.png",
@@ -2599,7 +2689,6 @@ const data: DemoProject = {
               storyId: "tooltip--bottom",
               file: "src/tooltip/tooltip.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tooltip-bottom.png",
@@ -2636,7 +2725,6 @@ const data: DemoProject = {
               storyId: "tooltip--bottom",
               file: "src/tooltip/tooltip.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tooltip-bottom--dark-d.png",
@@ -2685,7 +2773,6 @@ const data: DemoProject = {
               storyId: "breadcrumb--default",
               file: "src/breadcrumb/breadcrumb.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/breadcrumb-default.png",
@@ -2729,7 +2816,6 @@ const data: DemoProject = {
               storyId: "breadcrumb--default",
               file: "src/breadcrumb/breadcrumb.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/breadcrumb-default--light-m.png",
@@ -2793,7 +2879,6 @@ const data: DemoProject = {
               storyId: "radio--default",
               file: "src/radio/radio.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/radio-default.png",
@@ -2836,7 +2921,6 @@ const data: DemoProject = {
               storyId: "radio--default",
               file: "src/radio/radio.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/radio-default--dark-d.png",
@@ -2899,7 +2983,6 @@ const data: DemoProject = {
               storyId: "avatargroup--stacked",
               file: "src/avatargroup/avatargroup.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/avatargroup-stacked.png",
@@ -2933,7 +3016,6 @@ const data: DemoProject = {
               storyId: "avatargroup--stacked",
               file: "src/avatargroup/avatargroup.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/avatargroup-stacked--dark-d.png",
@@ -2987,7 +3069,6 @@ const data: DemoProject = {
               storyId: "field--default",
               file: "src/field/field.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/field-default.png",
@@ -3033,7 +3114,6 @@ const data: DemoProject = {
               storyId: "field--default",
               file: "src/field/field.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/field-default--dark-d.png",
@@ -3079,7 +3159,6 @@ const data: DemoProject = {
               storyId: "field--default",
               file: "src/field/field.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/field-default--light-m.png",
@@ -3145,7 +3224,6 @@ const data: DemoProject = {
               storyId: "accordion--open",
               file: "src/accordion/accordion.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/accordion-open.png",
@@ -3179,7 +3257,6 @@ const data: DemoProject = {
               storyId: "accordion--open",
               file: "src/accordion/accordion.stories.tsx",
               modeId: "light-t",
-              label: "Light, 820 × 1180",
               example: null,
               after: {
                 url: "/pictures/accordion-open--light-t.png",
@@ -3213,7 +3290,6 @@ const data: DemoProject = {
               storyId: "accordion--open",
               file: "src/accordion/accordion.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/accordion-open--light-m.png",
@@ -3263,7 +3339,6 @@ const data: DemoProject = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "light-x",
-              label: "Light, 1920 × 1080",
               example: null,
               after: {
                 url: "/pictures/table-default--light-x.png",
@@ -3297,7 +3372,6 @@ const data: DemoProject = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-default.png",
@@ -3331,7 +3405,6 @@ const data: DemoProject = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-default--dark-d.png",
@@ -3365,7 +3438,6 @@ const data: DemoProject = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "light-t",
-              label: "Light, 820 × 1180",
               example: null,
               after: {
                 url: "/pictures/table-default--light-t.png",
@@ -3399,7 +3471,6 @@ const data: DemoProject = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/table-default--light-m.png",
@@ -3433,7 +3504,6 @@ const data: DemoProject = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "dark-m",
-              label: "Dark, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/table-default--dark-m.png",
@@ -3467,7 +3537,6 @@ const data: DemoProject = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "hc-d",
-              label: "High contrast, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-default--hc-d.png",
@@ -3543,7 +3612,6 @@ const data: DemoProject = {
               storyId: "dialog--focus",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-focus.png",
@@ -3577,7 +3645,6 @@ const data: DemoProject = {
               storyId: "dialog--focus",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/dialog-focus--light-m.png",
@@ -3631,7 +3698,6 @@ const data: DemoProject = {
               storyId: "popover--focus",
               file: "src/popover/popover.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/popover-focus.png",
@@ -3665,7 +3731,6 @@ const data: DemoProject = {
               storyId: "popover--focus",
               file: "src/popover/popover.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/popover-focus--dark-d.png",
@@ -3719,7 +3784,6 @@ const data: DemoProject = {
               storyId: "menu--focus",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-focus.png",
@@ -3813,7 +3877,6 @@ const data: DemoProject = {
               storyId: "button--pair",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Button pair",
               after: {
                 url: "/pictures/button-pair.png",
@@ -3850,7 +3913,6 @@ const data: DemoProject = {
               storyId: "link--default",
               file: "src/link/link.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Link",
               after: {
                 url: "/pictures/link-default.png",
@@ -3884,7 +3946,6 @@ const data: DemoProject = {
               storyId: "checkbox--checked",
               file: "src/checkbox/checkbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Checkbox checked",
               after: {
                 url: "/pictures/checkbox-checked.png",
@@ -3924,7 +3985,6 @@ const data: DemoProject = {
               storyId: "accordion--open",
               file: "src/accordion/accordion.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Accordion open",
               after: {
                 url: "/pictures/accordion-open.png",
@@ -3958,7 +4018,6 @@ const data: DemoProject = {
               storyId: "radio--default",
               file: "src/radio/radio.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Radio group",
               after: {
                 url: "/pictures/radio-default.png",
@@ -4001,7 +4060,6 @@ const data: DemoProject = {
               storyId: "toast--success",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Toast success",
               after: {
                 url: "/pictures/toast-success.png",
@@ -4047,7 +4105,6 @@ const data: DemoProject = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Tabs vertical",
               after: {
                 url: "/pictures/tabs-vertical.png",
@@ -4092,7 +4149,6 @@ const data: DemoProject = {
               storyId: "input--error",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Input error",
               after: {
                 url: "/pictures/input-error.png",
@@ -4135,7 +4191,6 @@ const data: DemoProject = {
               storyId: "dropdown--open",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Dropdown open",
               after: {
                 url: "/pictures/dropdown-open.png",
@@ -4188,7 +4243,6 @@ const data: DemoProject = {
               storyId: "button--pair",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Button pair",
               after: {
                 url: "/pictures/button-pair--r6.png",
@@ -4225,7 +4279,6 @@ const data: DemoProject = {
               storyId: "togglebutton--default",
               file: "src/togglebutton/togglebutton.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Toggle button",
               after: {
                 url: "/pictures/togglebutton-default--r6.png",
@@ -4262,7 +4315,6 @@ const data: DemoProject = {
               storyId: "menubutton--default",
               file: "src/menubutton/menubutton.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Menu button",
               after: {
                 url: "/pictures/menubutton-default--r6.png",
@@ -4296,7 +4348,6 @@ const data: DemoProject = {
               storyId: "tooltip--top",
               file: "src/tooltip/tooltip.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Tooltip top",
               after: {
                 url: "/pictures/tooltip-top--r6.png",
@@ -4333,7 +4384,6 @@ const data: DemoProject = {
               storyId: "select--default",
               file: "src/select/select.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Select",
               after: {
                 url: "/pictures/select-default--r6.png",
@@ -4367,7 +4417,6 @@ const data: DemoProject = {
               storyId: "searchbox--default",
               file: "src/searchbox/searchbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Search box",
               after: {
                 url: "/pictures/searchbox-default--r6.png",
@@ -4401,7 +4450,6 @@ const data: DemoProject = {
               storyId: "splitbutton--default",
               file: "src/splitbutton/splitbutton.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Split button",
               after: {
                 url: "/pictures/splitbutton-default--r6.png",
@@ -4440,7 +4488,6 @@ const data: DemoProject = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Combobox",
               after: {
                 url: "/pictures/combobox-default--r6.png",
@@ -4474,7 +4521,6 @@ const data: DemoProject = {
               storyId: "input--inline",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Input inline",
               after: {
                 url: "/pictures/input-inline--r6.png",
@@ -4524,7 +4570,6 @@ const data: DemoProject = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Table",
               after: {
                 url: "/pictures/table-default.png",
@@ -4558,7 +4603,6 @@ const data: DemoProject = {
               storyId: "accordion--open",
               file: "src/accordion/accordion.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Accordion open",
               after: {
                 url: "/pictures/accordion-open.png",
@@ -4592,7 +4636,6 @@ const data: DemoProject = {
               storyId: "messagebar--default",
               file: "src/messagebar/messagebar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Message bar",
               after: {
                 url: "/pictures/messagebar-default.png",
@@ -4629,7 +4672,6 @@ const data: DemoProject = {
               storyId: "toast--success",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Toast success",
               after: {
                 url: "/pictures/toast-success.png",
@@ -4663,7 +4705,6 @@ const data: DemoProject = {
               storyId: "dialog--confirm",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Dialog confirm",
               after: {
                 url: "/pictures/dialog-confirm.png",
@@ -4701,7 +4742,6 @@ const data: DemoProject = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "List",
               after: {
                 url: "/pictures/list-default.png",
@@ -4739,7 +4779,6 @@ const data: DemoProject = {
               storyId: "button--outline",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Button outline",
               after: {
                 url: "/pictures/button-outline.png",
@@ -4773,7 +4812,6 @@ const data: DemoProject = {
               storyId: "persona--default",
               file: "src/persona/persona.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Persona",
               after: {
                 url: "/pictures/persona-default.png",
@@ -4807,7 +4845,6 @@ const data: DemoProject = {
               storyId: "card--elevated",
               file: "src/card/card.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Card elevated",
               after: {
                 url: "/pictures/card-elevated.png",
@@ -4857,7 +4894,6 @@ const data: DemoProject = {
               storyId: "splitbutton--default",
               file: "src/splitbutton/splitbutton.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Split button",
               after: {
                 url: "/pictures/splitbutton-default.png",
@@ -4891,7 +4927,6 @@ const data: DemoProject = {
               storyId: "button--primary",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Button primary",
               after: {
                 url: "/pictures/button-primary.png",
@@ -4925,7 +4960,6 @@ const data: DemoProject = {
               storyId: "rating--default",
               file: "src/rating/rating.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Rating",
               after: {
                 url: "/pictures/rating-default.png",
@@ -4952,7 +4986,6 @@ const data: DemoProject = {
               storyId: "switch--checked",
               file: "src/switch/switch.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Switch checked",
               after: {
                 url: "/pictures/switch-checked.png",
@@ -4986,7 +5019,6 @@ const data: DemoProject = {
               storyId: "dialog--confirm",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Dialog confirm",
               after: {
                 url: "/pictures/dialog-confirm.png",
@@ -5020,7 +5052,6 @@ const data: DemoProject = {
               storyId: "counterbadge--default",
               file: "src/counterbadge/counterbadge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Counter badge",
               after: {
                 url: "/pictures/counterbadge-default.png",
@@ -5054,7 +5085,6 @@ const data: DemoProject = {
               storyId: "slider--default",
               file: "src/slider/slider.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Slider",
               after: {
                 url: "/pictures/slider-default.png",
@@ -5088,7 +5118,6 @@ const data: DemoProject = {
               storyId: "checkbox--checked",
               file: "src/checkbox/checkbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Checkbox checked",
               after: {
                 url: "/pictures/checkbox-checked.png",
@@ -5128,7 +5157,6 @@ const data: DemoProject = {
               storyId: "radio--default",
               file: "src/radio/radio.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Radio group",
               after: {
                 url: "/pictures/radio-default.png",
@@ -5178,7 +5206,6 @@ const data: DemoProject = {
               storyId: "togglebutton--default",
               file: "src/togglebutton/togglebutton.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Toggle button",
               after: {
                 url: "/pictures/togglebutton-default.png",
@@ -5215,7 +5242,6 @@ const data: DemoProject = {
               storyId: "button--outline",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Button outline",
               after: {
                 url: "/pictures/button-outline.png",
@@ -5249,7 +5275,6 @@ const data: DemoProject = {
               storyId: "menubutton--default",
               file: "src/menubutton/menubutton.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Menu button",
               after: {
                 url: "/pictures/menubutton-default.png",
@@ -5283,7 +5308,6 @@ const data: DemoProject = {
               storyId: "searchbox--default",
               file: "src/searchbox/searchbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Search box",
               after: {
                 url: "/pictures/searchbox-default.png",
@@ -5317,7 +5341,6 @@ const data: DemoProject = {
               storyId: "select--default",
               file: "src/select/select.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Select",
               after: {
                 url: "/pictures/select-default.png",
@@ -5351,7 +5374,6 @@ const data: DemoProject = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Combobox",
               after: {
                 url: "/pictures/combobox-default.png",
@@ -5385,7 +5407,6 @@ const data: DemoProject = {
               storyId: "dropdown--default",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Dropdown",
               after: {
                 url: "/pictures/dropdown-default.png",
@@ -5419,7 +5440,6 @@ const data: DemoProject = {
               storyId: "input--default",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Input",
               after: {
                 url: "/pictures/input-default.png",
@@ -5453,7 +5473,6 @@ const data: DemoProject = {
               storyId: "textarea--default",
               file: "src/textarea/textarea.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Textarea",
               after: {
                 url: "/pictures/textarea-default.png",
@@ -5503,7 +5522,6 @@ const data: DemoProject = {
               storyId: "rating--default",
               file: "src/rating/rating.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Rating",
               after: {
                 url: "/pictures/rating-default.png",
@@ -5524,7 +5542,6 @@ const data: DemoProject = {
               storyId: "teaching--default",
               file: "src/teaching/teaching.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Teaching popover",
               after: {
                 url: "/pictures/teaching-default.png",
@@ -5545,7 +5562,6 @@ const data: DemoProject = {
               storyId: "infolabel--default",
               file: "src/infolabel/infolabel.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: "Info label",
               after: {
                 url: "/pictures/infolabel-default.png",
@@ -5604,7 +5620,6 @@ const data: DemoProject = {
               storyId: "menu--context",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-context--r6.png",
@@ -5638,7 +5653,6 @@ const data: DemoProject = {
               storyId: "menu--context",
               file: "src/menu/menu.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-context--r6--dark-d.png",
@@ -5692,7 +5706,6 @@ const data: DemoProject = {
               storyId: "popover--open",
               file: "src/popover/popover.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/popover-open--r6.png",
@@ -5729,7 +5742,6 @@ const data: DemoProject = {
               storyId: "popover--open",
               file: "src/popover/popover.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/popover-open--r6--dark-d.png",
@@ -5763,7 +5775,6 @@ const data: DemoProject = {
               storyId: "popover--open",
               file: "src/popover/popover.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/popover-open--r6--light-m.png",
@@ -5820,7 +5831,6 @@ const data: DemoProject = {
               storyId: "splitbutton--default",
               file: "src/splitbutton/splitbutton.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/splitbutton-default--r6.png",
@@ -5879,7 +5889,6 @@ const data: DemoProject = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/combobox-default--r6.png",
@@ -5913,7 +5922,6 @@ const data: DemoProject = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/combobox-default--r6--light-m.png",
@@ -5967,7 +5975,6 @@ const data: DemoProject = {
               storyId: "select--default",
               file: "src/select/select.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/select-default--r6.png",
@@ -6001,7 +6008,6 @@ const data: DemoProject = {
               storyId: "select--default",
               file: "src/select/select.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/select-default--r6--dark-d.png",
@@ -6055,7 +6061,6 @@ const data: DemoProject = {
               storyId: "togglebutton--default",
               file: "src/togglebutton/togglebutton.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/togglebutton-default--r6.png",
@@ -6092,7 +6097,6 @@ const data: DemoProject = {
               storyId: "togglebutton--default",
               file: "src/togglebutton/togglebutton.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/togglebutton-default--r6--dark-d.png",
@@ -6210,7 +6214,6 @@ const data: DemoProject = {
               storyId: "toast--warning",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-warning.png",
@@ -6256,7 +6259,6 @@ const data: DemoProject = {
               storyId: "toast--warning",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/toast-warning--light-m.png",
@@ -6362,7 +6364,6 @@ const data: DemoProject = {
               storyId: "tree--nested",
               file: "src/tree/tree.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tree-nested.png",
@@ -6383,7 +6384,6 @@ const data: DemoProject = {
               storyId: "tree--nested",
               file: "src/tree/tree.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tree-nested--dark-d.png",
@@ -6420,7 +6420,6 @@ const data: DemoProject = {
               storyId: "calendar--open",
               file: "src/calendar/calendar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/calendar-open.png",
@@ -6441,7 +6440,6 @@ const data: DemoProject = {
               storyId: "calendar--open",
               file: "src/calendar/calendar.stories.tsx",
               modeId: "light-m",
-              label: "Light, 390 × 844",
               example: null,
               after: {
                 url: "/pictures/calendar-open--light-m.png",
@@ -6500,7 +6498,6 @@ const data: DemoProject = {
               storyId: "togglebutton--default",
               file: "src/togglebutton/togglebutton.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/togglebutton-default.png",
@@ -6557,7 +6554,6 @@ const data: DemoProject = {
               storyId: "button--outline",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-outline.png",
@@ -6611,7 +6607,6 @@ const data: DemoProject = {
               storyId: "menubutton--default",
               file: "src/menubutton/menubutton.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menubutton-default.png",
@@ -6665,7 +6660,6 @@ const data: DemoProject = {
               storyId: "searchbox--default",
               file: "src/searchbox/searchbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/searchbox-default.png",
@@ -6719,7 +6713,6 @@ const data: DemoProject = {
               storyId: "select--default",
               file: "src/select/select.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/select-default.png",
@@ -6795,7 +6788,6 @@ const data: DemoProject = {
               storyId: "splitbutton--default",
               file: "src/splitbutton/splitbutton.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/splitbutton-default.png",
@@ -6849,7 +6841,6 @@ const data: DemoProject = {
               storyId: "button--primary",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-primary.png",
@@ -6903,7 +6894,6 @@ const data: DemoProject = {
               storyId: "rating--default",
               file: "src/rating/rating.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/rating-default.png",
@@ -6950,7 +6940,6 @@ const data: DemoProject = {
               storyId: "switch--checked",
               file: "src/switch/switch.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/switch-checked.png",
@@ -7004,7 +6993,6 @@ const data: DemoProject = {
               storyId: "dialog--confirm",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-confirm.png",
@@ -7058,7 +7046,6 @@ const data: DemoProject = {
               storyId: "counterbadge--default",
               file: "src/counterbadge/counterbadge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/counterbadge-default.png",
@@ -7112,7 +7099,6 @@ const data: DemoProject = {
               storyId: "slider--default",
               file: "src/slider/slider.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/slider-default.png",
@@ -7162,7 +7148,6 @@ const data: DemoProject = {
               storyId: "checkbox--checked",
               file: "src/checkbox/checkbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/checkbox-checked.png",
@@ -7222,7 +7207,6 @@ const data: DemoProject = {
               storyId: "radio--default",
               file: "src/radio/radio.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/radio-default.png",
@@ -7316,7 +7300,6 @@ const data: DemoProject = {
               storyId: "progressbar--default",
               file: "src/progressbar/progressbar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/progressbar-default.png",
@@ -7337,7 +7320,6 @@ const data: DemoProject = {
               storyId: "progressbar--default",
               file: "src/progressbar/progressbar.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/progressbar-default--dark-d.png",
@@ -7378,7 +7360,6 @@ const data: DemoProject = {
               storyId: "skeleton--default",
               file: "src/skeleton/skeleton.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/skeleton-default.png",
@@ -7419,7 +7400,6 @@ const data: DemoProject = {
               storyId: "spinner--default",
               file: "src/spinner/spinner.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/spinner-default.png",
@@ -7484,7 +7464,6 @@ const data: DemoProject = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/combobox-default.png",
@@ -7538,7 +7517,6 @@ const data: DemoProject = {
               storyId: "dropdown--default",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dropdown-default.png",
@@ -7592,7 +7570,6 @@ const data: DemoProject = {
               storyId: "input--default",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-default.png",
@@ -7646,7 +7623,6 @@ const data: DemoProject = {
               storyId: "textarea--default",
               file: "src/textarea/textarea.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/textarea-default.png",
@@ -7700,7 +7676,6 @@ const data: DemoProject = {
               storyId: "tooltip--top",
               file: "src/tooltip/tooltip.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tooltip-top.png",
@@ -7789,28 +7764,28 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
         },
         {
           id: "light-m",
-          theme: "Light",
+          name: "Light Mobile",
           width: 390,
           height: 844,
           storyCount: 287
         },
         {
           id: "hc-d",
-          theme: "High contrast",
+          name: "High Contrast Desktop",
           width: 1280,
           height: 800,
           storyCount: 24
@@ -8085,7 +8060,8 @@ const data: DemoProject = {
             storyId: "button--primary",
             file: "src/button/button.stories.tsx",
             modeId: "light-d",
-            label: "Light, 1280 × 800",
+            modeName: "Light Desktop",
+            modeSize: { width: 1280, height: 800 },
             example: null,
             after: {
               url: "/pictures/button-primary.png",
@@ -8115,7 +8091,10 @@ const data: DemoProject = {
             verdict: "approved",
             hasFailed: false,
             parts: [],
-            toDecide: null
+            toDecide: null,
+            test: null,
+            passedRules: null,
+            checkOffBy: null
           }
         },
         {
@@ -8132,7 +8111,8 @@ const data: DemoProject = {
             storyId: "button--primary",
             file: "src/button/button.stories.tsx",
             modeId: "light-d",
-            label: "Light, 1280 × 800",
+            modeName: "Light Desktop",
+            modeSize: { width: 1280, height: 800 },
             example: null,
             after: {
               url: "/pictures/button-primary--v3.png",
@@ -8168,7 +8148,10 @@ const data: DemoProject = {
             verdict: "approved",
             hasFailed: false,
             parts: [],
-            toDecide: null
+            toDecide: null,
+            test: null,
+            passedRules: null,
+            checkOffBy: null
           }
         },
         {
@@ -8185,7 +8168,8 @@ const data: DemoProject = {
             storyId: "button--primary",
             file: "src/button/button.stories.tsx",
             modeId: "light-d",
-            label: "Light, 1280 × 800",
+            modeName: "Light Desktop",
+            modeSize: { width: 1280, height: 800 },
             example: null,
             after: {
               url: "/pictures/button-primary--v2.png",
@@ -8215,7 +8199,10 @@ const data: DemoProject = {
             verdict: "approved",
             hasFailed: false,
             parts: [],
-            toDecide: null
+            toDecide: null,
+            test: null,
+            passedRules: null,
+            checkOffBy: null
           }
         }
       ]
@@ -8243,14 +8230,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -8304,14 +8291,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -8365,7 +8352,7 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
@@ -8412,14 +8399,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -8473,7 +8460,7 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
@@ -8520,14 +8507,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "light-m",
-          theme: "Light",
+          name: "Light Mobile",
           width: 390,
           height: 844,
           storyCount: 287
@@ -8581,28 +8568,28 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
         },
         {
           id: "light-m",
-          theme: "Light",
+          name: "Light Mobile",
           width: 390,
           height: 844,
           storyCount: 287
         },
         {
           id: "dark-m",
-          theme: "Dark",
+          name: "Dark Mobile",
           width: 390,
           height: 844,
           storyCount: 236
@@ -8712,21 +8699,21 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
         },
         {
           id: "light-m",
-          theme: "Light",
+          name: "Light Mobile",
           width: 390,
           height: 844,
           storyCount: 287
@@ -8801,14 +8788,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -8904,14 +8891,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -8965,14 +8952,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -9040,14 +9027,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -9101,14 +9088,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -9158,14 +9145,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -9219,14 +9206,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -9301,14 +9288,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -9358,21 +9345,21 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "light-m",
-          theme: "Light",
+          name: "Light Mobile",
           width: 390,
           height: 844,
           storyCount: 287
         },
         {
           id: "light-t",
-          theme: "Light",
+          name: "Light Tablet",
           width: 820,
           height: 1180,
           storyCount: 181
@@ -9447,14 +9434,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "light-m",
-          theme: "Light",
+          name: "Light Mobile",
           width: 390,
           height: 844,
           storyCount: 287
@@ -9504,14 +9491,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -9621,14 +9608,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -9696,14 +9683,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -9757,21 +9744,21 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "light-m",
-          theme: "Light",
+          name: "Light Mobile",
           width: 390,
           height: 844,
           storyCount: 287
         },
         {
           id: "light-t",
-          theme: "Light",
+          name: "Light Tablet",
           width: 820,
           height: 1180,
           storyCount: 181
@@ -9832,21 +9819,21 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
         },
         {
           id: "light-m",
-          theme: "Light",
+          name: "Light Mobile",
           width: 390,
           height: 844,
           storyCount: 287
@@ -9949,14 +9936,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -10038,14 +10025,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -10134,21 +10121,21 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
         },
         {
           id: "light-m",
-          theme: "Light",
+          name: "Light Mobile",
           width: 390,
           height: 844,
           storyCount: 287
@@ -10230,14 +10217,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -10291,21 +10278,21 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
         },
         {
           id: "light-m",
-          theme: "Light",
+          name: "Light Mobile",
           width: 390,
           height: 844,
           storyCount: 287
@@ -10387,14 +10374,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -10469,14 +10456,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -10551,14 +10538,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -10612,14 +10599,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -10673,14 +10660,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -10734,14 +10721,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -10795,7 +10782,7 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
@@ -10842,7 +10829,7 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
@@ -10889,14 +10876,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -10950,14 +10937,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -11011,28 +10998,28 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
         },
         {
           id: "light-m",
-          theme: "Light",
+          name: "Light Mobile",
           width: 390,
           height: 844,
           storyCount: 287
         },
         {
           id: "light-t",
-          theme: "Light",
+          name: "Light Tablet",
           width: 820,
           height: 1180,
           storyCount: 181
@@ -11135,14 +11122,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -11196,14 +11183,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -11271,14 +11258,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -11332,14 +11319,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -11393,49 +11380,49 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
         },
         {
           id: "light-m",
-          theme: "Light",
+          name: "Light Mobile",
           width: 390,
           height: 844,
           storyCount: 287
         },
         {
           id: "dark-m",
-          theme: "Dark",
+          name: "Dark Mobile",
           width: 390,
           height: 844,
           storyCount: 236
         },
         {
           id: "light-t",
-          theme: "Light",
+          name: "Light Tablet",
           width: 820,
           height: 1180,
           storyCount: 181
         },
         {
           id: "light-x",
-          theme: "Light",
+          name: "Light Wide",
           width: 1920,
           height: 1080,
           storyCount: 118
         },
         {
           id: "hc-d",
-          theme: "High contrast",
+          name: "High Contrast Desktop",
           width: 1280,
           height: 800,
           storyCount: 24
@@ -11562,14 +11549,14 @@ const data: DemoProject = {
       modes: [
         {
           id: "light-d",
-          theme: "Light",
+          name: "Light Desktop",
           width: 1280,
           height: 800,
           storyCount: 318
         },
         {
           id: "dark-d",
-          theme: "Dark",
+          name: "Dark Desktop",
           width: 1280,
           height: 800,
           storyCount: 304
@@ -13183,7 +13170,93 @@ const data: DemoProject = {
       components: ["rating-default", "link-default", "infolabel-default", "list-default", "table-default"],
       minutesPerReview: 19
     }
-  ]
+  ],
+  rules: {
+    "aria-allowed-attr": {
+      title: "ARIA attributes fit the element’s role",
+      criterion: "4.1.2",
+      level: "A",
+      elementCount: 6
+    },
+    "aria-hidden-focus": {
+      title: "Focus skips hidden content",
+      criterion: "4.1.2",
+      level: "A",
+      elementCount: 1
+    },
+    "aria-roles": {
+      title: "Roles exist",
+      criterion: "4.1.2",
+      level: "A",
+      elementCount: 3
+    },
+    "aria-valid-attr": {
+      title: "ARIA attributes exist",
+      criterion: "4.1.2",
+      level: "A",
+      elementCount: 6
+    },
+    "aria-valid-attr-value": {
+      title: "ARIA attributes have valid values",
+      criterion: "4.1.2",
+      level: "A",
+      elementCount: 6
+    },
+    "button-name": {
+      title: "Buttons have a name",
+      criterion: "4.1.2",
+      level: "A",
+      elementCount: 2
+    },
+    "color-contrast": {
+      title: "Text stands out from its background",
+      criterion: "1.4.3",
+      level: "AA",
+      elementCount: 5
+    },
+    "duplicate-id-aria": {
+      title: "IDs used for labels are unique",
+      criterion: "4.1.2",
+      level: "A",
+      elementCount: 2
+    },
+    label: {
+      title: "Inputs have a label",
+      criterion: "4.1.2",
+      level: "A",
+      elementCount: 1
+    },
+    "nested-interactive": {
+      title: "Controls aren’t inside each other",
+      criterion: "4.1.2",
+      level: "A",
+      elementCount: 2
+    },
+    "presentation-role-conflict": {
+      title: "Decorative elements stay out of the way",
+      criterion: null,
+      level: null,
+      elementCount: 1
+    },
+    "scrollable-region-focusable": {
+      title: "Scrolling works with a keyboard",
+      criterion: "2.1.1",
+      level: "A",
+      elementCount: 1
+    },
+    "svg-img-alt": {
+      title: "Icons have a description",
+      criterion: "1.1.1",
+      level: "A",
+      elementCount: 2
+    },
+    tabindex: {
+      title: "Focus moves in the order of the page",
+      criterion: null,
+      level: null,
+      elementCount: 4
+    }
+  }
 }
 
 export default data

@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { plural } from "../../../../../../plural.ts"
 import type { Change, Issue, RunDetails, Verdict } from "../../../../../../review/model.ts"
 import { canBeFlaky, listScreenshots, sizeOf, type Screenshot } from "../../../../../../review/verdicts.ts"
-import { capitalize } from "../../../../../shared/format.ts"
+import { capitalize, formatMode } from "../../../../../shared/format.ts"
 import { useNotify } from "../../../../../shared/hooks/useNotify.tsx"
 import { useSetting } from "../../../../../shared/hooks/useSetting.ts"
 import { findNext } from "../../../../../shared/state/review.ts"
@@ -33,7 +33,7 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
   const { ordered } = review
   const name = `${change.title} ${change.subtitle}`
   /** Which screenshot of the story it was, when there is more than one. */
-  const modeName = change.size === null && change.shots.length > 1 ? shot.label : undefined
+  const mode = change.size === null && change.shots.length > 1 ? formatMode(shot.modeName, shot.modeSize) : undefined
   const isFlaky = change.flaky !== null
   // The last story of a review can be marked by mistake, so taking the mark away works after the review too.
   const showsFlaky = change.size === null && (isFlaky || (review.isLive && change.needsDecision))
@@ -83,11 +83,7 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
       verdict === "approved" ? !isBroken && review.findBlock(current) === null : review.canReject(current)
 
     if (review.isLive && shot.toDecide !== null && isAllowed) {
-      advance(
-        `${verdict === "approved" ? "Approved" : "Rejected"} ${name}`,
-        review.decide([current], verdict),
-        modeName
-      )
+      advance(`${verdict === "approved" ? "Approved" : "Rejected"} ${name}`, review.decide([current], verdict), mode)
     }
   }
 

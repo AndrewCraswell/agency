@@ -68,14 +68,18 @@ export interface PeopleSearch {
   count: number
 }
 
-/** A theme at one screen size. */
+/** One of the ways that the project captures its stories, such as "Dark Mobile". */
 export interface Mode {
+  /** The mode, as named in the config. */
   id: string
-  theme: string
+  /** The same name, written for people. */
+  name: string
   width: number
   height: number
   storyCount: number
 }
+
+export type ScreenSize = Pick<Mode, "height" | "width">
 
 export interface ProjectMode extends Mode {
   /** A story in this mode. It is the same one for every mode that has it. */
@@ -138,8 +142,9 @@ export interface Shot {
   /** The story's file, relative to the project's folder. */
   file: string | null
   modeId: string
-  /** The mode's theme and screen size. */
-  label: string
+  modeName: string
+  /** Null when the mode is gone from the settings. */
+  modeSize: ScreenSize | null
   /** The component's name, when the shot is an example of a wider change. */
   example: string | null
   after: Picture | null
@@ -172,6 +177,15 @@ export interface Shot {
   styles: readonly StyleChange[] | null
   /** Empty when Refracto didn't record where the story's parts are. */
   parts: readonly NamedPart[]
+  /** The result of the story's interaction test, or null if it has none or never got to it. */
+  test: TestResult | null
+  /**
+   * The accessibility rules that nothing in it breaks, with the number of elements each one looked at. The run says what
+   * they are. Null when Refracto doesn't know, such as in an older run.
+   */
+  passedRules: Readonly<Record<string, number>> | null
+  /** What turned its accessibility check off, as far as the run can tell. Null when it wasn't off. */
+  checkOffBy: "story" | "unknown" | null
 }
 
 export type IssueLevel = "Critical" | "Serious" | "Moderate"
@@ -186,59 +200,63 @@ export interface Issue {
   title: string
   rule: string
   level: IssueLevel
-  element: string
-  standard: string
+  /** The selectors of what breaks the rule. Null when the check itself failed. */
+  element: string | null
+  /** Null when the check itself failed. */
+  standard: Standard | null
+  /** A page about the rule. */
+  helpUrl: string | null
   advice: string
   /** What it is in each of the story's shots that have it, by shot ID. It can be new in one and known in another. */
   states: Readonly<Record<string, IssueState>>
+  /** Why someone ignored it, by the ID of each shot where the run has a reason. */
+  reasons: Readonly<Record<string, string>>
   /** False when the story allows no issues, or the check itself failed. */
   canAccept: boolean
   /** Where it is on each of those shots, by shot ID. */
   boxes: Readonly<Record<string, readonly Box[]>>
 }
 
-/** An accessibility rule that nothing in a story breaks. */
-export interface PassedCheck {
-  rule: string
-  title: string
-  /** The WCAG criterion, such as "4.1.2". Null for a rule that is only good practice. */
+/** The part of WCAG that an accessibility rule checks. */
+export interface Standard {
+  /** Such as "4.1.2". Null for a rule that is only good practice. */
   criterion: string | null
-  /** The WCAG level: "A", "AA", or "AAA". */
+  /** "A", "AA", or "AAA". */
   level: string | null
-  /** How many elements the rule looked at, in the mode with the most. */
-  elementCount: number
+}
+
+/** What an accessibility rule makes sure of. */
+export interface PassedRule extends Standard {
+  title: string
 }
 
 export interface TestStep {
   label: string
   status: "passed" | "failed" | "skipped"
   durationMs: number | null
+  /** How many steps it is inside of. */
+  depth: number
 }
 
 /** A story's one interaction test, which is its play function. */
 export interface TestResult {
   hasFailed: boolean
-  /** Empty when Refracto only knows whether the whole test passed. */
-  steps: readonly TestStep[]
   message: { title: string; details: string } | null
   /** What Refracto wrote down while the test ran. Null when it only knows whether the test passed. */
-  details?: TestDetails | null
+  details: TestDetails | null
 }
 
 export interface TestDetails {
   /** The whole test, with the render before it. */
   durationMs: number
+  /** How long the story took to render, or null when it's unknown. */
+  renderMs: number | null
   /** In the order they ran. Two steps can have the same label. */
-  steps: readonly DetailedTestStep[]
+  steps: readonly TestStep[]
   /** How many steps passed before the first one here, when there were too many to keep. */
   leftOutCount: number
   /** What the failed check expected, and where it is. Null when the test passed or ran out of time. */
   failure: TestFailure | null
-}
-
-export interface DetailedTestStep extends TestStep {
-  /** How many steps it is inside of. */
-  depth: number
 }
 
 export interface TestFailure {
@@ -277,16 +295,12 @@ export interface Change {
   /** Set when many screenshots share the change, such as "14 components". */
   spread: string | null
   issues: readonly Issue[]
-  /** Null when Refracto doesn't know which checks passed, such as in an older run. */
-  passedChecks?: readonly PassedCheck[] | null
   /** False for a story that only fails the way it already does on the main branch, so that nobody has to look at it. */
   needsDecision: boolean
   /** The failure below is already on the main branch, so it doesn't hold back an approval. */
   failsOnMain: boolean
   /** Set when the story itself failed, before any test could. */
   failure: StoryFailure | null
-  /** The result of the story's interaction test, or null if it has none or never got to it. */
-  test: TestResult | null
   /** Set when the story is known to change on its own, so it doesn't hold up a review. */
   flaky: { evidence: string | null } | null
   /** Two pictures of it didn't match each other, in this run or in an earlier one with the same baseline. */
@@ -423,6 +437,8 @@ export interface NotCaptured {
 export interface RunDetails extends RunSummary {
   /** Every story to decide on, and those that already fail on the main branch, which the counts leave out. */
   changes: readonly Change[]
+  /** What each accessibility rule in `passedRules` makes sure of. A story's own rules aren't in it. */
+  rules: Readonly<Record<string, PassedRule>>
   /** Null when the run captured every story. */
   notCaptured: NotCaptured | null
   progress: CaptureProgress | null

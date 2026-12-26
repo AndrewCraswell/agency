@@ -24,7 +24,8 @@ adapters. A public plugin system comes later.
 
 For a pull request, a second workflow also publishes the build as soon as it is there, and links to it.
 
-A mode is a named combination of viewport, color scheme, and Storybook globals, such as `dark-mobile`.
+A mode is a named combination of viewport, color scheme, and Storybook globals, such as `dark-mobile`. The review app
+shows that one as "Dark Mobile". A name that has spaces or capitals stays as written.
 
 Local and cloud runs use this same pipeline. They differ only in the adapters named in the config:
 
@@ -308,8 +309,8 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **An accessibility issue is one rule in one story**, with every element that breaks it outlined. Baselines remember
   ignored ones the same way.
 - **Nobody accepts an accessibility issue.** People can only ignore it, and they have to say why, in the app and in the
-  terminal. The run keeps the reason with the result of each mode, until someone rejects the issue. Baselines only remember
-  that it is ignored.
+  terminal. The run keeps the reason with the result of each mode, until someone rejects the issue. The Accessibility tab
+  shows it next to the issue, whoever gave it. Baselines only remember that the issue is ignored.
 - **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
 
 ## Baseline identity
@@ -1000,6 +1001,12 @@ limits too, and `engine/` and the check of a pull request's parts share them (`T
 look at, the steps and the accessibility rules that passed are left out. In Refracto's own Storybook, with 312 stories, that
 keeps an ordinary run to 4% more than before. A first run, where every story is new, is 89% larger, or 65% when compressed.
 
+**In the review app.** The Tests tab lists the steps of the current mode, because a test can pass in one mode and fail in
+another. When steps are inside each other, those around the failed one failed with it, so only the innermost one stands out.
+When an error comes from code between two steps, the list says "Error outside a step" at that place. What the test expected
+and received is below the picture of that moment. It takes at most half of the picture's space, and a longer error scrolls,
+so that it never covers the toolbar.
+
 ## Accessibility checks
 
 **Order.** For each story and mode: load it, wait for the play function, take the screenshot, then run axe-core. Axe goes
@@ -1036,7 +1043,8 @@ rule goes unnoticed.
 **Rules that pass.** For each story, a run also keeps which rules passed and how many elements each one looked at. Axe can
 report that itself, but then it describes every element, which took a median of 10 ms more per story. Refracto counts them in
 a reporter of its own, which costs nothing that could be measured. The title and WCAG tags of each rule are saved once for the
-whole run. Runs from before this don't say that nothing passed: the review app treats them as unknown.
+whole run. The Accessibility tab lists the rules that passed in the current mode. For a run from before this, it leaves the
+list and the count out, because they aren't known.
 
 **Where issues appear:**
 

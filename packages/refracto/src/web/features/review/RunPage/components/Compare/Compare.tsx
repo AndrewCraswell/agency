@@ -19,6 +19,7 @@ import { Inspector } from "./Inspector/Inspector.tsx"
 import { ModeMenu } from "./ModeMenu.tsx"
 import { ModeTag } from "./ModeTag.tsx"
 import { NextPictures } from "./NextPictures.tsx"
+import { TestFailureCard } from "./TestFailureCard/TestFailureCard.tsx"
 import { useCompareActions } from "./useCompareActions.ts"
 import { useCompareKeys } from "./useCompareKeys.ts"
 import { useEvidence } from "./useEvidence.ts"
@@ -46,10 +47,10 @@ export function Compare({ run, change, shot, onFinished }: CompareProps) {
   const [view, setView] = useState<CompareView>(preferredView)
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
 
-  const evidence = useEvidence(current, review.findBlock(current))
-  const { marks, singleLabel, setTab } = evidence
-  // An ignored element can have accessibility issues too, so they need the picture with everything in it.
-  const { after, before } = marks ? shot : (shot.compared ?? shot)
+  const evidence = useEvidence(current, review.findBlock(current), review.newIssuesIn(current))
+  const { marks, singleLabel, failedTest, setTab } = evidence
+  // An issue or a failure can be in an ignored element too, so a single picture shows everything.
+  const { after, before } = singleLabel === undefined ? (shot.compared ?? shot) : shot
   const isBroken = brokenUrl !== null && [after?.url, before?.url].includes(brokenUrl)
   const notes = useShotNotes({ run, change, shot, panel: comments })
 
@@ -99,7 +100,7 @@ export function Compare({ run, change, shot, onFinished }: CompareProps) {
           (!panel.isOpen || comments.isOpen) && change.shots.length > 1 ? (
             <ModeMenu shots={change.shots} current={shot} verdictOf={verdictOf} onShot={openMode} />
           ) : (
-            change.size === null && <ModeTag shots={change.shots} current={shot} />
+            change.size === null && <ModeTag shot={shot} />
           )
         }
         views={before && after && <ViewSwitch view={singleLabel === undefined ? view : null} onChange={chooseView} />}
@@ -112,6 +113,7 @@ export function Compare({ run, change, shot, onFinished }: CompareProps) {
           outlinesChanges={outlinesChanges}
           marks={marks}
           singleLabel={singleLabel}
+          note={failedTest && { label: "Why the test failed", content: <TestFailureCard {...failedTest} /> }}
           comments={notes.comments}
           onOutlineChanges={setOutlinesChanges}
           onPictureError={setBrokenUrl}

@@ -1,7 +1,7 @@
 import { Button, Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger } from "@fluentui/react-components"
 import { ChevronDown20Regular } from "@fluentui/react-icons"
 import type { Shot, Verdict } from "../../../../../../review/model.ts"
-import { capitalize } from "../../../../../shared/format.ts"
+import { capitalize, formatMode } from "../../../../../shared/format.ts"
 import { describeShot } from "../../../../../shared/modes.ts"
 import { useModeMenuStyles } from "./ModeMenu.styles.ts"
 
@@ -30,7 +30,7 @@ export function ModeMenu({ shots, current, verdictOf, onShot }: ModeMenuProps) {
     >
       <MenuTrigger disableButtonEnhancement>
         <Button appearance="subtle" icon={<ChevronDown20Regular />} iconPosition="after" className={classes.trigger}>
-          {current.example ?? current.label}
+          {current.example ?? formatMode(current.modeName, current.modeSize)}
         </Button>
       </MenuTrigger>
       <MenuPopover>
@@ -42,7 +42,7 @@ export function ModeMenu({ shots, current, verdictOf, onShot }: ModeMenuProps) {
               value={shot.id}
               secondaryContent={capitalize(verdictOf(shot) ?? describeShot(shot))}
             >
-              {shot.example ?? shot.label}
+              {shot.example ?? formatMode(shot.modeName, shot.modeSize)}
             </MenuItemRadio>
           ))}
         </MenuList>

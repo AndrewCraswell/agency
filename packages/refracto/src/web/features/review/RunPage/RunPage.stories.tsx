@@ -10,6 +10,7 @@ import {
   withChange,
   withConversation,
   withKnownFailure,
+  withLongTestError,
   withStoriesNotCaptured,
   withUploadingStorybook
 } from "../../../testing/sources.ts"
@@ -117,12 +118,17 @@ export const IgnoredIssue: Story = {
   parameters: {
     url: "/runs/1042/button--form",
     source: withChange("button--form", ({ issues }) => ({
-      issues: issues.map((issue) => ({ ...issue, states: mapValues({ ...issue.states }, () => "ignored" as const) }))
+      issues: issues.map((issue) => ({
+        ...issue,
+        states: mapValues({ ...issue.states }, () => "ignored" as const),
+        reasons: mapValues({ ...issue.states }, () => "Fix is planned")
+      }))
     }))
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: /^Accessibility/ }))
-    await canvas.findAllByText("Ignored")
+    await userEvent.click(await canvas.findByRole("button", { name: /^Ignored/ }))
+    await canvas.findByText("button-name")
   }
 }
 
@@ -133,7 +139,7 @@ export const NoIssues: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: /^Accessibility/ }))
-    await canvas.findByText("No issues found")
+    await canvas.findByRole("list", { name: "Passed" })
   }
 }
 
@@ -146,6 +152,10 @@ export const DetailsOpen: Story = {
 }
 
 export const FailedTest: Story = { parameters: { url: "/runs/1042/dialog--default" } }
+
+export const LongTestError: Story = {
+  parameters: { url: "/runs/1042/dialog--default", source: withLongTestError }
+}
 
 export const ApprovedPictureMissing: Story = {
   parameters: { url: "/runs/1042/button--primary", source: withBlockedStories }

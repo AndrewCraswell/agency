@@ -56,6 +56,12 @@ export interface StageProof {
   evidence: readonly [before: Evidence, after: Evidence]
 }
 
+/** Something to read about a picture, such as why its test failed. */
+export interface StageNoteContent {
+  label: string
+  content: ReactNode
+}
+
 export interface StageProps {
   pictures: StagePictures
   /** What the pictures show, for people who can't see them. */
@@ -66,6 +72,8 @@ export interface StageProps {
   marks?: readonly Mark[]
   /** Show only the newest picture, under this label. */
   singleLabel?: string
+  /** Goes below the picture. Only a single picture has room for it. */
+  note?: StageNoteContent
   comments?: StageComments
   proof?: StageProof
   isLoading?: boolean

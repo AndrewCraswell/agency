@@ -24,6 +24,7 @@ export function Inspector({ run, current, review, evidence, onShot, onIgnoreIssu
   const { tab, activeIssueId, setTab, setActiveIssueId } = evidence
   const classes = useInspectorStyles()
   const newIssues = review.newIssuesIn(current)
+  const block = review.isLive ? review.findBlock(current) : null
 
   return (
     <>
@@ -45,24 +46,29 @@ export function Inspector({ run, current, review, evidence, onShot, onIgnoreIssu
         }}
       >
         <Tab value="visual">Visual</Tab>
-        <Tab value="accessibility">{newIssues.length > 0 ? `Accessibility ${newIssues.length}` : "Accessibility"}</Tab>
+        <Tab value="accessibility">Accessibility</Tab>
         <Tab value="tests">Tests</Tab>
       </TabList>
       {tab === "visual" && <VisualTab run={run} change={change} shot={shot} />}
       {tab === "accessibility" && (
         <AccessibilityTab
           current={current}
+          rules={run.rules}
           newIssues={newIssues}
           activeIssueId={activeIssueId}
+          reasonOf={(issue) => review.reasonOf(current, issue)}
           onActiveIssue={setActiveIssueId}
           onIgnore={review.isLive ? onIgnoreIssue : undefined}
         />
       )}
       {tab === "tests" && (
         <TestsTab
-          test={change.test}
-          failure={change.failure}
-          isOldFailure={change.failsOnMain && change.needsDecision}
+          test={shot.test}
+          isRemoved={shot.isRemoved}
+          hasPicture={shot.after !== null}
+          failure={shot.hasFailed && !shot.test?.message ? change.failure : null}
+          isBlocking={block?.tab === "tests"}
+          isOldFailure={shot.hasFailed && change.failsOnMain && change.needsDecision}
         />
       )}
     </>

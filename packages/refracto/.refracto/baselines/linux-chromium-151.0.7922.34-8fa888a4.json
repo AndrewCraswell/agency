@@ -88,7 +88,7 @@
       "violations": {}
     },
     "pages-component--flaky-story/default": {
-      "image": "d42915debf8cfcc37c324a41db21b447ea2ff1d75761c86e26f57f607a3a3eae",
+      "image": "92a8c332d808488bbaccb95aec5697a5b1d8bc295c9553330789b59e84ed2b0e",
       "violations": {}
     },
     "pages-component--history/default": {
@@ -116,7 +116,7 @@
       "violations": {}
     },
     "pages-component--stories/default": {
-      "image": "9fc1840f16a71eddfa7aca976441690b41e2417b177bbd9f82bca5de353fb4ec",
+      "image": "e9659db76db9f2be2a98447fce6b18c915860d5388d02d0fdae2ae089ac4a981",
       "violations": {}
     },
     "pages-component--unavailable/default": {
@@ -244,59 +244,59 @@
       "violations": {}
     },
     "pages-run--about-the-run/default": {
-      "image": "33a375f27db6eff0b7a47f4cebc9c0109cb0dbe668c240a351c9758f279de7e0",
+      "image": "7eec0417e3cbc8ccf6b094390cfcea3658044a16a155db2f9fdb084669c55012",
       "violations": {}
     },
     "pages-run--approved-picture-missing/default": {
-      "image": "29e8338023e1d6bd404f386de2893b1c8e992f96201a411df5211bba2d461016",
+      "image": "a7269bbb743cac9b2c238591fe2b5d7048285cd526a8db627914dae35b8d6882",
       "violations": {}
     },
     "pages-run--approving-all/default": {
-      "image": "27a337a8ca40bd5e9470de1a331918d7d4c6ed7fa8e0e03c6b79d816fe035022",
+      "image": "c43d38d26b5c8b9851d930a1e29672b38f5ad3711f9d6224193abe662f45d9a4",
       "violations": {}
     },
     "pages-run--comments-beside-a-picture/default": {
-      "image": "1683b761f83823a6759dce1b04b091c24a5139bf1ab60774f3d1269cf022afdc",
+      "image": "7e38e06015b3b145fd358b3b40f10a8f7d09b26b7d8775d4f6b293d9d934a995",
       "violations": {}
     },
     "pages-run--comments-unavailable/default": {
-      "image": "e2b36f22cd70cc3638847119e485717c8e515261fc85cc5530b6936366cb8bff",
+      "image": "599e655d8ad9da1238c1d9d1a6710afad61f56cd243d25e71cc2522d133670dd",
       "violations": {}
     },
     "pages-run--comments/default": {
-      "image": "28656ac42c7613c69460d25734d6aafd6bd91e330db01c97525589e3593264e1",
+      "image": "b99d9113c166fa082e995b51af0e3f352879cdc47173d81418a262b50f109ed4",
       "violations": {}
     },
     "pages-run--conversation-about-an-old-picture/default": {
-      "image": "4e20628ea2a56a0e2f5f49972d3318801859459f5ba006a6b6b796a49913470d",
+      "image": "5f22c157eabe015cf13a22fea689d4e1829ad0b8d3b83cb285e81865748f5026",
       "violations": {}
     },
     "pages-run--conversation-about-the-run/default": {
-      "image": "228eb37445b0529f09dc116121877419b4a6991cf26114e470a3a505c8d98dba",
+      "image": "b77424d8d4714a4658665292b48924521f179e59468f06c49074d2af3f48dcce",
       "violations": {}
     },
     "pages-run--conversation-beside-a-picture/default": {
-      "image": "1b0f53d8791b4efaa0e16ea21fb69ea7bacf3427c693d47c676c27993dae7c16",
+      "image": "c9a2a4b95af43b43619d7853089c6afca98ae7fbd43cacf594b5d041388263a2",
       "violations": {}
     },
     "pages-run--conversation-that-blocks/default": {
-      "image": "8e3bd89cbf7646e264b387a3f5e509eafe6f5d4da3709c6754603fdec0cb9395",
+      "image": "ac456ae6edc864c77cc79007609d051d7da219bb05db0b4dba5e1f0bb276eb06",
       "violations": {}
     },
     "pages-run--crowded-comments/default": {
-      "image": "a7494c9bd6b2fb1b55bad098439a16b34e4ad81788c7291a9abe1b0f827577de",
+      "image": "c8ffa272962bf322afa24f53faf6bc5b7a7e63c9ae56ad6e7c9b76300dbb9f35",
       "violations": {}
     },
     "pages-run--crowded/default": {
-      "image": "bc367cdb86a6f45b7d40ac574ffcb75a3488536ebb65c51bad512797c6f8dabc",
+      "image": "893dbabeae2e6e7e0d8bdfd6448caaf72ff83f0f96a8f2368796eed90782b102",
       "violations": {}
     },
     "pages-run--details-hidden/default": {
-      "image": "e08974b0be12300faeac5a29597b6bd7915d7585a651aacd5e76b80c9a5b1740",
+      "image": "41f0a4326c6bb069766068ce452009004e46b0051cb8c9091f471c35893badc2",
       "violations": {}
     },
     "pages-run--details-open/default": {
-      "image": "6c71e0742115d6a585bbf2320769c1d3103e4022a9d8cee9865d0ad99464ea37",
+      "image": "c5fed637ed634fc9f425509e566522fabf2518b3b024d3b8324672edc17107ad",
       "violations": {}
     },
     "pages-run--did-not-finish/default": {
@@ -304,15 +304,15 @@
       "violations": {}
     },
     "pages-run--failed-story/default": {
-      "image": "db09f2fe2a4d51f3377c2e0152fe2d4dfb40d7050cead2a692ef3fc630dc25c2",
+      "image": "947af8582b79b34806721f729ed3cc939dbeca6f538e60e496d4d81420eff467",
       "violations": {}
     },
     "pages-run--failed-test/default": {
-      "image": "9d52c8d10433a6ddc7163be32e5424f0dbc1c4cde50f9c528af9b000292abf40",
+      "image": "5cefa6f812167bd65db72a49988133ec288f5bdc11e56a0b60600f5054f221c8",
       "violations": {}
     },
     "pages-run--finished/default": {
-      "image": "f192417e720848cb50dd5157139846168a7ccd36146a60e6302e49e700bc00a9",
+      "image": "e863e229b3767da6a289257aa04070b48e93895e728853703422cb4eaee1cdeb",
       "violations": {}
     },
     "pages-run--getting-ready/default": {
@@ -320,19 +320,19 @@
       "violations": {}
     },
     "pages-run--ignored-issue/default": {
-      "image": "2297505da324741fedec7faa29683a378a24bcfd8cc02192a4f2f04c54171276",
+      "image": "512fcad0b6a2a1f0d90a171885c06ae578a88c12803f739570d245f8af394d73",
       "violations": {}
     },
     "pages-run--just-opened/default": {
-      "image": "9d52c8d10433a6ddc7163be32e5424f0dbc1c4cde50f9c528af9b000292abf40",
+      "image": "5cefa6f812167bd65db72a49988133ec288f5bdc11e56a0b60600f5054f221c8",
       "violations": {}
     },
     "pages-run--known-failure/default": {
-      "image": "3deb2bd71654ee424510084d270ae27a0d3c3ea90ded1e6c932c3f800d93e31c",
+      "image": "4e088d126995a807854e24c08fe4104eb828e55a45c18c4fee78edf7419bca83",
       "violations": {}
     },
     "pages-run--loading-comments/default": {
-      "image": "cb701df932b9f57b218e877eedccf1876b1fedf7fe8a6aaa27bc1efce08887c4",
+      "image": "fdb114c1c5ae8f0a1e49ec2411fc7367b4b397e1594decbf4bd057107769333d",
       "violations": {}
     },
     "pages-run--loading/default": {
@@ -340,15 +340,19 @@
       "violations": {}
     },
     "pages-run--long-conversation/default": {
-      "image": "e573a3d545f9e1b061b2ab11905b880d193dcf362a3cd5fc9374323c98f529df",
+      "image": "f8c91490d8bb62a0cd574ec47017c96d98dc02bb5bebff7b0bb61a792e10ced3",
+      "violations": {}
+    },
+    "pages-run--long-test-error/default": {
+      "image": "640917ae4aed736b20bf970e2843500c2709cd70a80e193b0c63a01aff3c8545",
       "violations": {}
     },
     "pages-run--many-modes/default": {
-      "image": "cc809ebab33567bc571c1bd2738be59956cc6eba9b3650852efe9640f35fd5d4",
+      "image": "593afbe4fd3ad117a54fedf654c98979f718baac0de3673724319e1074ac78b1",
       "violations": {}
     },
     "pages-run--marked-as-flaky/default": {
-      "image": "8208ae8fe10050a7962939cc900f83ef02aee5b2e84b7ae988798c46cc5daefc",
+      "image": "b13f5ee326035f9020684c701cb36dfe37ff0598881c52ff75d7c4b631cdd224",
       "violations": {}
     },
     "pages-run--missing/default": {
@@ -356,31 +360,31 @@
       "violations": {}
     },
     "pages-run--mode-without-change/default": {
-      "image": "b48180da61d7accef7f0ef52049ffc280a9b3ad627c215d690d20b7d8ced950b",
+      "image": "9de8d9336cb929487e69eedc8e5f1ff6dc4c86c9585770289c393b627a1f52e5",
       "violations": {}
     },
     "pages-run--new-accessibility-issues/default": {
-      "image": "8a7f61e49fc7969dbba5c70cb958530ee38f75dace63f4dc98b0c3dcfb46e552",
+      "image": "6c0142e23293a07e302529e958e5d4d24a17854969349efbb7239387fe9643a4",
       "violations": {}
     },
     "pages-run--new-baseline/default": {
-      "image": "d19a29f1ffbddfe4c5a1d293bd60324c7315da994e0772196821775d0816b7fb",
+      "image": "d84cc817e012539fd7adcf9be3066b41c1fe99f0349b4f0d2921d52f75600def",
       "violations": {}
     },
     "pages-run--new-story/default": {
-      "image": "971c6d73164a0de7dc600c3b321a6a53042963a04d64cf00da5904e829184f11",
+      "image": "7cf79481e3c10a1cd6c0a830105bd0d414ecdde60de80753b973c91443cdc512",
       "violations": {}
     },
     "pages-run--no-comments-yet/default": {
-      "image": "a0b486345fc79ab2552b8098853d2052a42c4d204d993ee15d084ee3c713bf19",
+      "image": "f4955bdb273fd8279f0df6b65e8c62b86cdada65d9eb32f74144854e37a3b6ad",
       "violations": {}
     },
     "pages-run--no-issues/default": {
-      "image": "1ad98763346adf5b617b8c64a962dd2cbfe24ffc11698b466c6b9b03d7cbe756",
+      "image": "d98c34d8399635fb20f93616ff484ce9886bdcddb5a0cb0091e5e4d81b1bfccf",
       "violations": {}
     },
     "pages-run--not-captured/default": {
-      "image": "f56adcfb48342ea90a368200ab71ae873c3d8d4abf34321a20d506f9cd01aa1e",
+      "image": "8230366e7f4abecfc57c9b6594c65257aea458e6d7fd0f80aaad9bada04a1993",
       "violations": {}
     },
     "pages-run--nothing-changed-and-not-captured/default": {
@@ -392,35 +396,35 @@
       "violations": {}
     },
     "pages-run--nothing-matches/default": {
-      "image": "0b761c8f8ceb652a6640716556b03fc8ecbfa6c85919dd304b8696075b976dd7",
+      "image": "a1a82defe36ab04307d9d346fc8dc4230be9edcd98115e843dda0fdef1103c87",
       "violations": {}
     },
     "pages-run--one-change-in-many-screenshots/default": {
-      "image": "32846caa345d27b2f07d0ffb25918e65c6eee7c501da8f122c0d937ec113746e",
+      "image": "d9e8c90bd531600eb3f19f883b2d72a3f50edee0c9415911f68cdba6c1332937",
       "violations": {}
     },
     "pages-run--one-change/default": {
-      "image": "11358a956b3dbaca089ebe6ed8ed1422d7b4ff464229028fabe2d90ce41169a3",
+      "image": "7140a8d6469cf8b40608590246219c93455b3b4fb1a0a23a269af32e131a3af4",
       "violations": {}
     },
     "pages-run--one-mode-decided/default": {
-      "image": "b2d9fc63563ce1b4744f42193e0d8d3e6409449718a1943c44a2f677f21c23d4",
+      "image": "ffbc469236fbc238cd864f517888e737b6dd272543a1f3208438c915d39b2d9b",
       "violations": {}
     },
     "pages-run--only-new-issues/default": {
-      "image": "2edb0d4fb54413b03696cd9fc1132aeb38a671717aea8c51b2a496a4e629bfd6",
+      "image": "63199b7d5832b973e9bd973afa3eaf6cbcac6f8d16c221a4a1a94d842280d385",
       "violations": {}
     },
     "pages-run--pointing-at-a-part/default": {
-      "image": "de3c65f742af38ddbd32f370ab459049752cad15ece290dc251d5d671fe4c35d",
+      "image": "4d84b8898f09bf5b53e9315e76bc3b8a18549fcdfdf727801cece3004ad2455b",
       "violations": {}
     },
     "pages-run--some-selected/default": {
-      "image": "b61995db5ae7c1e4a7ddb71395df39212e5821e48840dfb14875d68c929e1f26",
+      "image": "3532028ce5d762257b93284e7735558909a55fcef853839803ef09b740ec6a31",
       "violations": {}
     },
     "pages-run--storybook-uploading/default": {
-      "image": "81d36cdea88d61637160e74706a4f50c3b0d0566609c37331c37d3a9afdcd557",
+      "image": "afd95bc47ee10ad1824005276ece59a030c4cd8e6de4500b4b1a22e8cee7f2ce",
       "violations": {}
     },
     "pages-run--taking-pictures/default": {
@@ -432,31 +436,31 @@
       "violations": {}
     },
     "pages-run--waiting-for-others/default": {
-      "image": "e561c0d52b762fc775c19ef31afe94570b0be36c69798a82d756379f487850cf",
+      "image": "2a6e6b07c20cf5a8355e368cf43f37719bb7ae34632785dafde5612e577d1e4a",
       "violations": {}
     },
     "pages-run--with-note/default": {
-      "image": "4af207060a8209a7d26ad30c23be489651a200161f8489ed147114012a3f42ae",
+      "image": "4043b9bf9fd294d35ae247fc9b343b48e501e0710d2345dc0640dba2527d5418",
       "violations": {}
     },
     "pages-run-with-ignored-areas--below-the-picture/default": {
-      "image": "7a2fac88806a5b3907a08adf0ed32b6bb6482fc574a812a1ac9010a42a06e784",
+      "image": "47f54bb39ec028c078932aaaa0a967eee4c2bbcef43c909b37db3e2103078625",
       "violations": {}
     },
     "pages-run-with-ignored-areas--difference/default": {
-      "image": "121405bb154b02db4750567f9b305db1e087a4db278032b03168d8ce25da6bc7",
+      "image": "8954665a44a4b463be88322eee5b75a0056f6de2e1304a302b9dba7de6155e20",
       "violations": {}
     },
     "pages-run-with-ignored-areas--overlay/default": {
-      "image": "690f4e68619e9d3b41f37fc7ae06ce11efb35a9c46ba6c688b1c7021b0d060c8",
+      "image": "907dcf63f868112076a47887996f3a7abace8e53064cb88b09a25e6bcbee1300",
       "violations": {}
     },
     "pages-run-with-ignored-areas--side-by-side/default": {
-      "image": "a75dfdca64a1b83dcb231301f3d4c8d28d991e117794a195bac76aa84bd3a3a0",
+      "image": "18f21afa4b920082f96210f040c2da0ec222c022f726eb138d0432f24c23ee27",
       "violations": {}
     },
     "pages-run-with-ignored-areas--slider/default": {
-      "image": "cf9131e557f90c389d181107ad771efe15c2b2e552dae449a02ff7010d069935",
+      "image": "cabd10864d669b3e85c23d5198e65abf09258af9c64401ad6052830902522d88",
       "violations": {}
     },
     "pages-runs--loading/default": {
@@ -508,7 +512,7 @@
       "violations": {}
     },
     "pages-settings--many-modes/default": {
-      "image": "6e14ce4febc69598d2dffa68f25fac6dcb8f3675ca580f9fc180c7d7bfa1b8e1",
+      "image": "bbcb9ea214c5edea16bc5e0c59063008ccaa4286b4f2cebafcba2a2458a16626",
       "violations": {}
     },
     "pages-settings--many-rules/default": {
@@ -540,7 +544,7 @@
       "violations": {}
     },
     "pages-settings--project/default": {
-      "image": "82e19e2877d946d096c0ab5cf23393402dfb6dd258e7cdbc06cad3f62adbace5",
+      "image": "798bcb6140b1b0fad31a154ffb3f08809903f0ff954c8a46120871e18385a197",
       "violations": {}
     },
     "pages-settings--reviews-not-available-yet/default": {
@@ -583,48 +587,80 @@
       "image": "ad89d36d82cb2f1a204de92509e42501d10c50b0c655ac3369e577d38cb7dfee",
       "violations": {}
     },
+    "review-accessibilitytab--all-passed/default": {
+      "image": "3e4a7cfb34db1352d65066e988f2dd24d55176195c6ee21dfab9b75e93fa2d85",
+      "violations": {}
+    },
+    "review-accessibilitytab--checks-off-for-one-story/default": {
+      "image": "6be562b6dabf5187357eb263bb6f90cc0e289ecac41673cd799ac7d21dd10aed",
+      "violations": {}
+    },
+    "review-accessibilitytab--checks-off/default": {
+      "image": "b8bfc4512eb9eb633998c539c3e4d9ee7c4744de5687d147576dd1fa0a884ea6",
+      "violations": {}
+    },
+    "review-accessibilitytab--every-section-open/default": {
+      "image": "752dd1190fd73a51967a6b2dd614a5fba2f9c60f5e0daf90fa843c6d60a7679b",
+      "violations": {}
+    },
+    "review-accessibilitytab--new-issues/default": {
+      "image": "637982cd2ef0f990d9296cc55a70beb3c27e6f51189fe6dee743b32c2345b946",
+      "violations": {}
+    },
+    "review-accessibilitytab--nothing-found/default": {
+      "image": "45449899231e9f99a9014bbc683e70dbc6ff9a4800e3c0c3fac35c762a9276f2",
+      "violations": {}
+    },
+    "review-accessibilitytab--test-failed-first/default": {
+      "image": "12928e2591f0b9999e0a5e3a41a5e97677e591c84227e1e156dec54a8f1a42de",
+      "violations": {}
+    },
     "review-modepicker--changed-only-in-dark/default": {
-      "image": "48417ca0f977430756e636b5375f6f2980d0e47becec7550a4f6660b4e5ce534",
+      "image": "1b5c32f990c64ea9a7d7120980dde6b17c86cb0b099121ddd97ddbecbf9a6c00",
       "violations": {}
     },
     "review-modepicker--more-than-fit/default": {
-      "image": "ec21af5333c4e5627883e0531ad1242b843badcf90162944c08c96a955bdfd92",
+      "image": "d44506ed1cc9acee5f9d88acfe7438c0f6e3c055dbc6e23e95fdbf6a01842ce3",
       "violations": {}
     },
     "review-modepicker--new-issues-only/default": {
-      "image": "426b885fdb7420705d9effe1159c1a1339de2b47269b6c884e2553716135a477",
+      "image": "0ac83a6e7777e8512dc0e16eb8762b1e8bd028c36b9792dca44bdfe7f44f1d92",
       "violations": {}
     },
     "review-modepicker--new-story/default": {
-      "image": "86f4d2c78f8d09342304f561c765b2f23e006218c3a3089372e8834e4d7344f5",
+      "image": "38816f239a9bf310bcb82e81f2052e85b1f72fe781d949c8fa35fcd479b83095",
       "violations": {}
     },
     "review-modepicker--one-mode/default": {
-      "image": "221ac1d9800b5be2656741f5a82243bfba894fef35ce453a90ddf3c603e040e9",
+      "image": "b2020b4c30265c9e34850b49f09fde64d13c9d23266693f8c568c9aabb53d529",
       "violations": {}
     },
     "review-modepicker--some-decided/default": {
-      "image": "52c300593001a1ba81bd8d1f11b819836508159679c32358341d53559cee8954",
+      "image": "7696727ae49c346e6095874bcc7c3b74c4ece6ed7b24b5679ec23a7d5ac7e904",
       "violations": {}
     },
     "review-modepicker--some-not-captured/default": {
-      "image": "a4567d3d1aa75edebe2c1b404fa1f4edbcd1a7fe7e9b3cd37361249f6e1337cb",
+      "image": "c46706a7de75f4b04f0e76fa0e55e7266bab63bff6216023d8dd19bf30a0b751",
       "violations": {}
     },
     "review-modepicker--uneven-themes-and-sizes/default": {
-      "image": "d6079f0ccd08b4f8398b578e4fe5b23743a40b962803a18e59c08b0f8186fb53",
+      "image": "681fadeada22aa769bc51be411c69168a98462e956f9249461bd651b2a65e633",
       "violations": {}
     },
-    "review-newissuecard--can-be-accepted/default": {
-      "image": "e4b0ab25c12beabb41b01b96f479518a08b248855cfafc1b0b0d349f282a93d4",
+    "review-newissuecard--check-failed/default": {
+      "image": "cbe35243820a1e336e56c95aaabd52f864c76fecf6ecffb15880197bc8957df1",
+      "violations": {}
+    },
+    "review-newissuecard--closed/default": {
+      "image": "ecb955403c7f13e31dc1401c3fece099e333e2514d4c3eadf17aedeb790fc69c",
       "violations": {}
     },
     "review-newissuecard--has-to-be-fixed/default": {
-      "image": "caa7f9133237d9288bb0ec828c66741b463a82e308f9af3e0b6b5253d5e5181c",
+      "image": "ca658e3eb199410a1e5ee6878ddf3cdf15015d2bb4a834a96f86eebae506e259",
       "violations": {}
     },
-    "review-newissuecard--pointed-at/default": {
-      "image": "92854b7a036b230fb45d7042a7efd11038a289c10ba0cf37d326ce78e40c15fa",
+    "review-newissuecard--open/default": {
+      "image": "5f3b390f9f02f5e046a10d76407df5895a08b7a785ae5e1c61f7f9f6e66a64e3",
       "violations": {}
     },
     "review-stylechangerow--added/default": {
@@ -675,28 +711,60 @@
       "image": "44f63b8de3344602ff018f78832edc21c9cfa10d6870d1a3efb8715a291d488b",
       "violations": {}
     },
-    "review-teststab--already-failing/default": {
-      "image": "f7d20220e5b0c3ebc21e37f3ebc1390455eb61bfa1396b1b4c0640c8981de96e",
+    "review-testfailurecard--check/default": {
+      "image": "f9dc227e69c77ca8e34581990bdf1bba605cdfacce60e97a7c1c22ce6d0cc159",
       "violations": {}
     },
-    "review-teststab--failed-without-steps/default": {
-      "image": "bda98e3c2861fdc32f87574882cb3108f87435d9484a398d4e679ce6a7bde925",
+    "review-testfailurecard--error/default": {
+      "image": "46ff5c4c0fbbe7d3ce3feb0a4d9b5131d22d4f277d7a59d08923c8d911c41c81",
+      "violations": {}
+    },
+    "review-testfailurecard--narrow/default": {
+      "image": "7991ba93cb1d29727b449aa1e0d9475fd5d431b1466f5dcd1bd61b9584c692e9",
+      "violations": {}
+    },
+    "review-testfailurecard--without-steps/default": {
+      "image": "0c03858f978c7f7378b413c64578044006b3daf4761a0eefb2d969bd3d10dd56",
+      "violations": {}
+    },
+    "review-teststab--already-failing/default": {
+      "image": "8331f37edd944227461ae7fe5aa73d32dbe6479db74f99e2d0de2907e36b376c",
+      "violations": {}
+    },
+    "review-teststab--failed-without-picture/default": {
+      "image": "c565f0e2d5dcc5336cf4f089554c4dd525c7c148fca4c7de0042723d8324a39e",
       "violations": {}
     },
     "review-teststab--failed/default": {
-      "image": "31b42eb7375e02a1d827dd5679f50f53195d424ebfdcdcd23c55adb5335faaf2",
+      "image": "f8d04c6025e25113517e2f65c506a8758cbbf34f7b31dfb792325ff9becbf3b4",
       "violations": {}
     },
     "review-teststab--no-test/default": {
-      "image": "c37b5495203e6b7ba04dade5c8b2bb1e3925e017094b595b5796625648a81276",
+      "image": "bf50354715ce15dcd71e71505fa65896dc1a43c9764a4b2316083feccd185904",
       "violations": {}
     },
     "review-teststab--passed-without-steps/default": {
-      "image": "4cd154d45e75d5d23cbb6ac1e5856fa31ae1697c82e3fbf0f3c2b1fd857170de",
+      "image": "73afb4e8d9aa56f13b1f92c2afb5c48f02abe74c80618c11a39be826d60f7467",
+      "violations": {}
+    },
+    "review-teststab--passed/default": {
+      "image": "9a65132e7c2ae6a924575a3146161947c941f85fb4c6f746722afb47301a0cca",
+      "violations": {}
+    },
+    "review-teststab--ran-out-of-time/default": {
+      "image": "f92522b398f4ab0964fd63293806be1c691b4c824cf8723ab2f76f6fe8f2f0c1",
+      "violations": {}
+    },
+    "review-teststab--removed-story/default": {
+      "image": "4e8347e9803db4b9a999442b0c17c86c57182fe5c6c6bf3acfa8102f57ebcf3c",
+      "violations": {}
+    },
+    "review-teststab--steps-inside-steps/default": {
+      "image": "18c207a3c180464b60c8b7ec0424cca51e0742fa1f59ccc286396bfd37cb77e7",
       "violations": {}
     },
     "review-teststab--story-failed/default": {
-      "image": "47764ec0d23535ab16ac4e04d53c9fb157140be48f20dd370c5ed64a3150a4cf",
+      "image": "47615c1724b8b55ff95a07eba03f679015f6b1120e9caf770d520f45a2252984",
       "violations": {}
     },
     "runs-featuredrun--half-reviewed/default": {

@@ -1,8 +1,15 @@
-import { makeStyles } from "@fluentui/react-components"
+import { makeStyles, tokens } from "@fluentui/react-components"
 
 export const useNewIssueCardStyles = makeStyles({
-  card: { gap: "10px", cursor: "pointer" },
-  heading: { display: "flex", alignItems: "center", gap: "10px" },
+  card: { gap: "8px", cursor: "pointer" },
+  // The same outline as the current mode, instead of the gray that Fluent gives a selected card.
+  active: {
+    background: tokens.colorNeutralBackground1,
+    outline: `2px solid ${tokens.colorCompoundBrandStroke}`,
+    ":hover": { background: tokens.colorNeutralBackground1 },
+    ":active": { background: tokens.colorNeutralBackground1 }
+  },
+  heading: { display: "flex", alignItems: "center", gap: "8px" },
   number: {
     display: "grid",
     placeItems: "center",
@@ -12,5 +19,15 @@ export const useNewIssueCardStyles = makeStyles({
     borderRadius: "50%",
     color: "#fff"
   },
-  actions: { display: "flex", alignItems: "center", gap: "8px" }
+  facts: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px" },
+  rule: { color: tokens.colorNeutralForeground2, overflowWrap: "anywhere" },
+  advice: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
+  link: {
+    display: "flex",
+    alignItems: "center",
+    gap: "4px",
+    marginLeft: "auto",
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200
+  }
 })

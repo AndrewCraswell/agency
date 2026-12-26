@@ -108,7 +108,6 @@ isn't available.
 | Finding flaky stories, and the setting for how many runs it takes | "Never" is the only real value | Count how often a story changes and changes back |
 | Ignoring an element that nobody can mark, such as one from a library | Only marked elements are ignored | A setting with selectors. `captureWithoutIgnored` already takes them |
 | Recording what already fails on main | Such stories are listed apart, but recording them takes `refracto accept --failures` in the terminal | A button on runs from the main branch |
-| Each step of an interaction test, with its time, and what a failed one expected and received | Only whether the whole test passed | Runs already keep this. Show it in the Tests tab and over the picture |
 | Skipped steps without a name | Only a `step` with a name is listed when an earlier one fails | Describe the other calls from the code of the play function |
 | A different set of modes for each story | Every story uses every mode | Read the modes from the story's parameters |
 
@@ -117,10 +116,10 @@ isn't available.
 | Feature | In the app until then | To build |
 |---|---|---|
 | The fix as a code change, and "Copy fix" | "Refracto can't suggest one yet". "Copy issue" copies what axe-core found | Suggest an edit for the common rules, starting with names and colors |
-| The checks that passed | Left out | Runs already keep them. List them in the Accessibility tab |
 | The "Fixed" picture beside "Now" | Only "Now" | Apply the edit in the page and capture it again |
 | One edit that fixes many stories | Each story is listed on its own | Find stories that share a color token or a component |
 | What a screen reader says, and playing it | Left out | Read the name and role from the browser's accessibility tree |
+| What turned a story's check off | "Accessibility checks are off". It names the story only when others in the same mode were checked | Record during capture whether it was the project, the mode, or the story |
 | Fluent UI's own hidden focus helpers | Reported as "Focus stops on something hidden" in about half of the review app's own stories | Decide whether to leave out elements that Tabster marks as its own. They do no harm to people |
 
 ## Settings and the app itself

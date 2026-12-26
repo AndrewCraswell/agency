@@ -13,6 +13,10 @@ const TALL_BAR_SPACE = 108
 /** Stack the pictures only when that makes them clearly larger. */
 const STACKING_GAIN = 1.08
 const LARGEST_FIT = 3
+const NOTE_GAP = 24
+
+/** How much of the free height a note can take from the picture. */
+const LARGEST_NOTE = 0.5
 const SMALLEST_FIT = 0.05
 
 /** From this shape on, a whole page would be too small to read. It fills the width instead, and people move along it. */
@@ -41,6 +45,8 @@ export interface StageLayout {
   startY: number
   /** The middle of the free space in a pane. */
   center: Point
+  /** Where a note below the picture starts, and how high it can be. */
+  note: { top: number; mostHeight: number }
 }
 
 export function layOut(
@@ -49,7 +55,9 @@ export function layOut(
   mode: StageMode,
   hasTallBar: boolean,
   /** Where to start on a long page. */
-  firstArea?: Box
+  firstArea?: Box,
+  /** The height of a note below the picture, or 0 without one. */
+  noteHeight = 0
 ): StageLayout {
   const isLong = sheet.height > sheet.width * LONG_PAGE_RATIO
   const barSpace = hasTallBar ? TALL_BAR_SPACE : BAR_SPACE
@@ -64,13 +72,17 @@ export function layOut(
     height: isStacked ? half : stage.height
   }
 
-  const free = {
-    width: pane.width - SIDE * 1.7,
-    height: isStacked ? pane.height - TOP - LABEL_SPACE : stage.height - TOP - bottom
-  }
+  const freeHeight = isStacked ? pane.height - TOP - LABEL_SPACE : stage.height - TOP - bottom
+  // Browsers round a measured height, and a note that is a little too short would scroll.
+  const noteRoom = noteHeight > 0 ? Math.min(noteHeight + 1, freeHeight * LARGEST_NOTE) + NOTE_GAP : 0
+  const free = { width: pane.width - SIDE * 1.7, height: freeHeight - noteRoom }
 
   const fitWidth = free.width / sheet.width
   const fit = isLong ? Math.min(1, fitWidth) : Math.min(LARGEST_FIT, fitWidth, free.height / sheet.height)
+
+  // A note stays close to its picture, so both start at the top.
+  const pictureHeight = noteHeight > 0 ? Math.min(free.height, sheet.height * fit) : free.height
+  const noteTop = TOP + pictureHeight + NOTE_GAP
 
   return {
     sheet,
@@ -78,7 +90,8 @@ export function layOut(
     isStacked,
     fit: Math.max(SMALLEST_FIT, fit),
     startY: isLong ? findStart(sheet, fit, free.height, firstArea) : 0,
-    center: { x: pane.width / 2, y: TOP + free.height / 2 }
+    center: { x: pane.width / 2, y: TOP + pictureHeight / 2 },
+    note: { top: noteTop, mostHeight: stage.height - bottom - noteTop }
   }
 }
 
