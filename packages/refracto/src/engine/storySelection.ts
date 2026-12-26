@@ -75,12 +75,13 @@ export async function selectStories(options: {
     return captureAll("only a container is sure to draw the others the same way as before")
   }
 
-  if (!since) {
-    return captureAll("no earlier run has captured them all")
-  }
-
+  // Comes before the earlier run, because without fingerprints no run leaves anything behind for a later one.
   if (!fingerprints) {
     return captureAll("Refracto can’t tell which files each one loads")
+  }
+
+  if (!since) {
+    return captureAll("no earlier run has captured them all")
   }
 
   if (since.settings !== conditions.settings) {

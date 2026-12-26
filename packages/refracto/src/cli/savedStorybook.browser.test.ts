@@ -12,7 +12,6 @@ export default {
   accessibility: false,
   builder: {
     name: "copy",
-    builderPackages: ["copy"],
     build: ({ outputDir }) => cp(${JSON.stringify(source)}, outputDir, { recursive: true })
   }
 }

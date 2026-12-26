@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises"
 import path from "node:path"
 import { expect, it } from "vite-plus/test"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
-import { checkBuilder, readStories } from "./storybookBuild.ts"
+import { readStories } from "./storybookBuild.ts"
 
 async function createBuild<Value>(files: Record<string, Value>): Promise<string> {
   const directory = await createTemporaryFolder()
@@ -43,18 +43,4 @@ it("lists stories, without docs pages and stories tagged !test", async () => {
 
 it("explains that a folder isn't a finished Storybook", async () => {
   await expect(readStories(await createTemporaryFolder())).rejects.toThrow("doesn't contain a finished Storybook")
-})
-
-it("rejects a Storybook made by another builder", async () => {
-  const vite = await createBuild({ "project.json": { builder: "@storybook/builder-vite" } })
-
-  const vitePath = await createBuild({
-    "project.json": { builder: "C:\\shop\\node_modules\\@storybook\\builder-vite\\dist\\index.js" }
-  })
-
-  const webpack = await createBuild({ "project.json": { builder: "@storybook/builder-webpack5" } })
-
-  await expect(checkBuilder(vite, ["@storybook/builder-vite"])).resolves.toBeUndefined()
-  await expect(checkBuilder(vitePath, ["@storybook/builder-vite"])).resolves.toBeUndefined()
-  await expect(checkBuilder(webpack, ["@storybook/builder-vite"])).rejects.toThrow("@storybook/builder-webpack5")
 })

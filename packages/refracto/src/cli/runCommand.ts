@@ -3,7 +3,6 @@ import { fileExists, writeFileSafely } from "../adapters/files.ts"
 import type { FarmSession } from "../contracts/captureFarm.ts"
 import { runStorybook } from "../engine/run.ts"
 import type { RunPart } from "../engine/runParts.ts"
-import { checkBuilder } from "../engine/storybookBuild.ts"
 import { plural } from "../plural.ts"
 import { readCaptures, writeCaptures } from "./capturesFile.ts"
 import { findCiProvider } from "./ci.ts"
@@ -78,8 +77,6 @@ async function captureStorybook(flags: RunFlags, config: ResolvedConfig, farm?: 
     })
     print(`Built in ${formatSeconds(performance.now() - startedAt)}.`)
   }
-
-  await checkBuilder(buildDir, config.builder.builderPackages)
 
   const progress = createProgress()
   let plannedKeys: readonly string[] = []

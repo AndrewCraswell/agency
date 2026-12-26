@@ -19,8 +19,6 @@ export interface StoryFingerprints {
 /** Produces a static Storybook. */
 export interface StorybookBuilder {
   name: string
-  /** Checked against the builder that Storybook records in the finished build. */
-  builderPackages: readonly string[]
   build(request: { projectDir: string; outputDir: string; run: RunBinary }): Promise<void>
   /**
    * Fingerprints every story of a finished build, so that a run can leave out the ones that can't have changed. Returns

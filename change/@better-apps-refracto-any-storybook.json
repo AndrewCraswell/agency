@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Capture any finished Storybook, whatever built it, such as webpack or Rsbuild.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

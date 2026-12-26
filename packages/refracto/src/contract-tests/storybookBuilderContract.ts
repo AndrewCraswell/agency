@@ -15,7 +15,6 @@ export function testStorybookBuilder(name: string, builder: StorybookBuilder): v
       })
 
       expect(calls.flatMap(({ args }) => args)).toContain("/out/storybook")
-      expect(builder.builderPackages.length).toBeGreaterThan(0)
     })
 
     it("fails when the build fails", async () => {

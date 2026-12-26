@@ -16,8 +16,6 @@ const indexSchema = z.object({
   )
 })
 
-const projectSchema = z.object({ builder: z.string().optional() })
-
 export interface Story {
   id: string
   title: string
@@ -48,16 +46,4 @@ export async function readStories(buildDir: string): Promise<Story[]> {
       file: importPath?.replace(/^\.\//, "") ?? null,
       hasTest: tags.includes("play-fn")
     }))
-}
-
-/** Rejects a build made by a different builder than the configured one. */
-export async function checkBuilder(buildDir: string, builderPackages: readonly string[]): Promise<void> {
-  const content = await readFile(path.join(buildDir, "project.json"), "utf8").catch(() => null)
-  const { builder } = content === null ? {} : projectSchema.parse(JSON.parse(content))
-
-  if (builder && !builderPackages.some((name) => builder.replaceAll("\\", "/").includes(name))) {
-    throw new Error(
-      `This Storybook uses the builder ${builder}, but Refracto is set up for ${builderPackages.join(", ")}.`
-    )
-  }
 }

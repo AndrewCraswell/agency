@@ -79,7 +79,6 @@ An adapter is a plain object returned by a factory function. The engine never lo
 /** Produces a static Storybook. */
 interface StorybookBuilder {
   name: string
-  builderPackages: readonly string[] // checked against the builder recorded in the finished build
   build(request: { projectDir: string; outputDir: string; run: RunBinary }): Promise<void>
   fingerprintStories?(buildDir: string): Promise<StoryFingerprints | null> // null means capture everything
 }
@@ -214,7 +213,7 @@ Five boundaries matter most:
   Every run also writes the images of its unchanged stories, so that a fresh clone gets its approved images back. A store
   should check whether it has an image before it sends the bytes, as the local folder does.
 - **A builder only builds.** Reading `index.json` belongs to the engine, because Storybook writes it the same way for
-  every builder.
+  every builder. Capturing works the same for all of them too, so the engine never asks what built a Storybook.
 
 Each contract has a shared Vitest suite that every adapter in this repo must pass.
 
@@ -902,7 +901,7 @@ and a Cloudflare Worker, so it waits for approval to create them.
 
 | Area | First: the local path | Next: same milestone | Later |
 |---|---|---|---|
-| Storybook builders | Vite | | webpack, Rspack/Rsbuild |
+| Storybook builders | Any, once it is built. Refracto runs `storybook build` itself with pnpm | | |
 | Package managers | pnpm | | npm, Yarn classic and Berry, Bun, Deno |
 | Browsers | Chromium | | Firefox, WebKit |
 | Capture runners | Local Playwright | One shared Linux image | The same image on cloud servers, Playwright Workspaces on Azure |

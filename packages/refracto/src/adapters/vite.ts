@@ -5,7 +5,6 @@ import { fingerprintViteBuild } from "./viteBuild.ts"
 export function vite(): StorybookBuilder {
   return {
     name: "vite",
-    builderPackages: ["@storybook/builder-vite"],
     build: ({ outputDir, run }) => run("storybook", ["build", "--output-dir", outputDir]),
     fingerprintStories: fingerprintViteBuild
   }
