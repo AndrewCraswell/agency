@@ -40,7 +40,7 @@ export const useModePickerStyles = makeStyles({
     background: tokens.colorNeutralBackground1
   },
   words: { display: "grid", minWidth: "0" },
-  name: { color: tokens.colorNeutralForeground1 },
+  name: { color: tokens.colorNeutralForeground1, overflowWrap: "anywhere" },
   currentName: { color: tokens.colorBrandForeground1 },
   size: {
     color: tokens.colorNeutralForeground2,

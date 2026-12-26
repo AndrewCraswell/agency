@@ -32,7 +32,6 @@ const crowd: Crowd = {
               storyId: "button--primary",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-primary.png",
@@ -86,7 +85,6 @@ const crowd: Crowd = {
               storyId: "button--subtle",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-subtle.png",
@@ -140,7 +138,6 @@ const crowd: Crowd = {
               storyId: "button--outline",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-outline.png",
@@ -194,7 +191,6 @@ const crowd: Crowd = {
               storyId: "button--icon",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-icon.png",
@@ -248,7 +244,6 @@ const crowd: Crowd = {
               storyId: "button--disabled",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-disabled.png",
@@ -302,7 +297,6 @@ const crowd: Crowd = {
               storyId: "button--small",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-small.png",
@@ -356,7 +350,6 @@ const crowd: Crowd = {
               storyId: "button--loading",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-loading.png",
@@ -410,7 +403,6 @@ const crowd: Crowd = {
               storyId: "button--large",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-large.png",
@@ -464,7 +456,6 @@ const crowd: Crowd = {
               storyId: "button--compact",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-compact.png",
@@ -518,7 +509,6 @@ const crowd: Crowd = {
               storyId: "button--form",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-form.png",
@@ -630,7 +620,6 @@ const crowd: Crowd = {
               storyId: "button--pair",
               file: "src/button/button.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/button-pair--r6.png",
@@ -687,7 +676,6 @@ const crowd: Crowd = {
               storyId: "card--elevated",
               file: "src/card/card.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/card-elevated.png",
@@ -741,7 +729,6 @@ const crowd: Crowd = {
               storyId: "card--filled",
               file: "src/card/card.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/card-filled.png",
@@ -795,7 +782,6 @@ const crowd: Crowd = {
               storyId: "card--link",
               file: "src/card/card.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/card-link.png",
@@ -849,7 +835,6 @@ const crowd: Crowd = {
               storyId: "card--elevated",
               file: "src/card/card.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/card-elevated.png",
@@ -903,7 +888,6 @@ const crowd: Crowd = {
               storyId: "card--filled",
               file: "src/card/card.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/card-filled.png",
@@ -957,7 +941,6 @@ const crowd: Crowd = {
               storyId: "card--link",
               file: "src/card/card.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/card-link.png",
@@ -1011,7 +994,6 @@ const crowd: Crowd = {
               storyId: "card--elevated",
               file: "src/card/card.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/card-elevated.png",
@@ -1065,7 +1047,6 @@ const crowd: Crowd = {
               storyId: "card--filled",
               file: "src/card/card.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/card-filled.png",
@@ -1119,7 +1100,6 @@ const crowd: Crowd = {
               storyId: "menu--context",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-context.png",
@@ -1173,7 +1153,6 @@ const crowd: Crowd = {
               storyId: "menu--focus",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-focus.png",
@@ -1227,7 +1206,6 @@ const crowd: Crowd = {
               storyId: "menu--nested",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-nested.png",
@@ -1284,7 +1262,6 @@ const crowd: Crowd = {
               storyId: "menu--context",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-context.png",
@@ -1338,7 +1315,6 @@ const crowd: Crowd = {
               storyId: "menu--focus",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-focus.png",
@@ -1392,7 +1368,6 @@ const crowd: Crowd = {
               storyId: "menu--nested",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-nested.png",
@@ -1449,7 +1424,6 @@ const crowd: Crowd = {
               storyId: "menu--context",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-context.png",
@@ -1503,7 +1477,6 @@ const crowd: Crowd = {
               storyId: "menu--focus",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-focus.png",
@@ -1557,7 +1530,6 @@ const crowd: Crowd = {
               storyId: "menu--nested",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-nested.png",
@@ -1614,7 +1586,6 @@ const crowd: Crowd = {
               storyId: "menu--context",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-context.png",
@@ -1668,7 +1639,6 @@ const crowd: Crowd = {
               storyId: "menu--focus",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-focus.png",
@@ -1722,7 +1692,6 @@ const crowd: Crowd = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/list-default.png",
@@ -1780,7 +1749,6 @@ const crowd: Crowd = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/list-default.png",
@@ -1838,7 +1806,6 @@ const crowd: Crowd = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/list-default.png",
@@ -1896,7 +1863,6 @@ const crowd: Crowd = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/list-default.png",
@@ -1954,7 +1920,6 @@ const crowd: Crowd = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/list-default.png",
@@ -2012,7 +1977,6 @@ const crowd: Crowd = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/list-default.png",
@@ -2070,7 +2034,6 @@ const crowd: Crowd = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/list-default.png",
@@ -2128,7 +2091,6 @@ const crowd: Crowd = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/list-default.png",
@@ -2186,7 +2148,6 @@ const crowd: Crowd = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/list-default.png",
@@ -2244,7 +2205,6 @@ const crowd: Crowd = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/list-default.png",
@@ -2302,7 +2262,6 @@ const crowd: Crowd = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/list-default.png",
@@ -2360,7 +2319,6 @@ const crowd: Crowd = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-default.png",
@@ -2414,7 +2372,6 @@ const crowd: Crowd = {
               storyId: "table--quiet",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-quiet.png",
@@ -2468,7 +2425,6 @@ const crowd: Crowd = {
               storyId: "table--actions",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-actions.png",
@@ -2522,7 +2478,6 @@ const crowd: Crowd = {
               storyId: "table--wide",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-wide.png",
@@ -2576,7 +2531,6 @@ const crowd: Crowd = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-default.png",
@@ -2630,7 +2584,6 @@ const crowd: Crowd = {
               storyId: "table--quiet",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-quiet.png",
@@ -2684,7 +2637,6 @@ const crowd: Crowd = {
               storyId: "table--actions",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-actions.png",
@@ -2738,7 +2690,6 @@ const crowd: Crowd = {
               storyId: "table--wide",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-wide.png",
@@ -2792,7 +2743,6 @@ const crowd: Crowd = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-default.png",
@@ -2846,7 +2796,6 @@ const crowd: Crowd = {
               storyId: "table--quiet",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-quiet.png",
@@ -2900,7 +2849,6 @@ const crowd: Crowd = {
               storyId: "table--actions",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-actions.png",
@@ -2954,7 +2902,6 @@ const crowd: Crowd = {
               storyId: "table--wide",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-wide.png",
@@ -3008,7 +2955,6 @@ const crowd: Crowd = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-default.png",
@@ -3062,7 +3008,6 @@ const crowd: Crowd = {
               storyId: "table--quiet",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-quiet.png",
@@ -3116,7 +3061,6 @@ const crowd: Crowd = {
               storyId: "dropdown--open",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dropdown-open.png",
@@ -3173,7 +3117,6 @@ const crowd: Crowd = {
               storyId: "dropdown--multiple",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dropdown-multiple.png",
@@ -3227,7 +3170,6 @@ const crowd: Crowd = {
               storyId: "dropdown--default",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dropdown-default.png",
@@ -3281,7 +3223,6 @@ const crowd: Crowd = {
               storyId: "dropdown--open",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dropdown-open.png",
@@ -3338,7 +3279,6 @@ const crowd: Crowd = {
               storyId: "dropdown--multiple",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dropdown-multiple.png",
@@ -3392,7 +3332,6 @@ const crowd: Crowd = {
               storyId: "dropdown--default",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dropdown-default.png",
@@ -3446,7 +3385,6 @@ const crowd: Crowd = {
               storyId: "dropdown--open",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dropdown-open.png",
@@ -3503,7 +3441,6 @@ const crowd: Crowd = {
               storyId: "dropdown--multiple",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dropdown-multiple.png",
@@ -3557,7 +3494,6 @@ const crowd: Crowd = {
               storyId: "dropdown--default",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dropdown-default.png",
@@ -3611,7 +3547,6 @@ const crowd: Crowd = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tabs-vertical.png",
@@ -3676,7 +3611,6 @@ const crowd: Crowd = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tabs-vertical.png",
@@ -3741,7 +3675,6 @@ const crowd: Crowd = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tabs-vertical.png",
@@ -3806,7 +3739,6 @@ const crowd: Crowd = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tabs-vertical.png",
@@ -3871,7 +3803,6 @@ const crowd: Crowd = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tabs-vertical.png",
@@ -3936,7 +3867,6 @@ const crowd: Crowd = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tabs-vertical.png",
@@ -4001,7 +3931,6 @@ const crowd: Crowd = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tabs-vertical.png",
@@ -4066,7 +3995,6 @@ const crowd: Crowd = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tabs-vertical.png",
@@ -4131,7 +4059,6 @@ const crowd: Crowd = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tabs-vertical.png",
@@ -4196,7 +4123,6 @@ const crowd: Crowd = {
               storyId: "tabs--vertical",
               file: "src/tabs/tabs.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tabs-vertical.png",
@@ -4261,7 +4187,6 @@ const crowd: Crowd = {
               storyId: "dialog--default",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-default.png",
@@ -4366,7 +4291,6 @@ const crowd: Crowd = {
               storyId: "dialog--focus",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-focus.png",
@@ -4420,7 +4344,6 @@ const crowd: Crowd = {
               storyId: "dialog--confirm",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-confirm.png",
@@ -4478,7 +4401,6 @@ const crowd: Crowd = {
               storyId: "dialog--default",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-default.png",
@@ -4532,7 +4454,6 @@ const crowd: Crowd = {
               storyId: "dialog--focus",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-focus.png",
@@ -4586,7 +4507,6 @@ const crowd: Crowd = {
               storyId: "dialog--confirm",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-confirm.png",
@@ -4644,7 +4564,6 @@ const crowd: Crowd = {
               storyId: "dialog--default",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-default.png",
@@ -4698,7 +4617,6 @@ const crowd: Crowd = {
               storyId: "dialog--focus",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-focus.png",
@@ -4752,7 +4670,6 @@ const crowd: Crowd = {
               storyId: "dialog--confirm",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-confirm.png",
@@ -4810,7 +4727,6 @@ const crowd: Crowd = {
               storyId: "persona--default",
               file: "src/persona/persona.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/persona-default.png",
@@ -4864,7 +4780,6 @@ const crowd: Crowd = {
               storyId: "persona--default",
               file: "src/persona/persona.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/persona-default.png",
@@ -4918,7 +4833,6 @@ const crowd: Crowd = {
               storyId: "persona--default",
               file: "src/persona/persona.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/persona-default.png",
@@ -4972,7 +4886,6 @@ const crowd: Crowd = {
               storyId: "persona--default",
               file: "src/persona/persona.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/persona-default.png",
@@ -5026,7 +4939,6 @@ const crowd: Crowd = {
               storyId: "persona--default",
               file: "src/persona/persona.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/persona-default.png",
@@ -5080,7 +4992,6 @@ const crowd: Crowd = {
               storyId: "persona--default",
               file: "src/persona/persona.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/persona-default.png",
@@ -5134,7 +5045,6 @@ const crowd: Crowd = {
               storyId: "badge--danger",
               file: "src/badge/badge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/badge-danger.png",
@@ -5188,7 +5098,6 @@ const crowd: Crowd = {
               storyId: "badge--square",
               file: "src/badge/badge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/badge-square.png",
@@ -5242,7 +5151,6 @@ const crowd: Crowd = {
               storyId: "badge--danger",
               file: "src/badge/badge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/badge-danger.png",
@@ -5296,7 +5204,6 @@ const crowd: Crowd = {
               storyId: "badge--square",
               file: "src/badge/badge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/badge-square.png",
@@ -5350,7 +5257,6 @@ const crowd: Crowd = {
               storyId: "badge--danger",
               file: "src/badge/badge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/badge-danger.png",
@@ -5404,7 +5310,6 @@ const crowd: Crowd = {
               storyId: "badge--square",
               file: "src/badge/badge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/badge-square.png",
@@ -5458,7 +5363,6 @@ const crowd: Crowd = {
               storyId: "badge--danger",
               file: "src/badge/badge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/badge-danger.png",
@@ -5512,7 +5416,6 @@ const crowd: Crowd = {
               storyId: "badge--square",
               file: "src/badge/badge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/badge-square.png",
@@ -5566,7 +5469,6 @@ const crowd: Crowd = {
               storyId: "badge--danger",
               file: "src/badge/badge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/badge-danger.png",
@@ -5620,7 +5522,6 @@ const crowd: Crowd = {
               storyId: "badge--square",
               file: "src/badge/badge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/badge-square.png",
@@ -5674,7 +5575,6 @@ const crowd: Crowd = {
               storyId: "input--default",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-default.png",
@@ -5728,7 +5628,6 @@ const crowd: Crowd = {
               storyId: "input--error",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-error.png",
@@ -5811,7 +5710,6 @@ const crowd: Crowd = {
               storyId: "input--inline",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-inline--r6.png",
@@ -5865,7 +5763,6 @@ const crowd: Crowd = {
               storyId: "input--default",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-default.png",
@@ -5919,7 +5816,6 @@ const crowd: Crowd = {
               storyId: "input--error",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-error.png",
@@ -5982,7 +5878,6 @@ const crowd: Crowd = {
               storyId: "input--inline",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-inline--r6.png",
@@ -6036,7 +5931,6 @@ const crowd: Crowd = {
               storyId: "input--default",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-default.png",
@@ -6090,7 +5984,6 @@ const crowd: Crowd = {
               storyId: "input--error",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-error.png",
@@ -6153,7 +6046,6 @@ const crowd: Crowd = {
               storyId: "input--inline",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-inline--r6.png",
@@ -6207,7 +6099,6 @@ const crowd: Crowd = {
               storyId: "input--default",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-default.png",
@@ -6261,7 +6152,6 @@ const crowd: Crowd = {
               storyId: "input--error",
               file: "src/input/input.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-error.png",
@@ -6324,7 +6214,6 @@ const crowd: Crowd = {
               storyId: "messagebar--default",
               file: "src/messagebar/messagebar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/messagebar-default.png",
@@ -6381,7 +6270,6 @@ const crowd: Crowd = {
               storyId: "messagebar--default",
               file: "src/messagebar/messagebar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/messagebar-default.png",
@@ -6438,7 +6326,6 @@ const crowd: Crowd = {
               storyId: "messagebar--default",
               file: "src/messagebar/messagebar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/messagebar-default.png",
@@ -6495,7 +6382,6 @@ const crowd: Crowd = {
               storyId: "messagebar--default",
               file: "src/messagebar/messagebar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/messagebar-default.png",
@@ -6552,7 +6438,6 @@ const crowd: Crowd = {
               storyId: "messagebar--default",
               file: "src/messagebar/messagebar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/messagebar-default.png",
@@ -6609,7 +6494,6 @@ const crowd: Crowd = {
               storyId: "messagebar--default",
               file: "src/messagebar/messagebar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/messagebar-default.png",
@@ -6666,7 +6550,6 @@ const crowd: Crowd = {
               storyId: "messagebar--default",
               file: "src/messagebar/messagebar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/messagebar-default.png",
@@ -6723,7 +6606,6 @@ const crowd: Crowd = {
               storyId: "messagebar--default",
               file: "src/messagebar/messagebar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/messagebar-default.png",
@@ -6780,7 +6662,6 @@ const crowd: Crowd = {
               storyId: "toast--success",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-success.png",
@@ -6836,7 +6717,6 @@ const crowd: Crowd = {
               storyId: "toast--warning",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-warning.png",
@@ -6890,7 +6770,6 @@ const crowd: Crowd = {
               storyId: "toast--success",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-success.png",
@@ -6944,7 +6823,6 @@ const crowd: Crowd = {
               storyId: "toast--warning",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-warning.png",
@@ -6998,7 +6876,6 @@ const crowd: Crowd = {
               storyId: "toast--success",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-success.png",
@@ -7052,7 +6929,6 @@ const crowd: Crowd = {
               storyId: "toast--warning",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-warning.png",
@@ -7106,7 +6982,6 @@ const crowd: Crowd = {
               storyId: "toast--success",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-success.png",
@@ -7160,7 +7035,6 @@ const crowd: Crowd = {
               storyId: "toast--warning",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-warning.png",
@@ -7214,7 +7088,6 @@ const crowd: Crowd = {
               storyId: "toast--success",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-success.png",
@@ -7268,7 +7141,6 @@ const crowd: Crowd = {
               storyId: "select--default",
               file: "src/select/select.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/select-default--r6.png",
@@ -7322,7 +7194,6 @@ const crowd: Crowd = {
               storyId: "select--default",
               file: "src/select/select.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/select-default--r6.png",
@@ -7376,7 +7247,6 @@ const crowd: Crowd = {
               storyId: "select--default",
               file: "src/select/select.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/select-default--r6.png",
@@ -7430,7 +7300,6 @@ const crowd: Crowd = {
               storyId: "select--default",
               file: "src/select/select.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/select-default--r6.png",
@@ -7484,7 +7353,6 @@ const crowd: Crowd = {
               storyId: "searchbox--default",
               file: "src/searchbox/searchbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/searchbox-default--r6.png",
@@ -7538,7 +7406,6 @@ const crowd: Crowd = {
               storyId: "searchbox--default",
               file: "src/searchbox/searchbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/searchbox-default--r6.png",
@@ -7592,7 +7459,6 @@ const crowd: Crowd = {
               storyId: "searchbox--default",
               file: "src/searchbox/searchbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/searchbox-default--r6.png",
@@ -7646,7 +7512,6 @@ const crowd: Crowd = {
               storyId: "searchbox--default",
               file: "src/searchbox/searchbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/searchbox-default--r6.png",
@@ -7700,7 +7565,6 @@ const crowd: Crowd = {
               storyId: "searchbox--default",
               file: "src/searchbox/searchbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/searchbox-default--r6.png",
@@ -7754,7 +7618,6 @@ const crowd: Crowd = {
               storyId: "accordion--open",
               file: "src/accordion/accordion.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/accordion-open.png",
@@ -7804,7 +7667,6 @@ const crowd: Crowd = {
               storyId: "accordion--headings",
               file: "src/accordion/accordion.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/accordion-headings.png",
@@ -7854,7 +7716,6 @@ const crowd: Crowd = {
               storyId: "accordion--open",
               file: "src/accordion/accordion.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/accordion-open.png",
@@ -7904,7 +7765,6 @@ const crowd: Crowd = {
               storyId: "accordion--headings",
               file: "src/accordion/accordion.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/accordion-headings.png",
@@ -7954,7 +7814,6 @@ const crowd: Crowd = {
               storyId: "accordion--open",
               file: "src/accordion/accordion.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/accordion-open.png",
@@ -8004,7 +7863,6 @@ const crowd: Crowd = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/combobox-default--r6.png",
@@ -8058,7 +7916,6 @@ const crowd: Crowd = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/combobox-default--r6.png",
@@ -8112,7 +7969,6 @@ const crowd: Crowd = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/combobox-default--r6.png",
@@ -8166,7 +8022,6 @@ const crowd: Crowd = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/combobox-default--r6.png",
@@ -8220,7 +8075,6 @@ const crowd: Crowd = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/combobox-default--r6.png",
@@ -8274,7 +8128,6 @@ const crowd: Crowd = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/combobox-default--r6.png",
@@ -8328,7 +8181,6 @@ const crowd: Crowd = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/combobox-default--r6.png",
@@ -8382,7 +8234,6 @@ const crowd: Crowd = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/combobox-default--r6.png",
@@ -8436,7 +8287,6 @@ const crowd: Crowd = {
               storyId: "combobox--default",
               file: "src/combobox/combobox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/combobox-default--r6.png",
@@ -8490,7 +8340,6 @@ const crowd: Crowd = {
               storyId: "link--default",
               file: "src/link/link.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/link-default.png",
@@ -8544,7 +8393,6 @@ const crowd: Crowd = {
               storyId: "link--inline",
               file: "src/link/link.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/link-inline.png",
@@ -8598,7 +8446,6 @@ const crowd: Crowd = {
               storyId: "link--default",
               file: "src/link/link.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/link-default.png",
@@ -8652,7 +8499,6 @@ const crowd: Crowd = {
               storyId: "link--inline",
               file: "src/link/link.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/link-inline.png",
@@ -8706,7 +8552,6 @@ const crowd: Crowd = {
               storyId: "link--default",
               file: "src/link/link.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/link-default.png",
@@ -8760,7 +8605,6 @@ const crowd: Crowd = {
               storyId: "link--inline",
               file: "src/link/link.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/link-inline.png",
@@ -8836,7 +8680,6 @@ const crowd: Crowd = {
               storyId: "list--default",
               file: "src/list/list.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/list-default.png",
@@ -8894,7 +8737,6 @@ const crowd: Crowd = {
               storyId: "tree--nested",
               file: "src/tree/tree.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tree-nested.png",
@@ -8944,7 +8786,6 @@ const crowd: Crowd = {
               storyId: "tree--actions",
               file: "src/tree/tree.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tree-actions.png",
@@ -8994,7 +8835,6 @@ const crowd: Crowd = {
               storyId: "tree--actions",
               file: "src/tree/tree.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tree-actions.png",
@@ -9066,7 +8906,6 @@ const crowd: Crowd = {
               storyId: "avatargroup--stacked",
               file: "src/avatargroup/avatargroup.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/avatargroup-stacked.png",
@@ -9120,7 +8959,6 @@ const crowd: Crowd = {
               storyId: "persona--default",
               file: "src/persona/persona.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/persona-default.png",
@@ -9174,7 +9012,6 @@ const crowd: Crowd = {
               storyId: "avatar--default",
               file: "src/avatar/avatar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/avatar-default.png",
@@ -9228,7 +9065,6 @@ const crowd: Crowd = {
               storyId: "avatar--default",
               file: "src/avatar/avatar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/avatar-default.png",
@@ -9282,7 +9118,6 @@ const crowd: Crowd = {
               storyId: "avatar--default",
               file: "src/avatar/avatar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/avatar-default.png",
@@ -9336,7 +9171,6 @@ const crowd: Crowd = {
               storyId: "avatar--default",
               file: "src/avatar/avatar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/avatar-default.png",
@@ -9390,7 +9224,6 @@ const crowd: Crowd = {
               storyId: "avatar--default",
               file: "src/avatar/avatar.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/avatar-default.png",
@@ -9466,7 +9299,6 @@ const crowd: Crowd = {
               storyId: "card--elevated",
               file: "src/card/card.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/card-elevated.png",
@@ -9520,7 +9352,6 @@ const crowd: Crowd = {
               storyId: "menu--context",
               file: "src/menu/menu.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/menu-context.png",
@@ -9574,7 +9405,6 @@ const crowd: Crowd = {
               storyId: "dialog--confirm",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-confirm.png",
@@ -9632,7 +9462,6 @@ const crowd: Crowd = {
               storyId: "popover--open",
               file: "src/popover/popover.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/popover-open--r6.png",
@@ -9689,7 +9518,6 @@ const crowd: Crowd = {
               storyId: "toast--success",
               file: "src/toast/toast.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/toast-success.png",
@@ -9745,7 +9573,6 @@ const crowd: Crowd = {
               storyId: "dropdown--open",
               file: "src/dropdown/dropdown.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dropdown-open.png",
@@ -9802,7 +9629,6 @@ const crowd: Crowd = {
               storyId: "tooltip--bottom",
               file: "src/tooltip/tooltip.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tooltip-bottom.png",
@@ -9858,7 +9684,6 @@ const crowd: Crowd = {
               storyId: "teaching--default",
               file: "src/teaching/teaching.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/teaching-default.png",
@@ -9912,7 +9737,6 @@ const crowd: Crowd = {
               storyId: "drawer--wide",
               file: "src/drawer/drawer.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/drawer-wide.png",
@@ -9988,7 +9812,6 @@ const crowd: Crowd = {
               storyId: "table--default",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-default.png",
@@ -10042,7 +9865,6 @@ const crowd: Crowd = {
               storyId: "grid--sticky",
               file: "src/grid/grid.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/grid-sticky.png",
@@ -10096,7 +9918,6 @@ const crowd: Crowd = {
               storyId: "table--quiet",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-quiet.png",
@@ -10150,7 +9971,6 @@ const crowd: Crowd = {
               storyId: "table--wide",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-wide.png",
@@ -10204,7 +10024,6 @@ const crowd: Crowd = {
               storyId: "table--actions",
               file: "src/table/table.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/table-actions.png",
@@ -10280,7 +10099,6 @@ const crowd: Crowd = {
               storyId: "badge--danger",
               file: "src/badge/badge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/badge-danger.png",
@@ -10334,7 +10152,6 @@ const crowd: Crowd = {
               storyId: "badge--square",
               file: "src/badge/badge.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/badge-square.png",
@@ -10410,7 +10227,6 @@ const crowd: Crowd = {
               storyId: "dialog--default",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-default.png",
@@ -10464,7 +10280,6 @@ const crowd: Crowd = {
               storyId: "dialog--confirm",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-confirm.png",
@@ -10522,7 +10337,6 @@ const crowd: Crowd = {
               storyId: "dialog--focus",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-focus.png",
@@ -10576,7 +10390,6 @@ const crowd: Crowd = {
               storyId: "dialog--focus",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-focus.png",
@@ -10630,7 +10443,6 @@ const crowd: Crowd = {
               storyId: "dialog--focus",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-focus.png",
@@ -10684,7 +10496,6 @@ const crowd: Crowd = {
               storyId: "dialog--focus",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-focus.png",
@@ -10738,7 +10549,6 @@ const crowd: Crowd = {
               storyId: "dialog--focus",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-focus.png",
@@ -10792,7 +10602,6 @@ const crowd: Crowd = {
               storyId: "dialog--focus",
               file: "src/dialog/dialog.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/dialog-focus.png",
@@ -10868,7 +10677,6 @@ const crowd: Crowd = {
               storyId: "link--default",
               file: "src/link/link.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/link-default.png",
@@ -10922,7 +10730,6 @@ const crowd: Crowd = {
               storyId: "link--inline",
               file: "src/link/link.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/link-inline.png",
@@ -10976,7 +10783,6 @@ const crowd: Crowd = {
               storyId: "breadcrumb--default",
               file: "src/breadcrumb/breadcrumb.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/breadcrumb-default.png",
@@ -11052,7 +10858,6 @@ const crowd: Crowd = {
               storyId: "searchbox--default",
               file: "src/searchbox/searchbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/searchbox-default--r6.png",
@@ -11106,7 +10911,6 @@ const crowd: Crowd = {
               storyId: "nav--default",
               file: "src/nav/nav.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/nav-default.png",
@@ -11160,7 +10964,6 @@ const crowd: Crowd = {
               storyId: "searchbox--default",
               file: "src/searchbox/searchbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/searchbox-default--r6.png",
@@ -11214,7 +11017,6 @@ const crowd: Crowd = {
               storyId: "searchbox--default",
               file: "src/searchbox/searchbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/searchbox-default--r6.png",
@@ -11268,7 +11070,6 @@ const crowd: Crowd = {
               storyId: "searchbox--default",
               file: "src/searchbox/searchbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/searchbox-default--r6.png",
@@ -11322,7 +11123,6 @@ const crowd: Crowd = {
               storyId: "searchbox--default",
               file: "src/searchbox/searchbox.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/searchbox-default--r6.png",
@@ -11398,7 +11198,6 @@ const crowd: Crowd = {
               storyId: "tooltip--bottom",
               file: "src/tooltip/tooltip.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tooltip-bottom.png",
@@ -11454,7 +11253,6 @@ const crowd: Crowd = {
               storyId: "tooltip--top",
               file: "src/tooltip/tooltip.stories.tsx",
               modeId: "light-d",
-              label: "Light, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/tooltip-top--r6.png",
@@ -11533,7 +11331,6 @@ const crowd: Crowd = {
               storyId: "input--default",
               file: "src/input/input.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/input-default--dark-d.png",
@@ -11587,7 +11384,6 @@ const crowd: Crowd = {
               storyId: "select--default",
               file: "src/select/select.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/select-default--dark-d.png",
@@ -11641,7 +11437,6 @@ const crowd: Crowd = {
               storyId: "textarea--default",
               file: "src/textarea/textarea.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/textarea-default--dark-d.png",
@@ -11695,7 +11490,6 @@ const crowd: Crowd = {
               storyId: "field--default",
               file: "src/field/field.stories.tsx",
               modeId: "dark-d",
-              label: "Dark, 1280 × 800",
               example: null,
               after: {
                 url: "/pictures/field-default--dark-d.png",

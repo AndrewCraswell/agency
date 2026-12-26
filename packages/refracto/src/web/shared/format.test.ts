@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test"
-import { formatAge, formatDay, formatDuration, formatPercent, formatSeconds } from "./format.ts"
+import { formatAge, formatDay, formatDuration, formatMode, formatPercent, formatSeconds } from "./format.ts"
 
 describe("how much changed", () => {
   it("never rounds a real change down to nothing", () => {
@@ -12,6 +12,11 @@ describe("how much changed", () => {
 it("says how long a step took more exactly than a whole test", () => {
   expect([12.4, 5020].map(formatDuration)).toEqual(["12 ms", "5.02 s"])
   expect([351, 5276].map(formatSeconds)).toEqual(["0.4 s", "5.3 s"])
+})
+
+it("names a mode with its screen size, or without one when the mode is gone", () => {
+  expect(formatMode("Phone, dark", { width: 390, height: 844 })).toBe("Phone, dark, 390\u00a0×\u00a0844")
+  expect(formatMode("Light Tablet", null)).toBe("Light Tablet")
 })
 
 describe("which day", () => {

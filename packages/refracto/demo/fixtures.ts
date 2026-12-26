@@ -42,7 +42,11 @@ export type DemoChange = Omit<Change, "failsOnMain" | "failure" | "issues" | "ne
 /** In the demo, an issue is the same in every mode that has it. */
 export type DemoIssue = Omit<Issue, "reasons" | "states"> & { isNew: boolean; ignoreReason?: string }
 
-export type DemoShot = Omit<Shot, "checkOffBy" | "hasFailed" | "parts" | "passedRules" | "test" | "toDecide">
+/** Its mode's name and size are those of the project's mode. */
+export type DemoShot = Omit<
+  Shot,
+  "checkOffBy" | "hasFailed" | "modeName" | "modeSize" | "parts" | "passedRules" | "test" | "toDecide"
+>
 
 export type DemoNotice = Omit<Notice, "about" | "run" | "text"> & { runId: string }
 

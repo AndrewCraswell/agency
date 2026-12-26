@@ -24,7 +24,8 @@ adapters. A public plugin system comes later.
 
 For a pull request, a second workflow also publishes the build as soon as it is there, and links to it.
 
-A mode is a named combination of viewport, color scheme, and Storybook globals, such as `dark-mobile`.
+A mode is a named combination of viewport, color scheme, and Storybook globals, such as `dark-mobile`. The review app
+shows that one as "Dark Mobile". A name that has spaces or capitals stays as written.
 
 Local and cloud runs use this same pipeline. They differ only in the adapters named in the config:
 

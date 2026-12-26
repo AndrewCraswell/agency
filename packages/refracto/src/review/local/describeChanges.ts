@@ -13,7 +13,7 @@ import {
 import type { Change, Picture, Shot, StoryFailure, TestResult, TestDetails, TestStep, Verdict } from "../model.ts"
 import { canBeFlaky } from "../verdicts.ts"
 import { describeIssues } from "./describeIssues.ts"
-import { backgroundOf, labelMode } from "./describeMode.ts"
+import { backgroundOf, describeModeOf } from "./describeMode.ts"
 import { describeStory } from "./describeStory.ts"
 import { findPictures } from "./findPictures.ts"
 import { findContent, frameContent } from "./frameContent.ts"
@@ -153,8 +153,7 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
     id: result.mode,
     storyId: result.storyId,
     file: result.file,
-    modeId: result.mode,
-    label: labelMode(run, result.mode),
+    ...describeModeOf(run, result.mode),
     example: null,
     before: show(whole.before ?? compared.before),
     after: show(whole.after),

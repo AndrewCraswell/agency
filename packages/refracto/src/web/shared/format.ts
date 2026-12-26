@@ -1,4 +1,4 @@
-import type { Mode } from "../../review/model.ts"
+import type { ScreenSize } from "../../review/model.ts"
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
@@ -77,9 +77,14 @@ export function inSentence(age: string): string {
   return age === "Yesterday" || age === "Just now" ? age.toLowerCase() : age
 }
 
-/** Names a mode the way every picture does, such as "Light, 1280 × 800". */
-export function formatMode({ theme, width, height }: Mode): string {
-  return `${theme}, ${width} × ${height}`
+/** A size never breaks across two lines, wherever it is. */
+export function formatScreen({ width, height }: ScreenSize): string {
+  return `${width}\u00a0×\u00a0${height}`
+}
+
+/** Names a mode with its exact screen size, such as "Light Mobile, 390 × 844". */
+export function formatMode(name: string, size: ScreenSize | null): string {
+  return size ? `${name}, ${formatScreen(size)}` : name
 }
 
 export function capitalize(text: string): string {

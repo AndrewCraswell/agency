@@ -1,4 +1,4 @@
-import { mapValues, omit, orderBy, partition, uniqBy } from "es-toolkit"
+import { mapValues, omit, orderBy, partition, pick, uniqBy } from "es-toolkit"
 import { plural } from "../src/plural.ts"
 import type { Issue, Notice, ReviewSubmission, RunDetails, RunSummary, Shot } from "../src/review/model.ts"
 import { notImplemented } from "../src/review/notImplemented.ts"
@@ -75,6 +75,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     const hasFailed = test?.hasFailed ?? false
     const found = issues.filter(({ boxes }) => boxes[shot.id])
     const undecided = found.some(({ isNew }) => isNew) ? "issues" : null
+    const mode = project.modes.find(({ id }) => id === shot.modeId)
 
     const passed = omit(
       data.rules,
@@ -83,6 +84,8 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
     return {
       ...shot,
+      modeName: mode?.name ?? shot.modeId,
+      modeSize: mode ? pick(mode, ["width", "height"]) : null,
       isNew: shot.before === null,
       hasFailed,
       toDecide: shot.isChanged || hasFailed ? "picture" : undecided,

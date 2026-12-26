@@ -68,14 +68,18 @@ export interface PeopleSearch {
   count: number
 }
 
-/** A theme at one screen size. */
+/** One of the ways that the project captures its stories, such as "Dark Mobile". */
 export interface Mode {
+  /** The mode, as named in the config. */
   id: string
-  theme: string
+  /** The same name, written for people. */
+  name: string
   width: number
   height: number
   storyCount: number
 }
+
+export type ScreenSize = Pick<Mode, "height" | "width">
 
 export interface ProjectMode extends Mode {
   /** A story in this mode. It is the same one for every mode that has it. */
@@ -138,8 +142,9 @@ export interface Shot {
   /** The story's file, relative to the project's folder. */
   file: string | null
   modeId: string
-  /** The mode's theme and screen size. */
-  label: string
+  modeName: string
+  /** Null when the mode is gone from the settings. */
+  modeSize: ScreenSize | null
   /** The component's name, when the shot is an example of a wider change. */
   example: string | null
   after: Picture | null

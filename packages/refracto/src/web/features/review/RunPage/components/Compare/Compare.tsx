@@ -100,7 +100,7 @@ export function Compare({ run, change, shot, onFinished }: CompareProps) {
           (!panel.isOpen || comments.isOpen) && change.shots.length > 1 ? (
             <ModeMenu shots={change.shots} current={shot} verdictOf={verdictOf} onShot={openMode} />
           ) : (
-            change.size === null && <ModeTag shots={change.shots} current={shot} />
+            change.size === null && <ModeTag shot={shot} />
           )
         }
         views={before && after && <ViewSwitch view={singleLabel === undefined ? view : null} onChange={chooseView} />}
