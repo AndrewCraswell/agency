@@ -29,7 +29,6 @@
     "./adapters/githubRun": null,
     "./adapters/githubStatus": null,
     "./adapters/manifests": null,
-    "./adapters/viteBuild": null,
     "./contract-tests/*": "./src/contract-tests/*.ts",
     "./contracts/*": "./src/contracts/*.ts",
     "./engine/contentTypes": "./src/engine/contentTypes.ts",
@@ -129,7 +128,6 @@
       "./adapters/githubRun": null,
       "./adapters/githubStatus": null,
       "./adapters/manifests": null,
-      "./adapters/viteBuild": null,
       "./contracts/*": {
         "types": "./dist/contracts/*.d.ts",
         "default": "./dist/contracts/*.js"

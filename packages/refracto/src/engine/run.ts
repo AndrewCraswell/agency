@@ -6,12 +6,12 @@ import type { CaptureRunner } from "../contracts/captureRunner.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import type { StabilizerSettings } from "../contracts/stabilizer.ts"
-import type { StoryFingerprints } from "../contracts/storyFingerprints.ts"
 import { describeRules } from "./accessibility.ts"
 import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
 import { identifySettings } from "./captureSettings.ts"
 import { askAgain } from "./externalFiles.ts"
 import { openFarmCrew } from "./farmCrew.ts"
+import { fingerprintStories } from "./finishedFiles/fingerprintStories.ts"
 import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
 import { openLocalCrew } from "./localCrew.ts"
 import { leaveOutDetails, listPassedRules } from "./reviewDetails.ts"
@@ -50,8 +50,6 @@ export interface RunOptions {
    * others. Null when there is none, which captures every story. So does leaving it out.
    */
   onlyChangedSince?: SavedCaptures | null
-  /** Says what each story loads. Returns null unless it is certain. Every story is captured then, and also without it. */
-  fingerprintStories?(this: void, buildDir: string): Promise<StoryFingerprints | null>
   timeoutMs: number
   /** What the project adds to the built-in stabilizers, and which of them it turns off. */
   stabilizers: StabilizerSettings
@@ -96,10 +94,10 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
 
   const opening = options.farm ? openFarmCrew(options.farm, options) : openLocalCrew(options)
 
-  const [crew, settings, fingerprints] = await Promise.all([
+  const [crew, settings, fingerprintResult] = await Promise.all([
     opening,
     identifySettings(options),
-    options.fingerprintStories?.(buildDir) ?? null
+    fingerprintStories(buildDir)
   ]).catch(async (error: Error) => {
     // Its browsers would stay open, and keep this program running.
     await opening.then((crew) => crew.close()).catch(() => undefined)
@@ -123,7 +121,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
             modes,
             since,
             conditions,
-            fingerprints,
+            fingerprintResult,
             manifest,
             readFile: (file) => readSiteFile(buildDir, file),
             askAgain
@@ -194,7 +192,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
         ? saveCaptures({
             run,
             conditions,
-            fingerprints,
+            fingerprints: fingerprintResult.fingerprints,
             requestedFiles: await readFiles(captured.requestedFiles, buildDir),
             traces: captured.traces
           })

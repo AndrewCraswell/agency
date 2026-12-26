@@ -1,0 +1,146 @@
+import { readdir, readFile } from "node:fs/promises"
+import path from "node:path"
+import { z } from "zod"
+import type { FingerprintResult } from "../../contracts/storyFingerprints.ts"
+import { hashBytes, hashCode } from "../../hash.ts"
+import { readFileForEachStory } from "./fileForEachStory.ts"
+import { hasModules, readModulesInFiles } from "./modulesInFiles.ts"
+import { followPieces, TEXT_FILE, type FinishedStorybook } from "./pieces.ts"
+
+/*
+ * Every story opens in the same page, `iframe.html`. So what a story shows depends on two things: what the page leads to by
+ * itself, and what the story's own file leads to. In both, names lead from one piece to the next.
+ *
+ * Bundlers put a hash of the content into each file name. When one file changes, so do the names in every file that loads it,
+ * even if nothing else is different. That is why two builds are compared by following the names to the content.
+ */
+
+/** The parts of Storybook around the page, which no story sees. */
+const OUTSIDE_THE_PAGE = /^(?:sb-manager|sb-addons)\/|^(?:index\.html|index\.json|iframe\.html)$|\.map$/
+
+const indexSchema = z.object({
+  entries: z.record(z.string(), z.looseObject({ id: z.string(), type: z.string(), importPath: z.string() }))
+})
+
+/** Fingerprints the stories of a finished Storybook, whatever built it. Never guesses: it says what it isn't certain of. */
+export async function fingerprintStories(buildDir: string): Promise<FingerprintResult> {
+  const [page, index, ownCode, files] = await Promise.all([
+    readFile(path.join(buildDir, "iframe.html"), "utf8"),
+    readFile(path.join(buildDir, "index.json"), "utf8"),
+    // After a change to how this folder reads a build, no fingerprint may match one from before.
+    hashCode(import.meta.dirname),
+    listFiles(buildDir)
+  ])
+
+  const parsedIndex = indexSchema.safeParse(JSON.parse(index))
+
+  if (!parsedIndex.success) {
+    return { fingerprints: null, reason: "Refracto doesn’t recognize the list of stories in this Storybook" }
+  }
+
+  const entries = Object.values(parsedIndex.data.entries)
+  const storyFiles = new Set(entries.map(({ importPath }) => importPath))
+  const storybook = await takeApart(buildDir, page, files, storyFiles)
+
+  if ("reason" in storybook) {
+    return { fingerprints: null, reason: storybook.reason }
+  }
+
+  const { pieces, modulesByFile } = storybook
+  const load = (name: string) => pieces.get(name)!
+  const shared = followPieces([storybook.page], load)
+
+  const own = new Map(
+    [...storybook.storyFiles].map(([file, piece]) => [file, followPieces([piece], load, shared.numbers)] as const)
+  )
+
+  const reached = new Set([shared, ...own.values()].flatMap(({ numbers }) => [...numbers.keys()]))
+  const judgement = storybook.judgeUnused([...pieces.keys()].filter((name) => !reached.has(name)))
+
+  if ("reason" in judgement) {
+    return { fingerprints: null, reason: judgement.reason }
+  }
+
+  // The path counts too, because a story that puts the address together itself gets something else when two of these files
+  // change places.
+  const unexplained = judgement.everyStory.toSorted().map((file) => [file, load(file).hash])
+  const everyStory = hashBytes(JSON.stringify([ownCode, shared.hash, unexplained]))
+  const covered = new Set(["iframe.html", "index.json", ...reached, ...judgement.everyStory, ...modulesByFile.keys()])
+  const importPaths = new Map(entries.map(({ id, importPath }) => [id, importPath]))
+
+  return {
+    fingerprints: {
+      shared: everyStory,
+      stories: new Map(
+        entries
+          .filter(({ type }) => type === "story")
+          .map((entry) => [entry.id, hashBytes(JSON.stringify([everyStory, own.get(entry.importPath)!.hash, entry]))])
+      ),
+      // The page asks for the index, but it only uses the story's own entry.
+      covers: (file) => covered.has(file),
+      expects(storyId, file) {
+        const numbers = own.get(importPaths.get(storyId) ?? "")?.numbers
+        const isOwn = (name: string) => shared.numbers.has(name) || numbers?.has(name) === true
+        const modules = modulesByFile.get(file)
+
+        // A story only loads a file with modules because it uses one of them.
+        return isOwn(file) || (modules ? modules.length === 0 || modules.some(isOwn) : !reached.has(file))
+      }
+    }
+  }
+}
+
+/** Recognizes how the build keeps its code, and takes it apart that way. */
+async function takeApart(
+  buildDir: string,
+  page: string,
+  files: readonly string[],
+  storyFiles: ReadonlySet<string>
+): Promise<FinishedStorybook | { reason: string }> {
+  const texts = new Map(
+    [
+      ...(await readFiles(
+        buildDir,
+        files.filter((file) => TEXT_FILE.test(file))
+      ))
+    ].map(([file, bytes]) => [file, new TextDecoder().decode(bytes)])
+  )
+
+  if ([...texts.values()].some(hasModules)) {
+    return readModulesInFiles({ page, files, texts, storyFiles, hashFiles: (names) => hashFiles(buildDir, names) })
+  }
+
+  return (
+    (await readFileForEachStory({
+      page,
+      files,
+      texts,
+      storyFiles,
+      hashFiles: (names) => hashFiles(buildDir, names)
+    })) ?? {
+      reason: "Refracto doesn’t recognize the finished files of this Storybook"
+    }
+  )
+}
+
+/** Lists what can be part of a story, with paths as in an address. */
+async function listFiles(buildDir: string): Promise<string[]> {
+  const entries = await readdir(buildDir, { recursive: true, withFileTypes: true })
+
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(buildDir, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
+    .filter((file) => !OUTSIDE_THE_PAGE.test(file))
+}
+
+async function readFiles(buildDir: string, files: readonly string[]): Promise<Map<string, Uint8Array>> {
+  return new Map(
+    await Promise.all(files.map(async (file) => [file, await readFile(path.join(buildDir, file))] as const))
+  )
+}
+
+async function hashFiles(buildDir: string, files: readonly string[]): Promise<Map<string, string>> {
+  const contents = await readFiles(buildDir, files)
+
+  return new Map([...contents].map(([file, bytes]) => [file, hashBytes(bytes)]))
+}

@@ -4,7 +4,7 @@ import { hashBytes } from "../hash.ts"
 import { createTemporaryFolder } from "./temporaryFolder.ts"
 
 /** What Storybook offers to a page, and a few names that make the scripts of stories short. */
-const PAGE_SCRIPT = `
+export const PAGE_SCRIPT = `
 const listeners = {}
 const channel = { on: (event, listener) => (listeners[event] ??= []).push(listener) }
 const emit = (event, payload) => (listeners[event] ?? []).forEach((listener) => listener(payload))
@@ -26,7 +26,7 @@ const show = (run) => run().then(() => {
   emit("storyFinished", { status: "success", reporters: [] })
 })`
 
-const pageWith = (scripts: string) =>
+export const pageWith = (scripts: string) =>
   `<!doctype html><html lang="en"><title>Fake</title><body><main id="storybook-root"></main>${scripts}</body></html>`
 
 /**
@@ -93,16 +93,23 @@ show(async()=>(await list["./src/"+id+".stories.ts"]()).default())`
   })
 }
 
-function createIndex(stories: readonly { id: string; importPath?: string }[]): string {
+export function createIndex(stories: readonly { id: string; importPath?: string }[]): string {
   const entries = stories.map((story) => [
     story.id,
-    { type: "story", title: "Fake", name: story.id, tags: ["dev", "test"], ...story }
+    {
+      type: "story",
+      title: "Fake",
+      name: story.id,
+      importPath: `./src/${story.id}.stories.ts`,
+      tags: ["dev", "test"],
+      ...story
+    }
   ])
 
   return JSON.stringify({ v: 5, entries: Object.fromEntries(entries) })
 }
 
-async function writeBuild(files: Readonly<Record<string, string>>): Promise<string> {
+export async function writeBuild(files: Readonly<Record<string, string>>): Promise<string> {
   const directory = await createTemporaryFolder()
 
   for (const [file, content] of Object.entries(files)) {

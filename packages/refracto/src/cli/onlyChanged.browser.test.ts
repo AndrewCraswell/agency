@@ -1,6 +1,7 @@
 import { access, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { expect, it } from "vite-plus/test"
+import { createFakeModuleStorybook } from "../fixtures/fakeModuleStorybook.ts"
 import { createFakeStorybook, createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
 import { createRunProject } from "../fixtures/runProject.ts"
 
@@ -55,17 +56,55 @@ it(
   }
 )
 
+it("captures only what can have changed in a build from webpack or Rspack", { timeout: 240_000 }, async () => {
+  const project = await createRunProject()
+  await writeFile(path.join(project.directory, "refracto.config.ts"), CONFIG)
+
+  const withModules = {
+    ...stories,
+    button: `root.innerHTML = load("./src/heading.js")`,
+    card: `root.innerHTML = "<h1>" + load("./src/label.js") + "</h1>"`
+  }
+
+  const capture = async (label: string, color: string) => {
+    const build = await createFakeModuleStorybook(withModules, {
+      modules: {
+        "./src/heading.js": `module.exports="<h1>Button</h1>"`,
+        "./src/label.js": `module.exports="${label}"`
+      },
+      styles: { menu: `h1{color:${color}}` }
+    })
+
+    return (await project.refracto("run", "--only-changed", "--build-dir", build)).output
+  }
+
+  expect(await capture("Card", "red")).toContain("3 results: 3 new.")
+  await project.refracto("accept", "--all")
+
+  // Both modules are in the same file.
+  const afterLabel = await capture("Bigger card", "red")
+
+  expect(afterLabel).toContain("Taking 1 screenshot ")
+  expect(afterLabel).toContain("3 results: 2 unchanged, 1 changed.")
+
+  const afterStyle = await capture("Card", "blue")
+
+  expect(afterStyle).toContain("Taking 1 screenshot ")
+  expect(afterStyle).toContain("3 results: 2 unchanged, 1 changed.")
+})
+
 it("captures every story of a build that it can't read, and says why", { timeout: 120_000 }, async () => {
   const project = await createRunProject()
   await writeFile(path.join(project.directory, "refracto.config.ts"), CONFIG)
   const build = await createFakeStorybook(stories)
-  await writeFile(path.join(build, "project.json"), JSON.stringify({ builder: "@storybook/builder-webpack5" }))
 
   await project.refracto("run", "--build-dir", build)
   await project.refracto("accept", "--all")
   const { code, output } = await project.refracto("run", "--build-dir", build, "--only-changed")
 
-  expect(output).toContain("Capturing every story, because Refracto can’t tell which files each one loads.")
+  expect(output).toContain(
+    "Capturing every story, because Refracto doesn’t recognize the finished files of this Storybook."
+  )
   expect(output).toContain("3 results: 3 unchanged.")
   expect(code).toBe(0)
 })
