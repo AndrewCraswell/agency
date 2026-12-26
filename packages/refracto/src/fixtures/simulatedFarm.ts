@@ -1,7 +1,7 @@
 import { sumBy } from "es-toolkit"
 import { vi } from "vite-plus/test"
 import { compressText } from "../farm/compressedText.ts"
-import { createCoordinator, type LastRun } from "../farm/coordinator.ts"
+import { createCoordinator, type Arrival, type LastRun } from "../farm/coordinator.ts"
 import { createExtraPages } from "../farm/extraPages.ts"
 import { connectToRun } from "../farm/machineLink.ts"
 import type { Room } from "../farm/room.ts"
@@ -33,6 +33,8 @@ export interface ProjectKind {
   isNeverApproved?: boolean
   /** How much a story's time changes from run to run. */
   noise?: number
+  /** How long it takes until the farm has the finished Storybook. */
+  sendMs?: number
   /** How long a machine takes until its browser is open. */
   bootMs?: number
   /** How much the speed of machines differs. */
@@ -118,6 +120,7 @@ async function simulateRun(
 ) {
   const { kind, lastRun, isPartial, random, stories } = options
   const isNew = !lastRun || kind.isNeverApproved === true
+  const spentMs = kind.sendMs ?? 500
   const captured = new Set<number>()
   const alive = new Set<string>()
   const started = new Map<string, number>()
@@ -180,7 +183,7 @@ async function simulateRun(
   await clock.runUntil(() => Date.now() >= builtAt)
   // Compressing takes real time, so the made-up time stands still meanwhile.
   preparedAt = Date.now()
-  await put("/preparation", JSON.stringify({ files: "a", settings: "{}" }))
+  await put("/preparation", JSON.stringify({ files: "a", settings: "{}", spentMs } satisfies Arrival))
   building.resolve()
   const tasks = stories.map(({ name, ms }): NamedTask => ({ name, text: String(ms), isNew }))
   await put("/tasks", await compressText(JSON.stringify(tasks)))
@@ -189,7 +192,7 @@ async function simulateRun(
   // The machines leave on their own once they have asked for more.
   await clock.runUntil(() => alive.size === 0)
 
-  return { finished, ms: finishedAt - preparedAt, machines, machineMs, captured: captured.size }
+  return { finished, ms: spentMs + finishedAt - preparedAt, machines, machineMs, captured: captured.size }
 }
 
 const connections = new Map<string, (path: string, request?: RequestInit) => Promise<Response>>()

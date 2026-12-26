@@ -58,6 +58,12 @@ export interface Preparation {
   settings: string
 }
 
+/** The Storybook of this run. */
+export interface Arrival extends Preparation {
+  /** How much of the run's time was over when it had arrived. An older version didn't say. */
+  spentMs?: number
+}
+
 /** What a farm keeps from a project's last run, to make the next one faster. */
 export interface LastRun extends StartMemory {
   preparation: Preparation
@@ -66,10 +72,15 @@ export interface LastRun extends StartMemory {
   tasks: TaskMemories
   /** How long one page would have needed for the last run of everything, and for the last one of only what changed. */
   workMs: { everything?: number; changes?: number }
-  /** How many pages of a machine were at work on average. It depends on how much work the project's stories are. */
+  /** How many pages a machine had on average. It depends on how much work the project's stories are. */
   pages: number
-  /** How long a machine took until its browser was open. An older version didn't keep that. */
+  // An older version didn't keep any of these.
+  /** With how many pages a machine starts at most. Null as long as no machine has stopped because of too many. */
+  mostPages?: number | null
+  /** How long a machine took until its browser was open. */
   readyMs?: number
+  /** How much of the run's time was over when the Storybook had arrived. */
+  spentMs?: number
 }
 
 export interface RunPlan {
@@ -84,8 +95,11 @@ export interface RunPlan {
 const FIRST_MACHINES = 5
 const USUAL_PAGES = 2
 
-/** How much of the time goes to sending the Storybook, to the first story, and to the last answer. */
-const AROUND_MS = 3000
+/** How much of the time goes to the first story and to the last answer. */
+const AROUND_MS = 2000
+
+/** The same for sending the Storybook, as long as the farm hasn't measured that. */
+const SPENT_GUESS_MS = 1000
 
 /** Of how many requests a machine can still ask for the answer again. It has one on its way for each page, and one more. */
 const MOST_REQUESTS = 50
@@ -106,8 +120,12 @@ const MOST_MEMORIES = 20_000
 interface Member {
   /** How many tasks it does at once. */
   pages: number
-  /** Since when it has work, or has had this many pages. */
+  /** Since when it has this many pages. */
   since: number
+  /** How many pages it had before that, each counted for as long as it was there. */
+  pageMs: number
+  /** Since when it has work. */
+  joinedAt: number
   /** How many of its pages have finished their first task. */
   started: number
 }
@@ -143,13 +161,8 @@ export function createCoordinator(options: {
   const neededAt = new Map<string, number>()
   const readyAfter: number[] = []
   const starts = createPageStarts(lastRun ?? null, median(Object.values(lastRun?.tasks ?? {}).map(({ ms }) => ms)))
-  /** With how many pages machines start at most. Falls when one stops that had several. */
-  let mostPages = lastRun ? Math.max(1, Math.round(lastRun.pages)) : null
-  /** How long all pages together have worked, and since when. */
-  let workedMs = 0
-  let workingSince = 0
-  /** How many pages each machine starts with. Some get more later. */
-  let fewestPages = Infinity
+  /** With how many pages machines start at most. Falls when one stops that had started with several. */
+  let mostPages = lastRun?.mostPages ?? null
   /** When the run probably ends. */
   let endsAt = startedAt + plan.targetMs
   /** The last answers that each machine got, by the number of its request. */
@@ -158,6 +171,8 @@ export function createCoordinator(options: {
   /** How many machines the run needs. The others may go. */
   let wanted = 0
   let preparedAt = 0
+  /** How much of the run's time is over when the Storybook arrives. */
+  let spentMs = lastRun?.spentMs ?? SPENT_GUESS_MS
   let nextReviewAt = 0
   let replaced = 0
   const lines: AnswerLine[] = []
@@ -184,8 +199,9 @@ export function createCoordinator(options: {
       return
     }
 
-    // Several pages can simply have been too much for it. The next ones start with fewer then.
-    const pages = crew.get(machine)?.pages ?? startPages.get(machine) ?? 1
+    // Several pages can simply have been too much for it. The next ones start with fewer then. This goes by how many it
+    // started with, so it ends with machines that start with one. When those stop too, something else is wrong.
+    const pages = startPages.get(machine) ?? 1
     const wasFull = pages > 1
 
     if (wasFull) {
@@ -265,14 +281,25 @@ export function createCoordinator(options: {
     }
   }
 
-  /** How many pages of a machine were at work on average. Those that joined near the end count little. */
-  function pagesAtWork(): number {
-    const average = workedMs / Math.max(1, crew.size * (Date.now() - workingSince))
+  /** How many pages a machine had on average. Those that joined near the end count little. */
+  function averagePages(): number {
+    const now = Date.now()
+    const members = [...crew.values()]
+    const pageMs = sumBy(members, ({ pageMs: before, pages, since }) => before + pages * (now - since))
 
-    return Math.min(pagesEach(), Math.max(fewestPages, average))
+    return (
+      pageMs /
+        Math.max(
+          1,
+          sumBy(members, ({ joinedAt }) => now - joinedAt)
+        ) || pagesEach()
+    )
   }
 
-  const timeLeft = () => plan.targetMs - AROUND_MS - (preparedAt > 0 ? Date.now() - preparedAt : 0)
+  /** Once machines have had room for more pages, the next ones can start with more again. */
+  const nextMostPages = () => mostPages && Math.max(mostPages, Math.floor(averagePages()))
+
+  const timeLeft = () => plan.targetMs - AROUND_MS - spentMs - (preparedAt > 0 ? Date.now() - preparedAt : 0)
 
   const describeLoad = (workMs: number, pageStarts: readonly number[]): Workload => ({
     workMs,
@@ -394,8 +421,6 @@ export function createCoordinator(options: {
         lines.push({ answer })
       }
 
-      workedMs += report.ms
-
       if (report.isFirst && member) {
         member.started += 1
       }
@@ -431,11 +456,7 @@ export function createCoordinator(options: {
         return { tasks: [], isFinished: true, leftMs: 0 }
       }
 
-      const before = crew.get(machine)
-      const since = before && pages <= before.pages ? before.since : Date.now()
-      crew.set(machine, { pages, since, started: before?.started ?? 0 })
-      workingSince ||= Date.now()
-      fewestPages = Math.min(fewestPages, pages)
+      crew.set(machine, withPages(crew.get(machine), pages))
       const tasks = queue.take(machine, { isAhead, pages, workers: wanted * pagesEach() })
 
       return tasks.length > 0 ? { tasks, isFinished: false, leftMs: endsAt - Date.now() } : null
@@ -457,8 +478,10 @@ export function createCoordinator(options: {
         preparation,
         waitedMs,
         workMs,
-        pages: pagesAtWork(),
+        pages: averagePages(),
+        mostPages: nextMostPages(),
         readyMs: Math.round(readyMs()),
+        spentMs,
         ...starts.remember(),
         tasks: Object.fromEntries(all.slice(-MOST_MEMORIES))
       })
@@ -551,7 +574,9 @@ export function createCoordinator(options: {
         }
 
         case "PUT /preparation": {
-          preparation = await request.json()
+          const { spentMs: spent, ...arrived }: Arrival = await request.json()
+          preparation = arrived
+          spentMs = spent ?? spentMs
           preparedAt = Date.now()
           waitedMs = preparedAt - startedAt
           stopWaiting()
@@ -604,6 +629,19 @@ function answerWith<Value>(value: Value | null): Response {
 }
 
 const empty = () => new Response(null, { status: 204 })
+
+/** Notes how many pages a machine has now. */
+function withPages(before: Member | undefined, pages: number): Member {
+  const now = Date.now()
+
+  if (!before) {
+    return { pages, since: now, pageMs: 0, joinedAt: now, started: 0 }
+  }
+
+  return pages === before.pages
+    ? before
+    : { ...before, pages, since: now, pageMs: before.pageMs + before.pages * (now - before.since) }
+}
 
 type Signal = ReturnType<typeof createSignal>
 

@@ -2,7 +2,7 @@ import { imagesIn } from "../adapters/objectStorage.ts"
 import type { CaptureFarm, FarmSession } from "../contracts/captureFarm.ts"
 import { hashBytes } from "../hash.ts"
 import { compressText, decompressText } from "./compressedText.ts"
-import { NEWS_LIMIT_MS, SIGN_OF_LIFE_MS, type AnswerLine, type Preparation } from "./coordinator.ts"
+import { NEWS_LIMIT_MS, SIGN_OF_LIFE_MS, type AnswerLine, type Arrival } from "./coordinator.ts"
 import { githubIdentity } from "./githubIdentity.ts"
 import { httpObjects, type FarmObjects, type Send } from "./httpObjects.ts"
 import { ownConnection } from "./ownConnection.ts"
@@ -96,10 +96,12 @@ function openSession({ ask, askForNews, objects, machines }: SessionParts): Farm
         }
       }
     },
-    async prepare({ files, settings }) {
+    async prepare({ files, settings, spentMs }) {
+      const began = Date.now()
       const name = hashBytes(files)
       await saveFile(objects, name, files)
-      const body = JSON.stringify({ files: name, settings } satisfies Preparation)
+      const arrival: Arrival = { files: name, settings, spentMs: spentMs + Date.now() - began }
+      const body = JSON.stringify(arrival)
       await readAnswer(await askSafely("/preparation", { method: "PUT", body }))
     },
     async *share(tasks) {

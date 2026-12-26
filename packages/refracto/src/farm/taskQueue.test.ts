@@ -71,6 +71,20 @@ it("gives more to a machine that still has work only while there is enough for e
   expect(take("b", { workers: 3 })).toEqual([1])
 })
 
+it("keeps a long task for a machine that can begin it now", () => {
+  const long = { ms: 20_000 }
+  const usual = Object.fromEntries(Array.from({ length: 40 }, (_value, id) => [`task ${id}`, { ms: 1000 }]))
+  const { take, wait } = startQueue(40, { ...usual, "task 0": long, "task 1": long, "task 2": long })
+
+  expect(take("a", { workers: 3 })).toEqual([0, 39])
+  expect(take("a", { isAhead: true, workers: 3 })).toEqual([])
+  expect(take("b", { workers: 3 })).toEqual([1, 38])
+
+  wait(20_000)
+
+  expect(take("a", { isAhead: true, workers: 3 })).toEqual([2])
+})
+
 it("starts with what took longest in earlier runs, then with what is new", () => {
   const { take } = startQueue(6, {
     "task 0": { ms: 500 },

@@ -52,4 +52,6 @@ export interface FarmTask {
 export interface FarmPreparation {
   files: Uint8Array
   settings: string
+  /** How much of the run's time is already over. */
+  spentMs: number
 }

@@ -810,7 +810,8 @@ What makes it fast, each measured with the review app's own Storybook on machine
 - **Machines start before the Storybook is built, and warm up.** Starting takes 1 to 8 seconds, and a new browser's first
   stories take several times as long as later ones. While the Storybook is built, the machines capture a few stories of
   the project's last one. Then the same pages load the new one. A file is only kept if its name contains its hash.
-- **One queue, and the slowest stories first.** Each machine asks for more when it has almost nothing left. The farm
+- **One queue, and the slowest stories first.** Each machine asks for more when it has almost nothing left. While all of its
+  pages are busy for long, it gets nothing, because another machine could begin the next story sooner. The farm
   remembers how long each story took, starts with the slowest, and hands out work by expected time. A story that takes
   unusually long is also given to a second machine, and later to a third and fourth.
 - **As many pages for each machine as it has room for.** Four of a cloud's processors are usually two real ones. With heavy
@@ -843,9 +844,10 @@ next one. So the farm measures these in each run, and starts the next run with t
 | --- | --- | --- | --- |
 | How long the code of the whole Storybook takes to start, as a spread, because some machines need twice as long as others | How much of the time is left for stories | Pages that are still starting count with the time they have needed so far. More machines come once that shows | New machines have to spend a fifth of their time on stories, so there are at most five times as many as the stories alone need. If that isn't enough, the run takes longer than its target, with machines that spend a third of their time on stories |
 | Whether a warm-up made that start at least twice as fast | Whether the next run warms up | There is nothing to warm up with | A project that it never helps pays for it in the first run, then after 1, 2, 4, and at most 64 runs without one |
+| How much of the time is over when the Storybook has arrived | How much is left for the machines | 1 second, until it arrives | The first run gets a few machines late |
 | How long a machine takes until its browser is open | When to start machines before the Storybook is there, and when added ones can help | 10 seconds, until the first machine is ready | A few machines too many or too few |
 | How busy the first pages keep the processors | Whether a machine gets more pages | The same, because each machine measures it for itself | The new pages slow the others down until they have started. That only happens when the run lasts long enough to make up for it |
-| How much memory the first pages need | The same, and with how many pages the next machines start | Two pages. If a machine stops, the next ones start with half as many, and no story is blamed | One stopped machine for each halving, and its stories are captured again |
+| How much memory the first pages need | The same | The same | A machine stops. The next ones start with half as many pages, in later runs too, until machines have room for more again. No story is blamed, and those that were lost are captured again |
 | How long the stories take | How many machines there are, and which stories come first | A first guess that every finished story corrects | The first run gets more machines than later ones |
 
 The code of the whole Storybook starts in a page's first story. That takes a second in most projects, but 20 in one whose

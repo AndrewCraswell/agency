@@ -102,6 +102,12 @@ interface TaskState extends Task {
   isDone: boolean
 }
 
+/** What a machine has to do, and how many tasks it does at once. */
+interface Load {
+  tasks: TaskState[]
+  pages: number
+}
+
 /**
  * Decides which machine does which task. Every machine takes the next one when it is free, so a slow machine simply does
  * fewer. When none are left, a free machine also tries what another one has had for long, and the first answer counts.
@@ -143,7 +149,7 @@ export function createTaskQueue(
    * What each machine has, in the order in which its pages do it. It also does a task to the end that another machine has
    * finished in the meantime.
    */
-  const loads = new Map<string, { tasks: TaskState[]; pages: number }>()
+  const loads = new Map<string, Load>()
 
   /** Notes which tasks the pages of a machine work on now. */
   function beginNext(machine: string): void {
@@ -219,6 +225,19 @@ export function createTaskQueue(
       ? averageMs()
       : expectedMs * (finished.expectedMs > 0 ? finished.knownMs / finished.expectedMs : 1)
 
+  /** How long it takes until a machine could begin another task. */
+  function freeInMs({ pages, tasks: loaded }: Load): number {
+    const pagesFreeIn = Array.from({ length: Math.max(1, pages) }, () => 0)
+
+    loaded.forEach(({ begunAt, expectedMs }) => {
+      const soonest = pagesFreeIn.indexOf(Math.min(...pagesFreeIn))
+      const workedMs = Math.max(0, ...[...begunAt.values()].map((since) => now() - since))
+      pagesFreeIn[soonest]! += Math.max(0, expectedNow(expectedMs) - workedMs)
+    })
+
+    return Math.min(...pagesFreeIn)
+  }
+
   return {
     isFinished: () => left === 0,
     /** How long one worker would need for all that is left, going by the finished tasks. */
@@ -256,11 +275,14 @@ export function createTaskQueue(
       loads.set(machine, load)
       beginNext(machine)
 
-      if (isAhead && !hasPlenty) {
+      const shareMs = sumBy(waiting, msOf) / (workers * 3)
+
+      // A machine whose pages are all busy for long would only keep the next task from one that can begin it now.
+      if (isAhead && (!hasPlenty || freeInMs(load) > Math.max(shareMs, averageMs()))) {
         return []
       }
 
-      const next = takeShare(sumBy(waiting, msOf) / (workers * 3))
+      const next = takeShare(shareMs)
 
       // One more, so that a worker never waits for the next one while it is still on its way. The last ones aren't slow.
       if (hasPlenty && !isAhead) {

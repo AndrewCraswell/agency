@@ -90,7 +90,7 @@ it("gives the next run what it can start from, and keeps what is known about oth
   await second.work(0, [[0, "done", { ms: 300 }]])
 
   expect(await first.readPlan()).toEqual({ last: null, coldMs: null, runMs: 30_000, pages: null })
-  expect(await second.readPlan()).toMatchObject({ last: PREPARATION, pages: 1 })
+  expect(await second.readPlan()).toMatchObject({ last: PREPARATION, pages: null })
   expect(first.finished).toMatchObject([{ workMs: { everything: 1000 } }])
   expect(second.finished).toMatchObject([{ tasks: { button: { ms: 200 }, card: { ms: 900 } } }])
 })
@@ -198,29 +198,63 @@ it("remembers how long a machine takes until its browser is open", async () => {
   }
 })
 
-it("goes on with fewer pages when a machine with several of them stops, and blames no story for it", async () => {
-  const { coordinator, readPlan, share, started, work } = openRun({ machines: 1 })
+it("goes on with fewer pages when a machine that started with several stops, and blames no story for it", async () => {
+  const { coordinator, finished, readPlan, share, started, work } = openRun({
+    machines: 1,
+    lastRun: createLastRun({ mostPages: 4 })
+  })
+
   await share(["button"])
+  const pages: (number | null)[] = []
 
-  for (const pages of [4, 2]) {
-    const machine = started.length - 1
-    await readPlan(machine)
-    await work(machine, [], { pages })
-    coordinator.lose(String(machine), "It had no memory left.")
-  }
-
-  expect(await readPlan(2)).toMatchObject({ pages: 1 })
-
-  for (const machine of [2, 3]) {
+  for (let machine = 0; machine < 4; machine += 1) {
+    pages.push((await readPlan(machine)).pages)
     await work(machine)
     coordinator.lose(String(machine), "It had no memory left.")
   }
 
+  expect(pages).toEqual([4, 2, 1, 1])
   expect(coordinator.isOver()).toBe(false)
-  expect((await work(4)).tasks).toEqual([{ id: 0, text: "button" }])
+
+  await work(4)
+  await work(4, [[0, "done", { ms: 100 }]])
+
+  expect(started.length).toBe(5)
+  expect(finished).toMatchObject([{ mostPages: 1 }])
 })
 
-it("remembers how many pages were at work, not how many there were in the end", async () => {
+it("doesn't replace machines forever that take more pages by themselves and then stop", async () => {
+  const { coordinator, readPlan, share, started, work } = openRun({ machines: 1 })
+  await share(["button"])
+
+  for (const machine of started) {
+    await readPlan(machine)
+    await work(machine, [], { pages: 4 })
+    coordinator.lose(String(machine), "It had no memory left.")
+  }
+
+  expect(coordinator.isOver()).toBe(true)
+  expect(started.length).toBeLessThan(10)
+})
+
+it("plans with the time that is left when the Storybook arrives", async () => {
+  const lastRun = createLastRun({ workMs: { everything: 400_000 } })
+  const countFor = (spentMs: number) => openRun({ lastRun: { ...lastRun, spentMs } }).started.length
+
+  expect(countFor(15_000)).toBeGreaterThan(countFor(1000) * 1.5)
+
+  const { coordinator, finished, work } = openRun({ machines: 1 })
+  const body = JSON.stringify({ ...PREPARATION, spentMs: 15_000 })
+  await coordinator.answerClient(new Request("http://farm/preparation", { method: "PUT", body }))
+  const tasks = await compressText(JSON.stringify([{ name: "button", text: "button" }]))
+  await coordinator.answerClient(new Request("http://farm/tasks", { method: "PUT", body: tasks }))
+  await work(0)
+  await work(0, [[0, "done", { ms: 100 }]])
+
+  expect(finished).toMatchObject([{ preparation: PREPARATION, spentMs: 15_000 }])
+})
+
+it("remembers how many pages a machine had on average, not how many there were in the end", async () => {
   vi.useFakeTimers()
 
   try {
@@ -229,12 +263,14 @@ it("remembers how many pages were at work, not how many there were in the end", 
     const { tasks } = await work(0)
     vi.advanceTimersByTime(4000)
     await work(0, [], { pages: 4, isAhead: true })
+    vi.advanceTimersByTime(2000)
     await work(
       0,
-      tasks.map(({ id }) => [id, "done", { ms: 3000 }])
+      tasks.map(({ id }) => [id, "done", { ms: 3000 }]),
+      { pages: 4 }
     )
 
-    expect(finished).toMatchObject([{ pages: 1.5 }])
+    expect(finished).toMatchObject([{ pages: 2, mostPages: null }])
   } finally {
     vi.useRealTimers()
   }
