@@ -208,7 +208,7 @@ it("doesn't wait for the end of a warm-up when most of the code is new", async (
   await project.acceptEverything(await runOnFarm())
 
   expect(summarizeRun(await runOnFarm())).toMatchObject({ unchanged: 1, failed: 0 })
-  expect(farm.countMachines()).toBe(2)
+  expect(farm.problems).toEqual([])
 }, 60_000)
 
 it.each<[string, (last: Preparation) => Preparation]>([
@@ -235,8 +235,41 @@ it.each<[string, (last: Preparation) => Preparation]>([
     await project.acceptEverything(await runOnFarm())
 
     expect(summarizeRun(await runOnFarm())).toMatchObject({ unchanged: 1, failed: 0 })
-    // Another one in the place of a broken machine would hide the problem.
-    expect(farm.countMachines()).toBe(2)
+    expect(farm.problems).toEqual([])
   },
   60_000
 )
+
+it("leaves the browser alone after a warm-up that broke off", async () => {
+  let shown = 0
+
+  const host = await startHost(() => {
+    shown += 1
+
+    return { headers: { "access-control-allow-origin": "*" } }
+  })
+
+  const farm = await startLocalFarm({
+    warmsUp: true,
+    changeLastRun: (run) => ({
+      ...run,
+      preparation: { ...run.preparation, settings: JSON.stringify({ examples: [{}] }) }
+    })
+  })
+
+  const project = await createProject()
+  const program = await readMachineProgram()
+
+  const runOnFarm = async (calm: string) =>
+    project.run({ calm }, { farm: await farm.open({ ...HURRY, machines: 1, program }), blobs: farm.images })
+
+  await project.acceptEverything(await runOnFarm(`root.innerHTML = "<h1>Calm</h1>"`))
+
+  // It takes longer than the machine would have waited for the end of the warm-up.
+  const run = await runOnFarm(`await fetch("${host}"); await pause(3000); root.innerHTML = "<h1>Calm</h1>"`)
+
+  expect(summarizeRun(run)).toMatchObject({ unchanged: 1, failed: 0 })
+  expect(farm.problems).toEqual([])
+  // Without its browser, the machine would have to open the story again.
+  expect(shown).toBe(1)
+}, 60_000)

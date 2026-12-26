@@ -32,12 +32,17 @@ export async function startLocalFarm({
 } = {}) {
   const objects = memoryObjects()
   const machines: ReturnType<typeof spawn>[] = []
+  const problems: string[] = []
   let coordinator: Coordinator | undefined
   let lastRun: LastRun | null = null
   let warmUp = Promise.withResolvers<void>()
 
   async function startMachine(own: Coordinator, index: number, program: string) {
     const link = await serve(async (request) => {
+      if (request.url.endsWith("/problem")) {
+        problems.push(await request.clone().text())
+      }
+
       const response = (await answerObject(objects, request)) ?? (await own.answerMachine(String(index), request))
 
       if (lastRun && request.method === "GET" && request.url.endsWith(lastRun.preparation.files)) {
@@ -65,7 +70,16 @@ export async function startLocalFarm({
       }
     )
 
-    machine.once("exit", (code) => own.lose(String(index), `It ended with code ${code}.`))
+    machine.once("exit", (code) => {
+      const ending = `It ended with code ${code}.`
+
+      // Stopping it from outside gives no code.
+      if (code) {
+        problems.push(ending)
+      }
+
+      own.lose(String(index), ending)
+    })
     machines.push(machine)
   }
 
@@ -113,7 +127,12 @@ export async function startLocalFarm({
 
   onTestFinished(() => machines.forEach((machine) => machine.kill()))
 
-  return { ...farmAt({ address, key: LOCAL_FARM_KEY }), objects, countMachines: () => machines.length }
+  return {
+    ...farmAt({ address, key: LOCAL_FARM_KEY }),
+    objects,
+    /** Why machines broke. The farm puts others in their place, so the results don't show it. */
+    problems
+  }
 }
 
 /** Serves what a web-style function answers. Returns the address. */

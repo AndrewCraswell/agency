@@ -209,6 +209,9 @@ async function captureWarm(
       throw error
     }
 
+    // From now on the browser is there for this run's stories, so nothing may close it to end the warm-up.
+    warmingUp = 0
+
     return false
   }
 
