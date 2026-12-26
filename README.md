@@ -42,3 +42,7 @@ Vite+ runs workspace tasks and manages the hooks in `.vite-hooks/`.
 - [oxlint](https://oxc.rs) for code linting
 - [oxfmt](https://oxc.rs) for code formatting
 - [Vitest](https://vitest.dev) for testing
+
+## License
+
+Refracto's packages use the Functional Source License. Everything else uses the MIT license. See [LICENSE](LICENSE).

@@ -98,3 +98,8 @@ help:
 
 On a Linux build machine, the container uses the machine's own network, so pages load faster. Only that machine can
 connect to it. Refracto recognizes a build machine by the variable `CI` or `TF_BUILD`.
+
+## License
+
+This package has [the same license as Refracto](../refracto/README.md#license). It covers only Refracto's own files in
+the image. The browser, the fonts, and all other software in the image keep their own licenses.
