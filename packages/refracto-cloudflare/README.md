@@ -10,21 +10,24 @@ also [capture on many machines at once](#capture-on-a-farm).
 import { defineConfig } from "@better-apps/refracto"
 import { localFiles } from "@better-apps/refracto/adapters/localFiles"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
+import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import { r2 } from "@repo/refracto-cloudflare/r2"
 import { storybooksIn } from "@repo/refracto-cloudflare/storybooksIn"
 
-const objects = r2({ accountId, bucket, accessKeyId, secretAccessKey })
+const bucket = r2({ accountId, bucket: "refracto", accessKeyId, secretAccessKey })
+const objects = projectObjects(bucket, { organization: "acme", project: "shop" })
 
 export default defineConfig({
   blobs: imagesIn(objects),
-  records: { ...localFiles(), ...runsIn(objects, "shop") },
-  storybooks: storybooksIn(objects, "shop")
+  records: { ...localFiles(), ...runsIn(objects) },
+  storybooks: storybooksIn(objects)
 })
 ```
 
 The approved baselines stay in git. The keys come from an R2 API token that can read and write objects in this one
-bucket. Everything a team saves is in three folders: `images/` and `previews/`, which all projects share, and
-`projects/<project>/`.
+bucket. Everything of a project is in one folder, `<organization>/<project>/`, and nothing that Refracto does for this
+project can reach outside of it. Both are IDs that you choose once: up to 20 small letters and digits. They can't change
+later, because the files don't move along.
 
 ## Host the dashboard
 
@@ -36,6 +39,7 @@ bucket. Everything a team saves is in three folders: `images/` and `previews/`, 
 | `ASSETS`                                      | The built review app, from `packages/refracto/dist/web`. Send every address to the Worker first, because one Worker answers for two sites. Answer unknown addresses with `index.html`                                                                            |
 | `ADDRESS`                                     | The dashboard's own address, such as `https://refracto.example.com`                                                                                                                                                                                              |
 | `STORYBOOK_ADDRESS`                           | Another address of the same Worker, which shows the Storybooks. Use the Worker's own `workers.dev` address here and your own domain for the dashboard, so that browsers treat them as separate sites. With a star, [each run gets its own](#storybooks-of-forks) |
+| `ORGANIZATION` and `PROJECT_ID`               | The two IDs from the config above                                                                                                                                                                                                                                |
 | `PROJECT`                                     | The project's name in its Refracto config, or in its `package.json`                                                                                                                                                                                              |
 | `REPOSITORY`                                  | The owner and the name on GitHub, such as `ada/shop`                                                                                                                                                                                                             |
 | `FOLDER`                                      | The project's folder in the repository                                                                                                                                                                                                                           |

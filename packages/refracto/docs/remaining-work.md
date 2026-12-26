@@ -44,7 +44,9 @@ The code is there. These need someone's approval, an account, or another compute
 | Build without a script on Windows with the first version of Yarn | `yarn exec` doesn't find any program there. Projects with a `build-storybook` script, which Storybook adds by itself, aren't affected |
 | Try the image with Apple's tool | It has only run with Docker and Podman on GitHub, and with WSL on Windows |
 | Hold still the videos that Refracto can't reach | Videos in an iframe, in a closed shadow root, or drawn on a canvas still give another picture each time. A live stream, such as a camera, stops at the frame that it happens to show |
-| Show several projects in one dashboard | One Worker shows one project |
+| Show several projects in one dashboard | One Worker shows one project. The files, the Storybooks, and their passes already belong to one project each. What is missing is a database of projects, and a dashboard that finds the project in the address. Pull requests already link to `/runs/<run>` and `/comment/pictures/<hash>.svg` without a project. Those must keep leading to the first project, and never to another one |
+| Keep the files of a farm apart by project | A farm keeps `images/`, `files/`, `checks/`, and `last-runs/` for everyone who uses it. So for now, it can't share a bucket with a dashboard, which looks for pictures in the project's folder |
+| Copy today's files before the dashboard is updated | They are in `images/`, `previews/`, and `projects/<name>/`, and have to be copied into `<organization>/<project>/`. Copy them instead of moving them, so that the version before still works |
 | Create a project from a repository | Refracto can [list someone's repositories and find the Storybooks in one](design.md#finding-the-storybooks-in-a-repository). No screen or server uses it yet, and nothing stores projects |
 | Delete old files from R2, and limit new ones | Nothing limits how many pictures one run can add, and nothing deletes any. A bucket rule could delete Storybooks and runs by age, but images have no date of their last use |
 

@@ -22,7 +22,7 @@ testRecordStore("gitBaselines", async () => {
   // The contract tests use the main branch, which this store refuses to change.
   const baselines = gitBaselines(memoryBranchFiles().files, { folder, mainBranch: "trunk" })
 
-  return { ...runsIn(memoryObjects(), "shop"), ...baselines }
+  return { ...runsIn(memoryObjects()), ...baselines }
 })
 
 it("commits to the pull request's own branch", async () => {

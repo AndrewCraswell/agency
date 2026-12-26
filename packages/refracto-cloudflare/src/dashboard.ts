@@ -21,7 +21,7 @@ import { createLocalSource } from "@better-apps/refracto/review/local/createLoca
 import type { RunStorybook } from "@better-apps/refracto/review/model"
 import type { Permission, ProjectAccess } from "./projectAccess.ts"
 import type { Reviewer, SignIn } from "./signIn.ts"
-import { parseStorybookPath, type StorybookSite } from "./storybookSite.ts"
+import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
 
 /** Enough for a few weeks, and few enough for the memory and the time that a Worker has. */
 const MOST_RUNS = 30
@@ -32,13 +32,18 @@ const COMMENT_IMAGES = "/comment/"
 /** The dashboard's addresses that lead to Storybooks. */
 const STORYBOOKS = "/storybooks"
 
+const NO_RUN = "There is no run at this address."
+
 export interface DashboardOptions {
   /** The built review app. */
   assets: { fetch(request: Request): Promise<Response> }
+  /** The files of this project only, from `projectObjects`. */
   objects: ObjectStore
   signIn: SignIn
   access: ProjectAccess
-  storybooks: Pick<StorybookSite, "has" | "isolatesRuns" | "letIn">
+  storybooks: ProjectStorybooks
+  projectId: string
+  /** The project's name in its Refracto config, or in its `package.json`. */
   project: string
   /** Where the repository is. */
   host: RepositoryHost
@@ -48,12 +53,12 @@ export interface DashboardOptions {
   folder: string
 }
 
-/** Answers every request to the hosted dashboard. */
+/** Answers every request to the dashboard of one project. What it remembers is about this project alone. */
 export function createDashboard(options: DashboardOptions): (request: Request) => Promise<Response> {
-  const { assets, objects, signIn, access, storybooks, project, host, repository, folder } = options
+  const { assets, objects, signIn, access, storybooks, projectId, project, host, repository, folder } = options
   // Cloudflare keeps a Worker running between requests, so these save reading the same files again.
   const blobs = rememberStarts(imagesIn(objects))
-  const runs = runsIn(objects, project)
+  const runs = runsIn(objects)
 
   /** Where all Storybooks share one address, code in one can read the others. So a fork's Storybook doesn't open there. */
   const canOpenStorybook = (branch: string) => storybooks.isolatesRuns || !isForkBranch(branch)
@@ -85,7 +90,7 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
     const run = (await runs.loadRun(runId)) ?? (await runs.started.load(runId))
 
     if (!run) {
-      return new Response("There is no run at this address.", { status: 404 })
+      return new Response(NO_RUN, { status: 404 })
     }
 
     return canOpenStorybook(run.branch)
@@ -167,9 +172,13 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
     if (storybook) {
       const permission = await access.canOpen(reviewer)
 
-      return permission.isGranted
+      if (!permission.isGranted) {
+        return new Response(permission.message, { status: permission.status })
+      }
+
+      return storybook.project === null || storybook.project === projectId
         ? openStorybook(storybook.runId, `${storybook.file}${search}`)
-        : new Response(permission.message, { status: permission.status })
+        : new Response(NO_RUN, { status: 404 })
     }
 
     return isData ? answerData(request, reviewer) : openPage(await assets.fetch(request))
