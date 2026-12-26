@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Warn when a website answers too late, so that a picture is missing a file.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

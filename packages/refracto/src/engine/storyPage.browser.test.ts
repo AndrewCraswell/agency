@@ -1,6 +1,8 @@
+import { setTimeout } from "node:timers/promises"
 import { describe, expect, it } from "vite-plus/test"
 import { createProject } from "../fixtures/fakeProject.ts"
 import { openStories } from "../fixtures/openStories.ts"
+import { startHost } from "../fixtures/startHost.ts"
 import { summarizeRun } from "./gate.ts"
 
 describe("repeatable pages", () => {
@@ -311,6 +313,80 @@ it("remembers which other hosts didn't answer", async () => {
     externalHosts: ["localhost:9"],
     unreachableHosts: ["localhost:9"]
   })
+})
+
+it("remembers a host that answered too late only when the file is missing from the picture that counts", async () => {
+  /** Never answers the requests with these numbers. */
+  const startLateHost = async (late: readonly number[]) => {
+    let requests = 0
+
+    return startHost(async () => {
+      requests += 1
+
+      return late.includes(requests)
+        ? new Promise<never>(() => undefined)
+        : {
+            headers: { "content-type": "image/svg+xml", "cache-control": "no-store" },
+            body: "<svg xmlns='http://www.w3.org/2000/svg'><rect width='99' height='99' fill='red'/></svg>"
+          }
+    })
+  }
+
+  // A new story is captured twice. If the two pictures differ, the second one counts.
+  const [first, second, both] = await Promise.all([[1], [2], [1, 2]].map(startLateHost))
+  const show = (host = "") => `root.innerHTML = "<p style='background: url(${host}pattern.svg)'>Text</p>"`
+  const project = await createProject()
+
+  const { unreachableHosts, results } = await project.run({
+    "late-in-both": show(both),
+    "late-in-first": show(first),
+    "late-in-second": show(second)
+  })
+
+  const isUnstable = ({ outcome }: (typeof results)[number]) =>
+    outcome.status === "captured" ? outcome.visual.unstable : null
+
+  expect(Object.fromEntries(results.map((result) => [result.storyId, isUnstable(result)]))).toEqual({
+    "late-in-both": false,
+    "late-in-first": true,
+    "late-in-second": true
+  })
+  expect(unreachableHosts).toEqual([both, second].map((url = "") => new URL(url).host).toSorted())
+})
+
+it("notes which other hosts still hadn't answered when the picture was taken", async () => {
+  const neverAnswer = async () => new Promise<never>(() => undefined)
+  const pictures = await startHost(neverAnswer)
+  const data = await startHost(neverAnswer)
+  const statistics = await startHost(neverAnswer)
+
+  const slow = await startHost(async () => {
+    await setTimeout(4000)
+
+    return { headers: { "content-type": "image/svg+xml" }, body: "<svg xmlns='http://www.w3.org/2000/svg'/>" }
+  })
+
+  // One of its requests is always open, but none of them for long. Chromium would queue requests for the same address.
+  const polled = await startHost(async () => {
+    await setTimeout(500)
+
+    return { headers: { "access-control-allow-origin": "*" } }
+  })
+
+  const { capture } = await openStories({
+    story: `
+      let page = 0
+      setInterval(() => fetch("${polled}messages?page=" + (page += 1)), 200)
+      root.innerHTML = "<p style='background: url(${pictures}pattern.png)'>A</p><p style='background: url(${slow}logo.svg)'>B</p>"
+      void fetch("${data}prices.json")
+      navigator.sendBeacon("${statistics}visit")
+      new EventSource("${statistics}news")`
+  })
+
+  const { status, lateHosts } = await capture("story")
+
+  expect(status).toBe("captured")
+  expect(lateHosts.toSorted()).toEqual([pictures, data].map((url) => new URL(url).host).toSorted())
 })
 
 it("says that a story left its page, even when it left before Refracto started to wait", async () => {

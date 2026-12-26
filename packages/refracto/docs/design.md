@@ -370,7 +370,9 @@ environment.
   backwards, so once finished, they would show their first frame. Refracto gives them their own direction back first.
 - **Isolation:** every story gets its own page load and clean browser storage.
 - **Network:** requests to other hosts are allowed and listed in the report, since they can make captures unrepeatable. When
-  one fails, the report and the review app say so, because the changes in that run may not be real.
+  one fails, the report and the review app say so, because the changes in that run may not be real. The same goes for a host
+  that still hasn't answered when the picture is taken. Once a story has finished, Refracto waits for a request for at least 3
+  seconds.
 
 Refracto captures a story a second time when it is new, or when it differs from its baseline. The first capture can come too
 early: a story whose search box waits 300 ms before it opens a list has already finished, as far as Storybook can tell. So
