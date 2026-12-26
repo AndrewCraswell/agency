@@ -43,7 +43,7 @@ export async function run(flags: RunFlags): Promise<number> {
   }
 
   // The machines start while the Storybook is built, so nobody waits for them.
-  const farm = startFarm(config.farm, config, flags.buildDir)
+  const farm = startFarm(config.farm, config, flags)
   farm.catch(() => undefined)
 
   try {

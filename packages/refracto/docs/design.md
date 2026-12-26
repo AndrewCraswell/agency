@@ -58,11 +58,12 @@ export default defineConfig({
 | `adapters/` | Vite, pnpm, local runner, local folder, reporters, GitHub Actions | `contracts/` |
 | `review/` | What the review app shows and can do, its web server, and `local/`, which reads saved runs | `contracts/`, and `engine/` for decisions |
 | `web/` | The review app, in React and Fluent UI v9 | The types in `review/` |
+| `farm/` | What a [farm](#capturing-on-a-farm) needs that is the same in every cloud: the program of its machines, the coordinator, and the connection to them | `contracts/`, `engine/`, `adapters/` |
 | `cli/` | Commands, config loading, default adapters | Everything |
 | `@better-apps/refracto-container` | Runner that captures in one pinned Linux image, on any computer | `@better-apps/refracto/contracts` and `adapters/` |
-| `@repo/refracto-cloudflare` | R2 object store, and a Worker with the hosted dashboard and the published Storybooks | `@better-apps/refracto/contracts`, `adapters/`, and `review/` |
+| `@repo/refracto-cloudflare` | R2 object store, a Worker with the hosted dashboard and the published Storybooks, and a Worker that is a farm | `@better-apps/refracto/contracts`, `adapters/`, `farm/`, and `review/` |
 
-The first six are folders in `@better-apps/refracto`, and `demo/` holds a made-up project for the review app.
+The first seven are folders in `@better-apps/refracto`, and `demo/` holds a made-up project for the review app.
 `engine/stabilizers/` holds what makes a picture [repeatable](#stabilizers), and `story.ts` is the one file that a
 project's stories may import. Lint rules enforce the import column, so an adapter can't reach into the
 engine and the engine can't depend on a particular adapter. Cloud SDKs stay in their own packages. Playwright is a peer
@@ -97,6 +98,26 @@ interface CaptureRunner {
 interface CaptureSession {
   os: "windows" | "linux" | "macos"
   connect(): Promise<Browser> // a Playwright browser for one worker, which other workers may share
+  close(): Promise<void>
+}
+
+/** Many machines somewhere else that capture a run together. */
+interface CaptureFarm {
+  name: string
+  images: Required<BlobStore> // where its machines find approved pictures, and save new ones
+  open(request: {
+    project: string
+    targetMs: number // from the finished Storybook to the last answer
+    machines: number // never more than this
+    isPartial: boolean // only what changed
+    program: Uint8Array
+  }): Promise<FarmSession>
+}
+interface FarmSession {
+  machines: number
+  waitForMachine(): Promise<string> // what the first machine says about itself
+  prepare(run: { files: Uint8Array; settings: string }): Promise<void> // before there is work
+  share(tasks: readonly { name: string; text: string }[]): AsyncIterable<string> // answers, in any order
   close(): Promise<void>
 }
 
@@ -761,29 +782,76 @@ Any repository calls the check with one `uses:` line. [Its README](../action/REA
   its results, so a pull request can't change what another one compares with. When several machines share a run, they all
   restore the results that the first one found.
 
-### Capturing on cloud servers later
+### Capturing on a farm
 
-Today the build machine captures, which costs a self-hoster nothing extra. Hosted browsers, ours or in the customer's own
-cloud, are the second option. They aren't built. The parts below are chosen so that they fit in without changing how anyone
-calls the check.
+A farm captures one run on up to hundreds of machines. It is optional: without one, the build machine captures, which
+costs a self-hoster nothing extra. The first farm runs on Cloudflare, in the user's own account.
 
-- **`refracto parts` is where they plug in.** With a runner for cloud browsers, it answers with one part. The build machine
-  then only builds the Storybook and compares.
-- **They run the same image.** The browser, fonts, and libraries are then the same files as on GitHub, and each run still
-  draws the test page first, because the processor can differ. Cloudflare Containers run images for `linux/amd64`, which
-  this one is. Nobody has tried it there yet. Cloudflare doesn't list GitHub's registry as a source, so a release has to
-  push the image to Cloudflare's registry too.
-- **Speed comes from not starting anything.** Cloudflare says that a container often takes 1 to 3 seconds to start, and
-  depends on the size of the image. A few that stay running with a browser open answer at once. Services that start in
-  milliseconds restore a snapshot of a running machine's memory, which Cloudflare's documentation doesn't offer for
-  containers. With servers of our own, Firecracker does that.
-- **The price is small.** Cloudflare's largest container has 4 processors and 12 GB of memory, and costs about $0.007 a
-  minute at full use (December 2026). One run of the review app needs about half a minute.
-- **Pages should come from next to the browser.** Passing each file through the engine's machine costs 5% even on one
-  computer.
-- **macOS and Windows pictures need machines of their own.** The Linux image already gives people on a Mac or on Windows the
-  same pixels. Pictures of how Safari, or Windows itself, draws a story can't come from it. They need virtual machines, for
-  macOS on Apple's hardware, and approved pictures of their own. The baselines already keep each environment apart.
+```mermaid
+sequenceDiagram
+  participant B as Build machine
+  participant C as Coordinator
+  participant M as Machines
+  participant O as Object store
+  B->>C: open: how long the run may take, name of the program
+  C->>M: start as many as the last run needed
+  M->>O: get the program and the last Storybook
+  Note over M: warm up with stories of the last run
+  Note over B: builds the Storybook
+  B->>O: save the new Storybook, packed
+  B->>C: prepare, then share the stories
+  Note over C: sends machines home, or starts more
+  loop until nothing is left
+    M->>C: answers so far, and ask for more
+    M->>O: save new and changed pictures
+    C-->>B: answers, compressed
+  end
+  B->>C: close
+  C->>M: stop
+```
+
+**What is the same everywhere, and what a cloud adds.** A farm only moves files and text. What the machines do is in a
+program that each run brings along, which is the same engine as on the build machine. So a farm never has to be updated
+for a change to Refracto, and its image only holds the browser, the fonts, Node, Playwright, and a loader of 30 lines. To
+support another cloud, write a few things: something that starts and stops containers, a place where one coordinator per run
+lives, an object store, and a check of who may use it. `farm/coordinator.ts` and `farm/answerObject.ts` answer all other
+questions with nothing but web standards. The client, `farmAt`, is the same for each cloud.
+
+**The pictures are the same.** The machines run the shared image, and each run first draws the test page, because the
+processor can differ. All 312 stories of the review app come out byte for byte as on GitHub.
+
+What makes it fast, each measured with the review app's own Storybook on machines with 4 processors:
+
+- **Machines start before the Storybook is built, and warm up.** Starting takes 1 to 8 seconds, and a new browser's first
+  stories take several times as long as later ones. While the Storybook is built, the machines capture a few stories of
+  the project's last one. Then the same pages load the new one. A file is only kept if its name contains its hash.
+- **One queue, and the slowest stories first.** Each machine asks for more when it has almost nothing left. The farm
+  remembers how long each story took, starts with the slowest, and hands out work by expected time. A story that takes
+  unusually long is also given to a second machine.
+- **Two pages for each machine, or four.** Four of a cloud's processors are usually two real ones. With heavy stories, more
+  than two pages only slow each other down. With light ones, four finish 40% more. Projects differ too much for one number,
+  so each machine measures during its warm-up how busy two pages keep it, and then decides.
+- **Nothing waits for the network.** A machine gets its next stories and their earlier accessibility results ahead of time,
+  and saves pictures in the background. Everything between the farm and the build machine is compressed, which makes it
+  more than ten times smaller. A weak connection had held up a run for 6 seconds before that.
+
+**As few machines as fit into 30 seconds.** Each machine needs about 13 seconds of processor time to get ready, so every
+one that isn't needed costs money. `farm/machinePlan.ts` decides how many a run gets, from `targetMs` in the config:
+
+1. Before the Storybook is there, the work of the last run decides. Runs of only what changed have a memory of their own.
+   A project that the farm doesn't know gets 5 machines.
+2. Once the stories are known, their earlier times decide. Machines that aren't needed go home, or more start.
+3. During the run, the farm compares how long stories take with what it expected, and adds machines if the run would take
+   too long. They come about 10 seconds later, so it never waits for the end to decide.
+
+A new picture is captured twice, but the farm only remembers the time of the first capture. Otherwise the run after a big
+change would get far too many machines. The review app's 2,184 screenshots took 7.3 seconds on 180 machines and cost $0.17.
+With the target, they take 19 seconds on 61 machines and cost $0.08. Most of that is the screenshots themselves, about 1
+second of processor time each, so even fewer machines would save little.
+
+**macOS and Windows pictures need machines of their own.** The Linux image already gives people on a Mac or on Windows the
+same pixels. Pictures of how Safari, or Windows itself, draws a story can't come from it. They need virtual machines, for
+macOS on Apple's hardware, and approved pictures of their own. The baselines already keep each environment apart.
 
 ## The hosted dashboard
 
@@ -803,6 +871,9 @@ loads, the copy stands in for it, and the pictures of the next change load ahead
 from an older run, shows its PNG everywhere.
 
 ## Keeping hosted browsers fast
+
+This is about browsers without machines of their own, such as Playwright Workspaces. A [farm](#capturing-on-a-farm) serves
+the Storybook next to each browser.
 
 With images in Cloudflare and browsers in Azure, the slow path would be every browser loading the Storybook from R2. The
 design avoids it: **browsers never load anything from the blob store.** The engine serves the build from the machine it

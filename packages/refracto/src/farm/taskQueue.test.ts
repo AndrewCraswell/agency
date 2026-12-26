@@ -1,33 +1,30 @@
 import { expect, it } from "vite-plus/test"
-import { createTaskQueue } from "./taskQueue.ts"
+import { createTaskQueue, type TaskMemories } from "./taskQueue.ts"
 
 /** A queue with a clock that only moves when a test says so. */
-function startQueue(count: number) {
+function startQueue(count: number, memories?: TaskMemories) {
   let time = 0
 
   const queue = createTaskQueue(
-    Array.from({ length: count }, (_value, id) => `task ${id}`),
+    Array.from({ length: count }, (_value, id) => ({ name: `task ${id}`, text: `text ${id}` })),
+    memories,
     () => time
   )
 
   return {
     ...queue,
-    take: (machine: string, workers = 2) => queue.take(machine, workers).map(({ id }) => id),
+    take: (machine: string, { isAhead = false, workers = 2 } = {}) =>
+      queue.take(machine, { isAhead, workers }).map(({ id }) => id),
+    finish: (machine: string, id: number, ms = 1000) => queue.finish(machine, id, { ms, note: `note ${id}` }),
     wait: (ms: number) => void (time += ms)
   }
 }
 
 it("hands out several tasks at the start of a large run, and single ones at the end", () => {
   const { take } = startQueue(30)
+  const counts = Array.from({ length: 10 }, () => take("a").length)
 
-  expect(take("a")).toEqual([0, 1, 2, 3, 4])
-  expect(take("b")).toEqual([5, 6, 7, 8])
-
-  while (take("a").length > 1) {
-    // Until only a few are left.
-  }
-
-  expect(take("b")).toHaveLength(1)
+  expect(counts).toEqual([6, 5, 4, 3, 3, 2, 2, 2, 2, 1])
 })
 
 it("lets a free machine try what another one is slow with, and counts only the first answer", () => {
@@ -51,8 +48,67 @@ it("lets a free machine try what another one is slow with, and counts only the f
   expect(finish("slow", 1)).toBe(false)
 })
 
+it("gives more to a machine that still has work only while there is enough for everyone", () => {
+  const { take } = startQueue(4)
+
+  expect(take("a", { isAhead: true, workers: 3 })).toEqual([0])
+  expect(take("a", { isAhead: true, workers: 3 })).toEqual([])
+  expect(take("b", { workers: 3 })).toEqual([1])
+})
+
+it("starts with what took longest in earlier runs, then with what is new", () => {
+  const { take } = startQueue(6, {
+    "task 0": { ms: 500 },
+    "task 1": { ms: 400 },
+    "task 2": { ms: 3000 },
+    "task 4": { ms: 9000 },
+    "task 5": { ms: 450 }
+  })
+
+  const order = Array.from({ length: 6 }, () => take("a", { workers: 6 })).flat()
+
+  expect(order).toEqual([4, 2, 3, 0, 1, 5])
+})
+
+it("remembers how long each task took, and what its machine noted", () => {
+  const { finish, memories, take } = startQueue(2, { "task 0": { ms: 2000 } })
+  take("a")
+  take("a")
+  finish("a", 0, 1000)
+  finish("a", 1, 700)
+
+  expect(memories()).toEqual({ "task 0": { ms: 1500, note: "note 0" }, "task 1": { ms: 700, note: "note 1" } })
+})
+
+it("doesn't remember the time for work that the next run won't have", () => {
+  const { finish, memories, nextWorkMs } = createTaskQueue([{ name: "new look", text: "" }])
+  finish("a", 0, { ms: 2000, nextMs: 900 })
+
+  expect(memories()).toEqual({ "new look": { ms: 900 } })
+  expect(nextWorkMs()).toBe(900)
+})
+
+it("goes by the finished tasks to tell how much work is left", () => {
+  const { finish, take, wait, workLeftMs } = startQueue(4, {
+    "task 0": { ms: 1000 },
+    "task 1": { ms: 1000 },
+    "task 2": { ms: 3000 }
+  })
+
+  const before = workLeftMs()
+  finish("a", 0, 2000)
+
+  expect(before).toBeGreaterThan(5000)
+  expect(workLeftMs()).toBe(2000 + 6000 + 2000)
+
+  take("a", { workers: 1 })
+  wait(500)
+
+  expect(workLeftMs()).toBeLessThan(10_000)
+})
+
 it("gives the tasks of a lost machine to another one first", () => {
-  const { release, take } = startQueue(3)
+  const { release, take } = startQueue(2)
 
   expect(take("lost")).toEqual([0])
   expect(release("lost")).toBeNull()
@@ -68,5 +124,5 @@ it("names the task that stops every machine", () => {
     return release(machine)?.text ?? null
   })
 
-  expect(problems).toEqual([null, null, "task 0"])
+  expect(problems).toEqual([null, null, "text 0"])
 })

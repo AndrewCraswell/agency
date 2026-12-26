@@ -1,15 +1,21 @@
 import type { Preparation, WorkRequest, WorkResponse } from "./coordinator.ts"
 import type { Send } from "./httpObjects.ts"
-import type { Task } from "./taskQueue.ts"
+import type { Task, TaskReport } from "./taskQueue.ts"
 
 const ATTEMPTS = 5
 const PAUSE_MS = 100
 
-/** Connects a machine of a farm with its run. */
-export function connectToRun(address: string) {
+/** Connects a machine of a farm with its run. `onTasks` gets each task as soon as it is there, before its turn. */
+export function connectToRun(
+  address: string,
+  { onTasks, pages }: { onTasks(this: void, tasks: readonly Task[]): void; pages(this: void): number }
+) {
   const ready: Task[] = []
-  let answers: WorkRequest["answers"][number][] = []
   let isFinished = false
+  let roundTripMs = 0
+  /** An answer that doesn't arrive stops the machine. Another one then does its tasks. */
+  const failure = Promise.withResolvers<never>()
+  failure.promise.catch(() => undefined)
 
   const send: Send = async (path, request) => {
     for (let attempt = 1; ; attempt += 1) {
@@ -31,17 +37,25 @@ export function connectToRun(address: string) {
 
   const post = (path: string, body: string) => send(`/run${path}`, { method: "POST", body })
 
-  async function askForWork() {
-    const body: WorkRequest = { answers }
-    answers = []
-    const response = await post("/work", JSON.stringify(body))
+  async function ask(request: Omit<WorkRequest, "pages">) {
+    const askedAt = Date.now()
+    const response = await post("/work", JSON.stringify({ ...request, pages: pages() } satisfies WorkRequest))
     const work: WorkResponse = await response.json()
+
+    // Without any work, the farm keeps the question open on purpose.
+    if (request.isAhead) {
+      roundTripMs = Date.now() - askedAt
+    }
+
+    onTasks(work.tasks)
     ready.push(...work.tasks)
     isFinished ||= work.isFinished
   }
 
   return {
     send,
+    /** How long the farm took for the last answer that it gave at once. */
+    roundTripMs: () => roundTripMs,
     sayReady: (description: string) => post("/ready", description),
     sayProblem: (message: string) => post("/problem", message),
     /** Returns what the project's last run used. Null for its first run. */
@@ -62,12 +76,17 @@ export function connectToRun(address: string) {
     /** Returns the next task, or null when the run is finished. */
     async next(): Promise<Task | null> {
       while (ready.length === 0 && !isFinished) {
-        await askForWork()
+        await Promise.race([ask({ answers: [], isAhead: false }), failure.promise])
       }
 
       return ready.shift() ?? null
     },
-    /** Goes out with the next question for work. */
-    answer: (id: number, text: string) => void answers.push([id, text])
+    /**
+     * Sends the answer to a task as soon as `isSaved` resolves. The farm answers with more work, so there is some when this
+     * machine is free again.
+     */
+    answer(id: number, text: string, { isSaved, report }: { isSaved: Promise<void>; report: TaskReport }) {
+      isSaved.then(() => ask({ answers: [[id, text, report]], isAhead: true })).catch(failure.reject)
+    }
   }
 }

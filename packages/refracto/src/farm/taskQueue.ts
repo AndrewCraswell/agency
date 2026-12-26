@@ -1,12 +1,17 @@
+import { partition, sumBy } from "es-toolkit"
+
 /** How many machines may work on the same task at once. */
 const MOST_COPIES = 2
 
 /** How many machines a task may lose before it counts as the reason why they stopped. */
 const MOST_LOSSES = 3
 
-/** How much longer than usual a task has to take before another machine tries it too. */
+/** How much longer than expected a task has to take before another machine tries it too. */
 const SLOW_FACTOR = 2
-const SLOWEST_START_MS = 1500
+const SLOWEST_START_MS = 1000
+
+/** Tasks that take this much longer than most go first. One that starts last would hold up the whole run. */
+const LONG_FACTOR = 1.5
 
 /** How many tasks one worker gets at once in a large run, so that a farm of a thousand machines doesn't ask too often. */
 const MOST_AT_ONCE = 8
@@ -14,12 +19,41 @@ const MOST_AT_ONCE = 8
 /** How often a free machine looks for a task that another one is slow with. */
 export const LOOK_AGAIN_MS = 250
 
-export interface Task {
-  id: number
+/** How long a task probably takes when nobody has done one yet. A new project has no approved pictures, so it takes longer. */
+const GUESS_MS = 2000
+
+/** What someone wants to have done. */
+export interface NamedTask {
+  /** Stays the same from run to run, so that the farm can remember how long it takes. */
+  name: string
   text: string
 }
 
+/** A task as a machine gets it. */
+export interface Task {
+  id: number
+  text: string
+  /** What the machine that did it in an earlier run wanted to know the next time. */
+  note?: string
+}
+
+/** What the farm knows about a task from earlier runs. */
+export interface TaskMemory {
+  ms: number
+  note?: string
+}
+
+/** What a machine tells about a task that it did. */
+export interface TaskReport extends TaskMemory {
+  /** How long the task probably takes next time, if some of the work was only needed this once. */
+  nextMs?: number
+}
+
+export type TaskMemories = Readonly<Record<string, TaskMemory>>
+
 interface TaskState extends Task {
+  name: string
+  expectedMs: number | null
   /** Who works on it, and since when. */
   takers: Map<string, number>
   losses: number
@@ -30,12 +64,39 @@ interface TaskState extends Task {
  * Decides which machine does which task. Every machine takes the next one when it is free, so a slow machine simply does
  * fewer. When none are left, a free machine also tries what another one has had for long, and the first answer counts.
  */
-export function createTaskQueue(texts: readonly string[], now: () => number = Date.now) {
-  const tasks = texts.map((text, id): TaskState => ({ id, text, takers: new Map(), losses: 0, isDone: false }))
-  const durations: number[] = []
-  let waiting = [...tasks]
+export function createTaskQueue(
+  named: readonly NamedTask[],
+  memories: TaskMemories = {},
+  now: () => number = Date.now
+) {
+  const tasks = named.map(({ name, text }, id): TaskState => {
+    const { ms = null, note } = memories[name] ?? {}
+
+    return { id, name, text, ...(note && { note }), expectedMs: ms, takers: new Map(), losses: 0, isDone: false }
+  })
+
+  const learned = new Map<string, TaskMemory>()
+  const usualMs = median(tasks.flatMap(({ expectedMs }) => expectedMs ?? []))
+  let waiting = startWithLongest(tasks, usualMs * LONG_FACTOR)
   let left = tasks.length
+  /** How long a task probably takes. Without any earlier run, all count the same. */
+  const msOf = ({ expectedMs }: TaskState) => expectedMs ?? (usualMs || 1)
   let nextLookAt = 0
+  /** How long the finished tasks took, and how long they had been expected to take. */
+  const finished = { count: 0, ms: 0, nextMs: 0, knownMs: 0, expectedMs: 0 }
+
+  /** Takes tasks that together need about this long. A slow one goes alone, so that nobody gets several of them. */
+  function takeShare(ms: number): TaskState[] {
+    let end = 0
+    let sum = 0
+
+    while (end < Math.min(waiting.length, MOST_AT_ONCE) && (end === 0 || sum + msOf(waiting[end]!) <= ms)) {
+      sum += msOf(waiting[end]!)
+      end += 1
+    }
+
+    return waiting.splice(0, end)
+  }
 
   /** Returns the task that has been worked on for longest, if that is unusually long. */
   function findSlow(machine: string): TaskState | undefined {
@@ -43,11 +104,14 @@ export function createTaskQueue(texts: readonly string[], now: () => number = Da
       return undefined
     }
 
-    const usual = durations.toSorted((a, b) => a - b)[Math.floor(durations.length / 2)] ?? 0
-    const limit = Math.max(usual * SLOW_FACTOR, SLOWEST_START_MS)
+    const usual = usualMs || median([...learned.values()].map(({ ms }) => ms))
     const startOf = ({ takers }: TaskState) => Math.min(...takers.values())
+    const limitOf = ({ expectedMs }: TaskState) => Math.max((expectedMs ?? usual) * SLOW_FACTOR, SLOWEST_START_MS)
     const open = tasks.filter(({ isDone, takers }) => !isDone && takers.size > 0 && takers.size < MOST_COPIES)
-    const slow = open.filter((task) => now() - startOf(task) > limit).toSorted((a, b) => startOf(a) - startOf(b))
+
+    const slow = open
+      .filter((task) => now() - startOf(task) > limitOf(task))
+      .toSorted((a, b) => startOf(a) - startOf(b))
 
     // Hundreds of machines ask at once near the end of a run, and most of them would get the same answer: not yet.
     if (slow.length === 0) {
@@ -59,33 +123,70 @@ export function createTaskQueue(texts: readonly string[], now: () => number = Da
 
   return {
     isFinished: () => left === 0,
-    /** Returns the next tasks for a worker of this machine. There are none when others work on all that is left. */
-    take(machine: string, workers: number): Task[] {
-      const count = Math.min(Math.max(1, Math.floor(waiting.length / (workers * 3))), MOST_AT_ONCE)
-      const next = waiting.slice(0, count)
-      waiting = waiting.slice(count)
+    /** How long one worker would need for all that is left, going by the finished tasks. */
+    workLeftMs(): number {
+      const pace = finished.expectedMs > 0 ? finished.knownMs / finished.expectedMs : 1
+      const unknownMs = finished.count > 0 ? finished.ms / finished.count : usualMs || GUESS_MS
+
+      return sumBy(tasks, ({ expectedMs, isDone, takers }) => {
+        const ms = expectedMs === null ? unknownMs : expectedMs * pace
+
+        return isDone ? 0 : Math.max(0, ms - (takers.size > 0 ? now() - Math.min(...takers.values()) : 0))
+      })
+    },
+    /** How long one worker would need for all finished tasks the next time. */
+    nextWorkMs: () => finished.nextMs,
+    /** What the next run can start from. */
+    memories: (): TaskMemories => Object.fromEntries(learned),
+    /**
+     * Returns the next tasks for a machine. There are none when others work on all that is left. With `isAhead`, the
+     * machine still has work. It only gets more while there is enough for everyone.
+     */
+    take(machine: string, { isAhead, workers }: { isAhead: boolean; workers: number }): Task[] {
+      const hasPlenty = waiting.length > workers
+
+      if (isAhead && !hasPlenty) {
+        return []
+      }
+
+      const next = takeShare(sumBy(waiting, msOf) / (workers * 3))
+
+      // One more, so that a worker never waits for the next one while it is still on its way. The last ones aren't slow.
+      if (hasPlenty && !isAhead) {
+        next.push(...waiting.splice(-1))
+      }
+
       const slow = next.length === 0 ? findSlow(machine) : undefined
       const taken = slow ? [slow] : next
       taken.forEach(({ takers }) => takers.set(machine, now()))
 
-      return taken.map(({ id, text }) => ({ id, text }))
+      return taken.map(({ id, text, note }) => ({ id, text, ...(note && { note }) }))
     },
-    /** Returns whether this is the first answer to the task. */
-    finish(machine: string, id: number): boolean {
+    /**
+     * Notes that a machine did a task, and what to remember about it. Without `isUsual`, its time says nothing about the
+     * others. Returns whether this is the first answer to it.
+     */
+    finish(machine: string, id: number, { ms, nextMs = ms, note }: TaskReport, { isUsual = true } = {}): boolean {
       const task = tasks[id]
 
       if (!task || task.isDone) {
         return false
       }
 
-      const startedAt = task.takers.get(machine)
       task.isDone = true
       left -= 1
-      waiting = waiting.filter((other) => other !== task)
+      finished.count += 1
+      finished.ms += ms
+      finished.nextMs += nextMs
 
-      if (startedAt !== undefined) {
-        durations.push(now() - startedAt)
+      if (task.expectedMs !== null && isUsual) {
+        finished.knownMs += ms
+        finished.expectedMs += task.expectedMs
       }
+
+      waiting = waiting.filter((other) => other !== task)
+      // Machines aren't equally fast, so one run alone says little.
+      learned.set(task.name, { ms: Math.round(((task.expectedMs ?? nextMs) + nextMs) / 2), ...(note && { note }) })
 
       return true
     },
@@ -98,4 +199,16 @@ export function createTaskQueue(texts: readonly string[], now: () => number = Da
       return lost.find(({ losses }) => losses >= MOST_LOSSES) ?? null
     }
   }
+}
+
+/** Puts the longest tasks first, then the unknown ones. All others stay in the order in which they came. */
+function startWithLongest(tasks: readonly TaskState[], longMs: number): TaskState[] {
+  const [unknown, known] = partition(tasks, ({ expectedMs }) => expectedMs === null)
+  const [long, other] = partition(known, ({ expectedMs }) => expectedMs! > longMs)
+
+  return [...long.toSorted((a, b) => b.expectedMs! - a.expectedMs!), ...unknown, ...other]
+}
+
+function median(values: readonly number[]): number {
+  return values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
 }

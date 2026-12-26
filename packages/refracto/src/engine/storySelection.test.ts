@@ -248,13 +248,13 @@ it("takes over a result with the violations that count as new today", () => {
 })
 
 describe("joinSavedCaptures", () => {
-  const button = save([resultOf("button")], before)
+  const button = save([resultOf("button"), resultOf("online")], { ...before, online: "online" })
   const card = { ...save([resultOf("card")], before), requestedFiles: { "photo.png": "hash" }, externalAnswers: {} }
 
   it("keeps the stories and files of every machine", () => {
     const joined = joinSavedCaptures([button, card])
 
-    expect(Object.keys(joined?.stories ?? {})).toEqual(["button/default", "card/default"])
+    expect(Object.keys(joined?.stories ?? {})).toEqual(["button/default", "online/default", "card/default"])
     expect(Object.keys(joined?.requestedFiles ?? {})).toEqual(["logo.svg", "missing.svg", "photo.png"])
     expect(Object.values(joined?.externalAnswers ?? {})).toEqual([font])
   })

@@ -5,8 +5,10 @@ import type { StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import type { CaptureCrew } from "./captureCrew.ts"
 import { planCaptures } from "./capturePlan.ts"
 import { readVersion } from "./captureSettings.ts"
+import { createFileNames, type FileReference } from "./fileNames.ts"
 import { prepareStabilizers, type PreparedStabilizers } from "./pageStabilizers.ts"
 import type { RunOptions } from "./run.ts"
+import type { StepTimes } from "./stepTimes.ts"
 import { readStories } from "./storybookBuild.ts"
 import { packStorybook } from "./storybookPackage.ts"
 import type { StoryTrace } from "./storyTrace.ts"
@@ -36,9 +38,10 @@ export interface MachineSettings {
 /** What a machine of a farm answers for one story. */
 export interface MachineAnswer {
   result: StoryResult
-  trace: StoryTrace
-  requestedFiles: readonly string[]
+  trace: Omit<StoryTrace, "files"> & { files: readonly FileReference[] }
+  requestedFiles: readonly FileReference[]
   times: MachineTimes
+  stepTimes: StepTimes
 }
 
 /** When a machine did what, in milliseconds since 1970. They show what a run waited for. */
@@ -47,6 +50,14 @@ export interface MachineTimes {
   started: number
   gotProgram: number
   openedBrowser: number
+  /** When its pages were warm. 0 when it had no time for that. */
+  warmedUp: number
+  /** How busy its usual pages kept its processors, from 0 to 1. Null when it had no time to find out. */
+  load: number | null
+  /** How many pages it captures with. */
+  pages: number
+  /** How long the farm took to answer this machine the last time. */
+  roundTripMs: number
   gotStorybook: number
   startedStory: number
   finishedStory: number
@@ -63,27 +74,30 @@ export async function openFarmCrew(
   const stabilizers = prepareStabilizers(options.stabilizers)
 
   async function prepare() {
-    const [files, axeVersion, stories] = await Promise.all([
+    const [storybook, axeVersion, stories] = await Promise.all([
       packStorybook(buildDir, projectDir),
       readVersion("axe-core"),
       readStories(buildDir)
     ])
 
-    const calm = planCaptures(stories, modes).filter(({ hasTest }) => !hasTest)
+    const captures = planCaptures(stories, modes)
+    const calm = captures.filter(({ hasTest }) => !hasTest)
 
     const settings: MachineSettings = {
       modes,
       stabilizers,
       timeoutMs,
       axeVersion: accessibility ? axeVersion : null,
-      examples: calm.filter((_story, index) => index % Math.ceil(calm.length / EXAMPLES) === 0)
+      examples: takeEvenly(calm.length > 0 ? calm : captures, EXAMPLES)
     }
 
-    await farm.prepare({ files, settings: JSON.stringify(settings) })
+    await farm.prepare({ files: storybook.bytes, settings: JSON.stringify(settings) })
+
+    return createFileNames(storybook.siteFiles)
   }
 
   // The machines can unpack the Storybook while this one still finds out what to compare with.
-  const [description] = await Promise.all([farm.waitForMachine(), prepare()])
+  const [description, fileNames] = await Promise.all([farm.waitForMachine(), prepare()])
   const { environment, rendererId, workers }: MachineDescription = JSON.parse(description)
 
   return {
@@ -99,14 +113,14 @@ export async function openFarmCrew(
       const answers = farm.share(
         stories
           .toSorted((a, b) => Number(b.identity.hasTest) - Number(a.identity.hasTest))
-          .map((story) => JSON.stringify(story))
+          .map((story) => ({ name: story.identity.key, text: JSON.stringify(story) }))
       )
 
       for await (const text of answers) {
         const answer: MachineAnswer = JSON.parse(text)
         results.push(answer.result)
-        traces.set(answer.result.key, answer.trace)
-        answer.requestedFiles.forEach((file) => requestedFiles.add(file))
+        traces.set(answer.result.key, { ...answer.trace, files: fileNames.restore(answer.trace.files) })
+        fileNames.restore(answer.requestedFiles).forEach((file) => requestedFiles.add(file))
         onResult?.(answer.result)
       }
 
@@ -114,4 +128,11 @@ export async function openFarmCrew(
     },
     close: () => farm.close()
   }
+}
+
+/** Returns at most `count` of the items, from everywhere in the list. */
+function takeEvenly<Item>(items: readonly Item[], count: number): Item[] {
+  const step = Math.ceil(items.length / count)
+
+  return items.filter((_item, index) => index % step === 0)
 }

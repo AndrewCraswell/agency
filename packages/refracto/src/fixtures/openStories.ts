@@ -5,6 +5,7 @@ import type { StabilizerSettings } from "../contracts/stabilizer.ts"
 import { prepareStabilizers } from "../engine/pageStabilizers.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "../engine/renderingProfile.ts"
 import { readSiteFile, serveSite } from "../engine/siteServer.ts"
+import { createStepClock } from "../engine/stepTimes.ts"
 import { openStoryPage } from "../engine/storyPage.ts"
 import { createFakeStorybook } from "./fakeStorybook.ts"
 
@@ -31,6 +32,7 @@ export async function openStories(
   }, 60_000)
 
   const { page, capture } = await openStoryPage({
+    clock: createStepClock(),
     browser,
     siteUrl: site.url,
     stabilizers: prepareStabilizers(stabilizers),

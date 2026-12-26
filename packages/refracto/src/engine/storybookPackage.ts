@@ -21,7 +21,10 @@ const LENGTH_BYTES = 4
  * Puts a finished Storybook in one compressed file, together with the source of its tests. The same Storybook always gives
  * the same bytes, so it only has to be sent once.
  */
-export async function packStorybook(buildDir: string, projectDir: string): Promise<Uint8Array> {
+export async function packStorybook(
+  buildDir: string,
+  projectDir: string
+): Promise<{ bytes: Uint8Array; siteFiles: readonly string[] }> {
   const entries = await readdir(buildDir, { recursive: true, withFileTypes: true })
 
   const siteFiles = entries
@@ -42,7 +45,10 @@ export async function packStorybook(buildDir: string, projectDir: string): Promi
   const length = Buffer.alloc(LENGTH_BYTES)
   length.writeUInt32LE(list.byteLength)
 
-  return promisify(zstdCompress)(Buffer.concat([length, list, ...found.flatMap(({ bytes }) => bytes ?? [])]))
+  return {
+    bytes: await promisify(zstdCompress)(Buffer.concat([length, list, ...found.flatMap(({ bytes }) => bytes ?? [])])),
+    siteFiles: found.flatMap(({ place, file }) => (place === "site" ? [file] : []))
+  }
 }
 
 async function readInto(place: Place, file: string, reading: Promise<Uint8Array | null>) {

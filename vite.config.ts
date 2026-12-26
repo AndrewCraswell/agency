@@ -203,6 +203,27 @@ export default defineConfig({
         }
       },
       {
+        files: ["packages/refracto/src/farm/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  regex:
+                    "(^|/)(stories|testing|__tests__|test-utils)(/|$)|[.](story|stories)([.][cm]?[jt]sx?)?$|TestUtils([.][cm]?[jt]sx?)?$|^@testing-library/",
+                  message: "Keep stories and test helpers outside the production import graph."
+                },
+                {
+                  group: ["**/cli/**", "**/web/**", "**/review/**", "../config.ts"],
+                  message: "A farm depends on contracts, the engine, and adapters only."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
         files: ["packages/refracto/src/review/**"],
         rules: {
           "no-restricted-imports": [

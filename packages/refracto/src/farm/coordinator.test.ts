@@ -1,0 +1,137 @@
+import { expect, it } from "vite-plus/test"
+import { compressText } from "./compressedText.ts"
+import { createCoordinator, type Coordinator, type LastRun, type RunPlan, type WorkResponse } from "./coordinator.ts"
+
+const PREPARATION = { files: "the Storybook", settings: "the settings" }
+
+const createLastRun = (changes: Partial<LastRun> = {}): LastRun => ({
+  preparation: PREPARATION,
+  waitedMs: 0,
+  tasks: {},
+  workMs: {},
+  pages: 1,
+  ...changes
+})
+
+/** A run with machines that a test plays itself. `started` has every machine that was ever needed. */
+function openRun({ lastRun = null, ...plan }: Partial<RunPlan> & { lastRun?: LastRun | null } = {}) {
+  const finished: LastRun[] = []
+  const started: number[] = []
+
+  const coordinator: Coordinator = createCoordinator({
+    plan: { targetMs: 30_000, machines: 100, isPartial: false, ...plan },
+    lastRun,
+    onFinished: (run) => finished.push(run),
+    onNeeded: (machines) => started.push(...machines)
+  })
+
+  const ask = (method: string, path: string, body?: BodyInit) =>
+    new Request(`http://farm${path}`, { method, body: body ?? null })
+
+  return {
+    coordinator,
+    finished,
+    started,
+    async share(tasks: readonly string[]) {
+      await coordinator.answerClient(ask("PUT", "/preparation", JSON.stringify(PREPARATION)))
+      const named = tasks.map((name) => ({ name, text: name }))
+      await coordinator.answerClient(ask("PUT", "/tasks", await compressText(JSON.stringify(named))))
+    },
+    async work(machine: number, answers: [id: number, text: string, memory: { ms: number }][] = []) {
+      const body = JSON.stringify({ answers, isAhead: false, pages: 1 })
+      const response = await coordinator.answerMachine(String(machine), ask("POST", "/work", body))
+      const work: WorkResponse = await response.json()
+
+      return work
+    },
+    readLastPreparation: () => coordinator.answerMachine("0", ask("GET", "/last-preparation"))
+  }
+}
+
+const namesOf = (count: number) => Array.from({ length: count }, (_value, index) => `task ${index}`)
+
+const memoriesOf = (count: number, ms: number) => Object.fromEntries(namesOf(count).map((name) => [name, { ms }]))
+
+it("gives the next run what it can start from, and keeps what is known about other tasks", async () => {
+  const first = openRun({ machines: 1 })
+  await first.share(["button", "card"])
+  await first.work(0)
+  await first.work(0, [
+    [0, "done", { ms: 100 }],
+    [1, "done", { ms: 900 }]
+  ])
+
+  const second = openRun({ machines: 1, lastRun: first.finished[0] ?? null })
+  await second.share(["button"])
+  await second.work(0)
+  await second.work(0, [[0, "done", { ms: 300 }]])
+
+  expect(await (await second.readLastPreparation()).json()).toEqual(PREPARATION)
+  expect(first.finished).toMatchObject([{ workMs: { everything: 1000 } }])
+  expect(second.finished).toMatchObject([{ tasks: { button: { ms: 200 }, card: { ms: 900 } } }])
+})
+
+it("starts more machines for more work, and never more than allowed", () => {
+  const countFor = (workMs: number, plan: Partial<RunPlan> = {}) =>
+    openRun({ ...plan, lastRun: createLastRun({ workMs: { everything: workMs, changes: 1000 } }) }).started.length
+
+  expect(countFor(1000)).toBe(1)
+  expect(countFor(1_000_000)).toBeGreaterThan(30)
+  expect(countFor(1_000_000, { targetMs: 60_000 })).toBeLessThan(countFor(1_000_000))
+  expect(countFor(1_000_000, { machines: 20 })).toBe(20)
+  expect(countFor(1_000_000, { isPartial: true })).toBe(1)
+})
+
+it("sends machines home that turn out not to be needed", async () => {
+  const lastRun = createLastRun({ workMs: { everything: 400_000 }, tasks: memoriesOf(3, 1000) })
+  const { share, started, work } = openRun({ lastRun })
+  await share(namesOf(3))
+
+  expect(started.length).toBeGreaterThan(10)
+  expect((await work(7)).tasks).not.toEqual([])
+  expect(await work(0)).toEqual({ tasks: [], isFinished: true })
+})
+
+it("adds machines when there is more to do than expected", async () => {
+  const lastRun = createLastRun({ workMs: { everything: 1000 }, tasks: memoriesOf(500, 1000) })
+  const { share, started } = openRun({ lastRun })
+
+  expect(started).toEqual([0])
+
+  await share(namesOf(500))
+
+  expect(started.length).toBeGreaterThan(20)
+  expect(new Set(started).size).toBe(started.length)
+})
+
+it("replaces a machine that stops", async () => {
+  const { coordinator, share, started, work } = openRun({ machines: 1 })
+  await share(["button"])
+  await work(0)
+  coordinator.lose("0", "It had no memory left.")
+
+  expect(started).toEqual([0, 1])
+  expect((await work(1)).tasks).toEqual([{ id: 0, text: "button" }])
+})
+
+it.each([
+  ["every machine stops", 0],
+  ["one task stops every machine that does it", 1]
+])("ends the run when %s", async (_name, tasks) => {
+  const { coordinator, share, started, work } = openRun({ machines: 1 })
+
+  if (tasks > 0) {
+    await share(namesOf(tasks))
+  }
+
+  for (const machine of started) {
+    if (tasks > 0) {
+      await work(machine)
+    }
+
+    coordinator.lose(String(machine), "It had no memory left.")
+  }
+
+  expect(coordinator.isOver()).toBe(true)
+  expect(started.length).toBeLessThan(10)
+})

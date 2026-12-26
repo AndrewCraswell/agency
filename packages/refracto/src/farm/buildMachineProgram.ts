@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises"
+import { readFile, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { fileURLToPath } from "node:url"
 import { build } from "vite"
@@ -39,4 +39,9 @@ export async function buildMachineProgram(): Promise<Record<string, string>> {
     "axe.js": axe,
     ...Object.fromEntries(files.flatMap((file) => (file.type === "chunk" ? [[file.fileName, file.code]] : [])))
   }
+}
+
+// Each release does this once, because the published package comes without the source: `node buildMachineProgram.ts <file>`
+if (import.meta.main && process.argv[2]) {
+  await writeFile(process.argv[2], JSON.stringify(await buildMachineProgram()))
 }

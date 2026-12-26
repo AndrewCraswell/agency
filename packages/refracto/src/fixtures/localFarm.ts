@@ -4,9 +4,10 @@ import { fileURLToPath } from "node:url"
 import { isString } from "es-toolkit"
 import { onTestFinished } from "vite-plus/test"
 import { answerObject } from "../farm/answerObject.ts"
-import { createCoordinator, type Coordinator, type Preparation } from "../farm/coordinator.ts"
+import { createCoordinator, type Coordinator, type LastRun, type RunPlan } from "../farm/coordinator.ts"
 import { farmAt } from "../farm/farmAt.ts"
 import type { FarmObjects } from "../farm/httpObjects.ts"
+import { memoryObjects } from "./memoryObjects.ts"
 
 const START = fileURLToPath(new URL("../farm/start.mjs", import.meta.url))
 const KEY = "a key for tests"
@@ -25,14 +26,14 @@ export async function startLocalFarm({ losesMachine = false, warmsUp = false } =
   const objects = memoryObjects()
   const machines: ReturnType<typeof spawn>[] = []
   let coordinator: Coordinator | undefined
-  let lastPreparation: Preparation | null = null
+  let lastRun: LastRun | null = null
   let warmUp = Promise.withResolvers<void>()
 
   async function startMachine(own: Coordinator, index: number, program: string) {
     const link = await serve(async (request) => {
       const response = (await answerObject(objects, request)) ?? (await own.answerMachine(String(index), request))
 
-      if (lastPreparation && request.method === "GET" && request.url.endsWith(lastPreparation.files)) {
+      if (lastRun && request.method === "GET" && request.url.endsWith(lastRun.preparation.files)) {
         warmUp.resolve()
       }
 
@@ -51,7 +52,7 @@ export async function startLocalFarm({ losesMachine = false, warmsUp = false } =
           ...process.env,
           REFRACTO_FARM: link,
           REFRACTO_PROGRAM: program,
-          REFRACTO_WORKERS: "2"
+          REFRACTO_PAGES: "2"
         },
         stdio: ["ignore", "ignore", "inherit"]
       }
@@ -69,25 +70,25 @@ export async function startLocalFarm({ losesMachine = false, warmsUp = false } =
     const { pathname } = new URL(request.url)
 
     if (pathname === "/runs") {
-      const { machines: count, program }: { machines: number; program: string } = JSON.parse(await request.text())
+      const { program, ...plan }: RunPlan & { program: string } = JSON.parse(await request.text())
       warmUp = Promise.withResolvers()
 
       const own = createCoordinator({
-        machines: count,
-        workersEach: 2,
-        lastPreparation,
-        onPrepared: (preparation) => {
-          lastPreparation = preparation
-        }
+        plan,
+        lastRun,
+        onFinished: (finished) => {
+          lastRun = finished
+        },
+        // As in a cloud, the program is on its way while the machines start.
+        onNeeded: (numbers) =>
+          void waitForObject(objects, `files/${program}`).then(() =>
+            Promise.all(numbers.map((number) => startMachine(own, number, program)))
+          )
       })
 
       coordinator = own
-      // As in a cloud, the program is on its way while the machines start.
-      void waitForObject(objects, `files/${program}`).then(() =>
-        Promise.all(Array.from({ length: count }, (_value, index) => startMachine(own, index, program)))
-      )
 
-      return Response.json({ id: "1" })
+      return Response.json({ id: "1", machines: own.machines() })
     }
 
     if (pathname === "/runs/1/close") {
@@ -96,7 +97,7 @@ export async function startLocalFarm({ losesMachine = false, warmsUp = false } =
       return new Response(null, { status: 204 })
     }
 
-    if (warmsUp && lastPreparation && request.method === "PUT" && pathname.endsWith("/preparation")) {
+    if (warmsUp && lastRun && request.method === "PUT" && pathname.endsWith("/preparation")) {
       await warmUp.promise
     }
 
@@ -111,25 +112,6 @@ export async function startLocalFarm({ losesMachine = false, warmsUp = false } =
 async function waitForObject(objects: FarmObjects, key: string) {
   while (!(await objects.has(key))) {
     await new Promise((resolve) => setTimeout(resolve, 10))
-  }
-}
-
-function memoryObjects(): FarmObjects {
-  const files = new Map<string, Uint8Array>()
-
-  return {
-    name: "memory",
-    has: async (key) => files.has(key),
-    async read(key, length) {
-      const bytes = files.get(key)
-
-      return bytes ? { bytes: bytes.subarray(0, length), version: "1" } : null
-    },
-    async write(key, bytes) {
-      files.set(key, bytes)
-
-      return true
-    }
   }
 }
 

@@ -1,5 +1,5 @@
 import { answerObject } from "@better-apps/refracto/farm/answerObject"
-import { createCoordinator, type Coordinator } from "@better-apps/refracto/farm/coordinator"
+import { createCoordinator, type Coordinator, type LastRun, type RunPlan } from "@better-apps/refracto/farm/coordinator"
 import { hashBytes } from "@better-apps/refracto/hash"
 import { DurableObject, exports as workerExports, WorkerEntrypoint, type EntrypointStub } from "cloudflare:workers"
 import { r2Binding, type R2Bucket } from "../r2Binding.ts"
@@ -19,9 +19,14 @@ interface Environment {
 /** The most machines that one run gets. */
 const MOST_MACHINES = 250
 
-/** What each machine has. A browser with four pages needs less than 2 GB. Waiting costs almost nothing but memory. */
+/**
+ * What each machine has. Two pages always work at once, and up to four when the stories are light. A browser with four
+ * needs less than 3 GB.
+ */
 const MACHINE = { vcpu: 4, memoryMib: 4096, diskMb: 4000 }
-const WORKERS = 4
+
+/** How long a machine takes to start and to warm up. Waiting costs little, because an idle processor is free. */
+const GET_READY_MS = 14_000
 
 /** No machine stays longer than this, whatever goes wrong. */
 const MACHINE_LIMIT_MS = 30 * 60 * 1000
@@ -37,9 +42,8 @@ interface MachineProps {
   index: number
 }
 
-interface RunRequest {
+interface RunRequest extends RunPlan {
   project: string
-  machines: number
   program: string
 }
 
@@ -51,7 +55,7 @@ type Named<Methods> = { getByName(name: string): Methods }
 
 interface OwnExports {
   FarmRun: Named<{
-    start(id: string, request: RunRequest): Promise<void>
+    start(id: string, request: RunRequest): Promise<number>
     close(): Promise<void>
     lose(index: number, reason: string): Promise<void>
     answerMachine(index: number, request: Request): Promise<Response>
@@ -67,32 +71,60 @@ const own = workerExports as OwnExports
 /** One run: hands the stories to its machines, and the results back. */
 export class FarmRun extends DurableObject<Environment> {
   #id = ""
-  #machines = 0
+  #program = ""
   #coordinator: Coordinator | null = null
+  /** The machines that have been told to start, and not yet to stop. */
+  #started: number[] = []
+  /** The ones that don't have to start yet. Null once they have. */
+  #waiting: number[] | null = []
 
-  async start(id: string, { machines, program, project }: RunRequest): Promise<void> {
+  /** Returns how many machines the run starts with. */
+  async start(id: string, { program, project, ...plan }: RunRequest): Promise<number> {
     const objects = r2Binding(this.env.BUCKET)
-    const lastKey = `last/${hashBytes(project)}.json`
+    const lastKey = `last-runs/${hashBytes(project)}.json`
     const [last] = await Promise.all([objects.read(lastKey), this.ctx.storage.setAlarm(Date.now() + CHECK_MS)])
 
+    const lastRun: LastRun | null = last && JSON.parse(new TextDecoder().decode(last.bytes))
+
     this.#id = id
-    this.#machines = machines
+    this.#program = program
     this.#coordinator = createCoordinator({
-      machines,
-      workersEach: WORKERS,
-      lastPreparation: last && JSON.parse(new TextDecoder().decode(last.bytes)),
-      onPrepared: (preparation) => {
-        const bytes = new TextEncoder().encode(JSON.stringify(preparation))
+      plan,
+      lastRun,
+      onNeeded: (machines) => {
+        if (this.#waiting) {
+          this.#waiting.push(...machines)
+        } else {
+          this.#startMachines(machines)
+        }
+      },
+      onFinished: (run) => {
+        const bytes = new TextEncoder().encode(JSON.stringify(run))
         this.ctx.waitUntil(objects.write(lastKey, bytes, { contentType: "application/json" }))
       }
     })
 
+    // Machines cost money while they wait. If the Storybook comes sooner than last time, they start right then.
+    setTimeout(() => this.#stopWaiting(), Math.max(0, (lastRun?.waitedMs ?? 0) - GET_READY_MS))
+
+    return this.#coordinator.machines()
+  }
+
+  #stopWaiting(): void {
+    const machines = this.#waiting ?? []
+    this.#waiting = null
+    this.#startMachines(machines)
+  }
+
+  #startMachines(machines: readonly number[]): void {
+    this.#started.push(...machines)
+
     // The one who asks doesn't have to wait until each of them has been told.
     this.ctx.waitUntil(
       Promise.all(
-        this.#each(async (index) => {
+        machines.map(async (index) => {
           try {
-            await own.FarmMachine.getByName(`${id}/${index}`).start({ run: id, index, program })
+            await this.#machine(index).start({ run: this.#id, index, program: this.#program })
           } catch (error) {
             this.lose(index, String(error))
           }
@@ -101,10 +133,16 @@ export class FarmRun extends DurableObject<Environment> {
     )
   }
 
+  #machine(index: number) {
+    return own.FarmMachine.getByName(`${this.#id}/${index}`)
+  }
+
   async close(): Promise<void> {
-    const machines = this.#each((index) => own.FarmMachine.getByName(`${this.#id}/${index}`).stop())
-    this.#machines = 0
-    await Promise.all(machines)
+    const machines = this.#started
+    this.#started = []
+    // Nobody may start any more.
+    this.#waiting = []
+    await Promise.all(machines.map((index) => this.#machine(index).stop()))
     await this.ctx.storage.deleteAlarm()
   }
 
@@ -119,7 +157,7 @@ export class FarmRun extends DurableObject<Environment> {
 
     const response = await this.#coordinator.answerMachine(String(index), request)
 
-    if (this.#coordinator.isOver() && this.#machines > 0) {
+    if (this.#coordinator.isOver() && this.#started.length > 0) {
       this.ctx.waitUntil(this.close())
     }
 
@@ -138,19 +176,20 @@ export class FarmRun extends DurableObject<Environment> {
       return new Response(null, { status: 204 })
     }
 
+    // Only a run that has its Storybook asks for a machine.
+    if (new URL(request.url).pathname.endsWith("/machine")) {
+      this.#stopWaiting()
+    }
+
     return this.#coordinator.answerClient(request)
   }
 
   async alarm(): Promise<void> {
     if (!this.#coordinator || this.#coordinator.isAbandoned()) {
       await this.close()
-    } else if (this.#machines > 0) {
+    } else if (this.#waiting || this.#started.length > 0) {
       await this.ctx.storage.setAlarm(Date.now() + CHECK_MS)
     }
-  }
-
-  #each<Result>(work: (index: number) => Promise<Result>): Promise<Result>[] {
-    return Array.from({ length: this.#machines }, (_value, index) => work(index))
   }
 }
 
@@ -173,7 +212,7 @@ export class FarmMachine extends DurableObject<Environment> {
       instance: MACHINE,
       // A story can load a font or a picture from another website. The machine itself has no secrets.
       enableInternet: true,
-      env: { REFRACTO_PROGRAM: program, REFRACTO_WORKERS: String(WORKERS) }
+      env: { REFRACTO_PROGRAM: program }
     })
 
     const lose = (reason: string) => own.FarmRun.getByName(run).lose(index, reason)
@@ -234,22 +273,22 @@ export default {
 
     if (request.method === "POST" && pathname === "/runs") {
       const run: RunRequest = await request.json()
-      const { machines, program, project } = run
+      const { machines, program, project, targetMs } = run
 
       if (
         !Number.isInteger(machines) ||
         machines < 1 ||
-        machines > MOST_MACHINES ||
+        !(targetMs > 0) ||
         !/^[\da-f]{64}$/.test(program) ||
         !project
       ) {
-        return new Response(`A run gets 1 to ${MOST_MACHINES} machines.`, { status: 400 })
+        return new Response("This farm doesn't understand the run. Update the farm, or Refracto.", { status: 400 })
       }
 
       const id = crypto.randomUUID()
-      await own.FarmRun.getByName(id).start(id, run)
+      const started = await own.FarmRun.getByName(id).start(id, { ...run, machines: Math.min(machines, MOST_MACHINES) })
 
-      return Response.json({ id })
+      return Response.json({ id, machines: started })
     }
 
     const id = /^\/runs\/([\da-f-]{36})\//.exec(pathname)?.[1]

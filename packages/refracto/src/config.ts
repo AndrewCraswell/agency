@@ -28,7 +28,12 @@ export interface RefractoConfig {
   runner?: CaptureRunner
   /** Captures on many machines in the cloud instead of in the runner's browsers. */
   farm?: CaptureFarm
-  /** How many of the farm's machines to use at most. Defaults to 25. A small run takes fewer. */
+  /**
+   * How long a run on a farm should take at most, from the finished Storybook to the last result. Defaults to 30 seconds.
+   * The farm uses as few machines as it can, so a longer time costs less.
+   */
+  targetMs?: number
+  /** The most machines of a farm that a run may use, even if it then takes longer. Defaults to 200. */
   machines?: number
   /** Where pictures are. With a farm, this has to be the place where the farm keeps them, which is also the default. */
   blobs?: BlobStore

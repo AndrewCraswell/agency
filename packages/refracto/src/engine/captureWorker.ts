@@ -28,6 +28,7 @@ import { isStuck } from "./pageLimits.ts"
 import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import { savePreview } from "./previews.ts"
 import type { ReadFile } from "./siteServer.ts"
+import type { StepClock } from "./stepTimes.ts"
 import type { StoredLook } from "./storedLook.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 import { openStoryPage, type StoryCapture, type StoryPage } from "./storyPage.ts"
@@ -51,6 +52,8 @@ export interface CaptureWorkerOptions {
   comparisons: ComparisonPool
   /** Notes what each story loads. */
   trace: TraceLog
+  /** Notes how long each step takes. */
+  clock: StepClock
 }
 
 export interface CaptureWorker {
@@ -61,7 +64,7 @@ export interface CaptureWorker {
 
 /** Opens one browser page that captures stories one after another and compares each with its baseline. */
 export async function startCaptureWorker(options: CaptureWorkerOptions): Promise<CaptureWorker> {
-  const { accessibility: checks, blobs, modes, session, siteUrl, stabilizers, timeoutMs, trace } = options
+  const { accessibility: checks, blobs, clock, modes, session, siteUrl, stabilizers, timeoutMs, trace } = options
   let currentKey = ""
 
   const openPage = async () =>
@@ -70,6 +73,7 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
       siteUrl,
       stabilizers,
       timeoutMs,
+      clock,
       onSiteFile: (file) => trace.addFile(currentKey, file),
       onExternalRequest: (host) => trace.addExternalRequest(currentKey, host),
       onUnreachableHost: (host) => trace.addUnreachableHost(currentKey, host)
@@ -113,6 +117,7 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
     try {
       const { passes, violations, reused } = await checkAccessibility({
         page: storyPage.page,
+        story: currentKey,
         imageHash: context.imageHash,
         timeoutMs,
         ...checks
@@ -180,7 +185,7 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
     /** Describes a capture. Its story has to be open still, because axe reads the page. */
     const examine = async (taken: Extract<StoryCapture, { status: "captured" }>, look: Look) => {
       const context = { mode, imageHash: look.stored.image, accepted: acceptedViolations }
-      const accessibility = await check(taken, context)
+      const accessibility = await clock.time("check", check(taken, context))
 
       return { accessibility, content: taken.content, ...(await describeTest(identity, taken)) }
     }
@@ -193,15 +198,15 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
     let details = await examine(first, look)
 
     // Once is enough for an approved look, even from another environment: it has already shown up twice.
-    if (!unstable && !(approved && (await showsLook(options, approved, look)))) {
-      const second = await openAndCapture(identity, mode, { settle: true })
+    if (!unstable && !(approved && (await clock.time("compare", showsLook(options, approved, look))))) {
+      const second = await clock.time("repeat", openAndCapture(identity, mode, { settle: true }))
 
       if (second.status === "failed") {
         unstable = true
       } else {
         const next = createLook(second.image, second.ignored)
 
-        if (!(await isRepeated(options, look, next))) {
+        if (!(await clock.time("compare", isRepeated(options, look, next)))) {
           // The first capture may have come too early, so the one that waited for the story to settle counts.
           unstable = true
           look = next
@@ -212,13 +217,13 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
 
     /** Saves the images that belong to a result. */
     const describe = async (visual: VisualResult, ignored = look.stored.ignored): Promise<StoryOutcome> => {
-      await writeLook(blobs, look, { image: visual.image, ignored })
+      await clock.time("save", writeLook(blobs, look, { image: visual.image, ignored }))
 
       return { status: "captured", visual, ...details, ...(ignored && { ignored }) }
     }
 
     const { image } = look.stored
-    const comparison = approved && (await compareLooks(options, approved, look))
+    const comparison = approved && (await clock.time("compare", compareLooks(options, approved, look)))
 
     if (baseline?.image && comparison && passesWithoutReview(comparison)) {
       // In a fresh clone, describing it brings the approved image back.
@@ -226,7 +231,7 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
     }
 
     // Approved images got their small copy when they were new, so stories that didn't change cost no time here.
-    await savePreview(storyPage.page, blobs, image, look.image)
+    await clock.time("save", savePreview(storyPage.page, blobs, image, look.image))
 
     if (baseline?.image && comparison) {
       return describe({ status: "changed", image, baseline: baseline.image, comparison, unstable })

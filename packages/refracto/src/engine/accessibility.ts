@@ -22,7 +22,8 @@ export interface CheckedPage {
 
 /** Keeps earlier results, so an unchanged story doesn't need axe again. */
 export interface CheckCache {
-  read(key: string): Promise<CheckedPage | null>
+  /** `story` says who asks, so that a cache can have the result ready the next time. */
+  read(key: string, story: string): Promise<CheckedPage | null>
   write(key: string, page: CheckedPage): Promise<void>
 }
 
@@ -37,12 +38,13 @@ export interface AxeSource {
  */
 export async function checkAccessibility(options: {
   page: Page
+  story: string
   imageHash: string
   axe: AxeSource
   cache: CheckCache | null
   timeoutMs: number
 }): Promise<CheckedPage & { reused: boolean }> {
-  const { page, imageHash, axe, cache, timeoutMs } = options
+  const { page, story, imageHash, axe, cache, timeoutMs } = options
   const fingerprint = cache ? await waitForStabilizers(page, page.evaluate(fingerprintPage), timeoutMs) : null
   const viewport = page.viewportSize()
 
@@ -51,7 +53,7 @@ export async function checkAccessibility(options: {
       ? hashBytes(JSON.stringify([CACHE_FORMAT, axe.version, viewport, imageHash, fingerprint.hash]))
       : null
 
-  const known = key ? await cache?.read(key) : null
+  const known = key ? await cache?.read(key, story) : null
 
   if (known) {
     return { ...known, reused: true }

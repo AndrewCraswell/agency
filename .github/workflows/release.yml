@@ -52,6 +52,7 @@ jobs:
       - name: Build Refracto for npm
         run: |
           pnpm exec tsc --project packages/refracto/tsconfig.build.json
+          node packages/refracto/src/farm/buildMachineProgram.ts packages/refracto/dist/farm/machineProgram.json
           pnpm exec tsc --project packages/refracto-container/tsconfig.build.json
       - name: Try the packed packages in a project of their own
         run: |

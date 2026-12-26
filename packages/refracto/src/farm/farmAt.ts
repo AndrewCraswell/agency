@@ -1,6 +1,7 @@
 import { imagesIn } from "../adapters/objectStorage.ts"
 import type { CaptureFarm, FarmSession } from "../contracts/captureFarm.ts"
 import { hashBytes } from "../hash.ts"
+import { compressText, decompressText } from "./compressedText.ts"
 import { SIGN_OF_LIFE_MS, type AnswerLine, type Preparation } from "./coordinator.ts"
 import { githubIdentity } from "./githubIdentity.ts"
 import { httpObjects, type FarmObjects, type Send } from "./httpObjects.ts"
@@ -36,16 +37,16 @@ export function farmAt({ address, key }: FarmOptions): CaptureFarm {
   return {
     name: address,
     images: imagesIn(objects),
-    async open({ project, machines, program }) {
+    async open({ program, ...request }) {
       const name = hashBytes(program)
 
       // The machines ask for the program once they have started, so nobody has to wait for either of these.
       const [response] = await Promise.all([
-        send("/runs", { method: "POST", body: JSON.stringify({ project, machines, program: name }) }),
+        send("/runs", { method: "POST", body: JSON.stringify({ ...request, program: name }) }),
         saveFile(objects, name, program)
       ])
 
-      const { id }: { id: string } = JSON.parse(await readAnswer(response))
+      const { id, machines }: { id: string; machines: number } = JSON.parse(await readAnswer(response))
       const ask: Send = (path, request) => send(`/runs/${id}${path}`, request)
 
       return openSession({ ask, objects, machines })
@@ -77,30 +78,33 @@ function openSession({ ask, objects, machines }: { ask: Send; objects: FarmObjec
       await readAnswer(await askSafely("/preparation", { method: "PUT", body }))
     },
     async *share(tasks) {
-      await readAnswer(await askSafely("/tasks", { method: "PUT", body: JSON.stringify(tasks) }))
+      const body = await compressText(JSON.stringify(tasks))
+      await readAnswer(await askSafely("/tasks", { method: "PUT", body }))
       let received = 0
+      let coming = readLines(askSafely, received)
 
-      for (let failures = 0; ;) {
-        try {
-          for await (const line of readLines(await ask(`/answers?from=${received}`))) {
-            if ("problem" in line) {
-              throw new FarmProblem(line.problem)
-            }
+      for (;;) {
+        const lines = await coming
+        const last = lines.at(-1)
+        received += lines.length
 
-            if ("isFinished" in line) {
-              return
-            }
+        // The next ones can already be on their way while these are used.
+        if (!last || "answer" in last) {
+          coming = readLines(askSafely, received)
+          // A failure counts once these answers have been used.
+          coming.catch(() => undefined)
+        }
 
-            received += 1
-            failures = 0
-            yield line.answer
+        for (const line of lines) {
+          if ("problem" in line) {
+            throw new FarmProblem(line.problem)
           }
-        } catch (error) {
-          failures += 1
 
-          if (error instanceof FarmProblem || failures === ATTEMPTS) {
-            throw error
+          if ("isFinished" in line) {
+            return
           }
+
+          yield line.answer
         }
       }
     },
@@ -130,28 +134,22 @@ async function readAnswer(response: Response): Promise<string> {
   return text
 }
 
-async function* readLines(response: Response): AsyncGenerator<AnswerLine> {
-  if (!response.ok || !response.body) {
+/** Waits for more answers. Returns none if there were none for a while. */
+async function readLines(ask: Send, from: number): Promise<AnswerLine[]> {
+  const response = await ask(`/answers?from=${from}`)
+
+  if (response.status !== 200) {
     await readAnswer(response)
 
-    return
+    return []
   }
 
-  let rest = ""
+  const text = await decompressText(await response.blob())
 
-  for await (const text of response.body.pipeThrough(new TextDecoderStream())) {
-    const lines = (rest + text).split("\n")
-    rest = lines.pop() ?? ""
-
-    for (const line of lines) {
-      if (line !== "") {
-        yield JSON.parse(line)
-      }
-    }
-  }
+  return text.split("\n").map((line) => JSON.parse(line))
 }
 
-/** Asks again when there was no answer at all, or when the farm says that it was busy. */
+/** Asks again when there was no complete answer, or when the farm says that it was busy. */
 function retrying(send: Send): Send {
   return async (path, request) => {
     for (let attempt = 1; ; attempt += 1) {
@@ -161,7 +159,10 @@ function retrying(send: Send): Send {
         const response = await send(path, request)
 
         if (isLast || response.status <= 500) {
-          return response
+          // The connection can still break while the content is on its way.
+          const content = await response.bytes()
+
+          return new Response(content.length > 0 ? content : null, response)
         }
       } catch (error) {
         if (isLast) {

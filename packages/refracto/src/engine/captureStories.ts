@@ -8,6 +8,7 @@ import { createComparisonPool } from "./comparisonPool.ts"
 import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import { runQueue } from "./queue.ts"
 import type { ReadFile, SiteServer } from "./siteServer.ts"
+import { createStepClock, type StepTimes } from "./stepTimes.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 import { createTraceLog, type StoryTrace } from "./storyTrace.ts"
 
@@ -24,6 +25,7 @@ export interface CapturedStory {
   readTrace(this: void): StoryTrace
   /** Files of the Storybook that were asked for since the last story, by whichever story. */
   requestedFiles: readonly string[]
+  stepTimes: StepTimes
 }
 
 export interface CaptureStoriesOptions {
@@ -41,8 +43,8 @@ export interface CaptureStoriesOptions {
   accessibility: { axe: { version: string }; cache: CheckCache | null } | null
   blobs: BlobStore
   workers: number
-  /** Returns the next story to capture, or null when there are none left. */
-  next(this: void): Promise<PlannedStory | null>
+  /** Returns the next story for a worker, or null when there are none left for it. The first worker is 0. */
+  next(this: void, worker: number): Promise<PlannedStory | null>
   onCaptured(this: void, story: CapturedStory): void
 }
 
@@ -60,8 +62,11 @@ export async function captureStories(options: CaptureStoriesOptions): Promise<vo
       next,
       workers,
       async startWorker() {
+        const clock = createStepClock()
+
         const worker = await startCaptureWorker({
           ...shared,
+          clock,
           siteUrl: site.url,
           trace,
           comparisons,
@@ -75,12 +80,14 @@ export async function captureStories(options: CaptureStoriesOptions): Promise<vo
           stop: worker.stop,
           async run(story) {
             const result = await worker.capture(story)
+            const stepTimes = clock.take()
 
             if (result) {
               onCaptured({
                 result,
                 readTrace: () => trace.read(result.key),
-                requestedFiles: site.takeRequestedFiles()
+                requestedFiles: site.takeRequestedFiles(),
+                stepTimes
               })
             }
           }

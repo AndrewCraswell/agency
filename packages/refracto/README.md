@@ -228,6 +228,41 @@ machine's `.refracto/parts` folder to one place and run `refracto merge` there. 
 To review pull requests in the browser, host the review app with
 [`@repo/refracto-cloudflare`](../refracto-cloudflare/README.md).
 
+## Capture on a farm
+
+With hundreds of stories, one machine takes minutes. A farm shares them between many machines in your own cloud, which
+only exist during the run:
+
+```ts
+import { defineConfig } from "@better-apps/refracto"
+import { farmAt } from "@better-apps/refracto/farm/farmAt"
+
+export default defineConfig({
+  farm: farmAt({ address: "https://refracto-farm.example.com", key: process.env.REFRACTO_FARM_KEY })
+})
+```
+
+Then `refracto run` works as before, also on your own computer. A workflow on GitHub doesn't need the key. Give its job
+the permission `id-token: write` instead, and name the repository in the farm's settings.
+
+Let `refracto run` build the Storybook. The farm's machines then get ready during the build. The first run of a project
+costs more, because every picture is new and the farm doesn't know the stories yet.
+
+A run takes up to 30 seconds from the finished Storybook to the last result. The farm uses as few machines as it can for
+that, and adds some when a run falls behind. To pay less, give it more time:
+
+```ts
+export default defineConfig({
+  farm: farmAt({ address: "https://refracto-farm.example.com" }),
+  targetMs: 60_000
+})
+```
+
+`machines` sets the most that a run may use, even if it then takes longer. It defaults to 200. One slow story can also
+make a run take longer, because no number of machines makes a story itself faster.
+
+The farm that exists so far runs on Cloudflare: [set it up](../refracto-cloudflare/README.md#capture-on-a-farm).
+
 ## Capture only what can have changed
 
 `refracto run --only-changed` compares the finished Storybook with the one from the last run that captured everything.

@@ -8,39 +8,50 @@ import type { CaptureSession } from "../contracts/captureRunner.ts"
 import { AXE_PATH } from "../engine/accessibility.ts"
 import { openSession } from "../engine/browserSession.ts"
 import { captureStories, type CapturedStory, type PlannedStory } from "../engine/captureStories.ts"
-import type { MachineAnswer, MachineDescription, MachineSettings } from "../engine/farmCrew.ts"
-import { takeInTurn } from "../engine/queue.ts"
+import type { MachineAnswer, MachineDescription, MachineSettings, MachineTimes } from "../engine/farmCrew.ts"
+import { createFileNames } from "../engine/fileNames.ts"
 import { serveSite, type SiteServer } from "../engine/siteServer.ts"
 import { unpackStorybook } from "../engine/storybookPackage.ts"
 import type { Preparation } from "./coordinator.ts"
 import { fileKey } from "./farmAt.ts"
 import { httpObjects } from "./httpObjects.ts"
 import { connectToRun } from "./machineLink.ts"
-import { objectCache } from "./objectCache.ts"
+import { objectCache, type ObjectCache } from "./objectCache.ts"
+import { createWarmUp, type ProcessorTimes } from "./warmUp.ts"
+import { writeBehind } from "./writeBehind.ts"
 
 /*
  * What every machine of a farm runs. A run brings it along, so a farm never has to be updated for a change to Refracto. The
  * farm's image has the browser, the fonts, and Playwright.
  */
 
-/** How many stories each page captures to warm up. The third one is about as fast as all later ones. */
-const WARM_UP_STORIES = 3
-
 /** Only this machine can reach it. The farm passes it on to the run that the machine belongs to. */
 const address = process.env.REFRACTO_FARM ?? "http://farm.refracto"
-const workers = Number(process.env.REFRACTO_WORKERS ?? availableParallelism())
-const run = connectToRun(address)
+
+const run = connectToRun(address, {
+  onTasks: (tasks) => tasks.forEach(({ note }) => note && checks?.expect(note)),
+  pages: () => times.pages
+})
+
+const mostPages = Number(process.env.REFRACTO_PAGES ?? availableParallelism())
+
+/** Two of a cloud's processors are usually one real one, so only half of the pages can always work at full speed. */
+const surePages = Math.ceil(mostPages / 2)
 let isPrepared = false
 const taken = new Map<string, { id: number; startedStory: number }>()
-const objects = httpObjects("the farm", run.send)
+const { objects, whenWritten } = writeBehind(httpObjects("the farm", run.send))
+let checks: ObjectCache | null = null
 
-const workBefore = measureProcessors()
+const workBefore = readProcessorTimes().worked
 
-const times = {
+const times: Omit<MachineTimes, "startedStory" | "finishedStory" | "roundTripMs" | "processor"> = {
   machine: randomUUID(),
   started: Math.round(performance.timeOrigin),
   gotProgram: Date.now(),
   openedBrowser: 0,
+  warmedUp: 0,
+  load: null,
+  pages: surePages,
   gotStorybook: 0
 }
 
@@ -54,19 +65,19 @@ try {
 
 async function capture() {
   const preparing = prepare()
-  const { session, environment } = await openSession(localRunner({ workersPerBrowser: workers }))
+  const { session, environment } = await openSession(localRunner({ workersPerBrowser: mostPages }))
   times.openedBrowser = Date.now()
 
   const description: MachineDescription = {
     environment,
     rendererId: process.env.REFRACTO_RENDERER ?? "unknown",
-    workers
+    workers: surePages
   }
 
   await run.sayReady(JSON.stringify(description))
 
   if (!(await captureWarm(session, preparing))) {
-    await captureWith(session, await preparing, { next: takeTask })
+    await captureWith(session, await preparing, { next: async (_site, page) => (page < surePages ? takeTask() : null) })
   }
 }
 
@@ -84,15 +95,21 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
     return false
   }
 
-  const warmUp = takeInTurn(loaded.settings.examples.slice(0, workers * WARM_UP_STORIES))
-  let warmingUp = workers
+  const warmUp = createWarmUp({
+    stories: loaded.settings.examples,
+    sure: surePages,
+    isOver: preparing,
+    measure: readProcessorTimes
+  })
+
+  let warmingUp = mostPages
   const { promise: isWarm, resolve: endWarmUp } = Promise.withResolvers<void>()
   let isUsable: Promise<boolean> | null = null
 
   await captureWith(session, loaded, {
     isReplacedLater: true,
-    async next(site) {
-      const identity = isPrepared || isUsable ? null : await warmUp()
+    async next(site, page) {
+      const identity = isUsable ? null : await warmUp.next(page)
 
       if (identity) {
         return { identity, known: null }
@@ -103,6 +120,9 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
         warmingUp -= 1
 
         if (warmingUp === 0) {
+          times.warmedUp = Date.now()
+          times.load = warmUp.load()
+          times.pages = (await warmUp.isWanted(mostPages - 1)) ? mostPages : surePages
           endWarmUp()
         }
 
@@ -110,7 +130,7 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
         isUsable ??= replaceStorybook(loaded, prepared, site)
       }
 
-      return (await isUsable) ? takeTask() : null
+      return (await isUsable) && (await warmUp.isWanted(page)) ? takeTask() : null
     }
   })
 
@@ -118,7 +138,11 @@ async function captureWarm(session: CaptureSession, preparing: Promise<Loaded>):
 }
 
 /** Lets the pages go on with this run's Storybook. Returns false if that could change a picture. */
-async function replaceStorybook(loaded: Loaded, { settings, storybook }: Loaded, site: SiteServer): Promise<boolean> {
+async function replaceStorybook(
+  loaded: Loaded,
+  { fileNames, settings, storybook }: Loaded,
+  site: SiteServer
+): Promise<boolean> {
   const { examples: _last, ...before } = loaded.settings
   const { examples: _new, ...now } = settings
 
@@ -126,7 +150,7 @@ async function replaceStorybook(loaded: Loaded, { settings, storybook }: Loaded,
     return false
   }
 
-  loaded.storybook = storybook
+  Object.assign(loaded, { storybook, fileNames })
 
   return true
 }
@@ -134,11 +158,14 @@ async function replaceStorybook(loaded: Loaded, { settings, storybook }: Loaded,
 async function captureWith(
   session: CaptureSession,
   loaded: Loaded,
-  { next, isReplacedLater }: { next(site: SiteServer): Promise<PlannedStory | null>; isReplacedLater?: boolean }
+  options: { next(site: SiteServer, page: number): Promise<PlannedStory | null>; isReplacedLater?: boolean }
 ): Promise<void> {
+  const { next, isReplacedLater } = options
   const { axeVersion, examples: _examples, ...settings } = loaded.settings
   const readFile = (file: string) => loaded.storybook.readSiteFile(file)
   const axe = await readAxeFile(new URL("axe.js", import.meta.url))
+  const cache = objectCache(objects, `checks/${settings.stabilizers.id.slice(0, 8)}`)
+  checks = axeVersion ? cache : null
   const site = await serveSite(readFile, axeVersion ? { [AXE_PATH]: axe } : {}, { isReplacedLater })
 
   await captureStories({
@@ -147,16 +174,11 @@ async function captureWith(
     site,
     readSiteFile: readFile,
     readSource: (file) => loaded.storybook.readSource(file),
-    accessibility: axeVersion
-      ? {
-          axe: { version: axeVersion },
-          cache: objectCache(objects, `checks/${settings.stabilizers.id.slice(0, 8)}`)
-        }
-      : null,
+    accessibility: axeVersion ? { axe: { version: axeVersion }, cache } : null,
     blobs: imagesIn(objects),
-    workers,
-    next: () => next(site),
-    onCaptured: answer
+    workers: mostPages,
+    next: (page) => next(site, page),
+    onCaptured: (story) => answer(story, loaded.fileNames)
   })
 }
 
@@ -171,22 +193,40 @@ async function takeTask(): Promise<PlannedStory | null> {
   return story
 }
 
-function answer({ readTrace, requestedFiles, result }: CapturedStory) {
+/** Sends an answer once its pictures are saved. The page doesn't wait for that. */
+function answer({ readTrace, requestedFiles, result, stepTimes }: CapturedStory, { shorten }: FileNames) {
   const { id, startedStory } = taken.get(result.key)!
+  const finishedStory = Date.now()
+  const ms = finishedStory - startedStory
+  const trace = readTrace()
 
   const machineAnswer: MachineAnswer = {
     result,
-    trace: readTrace(),
-    requestedFiles,
-    times: { ...times, startedStory, finishedStory: Date.now(), processor: measureProcessors() - workBefore }
+    trace: { ...trace, files: shorten(trace.files) },
+    requestedFiles: shorten(requestedFiles),
+    stepTimes,
+    times: {
+      ...times,
+      startedStory,
+      finishedStory,
+      roundTripMs: run.roundTripMs(),
+      processor: readProcessorTimes().worked - workBefore
+    }
   }
 
-  run.answer(id, JSON.stringify(machineAnswer))
+  run.answer(id, JSON.stringify(machineAnswer), {
+    isSaved: whenWritten(),
+    // The next run probably captures the story once, because its look is approved by then.
+    report: { ms, nextMs: Math.round(ms - (stepTimes.repeat ?? 0)), note: checks?.keyOf(result.key) }
+  })
 }
+
+type FileNames = ReturnType<typeof createFileNames>
 
 interface Loaded {
   settings: MachineSettings
   storybook: Awaited<ReturnType<typeof unpackStorybook>>
+  fileNames: FileNames
 }
 
 /** Gets the Storybook while the browser starts. */
@@ -206,10 +246,13 @@ async function load({ files: name, settings }: Preparation): Promise<Loaded> {
     throw new Error("The farm has lost this Storybook.")
   }
 
-  return { settings: JSON.parse(settings), storybook: await unpackStorybook(files.bytes) }
+  const storybook = await unpackStorybook(files.bytes)
+
+  return { settings: JSON.parse(settings), storybook, fileNames: createFileNames(storybook.siteFiles.keys()) }
 }
 
-/** Adds up how long each processor has worked since the machine started. */
-function measureProcessors(): number {
-  return sumBy(cpus(), ({ times }) => times.user + times.nice + times.sys + times.irq)
+function readProcessorTimes(): ProcessorTimes {
+  const worked = sumBy(cpus(), ({ times }) => times.user + times.nice + times.sys + times.irq)
+
+  return { worked, all: worked + sumBy(cpus(), ({ times }) => times.idle) }
 }

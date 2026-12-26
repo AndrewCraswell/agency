@@ -101,7 +101,9 @@
     "packages/refracto": {
       "entry": [
         "refracto.config.ts",
+        "benchmark/farm.ts",
         "src/engine/comparisonThread.ts!",
+        "src/farm/{machine.ts,start.mjs}!",
         "src/web/**/*.stories.tsx",
         "src/fixtures/testStorybook/*.{ts,tsx}",
         ".storybook/{main,preview}.ts{,x}"
@@ -109,7 +111,8 @@
       "ignoreDependencies": ["@chromatic-com/storybook", "@storybook/addon-a11y", "@storybook/addon-vitest"]
     },
     "packages/refracto-cloudflare": {
-      "entry": ["src/worker.ts!"]
+      "entry": ["src/farm/farmWorker.ts!", "src/worker.ts!"],
+      "ignoreDependencies": ["cloudflare"]
     },
     "packages/refracto-container": {
       "entry": ["image/server.mjs!"]

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Capture on a farm: many machines in your own cloud share a run, and get ready while the Storybook is built.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

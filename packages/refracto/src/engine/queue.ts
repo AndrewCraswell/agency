@@ -8,18 +8,18 @@ export interface QueueWorker<Item> {
  * If a worker rejects, the others finish their current item and stop.
  */
 export async function runQueue<Item>(options: {
-  next(this: void): Promise<Item | null>
+  next(this: void, worker: number): Promise<Item | null>
   workers: number
   startWorker(this: void): Promise<QueueWorker<Item>>
 }): Promise<void> {
   const { next, startWorker, workers } = options
   let stopped = false
 
-  async function work() {
+  async function work(index: number) {
     const worker = await startWorker()
 
     try {
-      for (let item = await next(); item !== null && !stopped; item = await next()) {
+      for (let item = await next(index); item !== null && !stopped; item = await next(index)) {
         await worker.run(item)
       }
     } catch (error) {
@@ -30,7 +30,7 @@ export async function runQueue<Item>(options: {
     }
   }
 
-  const outcomes = await Promise.allSettled(Array.from({ length: workers }, work))
+  const outcomes = await Promise.allSettled(Array.from({ length: workers }, (_value, index) => work(index)))
   const failure = outcomes.find((outcome) => outcome.status === "rejected")
 
   if (failure) {
