@@ -440,7 +440,8 @@ function findOwnIds({ contents }: Bundle): ReadonlyMap<string, readonly string[]
 
 /**
  * Whether the start script loads files only in the ways of webpack and Rspack. Anything else gets the ID of each file, too, and
- * could do something for some of them, such as `e<8&&…`. No search for an ID finds all ways to write that.
+ * could do something for some of them, such as `e<8&&…`. No search for an ID finds all ways to write that. An escape could be a
+ * part of an ID, so a script with one isn't known either.
  */
 function hasOnlyKnownLoaders(script: string): boolean {
   const set = [...script.matchAll(LOADING_SET)].map(([, name]) => name!)
@@ -448,6 +449,7 @@ function hasOnlyKnownLoaders(script: string): boolean {
   return (
     ["e", "f"].every((name) => set.includes(name)) &&
     new Set(set).size === set.length &&
+    !/\\[xu]/.test(script) &&
     [...script.matchAll(LOADER_LIST)].every(([, known]) => known !== undefined)
   )
 }
@@ -470,7 +472,9 @@ function findEffects(bundle: Bundle, starts: readonly StartScript[]): ReadonlyMa
   const startWords = new Set([...startText.matchAll(WORD)].map(([word]) => readFileId(word)))
   const patterns = findPatterns(startText)
 
+  // An ID with a special letter or an escape can look different in each file, such as `"über"`, `über`, and `"\xfcber"`.
   const hasRule = (id: string) =>
+    /[^ -~]|\\/.test(id) ||
     startWords.has(id) ||
     QUOTES.some((quote) => startText.includes(quote + id + quote)) ||
     patterns === null ||

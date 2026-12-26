@@ -460,6 +460,9 @@ describe("a build with many modules in one file", () => {
       ["a table for a number", 9, `n.f.consumes=e=>({9:["./src/label.js"]}[e]||[]).map(n)`],
       ["a table for a name", "extra", `n.f.consumes=e=>({extra:["./src/label.js"]}[e]||[]).map(n)`],
       ["a table for a name in quotes", "src/extra", `n.f.consumes=e=>({"src/extra":["./src/label.js"]}[e]||[]).map(n)`],
+      ["a table for a name with a special letter", "über", `n.f.consumes=e=>({über:["./src/label.js"]}[e]||[]).map(n)`],
+      ["a name with an escape", "extra", `n.f.consumes=e=>{"\\x65xtra"===e&&n("./src/label.js")}`],
+      ["a name with a long escape", "extra", `n.f.consumes=e=>{"\\u0065xtra"===e&&n("./src/label.js")}`],
       ["a comparison", 9, `n.f.consumes=e=>{9===e&&n("./src/label.js")}`],
       ["a list of numbers", 9, `n.f.consumes=e=>{/^(5|9)$/.test(e)&&n("./src/label.js")}`],
       ["a range of numbers", 3, `n.f.consumes=e=>{/^[1-5]$/.test(e)&&n("./src/label.js")}`],
@@ -494,6 +497,20 @@ describe("a build with many modules in one file", () => {
         )
 
       expect(findSame(await read(buildWith(7)), await read(buildWith(9)))).toEqual([])
+    })
+
+    it("notices the new ID when only the start script writes it without an escape", async () => {
+      const buildWith = async (id: number | string) => {
+        const buildDir = await editFiles(await renameSharedFile(build(), id), /^(?!runtime).*\.js$/, (script) =>
+          script.replaceAll('"über"', '"\\xfcber"')
+        )
+
+        return editFiles(buildDir, /^runtime/, (script) =>
+          script.replace("n.e=", `n.f.consumes=e=>{"über"===e&&n("./src/label.js")};n.e=`)
+        )
+      }
+
+      expect(findSame(await read(buildWith(7)), await read(buildWith("über")))).toEqual([])
     })
 
     it("notices the new ID when two files have it", async () => {
