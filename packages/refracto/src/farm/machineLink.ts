@@ -11,6 +11,7 @@ export function connectToRun(
   { onTasks, pages }: { onTasks(this: void, tasks: readonly Task[]): void; pages(this: void): number }
 ) {
   const ready: Task[] = []
+  let asked = 0
   let isFinished = false
   let roundTripMs = 0
   /** An answer that doesn't arrive stops the machine. Another one then does its tasks. */
@@ -37,9 +38,15 @@ export function connectToRun(
 
   const post = (path: string, body: string) => send(`/run${path}`, { method: "POST", body })
 
-  async function ask(request: Omit<WorkRequest, "pages">) {
+  async function ask(request: Omit<WorkRequest, "number" | "pages">) {
     const askedAt = Date.now()
-    const response = await post("/work", JSON.stringify({ ...request, pages: pages() } satisfies WorkRequest))
+    asked += 1
+
+    const response = await post(
+      "/work",
+      JSON.stringify({ ...request, number: asked, pages: pages() } satisfies WorkRequest)
+    )
+
     const work: WorkResponse = await response.json()
 
     // Without any work, the farm keeps the question open on purpose.

@@ -56,6 +56,7 @@ export async function createProject() {
           | "accessibilityCacheDir"
           | "blobs"
           | "farm"
+          | "fingerprintStories"
           | "modes"
           | "onlyChangedSince"
           | "part"

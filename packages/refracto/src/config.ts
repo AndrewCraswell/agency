@@ -35,7 +35,7 @@ export interface RefractoConfig {
   targetMs?: number
   /** The most machines of a farm that a run may use, even if it then takes longer. Defaults to 200. */
   machines?: number
-  /** Where pictures are. With a farm, this has to be the place where the farm keeps them, which is also the default. */
+  /** Where pictures are. Leave it out with a farm, which keeps them itself. */
   blobs?: BlobStore
   records?: RecordStore
   /** Where `refracto follow` saves the Storybook of each run. Without it, a dashboard can't open them. */

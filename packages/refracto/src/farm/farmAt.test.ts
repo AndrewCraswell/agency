@@ -30,6 +30,8 @@ async function openRun({ disturb = (response: Response) => response } = {}) {
     return request.url.includes("/answers") ? disturb(response) : response
   })
 
+  let requests = 0
+
   const session = await farmAt({ address: FARM, key: "a key" }).open({
     ...plan,
     project: "shop",
@@ -39,6 +41,7 @@ async function openRun({ disturb = (response: Response) => response } = {}) {
   async function work(answers: [number, string][] = []) {
     const body = JSON.stringify({
       answers: answers.map(([id, text]) => [id, text, { ms: 100 }]),
+      number: (requests += 1),
       isAhead: false,
       pages: 1
     })

@@ -128,7 +128,11 @@ function isNamedByContent(pathname: string): boolean {
   return /[-.][\w-]{8,}\.\w+$/.test(pathname)
 }
 
-/** A browser may keep a file if the new Storybook has the same one, or has none and never asks for it. */
+/**
+ * A browser may keep a file if the new Storybook has the same one, or has none and never asks for it. That is only sure for
+ * code with a hash in its name, because the name has to be written out where it is used. A Storybook can put any other name
+ * together while it runs, such as `product-${kind}.png`.
+ */
 function areSafeToKeep(
   kept: ReadonlyMap<string, Uint8Array | null>,
   newFiles: ReadonlyMap<string, Uint8Array>
@@ -139,7 +143,13 @@ function areSafeToKeep(
     const newBytes = newFiles.get(file)
 
     if (!newBytes) {
-      gone.add(readNameEnd(file, file.lastIndexOf(".")))
+      const nameEnd = readNameEnd(file, file.lastIndexOf("."))
+
+      if (!/\.(?:css|js|mjs)$/.test(file) || !/[\dA-Z_]/.test(nameEnd)) {
+        return false
+      }
+
+      gone.add(nameEnd)
     } else if (!bytes || Buffer.compare(bytes, newBytes) !== 0) {
       return false
     }

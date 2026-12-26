@@ -245,8 +245,9 @@ export default defineConfig({
 Then `refracto run` works as before, also on your own computer. A workflow on GitHub doesn't need the key. Give its job
 the permission `id-token: write` instead, and name the repository in the farm's settings.
 
-Let `refracto run` build the Storybook. The farm's machines then get ready during the build. The first run of a project
-costs more, because every picture is new and the farm doesn't know the stories yet.
+The farm keeps the pictures itself, so leave out `blobs`. Let `refracto run` build the Storybook. The farm's machines
+then get ready during the build. The first run of a project costs more, because every picture is new and the farm
+doesn't know the stories yet.
 
 A run takes up to 30 seconds from the finished Storybook to the last result. The farm uses as few machines as it can for
 that, and adds some when a run falls behind. To pay less, give it more time:

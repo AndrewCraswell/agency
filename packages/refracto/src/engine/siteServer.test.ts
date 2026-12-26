@@ -82,6 +82,17 @@ it.each([
   expect(await site.replaceFiles(next)).toBe(isSafe)
 })
 
+it.each(["product-thumbnail.png", "chunk-settings.js"])(
+  "doesn't let browsers go on without %s, because code can put such a name together",
+  async (file) => {
+    const site = await serveSite(async () => Buffer.from("content"), {}, { isReplacedLater: true })
+    onTestFinished(() => site.close())
+    await fetch(`${site.url}/${file}`)
+
+    expect(await site.replaceFiles(new Map([["other.js", Buffer.from("load(kind)")]]))).toBe(false)
+  }
+)
+
 it("serves the next Storybook, and counts the files that browsers already have from the last one", async () => {
   const site = await serveSite(async (file) => Buffer.from(`last ${file}`), {}, { isReplacedLater: true })
   onTestFinished(() => site.close())

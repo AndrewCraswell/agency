@@ -1,6 +1,13 @@
 import { expect, it } from "vite-plus/test"
 import { compressText } from "./compressedText.ts"
-import { createCoordinator, type Coordinator, type LastRun, type RunPlan, type WorkResponse } from "./coordinator.ts"
+import {
+  createCoordinator,
+  type Coordinator,
+  type LastRun,
+  type RunPlan,
+  type WorkRequest,
+  type WorkResponse
+} from "./coordinator.ts"
 
 const PREPARATION = { files: "the Storybook", settings: "the settings" }
 
@@ -25,6 +32,8 @@ function openRun({ lastRun = null, ...plan }: Partial<RunPlan> & { lastRun?: Las
     onNeeded: (machines) => started.push(...machines)
   })
 
+  let requests = 0
+
   const ask = (method: string, path: string, body?: BodyInit) =>
     new Request(`http://farm${path}`, { method, body: body ?? null })
 
@@ -37,8 +46,13 @@ function openRun({ lastRun = null, ...plan }: Partial<RunPlan> & { lastRun?: Las
       const named = tasks.map((name) => ({ name, text: name }))
       await coordinator.answerClient(ask("PUT", "/tasks", await compressText(JSON.stringify(named))))
     },
-    async work(this: void, machine: number, answers: [id: number, text: string, memory: { ms: number }][] = []) {
-      const body = JSON.stringify({ answers, isAhead: false, pages: 1 })
+    async work(
+      this: void,
+      machine: number,
+      answers: [id: number, text: string, memory: { ms: number }][] = [],
+      number = (requests += 1)
+    ) {
+      const body = JSON.stringify({ number, answers, isAhead: false, pages: 1 } satisfies WorkRequest)
       const response = await coordinator.answerMachine(String(machine), ask("POST", "/work", body))
       const work: WorkResponse = await response.json()
 
@@ -134,4 +148,17 @@ it.each([
 
   expect(coordinator.isOver()).toBe(true)
   expect(started.length).toBeLessThan(10)
+})
+
+it("gives a machine the same work again when the answer got lost on its way", async () => {
+  const { share, work } = openRun({ machines: 1 })
+  await share(["button", "card"])
+  const lost = await work(0, [], 100)
+
+  expect(lost.tasks).not.toEqual([])
+  expect(await work(0, [], 100)).toEqual(lost)
+
+  const answers = lost.tasks.map(({ id }): [number, string, { ms: number }] => [id, "done", { ms: 100 }])
+
+  expect((await work(0, answers, 101)).isFinished).toBe(true)
 })

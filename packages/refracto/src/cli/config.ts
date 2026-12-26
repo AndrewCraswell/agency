@@ -123,6 +123,13 @@ export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
 
   const config = parsed.data
 
+  // Its machines keep the pictures in the farm, so a review would look for them in the wrong place.
+  if (config.farm && config.blobs) {
+    throw new Error(
+      `${found?.filepath ?? "The config"} has a problem.\nA farm keeps the pictures itself. Leave out \`blobs\`.`
+    )
+  }
+
   return {
     configFile: found && path.relative(projectDir, found.filepath),
     project: config.project ?? (await readPackageName(projectDir)),

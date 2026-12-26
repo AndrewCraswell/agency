@@ -37,7 +37,8 @@ async function openCloud() {
   const objects = r2FromEnvironment(process.env)
 
   return {
-    blobs: imagesIn(objects),
+    // A farm keeps the pictures itself. For the dashboard to find them, both need the same bucket.
+    ...(!process.env.REFRACTO_FARM && { blobs: imagesIn(objects) }),
     records: { ...localFiles(), ...runsIn(objects, PROJECT) },
     storybooks: storybooksIn(objects, PROJECT, { takesForks: process.env.FORK_STORYBOOKS === "true" })
   }

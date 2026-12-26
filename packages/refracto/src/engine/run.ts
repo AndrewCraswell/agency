@@ -94,11 +94,17 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     throw new Error("This Storybook has no stories to capture.")
   }
 
+  const opening = options.farm ? openFarmCrew(options.farm, options) : openLocalCrew(options)
+
   const [crew, settings, fingerprints] = await Promise.all([
-    options.farm ? openFarmCrew(options.farm, options) : openLocalCrew(options),
+    opening,
     identifySettings(options),
     options.fingerprintStories?.(buildDir) ?? null
-  ])
+  ]).catch(async (error: Error) => {
+    // Its browsers would stay open, and keep this program running.
+    await opening.then((crew) => crew.close()).catch(() => undefined)
+    throw error
+  })
 
   try {
     const { environment, rendererId } = crew

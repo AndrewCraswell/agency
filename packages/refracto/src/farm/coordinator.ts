@@ -19,6 +19,8 @@ const SILENCE_LIMIT_MS = SIGN_OF_LIFE_MS * 4
 
 export interface WorkRequest {
   /** The tasks that this machine has finished, with their answers. */
+  /** Counts up with each request. The same number again means that the answer got lost. */
+  number: number
   answers: readonly (readonly [id: number, text: string, report: TaskReport])[]
   /** Whether it still has work. Then it doesn't wait for more. */
   isAhead: boolean
@@ -64,6 +66,9 @@ const USUAL_PAGES = 2
 /** How much of the time goes to sending the Storybook, to the first story, and to the last answer. */
 const AROUND_MS = 3000
 
+/** Of how many requests a machine can still ask for the answer again. It has one on its way for each page, and one more. */
+const MOST_REQUESTS = 50
+
 /** How many lost machines get another one in their place. If more are lost, the farm itself has a problem. */
 const MOST_REPLACED = 5
 
@@ -97,6 +102,8 @@ export function createCoordinator(options: {
   const late = new Set<string>()
   /** The ones that got work, with how many tasks each does at once. */
   const crew = new Map<string, number>()
+  /** The last answers that each machine got, by the number of its request. */
+  const given = new Map<string, Map<number, Promise<WorkResponse>>>()
   let count = 0
   /** How many machines the run needs. The others may go. */
   let wanted = 0
@@ -225,6 +232,17 @@ export function createCoordinator(options: {
     }
   }
 
+  /** Gives the same answer to the same request, because the tasks in a lost one would otherwise never be done. */
+  function workOnce(machine: string, request: WorkRequest): Promise<WorkResponse> {
+    const known = given.get(machine) ?? new Map<number, Promise<WorkResponse>>()
+    const response = known.get(request.number) ?? work(machine, request)
+    known.set(request.number, response)
+    known.delete(request.number - MOST_REQUESTS)
+    given.set(machine, known)
+
+    return response
+  }
+
   async function work(machine: string, { answers, isAhead, pages }: WorkRequest): Promise<WorkResponse> {
     for (const [id, answer, report] of answers) {
       if (queue?.finish(machine, id, report, { isUsual: !late.has(machine) })) {
@@ -331,7 +349,7 @@ export function createCoordinator(options: {
         }
 
         case "POST /work": {
-          return answerWith(await work(machine, await request.json()))
+          return answerWith(await workOnce(machine, await request.json()))
         }
 
         case "POST /problem": {
