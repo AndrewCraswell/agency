@@ -245,6 +245,13 @@ describe("repeatable pages", () => {
     expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 2, unstable: 0 })
   })
 
+  it("doesn't wait for its own time limit when that is short", async () => {
+    const project = await createProject()
+    const run = await project.run({ still: `root.innerHTML = "<h1>Still</h1>"` }, { timeoutMs: 1000 })
+
+    expect(run.results.map(({ outcome }) => outcome)).toMatchObject([{ status: "captured" }])
+  })
+
   it("waits until a number has counted up", async () => {
     const project = await createProject()
     const show = `root.innerHTML = "<h1>1000</h1>"`

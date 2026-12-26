@@ -170,7 +170,8 @@ export async function waitForStory({
   let startedMs: number | null = null
 
   const failAfter = async (ms: number, message: string): Promise<StoryFailure> => {
-    await new Promise((resolve) => setTimeout(resolve, ms))
+    // Not with the page's `setTimeout`, because the stabilizers would wait for this timer as if it were the story's.
+    await new Promise((resolve) => AbortSignal.timeout(ms).addEventListener("abort", resolve))
 
     return { status: "failed", reason: "timeout", message: `${message} within ${ms / 1000} seconds.` }
   }
@@ -275,8 +276,11 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
   try {
     return await Promise.race([
       settle(),
+      // Like the time limit of the story, this one has to stay out of the stabilizers' sight.
       new Promise<Rest>((resolve) =>
-        setTimeout(() => resolve({ isStill: false, waitingFor: stabilizers?.current() ?? null }), timeoutMs)
+        AbortSignal.timeout(timeoutMs).addEventListener("abort", () =>
+          resolve({ isStill: false, waitingFor: stabilizers?.current() ?? null })
+        )
       )
     ])
   } finally {
