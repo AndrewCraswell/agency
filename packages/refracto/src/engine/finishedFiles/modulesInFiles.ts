@@ -1,6 +1,6 @@
 import { hashBytes } from "../../hash.ts"
 import { readNames, type FinishedStorybook, type Piece, type StoryList } from "./pieces.ts"
-import { findEndOfValue, findNextCode } from "./scriptText.ts"
+import { findEndOfValue, findNextCode, findPatterns } from "./scriptText.ts"
 
 /*
  * webpack and Rspack put many modules into one file: `push([["8y"],{"./src/Button.tsx"(e,t,n){…}}])`. Each has its path as a
@@ -432,7 +432,8 @@ function findOwnIds({ contents }: Bundle): ReadonlyMap<string, readonly string[]
  * that two files can have different versions of one. Then it depends on the files, and their order, which one a story gets.
  *
  * Leaves out each ID that can mean more than that. The script that starts the page can have a rule for an ID, such as for
- * packages that several apps share. Any mention of the ID counts as one.
+ * packages that several apps share. Any mention of the ID counts as one, and so does a pattern that fits it, because webpack
+ * and Rspack write 5, 6, and 7 as `[5-7]`.
  */
 function findEffects(bundle: Bundle, starts: readonly StartScript[]): ReadonlyMap<string, string> {
   const { codeById, contents, toRun } = bundle
@@ -441,7 +442,13 @@ function findEffects(bundle: Bundle, starts: readonly StartScript[]): ReadonlyMa
   const groups = Map.groupBy(ownIds.keys(), (file) => JSON.stringify(ownIds.get(file)!.toSorted()))
   const startText = starts.map(({ text }) => text).join("\n")
   const startWords = new Set([...startText.matchAll(WORD)].map(([word]) => readFileId(word)))
-  const hasRule = (id: string) => startWords.has(id) || QUOTES.some((quote) => startText.includes(quote + id + quote))
+  const patterns = findPatterns(startText)
+
+  const hasRule = (id: string) =>
+    startWords.has(id) ||
+    QUOTES.some((quote) => startText.includes(quote + id + quote)) ||
+    patterns === null ||
+    patterns.some((pattern) => pattern.test(id))
 
   const describeFile = (file: string): string => {
     const { hash, modules } = contents.get(file)!

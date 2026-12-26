@@ -1025,8 +1025,8 @@ does to load each file, and not the ID:
 
 The ID itself still counts whenever it could mean more than that:
 
-- The script that starts the page mentions it. That script can have a rule for an ID, such as for packages that several apps
-  share.
+- The script that starts the page mentions it, or has a pattern that fits it, such as `[5-9]`. That script can have a rule for
+  an ID, such as for packages that several apps share.
 - Refracto doesn't recognize that script, or can't tell which style sheet comes with which ID.
 - No file has the ID, or more than one has it. webpack sometimes writes files with exactly the same modules, which then have
   all of their IDs in common. It's chance which of them a story gets, so their IDs only count if the files don't all do the same.

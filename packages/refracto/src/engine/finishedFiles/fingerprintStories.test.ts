@@ -462,6 +462,11 @@ describe("a build with many modules in one file", () => {
       ["a table for a name in quotes", "src/extra", `n.f.more=e=>({"src/extra":["./src/label.js"]}[e]||[]).map(n)`],
       ["a comparison", 9, `n.f.more=e=>{9===e&&n("./src/label.js")}`],
       ["a list of numbers", 9, `n.f.more=e=>{/^(5|9)$/.test(e)&&n("./src/label.js")}`],
+      ["a range of numbers", 3, `n.f.more=e=>{/^[1-5]$/.test(e)&&n("./src/label.js")}`],
+      ["a range that only has the old one", 4, `n.f.more=e=>{/^[5-9]$/.test(e)&&(globalThis.theme="red")}`],
+      ["numbers that start with the same digit", 19, `n.f.more=e=>{/^(1[89]|5)$/.test(e)&&n("./src/label.js")}`],
+      ["a pattern that ignores capitals", "extra", `n.f.more=e=>{/^EXTR[A-C]$/i.test(e)&&n("./src/label.js")}`],
+      ["something that it can't read", 9, `n.f.more=e=>{n("./src/label.js"}`],
       ["a short way to write the number", 1000, `n.f.more=e=>{1e3===e&&n("./src/label.js")}`]
     ])("notices the new ID when the start script has a rule for it, as %s", async (_name, id, rule) => {
       const buildWith = async (used: number | string) =>
