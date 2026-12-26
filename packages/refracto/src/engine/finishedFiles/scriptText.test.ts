@@ -7,6 +7,7 @@ describe("findEndOfValue", () => {
     ["a template with values in it", "`}${{ a: `}` }.a}}`"],
     ["a regular expression with a quote", `/["'}/]/g.test(e)`],
     ["a regular expression after a condition", `function(e){if(e)/"/.test(e)}`],
+    ["a regular expression after a condition that waits", `async e=>{for await(let t of e)/"/.test(t)}`],
     ["a regular expression after a block", `function(e){if(e){}/"/.test(e)}`],
     ["a regular expression after a failed attempt", `function(e){try{e()}catch{}/["'(]/.test(e)}`],
     ["a regular expression after a case with a block", `function(e){switch(e){case e?1:2:{e()}/["'(]/.test(e)}}`],

@@ -173,7 +173,10 @@ function moveOn(reader: Reader, kind: PartKind, part: string): boolean {
   }
 
   if (kind === "word") {
-    reader.last = [".", "?.", "#"].includes(last) ? "a" : part
+    // `for await (…)` is a condition, like `for (…)`.
+    if (last !== "for" || part !== "await") {
+      reader.last = [".", "?.", "#"].includes(last) ? "a" : part
+    }
 
     return true
   }

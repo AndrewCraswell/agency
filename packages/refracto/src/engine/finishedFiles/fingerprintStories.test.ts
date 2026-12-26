@@ -158,6 +158,14 @@ describe("a build with a file for each story file", () => {
     expect(findSame(before, after)).toEqual(["button", "menu"])
   })
 
+  it("doesn't take the modules of another bundler for a list of stories", async () => {
+    const modules = Object.keys(stories).map((id) => `"./src/${id}.stories.ts":(e,t,n)=>{n("./src/menu.stories.ts")}`)
+    const buildDir = await createFakeViteStorybook(stories)
+    await editFiles(buildDir, /iframe-/, () => `({${modules.join(",")}})`)
+
+    expect(await readReason(buildDir)).toContain("doesn’t recognize the finished files")
+  })
+
   it("covers what Vite built, and not the files that are only copied", async () => {
     const { covers } = await read(createFakeViteStorybook(stories, { files: { "assets/a-1.png": "", "logo.svg": "" } }))
 
@@ -255,6 +263,10 @@ describe("a build with many modules in one file", () => {
     ["data that looks like the line of a story", (text) => `draw({"${text}":["./src/menu.stories.ts","${text}"]})`],
     ["a method that looks as if it loads a file", (text) => `draw.e("${text}").then(draw)`],
     ["a word in a regular expression", (text) => `try{draw()}catch{}/^${text}$/.test(id)`],
+    [
+      "a method of an app's own object that hides the loader",
+      (text) => `[1].map(function(n){n.e("${text}").then(draw)})`
+    ],
     ["the name of a field", (text) => `draw(new class extends Object{${text}=1})`]
   ])("notices a change to %s", async (_name, write) => {
     // Both words are the IDs of files, too.
@@ -262,6 +274,75 @@ describe("a build with many modules in one file", () => {
     const after = await read(build({ button: `load('./src/size.js');${write("menu")}` }))
 
     expect(findSame(before, after)).toEqual(["card", "menu"])
+  })
+
+  it("notices a change to how a story is imported", async () => {
+    const withType = async (type: number) =>
+      editFiles(await build(), /\.js$/, (script) =>
+        script
+          .replaceAll(/"menu"(?=[\],])/g, "7")
+          .replaceAll(/"button"(?=[\],])/g, "9")
+          .replaceAll(/(?<=\["\.\/src\/card\.stories\.ts",)/g, `${type},`)
+      )
+
+    expect(findSame(await read(withType(7)), await read(withType(9)))).toEqual(["button", "menu"])
+  })
+
+  it("notices a change to a story that another one gets from the list", async () => {
+    const card = String.raw`load("./src lazy recursive ^\\.\\/.*$")("./menu.stories.ts")`
+    const before = await read(build({ card }))
+    const after = await read(build({ card, menu: "draw('Bigger menu',load('./src/items.js'))" }))
+
+    expect(findSame(before, after)).toEqual(["button"])
+    expect(after.shared).toBe(before.shared)
+  })
+
+  it.each([
+    `load.e("dialog").then(load.bind(load,"./src/size.js"))`,
+    `load.e("dialog","high").then(load.bind(load,"./src/size.js"))`,
+    `load.e(/*! import() */ "dialog").then(()=>load("./src/size.js"))`,
+    `load.e(1e3).then(()=>load("./src/size.js"))`
+  ])("notices a new style of what a story loads later with %s", async (card) => {
+    const before = await read(build({ card }))
+    const after = await read(build({ card }, { styles: { dialog: "h1{color:red}", 1000: "h1{color:red}" } }))
+
+    // Only the scripts that use it changed, so the other stories would stay the same without the second style.
+    expect(findSame(before, after)).not.toContain("card")
+  })
+
+  it("notices a new style that it can't connect to a story", async () => {
+    const before = await read(build())
+    const after = await read(build({}, { files: { "card.css": "h1{color:red}" } }))
+
+    expect(findSame(before, after)).toEqual([])
+  })
+
+  it("notices a change to code after text that looks like a link to a source map", async () => {
+    const withSize = (size: string) =>
+      read(build({}, { modules: { "./src/size.js": `var a="//# sourceMappingURL=";module.exports="${size}"` } }))
+
+    expect(findSame(await withSize("small"), await withSize("large"))).toEqual(["card", "menu"])
+  })
+
+  it("notices a change to code of the app in the script that starts the page", async () => {
+    const withColor = async (color: string) =>
+      editFiles(await build(), /^runtime/, (script) => `${script};var t={};t.h=()=>"${color}"`)
+
+    expect(findSame(await read(withColor("fade")), await read(withColor("beef")))).toEqual([])
+  })
+
+  it("reads names with letters that the bundler wrote as numbers", async () => {
+    const withName = async (text: string) =>
+      editFiles(
+        await build(
+          { card: "draw(load('./src/über.js'))" },
+          { modules: { "./src/über.js": `module.exports='${text}'` } }
+        ),
+        /^card/,
+        (script) => script.replace("ü", String.raw`\xfc`)
+      )
+
+    expect(findSame(await read(withName("one")), await read(withName("two")))).toEqual(["button", "menu"])
   })
 
   it("notices a change to text in a style sheet that looks like a comment", async () => {
@@ -306,10 +387,7 @@ describe("a build with many modules in one file", () => {
   })
 
   it("isn't confused by a bundle that was only copied", async () => {
-    const files = {
-      "chart.js": `(self.webpackChunkchart=self.webpackChunkchart||[]).push([[1],{23:e=>{e.exports=1}}]);`
-    }
-
+    const files = { "chart.js": COPIED_BUNDLE }
     const before = await read(build({}, { files }))
     const after = await read(build({ card: "draw('Bigger card')" }, { files }))
 

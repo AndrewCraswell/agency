@@ -15,6 +15,8 @@ export interface FinishedStorybook {
   /** What each story file adds to that. */
   storyFiles: ReadonlyMap<string, Piece>
   pieces: ReadonlyMap<string, Piece>
+  /** Lists of stories as they are for a story that loads others from them: with the lines, which `pieces` leaves out. */
+  wholeLists: ReadonlyMap<string, Piece>
   /** The files that only hold modules, with the names of those. The modules count, and not the file. */
   modulesByFile: ReadonlyMap<string, readonly string[]>
   /** Says what it means that nothing leads to these pieces: they count for every story, or the build isn't understood. */
@@ -77,6 +79,8 @@ export function followPieces(
   const numbers = new Map<string, number>()
   const found: [hash: string, uses: number[]][] = []
   const queue = [...start]
+  // They are in the order of their numbers, but some can be missing.
+  const firstNumber = ([...known.values()].at(-1) ?? -1) + 1
 
   // The list grows while this goes through it.
   for (const { hash, uses } of queue) {
@@ -87,7 +91,7 @@ export function followPieces(
         return number
       }
 
-      const next = known.size + numbers.size
+      const next = firstNumber + numbers.size
       numbers.set(name, next)
       queue.push(load(name))
 

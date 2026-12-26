@@ -61,12 +61,16 @@ async function fingerprintPage(buildDir: string, page: string): Promise<Fingerpr
     return { fingerprints: null, reason: storybook.reason }
   }
 
-  const { pieces, modulesByFile } = storybook
+  const { pieces, wholeLists, modulesByFile } = storybook
   const load = (name: string) => pieces.get(name)!
   const shared = followPieces([storybook.page], load)
 
+  // The page only uses the line of the current story in these lists, but a story can use all of them.
+  const known = new Map([...shared.numbers].filter(([name]) => !wholeLists.has(name)))
+  const loadForStory = (name: string) => wholeLists.get(name) ?? load(name)
+
   const own = new Map(
-    [...storybook.storyFiles].map(([file, piece]) => [file, followPieces([piece], load, shared.numbers)] as const)
+    [...storybook.storyFiles].map(([file, piece]) => [file, followPieces([piece], loadForStory, known)] as const)
   )
 
   const reached = new Set([shared, ...own.values()].flatMap(({ numbers }) => [...numbers.keys()]))
