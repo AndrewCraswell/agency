@@ -276,8 +276,8 @@ Run these commands in the folder that has the `.storybook` folder. Do step 1 bef
 7. Fix every change that you didn't mean, everything in `rejected`, and what your change caused in `error` and `issues`.
    Leave problems alone that were already there in step 1.
 8. Repeat until only changes that you meant and older problems are left. If you named stories, then run
-   `pnpm exec refracto run` without names, because your change can show up in stories you didn't think of. You don't
-   have to look again at a story whose `share` and `areas` are still the same.
+   `pnpm exec refracto run` without names, because your change can show up in stories you didn't think of. You can skip
+   a story that you have already looked at if `refracto diff` says that its `after` is the same as in that earlier run.
 
 `run` and `status` end with 1 while something needs a fix or a person's review. So 1 is normal at the end, and no reason
 to change more code. 2 means that the command couldn't finish.
