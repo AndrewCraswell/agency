@@ -452,7 +452,7 @@ waiting, because some pages never rest. An unchanged story whose first capture m
 If the second capture matches the baseline, the story passes and is listed as unstable. If the two captures disagree with
 each other, the story is reported as new or changed, and as unstable. The second capture counts whenever the two disagree,
 unless the story failed in it: its image is the one to approve, and accessibility is checked again on that page. A new story
-that looks exactly like its approved image from another environment isn't captured again, because that image has already
+that looks like its approved image from another environment isn't captured again, because that image has already
 shown up twice.
 
 A story that fails also gets a second try, unless it already fails the same way on main. Testing Library gives up on an
@@ -476,9 +476,16 @@ baseline, or took the image that was then approved. The mark is only a label: th
 goes away once someone approves an image whose two captures agreed. Refracto reads the earlier runs only when a story changed
 and its captures agreed.
 
-Any pixel difference counts, however small. In the same environment an unchanged story draws exactly the same pixels, so a
-tolerance would only hide real changes. The [benchmark](benchmark.md#the-same-pixels-every-time) has the counts. Comparing two
-large images takes 0.1 to 0.5 seconds, so it runs on separate threads and doesn't hold up captures.
+**Differences that are too small to see don't count.** Ignoring them is why Refracto compares with `pixelmatch`. Its tolerance
+is 0.01, which is about two of the 255 steps of a color, and less near black. At 0.02, five steps would go unnoticed, and the
+grays `#fafafa` and `#f5f5f5` are only that far apart. Smoothed edges count like everything else, because leaving them out can
+hide a small real change. So can passing every part of a picture that is 99% similar: a dot in a line of text then goes
+unnoticed.
+
+Each story is compared with its approved image, not with the last capture, so small differences can't add up unnoticed. In the
+same environment an unchanged story almost always draws exactly the same pixels anyway. The
+[benchmark](benchmark.md#the-same-pixels-every-time) has the counts. Comparing two large images can take 0.1 seconds or more,
+so it runs on separate threads and doesn't hold up captures.
 
 These made Chromium draw the same page in slightly different ways, and the rendering profile rules each one out:
 

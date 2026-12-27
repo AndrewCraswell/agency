@@ -1,4 +1,5 @@
 import type { Box } from "../contracts/runRecord.ts"
+import type { Picture } from "./pngFiles.ts"
 
 /** Pixels are grouped in squares this wide first, which keeps the grouping fast on tall pages. */
 const CELL = 8
@@ -23,9 +24,12 @@ interface ChangedCells {
   bounds: ReadonlyMap<number, Bounds>
 }
 
-/** Draws boxes around the pixels that differ. Changes that are close together share a box. */
-export function findChangedAreas(before: Uint8Array, after: Uint8Array, width: number, height: number): Box[] {
-  const cells = findChangedCells(before, after, width, height)
+/**
+ * Draws boxes around the changes in the picture of a difference, which are its pixels of one color. Changes that are close
+ * together share a box.
+ */
+export function findChangedAreas({ data, width, height }: Picture, changeColor: readonly number[]): Box[] {
+  const cells = findChangedCells(data, width, height, changeColor)
   let distance = 2
   let areas = groupCells(cells, distance)
 
@@ -39,17 +43,23 @@ export function findChangedAreas(before: Uint8Array, after: Uint8Array, width: n
     .map(({ left, top, right, bottom }) => [left, top, right - left + 1, bottom - top + 1])
 }
 
-function findChangedCells(before: Uint8Array, after: Uint8Array, width: number, height: number): ChangedCells {
+function findChangedCells(
+  data: Uint8Array,
+  width: number,
+  height: number,
+  changeColor: readonly number[]
+): ChangedCells {
   const columns = Math.ceil(width / CELL)
   const bounds = new Map<number, Bounds>()
-  const [pixelsBefore, pixelsAfter] = [readPixels(before), readPixels(after)]
+  const pixels = readPixels(data)
+  const [change] = readPixels(Uint8Array.from([...changeColor, 255]))
 
   for (let y = 0; y < height; y += 1) {
     const row = y * width
     const cellRow = Math.floor(y / CELL) * columns
 
     for (let x = 0; x < width; x += 1) {
-      if (pixelsBefore[row + x] === pixelsAfter[row + x]) {
+      if (pixels[row + x] !== change) {
         continue
       }
 

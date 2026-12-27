@@ -8,8 +8,7 @@ function createImage(width: number, height: number, options: { dots?: number; co
   image.data.fill(255)
 
   for (let dot = 0; dot < (options.dots ?? 0); dot += 1) {
-    // One step darker than white, the smallest change there is.
-    image.data[dot * 4] = 254
+    image.data[dot * 4] = 0
   }
 
   return PNG.sync.write(image, { deflateLevel: options.compression ?? 9 })
@@ -19,12 +18,41 @@ it("treats files with the same pixels as the same image", () => {
   expect(compareImages(createImage(8, 8), createImage(8, 8, { compression: 0 }))).toEqual({ status: "same" })
 })
 
-it("counts the smallest possible color change", () => {
+it("counts each pixel that changed", () => {
   expect(compareImages(createImage(8, 8), createImage(8, 8, { dots: 3 }))).toMatchObject({
     status: "different",
     differentPixels: 3,
     totalPixels: 64,
     sizeChanged: false
+  })
+})
+
+describe("differences that are too small to see", () => {
+  function fill(gray: number, dot = gray): Uint8Array {
+    const image = new PNG({ width: 40, height: 40 })
+    image.data.forEach((_, index) => {
+      image.data[index] = index % 4 === 3 ? 255 : gray
+    })
+    image.data.fill(dot, 0, 3)
+
+    return PNG.sync.write(image)
+  }
+
+  it("ignores them, even when every pixel has one", () => {
+    expect(compareImages(fill(250), fill(248))).toEqual({ status: "same" })
+  })
+
+  it("counts the next gray of a design system", () => {
+    expect(compareImages(fill(250), fill(245))).toMatchObject({ status: "different", differentPixels: 1600 })
+  })
+
+  it("draws and boxes only the changes that count", () => {
+    const result = compareImages(fill(250), fill(249, 0))
+
+    expect(result).toMatchObject({ differentPixels: 1, areas: [[0, 0, 1, 1]] })
+    const { data } = PNG.sync.read(Buffer.from(result.status === "different" ? result.diffPng : []))
+    expect([...data.subarray(0, 4)]).toEqual([255, 0, 0, 255])
+    expect(data[4]).toBe(data[5])
   })
 })
 

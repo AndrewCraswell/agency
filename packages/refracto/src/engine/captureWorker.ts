@@ -20,7 +20,6 @@ import {
   findShownIgnored,
   isRepeated,
   passesWithoutReview,
-  showsLook,
   writeLook,
   type Look
 } from "./looks.ts"
@@ -210,12 +209,15 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
       ? { image: baseline.image, ignored: baseline.ignored }
       : previous
 
+    const compare = async (look: Look) => approved && clock.time("compare", compareLooks(options, approved, look))
+
     let counted = first
     let look = createLook(first.image, first.ignored)
     let details = await examine(first, look)
+    let comparison = await compare(look)
 
     // Once is enough for an approved look, even from another environment: it has already shown up twice.
-    if (!unstable && !(approved && (await clock.time("compare", showsLook(options, approved, look))))) {
+    if (!unstable && !(comparison && passesWithoutReview(comparison))) {
       const second = await clock.time("repeat", openAndCapture(identity, mode, { settle: true }))
 
       if (second.status === "failed") {
@@ -229,6 +231,7 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
           counted = second
           look = next
           details = await examine(second, next)
+          comparison = await compare(next)
         }
       }
     }
@@ -243,9 +246,8 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
     }
 
     const { image } = look.stored
-    const comparison = approved && (await clock.time("compare", compareLooks(options, approved, look)))
 
-    if (baseline?.image && comparison && passesWithoutReview(comparison)) {
+    if (baseline?.image && approved && comparison && passesWithoutReview(comparison)) {
       // In a fresh clone, describing it brings the approved image back.
       return describe({ status: "unchanged", image: baseline.image, unstable }, findShownIgnored(approved, look))
     }

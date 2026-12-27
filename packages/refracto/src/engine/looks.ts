@@ -32,7 +32,7 @@ export function createLook(image: Uint8Array, ignored: IgnoredCapture | null): L
   }
 }
 
-/** Whether two looks are certain to be the same, apart from the elements that they ignore. */
+/** Whether two looks have the same pixels, apart from the elements that they ignore. Doesn't need to read them. */
 export function isSameLook(a: StoredLook, b: StoredLook): boolean {
   return a.image === b.image || findComparedImage(a) === findComparedImage(b)
 }
@@ -54,29 +54,17 @@ export async function compareLooks(store: LookStore, approved: StoredLook, look:
   return { ...details, diffImage: await writeBlob(store.blobs, diffPng) }
 }
 
-/**
- * Whether a capture is certain to show an approved look, so that nobody has to capture the story again. Comparing takes
- * time, and only a story that ignores something can match an approved look with other bytes.
- */
-export async function showsLook(store: LookStore, approved: StoredLook, look: Look): Promise<boolean> {
-  return (
-    isSameLook(approved, look.stored) ||
-    (look.ignored !== null && (await findDifference(store, approved, look)).status === "same")
-  )
-}
-
 /** Whether two captures of a story agree, apart from the elements that they ignore. */
 export async function isRepeated({ comparisons }: LookStore, first: Look, second: Look): Promise<boolean> {
   if (isSameLook(first.stored, second.stored)) {
     return true
   }
 
-  if (!first.ignored || !second.ignored) {
-    return false
-  }
-
   // What is behind an ignored element can change too.
-  const { status } = await comparisons.compare(first.ignored.image, second.ignored.image, second.ignored.areas)
+  const { status } =
+    first.ignored && second.ignored
+      ? await comparisons.compare(first.ignored.image, second.ignored.image, second.ignored.areas)
+      : await comparisons.compare(first.image, second.image)
 
   return status === "same"
 }
