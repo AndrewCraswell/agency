@@ -4,6 +4,7 @@ import {
   FolderSearch24Regular,
   Hourglass24Regular,
   Image48Regular,
+  ImageOff48Regular,
   LockClosed48Regular,
   Open20Regular,
   PlayCircle48Regular,
@@ -19,7 +20,10 @@ import { Placeholder } from "../../../../shared/components/Placeholder/Placehold
 import { StorybookLogo } from "../../../../shared/components/StorybookLogo/StorybookLogo.tsx"
 import { useNotify } from "../../../../shared/hooks/useNotify.tsx"
 import { DeleteProjectDialog } from "../../SetupPage/components/DeleteProjectDialog.tsx"
+import { workflowEditorUrl } from "../../SetupPage/SetupPage.utils.ts"
+import type { WorkflowLine } from "../../SetupPage/workflow/writeWorkflow.ts"
 import type { StepProblem } from "../FirstRunPage.utils.ts"
+import { BackToFile } from "./BackToFile.tsx"
 
 /** Says which setting has the repositories that a capture service works for. */
 const SERVICE_GUIDE =
@@ -28,12 +32,13 @@ const SERVICE_GUIDE =
 export interface FirstRunProblemProps {
   setup: ProjectSetup
   run: FirstRun
+  lines: WorkflowLine[]
   problem: Exclude<Problem, StepProblem>
   onRetry: () => void
 }
 
 /** Says why the first run doesn't go on, with what helps. */
-export function FirstRunProblem({ setup, run, problem, onRetry }: FirstRunProblemProps) {
+export function FirstRunProblem({ setup, run, lines, problem, onRetry }: FirstRunProblemProps) {
   const navigate = useNavigate()
   const notify = useNotify()
   const [isDeleting, setIsDeleting] = useState(false)
@@ -42,6 +47,28 @@ export function FirstRunProblem({ setup, run, problem, onRetry }: FirstRunProble
   const handleFolder = () => notify({ title: remainingFeatures.nameAndFolder, intent: "info" })
 
   return match(problem)
+    .with({ kind: "stopped" }, () => (
+      <Placeholder
+        icon={<ImageOff48Regular />}
+        title="This run didn’t finish"
+        actions={
+          <>
+            {run.pullRequest ? (
+              <LinkButton appearance="primary" href={run.pullRequest.url}>
+                Open pull request
+              </LinkButton>
+            ) : (
+              <LinkButton appearance="primary" href={workflowEditorUrl(setup, lines)}>
+                Open GitHub again
+              </LinkButton>
+            )}
+            <BackToFile projectId={id} />
+          </>
+        }
+      >
+        Push a fix to {run.pullRequest ? "the pull request" : "your branch"}. This page moves on by itself.
+      </Placeholder>
+    ))
     .with({ kind: "actionsOff" }, ({ settingsUrl }) => (
       <Placeholder
         icon={<PlayCircle48Regular />}

@@ -58,6 +58,12 @@ export const StorybookDidNotBuild: Story = withProblem({
 
 export const Stopped: Story = withProblem({ kind: "stopped" }, { ...takingPictures(214), progress: null })
 
+/** What the server can tell so far about a run that stopped. */
+export const StoppedWithoutPullRequest: Story = withProblem(
+  { kind: "stopped" },
+  { ...BUILDING_STORYBOOK, step: "pictures", pullRequest: null }
+)
+
 export const NothingRan: Story = withProblem({ kind: "actionsOff", settingsUrl: `${REPOSITORY}/settings/actions` })
 
 export const WrongFolder: Story = withProblem({ kind: "wrongFolder", foundIn: "apps/kiosk" })

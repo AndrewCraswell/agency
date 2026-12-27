@@ -71,6 +71,30 @@ describe("the first run", () => {
     expect(pathOf(page)()).toBe(FILE)
   })
 
+  it("leaves a way on when a run stopped, with no more than the server knows", async () => {
+    const stopped: FirstRun = {
+      step: "pictures",
+      runId: null,
+      pullRequest: null,
+      buildSeconds: null,
+      componentCount: null,
+      progress: null,
+      storybookUrl: null,
+      problem: { kind: "stopped" }
+    }
+
+    const { page } = await openApp(FILE, { source: answersWith(stopped) })
+
+    await expect.poll(pathOf(page)).toBe(PAGE)
+    await expect.poll(isShown(heading(page, "This run didn’t finish"))).toBe(true)
+    await expect.poll(isShown(page.getByText("Push a fix to your branch."))).toBe(true)
+    await expect.poll(isShown(page.getByRole("link", { name: "Open GitHub again" }))).toBe(true)
+
+    await page.getByRole("button", { name: "Back to the file" }).click()
+    await expect.poll(isShown(heading(page, "Add this job to your file"))).toBe(true)
+    expect(pathOf(page)()).toBe(FILE)
+  })
+
   it("keeps what it knew while someone is offline", async () => {
     const { page } = await openApp(PAGE, { source: answersWith(takingPictures(214)) })
     await expect.poll(() => currentStep(page)).toBe("Take pictures")

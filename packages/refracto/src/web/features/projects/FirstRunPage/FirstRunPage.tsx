@@ -51,7 +51,7 @@ export function FirstRunPage() {
       <SetupHeader setup={project} lines={lines} need={needOf(run)} />
       {isOld && <LostTouch isOffline={!online} hasStarted={run.step !== "pullRequest"} onRetry={firstRun.refetch} />}
       {hasOwnPage(problem) ? (
-        <FirstRunProblem setup={project} run={run} problem={problem} onRetry={firstRun.refetch} />
+        <FirstRunProblem setup={project} run={run} lines={lines} problem={problem} onRetry={firstRun.refetch} />
       ) : (
         <FollowFirstRun setup={project} run={run} lines={lines} isOld={isOld} />
       )}

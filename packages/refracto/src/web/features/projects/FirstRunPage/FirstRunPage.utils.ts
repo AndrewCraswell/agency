@@ -8,8 +8,8 @@ const STEPS: readonly FirstRunStep[] = ["pullRequest", "storybook", "stories", "
 /** These only take longer. Everything else needs someone. */
 const PATIENCE: ReadonlySet<FirstRunProblem["kind"]> = new Set(["queued", "silent"])
 
-/** The problems that the steps can show. The others take the whole page. */
-export type StepProblem = Extract<FirstRunProblem, { kind: "stopped" | "storybookFailed" }>
+/** The only problem that the steps show, next to the log. The others take the whole page. */
+export type StepProblem = Extract<FirstRunProblem, { kind: "storybookFailed" }>
 
 export type StepState = "done" | "failed" | "now" | "waiting"
 
@@ -20,7 +20,7 @@ export interface DescribedStep {
 }
 
 export function hasOwnPage(problem: FirstRunProblem | null): problem is Exclude<FirstRunProblem, StepProblem> {
-  return problem !== null && problem.kind !== "storybookFailed" && problem.kind !== "stopped"
+  return problem !== null && problem.kind !== "storybookFailed"
 }
 
 export function needOf({ problem }: Pick<FirstRun, "problem">): ProjectNeed {
