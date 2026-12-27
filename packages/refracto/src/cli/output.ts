@@ -10,6 +10,7 @@ import {
   hasPicture,
   isSetAside
 } from "../engine/gate.ts"
+import type { ImageDifference } from "../engine/imageComparison.ts"
 import { isRecordOutdated } from "../engine/knownFailures.ts"
 import { isOnMain } from "../engine/mainBranch.ts"
 import { describeUnreachableHosts } from "../engine/unreachableHosts.ts"
@@ -34,7 +35,7 @@ export function storyLabel({ title, name, mode }: StoryResult): string {
   return `${name ? `${title} / ${name}` : title} (${mode})`
 }
 
-export function describeComparison(comparison: ImageComparison): string {
+export function describeComparison(comparison: ImageComparison | ImageDifference): string {
   if (comparison.status === "same") {
     return "looks the same"
   }

@@ -1,10 +1,14 @@
-import { readFile } from "node:fs/promises"
+import { readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { PNG } from "pngjs"
 import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import type { ImageComparison, RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { initTestRepository } from "../fixtures/gitRepository.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createRunProject, newStory, unstable, upgradedRun } from "../fixtures/runProject.ts"
+import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
+import { runCommand } from "./processes.ts"
 
 // Each command starts a new Node process, which takes seconds on a busy machine.
 vi.setConfig({ testTimeout: 30_000 })
@@ -254,6 +258,35 @@ it.each([
 
   expect(output).toContain(message)
   expect(code).toBe(2)
+})
+
+it("compares two pictures in a folder without a project, and ends with the code that fits", async () => {
+  const folder = await createTemporaryFolder()
+
+  const draw = (gray: number) => {
+    const picture = new PNG({ width: 4, height: 4 })
+    picture.data.fill(gray)
+
+    return PNG.sync.write(picture)
+  }
+
+  await Promise.all([
+    writeFile(path.join(folder, "old.png"), draw(255)),
+    writeFile(path.join(folder, "new.png"), draw(200))
+  ])
+  const main = fileURLToPath(new URL("main.ts", import.meta.url))
+  const compare = (...args: string[]) => runCommand("node", [main, "diff", ...args], folder)
+
+  const [same, different, missing] = await Promise.all([
+    compare("old.png", "old.png"),
+    compare("old.png", "new.png", "--json"),
+    compare("old.png", "typo.png", "--json")
+  ])
+
+  expect(same.code).toBe(0)
+  expect(different.code).toBe(1)
+  expect(JSON.parse(different.output)).toMatchObject({ share: 1, difference: "new.difference.png" })
+  expect(missing).toMatchObject({ code: 2, output: expect.stringContaining("There is no file typo.png.") })
 })
 
 it("exits with 2 when there is no run to decide on, and with 0 for help", async () => {

@@ -1,4 +1,5 @@
 import type { Box, ImageComparison } from "../contracts/runRecord.ts"
+import type { ImageDifference } from "../engine/imageComparison.ts"
 
 /** How two pictures differ, under the names that every command prints as JSON. All are null when nothing was compared. */
 export interface MeasuredDifference {
@@ -8,7 +9,7 @@ export interface MeasuredDifference {
   areas: readonly Box[] | null
 }
 
-export function measureDifference(comparison: ImageComparison | null): MeasuredDifference {
+export function measureDifference(comparison: ImageComparison | ImageDifference | null): MeasuredDifference {
   if (!comparison || comparison.status === "unavailable") {
     return { share: null, sizeChanged: null, areas: null }
   }
