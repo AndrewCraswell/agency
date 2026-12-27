@@ -31,7 +31,7 @@ export const usePlaceholderStyles = makeStyles({
     color: tokens.colorStatusDangerForeground1
   },
   words: { display: "grid", gap: "6px", justifyItems: "center", maxWidth: "420px" },
-  title: { margin: "0" },
+  title: { margin: "0", textWrap: "balance" },
   text: { color: tokens.colorNeutralForeground2, textWrap: "balance" },
   actions: { display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "12px" }
 })

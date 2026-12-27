@@ -58,7 +58,10 @@ A dashboard with one project shows one card. The server of a dashboard for sever
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Creating a project | A message says that it isn't available | The screens, and an address that saves the project. The database for it is there. Refracto can already [list someone's repositories and find the Storybooks in one](design.md#finding-the-storybooks-in-a-repository) |
+| Creating a project | The page says that it isn't available. The demo has all of it | An address that saves the project, and a source that uses `RepositoryList` and `findStorybooks`, which [exist already](design.md#finding-the-storybooks-in-a-repository). The database for projects, their teams, and who can open them is there |
+| Waiting for an owner on GitHub | Only in the demo | GitHub has to tell Refracto when an owner still has to agree |
+| Connecting Azure DevOps | Its button says that it isn't available | An adapter for `RepositoryList`, and one for its pull requests |
+| Adding the workflow after creating a project | The new project shows up as "Needs setup" in the demo | The page with the workflow file, what it costs, and the first run |
 | Companies | The page shows the companies of someone who has more than one | The invitation to a second company, and the sign-in of a company that has its own |
 | Searching in other projects | It finds their names, but only the pull requests, commits, components, and stories of the open one. What someone opened recently is also only from there | An index of every project that someone can open |
 | Letting everyone from a company in | Left out of the page without projects | Proof that a domain belongs to the company |

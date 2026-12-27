@@ -1,0 +1,50 @@
+import { Dropdown, Field, Option } from "@fluentui/react-components"
+import { Building20Regular, PeopleTeam20Regular } from "@fluentui/react-icons"
+import type { CompanyTeam } from "../../../../../review/model.ts"
+import { describeTeamsOnly } from "../NewProjectPage.utils.ts"
+import { useOptionStyles } from "./option.styles.ts"
+
+export interface AudienceFieldProps {
+  company: string
+  /** The teams that someone chose for the project. */
+  teams: readonly CompanyTeam[]
+  isOpenToEveryone: boolean
+  onChange: (isOpenToEveryone: boolean) => void
+}
+
+const EVERYONE = "everyone"
+const TEAMS = "teams"
+
+export function AudienceField({ company, teams, isOpenToEveryone, onChange }: AudienceFieldProps) {
+  const classes = useOptionStyles()
+  const everyone = `Everyone at ${company}`
+  const teamsOnly = describeTeamsOnly(teams.map(({ name }) => name))
+  // Someone who takes the last team away wouldn't expect the project to open for everyone.
+  const isForNobody = !isOpenToEveryone && teams.length === 0
+
+  return (
+    <Field
+      label="Who can open it"
+      validationMessage={isForNobody ? "Choose a team, or open it to everyone." : undefined}
+    >
+      <Dropdown
+        value={isOpenToEveryone ? everyone : teamsOnly}
+        selectedOptions={[isOpenToEveryone ? EVERYONE : TEAMS]}
+        onOptionSelect={(_, { optionValue }) => onChange(optionValue !== TEAMS)}
+      >
+        <Option value={EVERYONE} text={everyone}>
+          <span className={classes.option}>
+            <Building20Regular />
+            {everyone}
+          </span>
+        </Option>
+        <Option value={TEAMS} text={teamsOnly}>
+          <span className={classes.option}>
+            <PeopleTeam20Regular />
+            {teamsOnly}
+          </span>
+        </Option>
+      </Dropdown>
+    </Field>
+  )
+}

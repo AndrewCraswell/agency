@@ -2,9 +2,11 @@
  * What the review app shows. The review server builds these from saved runs, and the app never sees a run record. A field
  * that Refracto can't fill yet is null or empty, and docs/remaining-work.md says what it needs.
  */
+import type { ListedRepository, RepositoryAccount } from "../contracts/repositoryList.ts"
 import type { Box } from "../contracts/runRecord.ts"
+import type { FoundStorybook } from "./findStorybooks.ts"
 
-export type { Box }
+export type { Box, ListedRepository }
 
 export interface Picture {
   url: string
@@ -173,6 +175,42 @@ export interface CompanyProjects {
   teams: readonly TeamProjects[]
   /** Everything, in a company without teams. Otherwise, the teams have all of it. */
   projects: readonly ProjectSummary[]
+}
+
+/** What someone can choose from for a new project. */
+export interface NewProjectOptions {
+  /** Every company that the person is in. */
+  companies: readonly ProjectCompany[]
+  /** Whether Refracto may ask a service for this person's repositories. */
+  isConnected: boolean
+  /** Those that let Refracto in, and those that were asked to. */
+  accounts: readonly CodeAccount[]
+  /** Where someone lets Refracto into another account. */
+  addAccountUrl: string
+}
+
+export interface CompanyTeam {
+  id: string
+  name: string
+  /** The person who is looking is in it. */
+  isMine: boolean
+}
+
+export interface ProjectCompany {
+  id: string
+  name: string
+  canCreate: boolean
+  teams: readonly CompanyTeam[]
+}
+
+export interface CodeAccount extends RepositoryAccount {
+  /** An owner of the account still has to let Refracto in. */
+  isWaiting: boolean
+}
+
+export interface ProjectStorybook extends FoundStorybook {
+  /** The project that already shows it, when it is one that the person can open. */
+  project: ProjectSummary | null
 }
 
 export type Verdict = "approved" | "rejected"

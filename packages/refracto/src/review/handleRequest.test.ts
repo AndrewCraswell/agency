@@ -60,6 +60,37 @@ describe("answering the review app", () => {
     expect(await ask("/api/projects/teams/nobody")).toMatchObject({ status: 404 })
   })
 
+  it("looks into a repository, whose path has a slash", async () => {
+    const repository = encodeURIComponent("contoso/web-ui")
+
+    expect(await ask(`/api/repositories/${repository}/storybooks`)).toMatchObject({
+      body: expect.arrayContaining([expect.objectContaining({ folder: "packages/data-grid", project: null })])
+    })
+    expect(await ask(`/api/repositories/${repository}/folders?parent=packages`)).toMatchObject({
+      body: expect.arrayContaining([expect.objectContaining({ path: "packages/data-grid" })])
+    })
+  })
+
+  it("says when a Storybook already is a project, and refuses one without a name or without anyone who could open it", async () => {
+    const project = {
+      companyId: "contoso",
+      repository: "contoso/web-ui",
+      folder: "packages/forms",
+      teamIds: [],
+      isOpenToEveryone: true
+    }
+
+    expect(await ask("/api/projects", { method: "POST", body: { ...project, name: "Forms" } })).toMatchObject({
+      status: 409
+    })
+    expect(await ask("/api/projects", { method: "POST", body: { ...project, name: " " } })).toMatchObject({
+      status: 400
+    })
+    expect(
+      await ask("/api/projects", { method: "POST", body: { ...project, name: "Forms", isOpenToEveryone: false } })
+    ).toMatchObject({ status: 400 })
+  })
+
   it("refuses a review with an unknown verdict, and saves nothing", async () => {
     const submitReview = vi.fn<ReviewSource["submitReview"]>()
     const body = { verdicts: { story: "maybe" }, acceptedIssues: {}, note: "" }

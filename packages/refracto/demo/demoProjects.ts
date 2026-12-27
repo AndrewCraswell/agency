@@ -27,7 +27,7 @@ interface DemoTeam {
   people: readonly string[]
 }
 
-interface DemoProjectOutline {
+export interface DemoProjectOutline {
   id: string
   name: string
   repository: string
@@ -53,12 +53,14 @@ export interface DemoProjectsOptions {
   runs: readonly RunSummary[]
   components: readonly ComponentSummary[]
   isCrowded: boolean
+  /** What someone created in the demo. */
+  created: readonly DemoProjectOutline[]
 }
 
 const OWN_TEAM = "design-systems"
 const NO_TEAM: Team = { id: "none", name: null, position: 0, isMine: false, people: [] }
 
-const TEAMS: readonly DemoTeam[] = [
+export const DEMO_TEAMS: readonly DemoTeam[] = [
   { id: "booking", name: "Booking", isMine: true, people: ["ada", "daisy", "johnie"] },
   { id: OWN_TEAM, name: "Design systems", isMine: true, people: ["ada", "kat", "mona"] },
   { id: "internal-tools", name: "Internal tools", isMine: false, people: ["robert", "erik", "lydia"] },
@@ -204,8 +206,8 @@ const OUTLINES: readonly DemoProjectOutline[] = [
 ]
 
 /** The demo's own project, and others that only have a card, in a company with teams. */
-export function createDemoProjects({ isCrowded, ...own }: DemoProjectsOptions): DemoProjects {
-  const outlines = [...OUTLINES, ...(isCrowded ? createCrowd() : [])]
+export function createDemoProjects({ isCrowded, created, ...own }: DemoProjectsOptions): DemoProjects {
+  const outlines = [...created, ...OUTLINES, ...(isCrowded ? createCrowd() : [])]
 
   const projects = [
     {
@@ -222,7 +224,7 @@ export function createDemoProjects({ isCrowded, ...own }: DemoProjectsOptions): 
     people: ["robert"]
   }))
 
-  const teams = [...TEAMS, ...crowdTeams].map((team, position) => ({
+  const teams = [...DEMO_TEAMS, ...crowdTeams].map((team, position) => ({
     ...team,
     position,
     people: team.people.map(findPerson).map(({ id, name }) => ({ id, name }))
@@ -305,7 +307,7 @@ function describeOutline(outline: DemoProjectOutline, components: readonly Compo
     id,
     name,
     repository,
-    folder,
+    folder: folder || null,
     pictures: (outline.components ?? []).flatMap(
       (componentId) => components.find((component) => component.id === componentId)?.picture ?? []
     ),

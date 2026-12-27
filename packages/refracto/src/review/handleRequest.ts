@@ -1,6 +1,7 @@
 import { match, P } from "ts-pattern"
 import { z } from "zod"
 import { NotImplementedError } from "./notImplemented.ts"
+import { ProjectTakenError } from "./projectTaken.ts"
 import { ReplacedRunError } from "./replacedRunError.ts"
 import { ReviewRefusedError } from "./reviewRefused.ts"
 import {
@@ -9,6 +10,7 @@ import {
   emailSettingsSchema,
   messageChangeSchema,
   messageSchema,
+  newProjectSchema,
   noticesSchema,
   reviewerSchema,
   reviewSettingsChangeSchema,
@@ -31,6 +33,19 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["GET", "projects"], async () => Response.json(await source.listProjects(searchParams.get("text") ?? "")))
       .with(["GET", "projects", "teams", P.string], async ([, , , id]) =>
         jsonOrMissing(await source.loadTeamProjects(id))
+      )
+      .with(["POST", "projects"], async () =>
+        Response.json(await source.createProject(await readBody(newProjectSchema)))
+      )
+      .with(["GET", "new-project"], async () => Response.json(await source.loadNewProjectOptions()))
+      .with(["GET", "accounts", P.string, "repositories"], async ([, , id]) =>
+        Response.json(await source.listRepositories(id))
+      )
+      .with(["GET", "repositories", P.string, "storybooks"], async ([, , path]) =>
+        Response.json(await source.findStorybooks(path))
+      )
+      .with(["GET", "repositories", P.string, "folders"], async ([, , path]) =>
+        Response.json(await source.listFolders(path, searchParams.get("parent") ?? ""))
       )
       .with(["GET", "project"], async () => Response.json(await source.loadProject()))
       .with(["PUT", "settings"], async () => done(source.saveSettings(await readBody(settingsSchema))))
@@ -131,6 +146,10 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 
     if (error instanceof ReviewRefusedError) {
       return Response.json({ message: error.message, reason: error.reason }, { status: 403 })
+    }
+
+    if (error instanceof ProjectTakenError) {
+      return sendProblem(409, error.message)
     }
 
     if (error instanceof z.ZodError) {

@@ -32,6 +32,17 @@ export const submissionSchema = z.object({
   mentions: z.array(mentionSchema).optional()
 })
 
+export const newProjectSchema = z
+  .object({
+    companyId: z.string(),
+    repository: z.string().min(1),
+    folder: z.string(),
+    name: z.string().trim().min(1),
+    teamIds: z.array(z.string()),
+    isOpenToEveryone: z.boolean()
+  })
+  .refine(({ teamIds, isOpenToEveryone }) => isOpenToEveryone || teamIds.length > 0, "Nobody could open this project.")
+
 export const settingsSchema = z.object({
   ignoreBelowPercent: z.number().min(0),
   flakyAfterRuns: z.int().positive().nullable(),

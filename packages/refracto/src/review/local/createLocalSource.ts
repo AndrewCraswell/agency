@@ -176,6 +176,11 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     },
     // There are no teams on someone's own computer.
     loadTeamProjects: async () => null,
+    loadNewProjectOptions: async () => notImplemented("newProjects"),
+    listRepositories: async () => notImplemented("newProjects"),
+    findStorybooks: async () => notImplemented("newProjects"),
+    listFolders: async () => notImplemented("newProjects"),
+    createProject: async () => notImplemented("newProjects"),
     async loadProject() {
       const run = findMainRun(await loadRuns())
       const results = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []

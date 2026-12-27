@@ -339,6 +339,10 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   an empty object for each run in `branches/<branch>/`, so that takes one request, however many runs other branches had since. The server
   takes no more decisions on a replaced run, not even from a page that was open before. Decisions that someone hasn't sent
   yet move to the newest run, for every picture that is exactly the same there.
+- **A new project starts with what someone worked on last.** The page chooses the newest repository that they can push to, and
+  its first Storybook without a project. Everything that is missing before that is a page of its own: a company to create
+  it in, the connection to the code, and an account that lets Refracto in. What someone chose is in the address, so it is
+  still there when they come back from GitHub. When another company already has the project, the page says so, but not which one.
 - **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
 
 ## Baseline identity
@@ -1088,6 +1092,9 @@ of the 20 projects needs 3.6 million.
 GitHub cuts off the list of files of a very large repository, as it does for Kibana. Then Refracto reads each folder on its
 own, four at a time, because these answers would fill the memory of a Cloudflare Worker otherwise. Kibana, with 143,000 files, takes
 about 20 seconds.
+
+Where Refracto finds no Storybook, someone can point at its folder. `listFolders` makes the folders from the same list of
+files, one level at a time.
 
 ## Keeping the review app fast
 

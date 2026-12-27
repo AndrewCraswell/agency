@@ -28,6 +28,7 @@ const repositoriesSchema = z.object({
     z.object({
       id: z.number(),
       full_name: z.string(),
+      html_url: z.string(),
       pushed_at: z.string().nullish(),
       archived: z.boolean().optional(),
       permissions: z.object({ push: z.boolean() }).optional()
@@ -82,9 +83,10 @@ export function githubRepositories(access: GithubAccess): RepositoryList {
       return pages
         .flatMap(({ repositories }) => repositories)
         .filter(({ archived }) => !archived)
-        .map(({ id, full_name: fullName, pushed_at: pushedAt, permissions }) => ({
+        .map(({ id, full_name: fullName, html_url: url, pushed_at: pushedAt, permissions }) => ({
           id: String(id),
           path: fullName,
+          url,
           changedAt: pushedAt ?? null,
           canPush: permissions?.push === true
         }))
