@@ -1,6 +1,7 @@
 import { projectObjects, type ProjectPlace } from "@better-apps/refracto/adapters/projectObjects"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import { contentTypeOf } from "@better-apps/refracto/engine/contentTypes"
+import { readCookie, writeCookie } from "./cookies.ts"
 
 const PASS = "refracto-pass"
 
@@ -186,7 +187,7 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
       if (pass !== null && (await isValid(pass, place))) {
         url.searchParams.delete(PASS)
         const scope = isolatesRuns ? "/" : `/${project}/${runId}/`
-        const cookie = `${cookieName}=${pass}; Path=${scope}; Max-Age=${PASS_LIFE_SECONDS}; HttpOnly; Secure; SameSite=Lax`
+        const cookie = writeCookie(cookieName, pass, { seconds: PASS_LIFE_SECONDS, path: scope })
 
         return new Response(null, { status: 302, headers: { location: url.href, "set-cookie": cookie } })
       }
@@ -224,12 +225,6 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
         : new Response("This Storybook doesn’t have that file.", { status: 404 })
     }
   }
-}
-
-function readCookie({ headers }: Request, name: string): string {
-  const cookies = headers.get("cookie")?.split("; ") ?? []
-
-  return cookies.find((cookie) => cookie.startsWith(`${name}=`))?.slice(name.length + 1) ?? ""
 }
 
 function toHex(bytes: ArrayBuffer): string {

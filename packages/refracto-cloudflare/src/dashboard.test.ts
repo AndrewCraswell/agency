@@ -11,7 +11,7 @@ import { accessByRepository } from "./accessByRepository.ts"
 import { createDashboard } from "./dashboard.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
-import type { Reviewer } from "./signIn.ts"
+import type { Session, SignIn } from "./signIn.ts"
 
 const ORIGIN = "https://refracto.example.com"
 const picture = new Uint8Array(32).fill(1)
@@ -109,8 +109,13 @@ async function startFakeGithub() {
 const SHOP = { organization: "contoso", project: "shop", repository: "ada/shop" }
 const RIVAL = { organization: "fabrikam", project: "rival", repository: "eve/rival" }
 
+interface DashboardChoices {
+  isolatesRuns?: boolean
+  signIn?: Partial<SignIn>
+}
+
 /** Opens a dashboard with one run, and signs people in by the name in a header. */
-async function openDashboard(options: { isolatesRuns?: boolean } = {}) {
+async function openDashboard(options: DashboardChoices = {}) {
   const bucket = memoryBucket()
   const objects = projectObjects(r2Binding(bucket), SHOP)
   await imagesIn(objects).write(image, picture)
@@ -120,7 +125,11 @@ async function openDashboard(options: { isolatesRuns?: boolean } = {}) {
   return openDashboardOf(SHOP, bucket, options)
 }
 
-async function openDashboardOf(company: typeof SHOP, bucket: R2Bucket, { isolatesRuns = false } = {}) {
+async function openDashboardOf(
+  company: typeof SHOP,
+  bucket: R2Bucket,
+  { isolatesRuns = false, signIn = {} }: DashboardChoices = {}
+) {
   const github = await startFakeGithub()
   const host = githubHost({ apiUrl: github.url })
   const objects = projectObjects(r2Binding(bucket), company)
@@ -134,13 +143,18 @@ async function openDashboardOf(company: typeof SHOP, bucket: R2Bucket, { isolate
     },
     objects,
     signIn: {
+      usesApp: false,
+      ways: ["github"],
       start: async () => Response.redirect("https://github.com/login"),
       finish: async () => new Response("signed in"),
-      async findReviewer({ headers }): Promise<Reviewer | null> {
+      async findSession({ headers }): Promise<Session | null> {
         const name = headers.get("x-person")
 
-        return name ? { name, email: `${name}@example.com`, token: `token-of-${name}` } : null
-      }
+        return name
+          ? { reviewer: { name, email: `${name}@example.com`, token: `token-of-${name}` }, renewedCookie: null }
+          : null
+      },
+      ...signIn
     },
     access: accessByRepository({ host, repository: company.repository }),
     storybooks: {
@@ -432,5 +446,64 @@ describe("another company in the same bucket", () => {
 
     expect(await (await send(`/api/runs/${run.id}`)).json()).toMatchObject({ title: "The rival's run" })
     expect((await shop.loadRun())?.title).toBe(run.title)
+  })
+})
+
+describe("signing in on a page of the app", () => {
+  it("opens that page and the app's code for everyone, and nothing else", async () => {
+    const { send } = await openDashboard({ signIn: { usesApp: true } })
+
+    expect((await send("/sign-in?page=%2Fruns")).status).toBe(200)
+    expect((await send("/assets/index.js")).status).toBe(200)
+    expect((await send("/runs")).status).toBe(302)
+    expect((await send("/sign-in/../api/project")).status).toBe(401)
+    expect((await send(`/api/runs/${run.id}`)).status).toBe(401)
+  })
+
+  it("tells everyone which ways there are to sign in", async () => {
+    const { send } = await openDashboard({ signIn: { ways: ["google", "email"] } })
+
+    expect(await (await send("/auth/ways")).json()).toEqual(["google", "email"])
+  })
+
+  it("leads on from that address where the app has no page for it", async () => {
+    const { send } = await openDashboard()
+    const leadTo = async (path: string) => (await send(path, "bob")).headers.get("location")
+
+    expect(await leadTo("/sign-in")).toBe(`${ORIGIN}/`)
+    expect(await leadTo(`/sign-in?page=${encodeURIComponent("/runs/7?view=split")}`)).toBe(
+      `${ORIGIN}/runs/7?view=split`
+    )
+    expect(await leadTo("/sign-in?page=//evil.example")).toBe(`${ORIGIN}/`)
+  })
+
+  it("sends a renewed session along, and lets no cache keep it", async () => {
+    const reviewer = { name: "ada", email: "ada@example.com", token: "token-of-ada" }
+    const findSession = async () => ({ reviewer, renewedCookie: "session=new; HttpOnly" })
+    const { send } = await openDashboard({ signIn: { findSession } })
+    const answer = await send(`/api/pictures/${image}`)
+
+    expect(answer.status).toBe(200)
+    expect(answer.headers.getSetCookie()).toEqual(["session=new; HttpOnly"])
+    expect(answer.headers.get("cache-control")).toBe("no-store")
+  })
+
+  it("shows no data while nobody can tell who someone is", async () => {
+    const { send } = await openDashboard({ signIn: { usesApp: true, findSession: async () => "unknown" } })
+
+    expect((await send("/runs")).status).toBe(200)
+    expect((await send(`/api/runs/${run.id}`)).status).toBe(503)
+    expect((await send(`/storybooks/${run.id}/`)).status).toBe(503)
+  })
+
+  it("explains why someone without a key to the repository can't open the project", async () => {
+    const reviewer = { name: "bo", email: "bo@example.com", token: null }
+    const { send } = await openDashboard({ signIn: { findSession: async () => ({ reviewer, renewedCookie: null }) } })
+    const answer = await send(`/api/runs/${run.id}`)
+
+    expect(answer.status).toBe(403)
+    expect(await answer.json()).toEqual({
+      message: "You signed in without GitHub, so you can’t open the reviews of ada/shop yet."
+    })
   })
 })

@@ -44,10 +44,10 @@ later, because the files don't move along.
 | `REPOSITORY`                                  | The owner and the name on GitHub, such as `ada/shop`                                                                                                                                                                                                             |
 | `FOLDER`                                      | The project's folder in the repository                                                                                                                                                                                                                           |
 | `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` | From the GitHub App below. The second one is a secret                                                                                                                                                                                                            |
-| `SIGN_IN_SECRET`                              | A long random text that encrypts the cookies. A secret                                                                                                                                                                                                           |
+| `SIGN_IN_SECRET`                              | A random text with at least 32 characters that encrypts the cookies. A secret                                                                                                                                                                                    |
 
-Turn on the `nodejs_compat` setting. The Worker is about 480 KB compressed. If a setting is missing, the dashboard's
-page names it.
+Turn on the `nodejs_compat` setting. The Worker is between 500 and 600 KB compressed. If a setting is missing, the
+dashboard's page names it.
 
 These are the settings for Cloudflare's `cf` CLI, in a `cloudflare.config.ts`:
 
@@ -79,6 +79,22 @@ Virginia, all of them did.
 
 The GitHub App needs read and write access to **Contents**, and read access to **Email addresses**. Its callback address
 is `<ADDRESS>/auth/callback/github`. Install it on the repository.
+
+### Sign in with WorkOS
+
+This is for a dashboard that serves several companies, and it isn't finished. People can sign in, but they can't open a
+project yet. Keep GitHub's sign-in until then.
+
+With `SIGN_IN` set to `workos`, people sign in through [WorkOS](https://workos.com) with GitHub, Google, or a code by
+email. The Worker then needs these two settings instead of GitHub's:
+
+| Name               | What it is                                          |
+| ------------------ | --------------------------------------------------- |
+| `WORKOS_CLIENT_ID` | The client ID of the WorkOS environment             |
+| `WORKOS_API_KEY`   | An API key of the same environment. It is a secret. |
+
+In WorkOS, add `<ADDRESS>/auth/callback` as a redirect address, turn on GitHub, Google, and Magic Auth, and let access
+tokens last 5 minutes. Someone who loses their access keeps their pages for as long as that.
 
 ## Who can do what
 

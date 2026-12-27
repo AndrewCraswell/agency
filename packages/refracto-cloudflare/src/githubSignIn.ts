@@ -1,10 +1,13 @@
 import { betterAuth } from "better-auth"
-import type { SignIn } from "./signIn.ts"
-import { signInProblem } from "./signInProblem.ts"
+import { SIGN_IN_PAGE, type SignIn } from "./signIn.ts"
+import { findPage, signInProblem } from "./signInProblem.ts"
 
 /** GitHub's tokens stop working after eight hours, so people sign in again before that. GitHub rarely asks anything. */
 const SESSION_SECONDS = 7.5 * 60 * 60
 const PROBLEM = "/auth/problem"
+
+/** The button on the app's page for signing in leads here. */
+const GITHUB = "/auth/github"
 
 export interface GithubSignInOptions {
   /** The dashboard's own address, such as `https://refracto.example.com`. */
@@ -28,33 +31,46 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
     onAPIError: { errorURL: `${address}${PROBLEM}` }
   })
 
+  /** Sends someone to GitHub, and from there to a page of the dashboard. */
+  async function leave(headers: Headers, page: string): Promise<Response> {
+    const answer = await auth.api.signInSocial({
+      body: {
+        provider: "github",
+        callbackURL: page,
+        errorCallbackURL: `${PROBLEM}?page=${encodeURIComponent(page)}`
+      },
+      headers,
+      returnHeaders: true
+    })
+
+    const next = new Headers(answer.headers)
+    next.set("location", answer.response.url!)
+
+    return new Response(null, { status: 302, headers: next })
+  }
+
   return {
+    usesApp: false,
+    ways: ["github"],
     async start({ headers, url }) {
-      const { pathname, search } = new URL(url)
+      const { pathname, search, searchParams } = new URL(url)
+
       // With the dashboard's address, because a browser takes a path that starts with two slashes for another website.
-      const page = `${address}${pathname}${search}`
-
-      const answer = await auth.api.signInSocial({
-        body: {
-          provider: "github",
-          callbackURL: page,
-          errorCallbackURL: `${PROBLEM}?page=${encodeURIComponent(page)}`
-        },
+      return leave(
         headers,
-        returnHeaders: true
-      })
-
-      const next = new Headers(answer.headers)
-      next.set("location", answer.response.url!)
-
-      return new Response(null, { status: 302, headers: next })
+        pathname === SIGN_IN_PAGE ? findPage(searchParams.get("page"), address) : `${address}${pathname}${search}`
+      )
     },
     async finish(request) {
       const url = new URL(request.url)
 
+      if (url.pathname === GITHUB && request.method === "GET") {
+        return leave(request.headers, findPage(url.searchParams.get("page"), address))
+      }
+
       return url.pathname === PROBLEM ? signInProblem(url) : auth.handler(request)
     },
-    async findReviewer({ headers }) {
+    async findSession({ headers }) {
       const session = await auth.api.getSession({ headers })
 
       if (!session) {
@@ -63,7 +79,10 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
 
       const { accessToken } = await auth.api.getAccessToken({ body: { useAccountCookie: true }, headers })
 
-      return { name: session.user.name, email: session.user.email, token: accessToken }
+      return {
+        reviewer: { name: session.user.name, email: session.user.email, token: accessToken },
+        renewedCookie: null
+      }
     }
   }
 }
