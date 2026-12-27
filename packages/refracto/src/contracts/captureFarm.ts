@@ -17,7 +17,7 @@ export interface FarmRequest {
   targetMs: number
   /** Never more than this many, even if the run then takes longer. The farm uses as few as it can. */
   machines: number
-  /** Whether it is about only what changed since an earlier run, which is usually little. */
+  /** Whether it is about only some of the stories, such as those that changed since an earlier run. That is usually little. */
   isPartial: boolean
   /** The program that every machine runs, as the machines of this farm expect it. */
   program: Uint8Array

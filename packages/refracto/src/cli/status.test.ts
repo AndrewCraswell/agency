@@ -265,6 +265,7 @@ describe("for scripts", () => {
 
     expect(report).toEqual({
       branch: "main",
+      onlyStories: null,
       passed: false,
       left: 2,
       stories: [
@@ -404,8 +405,34 @@ describe("for scripts", () => {
   it("has no stories once everything is approved", async () => {
     const { code, report } = await readJson(createRun([story("wide", { ...changed(), decisions: accepted })]))
 
-    expect(report).toEqual({ branch: "main", passed: true, left: 0, stories: [] })
+    expect(report).toEqual({ branch: "main", onlyStories: null, passed: true, left: 0, stories: [] })
     expect(code).toBe(0)
+  })
+
+  it("never says that the project passed after a run of named stories, and lists the ones that pass last", async () => {
+    const unchanged = story("card", captured({ status: "unchanged", image: hashOf("card"), unstable: false }))
+    const run = { ...createRun([unchanged, story("wide", changed())]), onlyStories: ["card", "wide"] }
+    const { code, report, readPicture } = await readJson(run, ["card"])
+    const picture = ".refracto/runs/run-1/images/card/light/after.png"
+
+    expect(report).toMatchObject({
+      onlyStories: ["card", "wide"],
+      passed: null,
+      left: 1,
+      stories: [
+        { id: "wide", status: ["changed"] },
+        { id: "card", status: [], share: 0, sizeChanged: false, areas: [], after: picture, difference: null }
+      ]
+    })
+    expect(await readPicture(picture)).toBe("card")
+    expect(code).toBe(1)
+
+    const passing = await readStatus({ ...run, results: [unchanged] })
+
+    expect(passing.output).toContain(
+      "1 story: nothing left to review.\n\nThis run is only about the stories you named."
+    )
+    expect(passing.code).toBe(0)
   })
 
   it("counts what is left like the review app, and names what was rejected", async () => {

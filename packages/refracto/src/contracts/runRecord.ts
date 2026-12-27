@@ -199,6 +199,11 @@ export interface RunRecord {
   externalHosts: readonly string[]
   /** The ones among them that a file didn't load from, or not in time, so some stories may be missing a font or an image. */
   unreachableHosts: readonly string[]
+  /**
+   * The names of the stories that someone asked for, when the run captured only those. It then says nothing about the rest
+   * of the project, and never counts as a run of it.
+   */
+  onlyStories?: readonly string[]
   results: readonly StoryResult[]
   /** Older runs don't have it. A review reads the size from the picture itself when it isn't here. */
   pictureSizes?: PictureSizes

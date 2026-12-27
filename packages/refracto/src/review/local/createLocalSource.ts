@@ -54,7 +54,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const { find: findPicture, learnSizes } = createPictureFinder(blobs, address)
 
   const loadRuns = async () => {
-    const runs = await records.listRuns(mostRuns)
+    // A run of a few named stories would look like the whole project here, and replace a run that a person has to review.
+    const runs = (await records.listRuns(mostRuns)).filter(({ onlyStories }) => !onlyStories)
     runs.forEach(learnSizes)
 
     return runs
