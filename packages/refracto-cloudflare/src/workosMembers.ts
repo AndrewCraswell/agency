@@ -6,11 +6,20 @@ import { ROLES } from "./role.ts"
 export function workosMembers({ userManagement: users }: Pick<WorkOS, "userManagement">): Members {
   return {
     async findRole(userId, organizationId) {
-      const { data } = await users.listOrganizationMemberships({ userId, organizationId, statuses: ["active"] })
-      const [membership] = data
+      const { data } = await users.listOrganizationMemberships({
+        userId,
+        organizationId,
+        statuses: ["active", "inactive"]
+      })
+
+      const membership = data.find(({ status }) => status === "active") ?? data[0]
 
       if (!membership) {
         return null
+      }
+
+      if (membership.status === "inactive") {
+        return "inactive"
       }
 
       const slugs = new Set([membership.role, ...(membership.roles ?? [])].map(({ slug }) => slug))

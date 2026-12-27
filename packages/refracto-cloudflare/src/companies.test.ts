@@ -1,6 +1,6 @@
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
-import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
+import type { RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import type { WorkOS } from "@workos-inc/node"
 import { createEmulator, type Emulator } from "@workos/emulate"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
@@ -8,6 +8,7 @@ import { companyRecords, type CompanyRecords } from "./companyRecords.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createCompany } from "./createCompany.ts"
 import { createDashboard } from "./dashboard.ts"
+import { accountAt } from "./fixtures/accounts.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import { image, picture, run } from "./fixtures/shopRun.ts"
@@ -27,6 +28,9 @@ let workos: WorkOS
 let records: CompanyRecords
 let people: Map<string, string>
 
+/** Everyone who hasn't connected an account. */
+let unconnected: Set<string>
+
 /** The two companies, and their projects. Contoso's plans are only for its teams. */
 let contoso: string
 let fabrikam: string
@@ -37,6 +41,9 @@ let rival: string
 let bucket: ReturnType<typeof memoryBucket>
 let dashboard: ReturnType<typeof createDashboard>
 let commits: string[]
+
+/** What someone may do in a repository, such as "bob at git/shop". Null means that the service isn't answering. */
+let rights: Map<string, RepositoryAccess | "expired" | null>
 
 const emailOf = (name: string) => `${name}@example.com`
 
@@ -55,7 +62,7 @@ async function hire(name: string, company: string, roleSlug: Role | "member") {
 
 /** Both companies have a run of the same ID, because whoever uploads a run chooses its ID. */
 async function addProject(organizationId: string, name: string, isOpenToEveryone = true): Promise<string> {
-  const place = { host: "github", repositoryId: name, repository: `git/${name}`, folder: "" }
+  const place = { host: "forge.example", repositoryId: name, repository: `git/${name}`, folder: "" }
   const id = await records.addProject({ organizationId, name, ...place, isOpenToEveryone })
   const objects = projectObjects(r2Binding(bucket), { organization: organizationId, project: id! })
   await runsIn(objects).saveRun({ ...run, title: `A run of ${name}` })
@@ -68,10 +75,18 @@ async function addProject(organizationId: string, name: string, isOpenToEveryone
   return id!
 }
 
-/** Stands in for a service where everyone may do everything, so only Refracto keeps the companies apart. */
-const openHost: RepositoryHost = {
+const NO_ACCESS: RepositoryAccess = { canRead: false, canPush: false, isPrivate: false }
+const CAN_PUSH: RepositoryAccess = { canRead: true, canPush: true, isPrivate: true }
+
+/** Stands in for the service with the repositories. A person's token is their name, and it takes every commit. */
+const forge: RepositoryHost = {
   name: "Forge",
-  readAccess: async () => ({ canRead: true, canPush: true }),
+  address: "forge.example",
+  async readAccess(name, repository) {
+    const answer = rights.get(`${name} at ${repository}`)
+
+    return answer === undefined ? NO_ACCESS : answer
+  },
   checkProof: async () => null,
   files: (_token, repository) => ({
     list: async () => [],
@@ -92,7 +107,7 @@ function openDashboard() {
     objects,
     records,
     members: workosMembers(workos),
-    hosts: new Map([["github", openHost]])
+    hosts: new Map([[forge.address, forge]])
   })
 
   const site = storybookSite({
@@ -112,10 +127,10 @@ function openDashboard() {
       finish: async () => new Response("signed in"),
       async findSession({ headers }) {
         const name = headers.get("x-person")
-        const token = headers.has("x-without-token") ? null : "token"
+        const accounts = unconnected.has(name ?? "") ? new Map() : accountAt("forge.example", `@${name}`, name)
 
         return name
-          ? { reviewer: { id: people.get(name)!, name, email: emailOf(name), token }, renewedCookie: null }
+          ? { reviewer: { id: people.get(name)!, name, email: emailOf(name), accounts }, readCookies: () => [] }
           : null
       }
     },
@@ -147,6 +162,16 @@ async function approve(name: string, project: string): Promise<number> {
   return (await send(name, path, "POST", { verdicts, acceptedIssues: {}, note: "" })).status
 }
 
+/** Sends a review that approves nothing, and returns why it was refused. */
+async function askWhyNot(name: string, project: string) {
+  const answer = await send(name, `/projects/${project}/api/runs/${run.id}/review`, "POST", {
+    verdicts: {},
+    acceptedIssues: {}
+  })
+
+  return { status: answer.status, ...(await answer.json()) }
+}
+
 beforeEach(async () => {
   const roles = ["admin", "reviewer", "viewer", "member"].map((slug) => ({ slug, name: slug }))
   emulator = await createEmulator({ port: 0, seed: { roles } })
@@ -157,8 +182,19 @@ beforeEach(async () => {
   })
   records = companyRecords(await memoryDatabase())
   people = new Map()
+  unconnected = new Set()
   bucket = memoryBucket()
   commits = []
+  rights = new Map(
+    [
+      "ada at git/shop",
+      "ada at git/plans",
+      "bob at git/shop",
+      "bob at git/plans",
+      "cleo at git/shop",
+      "eve at git/rival"
+    ].map((who) => [who, CAN_PUSH])
+  )
 
   contoso = await createCompany({ workos, records, name: "Contoso", founderId: await addPerson("ada") })
   fabrikam = await createCompany({ workos, records, name: "Fabrikam", founderId: await addPerson("eve") })
@@ -204,13 +240,43 @@ describe("in their own company", () => {
     expect(await approve("bob", plans)).toBe(200)
   })
 
-  it("asks someone who signed in without the repository's host to connect it", async () => {
-    const answer = await ask("bob", `/projects/${shop}/api/runs`, { headers: { "x-without-token": "1" } })
+  it("shows everything to someone without a connected account, and asks for it when they approve", async () => {
+    unconnected.add("bob")
 
-    expect(answer.status).toBe(403)
-    expect(await answer.json()).toEqual({
-      message: "You signed in without Forge, so you can’t open the reviews of git/shop yet."
+    const answers = await Promise.all(
+      ["project", "runs", `runs/${run.id}`, `pictures/${image}`, "components", "accessibility"].map((page) =>
+        ask("bob", `/projects/${shop}/api/${page}`)
+      )
+    )
+
+    expect(answers.map(({ status }) => status)).toEqual(answers.map(() => 200))
+    expect(await askWhyNot("bob", shop)).toEqual({
+      status: 403,
+      message: "Connect your Forge account to review changes.",
+      reason: "notConnected"
     })
+
+    unconnected.delete("bob")
+    expect(await approve("bob", shop)).toBe(200)
+  })
+
+  it("says what is in the way of an approval", async () => {
+    expect(await askWhyNot("cleo", shop)).toMatchObject({ status: 403, reason: "viewer" })
+
+    rights.set("bob at git/shop", { ...CAN_PUSH, canPush: false })
+    expect(await askWhyNot("bob", shop)).toMatchObject({ status: 403, reason: "cannotPush" })
+
+    rights.set("bob at git/shop", "expired")
+    expect(await askWhyNot("bob", shop)).toMatchObject({ status: 403, reason: "connectionExpired" })
+
+    rights.set("bob at git/shop", null)
+    expect(await askWhyNot("bob", shop)).toEqual({
+      status: 503,
+      message: "Forge isn’t answering right now. Try again in a minute."
+    })
+    // Looking doesn't need the service.
+    expect(await open("bob", shop)).toBe(200)
+    expect(commits).toEqual([])
   })
 })
 
@@ -290,7 +356,83 @@ describe("guests", () => {
     expect([await open("kim", shop), await open("kim", rival)]).toEqual([404, 404])
 
     await records.inviteGuest(plans, emailOf("kim"), "reviewer")
+    expect(await askWhyNot("kim", plans)).toMatchObject({ reason: "cannotPush" })
+    rights.set("kim at git/plans", CAN_PUSH)
     expect(await approve("kim", plans)).toBe(200)
+  })
+})
+
+describe("someone from outside who works in the repository", () => {
+  it("gets into its project, as a reviewer when they can push and as a viewer when they can only read", async () => {
+    expect(await open("kim", shop)).toBe(404)
+
+    rights.set("kim at git/shop", { canRead: true, canPush: false, isPrivate: true })
+    dashboard = openDashboard()
+    expect(await open("kim", shop)).toBe(200)
+    expect(await askWhyNot("kim", shop)).toMatchObject({ status: 403, reason: "viewer" })
+
+    rights.set("kim at git/shop", CAN_PUSH)
+    expect(await approve("kim", shop)).toBe(200)
+    expect([await open("kim", plans), await open("kim", rival)]).toEqual([404, 404])
+  })
+
+  it("doesn't get in for reading a public repository, because everyone can", async () => {
+    rights.set("kim at git/shop", { canRead: true, canPush: false, isPrivate: false })
+    expect(await open("kim", shop)).toBe(404)
+
+    rights.set("kim at git/shop", { ...CAN_PUSH, isPrivate: false })
+    dashboard = openDashboard()
+    expect(await open("kim", shop)).toBe(200)
+  })
+
+  it("gets in as soon as they connect their account", async () => {
+    rights.set("kim at git/shop", CAN_PUSH)
+    unconnected.add("kim")
+    expect(await open("kim", shop)).toBe(404)
+
+    unconnected.delete("kim")
+    expect(await open("kim", shop)).toBe(200)
+  })
+
+  it("doesn't get into a project that is only for some teams", async () => {
+    rights.set("kim at git/plans", CAN_PUSH)
+
+    expect(await open("kim", plans)).toBe(404)
+    expect(await approve("kim", plans)).toBe(404)
+  })
+
+  it("stays out after an admin has removed them", async () => {
+    await records.removePerson(contoso, { id: people.get("bob")!, email: emailOf("bob") })
+    await records.removePerson(contoso, { id: people.get("kim")!, email: emailOf("kim") })
+    rights.set("kim at git/shop", CAN_PUSH)
+
+    expect(await Promise.all(["bob", "kim"].map((name) => open(name, shop)))).toEqual([404, 404])
+    expect(await Promise.all(["bob", "kim"].map((name) => approve(name, shop)))).toEqual([404, 404])
+  })
+
+  it("gets no more than their role in the company", async () => {
+    // Cleo can push, but an admin made them a viewer.
+    expect(await askWhyNot("cleo", shop)).toMatchObject({ reason: "viewer" })
+  })
+
+  it("isn't told that the project doesn't exist while the service isn't answering", async () => {
+    rights.set("kim at git/shop", null)
+    expect(await open("kim", shop)).toBe(503)
+
+    rights.set("kim at git/shop", CAN_PUSH)
+    expect(await open("kim", shop)).toBe(200)
+  })
+
+  it("loses the project with the repository: at once for approving, and after five minutes for looking", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    rights.set("kim at git/shop", CAN_PUSH)
+    expect(await open("kim", shop)).toBe(200)
+
+    rights.delete("kim at git/shop")
+    vi.advanceTimersByTime(FIVE_MINUTES - 1000)
+    expect(await open("kim", shop)).toBe(200)
+    expect(await approve("kim", shop)).toBe(404)
+    expect(await open("kim", shop)).toBe(404)
   })
 })
 
@@ -313,11 +455,23 @@ describe("someone who loses their access", () => {
     expect(await open("cleo", shop)).toBe(404)
   })
 
-  it("is out when their company takes them out at WorkOS", async () => {
+  it("is out when their company switches them off at WorkOS, even if they can still push", async () => {
     const { data } = await workos.userManagement.listOrganizationMemberships({ userId: people.get("bob")! })
-    await workos.userManagement.deleteOrganizationMembership(data[0]!.id)
+    await workos.userManagement.deactivateOrganizationMembership(data[0]!.id)
 
     expect(await open("bob", shop)).toBe(404)
+    expect(await approve("bob", shop)).toBe(404)
+  })
+
+  it("only has what the repository gives them after leaving their company", async () => {
+    const { data } = await workos.userManagement.listOrganizationMemberships({ userId: people.get("ada")! })
+    await workos.userManagement.deleteOrganizationMembership(data[0]!.id)
+
+    expect([await open("ada", shop), await open("ada", plans)]).toEqual([200, 404])
+
+    rights.delete("ada at git/shop")
+    dashboard = openDashboard()
+    expect(await open("ada", shop)).toBe(404)
   })
 })
 

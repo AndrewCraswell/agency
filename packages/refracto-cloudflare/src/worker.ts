@@ -1,7 +1,9 @@
+import { githubAccounts } from "@better-apps/refracto/adapters/github/accounts"
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import { accessByRepository } from "./accessByRepository.ts"
 import { companyRecords, type D1Database } from "./companyRecords.ts"
+import { withConnectedAccounts } from "./connectedAccounts.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createDashboard, type DashboardOptions } from "./dashboard.ts"
 import { githubSignIn } from "./githubSignIn.ts"
@@ -22,6 +24,10 @@ interface Settings {
   STORYBOOK_ADDRESS: string
   /** Encrypts the cookies. It is a secret. */
   SIGN_IN_SECRET: string
+  /** From a GitHub App. */
+  GITHUB_CLIENT_ID: string
+  /** It is a secret. */
+  GITHUB_CLIENT_SECRET: string
 }
 
 /** For the dashboard of one project, where people sign in with GitHub. */
@@ -35,9 +41,6 @@ interface OneProjectSettings {
   REPOSITORY: string
   /** The project's folder in the repository. */
   FOLDER: string
-  GITHUB_CLIENT_ID: string
-  /** It is a secret. */
-  GITHUB_CLIENT_SECRET: string
 }
 
 /** For the dashboard of many companies, where people sign in with WorkOS. */
@@ -54,17 +57,17 @@ interface Environment extends Partial<Settings & OneProjectSettings & CompaniesS
   SIGN_IN?: string
 }
 
-const SETTINGS = ["ASSETS", "BUCKET", "ADDRESS", "STORYBOOK_ADDRESS", "SIGN_IN_SECRET"] as const
-
-const ONE_PROJECT_SETTINGS = [
-  "ORGANIZATION",
-  "PROJECT_ID",
-  "PROJECT",
-  "REPOSITORY",
-  "FOLDER",
+const SETTINGS = [
+  "ASSETS",
+  "BUCKET",
+  "ADDRESS",
+  "STORYBOOK_ADDRESS",
+  "SIGN_IN_SECRET",
   "GITHUB_CLIENT_ID",
   "GITHUB_CLIENT_SECRET"
 ] as const
+
+const ONE_PROJECT_SETTINGS = ["ORGANIZATION", "PROJECT_ID", "PROJECT", "REPOSITORY", "FOLDER"] as const
 
 const COMPANIES_SETTINGS = ["DATABASE", "WORKOS_CLIENT_ID", "WORKOS_API_KEY"] as const
 
@@ -141,20 +144,34 @@ function connectOneProject(environment: Settings & OneProjectSettings): Answer {
 
 function connectCompanies(environment: Environment & Settings & CompaniesSettings): Answer {
   const { ADDRESS: address, SIGN_IN_SECRET: secret, PROJECT_ID: firstProject } = environment
+  const github = githubHost()
   const workos = connectWorkos({ clientId: environment.WORKOS_CLIENT_ID, apiKey: environment.WORKOS_API_KEY })
 
   const projects = hostedProjects({
     objects: r2Binding(environment.BUCKET),
     records: companyRecords(environment.DATABASE),
     members: workosMembers(workos),
-    hosts: new Map([["github", githubHost()]])
+    hosts: new Map([github].map((host) => [host.address, host]))
   })
 
   const site = openSite(environment, projects.findPlace)
 
   const dashboard = createDashboard({
     assets: environment.ASSETS,
-    signIn: workosSignIn({ address, secret, workos }),
+    signIn: withConnectedAccounts({
+      address,
+      secret,
+      signIn: workosSignIn({ address, secret, workos }),
+      services: new Map([
+        [
+          github.address,
+          githubAccounts({
+            clientId: environment.GITHUB_CLIENT_ID,
+            clientSecret: environment.GITHUB_CLIENT_SECRET
+          })
+        ]
+      ])
+    }),
     async findProject(asked) {
       const id = asked ?? firstProject
 

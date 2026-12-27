@@ -4,14 +4,19 @@ import { githubApi } from "./api.ts"
 import { githubBranchFiles } from "./branchFiles.ts"
 import { checkGithubProof } from "./proof.ts"
 
+const NOT_SIGNED_IN = 401
 const TOO_MANY_REQUESTS = 429
 const SERVER_ERROR = 500
 
-const repositorySchema = z.object({ permissions: z.object({ push: z.boolean() }) })
+const repositorySchema = z.object({
+  permissions: z.object({ push: z.boolean() }).optional(),
+  private: z.boolean().optional()
+})
 
 export function githubHost({ apiUrl }: { apiUrl?: string } = {}): RepositoryHost {
   return {
     name: "GitHub",
+    address: "github.com",
     async readAccess(token, repository) {
       const response = await githubApi({ repository, readToken: async () => token, apiUrl })()
 
@@ -19,10 +24,18 @@ export function githubHost({ apiUrl }: { apiUrl?: string } = {}): RepositoryHost
         return null
       }
 
+      if (response.status === NOT_SIGNED_IN) {
+        return "expired"
+      }
+
       // GitHub leaves the permissions out when it doesn't know them.
       const { data } = repositorySchema.safeParse(await response.json().catch(() => null))
 
-      return { canRead: response.ok, canPush: response.ok && data?.permissions.push === true }
+      return {
+        canRead: response.ok,
+        canPush: response.ok && data?.permissions?.push === true,
+        isPrivate: response.ok && data?.private === true
+      }
     },
     checkProof: checkGithubProof,
     files: (token, repository) => githubBranchFiles({ repository, readToken: async () => token, apiUrl })

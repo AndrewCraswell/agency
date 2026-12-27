@@ -24,18 +24,27 @@ async function askAbout({ status = 200, body = "" }: { status?: number; body?: s
 }
 
 it("tells who can push to the repository, and who can only see it", async () => {
-  const readOwned = await askAbout({ body: JSON.stringify({ permissions: { pull: true, push: true } }) })
-  const readShared = await askAbout({ body: JSON.stringify({ permissions: { pull: true, push: false } }) })
+  const readOwned = await askAbout({ body: JSON.stringify({ permissions: { pull: true, push: true }, private: true }) })
 
-  expect(await readOwned("token-of-ada")).toEqual({ canRead: true, canPush: true })
-  expect(await readShared("token-of-ada")).toEqual({ canRead: true, canPush: false })
-  expect(await readOwned("token-of-eve")).toEqual({ canRead: false, canPush: false })
+  const readShared = await askAbout({
+    body: JSON.stringify({ permissions: { pull: true, push: false }, private: false })
+  })
+
+  expect(await readOwned("token-of-ada")).toEqual({ canRead: true, canPush: true, isPrivate: true })
+  expect(await readShared("token-of-ada")).toEqual({ canRead: true, canPush: false, isPrivate: false })
+  expect(await readOwned("token-of-eve")).toEqual({ canRead: false, canPush: false, isPrivate: false })
 })
 
-it("lets nobody push when GitHub doesn't say who may", async () => {
+it("lets nobody push, and calls nothing private, when GitHub doesn't say so", async () => {
   const readAccess = await askAbout({ body: JSON.stringify({ full_name: "ada/shop" }) })
 
-  expect(await readAccess("token-of-ada")).toEqual({ canRead: true, canPush: false })
+  expect(await readAccess("token-of-ada")).toEqual({ canRead: true, canPush: false, isPrivate: false })
+})
+
+it("says when GitHub doesn't take the token any more", async () => {
+  const readAccess = await askAbout({ status: 401, body: JSON.stringify({ message: "Bad credentials" }) })
+
+  expect(await readAccess("token-of-ada")).toBe("expired")
 })
 
 it.each([429, 500, 503])("doesn't decide anything when GitHub answers with %i", async (status) => {

@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test"
-import { decideRole, type ProjectGrants, type Role } from "./role.ts"
+import { decideRepositoryRole, decideRole, type ProjectGrants, type Role } from "./role.ts"
 
-const NOTHING: ProjectGrants = { isRemoved: false, isInAudience: false, guestRole: null }
+const NOTHING: ProjectGrants = { isRemoved: false, isOpenToEveryone: false, isInAudience: false, guestRole: null }
 
 it.each<[string, Role | null, Partial<ProjectGrants>, Role | null]>([
   ["a stranger can't open an open project", null, { isInAudience: true }, null],
@@ -16,4 +16,13 @@ it.each<[string, Role | null, Partial<ProjectGrants>, Role | null]>([
   ["someone removed can be invited to one project", "reviewer", { isRemoved: true, guestRole: "viewer" }, "viewer"]
 ])("%s", (_, companyRole, grants, expected) => {
   expect(decideRole(companyRole, { ...NOTHING, ...grants })).toBe(expected)
+})
+
+it.each([
+  ["whoever can push", { canRead: true, canPush: true, isPrivate: false }, "reviewer"],
+  ["whoever can read a private repository", { canRead: true, canPush: false, isPrivate: true }, "viewer"],
+  ["nobody for reading a public repository", { canRead: true, canPush: false, isPrivate: false }, null],
+  ["nobody without access", { canRead: false, canPush: false, isPrivate: false }, null]
+])("lets in %s", (_, access, expected) => {
+  expect(decideRepositoryRole(access)).toBe(expected)
 })

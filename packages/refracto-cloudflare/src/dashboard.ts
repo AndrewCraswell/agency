@@ -9,7 +9,7 @@ import { attempted } from "./attempted.ts"
 import { NO_PROJECT, NOT_ANSWERING } from "./projectAccess.ts"
 import { STORYBOOKS, type ProjectPages } from "./projectPages.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
-import { NOT_WORKING, SIGN_IN_PAGE, SIGN_IN_WAYS, type Reviewer, type SignIn } from "./signIn.ts"
+import { NOT_WORKING, SIGN_IN_PAGE, SIGN_IN_WAYS, SIGNED_OUT, type Reviewer, type SignIn } from "./signIn.ts"
 import { findPage } from "./signInProblem.ts"
 
 /** The images in Refracto's comments on pull requests. GitHub loads them without signing in. */
@@ -132,7 +132,7 @@ export function createDashboard({ assets, signIn, findProject }: DashboardOption
     const session = await signIn.findSession(request)
 
     if (!session) {
-      return isData ? refuse(401, "You’re signed out. Reload the page to sign in.") : signIn.start(request)
+      return isData ? refuse(401, SIGNED_OUT) : signIn.start(request)
     }
 
     if (session === "unknown") {
@@ -144,7 +144,9 @@ export function createDashboard({ assets, signIn, findProject }: DashboardOption
       ? await showPage(request)
       : await answerProject(projectId, new Request(inProject, request), session.reviewer)
 
-    return session.renewedCookie ? renewSession(answer, session.renewedCookie) : answer
+    const cookies = session.readCookies()
+
+    return cookies.length > 0 ? renewSession(answer, cookies) : answer
   }
 }
 
@@ -176,11 +178,11 @@ function openPage(page: Response): Response {
   return new Response(page.body, { status: page.status, headers })
 }
 
-/** Nobody but this person may get the cookie, so no cache may keep the answer. */
-function renewSession(answer: Response, cookie: string): Response {
+/** Nobody but this person may get the cookies, so no cache may keep the answer. */
+function renewSession(answer: Response, cookies: readonly string[]): Response {
   const headers = new Headers(answer.headers)
   headers.set("cache-control", "no-store")
-  headers.append("set-cookie", cookie)
+  cookies.forEach((cookie) => headers.append("set-cookie", cookie))
 
   return new Response(answer.body, { status: answer.status, headers })
 }

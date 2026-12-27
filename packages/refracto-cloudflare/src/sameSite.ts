@@ -3,6 +3,7 @@ export function isSameSite({ headers, url }: Request): boolean {
   return headers.get("origin") === new URL(url).origin && headers.get("content-type") === "application/json"
 }
 
-export function refuse(status: number, message: string): Response {
-  return Response.json({ message }, { status })
+/** The reason is for the page, when it can offer more than the message. */
+export function refuse(status: number, message: string, reason?: string): Response {
+  return Response.json({ message, reason }, { status })
 }

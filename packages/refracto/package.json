@@ -27,6 +27,7 @@
     "./adapters/ciProviders": null,
     "./adapters/files": null,
     "./adapters/github/*": null,
+    "./adapters/github/accounts": "./src/adapters/github/accounts.ts",
     "./adapters/github/host": "./src/adapters/github/host.ts",
     "./adapters/manifests": null,
     "./adapters/signedNote": null,
@@ -129,6 +130,10 @@
       "./adapters/ciProviders": null,
       "./adapters/files": null,
       "./adapters/github/*": null,
+      "./adapters/github/accounts": {
+        "types": "./dist/adapters/github/accounts.d.ts",
+        "default": "./dist/adapters/github/accounts.js"
+      },
       "./adapters/github/host": {
         "types": "./dist/adapters/github/host.d.ts",
         "default": "./dist/adapters/github/host.js"

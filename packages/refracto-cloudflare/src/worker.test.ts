@@ -51,20 +51,22 @@ it("can show each run's Storybook on an address of its own", async () => {
 describe("signing in with WorkOS", () => {
   const withWorkos = { ...settings, SIGN_IN: "workos" }
 
-  it("needs its own settings, and none from GitHub", async () => {
+  it("needs its own settings, and none about one project", async () => {
     vi.resetModules()
     const { default: newWorker } = await import("./worker.ts")
     const request = new Request("https://refracto.example.com/runs")
 
     expect(await (await newWorker.fetch(request, withWorkos)).text()).toContain(
-      "still needs: DATABASE, WORKOS_CLIENT_ID, WORKOS_API_KEY."
+      "still needs: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, DATABASE, WORKOS_CLIENT_ID, WORKOS_API_KEY."
     )
 
     const complete = {
       ...withWorkos,
       DATABASE: await memoryDatabase(),
       WORKOS_CLIENT_ID: "client",
-      WORKOS_API_KEY: "key"
+      WORKOS_API_KEY: "key",
+      GITHUB_CLIENT_ID: "client",
+      GITHUB_CLIENT_SECRET: "secret"
     }
 
     expect((await newWorker.fetch(request, complete)).headers.get("location")).toBe(
