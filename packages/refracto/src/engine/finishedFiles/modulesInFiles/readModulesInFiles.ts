@@ -3,7 +3,7 @@ import type { FinishedFiles, FinishedStorybook, StoryList } from "../buildReader
 import { readNames, type Piece } from "../pieces.ts"
 import { findNextCode } from "../scriptText.ts"
 import { findEffects } from "./fileEffects.ts"
-import { findLeftovers, judgeUnused } from "./leftovers.ts"
+import { findForEveryStory, findLeftovers } from "./leftovers.ts"
 import { createModuleFinder, findLoadedIds, isList, takeListLines, worksOutFileId } from "./moduleCode.ts"
 import { findBundle, findDoubt, type Bundle } from "./moduleFiles.ts"
 import { nameModule } from "./names.ts"
@@ -141,6 +141,8 @@ export async function readModulesInFiles(build: FinishedFiles): Promise<Finished
   }
 
   const otherFiles = await build.hashFiles([...usedNames].filter((name) => !pieces.has(name)))
+  const textsWithoutModules = [page, ...otherTexts.map(([, text]) => text)]
+  const leadsTo = (name: string) => (storyLists.get(name)?.whole ?? pieces.get(name))?.uses ?? []
 
   return {
     page: pagePiece,
@@ -151,7 +153,7 @@ export async function readModulesInFiles(build: FinishedFiles): Promise<Finished
       ])
     ),
     pieces: new Map([...pieces, ...[...otherFiles].map(([file, hash]) => [file, { hash, uses: [] }] as const)]),
-    judgeUnused: (names) => judgeUnused(bundle, names, leftovers),
+    findForEveryStory: (names) => findForEveryStory(bundle, names, leftovers, textsWithoutModules, leadsTo),
     storyLists,
     modules: { byFile: modulesByFile, otherStarts }
   }

@@ -26,8 +26,11 @@ export interface FinishedStorybook {
   /** What each story file adds to that. */
   storyFiles: ReadonlyMap<string, Piece>
   pieces: ReadonlyMap<string, Piece>
-  /** Says what it means that nothing leads to these pieces: they count for every story, or the build isn't understood. */
-  judgeUnused(this: void, names: readonly string[]): { everyStory: readonly string[] } | { reason: string }
+  /**
+   * Gets the pieces that nothing leads to. Returns what counts for every story, because one could use it all the same, or the
+   * reason when such a piece means that the build isn't understood.
+   */
+  findForEveryStory(this: void, unusedNames: readonly string[]): { everyStory: readonly string[] } | { reason: string }
   /** The lists that a story can use, too, by the names of their pieces. */
   storyLists?: ReadonlyMap<string, StoryList>
   /** For a format in which the pieces are modules, and not files. */

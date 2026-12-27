@@ -1,30 +1,76 @@
 import { findLoadedIds, isEmptyList, isList } from "./moduleCode.ts"
 import { findOwnIds, type Bundle } from "./moduleFiles.ts"
-import { nameModule, QUOTES, readFileId } from "./names.ts"
+import { nameModule, QUOTES, readFileId, removeEscapes } from "./names.ts"
 
 const NUMBER = /(?<![\w$])\d\w*/g
 
-/** Says what it means that nothing leads to some modules and files. */
-export function judgeUnused(
+/**
+ * Finds what counts for every story, although nothing leads there, or says why nobody can be certain of the build. `leadsTo`
+ * says what else a module or file uses, and `otherTexts` has all the text of the build that isn't in a module.
+ *
+ * A module stays in the build when the minifier removes the code that used it. Nothing names it anymore then. If something
+ * still does, it uses the module in a way that isn't known here. It could use any other module in that way, too, even one that
+ * a story also uses in a known way, so nobody can tell what such a build leads to.
+ */
+export function findForEveryStory(
   { codeById }: Bundle,
-  names: readonly string[],
-  leftovers: ReadonlySet<string>
+  unusedNames: readonly string[],
+  leftovers: ReadonlySet<string>,
+  otherTexts: readonly string[],
+  leadsTo: (name: string) => readonly string[]
 ): { everyStory: readonly string[] } | { reason: string } {
-  const unused = new Set(names)
+  const names = new Set(unusedNames)
 
   // An empty list stays when the code around the `require(name)` goes, because the minifier only does that afterwards.
-  const id = [...codeById].find(([name, codes]) => {
-    const module = nameModule(name)
+  const unused = new Map(
+    [...codeById].filter(
+      ([id, codes]) =>
+        names.has(nameModule(id)) &&
+        !leftovers.has(nameModule(id)) &&
+        ![...codes].every((code) => isEmptyList(id, code))
+    )
+  )
 
-    return unused.has(module) && !leftovers.has(module) && ![...codes].every((code) => isEmptyList(name, code))
-  })?.[0]
+  // One that is left behind can still name another one that only it has used.
+  const texts = [
+    ...otherTexts,
+    ...[...codeById].flatMap(([id, codes]) => (names.has(nameModule(id)) ? [] : [...codes]))
+  ]
 
-  // Apart from those, bundlers leave out what nobody uses. So something uses this module in a way that isn't known here.
+  const named = findNamed([...unused.keys()], texts)
+
+  if (named !== undefined) {
+    return { reason: `Refracto can’t tell which stories use ${named}` }
+  }
+
+  const found = new Set([...unused.keys()].map(nameModule))
+
+  // Nothing is known about who uses one of these, so what it uses counts in the same way. A set also visits what is added to
+  // it on the way.
+  for (const name of found) {
+    for (const used of leadsTo(name)) {
+      found.add(used)
+    }
+  }
+
   // The same goes for styles. Any other file can be one that was only copied, and a run notices when a story asks for it.
   // That wouldn't be enough for a style sheet, because a new one can appear without a change to any script.
-  return id === undefined
-    ? { everyStory: names.filter((name) => name.endsWith(".css")) }
-    : { reason: `Refracto can’t tell which stories use ${id}` }
+  return { everyStory: [...found, ...unusedNames.filter((name) => name.endsWith(".css") && !found.has(name))] }
+}
+
+/**
+ * Finds a module whose name is anywhere in a text, also as a part of a longer text, such as `"./a.js,./b.js".split(",")`. Any
+ * letter of it can have an escape.
+ */
+function findNamed(ids: readonly string[], texts: readonly string[]): string | undefined {
+  // Most builds have no such module, and removing the escapes from all their code takes time.
+  if (ids.length === 0) {
+    return undefined
+  }
+
+  const readable = texts.flatMap((text) => (text.includes("\\") ? [text, removeEscapes(text)] : [text]))
+
+  return ids.find((id) => readable.some((text) => text.includes(id)))
 }
 
 /**
