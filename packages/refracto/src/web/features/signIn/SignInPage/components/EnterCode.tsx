@@ -3,14 +3,14 @@ import { Open20Regular } from "@fluentui/react-icons"
 import { useState, type FormEvent } from "react"
 import { describeError, type RequestProblem } from "../../../../shared/api/describeError.ts"
 import { InlineMessage } from "../../../../shared/components/InlineMessage/InlineMessage.tsx"
+import { SignInLayout } from "../../components/SignInLayout.tsx"
+import { SignInScene } from "../../components/SignInScene.tsx"
 import { useCountdown } from "../../hooks/useCountdown.ts"
 import { CODE_LENGTH } from "../code.ts"
 import { formatCountdown } from "../SignInPage.utils.ts"
 import { CodeInput } from "./CodeInput.tsx"
 import { CodeLetter } from "./CodeLetter.tsx"
 import { useEnterCodeStyles } from "./EnterCode.styles.ts"
-import { SignInLayout } from "./SignInLayout.tsx"
-import { SignInScene } from "./SignInScene.tsx"
 
 export interface EnterCodeProps {
   title: string

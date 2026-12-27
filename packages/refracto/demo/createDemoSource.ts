@@ -18,6 +18,7 @@ import crowd from "./crowd.ts"
 import data from "./data.ts"
 import { createDemoClock } from "./demoClock.ts"
 import { describeDemoCommit } from "./demoCommits.ts"
+import { demoCompanies } from "./demoCompanies.ts"
 import { createDemoConversations } from "./demoConversations.ts"
 import { createDemoNewProjects } from "./demoNewProjects.ts"
 import { createDemoPeople } from "./demoPeople.ts"
@@ -282,6 +283,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     },
     listProjects: async (text) => toNow(describeProjects().list(text)),
     loadTeamProjects: async (id) => toNow(describeProjects().loadTeam(id)),
+    ...demoCompanies,
     ...newProjects.actions,
     listRepositories: async (accountId) => toNow(await newProjects.actions.listRepositories(accountId)),
     findStorybooks: async (repository) => toNow(await newProjects.actions.findStorybooks(repository)),

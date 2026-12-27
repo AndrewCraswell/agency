@@ -1,6 +1,6 @@
 import { Body1Strong } from "@fluentui/react-components"
 import type { ReactNode } from "react"
-import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
+import { Quiet } from "../Quiet/Quiet.tsx"
 import { useChoiceCardStyles } from "./ChoiceCard.styles.ts"
 
 export interface ChoiceLabelProps {

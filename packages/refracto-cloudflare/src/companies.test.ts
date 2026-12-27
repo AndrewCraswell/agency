@@ -16,6 +16,7 @@ import { repositoriesWith } from "./fixtures/repositories.ts"
 import { image, picture, run } from "./fixtures/shopRun.ts"
 import { hostedProjects } from "./hostedProjects.ts"
 import { listCompanies } from "./listCompanies.ts"
+import { newCompanies } from "./newCompanies.ts"
 import { projectLists } from "./projectLists.ts"
 import { projectSetups } from "./projectSetups.ts"
 import { r2Binding } from "./r2Binding.ts"
@@ -161,7 +162,8 @@ function openDashboard() {
     },
     findProject: async (id) => projects.findPages(id ?? shop, site),
     lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site) }),
-    setups: projectSetups({ address: ORIGIN, objects, records, members, hosts })
+    setups: projectSetups({ address: ORIGIN, objects, records, members, hosts }),
+    companies: newCompanies({ workos, records })
   })
 }
 
@@ -920,6 +922,52 @@ describe("setting up a company", () => {
 
     expect(await open("kim", kite)).toBe(200)
     expect(await open("ada", kite)).toBe(404)
+  })
+
+  it("lets someone without a company set one up, and create projects in it", async () => {
+    expect(await (await ask("kim", "/api/projects")).json()).toEqual([])
+    expect(await (await ask("kim", "/api/new-company")).json()).toEqual({ invitation: null, companies: [] })
+
+    const answer = await send("kim", "/api/companies", "POST", { name: "  Tailwind " })
+    const { companyId } = await answer.json()
+
+    expect(await (await ask("kim", "/api/projects")).json()).toMatchObject([
+      { id: companyId, name: "Tailwind", canCreate: true, projects: [] }
+    ])
+  })
+
+  it.each([{ name: " " }, { name: "x".repeat(101) }, {}])("refuses a company with the name %j", async (body) => {
+    const createOrganization = vi.spyOn(workos.organizations, "createOrganization")
+
+    expect((await send("kim", "/api/companies", "POST", body)).status).toBe(400)
+    expect(createOrganization).not.toHaveBeenCalled()
+  })
+
+  it("takes no company from another website", async () => {
+    const headers = { origin: "https://evil.example", "content-type": "application/json" }
+    const attack = await ask("kim", "/api/companies", { method: "POST", headers, body: '{"name":"Tailwind"}' })
+
+    expect(attack.status).toBe(403)
+    expect(await (await ask("kim", "/api/projects")).json()).toEqual([])
+  })
+
+  it("says so when the company wasn't saved", async () => {
+    vi.spyOn(console, "error").mockReturnValue()
+    vi.spyOn(records, "addOrganization").mockRejectedValue(new Error("The database isn't answering"))
+
+    expect((await send("kim", "/api/companies", "POST", { name: "Tailwind" })).status).toBe(503)
+    expect(await (await ask("kim", "/api/projects")).json()).toEqual([])
+  })
+
+  it("lets nobody join a company yet", async () => {
+    const answers = await Promise.all([
+      ask("kim", "/api/new-company?invitation=one"),
+      send("kim", `/api/companies/${contoso}/join`, "POST"),
+      send("kim", "/api/invitations/one/accept", "POST")
+    ])
+
+    expect(answers.map(({ status }) => status)).toEqual([501, 501, 501])
+    expect(await (await ask("kim", "/api/projects")).json()).toEqual([])
   })
 
   it("leaves nothing behind when it fails", async () => {
