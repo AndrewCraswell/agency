@@ -24,8 +24,12 @@ type Part =
   /** Each choice goes on with what follows the brackets. */
   | { kind: "choices"; choices: readonly Part[] }
   | { kind: "not"; choices: readonly Part[]; next: Part }
+  /** One or more of these texts, one after the other. */
+  | { kind: "repeat"; texts: readonly string[]; next: Part }
 
 const END: Part = { kind: "end" }
+
+const PLAIN_TEXT = /^[^*?[\](){}\\]+$/
 
 /** Longer than any path that Git can check out on every computer. */
 const LONGEST_PATTERN = 1000
@@ -82,9 +86,15 @@ function readBrackets(pattern: string, opening: string, isNameStart: boolean, en
   const brackets = splitChoices(pattern, opening)
   const next = brackets && readPattern(brackets.rest, false, end)
 
-  // `+(ts|tsx)` can repeat, but the end of a file name never does. The other two are too rare to read.
+  // The last two are too rare to read.
   if (!next || opening === "?(" || opening === "*(") {
     return null
+  }
+
+  if (opening === "+(") {
+    const texts = brackets.choices
+
+    return texts.every((text) => PLAIN_TEXT.test(text)) ? { kind: "repeat", texts, next } : null
   }
 
   const choices = brackets.choices.flatMap((choice) => readPattern(choice, isNameStart, next) ?? [])
@@ -169,7 +179,10 @@ function matches(start: Part, path: string, work: Work): boolean {
     }
 
     const known = readAnswers(part)
-    const answer = known.get(index) ?? matchesChoice(part, index)
+
+    const answer =
+      known.get(index) ?? (part.kind === "repeat" ? matchesRepeat(part, index) : matchesChoice(part, index))
+
     known.set(index, answer)
 
     return answer
@@ -179,6 +192,33 @@ function matches(start: Part, path: string, work: Work): boolean {
     const isChosen = part.choices.some((choice) => matchesFrom(choice, index))
 
     return part.kind === "choices" ? isChosen : !isChosen && matchesFrom(part.next, index)
+  }
+
+  function matchesRepeat(part: Extract<Part, { kind: "repeat" }>, index: number): boolean {
+    const known = readAnswers(part)
+    const places = new Set([index])
+
+    // This also visits the places that it adds on the way.
+    for (const place of places) {
+      if (place > index && (known.get(place) || matchesFrom(part.next, place))) {
+        return true
+      }
+
+      // Nothing after a place that was no use before can help now.
+      for (const text of known.has(place) ? [] : part.texts) {
+        takeStep(work)
+
+        if (path.startsWith(text, place)) {
+          places.add(place + text.length)
+        }
+      }
+    }
+
+    for (const place of places) {
+      known.set(place, false)
+    }
+
+    return false
   }
 
   /** Tries what follows a star at every place that the star can reach. All of them have the same answer in the end. */
