@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Capture only the stories you name with `refracto run <stories>`, and see the pictures of those that pass.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

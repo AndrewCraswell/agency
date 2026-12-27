@@ -251,12 +251,26 @@ it.each([
   ["issues to ignore without a reason", ["ignore", "--all"], 'Give a reason, such as `--reason "Fix is planned"`.'],
   ["an empty reason", ["ignore", "--all", "--reason", " "], "Give a reason"],
   ["a worker count that isn't a number", ["run", "--workers", "many"], "whole number"],
-  ["a review without a terminal", ["review"], "interactive terminal"]
+  ["a review without a terminal", ["review"], "interactive terminal"],
+  ["a mistyped command", ["statsu"], "Did you mean status?"],
+  ["a story without a command", ["button--primary"], "use `refracto run button--primary`"],
+  ["named stories in a part", ["run", "button", "--part", "1/2"], "Use story names or --part, not both."],
+  ["named stories that changed", ["run", "button", "--only-changed"], "Use story names or --only-changed, not both."]
 ])("exits with 2 for %s", async (_name, args, message) => {
   const project = await createRunProject(createRun([newStory("button")]))
   const { code, output } = await project.refracto(...args)
 
   expect(output).toContain(message)
+  expect(code).toBe(2)
+})
+
+it("exits with 2 for named stories on a build machine, whose check is about the whole project", async () => {
+  const project = await createRunProject()
+  vi.stubEnv("GITHUB_ACTIONS", "true")
+  onTestFinished(() => void vi.unstubAllEnvs())
+  const { code, output } = await project.refracto("run", "button")
+
+  expect(output).toContain("On GitHub Actions, a run has to be about every story.")
   expect(code).toBe(2)
 })
 

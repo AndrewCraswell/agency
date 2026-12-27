@@ -28,6 +28,24 @@ function imageOf(run: RunRecord, key: string): string | null {
 }
 
 describe("comparing with baselines", () => {
+  it("captures only the named stories, says so in the run, and leaves nothing for later runs to start from", async () => {
+    const project = await createProject()
+    const heading = (text: string) => `root.innerHTML = "<h1>${text}</h1>"`
+    await project.acceptEverything(await project.run({ button: heading("Button"), deleted: heading("Deleted") }))
+    let kept: unknown
+
+    const run = await project.run(
+      { button: heading("Button"), card: heading("Card") },
+      { onlyStories: ["button"], onFinish: async (_run, captures) => void (kept = captures) }
+    )
+
+    expect(run.results.map(({ key }) => key)).toEqual(["button/default"])
+    expect(run.onlyStories).toEqual(["button"])
+    expect((await project.records.loadRun())?.onlyStories).toEqual(["button"])
+    expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 1, removed: 0 })
+    expect(kept).toBeNull()
+  })
+
   it("passes an unchanged second run, then reports what changed, appeared, and went away", async () => {
     const project = await createProject()
 
