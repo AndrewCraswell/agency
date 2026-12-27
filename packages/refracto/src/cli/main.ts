@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command, CommanderError, InvalidArgumentError } from "commander"
 import colors from "picocolors"
+import { findClosestNames } from "../closestNames.ts"
 import type { RunPart } from "../engine/runParts.ts"
 import { accept, ignore, reject } from "./decide.ts"
 import { diff, type DiffFlags } from "./diff.ts"
@@ -15,6 +16,8 @@ import { status, type StatusFlags } from "./status.ts"
 /** Refracto itself failed. Codes 0 and 1 report whether the Storybook passed. */
 const EXIT_ERROR = 2
 
+const STORIES_HELP = "story IDs, such as button--primary, or button--primary/dark for one mode"
+
 const program = new Command("refracto")
   .description("Visual regression testing for Storybook")
   .option("--cwd <folder>", "folder of the project to test", process.cwd())
@@ -23,14 +26,16 @@ const program = new Command("refracto")
 
 program
   .command("run", { isDefault: true })
-  .description("build the Storybook, capture every story, and compare it with its baseline")
+  .description("build the Storybook, capture every story or only the named ones, and compare them with their baselines")
+  .argument("[stories...]", STORIES_HELP)
   .option("--build-dir <folder>", "use a Storybook that is already built")
   .option("--workers <count>", "how many stories to capture at once", parseCount)
   .option("--no-accessibility", "skip accessibility checks")
   .option("--only-changed", "capture only the stories that can have changed since the last run that captured them all")
   .option("--part <index/count>", "capture only one share of the stories, such as 2/4", parsePart)
-  .action(async (flags: RunFlags) => {
-    process.exitCode = await run(flags)
+  .action(async (names: string[], flags: RunFlags) => {
+    checkCommandName(names)
+    process.exitCode = await run(names, flags)
   })
 
 program
@@ -121,11 +126,29 @@ try {
   process.exitCode = error instanceof CommanderError && error.exitCode === 0 ? 0 : EXIT_ERROR
 }
 
+/** Without a command, Refracto runs. A mistyped command would then be the name of a story, and start a build. */
+function checkCommandName([name]: readonly string[]): void {
+  if (name === undefined || program.args[0] === "run") {
+    return
+  }
+
+  const [closest] = findClosestNames(
+    name,
+    program.commands.map((command) => command.name())
+  )
+
+  program.error(
+    `error: unknown command '${name}'. ${
+      closest ? `Did you mean ${closest}?` : `To capture only some stories, use \`refracto run ${name}\`.`
+    }`
+  )
+}
+
 function addDecisionCommand(name: string, description: string) {
   return program
     .command(name)
     .description(description)
-    .argument("[stories...]", "story IDs, such as button--primary, or button--primary/dark for one mode")
+    .argument("[stories...]", STORIES_HELP)
     .option("--all", "decide on every story")
 }
 

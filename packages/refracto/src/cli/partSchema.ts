@@ -220,6 +220,7 @@ const part = z.object({
     modes: modesSchema,
     externalHosts: z.array(z.string()),
     unreachableHosts: z.array(z.string()),
+    onlyStories: z.never("A part can't be about named stories only.").optional(),
     results: z.array(result),
     pictureSizes: z.never("Only a whole run has the sizes of its pictures.").optional(),
     missingPictures: z.never("Only a whole run knows which pictures are missing.").optional(),

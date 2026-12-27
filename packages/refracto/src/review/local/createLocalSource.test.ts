@@ -119,6 +119,16 @@ describe("showing a saved run", () => {
     expect(run?.preview.map(({ id }) => id)).toEqual(["card--new", "icon--new", "dialog--open"])
   })
 
+  it("leaves a run of named stories out of the lists, because it isn’t about the whole project", async () => {
+    const { source, records } = await openRun(createRun([createChange("card"), createChange("menu")]))
+    const later = { id: "run-2", startedAt: "2026-01-02T00:00:00.000Z", onlyStories: ["card"] }
+    await records.saveRun({ ...createRun([createResult()]), ...later })
+
+    expect((await source.listRuns()).map(({ id }) => id)).toEqual(["run-1"])
+    expect(await source.loadProject()).toMatchObject({ mainRunId: "run-1", storyCount: 2 })
+    expect(await source.loadRun("run-2")).toMatchObject({ id: "run-2" })
+  })
+
   it("finds a run only by its ID, and never by a path to it", async () => {
     const { source } = await openRun(createRun([createResult()]))
 

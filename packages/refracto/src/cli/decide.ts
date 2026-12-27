@@ -3,6 +3,7 @@ import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { canRecordFailure, findPreviousComparison, saveDecisions, type ReviewDecision } from "../engine/decisions.ts"
 import { describeUnavailable } from "../engine/environmentChange.ts"
 import { isSetAside, needsReview } from "../engine/gate.ts"
+import { isNamed } from "../engine/namedStories.ts"
 import { plural } from "../plural.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { countNewIssues, ignoreNewIssues, rejectNewIssues } from "./issues.ts"
@@ -203,11 +204,11 @@ function isUnstableAndNew({ outcome }: StoryResult): boolean {
 
 /** Finds results by story ID, which covers every mode, or by story ID and mode. */
 function findByName(results: readonly StoryResult[], names: readonly string[]): StoryResult[] {
-  const unknown = names.filter((name) => !results.some(({ key, storyId }) => name === key || name === storyId))
+  const unknown = names.filter((name) => !results.some((result) => isNamed(result, [name])))
 
   if (unknown.length > 0) {
     throw new Error(`The latest run has no story named ${unknown.join(", ")}. Use a story ID, such as button--primary.`)
   }
 
-  return results.filter(({ key, storyId }) => names.includes(key) || names.includes(storyId))
+  return results.filter((result) => isNamed(result, names))
 }

@@ -98,7 +98,7 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
       for (const id of await listRunIds()) {
         const run = await readRun(id)
 
-        if (run?.branch === branch) {
+        if (run?.branch === branch && !run.onlyStories) {
           return run
         }
       }
