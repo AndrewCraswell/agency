@@ -14,12 +14,13 @@ import { findEndOfValue, findNextCode, findPatterns } from "./scriptText.ts"
  */
 
 /**
- * The list that all files of a bundle add their modules to: `(self.list=self.list||[])`, or
- * `(Array.isArray(self.list)?self.list:self.list=[])`.
+ * The list that all files of a bundle add their modules to: `(self.list=self.list||[])`, `(self.list||=[])` if the app only
+ * supports newer browsers, or `(Array.isArray(self.list)?self.list:self.list=[])`.
  */
 const LISTS = [
   /(?:["']use strict["'];\s*)?\(([\w$.]+(?:\["[^"\n]+"\])?)\s*=\s*\1\s*\|\|\s*\[\s*\]\s*\)/y,
-  /(?:["']use strict["'];\s*)?\(Array\.isArray\(([\w$.]+(?:\["[^"\n]+"\])?)\)\s*\?\s*\1\s*:\s*\(?\1\s*=\s*\[\s*\]\s*\)?\s*\)/y
+  /(?:["']use strict["'];\s*)?\(Array\.isArray\(([\w$.]+(?:\["[^"\n]+"\])?)\)\s*\?\s*\1\s*:\s*\(?\1\s*=\s*\[\s*\]\s*\)?\s*\)/y,
+  /(?:["']use strict["'];\s*)?\(([\w$.]+(?:\["[^"\n]+"\])?)\s*\|\|=\s*\[\s*\]\s*\)/y
 ]
 
 /** `.push([["8y"],{`, with the IDs of the file. */

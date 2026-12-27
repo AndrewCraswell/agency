@@ -866,6 +866,16 @@ describe("a build with many modules in one file", () => {
         )
     ],
     [
+      "for newer browsers",
+      (buildDir) =>
+        editFiles(buildDir, /\.js$/, (script) => script.replace(/self\.(\w+)=self\.\1\|\|\[\]/, "self.$1||=[]"))
+    ],
+    [
+      "for newer browsers that isn't minified",
+      (buildDir) =>
+        editFiles(buildDir, /\.js$/, (script) => script.replace(/self\.(\w+)=self\.\1\|\|\[\]/, 'self["$1"] ||= []'))
+    ],
+    [
       "with functions for modules",
       (buildDir) =>
         editFiles(buildDir, /\.js$/, (script) => script.replaceAll(/("\.\/[^"]+")\((e,t,n)\)\{/g, "$1:function($2){"))
