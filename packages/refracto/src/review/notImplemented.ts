@@ -9,7 +9,6 @@ export const remainingFeatures = {
   inbox: "The inbox isn’t available yet",
   invitations: "Inviting people isn’t available yet",
   newProjects: "Creating projects isn’t available yet",
-  otherProjects: "Opening another project isn’t available yet",
   people: "Finding people isn’t available yet",
   projectSettings: "Changing project settings here isn’t available yet",
   reviewRules: "Review rules aren’t available yet",

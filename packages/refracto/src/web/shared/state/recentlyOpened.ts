@@ -1,6 +1,7 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import type { Project, SearchResult } from "../../../review/model.ts"
+import { projectAddress } from "../projectAddress.ts"
 
 /** What people come back to. Runs aren't in it, because those that matter wait for a review. */
 export type OpenedResult = Exclude<SearchResult, { kind: "commits" | "pullRequests" }>
@@ -44,9 +45,9 @@ export const useRecentlyOpened = create<RecentlyOpenedStore>()(
 /** The key of what someone opened on a page without a project. */
 export const NO_PROJECT = ""
 
-/** Two projects can have the same name, but not in the same folder. */
+/** Two projects can have the same name, but not at the same address and in the same folder. */
 export function projectKeyOf({ folder, name }: Pick<Project, "folder" | "name">): string {
-  return `${folder} ${name}`
+  return `${projectAddress} ${folder} ${name}`
 }
 
 /** Tells a result from every other one. */

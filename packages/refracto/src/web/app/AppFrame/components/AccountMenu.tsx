@@ -15,11 +15,11 @@ import { Keyboard20Regular, SignOut20Regular } from "@fluentui/react-icons"
 import { useState } from "react"
 import { describeError } from "../../../shared/api/describeError.ts"
 import { useSignOutMutation } from "../../../shared/api/signInApi.ts"
-import { useMe } from "../../../shared/hooks/useMe.ts"
 import { useNotify } from "../../../shared/hooks/useNotify.tsx"
 import { useSetting } from "../../../shared/hooks/useSetting.ts"
 import { useAccountMenuStyles } from "./AccountMenu.styles.ts"
 import { SignOutDialog } from "./SignOutDialog.tsx"
+import { useAccount } from "./useAccount.ts"
 
 export interface AccountMenuProps {
   onShowShortcuts: () => void
@@ -31,7 +31,7 @@ export function AccountMenu({ onShowShortcuts }: AccountMenuProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [isStillSignedIn, setIsStillSignedIn] = useState(false)
   const [signOut, { isLoading }] = useSignOutMutation()
-  const { me } = useMe()
+  const me = useAccount()
   const [theme, setTheme] = useSetting("theme")
 
   async function handleSignOut() {

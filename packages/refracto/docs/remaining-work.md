@@ -59,7 +59,7 @@ A dashboard shows one project, and nothing stores more of them yet. So the Proje
 | Feature | In the app until then | To build |
 |---|---|---|
 | Creating a project | A message says that it isn't available | The screens, and a store of projects. Refracto can already [list someone's repositories and find the Storybooks in one](design.md#finding-the-storybooks-in-a-repository) |
-| Opening another project | A message says that it isn't available. Only the demo has others | An address for each project, and pages that load by project |
+| The menu while no project is open | "Runs", "Library", and the other pages of a project say that they can't load, and the search doesn't work | A menu and a search with only what works without a project |
 | Searching in other projects | It finds their names, but only the pull requests, commits, components, and stories of the open one. What someone opened recently is also only from there | An index of every project that someone can open, and an address for each project |
 | Companies | The page has no company. The demo shows the pages of someone in one company, and its stories those of someone in two | Companies with members, from WorkOS. Then the page also needs the invitation to a second company, and the sign-in of a company that has its own |
 | Letting everyone from a company in | Left out of the page without projects | Proof that a domain belongs to the company |
