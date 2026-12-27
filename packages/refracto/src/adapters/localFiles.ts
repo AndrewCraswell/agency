@@ -94,6 +94,17 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
 
       return found.filter((run) => run !== null)
     },
+    async findNewestRun(branch) {
+      for (const id of await listRunIds()) {
+        const run = await readRun(id)
+
+        if (run?.branch === branch) {
+          return run
+        }
+      }
+
+      return null
+    },
     loadBaselines: ({ environment }) => readManifest(manifestFile(environment.id)),
     findPreviousBaselines: async ({ environment }) => pickPreviousManifests(await readManifests(), environment),
     async updateBaselines(scope, changes) {

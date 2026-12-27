@@ -44,6 +44,24 @@ it("reads a run again only after it changed", async () => {
   expect(read).toHaveBeenCalledOnce()
 })
 
+it("reads only one run to find the newest one of a branch", async () => {
+  const objects = memoryObjects()
+  const shop = runsIn(objects)
+
+  for (const [id, branch] of [
+    ["2026-01-01", "buttons"],
+    ["2026-01-02", "buttons"],
+    ["2026-01-03", "main"]
+  ] as const) {
+    await shop.saveRun({ ...createRun([]), id, branch })
+  }
+
+  const read = vi.spyOn(objects, "read")
+
+  expect((await runsIn(objects).findNewestRun("buttons"))?.id).toBe("2026-01-02")
+  expect(read).toHaveBeenCalledOnce()
+})
+
 it("keeps runs that have started apart from the finished ones", async () => {
   const objects = memoryObjects()
   const shop = runsIn(objects)
