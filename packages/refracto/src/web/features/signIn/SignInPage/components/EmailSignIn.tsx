@@ -3,11 +3,11 @@ import { useState, type FormEvent } from "react"
 import { describeError, type RequestProblem } from "../../../../shared/api/describeError.ts"
 import { useSendCodeMutation, useSignInWithCodeMutation } from "../../../../shared/api/signInApi.ts"
 import { InlineMessage } from "../../../../shared/components/InlineMessage/InlineMessage.tsx"
+import { SignInLayout } from "../../components/SignInLayout.tsx"
+import { SignInScene } from "../../components/SignInScene.tsx"
 import { useEnterCodeStyles } from "./EnterCode.styles.ts"
 import { EnterCode } from "./EnterCode.tsx"
 import { MailBadge } from "./MailBadge.tsx"
-import { SignInLayout } from "./SignInLayout.tsx"
-import { SignInScene } from "./SignInScene.tsx"
 
 export interface EmailSignInProps {
   onSignedIn: () => void

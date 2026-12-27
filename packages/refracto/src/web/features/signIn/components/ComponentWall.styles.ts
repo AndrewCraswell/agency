@@ -1,5 +1,5 @@
 import { makeStyles, tokens } from "@fluentui/react-components"
-import { fade } from "../../../../shared/surfaces.ts"
+import { fade } from "../../../shared/surfaces.ts"
 
 export const useComponentWallStyles = makeStyles({
   frame: {

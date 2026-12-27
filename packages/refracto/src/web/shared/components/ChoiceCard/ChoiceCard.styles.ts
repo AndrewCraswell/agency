@@ -1,4 +1,5 @@
 import { makeStyles, tokens } from "@fluentui/react-components"
+import { PLAIN_TINT } from "../../surfaces.ts"
 
 /** The title needs the whole width here, so whatever is at the end goes below it. */
 const NARROWEST = "@media (max-width: 380px)"
@@ -28,6 +29,15 @@ export const useChoiceCardStyles = makeStyles({
     minWidth: "0",
     padding: "8px 8px 8px 0",
     color: tokens.colorNeutralForeground1
+  },
+  icon: {
+    display: "grid",
+    placeItems: "center",
+    width: "40px",
+    height: "40px",
+    borderRadius: tokens.borderRadiusLarge,
+    background: PLAIN_TINT,
+    color: tokens.colorBrandForeground1
   },
   words: { display: "grid", minWidth: "0", overflowWrap: "anywhere" },
   end: { [NARROWEST]: { gridColumn: "2" } }

@@ -243,6 +243,27 @@ export interface ProjectUsage {
   isPublic: boolean
 }
 
+/** A company that someone can join by themselves, because their email address is one of its own. */
+export interface OpenCompany {
+  id: string
+  name: string
+  peopleCount: number
+}
+
+/** A link that someone from a company sent. */
+export type CompanyInvitation =
+  | { state: "open"; id: string; company: string; invitedBy: string; role: "admin" | "reviewer" | "viewer" }
+  /** It went to another address than the one that the person signed in with. */
+  | { state: "forSomeoneElse"; company: string }
+  | { state: "expired" }
+
+/** What someone without a company can do next. */
+export interface NewCompanyOptions {
+  /** Null for someone who came without one. */
+  invitation: CompanyInvitation | null
+  companies: readonly OpenCompany[]
+}
+
 /** What someone can choose from for a new project. */
 export interface NewProjectOptions {
   /** Every company that the person is in. */

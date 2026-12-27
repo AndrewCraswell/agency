@@ -12,6 +12,7 @@ export interface StoryAppProps {
 /** The app's addresses, so that a page finds the same parameters as in the app. */
 const PATHS = [
   "/",
+  "/companies/new",
   "/projects",
   "/projects/teams/$teamId",
   "/projects/new",

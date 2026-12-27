@@ -8,6 +8,7 @@ import type {
   ComponentSummary,
   Conversation,
   EmailSettings,
+  NewCompanyOptions,
   NewProjectOptions,
   Notice,
   PeopleGroupDetails,
@@ -69,6 +70,23 @@ export const reviewApi = createApi({
     getTeamProjects: build.query<TeamDetails, string>({
       query: (id) => `/projects/teams/${encodeURIComponent(id)}`,
       providesTags: ["Runs"]
+    }),
+    getNewCompanyOptions: build.query<NewCompanyOptions, string | null>({
+      query: (invitation) => ({ url: "/new-company", params: invitation ? { invitation } : undefined }),
+      // Someone who comes back can have another invitation by then.
+      keepUnusedDataFor: 0
+    }),
+    createCompany: build.mutation<{ companyId: string }, string>({
+      query: (name) => ({ url: "/companies", method: "POST", body: { name } }),
+      invalidatesTags: ["Runs", "NewProject"]
+    }),
+    joinCompany: build.mutation<void, string>({
+      query: (id) => ({ url: `/companies/${encodeURIComponent(id)}/join`, method: "POST", body: {} }),
+      invalidatesTags: ["Runs", "NewProject"]
+    }),
+    acceptInvitation: build.mutation<void, string>({
+      query: (id) => ({ url: `/invitations/${encodeURIComponent(id)}/accept`, method: "POST", body: {} }),
+      invalidatesTags: ["Runs", "NewProject"]
     }),
     createProject: build.mutation<{ projectId: string }, NewProject>({
       query: (body) => ({ url: "/projects", method: "POST", body }),
@@ -302,9 +320,11 @@ export const reviewApi = createApi({
 })
 
 export const {
+  useAcceptInvitationMutation,
   useAddMessageMutation,
   useAddReviewRuleMutation,
   useCheckCaptureServiceQuery,
+  useCreateCompanyMutation,
   useCreateProjectMutation,
   useDeleteProjectMutation,
   useFindPeopleQuery,
@@ -317,6 +337,7 @@ export const {
   useGetEmailSettingsQuery,
   useGetFoldersQuery,
   useGetGroupQuery,
+  useGetNewCompanyOptionsQuery,
   useGetNewProjectOptionsQuery,
   useGetNoticesQuery,
   useGetPersonQuery,
@@ -332,6 +353,7 @@ export const {
   useGetRunsQuery,
   useGetTeamQuery,
   useInviteMutation,
+  useJoinCompanyMutation,
   useLazySearchQuery,
   useRemindReviewerMutation,
   useRemoveReviewerMutation,

@@ -12,6 +12,7 @@ import { TeamProjectsPage } from "../features/projects/TeamProjectsPage/TeamProj
 import { RunPage } from "../features/review/RunPage/RunPage.tsx"
 import { RunsPage } from "../features/runs/RunsPage/RunsPage.tsx"
 import { SettingsPage } from "../features/settings/SettingsPage/SettingsPage.tsx"
+import { NewCompanyPage } from "../features/signIn/NewCompanyPage/NewCompanyPage.tsx"
 import { SignInPage } from "../features/signIn/SignInPage/SignInPage.tsx"
 import { TeamPage } from "../features/team/TeamPage/TeamPage.tsx"
 import { AppFrame } from "./AppFrame/AppFrame.tsx"
@@ -29,6 +30,13 @@ const homeRoute = createRoute({
 })
 
 const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sign-in", component: SignInPage })
+
+const newCompanyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/companies/new",
+  component: NewCompanyPage
+})
+
 const frameRoute = createRoute({ getParentRoute: () => rootRoute, id: "frame", component: AppFrame })
 const inFrame = { getParentRoute: () => frameRoute } as const
 
@@ -59,6 +67,7 @@ const anyOtherRoute = createRoute({ ...inFrame, path: "$", component: NotFoundPa
 const routeTree = rootRoute.addChildren([
   homeRoute,
   signInRoute,
+  newCompanyRoute,
   frameRoute.addChildren([
     projectsRoute,
     teamProjectsRoute,

@@ -1,6 +1,6 @@
 import { makeStyles, tokens } from "@fluentui/react-components"
-import { PHONE } from "../../../../shared/media.ts"
-import { BEAM } from "../../../../shared/surfaces.ts"
+import { PHONE } from "../../../shared/media.ts"
+import { BEAM } from "../../../shared/surfaces.ts"
 import { NARROW } from "../layout.ts"
 
 export const useSignInSceneStyles = makeStyles({

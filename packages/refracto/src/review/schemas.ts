@@ -32,6 +32,11 @@ export const submissionSchema = z.object({
   mentions: z.array(mentionSchema).optional()
 })
 
+/** The longest name that a company can have. */
+export const LONGEST_COMPANY_NAME = 100
+
+export const newCompanySchema = z.object({ name: z.string().trim().min(1).max(LONGEST_COMPANY_NAME) })
+
 export const newProjectSchema = z
   .object({
     companyId: z.string(),

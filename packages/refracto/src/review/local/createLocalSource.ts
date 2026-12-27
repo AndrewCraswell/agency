@@ -176,6 +176,10 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     },
     // There are no teams on someone's own computer.
     loadTeamProjects: async () => null,
+    loadNewCompanyOptions: async () => notImplemented("newCompanies"),
+    createCompany: async () => notImplemented("newCompanies"),
+    joinCompany: async () => notImplemented("joiningCompanies"),
+    acceptInvitation: async () => notImplemented("joiningCompanies"),
     loadNewProjectOptions: async () => notImplemented("newProjects"),
     listRepositories: async () => notImplemented("newProjects"),
     findStorybooks: async () => notImplemented("newProjects"),

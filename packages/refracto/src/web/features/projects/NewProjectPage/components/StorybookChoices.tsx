@@ -2,11 +2,11 @@ import { Body1, Button, RadioGroup, SearchBox } from "@fluentui/react-components
 import { useState } from "react"
 import { plural } from "../../../../../plural.ts"
 import type { ProjectStorybook } from "../../../../../review/model.ts"
+import { ChoiceCard } from "../../../../shared/components/ChoiceCard/ChoiceCard.tsx"
+import { ChoiceLabel } from "../../../../shared/components/ChoiceCard/ChoiceLabel.tsx"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { StorybookLogo } from "../../../../shared/components/StorybookLogo/StorybookLogo.tsx"
 import { useOpenProject } from "../../../../shared/hooks/useOpenProject.ts"
-import { ChoiceCard } from "../../components/ChoiceCard/ChoiceCard.tsx"
-import { ChoiceLabel } from "../../components/ChoiceCard/ChoiceLabel.tsx"
 import { describeFolder } from "../NewProjectPage.utils.ts"
 import { useStorybookChoicesStyles } from "./StorybookChoices.styles.ts"
 

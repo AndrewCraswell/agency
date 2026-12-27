@@ -10,6 +10,7 @@ import {
   emailSettingsSchema,
   messageChangeSchema,
   messageSchema,
+  newCompanySchema,
   newProjectSchema,
   noticesSchema,
   reviewerSchema,
@@ -50,6 +51,16 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["GET", "capture-service"], async () =>
         Response.json(await source.checkCaptureService(searchParams.get("address") ?? ""))
       )
+      .with(["GET", "new-company"], async () =>
+        Response.json(await source.loadNewCompanyOptions(searchParams.get("invitation")))
+      )
+      .with(["POST", "companies"], async () => {
+        const { name } = await readBody(newCompanySchema)
+
+        return Response.json(await source.createCompany(name))
+      })
+      .with(["POST", "companies", P.string, "join"], ([, , id]) => done(source.joinCompany(id)))
+      .with(["POST", "invitations", P.string, "accept"], ([, , id]) => done(source.acceptInvitation(id)))
       .with(["GET", "new-project"], async () => Response.json(await source.loadNewProjectOptions()))
       .with(["GET", "accounts", P.string, "repositories"], async ([, , id]) =>
         Response.json(await source.listRepositories(id))

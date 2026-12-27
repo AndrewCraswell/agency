@@ -1,8 +1,8 @@
 import { FluentProvider, mergeClasses, webLightTheme } from "@fluentui/react-components"
 import { useMediaQuery } from "@mantine/hooks"
 import type { ReactNode } from "react"
-import { samples } from "../../../../shared/components/PictureFan/samples.ts"
-import { PictureSpread } from "../../../../shared/components/PictureSpread/PictureSpread.tsx"
+import { samples } from "../../../shared/components/PictureFan/samples.ts"
+import { PictureSpread } from "../../../shared/components/PictureSpread/PictureSpread.tsx"
 import { NARROW_QUERY } from "../layout.ts"
 import { useSignInSceneStyles } from "./SignInScene.styles.ts"
 

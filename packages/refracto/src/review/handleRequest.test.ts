@@ -60,6 +60,15 @@ describe("answering the review app", () => {
     expect(await ask("/api/projects/teams/nobody")).toMatchObject({ status: 404 })
   })
 
+  it("sets up a company under a trimmed name, and refuses one without a name", async () => {
+    const createCompany = vi.fn<ReviewSource["createCompany"]>(async () => ({ companyId: "one" }))
+    const setUp = (name: string) => ask("/api/companies", { method: "POST", body: { name }, source: { createCompany } })
+
+    expect(await setUp(" Contoso ")).toEqual({ status: 200, body: { companyId: "one" } })
+    expect(await setUp("  ")).toMatchObject({ status: 400 })
+    expect(createCompany.mock.calls).toEqual([["Contoso"]])
+  })
+
   it("looks into a repository, whose path has a slash", async () => {
     const repository = encodeURIComponent("contoso/web-ui")
 

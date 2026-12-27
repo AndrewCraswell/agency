@@ -13,6 +13,7 @@ import type {
   FoundProject,
   FoundTeam,
   Mention,
+  NewCompanyOptions,
   NewProjectOptions,
   Notice,
   PeopleGroupDetails,
@@ -116,6 +117,11 @@ export interface ReviewSource {
   listProjects(text: string): Promise<readonly CompanyProjects[]>
   /** One team with every project that the person can open. */
   loadTeamProjects(id: string): Promise<TeamDetails | null>
+  loadNewCompanyOptions(invitationId: string | null): Promise<NewCompanyOptions>
+  /** Makes the person its first admin. */
+  createCompany(name: string): Promise<{ companyId: string }>
+  joinCompany(id: string): Promise<void>
+  acceptInvitation(id: string): Promise<void>
   loadNewProjectOptions(): Promise<NewProjectOptions>
   /** The repositories of an account that the person can see, with the newest changes first. */
   listRepositories(accountId: string): Promise<readonly ListedRepository[]>

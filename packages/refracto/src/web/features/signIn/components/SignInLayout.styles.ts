@@ -1,5 +1,5 @@
 import { makeStyles, tokens } from "@fluentui/react-components"
-import { PHONE } from "../../../../shared/media.ts"
+import { PHONE } from "../../../shared/media.ts"
 import { NARROW } from "../layout.ts"
 
 export const useSignInLayoutStyles = makeStyles({
@@ -15,7 +15,6 @@ export const useSignInLayoutStyles = makeStyles({
     [NARROW]: { width: "100%", padding: "40px clamp(24px, 12vw, 120px)", overflowY: "visible" },
     [PHONE]: { padding: "24px" }
   },
-  brand: { display: "flex", alignItems: "center", gap: "8px" },
   middle: {
     display: "grid",
     alignContent: "center",

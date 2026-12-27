@@ -1038,6 +1038,9 @@ to connect to it.
   has no project yet. `signInApi.ts` lists the addresses, and `withoutSignIn.ts` answers them on someone's own computer. The
   status says what the page does next: 400 is another try, 410 a new code, 401 the start, and 429 a minute's wait. The page
   it leads to afterwards comes from a link, so `findPage` only takes one of the same website.
+- **Someone without a company gets from the projects to `/companies/new`.** It is outside the frame with the menu, because
+  nothing there works yet. The page also takes the link of an invitation. `newCompanies.ts` answers it on the server. Whoever
+  sets up a company becomes its first admin.
 - **A review that needs a connected account is kept in the tab, and sent once.** Connecting leaves the page. `pendingReview.ts`
   keeps the review for ten minutes with its run and its person, and takes it out before it is sent. So a link that says
   "connected" approves nothing, and nothing is sent twice. The server says why it refuses a review with a `reason` from
