@@ -40,7 +40,7 @@ export async function saveJoinedRun(
 ): Promise<{ run: RunRecord; parts: readonly FinishedPart[] }> {
   const parts = await collectParts(DATA_DIR, config.blobs)
   const run = { ...joinParts(parts), ...origin }
-  await config.records.saveRun({ ...run, pictureSizes: await measurePictures(run.results, config.blobs) })
+  await config.records.saveRun({ ...run, ...(await measurePictures(run.results, config.blobs)) })
   await deleteParts(DATA_DIR)
 
   const machines = parts.length === 1 ? "1 machine" : `${parts.length} machines`
