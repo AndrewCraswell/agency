@@ -89,6 +89,27 @@ it("explains Refracto’s price for public code too, without a comparison", asyn
   expect(await table.getByText("Chromatic", { exact: true }).count()).toBe(0)
 })
 
+it("offers the Storybook of a deleted project again", async () => {
+  const { page } = await openApp("/projects/new?repository=contoso/web-ui")
+  const dataGrid = page.getByRole("radio", { name: /packages\/data-grid/ })
+
+  await button(page, "Create project").click()
+  await expect.poll(pathOf(page)).toMatch(/^\/projects\/setup\//)
+  await page.goBack()
+  await expect.poll(isShown(page.getByText("packages/data-grid"))).toBe(true)
+  await expect.poll(() => dataGrid.count()).toBe(0)
+
+  await page.goForward()
+  await button(page, "More").click()
+  await page.getByRole("menuitem", { name: "Delete project" }).click()
+  await button(page, "Delete").click()
+  await expect.poll(pathOf(page)).toBe("/projects")
+  await page.goBack()
+  await page.goBack()
+
+  await expect.poll(() => dataGrid.count()).toBe(1)
+})
+
 it("deletes the project, and goes back to the others", async () => {
   const { page } = await openApp(PAGE)
 

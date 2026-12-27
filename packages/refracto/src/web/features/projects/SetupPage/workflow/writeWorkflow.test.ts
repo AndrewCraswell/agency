@@ -56,8 +56,16 @@ it.each([
   expect(file).toContain(line)
 })
 
-it("quotes a main branch that YAML would read as something else", () => {
-  expect(write({ mainBranch: "#main" })).toContain('branches: ["#main"]')
+it.each(["#main", "2024", "1.0", "1e3", "true", "Null", "on", ".5"])(
+  "quotes the main branch %s, because YAML would read it as something else",
+  (mainBranch) => {
+    expect(write({ mainBranch })).toContain(`branches: ["${mainBranch}"]`)
+  }
+)
+
+it("keeps a folder with the name of a YAML word a text, and gives its job another name", () => {
+  expect(write({ folder: "null" })).toContain("\n  null-storybook:\n")
+  expect(write({ folder: "null" })).toContain('folder: "null"\n')
 })
 
 it("adds a job after the last one, and gives it a name of its own", () => {
