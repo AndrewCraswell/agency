@@ -119,7 +119,7 @@ const OUTLINES: readonly DemoProjectOutline[] = [
     waitingCount: 2
   },
   {
-    id: "check-in",
+    id: "checkin",
     name: "Contoso Air check-in",
     repository: "contoso/air",
     folder: "apps/check-in",
@@ -184,7 +184,7 @@ const OUTLINES: readonly DemoProjectOutline[] = [
     waitingCount: 1
   },
   {
-    id: "email-kit",
+    id: "emails",
     name: "Contoso email kit",
     repository: "contoso/email-kit",
     teamIds: ["storefront"],

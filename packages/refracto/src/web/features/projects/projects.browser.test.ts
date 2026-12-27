@@ -2,6 +2,7 @@ import type { Page } from "playwright"
 import { expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import { pathOf, prepareApp } from "../../testing/prepareApp.ts"
+import { failsToAnswer } from "../../testing/sources.ts"
 
 const openApp = prepareApp()
 
@@ -64,6 +65,24 @@ it("opens the runs of a project with the keyboard", async () => {
   await page.getByRole("button", { name: "Contoso design system" }).press("Enter")
 
   await expect.poll(pathOf(page)).toBe("/runs")
+})
+
+it("loads the app again at the address of another project", async () => {
+  const { page } = await openApp("/projects")
+
+  await page.getByRole("button", { name: "Contoso Air booking" }).first().click()
+
+  await expect.poll(pathOf(page)).toMatch(/^\/projects\/[a-z\d]+\/runs$/)
+})
+
+it("knows who is signed in while no project is open, and lets them sign out", async () => {
+  const { page } = await openApp("/projects", { source: { loadProject: failsToAnswer } })
+
+  await page.getByRole("button", { name: "Account, Alex Kim" }).click()
+  await page.getByText("alex@contoso.com").waitFor()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+
+  await expect.poll(pathOf(page)).toBe("/sign-in")
 })
 
 it("stays in the open project on the pages with all projects", async () => {

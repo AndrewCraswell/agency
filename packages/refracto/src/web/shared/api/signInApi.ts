@@ -41,6 +41,7 @@ export const signInApi = createApi({
 
 export const {
   useConfirmEmailMutation,
+  useGetAccountQuery,
   useGetSignInWaysQuery,
   useGetUnconfirmedEmailQuery,
   useLazyGetAccountQuery,
