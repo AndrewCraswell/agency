@@ -472,3 +472,5 @@ Refracto is fair source. All of its packages use the [Functional Source License]
 - **MIT after two years:** each version also becomes available under the MIT license two years after its release.
 
 This is a summary. The license text is what counts.
+
+Paid plans for companies that want hosting or help [are planned](docs/pricing.md).
