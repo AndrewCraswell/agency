@@ -54,7 +54,7 @@ const font = { url: "https://fonts.example/a.woff2", request: { "user-agent": "C
 /** One story loads a font from another host, and another story gets no answer from it. */
 function traceStories(results: readonly StoryResult[]): Map<string, StoryTrace> {
   const log = createTraceLog()
-  log.addExternalRequest("online/default", "fonts.example")(font)
+  log.addExternalRequest("online/default", "fonts.example")([font])
   log.addExternalRequest("lost/default", "fonts.example")
 
   return new Map(results.map(({ key }) => [key, log.read(key)]))

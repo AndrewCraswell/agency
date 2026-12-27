@@ -2,7 +2,7 @@ import type { Browser, Page, Request } from "playwright"
 import type { CaptureMode } from "../contracts/captureMode.ts"
 import type { Box, StoryIdentity } from "../contracts/runRecord.ts"
 import { keepBrowserClock } from "./browserClock.ts"
-import { createAnswerReader, type ExternalAnswer } from "./externalFiles.ts"
+import { createAnswerReader, type ReceivedAnswers } from "./externalFiles.ts"
 import { captureWithoutIgnored, type IgnoredCapture } from "./ignoredElements.ts"
 import { measureContent } from "./measureContent.ts"
 import { describeUnfinished, RESPONSE_LIMIT_MS, waitForStabilizers } from "./pageLimits.ts"
@@ -81,8 +81,11 @@ export interface StoryPage {
 export interface RequestWatcher {
   /** Called when a story asks for a file of the Storybook, with its path. */
   onSiteFile(this: void, file: string): void
-  /** Called when a story asks another host for a file. The result is called when the browser has the file. */
-  onExternalRequest(this: void, host: string): (answer: ExternalAnswer) => void
+  /**
+   * Called when a story, or its service worker, asks another host for a file. The result is called when the browser has the
+   * file.
+   */
+  onExternalRequest(this: void, host: string): (answers: ReceivedAnswers) => void
   /** Called when a file from another host didn't load. */
   onUnreachableHost(this: void, host: string): void
 }
@@ -289,13 +292,59 @@ export function storyUrl(siteUrl: string, { storyId, hasTest }: StoryIdentity, m
   return url.href
 }
 
+/** What a story wants a file from another host for. Only the page's own requests say so, and not those of a service worker. */
+interface FileUse {
+  types: ReadonlySet<string>
+  /** Resolves with the first request of the page. */
+  known: Promise<void>
+  add(this: void, type: string): void
+}
+
+function createFileUse(): FileUse {
+  const types = new Set<string>()
+  const { promise: known, resolve } = Promise.withResolvers<void>()
+
+  return {
+    types,
+    known,
+    add(type) {
+      types.add(type)
+      resolve()
+    }
+  }
+}
+
 function watchRequests(page: Page, origin: string, watcher: RequestWatcher) {
   const { onExternalRequest, onSiteFile, onUnreachableHost } = watcher
-  const readAnswer = createAnswerReader()
-  const external = new WeakMap<Request, (answer: ExternalAnswer) => void>()
+  const readAnswers = createAnswerReader()
+  const external = new WeakMap<Request, { use: FileUse; report(answers: ReceivedAnswers): void }>()
+  let uses = new Map<string, FileUse>()
   /** When the page asked for each file that hasn't arrived yet. */
   const pending = new Map<Request, number>()
   let notify: (() => void) | undefined
+
+  function findUse(url: string): FileUse {
+    const use = uses.get(url) ?? createFileUse()
+    uses.set(url, use)
+
+    return use
+  }
+
+  async function reportAnswers(request: Request) {
+    const asked = external.get(request)
+
+    if (!asked) {
+      return
+    }
+
+    // The browser can report a service worker's request before the one of the page that it is for.
+    await asked.use.known
+    const answers = await readAnswers(request, asked.use.types)
+
+    if (answers) {
+      asked.report(answers)
+    }
+  }
 
   const finish = (request: Request) => {
     pending.delete(request)
@@ -335,19 +384,28 @@ function watchRequests(page: Page, origin: string, watcher: RequestWatcher) {
     if (url.origin === origin) {
       onSiteFile(readPathname(url.pathname)?.slice(1) ?? "")
     } else {
-      external.set(request, onExternalRequest(url.host))
+      const use = findUse(request.url())
+      use.add(request.resourceType())
+      external.set(request, { use, report: onExternalRequest(url.host) })
+    }
+  })
+  // The page only reports that its service worker answered, and not what the worker had to ask for.
+  page.context().on("request", (request) => {
+    const { host, origin: requestOrigin, protocol } = new URL(request.url())
+
+    if (request.serviceWorker() && protocol.startsWith("http") && requestOrigin !== origin) {
+      external.set(request, { use: findUse(request.url()), report: onExternalRequest(host) })
+    }
+  })
+  page.context().on("requestfinished", (request) => {
+    if (request.serviceWorker()) {
+      void reportAnswers(request)
     }
   })
   // Nothing can tell whether a connection that stays open would bring the same again, so it never counts as answered.
   page.on("websocket", (socket) => void onExternalRequest(new URL(socket.url()).host))
   page.on("requestfinished", async (request) => {
-    const report = external.get(request)
-    const answer = report && (await readAnswer(request))
-
-    if (answer) {
-      report(answer)
-    }
-
+    await reportAnswers(request)
     finish(request)
   })
   page.on("requestfailed", (request) => {
@@ -363,7 +421,10 @@ function watchRequests(page: Page, origin: string, watcher: RequestWatcher) {
   })
 
   return {
-    reset: () => pending.clear(),
+    reset() {
+      pending.clear()
+      uses = new Map()
+    },
     isBusy: () => pending.size > 0,
     lateHosts(): string[] {
       const latest = performance.now() - NETWORK_LIMIT_MS

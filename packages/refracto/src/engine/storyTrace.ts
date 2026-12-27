@@ -1,4 +1,4 @@
-import { createExternalFileLog, type ExternalAnswer, type ExternalAnswers } from "./externalFiles.ts"
+import { createExternalFileLog, type ExternalAnswers, type ReceivedAnswers } from "./externalFiles.ts"
 
 /** What one story loaded. It decides whether a later run can leave the story out. */
 export interface StoryTrace {
@@ -20,7 +20,7 @@ export function createTraceLog() {
   return {
     addFile: files.add,
     addUnreachableHost: unreachableHosts.add,
-    addExternalRequest(key: string, host: string): (answer: ExternalAnswer) => void {
+    addExternalRequest(key: string, host: string): (answers: ReceivedAnswers) => void {
       externalHosts.add(key, host)
 
       return externalFiles.addRequest(key)

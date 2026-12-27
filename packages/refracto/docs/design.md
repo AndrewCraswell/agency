@@ -1337,6 +1337,15 @@ a capture turns out:
 | The story is new, failed, or was unstable | It is captured each time |
 | The story asked another website for something that can't be compared, such as a request that had no answer, sends data, or carries a cookie or a key. The same goes for anything that a script loads itself, because it can show everything about the answer | It is captured each time |
 
+**Service workers.** Libraries such as Mock Service Worker answer a story's requests in the browser, and pass on the ones that
+they don't know. The page only shows that the worker answered. So Refracto leaves out the page's own request, and counts what
+the worker asks other websites for:
+
+- A made-up answer comes from the Storybook's own files, so it needs no comparison.
+- A file that the worker passes on is compared like any other. What the page wanted it for still decides whether it can be.
+- If the worker doesn't read such a file, Chromium doesn't show what is in it, and the story is captured each time. Mock
+  Service Worker does read them.
+
 **What a run says about it.** A result that was taken over has `unchangedSince` with the commit it comes from. It counts as
 unchanged, and its accessibility issues are compared with the ones that are ignored now. A run that left stories out never replaces
 `captures.json`, so mistakes can't add up: each comparison goes back to real captures.
