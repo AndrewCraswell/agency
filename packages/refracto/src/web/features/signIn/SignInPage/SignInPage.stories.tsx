@@ -38,6 +38,21 @@ const byEmail = { url: "/sign-in?by=email" }
 
 export const SignedOut: Story = {}
 
+export const OnlyGitHub: Story = {
+  parameters: { signIn: answering("/auth/ways", () => Response.json(["github"])) }
+}
+
+export const LoadingWays: Story = { parameters: { signIn: answering("/auth/ways", neverAnswers) } }
+
+export const LeavingForGoogle: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const link = await canvas.findByRole("link", { name: "Sign in with Google" })
+    // The story stays, although the link leads away.
+    link.addEventListener("click", (event) => event.preventDefault())
+    await userEvent.click(link)
+  }
+}
+
 export const Interrupted: Story = { parameters: { url: "/sign-in?problem=interrupted" } }
 
 export const NotWorking: Story = { parameters: { url: "/sign-in?problem=unavailable" } }

@@ -3,11 +3,15 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react"
 /** The ways to sign in that lead to another website and back. */
 export type SignInProvider = "github" | "google"
 
+export type SignInWay = SignInProvider | "email"
+
 /** Everything the app asks the server about signing in. It isn't about one project, so it has addresses of its own. */
 export const signInApi = createApi({
   reducerPath: "signIn",
   baseQuery: fetchBaseQuery({ baseUrl: "/auth" }),
   endpoints: (build) => ({
+    /** The ways that this dashboard offers, in their order. */
+    getSignInWays: build.query<SignInWay[], void>({ query: () => "/ways" }),
     sendCode: build.mutation<void, { email: string }>({
       query: (body) => ({ url: "/code", method: "POST", body })
     }),
@@ -28,6 +32,7 @@ export const signInApi = createApi({
 
 export const {
   useConfirmEmailMutation,
+  useGetSignInWaysQuery,
   useGetUnconfirmedEmailQuery,
   useSendCodeMutation,
   useSendConfirmationMutation,

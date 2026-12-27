@@ -28,6 +28,34 @@ describe("signing in", () => {
     await expect.poll(pathOf(page)).toBe("/library")
   })
 
+  it("offers only the ways that the dashboard has", async () => {
+    const { page } = await openApp("/sign-in", {
+      signIn: answering("/auth/ways", () => Response.json(["github"]))
+    })
+
+    await page.getByRole("link", { name: "Sign in with GitHub" }).waitFor()
+
+    expect(await page.getByRole("link", { name: "Sign in with Google" }).count()).toBe(0)
+    expect(await page.getByRole("button", { name: "Sign in with email" }).count()).toBe(0)
+  })
+
+  it("asks for the ways again after a problem", async () => {
+    let answers = 0
+
+    const { page } = await openApp("/sign-in", {
+      signIn: answering("/auth/ways", () => {
+        answers += 1
+
+        return answers === 1 ? refuse(503, "Sign-in isn’t working right now.") : Response.json(["github"])
+      })
+    })
+
+    await page.getByRole("heading", { name: "Sign-in isn’t working right now" }).waitFor()
+    await page.getByRole("button", { name: "Try again" }).click()
+
+    await expect.poll(isShown(page.getByRole("link", { name: "Sign in with GitHub" }))).toBe(true)
+  })
+
   it("leads to the page that someone asked for, with a code", async () => {
     const { page } = await openApp("/sign-in?page=/library")
     await askForCode(page)
@@ -94,7 +122,7 @@ describe("signing in", () => {
     })
 
     await expect.poll(isShown(page.getByText("You’re not signed in yet. Try again."))).toBe(true)
-    expect(await page.getByRole("link", { name: "Sign in with GitHub" }).isVisible()).toBe(true)
+    await expect.poll(isShown(page.getByRole("link", { name: "Sign in with GitHub" }))).toBe(true)
   })
 })
 

@@ -10,6 +10,10 @@ const HAS_NAME_AND_HOST = /^[^@\s]+@[^@\s]+$/
 export const demoSignIn: SignInAnswers = async (request) => {
   const { pathname, searchParams } = new URL(request.url)
 
+  if (request.method === "GET" && pathname === "/auth/ways") {
+    return Response.json(["github", "google", "email"])
+  }
+
   if (request.method === "GET") {
     return pathname === "/auth/email"
       ? Response.json({ email: DEMO_EMAIL })
