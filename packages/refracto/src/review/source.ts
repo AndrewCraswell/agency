@@ -1,6 +1,7 @@
 import type {
   AccessibilityOverview,
   CommentPlace,
+  CompanyProjects,
   ComponentDetails,
   ComponentSummary,
   Conversation,
@@ -74,6 +75,8 @@ export type SignInProvider = "github" | "microsoft"
 
 /** Everything the review app reads and does. The app's server is the same for every source. */
 export interface ReviewSource {
+  /** Every project that the person can open, by company. */
+  listProjects(): Promise<readonly CompanyProjects[]>
   loadProject(): Promise<Project>
   /** The newest first. */
   listRuns(): Promise<readonly RunSummary[]>

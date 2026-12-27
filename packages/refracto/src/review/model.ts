@@ -116,6 +116,33 @@ export interface Project {
   settings: ProjectSettings
 }
 
+/** What people see of a project before they open it. */
+export interface ProjectSummary {
+  id: string
+  name: string
+  /** Such as `contoso/web-ui`. Null on your own computer. */
+  repository: string | null
+  /** The Storybook's folder in the repository. Null when it is at the top. */
+  folder: string | null
+  /** The clearest one first. Empty before the first run. */
+  pictures: readonly Picture[]
+  /** Null before the first run. */
+  newestRun: Pick<RunSummary, "outcome" | "startedAt"> | null
+  /** The runs that need a review, and when the newest of them started. Null when there are none. */
+  waiting: { count: number; startedAt: string } | null
+  /** Whether it is the one that the rest of the app shows. */
+  isOpen: boolean
+}
+
+export interface CompanyProjects {
+  id: string
+  /** Null on your own computer. */
+  name: string | null
+  /** Whether the person who is looking can add a project. */
+  canCreate: boolean
+  projects: readonly ProjectSummary[]
+}
+
 export type Verdict = "approved" | "rejected"
 
 export type RunOutcome = "capturing" | "review" | "unchanged" | "rejected" | "approved" | "failed"

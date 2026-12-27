@@ -320,6 +320,9 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **Nobody accepts an accessibility issue.** People can only ignore it, and they have to say why, in the app and in the
   terminal. The run keeps the reason with the result of each mode, until someone rejects the issue. The Accessibility tab
   shows it next to the issue, whoever gave it. Baselines only remember that the issue is ignored.
+- **The Projects page lists every project that someone can open.** The clearest pictures of each one are on its card, one of
+  each kind of component, the largest first. The badge is about the newest run that waits for a review, and only without one
+  about the newest run. The search looks at names, repositories, and folders, and stays in the address.
 - **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
 
 ## Baseline identity

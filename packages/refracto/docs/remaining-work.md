@@ -45,8 +45,19 @@ The code is there. These need someone's approval, an account, or another compute
 | Try the image with Apple's tool | It has only run with Docker and Podman on GitHub, and with WSL on Windows |
 | Hold still the videos that Refracto can't reach | Videos in an iframe, in a closed shadow root, or drawn on a canvas still give another picture each time. A live stream, such as a camera, stops at the frame that it happens to show |
 | Show several projects in one dashboard | One Worker shows one project |
-| Create a project from a repository | Refracto can [list someone's repositories and find the Storybooks in one](design.md#finding-the-storybooks-in-a-repository). No screen or server uses it yet, and nothing stores projects |
 | Delete old files from R2, and limit new ones | Nothing limits how many pictures one run can add, and nothing deletes any. A bucket rule could delete Storybooks and runs by age, but images have no date of their last use |
+
+## Projects
+
+A dashboard shows one project, and nothing stores more of them yet. So the Projects page has one card, except in the demo.
+
+| Feature | In the app until then | To build |
+|---|---|---|
+| Creating a project | A message says that it isn't available | The screens, and a store of projects. Refracto can already [list someone's repositories and find the Storybooks in one](design.md#finding-the-storybooks-in-a-repository) |
+| Opening another project | A message says that it isn't available. Only the demo has others | An address for each project, and pages that load by project |
+| Companies | The page has no company. The demo shows the pages of someone in one company, and its stories those of someone in two | Companies with members, from WorkOS. Then the page also needs the invitation to a second company, and the sign-in of a company that has its own |
+| Letting everyone from a company in | Left out of the page without projects | Proof that a domain belongs to the company |
+| Why the last run of a project couldn't finish | The card only says "Couldn't finish" | Save the run with its error |
 
 ## Sign in, comments, and approvals
 
