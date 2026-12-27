@@ -106,6 +106,25 @@ describe("repeatable pages", () => {
     ).toEqual([])
   })
 
+  it("captures and checks a story that leaves a fake clock on", async () => {
+    const project = await createProject()
+
+    const run = await project.run({
+      frozen: `
+        root.innerHTML = "<img src='data:image/gif;base64,R0lGODlhAQABAAAAACw='><canvas></canvas><video src='missing.webm'></video>"
+        for (const name of ["setTimeout", "setInterval", "requestAnimationFrame", "requestIdleCallback"]) {
+          window[name] = () => 1
+        }
+        performance.now = () => 0
+        root.querySelector("canvas").getContext("2d").fillRect(0, 0, 50, 50)`
+    })
+
+    expect(run.results[0]?.outcome).toMatchObject({
+      status: "captured",
+      accessibility: { status: "checked", violations: [{ rule: "image-alt" }] }
+    })
+  })
+
   it("waits for animations, late images, and images below the fold", async () => {
     const project = await createProject()
 

@@ -398,14 +398,23 @@ environment.
 - **Time and randomness:** a date that is shown always says noon UTC on January 1, 2026. A date that a story supplies
   itself stays as it is. A time that is measured starts at that moment and counts up, both with `Date.now()` and with
   the number of a `new Date()`. Debounce helpers and charts measure time, and would wait forever if it stood still.
+  The clock only starts once the story's code is there: libraries that make up names and numbers often start from the time
+  at which they load, and would give every picture other ones. Code that is loaded later, such as a lazy component, sees a
+  clock that already runs. Code that waits for the time to pass would wait forever, so the clock also starts after 10,000
+  looks at it, or 10 seconds. The most looks in six real Storybooks were 929. Only the date stands still:
+  `performance.now()` and the times that the browser gives to animation frames and events keep running together.
   `Math.random` and `crypto` give the same numbers and IDs in the same order every time. Timers stay real, because
   play functions and axe need them. Refracto doesn't use Playwright's fake clock: it replaces timers, and made each
   axe run about 500 ms slower.
+- **Fake clocks:** a story can replace the page's timers, for example with Sinon, and leave them like that at the end. Refracto
+  keeps the browser's own from before any script runs, and waits only with those. The accessibility check gets them, too.
 - **Place:** the language is `en-US` and the time zone is UTC, whatever the machine uses.
 - **Motion:** reduced motion is on. CSS animations are finished before the screenshot, and endless ones are taken off.
   One that its story holds at a moment of its choice, such as a spinner halfway through its turn, stays there. An
   animation that changes nothing is a timer, so Refracto stops it instead. Fluent uses one to close a message after a
   while. A GIF, or another image that moves, shows its first frame.
+- **Content below the window:** with `content-visibility: auto`, the browser leaves out what nobody has scrolled to yet. The
+  picture shows the whole page, so Refracto draws all of it. What sticks out of such an element stays cut off.
 - **Videos:** a video keeps its size and place, and shows its poster. Without one, it shows its first frame. If it can't be
   played, it is a gray area with a play icon. See [Videos](#videos).
 - **Readiness:** wait for Storybook's `storyFinished` event, then for fonts, images, and any request that is still running, and

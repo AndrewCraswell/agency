@@ -1,6 +1,7 @@
 import { animations } from "./animations.ts"
 import type { BuiltInStabilizer } from "./builtIn.ts"
 import { canvases } from "./canvases.ts"
+import { contentVisibility } from "./contentVisibility.ts"
 import { dates } from "./dates.ts"
 import { fonts } from "./fonts.ts"
 import { ids } from "./ids.ts"
@@ -21,6 +22,7 @@ export function listStabilizers(own: Readonly<Record<string, BuiltInStabilizer>>
     dates,
     randomness,
     ids,
+    contentVisibility,
     // Before the others that wait, because what a timer shows can have animations and files of its own.
     timers,
     // Before the three that load files, because a component can show more of them once an animation has ended.
