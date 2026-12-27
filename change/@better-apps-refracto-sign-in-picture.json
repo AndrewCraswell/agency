@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Show a wall of components beside the ways to sign in.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
