@@ -14,7 +14,7 @@ const PROJECT_LIFE_MS = 60_000
 export interface HostedProjectsOptions {
   /** The files of all projects. */
   objects: ObjectStore
-  records: Pick<CompanyRecords, "findGrants" | "findProject">
+  records: Pick<CompanyRecords, "findGrants" | "findProject" | "findState" | "saveState">
   members: Members
   /** The services that keep repositories, by the name that the database has for them. */
   hosts: ReadonlyMap<string, RepositoryHost>
@@ -66,7 +66,11 @@ export function hostedProjects({ objects, records, members, hosts }: HostedProje
             host,
             objects: projectObjects(objects, place),
             access: accessByRole({ project, host, members, records }),
-            storybooks: site.forProject(place)
+            storybooks: site.forProject(place),
+            states: {
+              find: () => records.findState(id),
+              save: (state) => records.saveState(id, state)
+            }
           })
         )
       )

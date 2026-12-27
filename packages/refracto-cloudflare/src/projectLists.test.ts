@@ -1,0 +1,109 @@
+import type { TeamProjects } from "@better-apps/refracto/review/model"
+import { beforeEach, expect, it } from "vite-plus/test"
+import { companyRecords, type CompanyRecords } from "./companyRecords.ts"
+import type { ProjectState } from "./database/schema.ts"
+import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
+import { projectLists, type ProjectLists } from "./projectLists.ts"
+import type { Role } from "./role.ts"
+
+const ADA = { id: "user_ada", email: "ada@contoso.example" }
+
+let records: CompanyRecords
+let roles: Map<string, Role>
+let lists: ProjectLists
+
+beforeEach(async () => {
+  records = companyRecords(await memoryDatabase())
+  roles = new Map([["org_contoso", "reviewer"]])
+  lists = projectLists({ records, members: { listRoles: async () => roles } })
+  await records.addOrganization({ id: "contoso", workosId: "org_contoso", name: "Contoso" })
+  await records.addOrganization({ id: "fabrikam", workosId: "org_fabrikam", name: "Fabrikam" })
+})
+
+async function addProject(name: string, state: Partial<ProjectState> = {}, organizationId = "contoso") {
+  const place = { host: "github.com", repositoryId: name, repository: `${organizationId}/${name}`, folder: "" }
+  const id = (await records.addProject({ organizationId, name, ...place, isOpenToEveryone: true }))!
+  await records.saveState(id, { newestRun: null, waiting: null, storyCount: null, pictures: [], ...state })
+
+  return id
+}
+
+const ranAt = (startedAt: string, outcome: "approved" | "rejected" = "approved") => ({
+  storyCount: 7,
+  newestRun: { outcome, startedAt }
+})
+
+const namesIn = ({ name, projectCount, projects }: TeamProjects) => [
+  name,
+  projectCount,
+  projects.map((project) => project.name)
+]
+
+it("shows the first three projects of each team, by what they need", async () => {
+  const cards = [
+    await addProject("new"),
+    await addProject("old", ranAt("2026-01-01")),
+    await addProject("recent", ranAt("2026-02-01")),
+    await addProject("broken", ranAt("2026-01-02", "rejected")),
+    await addProject("open", { ...ranAt("2026-01-03"), waiting: { count: 2, startedAt: "2026-01-03" } })
+  ]
+
+  const team = await records.addTeam({ organizationId: "contoso", name: "Cards", projects: cards })
+  const [company] = await lists.list(ADA, "", null)
+
+  expect(company!.teams.map(namesIn)).toEqual([["Cards", 5, ["open", "broken", "new"]]])
+  expect(namesIn((await lists.loadTeam(ADA, team, null))!)).toEqual([
+    "Cards",
+    5,
+    ["open", "broken", "new", "recent", "old"]
+  ])
+})
+
+it("starts with someone's own teams, and ends with what is in no team", async () => {
+  const [cart, search, blog] = [await addProject("cart"), await addProject("search"), await addProject("blog")]
+  await records.addTeam({ organizationId: "contoso", name: "Cart", projects: [cart] })
+  await records.addTeam({ organizationId: "contoso", name: "Search", projects: [search, cart], people: [ADA.id] })
+  const [company] = await lists.list(ADA, "", blog)
+
+  expect(company!.teams.map(namesIn)).toEqual([
+    ["Search", 2, ["cart", "search"]],
+    ["Cart", 1, ["cart"]],
+    [null, 1, ["blog"]]
+  ])
+  expect(company!.projects).toEqual([])
+  expect(company!.teams[2]!.projects[0]!.isOpen).toBe(true)
+})
+
+it("tells what is in no team apart when someone works in two companies", async () => {
+  roles.set("org_fabrikam", "viewer")
+
+  for (const company of ["contoso", "fabrikam"]) {
+    const projects = [await addProject(`${company} app`, {}, company)]
+    await records.addTeam({ organizationId: company, name: "Apps", projects })
+    await addProject(`${company} blog`, {}, company)
+  }
+
+  const companies = await lists.list(ADA, "", null)
+  const [ofContoso, ofFabrikam] = companies.map(({ teams }) => teams.at(-1)!.id)
+
+  expect(await lists.loadTeam(ADA, ofContoso!, null)).toMatchObject({
+    canCreate: true,
+    projects: [{ name: "contoso blog" }]
+  })
+  expect(await lists.loadTeam(ADA, ofFabrikam!, null)).toMatchObject({
+    canCreate: false,
+    projects: [{ name: "fabrikam blog" }]
+  })
+})
+
+it("searches in the names of projects, repositories, and teams", async () => {
+  const [cart, search] = [await addProject("cart"), await addProject("search")]
+  await records.addTeam({ organizationId: "contoso", name: "Checkout", projects: [cart, search] })
+
+  const find = async (text: string) => (await lists.list(ADA, text, null))[0]!.teams.map(namesIn)
+
+  expect(await find("CART")).toEqual([["Checkout", 1, ["cart"]]])
+  expect(await find("contoso/sea")).toEqual([["Checkout", 1, ["search"]]])
+  expect(await find("check")).toEqual([["Checkout", 2, ["cart", "search"]]])
+  expect(await find("nothing like this")).toEqual([["Checkout", 0, []]])
+})

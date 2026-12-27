@@ -8,8 +8,12 @@ import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
-import type { RunStorybook } from "@better-apps/refracto/review/model"
-import type { Permission, ProjectAccess } from "./projectAccess.ts"
+import type { RunStorybook, RunSummary } from "@better-apps/refracto/review/model"
+import type { ReviewSource } from "@better-apps/refracto/review/source"
+import { attempted } from "./attempted.ts"
+import type { ProjectState } from "./database/schema.ts"
+import type { ProjectAccess } from "./projectAccess.ts"
+import { correctState, fitsRuns, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
@@ -37,6 +41,8 @@ export interface ProjectOptions {
   repository: string
   /** The project's folder in the repository. */
   folder: string
+  /** Where a list of several projects finds how this one is doing. */
+  states?: StateStore
 }
 
 /** Answers for one project. The addresses that it gets are without the project's own part. */
@@ -49,11 +55,11 @@ export interface ProjectPages {
 
 /** What it remembers is about this project alone. */
 export function openProject(options: ProjectOptions): ProjectPages {
-  const { id, name: project, objects, access, storybooks, host, repository, folder } = options
+  const { id, name: project, objects, access, storybooks, host, repository, folder, states } = options
   // Cloudflare keeps a Worker running between requests, so these save reading the same files again.
   const blobs = rememberStarts(imagesIn(objects))
   const address = `/projects/${id}`
-  const runs = runsIn(objects)
+  const runs = watchRuns(runsIn(objects), updateState)
 
   /** Where all Storybooks share one address, code in one can read the others. So a fork's Storybook doesn't open there. */
   const canOpenStorybook = (branch: string) => storybooks.isolatesRuns || !isForkBranch(branch)
@@ -84,6 +90,20 @@ export function openProject(options: ProjectOptions): ProjectPages {
     })
   }
 
+  async function readState(): Promise<ProjectState> {
+    const nobody = { id: "", name: "", email: "", accounts: new Map() }
+    const [company] = await openSource(nobody).listProjects("")
+    const { newestRun, pictures, storyCount, waiting } = company!.projects[0]!
+
+    return { newestRun, pictures, storyCount, waiting }
+  }
+
+  async function updateState() {
+    if (states) {
+      await correctState(states, readState)
+    }
+  }
+
   async function openStorybook(runId: string, page: string): Promise<Response> {
     const run = (await runs.loadRun(runId)) ?? (await runs.started.load(runId))
 
@@ -97,17 +117,26 @@ export function openProject(options: ProjectOptions): ProjectPages {
   }
 
   async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
-    if (request.method === "GET") {
-      return answerIf(await access.canOpen(reviewer), request, reviewer)
+    const permission = await (request.method === "GET" ? access.canOpen(reviewer) : access.canReview(reviewer))
+
+    if (!permission.isGranted) {
+      return refuse(permission.status, permission.message, permission.reason)
     }
 
-    return answerIf(await access.canReview(reviewer), request, reviewer)
+    const source = openSource(reviewer)
+
+    return handleReviewRequest({ ...source, listRuns: () => listRuns(source) }, request)
   }
 
-  function answerIf(permission: Permission, request: Request, reviewer: Reviewer): Promise<Response> | Response {
-    return permission.isGranted
-      ? handleReviewRequest(openSource(reviewer), request)
-      : refuse(permission.status, permission.message, permission.reason)
+  /** The state can be old when the database didn't answer once, or when a run was saved past this server. */
+  async function listRuns(source: ReviewSource): Promise<readonly RunSummary[]> {
+    const [list, state] = await Promise.all([source.listRuns(), states && attempted(states.find())])
+
+    if (state === undefined || state instanceof Error || !fitsRuns(state, list)) {
+      await updateState()
+    }
+
+    return list
   }
 
   return {

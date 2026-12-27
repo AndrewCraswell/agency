@@ -1,3 +1,4 @@
+import type { ProjectSummary } from "@better-apps/refracto/review/model"
 import {
   foreignKey,
   index,
@@ -52,6 +53,20 @@ export const projects = sqliteTable(
   ]
 )
 
+/** What the list of projects shows of one, besides its name and place. */
+export type ProjectState = Pick<ProjectSummary, "newestRun" | "pictures" | "storyCount" | "waiting">
+
+/**
+ * How each project is doing. The runs in its files decide that, and this only saves reading the files of every project at
+ * once. A project whose runs nobody has counted yet isn't here.
+ */
+export const projectStates = sqliteTable("project_states", {
+  projectId: text()
+    .primaryKey()
+    .references(() => projects.id, GOES_ALONG),
+  state: text({ mode: "json" }).$type<ProjectState>().notNull()
+})
+
 /** Decides who sees a project. It doesn't change what someone may do there. */
 export const teams = sqliteTable(
   "teams",
@@ -74,6 +89,9 @@ export const teamPeople = sqliteTable(
   { teamId: partOf(() => teams.id), userId: text().notNull() },
   (table) => [primaryKey({ columns: [table.userId, table.teamId] }), index("team_people_team").on(table.teamId)]
 )
+
+/** WorkOS knows the names, too. Asking it for everyone in forty teams would take too long. */
+export const people = sqliteTable("people", { id: text().primaryKey(), name: text().notNull() })
 
 /** Both have to be of the same company, so a team can never open the project of another one. */
 export const teamProjects = sqliteTable(
@@ -126,3 +144,15 @@ export const removedPeople = sqliteTable(
     index("removed_people_email").on(table.organizationId, table.email)
   ]
 )
+
+/**
+ * Connections to someone's account at another service that were renewed a moment ago. Nobody can use them with the database
+ * alone, because each is encrypted with the key that it replaces, and only the person's cookie has that.
+ */
+export const renewals = sqliteTable("renewals", {
+  /** A fingerprint of the key that was used up. */
+  id: text().primaryKey(),
+  /** Empty while someone is still renewing it. */
+  result: text(),
+  endsAt: integer({ mode: "timestamp_ms" }).notNull()
+})
