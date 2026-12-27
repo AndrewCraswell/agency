@@ -3,11 +3,13 @@ import {
   drawCommentPicture,
   parseCommentPicture
 } from "@better-apps/refracto/adapters/commentPicture"
-import { githubBaselines, isForkBranch } from "@better-apps/refracto/adapters/githubBaselines"
+import { gitBaselines } from "@better-apps/refracto/adapters/gitBaselines"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
+import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
+import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
 import type { RunStorybook } from "@better-apps/refracto/review/model"
@@ -32,16 +34,17 @@ export interface DashboardOptions {
   access: ProjectAccess
   storybooks: Pick<StorybookSite, "has" | "isolatesRuns" | "letIn">
   project: string
-  /** The owner and the name on GitHub, such as `ada/shop`. */
+  /** Where the repository is. */
+  host: RepositoryHost
+  /** Its name there, such as `ada/shop`. */
   repository: string
   /** The project's folder in the repository. */
   folder: string
-  githubUrl?: string
 }
 
 /** Answers every request to the hosted dashboard. */
 export function createDashboard(options: DashboardOptions): (request: Request) => Promise<Response> {
-  const { assets, objects, signIn, access, storybooks, project, repository, folder } = options
+  const { assets, objects, signIn, access, storybooks, project, host, repository, folder } = options
   // Cloudflare keeps a Worker running between requests, so these save reading the same files again.
   const blobs = rememberStarts(imagesIn(objects))
   const runs = runsIn(objects, project)
@@ -56,12 +59,7 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
   }
 
   function openSource({ name, email, token }: Reviewer) {
-    const baselines = githubBaselines({
-      repository,
-      folder: `${folder}/.refracto/baselines`,
-      readToken: async () => token,
-      apiUrl: options.githubUrl
-    })
+    const baselines = gitBaselines(host.files(token, repository), { folder: `${folder}/.refracto/baselines` })
 
     return createLocalSource({
       project,

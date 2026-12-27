@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { createServer } from "node:http"
 import { json } from "node:stream/consumers"
-import { githubHost } from "@better-apps/refracto/adapters/githubHost"
+import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
 import type { RunStorybook } from "@better-apps/refracto/review/model"
@@ -106,6 +106,7 @@ async function startFakeGithub() {
 /** Opens a dashboard with one run, and signs people in by the name in a header. */
 async function openDashboard({ isolatesRuns = false } = {}) {
   const github = await startFakeGithub()
+  const host = githubHost({ apiUrl: github.url })
   const objects = r2Binding(memoryBucket())
   await imagesIn(objects).write(image, picture)
   await runsIn(objects, "shop").saveRun(run)
@@ -122,19 +123,16 @@ async function openDashboard({ isolatesRuns = false } = {}) {
         return name ? { name, email: `${name}@example.com`, token: `token-of-${name}` } : null
       }
     },
-    access: accessByRepository({
-      host: githubHost({ apiUrl: github.url }),
-      repository: "ada/shop"
-    }),
+    access: accessByRepository({ host, repository: "ada/shop" }),
     storybooks: {
       isolatesRuns,
       has: async (runId) => runId !== run.id,
       letIn: async (runId, page) => `https://storybooks.example.com/${runId}/${page}`
     },
     project: "shop",
+    host,
     repository: "ada/shop",
-    folder: "apps/shop",
-    githubUrl: github.url
+    folder: "apps/shop"
   })
 
   const send = (path: string, person?: string, init: RequestInit = {}) =>

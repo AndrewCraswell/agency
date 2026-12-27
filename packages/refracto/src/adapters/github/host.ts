@@ -1,6 +1,7 @@
 import { z } from "zod"
-import type { RepositoryHost } from "../contracts/repositoryHost.ts"
-import { githubApi } from "./githubApi.ts"
+import type { RepositoryHost } from "../../contracts/repositoryHost.ts"
+import { githubApi } from "../githubApi.ts"
+import { githubBranchFiles } from "./branchFiles.ts"
 
 const TOO_MANY_REQUESTS = 429
 const SERVER_ERROR = 500
@@ -21,6 +22,7 @@ export function githubHost({ apiUrl }: { apiUrl?: string } = {}): RepositoryHost
       const { data } = repositorySchema.safeParse(await response.json().catch(() => null))
 
       return { canRead: response.ok, canPush: response.ok && data?.permissions.push === true }
-    }
+    },
+    files: (token, repository) => githubBranchFiles({ repository, readToken: async () => token, apiUrl })
   }
 }

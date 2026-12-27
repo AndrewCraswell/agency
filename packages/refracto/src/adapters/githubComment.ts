@@ -1,12 +1,12 @@
 import { z } from "zod"
 import type { RunSummary, StoryToReview } from "../contracts/reporter.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
+import { isForkBranch } from "../forkBranch.ts"
 import { formatShare } from "../formatShare.ts"
 import { plural } from "../plural.ts"
 import { runAddress, storyAddress, storybookAddress } from "../reviewAddress.ts"
 import { describeCommentPicture } from "./commentPicture.ts"
 import { checkAnswer, githubApi, type GithubApiOptions } from "./githubApi.ts"
-import { isForkBranch } from "./githubBaselines.ts"
 
 /** Refracto finds its own comment by this line, which GitHub doesn't show. */
 const MARK = "<!-- refracto -->"
