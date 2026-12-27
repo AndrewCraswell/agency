@@ -150,7 +150,7 @@ many modes it has, while the review app counts every screenshot. Decisions in th
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `branch`            | The branch of the run, or `unknown` when none was checked out                                                                                               |
 | `commit`            | The commit that was checked out when the run started, or `unknown` outside a git repository                                                                 |
-| `startedAt`         | When the run started, in UTC                                                                                                                                |
+| `startedAt`         | When Refracto started to take pictures, in UTC. It had already built the Storybook by then                                                                  |
 | `onlyStories`       | The names in `refracto run <stories>`. `null` when the run was about every story                                                                            |
 | `passed`            | Whether nothing blocks the merge. `stories` is then empty. `null` after a run of named stories, because nobody knows about the others                       |
 | `left`              | How many stories still need a decision or a fix                                                                                                             |
@@ -179,7 +179,8 @@ rejected the picture above but hasn't decided on its accessibility issues yet, `
 `["changed"]`.
 
 The command reads the latest run and doesn't start one, so the result can be older than your code. Edits that you
-haven't committed don't change `commit`. If you changed something after `startedAt`, run Refracto again.
+haven't committed don't change `commit`. If you changed something after you started the run, even while the Storybook
+was being built, run Refracto again.
 
 When `capturesDisagreed` or `markedFlaky` is true, or `unreachableHosts` isn't empty, a difference may not come from
 your change. Check the connection and run again before you change any code.
@@ -247,6 +248,57 @@ Only `status` says something else here: `same` or `different`.
 The command ends with 0 when the pictures are the same and 1 when they differ. When it can't compare them, for example
 because a file is missing or isn't a PNG, it ends with 2, prints nothing on standard output, and says why on standard
 error.
+
+## Let an AI agent check its own changes
+
+An agent that changes components can find out by itself what its change looks like. Copy this text into the file that
+your agent reads, such as `AGENTS.md` or `CLAUDE.md`:
+
+```md
+## Check visual changes with Refracto
+
+Run these commands in the folder that has the `.storybook` folder. Do step 1 before you edit anything.
+
+1. Run `pnpm exec refracto run`, then `pnpm exec refracto status --json`, and keep what the second one prints. It shows
+   what already differs or fails without your change. If you have already edited something, skip this step. Never stash
+   or undo work to get this result.
+2. After you change how something looks, run `pnpm exec refracto run <stories>` with the IDs of the stories that show
+   it, such as `button--primary`. Leave the names out if you don't know them, or if a full run is quick.
+3. Run `pnpm exec refracto status --json`. If you changed anything after you started the run, go back to step 2 first.
+4. Go through `stories`. Where `difference` isn't `null`, open it: changes are red. Then compare the same `areas` in
+   `before` and `after`. Each area is `[left, top, width, height]` in pixels. Start at the top of an area, because what
+   changed there can have pushed down everything below it.
+5. A story with the status `new` has no approved picture on this computer. If you just added the story, open `after`. If
+   not, compare its `after` from step 1 with the one from now: `pnpm exec refracto diff <before> <after> --json`. It
+   prints `difference`, `share`, and `areas` for step 4, and ends with 0 when the pictures are the same.
+6. If `capturesDisagreed` or `markedFlaky` is true, or `unreachableHosts` isn't empty, run once more before you change
+   any code. If a difference is still there and you can't explain it, say so in your report.
+7. Fix every change that you didn't mean, everything in `rejected`, and what your change caused in `error` and `issues`.
+   Leave problems alone that were already there in step 1.
+8. Repeat until only changes that you meant and older problems are left. If you named stories, then run
+   `pnpm exec refracto run` without names, because your change can show up in stories you didn't think of. You can skip
+   a story that you have already looked at if `refracto diff` says that its `after` is the same as in that earlier run.
+
+`run` and `status` end with 1 while something needs a fix or a person's review. So 1 is normal at the end, and no reason
+to change more code. 2 means that the command couldn't finish.
+
+Leave every decision to a person:
+
+- Never run `refracto accept`, `refracto ignore`, `refracto reject`, or `refracto review`, even when Refracto suggests
+  it, and never edit `.refracto/baselines`.
+- Never make a difference go away by skipping a story, marking it as flaky, ignoring an element, or changing Refracto's
+  settings, unless someone asked you to.
+
+When you are done, list the stories that look different, and say for each what changed and why. Also list older
+problems, what you couldn't explain or fix, and stories that you couldn't compare because there was no picture from
+before.
+```
+
+Use the command of your own package manager if it isn't pnpm. The fields are explained in
+[See how the latest run stands](#see-how-the-latest-run-stands).
+
+These are instructions, not a lock: an agent that can run commands can still run `refracto accept`. Approvals are
+changes to `.refracto/baselines`, so you can see them in the pull request.
 
 ## Review in the browser
 
