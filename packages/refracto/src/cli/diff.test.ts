@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
+import { mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { stripVTControlCharacters } from "node:util"
 import { PNG } from "pngjs"
@@ -114,11 +114,13 @@ it.each([
   expect(readOutput()).toBe("")
 })
 
-it("never replaces a picture that it compares", async () => {
+it.each(["./old.png", "linked/old.png"])("never replaces a picture that it compares with %s", async (output) => {
   const old = draw(100, 50)
-  const { run } = await compare({ "old.png": old, "new.png": draw(100, 50, 60) }, { output: "./old.png" })
+  const { run } = await compare({ "old.png": old, "new.png": draw(100, 50, 60) }, { output })
+  // Windows only lets everyone create this kind of link.
+  await symlink(process.cwd(), "linked", "junction")
 
-  await expect(run()).rejects.toThrow("The difference can't replace ./old.png")
+  await expect(run()).rejects.toThrow(`The difference can't replace ${output}`)
   expect(await readFile("old.png")).toEqual(old)
 })
 

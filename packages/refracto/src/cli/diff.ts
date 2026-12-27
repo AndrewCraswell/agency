@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises"
+import { readFile, realpath } from "node:fs/promises"
 import path from "node:path"
 import { isMissing, writeFileSafely } from "../adapters/files.ts"
 import { compareImages, type ImageDifference } from "../engine/imageComparison.ts"
@@ -16,11 +16,12 @@ export interface DiffFlags {
 export async function diff(before: string, after: string, { json = false, output }: DiffFlags): Promise<number> {
   const file = output ?? nameDifference(after)
 
-  if ([before, after].some((picture) => isSameFile(picture, file))) {
+  const [beforePng, afterPng] = await Promise.all([readPicture(before), readPicture(after)])
+
+  if (await isOneOf(file, [before, after])) {
     throw new Error(`The difference can't replace ${file}, because that is one of the pictures to compare.`)
   }
 
-  const [beforePng, afterPng] = await Promise.all([readPicture(before), readPicture(after)])
   const result = comparePictures([before, beforePng], [after, afterPng])
 
   if (result.status === "different") {
@@ -45,9 +46,12 @@ function nameDifference(after: string): string {
   return path.join(dir, `${name}.difference.png`)
 }
 
-/** Windows doesn't tell `Button.png` from `button.png`, and neither does this there. */
-function isSameFile(one: string, other: string): boolean {
-  return path.relative(one, other) === ""
+/** Whether a path leads to one of these files, also through a linked folder or with other capitals in its name. */
+async function isOneOf(file: string, others: readonly string[]): Promise<boolean> {
+  // A file that isn't there yet can't be one of them.
+  const [target, ...places] = await Promise.all([file, ...others].map((name) => realpath(name).catch(() => null)))
+
+  return target !== null && places.includes(target)
 }
 
 async function readPicture(file: string): Promise<Uint8Array> {
