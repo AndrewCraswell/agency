@@ -2,7 +2,7 @@ import { stripVTControlCharacters } from "node:util"
 import { limitAsync } from "es-toolkit"
 import type { ReviewReason } from "../contracts/reporter.ts"
 import type { Box, RunRecord, StoryResult, Violation } from "../contracts/runRecord.ts"
-import { canChangeByItself, listReasons, needsReview, summarizeRun } from "../engine/gate.ts"
+import { isUnstable, listReasons, needsReview, summarizeRun } from "../engine/gate.ts"
 import { plural } from "../plural.ts"
 import { findComparison, findVerdict, isChange, listChangedStories } from "../review/local/describeChanges.ts"
 import { findLooks } from "../review/local/findPictures.ts"
@@ -33,7 +33,8 @@ interface StoryStatus extends MeasuredDifference {
   file: string | null
   status: readonly ReviewReason[]
   rejected: readonly ReviewReason[]
-  unstable: boolean
+  capturesDisagreed: boolean
+  markedFlaky: boolean
   error: string | null
   issues: readonly IssueStatus[]
   review: string | null
@@ -136,7 +137,8 @@ async function describeStories(
       file: result.file,
       status,
       rejected: status.filter((reason) => isRejected(result, reason)),
-      unstable: canChangeByItself(result),
+      capturesDisagreed: isUnstable(result),
+      markedFlaky: result.isFlaky ?? false,
       error: findError(result),
       issues: status.includes("accessibility") ? listBlockingIssues(result).map(describeIssue) : [],
       ...measureDifference(comparison),

@@ -252,7 +252,14 @@ describe("for scripts", () => {
       after: `${folder}/${name}/after.png`
     })
 
-    const all = { file: "src/Button.stories.tsx", rejected: [], unstable: false, issues: [], review: null }
+    const all = {
+      file: "src/Button.stories.tsx",
+      rejected: [],
+      capturesDisagreed: false,
+      markedFlaky: false,
+      issues: [],
+      review: null
+    }
 
     const wide = {
       ...all,
@@ -430,11 +437,11 @@ describe("for scripts", () => {
     expect(report).toMatchObject({
       unreachableHosts: ["fonts.example.com"],
       stories: expect.arrayContaining([
-        expect.objectContaining({ id: "steady", unstable: false }),
-        expect.objectContaining({ id: "disagreed", unstable: true }),
-        expect.objectContaining({ id: "earlier", unstable: true }),
-        expect.objectContaining({ id: "flaky", unstable: true }),
-        expect.objectContaining({ id: "broken", unstable: false })
+        expect.objectContaining({ id: "steady", capturesDisagreed: false, markedFlaky: false }),
+        expect.objectContaining({ id: "disagreed", capturesDisagreed: true, markedFlaky: false }),
+        expect.objectContaining({ id: "earlier", capturesDisagreed: true, markedFlaky: false }),
+        expect.objectContaining({ id: "flaky", capturesDisagreed: false, markedFlaky: true }),
+        expect.objectContaining({ id: "broken", capturesDisagreed: false, markedFlaky: false })
       ])
     })
   })
