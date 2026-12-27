@@ -229,7 +229,8 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       runs: runs.map(describe),
       components: components.map(summarizeComponent),
       isCrowded,
-      created: newProjects.listCreated()
+      created: newProjects.listCreated(),
+      deleted: newProjects.deleted
     })
 
   const listRuns = () =>

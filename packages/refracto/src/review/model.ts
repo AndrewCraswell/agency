@@ -136,6 +136,8 @@ export interface ProjectSummary {
   waiting: { count: number; startedAt: string } | null
   /** Whether it is the one that the rest of the app shows. */
   isOpen: boolean
+  /** Whether it waits for the workflow that starts its runs. Left out by a server that can't set up projects yet. */
+  isSettingUp?: boolean
 }
 
 /** A team and its projects. Only what the person who is looking can open is here, and counts. */
@@ -175,6 +177,30 @@ export interface CompanyProjects {
   teams: readonly TeamProjects[]
   /** Everything, in a company without teams. Otherwise, the teams have all of it. */
   projects: readonly ProjectSummary[]
+}
+
+/** What someone needs to connect a project to its repository. */
+export interface ProjectSetup {
+  id: string
+  name: string
+  repository: string
+  repositoryUrl: string
+  /** Empty for the top of the repository. */
+  folder: string
+  mainBranch: string
+  /** Where the workflow sends its runs. */
+  dashboardUrl: string
+  /** The workflow file on the main branch. Null when it isn't there yet. */
+  workflowFile: string | null
+}
+
+/** How much a project would capture. */
+export interface ProjectUsage {
+  /** Those to pull requests and to the main branch in the last month. */
+  pushes: number
+  /** Null when only a build can count them. */
+  storyFiles: number | null
+  isPublic: boolean
 }
 
 /** What someone can choose from for a new project. */

@@ -343,6 +343,16 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   its first Storybook without a project. Everything that is missing before that is a page of its own: a company to create
   it in, the connection to the code, and an account that lets Refracto in. What someone chose is in the address, so it is
   still there when they come back from GitHub. When another company already has the project, the page says so, but not which one.
+- **A new project waits on a page with its workflow.** The page writes the whole file, for the folder and for the machines
+  that someone chose. When the repository has the file already, it writes one more job, with the indentation of that file.
+  GitHub opens with a new file filled in, but it can't do that with a change, so the app copies the job. The choices are
+  in the address, so a colleague with the link sees the same file.
+- **Every price that the app shows can be explained.** The page only calculates from published price lists: Refracto's plans and
+  those of Chromatic. The calculation opens below them, with the runs, the stories, and the plan. GitHub's machines and
+  someone's own cloud have no amount, because their bills depend on things that Refracto can't see. The page only says
+  who sends them. The runs are last month's pushes. Each file with stories counts as 6 of them, the median of seven large
+  open-source projects, and people can enter their own numbers. `prices.ts` has both lists. When Chromatic's is older than
+  90 days, the app stops comparing and only links to it.
 - **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
 
 ## Baseline identity

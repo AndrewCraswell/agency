@@ -61,7 +61,12 @@ A dashboard with one project shows one card. The server of a dashboard for sever
 | Creating a project | The page says that it isn't available. The demo has all of it | An address that saves the project, and a source that uses `RepositoryList` and `findStorybooks`, which [exist already](design.md#finding-the-storybooks-in-a-repository). The database for projects, their teams, and who can open them is there |
 | Waiting for an owner on GitHub | Only in the demo | GitHub has to tell Refracto when an owner still has to agree |
 | Connecting Azure DevOps | Its button says that it isn't available | An adapter for `RepositoryList`, and one for its pull requests |
-| Adding the workflow after creating a project | The new project shows up as "Needs setup" in the demo | The page with the workflow file, what it costs, and the first run |
+| Setting up a project | Only in the demo | Addresses under `/api/projects/<id>/` for the setup, the usage, and deleting it. They need the workflow file and the visibility of its repository, and permission for the GitHub App to count last month's pushes. Once they exist, the server has to send `isSettingUp`, so that the card opens this page |
+| The workflow that the app writes | The page shows it, but the action doesn't take it yet | `refracto-action` needs the inputs `folder`, `dashboard`, and `capture-on`, and has to do both of its workflows in one |
+| `refracto init` | The page names the command, but it doesn't exist yet | A command that writes the same file. `writeWorkflow` has no other dependencies, so both can use it |
+| The first run of a project | The page waits with the workflow | A page that follows the first run, and shows its pictures as they arrive |
+| Changing the name or the folder of a project | A message says that it isn't available | The settings of a project |
+| Taking pictures in someone's own Azure or AWS | A message says that it isn't available | See the farms on Azure and AWS above |
 | Companies | The page shows the companies of someone who has more than one | The invitation to a second company, and the sign-in of a company that has its own |
 | Searching in other projects | It finds their names, but only the pull requests, commits, components, and stories of the open one. What someone opened recently is also only from there | An index of every project that someone can open |
 | Letting everyone from a company in | Left out of the page without projects | Proof that a domain belongs to the company |

@@ -37,7 +37,8 @@ it("creates a project for the Storybook, the name, and the teams that someone ch
   await page.getByRole("option", { name: "Only Booking and Loyalty" }).click()
   await button(page, "Create project").click()
 
-  await expect.poll(pathOf(page)).toBe("/projects")
+  await expect.poll(pathOf(page)).toMatch(/^\/projects\/setup\/\w+$/)
+  await expect.poll(isShown(page.getByRole("heading", { name: "Pictures", exact: true }))).toBe(true)
   expect(createProject).toHaveBeenCalledExactlyOnceWith({
     companyId: "contoso",
     repository: "contoso/web-ui",
@@ -56,7 +57,7 @@ it("shows a new project in the block of its team", async () => {
   await page.keyboard.press("Escape")
   await button(page, "Create project").click()
 
-  await expect.poll(pathOf(page)).toBe("/projects")
+  await button(page, "Back to projects").click()
   await page.getByRole("tab", { name: "All teams" }).click()
   const team = page.getByRole("region", { name: "Loyalty" })
   await expect.poll(isShown(team.getByRole("group", { name: "Contoso data grid" }))).toBe(true)
@@ -107,7 +108,7 @@ it("takes a folder where it found no Storybook", async () => {
   await button(page, "Choose").click()
   await button(page, "Create project").click()
 
-  await expect.poll(pathOf(page)).toBe("/projects")
+  await expect.poll(isShown(page.getByRole("heading", { name: "tokens" }))).toBe(true)
   expect(createProject.mock.calls).toMatchObject([[{ folder: "packages/tokens", name: "tokens" }]])
 })
 

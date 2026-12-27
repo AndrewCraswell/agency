@@ -181,6 +181,10 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     findStorybooks: async () => notImplemented("newProjects"),
     listFolders: async () => notImplemented("newProjects"),
     createProject: async () => notImplemented("newProjects"),
+    loadProjectSetup: async () => notImplemented("newProjects"),
+    loadProjectUsage: async () => notImplemented("newProjects"),
+    deleteProject: async () => notImplemented("newProjects"),
+    checkCaptureService: async () => notImplemented("newProjects"),
     async loadProject() {
       const run = findMainRun(await loadRuns())
       const results = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []
