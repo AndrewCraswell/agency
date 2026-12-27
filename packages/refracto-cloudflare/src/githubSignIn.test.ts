@@ -83,6 +83,37 @@ async function comeBack(page: string, answer = "code=one-time") {
   return { ...browser, back: browser.keepCookies(back) }
 }
 
+it.each(["/auth/github", "/sign-in"])("leads from %s to GitHub, and then to the page in the address", async (from) => {
+  const signInFrom = async (page: string) => {
+    const { toRequest, keepCookies } = openBrowser()
+    const request = toRequest(`${from}?page=${encodeURIComponent(page)}`)
+    const start = keepCookies(await (from === "/sign-in" ? signIn.start(request) : signIn.finish(request)))
+    const github = new URL(start.headers.get("location")!)
+    const state = encodeURIComponent(github.searchParams.get("state")!)
+    const back = await signIn.finish(toRequest(`/auth/callback/github?code=one-time&state=${state}`))
+
+    expect(github.origin).toBe("https://github.com")
+
+    return new URL(back.headers.get("location")!, ADDRESS).href
+  }
+
+  expect(await signInFrom("/runs/7?view=split")).toBe(`${ADDRESS}/runs/7?view=split`)
+  expect(await signInFrom("https://evil.example/runs")).toBe(`${ADDRESS}/`)
+})
+
+it("signs people out", async () => {
+  const { toRequest, toPost, keepCookies } = await comeBack("/runs/7")
+
+  expect(await signIn.findSession(toRequest("/runs/7"))).not.toBeNull()
+
+  const answer = keepCookies(await signIn.finish(toPost("/auth/sign-out")))
+
+  expect(answer.ok).toBe(true)
+  expect(await signIn.findSession(toRequest("/runs/7"))).toBeNull()
+  // GitHub's key is in a cookie of its own.
+  expect(toRequest("/runs/7").headers.get("cookie")).toBe("")
+})
+
 it("explains when GitHub doesn't answer, and leads back to the same page", async () => {
   vi.stubGlobal("fetch", async () => new Response("Too many requests", { status: 429 }))
   const { back, toRequest } = await comeBack("/runs/7?view=split&zoom=2")

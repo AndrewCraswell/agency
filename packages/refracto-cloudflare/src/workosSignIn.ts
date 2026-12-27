@@ -12,7 +12,7 @@ import {
 } from "@workos-inc/node"
 import { readCookie, writeCookie } from "./cookies.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
-import { NOT_WORKING, type SignIn } from "./signIn.ts"
+import { NOT_WORKING, SIGN_IN_PAGE, type SignIn } from "./signIn.ts"
 import { findPage } from "./signInProblem.ts"
 
 // A browser only keeps a cookie with `__Host-` if this very host set it, so a site next to it can't slip one in.
@@ -97,7 +97,7 @@ export function workosSignIn({ address, clientId, apiKey, secret, server }: Work
 
   async function comeBack(request: Request, { searchParams }: URL): Promise<Response> {
     const attempt = readAttempt(request)
-    const page = findPage(attempt.get("page") ?? "/", address)
+    const page = findPage(attempt.get("page"), address)
     const code = searchParams.get("code")
     const codeVerifier = attempt.get("codeVerifier")
 
@@ -320,7 +320,7 @@ export function workosSignIn({ address, clientId, apiKey, secret, server }: Work
   function signInPage(page: string, details: Readonly<Record<string, string>> = {}): string {
     const { pathname, search } = new URL(page)
 
-    return `${address}/sign-in?${new URLSearchParams({ ...details, page: `${pathname}${search}` }).toString()}`
+    return `${address}${SIGN_IN_PAGE}?${new URLSearchParams({ ...details, page: `${pathname}${search}` }).toString()}`
   }
 
   return {
@@ -335,7 +335,7 @@ export function workosSignIn({ address, clientId, apiKey, secret, server }: Work
         const provider = PROVIDERS.get(url.pathname)
 
         if (provider) {
-          return leave(provider, findPage(url.searchParams.get("page") ?? "/", address))
+          return leave(provider, findPage(url.searchParams.get("page"), address))
         }
 
         if (url.pathname === "/auth/email") {

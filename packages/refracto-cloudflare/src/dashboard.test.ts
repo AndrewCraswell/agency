@@ -459,6 +459,17 @@ describe("signing in on a page of the app", () => {
     expect((await send(`/api/runs/${run.id}`)).status).toBe(401)
   })
 
+  it("leads on from that address where the app has no page for it", async () => {
+    const { send } = await openDashboard()
+    const leadTo = async (path: string) => (await send(path, "bob")).headers.get("location")
+
+    expect(await leadTo("/sign-in")).toBe(`${ORIGIN}/`)
+    expect(await leadTo(`/sign-in?page=${encodeURIComponent("/runs/7?view=split")}`)).toBe(
+      `${ORIGIN}/runs/7?view=split`
+    )
+    expect(await leadTo("/sign-in?page=//evil.example")).toBe(`${ORIGIN}/`)
+  })
+
   it("sends a renewed session along, and lets no cache keep it", async () => {
     const reviewer = { name: "ada", email: "ada@example.com", token: "token-of-ada" }
     const findSession = async () => ({ reviewer, renewedCookie: "session=new; HttpOnly" })

@@ -27,4 +27,7 @@ export interface SignIn {
   findSession(request: Request): Promise<Session | "unknown" | null>
 }
 
+/** The app's page for signing in. `page` in its address says where people get to afterwards. */
+export const SIGN_IN_PAGE = "/sign-in"
+
 export const NOT_WORKING = "Sign-in isn’t working right now. Try again in a minute."

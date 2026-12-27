@@ -7,7 +7,7 @@ export function signInProblem({ searchParams, origin }: URL): Response {
     ? [503, "GitHub isn’t answering", "We couldn’t finish signing you in."]
     : [400, "You’re not signed in yet", "Your sign-in with GitHub was interrupted."]
 
-  const address = escapeHtml(findPage(searchParams.get("page") ?? "/", origin))
+  const address = escapeHtml(findPage(searchParams.get("page"), origin))
 
   return new Response(
     `<!doctype html>
@@ -37,9 +37,9 @@ export function signInProblem({ searchParams, origin }: URL): Response {
   )
 }
 
-/** Anyone can write a link to this page, so it only leads to the dashboard's own pages. */
-export function findPage(page: string, origin: string): string {
-  const url = URL.parse(page, origin)
+/** Where someone gets to after signing in. Anyone can write such a link, so it only leads to the dashboard's own pages. */
+export function findPage(page: string | null, origin: string): string {
+  const url = URL.parse(page ?? "/", origin)
 
   // The whole address, because a browser takes a path that starts with two slashes for another website.
   return url?.origin === origin ? url.href : origin

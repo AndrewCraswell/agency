@@ -21,7 +21,8 @@ import { createLocalSource } from "@better-apps/refracto/review/local/createLoca
 import type { RunStorybook } from "@better-apps/refracto/review/model"
 import type { Permission, ProjectAccess } from "./projectAccess.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
-import { NOT_WORKING, type Reviewer, type SignIn } from "./signIn.ts"
+import { NOT_WORKING, SIGN_IN_PAGE, type Reviewer, type SignIn } from "./signIn.ts"
+import { findPage } from "./signInProblem.ts"
 import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
 
 /** Enough for a few weeks, and few enough for the memory and the time that a Worker has. */
@@ -30,8 +31,8 @@ const MOST_RUNS = 30
 /** The images in Refracto's comments on pull requests. GitHub loads them without signing in. */
 const COMMENT_IMAGES = "/comment/"
 
-/** What opens without a sign-in when people sign in on a page of the app: that page, and the app's own code. */
-const SIGN_IN_PAGE = /^\/(?:sign-in$|assets\/)/
+/** The app's own code. Its page for signing in needs it, too. */
+const APP_CODE = "/assets/"
 
 /** The dashboard's addresses that lead to Storybooks. */
 const STORYBOOKS = "/storybooks"
@@ -150,7 +151,13 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
   }
 
   async function answerReviewer(request: Request, reviewer: Reviewer): Promise<Response> {
-    const { pathname, search } = new URL(request.url)
+    const { pathname, search, searchParams, origin } = new URL(request.url)
+
+    // Where the app has no page for signing in, this address only leads on.
+    if (pathname === SIGN_IN_PAGE) {
+      return Response.redirect(findPage(searchParams.get("page"), origin), 302)
+    }
+
     const storybook = pathname.startsWith(STORYBOOKS) ? parseStorybookPath(pathname.slice(STORYBOOKS.length)) : null
 
     if (!storybook) {
@@ -188,7 +195,7 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
       return openPage(await assets.fetch(request))
     }
 
-    if (signIn.usesApp && SIGN_IN_PAGE.test(pathname)) {
+    if (signIn.usesApp && (pathname === SIGN_IN_PAGE || pathname.startsWith(APP_CODE))) {
       return openPage(await assets.fetch(request))
     }
 
