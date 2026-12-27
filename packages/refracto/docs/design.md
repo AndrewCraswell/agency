@@ -995,6 +995,16 @@ to connect to it.
 - **Its database has only what WorkOS doesn't know**: projects, teams, guests, and who was removed. Who works at a company, and
   as what, stays in WorkOS, so there is one place to change it. One function, `decideRole`, turns both into a role. The pages,
   the pictures, and the Storybooks all ask it.
+- **The names of people are the one thing that it copies from WorkOS.** The Projects page shows the first three people of each team, and asking WorkOS for
+  each of them would take too long. The database keeps the name that someone has when they sign in, and forgets it when an
+  admin removes them and no other team has them.
+- **The database also knows how each project is doing**: its newest run, what waits for a review, how many stories it has, and
+  its pictures. The files of its runs decide, and the database only keeps the result, because nobody can read the files of
+  hundreds of projects for one page. After every change, `correctState` works it out again. It looks once more after saving,
+  so two reviews at the same time can't leave the older result behind. If saving fails, the review still counts, and the next
+  person who opens the project's runs corrects it.
+- **The Projects page takes one trip to the database**, about 50 ms for a company with 1,000 projects and 40 teams on a laptop.
+  Only the first three projects of each team go to the browser.
 - **Every address names its project**, as in `/projects/<id>/runs/<run>`. The dashboard finds the project first, then asks what the
   person may do there. Only then does it open the project's files, through a store that ends at the project's folder. The company
   isn't in the address, because the project says which one it belongs to. An ID says nothing about the project and is too long to

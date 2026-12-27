@@ -19,6 +19,8 @@ const ADA = {
 let workos: Emulator
 let signIn: ReturnType<typeof workosSignIn>
 
+const onSignIn = vi.fn<(person: { id: string; name: string }) => Promise<void>>(async () => undefined)
+
 const openBrowser = () => openBrowserAt(ADDRESS)
 
 type Browser = ReturnType<typeof openBrowser>
@@ -33,6 +35,7 @@ const openSignIn = (secret = SECRET) =>
   workosSignIn({
     address: ADDRESS,
     secret,
+    onSignIn,
     workos: connectWorkos({
       clientId: CLIENT,
       apiKey: workos.apiKey,
@@ -40,7 +43,10 @@ const openSignIn = (secret = SECRET) =>
     })
   })
 
-beforeEach(() => startWorkos())
+beforeEach(async () => {
+  onSignIn.mockClear()
+  await startWorkos()
+})
 
 afterEach(async () => {
   vi.useRealTimers()
@@ -153,6 +159,25 @@ it("doesn't call a code wrong when the company only allows its own sign-in", asy
   expect(await readMessage(answer)).toBe("Your company has its own sign-in, and Refracto can’t open it yet.")
 })
 
+it("tells who has signed in, once and with the name that they have now", async () => {
+  const browser = openBrowser()
+  await comeBack(browser)
+  const session = await signIn.findSession(browser.toRequest("/runs"))
+
+  expect(session).toMatchObject({ reviewer: onSignIn.mock.calls[0]![0] })
+  expect(onSignIn).toHaveBeenCalledOnce()
+})
+
+it("lets people in when nobody can keep their name", async () => {
+  vi.spyOn(console, "error").mockReturnValue()
+  onSignIn.mockRejectedValueOnce(new Error("The database is away."))
+  const browser = openBrowser()
+  const { back } = await comeBack(browser, "/runs")
+
+  expect(readLocation(back)).toBe(`${ADDRESS}/runs`)
+  expect(console.error).toHaveBeenCalledOnce()
+})
+
 it("explains what is wrong with a code", async () => {
   const browser = openBrowser()
   const { email } = ADA
@@ -254,6 +279,7 @@ it("lets nobody in whose address WorkOS hasn't checked", async () => {
 
   expect(readLocation(back)).toBe(`${ADDRESS}/sign-in?problem=unavailable&page=%2Fruns`)
   expect(browser.cookies.size).toBe(0)
+  expect(onSignIn).not.toHaveBeenCalled()
 })
 
 it("sends no new code when there is no address to confirm", async () => {

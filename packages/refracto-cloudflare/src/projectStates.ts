@@ -1,4 +1,6 @@
 import type { RunStore } from "@better-apps/refracto/contracts/recordStore"
+import { describeOwnProject } from "@better-apps/refracto/review/local/describeOwnProject"
+import type { RunSummary } from "@better-apps/refracto/review/model"
 import { attempted } from "./attempted.ts"
 import type { ProjectState } from "./database/schema.ts"
 
@@ -22,6 +24,16 @@ export async function correctState(states: StateStore, readFiles: () => Promise<
   if (result instanceof Error) {
     console.error("The list of projects can show an old state of this one.", result)
   }
+}
+
+/**
+ * Whether the state still fits the project's list of runs. Everything else in it only changes together with a run, and would
+ * take much longer to read.
+ */
+export function fitsRuns(state: ProjectState | null, runs: readonly RunSummary[]): boolean {
+  const { newestRun, waiting } = describeOwnProject({ name: "", storyCount: 0, runs, components: [] })
+
+  return JSON.stringify([state?.newestRun, state?.waiting]) === JSON.stringify([newestRun, waiting])
 }
 
 async function tryToCorrect(states: StateStore, readFiles: () => Promise<ProjectState>): Promise<void> {

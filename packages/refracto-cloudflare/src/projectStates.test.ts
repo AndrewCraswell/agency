@@ -5,6 +5,7 @@ import { correctState, type StateStore } from "./projectStates.ts"
 const stateAt = (startedAt: string): ProjectState => ({
   newestRun: { outcome: "approved", startedAt },
   pictures: [],
+  storyCount: 1,
   waiting: null
 })
 

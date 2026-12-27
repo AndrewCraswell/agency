@@ -54,7 +54,7 @@ export const projects = sqliteTable(
 )
 
 /** What the list of projects shows of one, besides its name and place. */
-export type ProjectState = Pick<ProjectSummary, "newestRun" | "pictures" | "waiting">
+export type ProjectState = Pick<ProjectSummary, "newestRun" | "pictures" | "storyCount" | "waiting">
 
 /**
  * How each project is doing. The runs in its files decide that, and this only saves reading the files of every project at

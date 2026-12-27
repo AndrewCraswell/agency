@@ -8,10 +8,12 @@ import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
-import type { RunStorybook } from "@better-apps/refracto/review/model"
+import type { RunStorybook, RunSummary } from "@better-apps/refracto/review/model"
+import type { ReviewSource } from "@better-apps/refracto/review/source"
+import { attempted } from "./attempted.ts"
 import type { ProjectState } from "./database/schema.ts"
-import type { Permission, ProjectAccess } from "./projectAccess.ts"
-import { correctState, watchRuns, type StateStore } from "./projectStates.ts"
+import type { ProjectAccess } from "./projectAccess.ts"
+import { correctState, fitsRuns, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
@@ -22,9 +24,6 @@ const MOST_RUNS = 30
 
 /** The dashboard's addresses that lead to Storybooks. */
 export const STORYBOOKS = "/storybooks/"
-
-/** The list of a project's runs. */
-const RUNS = "/api/runs"
 
 const NO_RUN = "There is no run at this address."
 
@@ -93,9 +92,10 @@ export function openProject(options: ProjectOptions): ProjectPages {
 
   async function readState(): Promise<ProjectState> {
     const nobody = { id: "", name: "", email: "", accounts: new Map() }
-    const { newestRun, pictures, waiting } = (await openSource(nobody).listProjects())[0]!.projects[0]!
+    const [company] = await openSource(nobody).listProjects("")
+    const { newestRun, pictures, storyCount, waiting } = company!.projects[0]!
 
-    return { newestRun, pictures, waiting }
+    return { newestRun, pictures, storyCount, waiting }
   }
 
   async function updateState() {
@@ -117,24 +117,26 @@ export function openProject(options: ProjectOptions): ProjectPages {
   }
 
   async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
-    if (request.method === "GET") {
-      const answer = await answerIf(await access.canOpen(reviewer), request, reviewer)
+    const permission = await (request.method === "GET" ? access.canOpen(reviewer) : access.canReview(reviewer))
 
-      // The state can be old when the database didn't answer once, or when a run was saved past this server.
-      if (answer.ok && new URL(request.url).pathname === RUNS) {
-        await updateState()
-      }
-
-      return answer
+    if (!permission.isGranted) {
+      return refuse(permission.status, permission.message, permission.reason)
     }
 
-    return answerIf(await access.canReview(reviewer), request, reviewer)
+    const source = openSource(reviewer)
+
+    return handleReviewRequest({ ...source, listRuns: () => listRuns(source) }, request)
   }
 
-  function answerIf(permission: Permission, request: Request, reviewer: Reviewer): Promise<Response> | Response {
-    return permission.isGranted
-      ? handleReviewRequest(openSource(reviewer), request)
-      : refuse(permission.status, permission.message, permission.reason)
+  /** The state can be old when the database didn't answer once, or when a run was saved past this server. */
+  async function listRuns(source: ReviewSource): Promise<readonly RunSummary[]> {
+    const [list, state] = await Promise.all([source.listRuns(), states && attempted(states.find())])
+
+    if (state === undefined || state instanceof Error || !fitsRuns(state, list)) {
+      await updateState()
+    }
+
+    return list
   }
 
   return {

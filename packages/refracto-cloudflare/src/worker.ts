@@ -8,6 +8,7 @@ import { connectWorkos } from "./connectWorkos.ts"
 import { createDashboard, type DashboardOptions } from "./dashboard.ts"
 import { githubSignIn } from "./githubSignIn.ts"
 import { hostedProjects } from "./hostedProjects.ts"
+import { projectLists } from "./projectLists.ts"
 import { openProject } from "./projectPages.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
 import { storybookSite, type StorybookSite, type StorybookSiteOptions } from "./storybookSite.ts"
@@ -147,10 +148,13 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
   const github = githubHost()
   const workos = connectWorkos({ clientId: environment.WORKOS_CLIENT_ID, apiKey: environment.WORKOS_API_KEY })
 
+  const records = companyRecords(environment.DATABASE)
+  const members = workosMembers(workos)
+
   const projects = hostedProjects({
     objects: r2Binding(environment.BUCKET),
-    records: companyRecords(environment.DATABASE),
-    members: workosMembers(workos),
+    records,
+    members,
     hosts: new Map([github].map((host) => [host.address, host]))
   })
 
@@ -161,7 +165,7 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
     signIn: withConnectedAccounts({
       address,
       secret,
-      signIn: workosSignIn({ address, secret, workos }),
+      signIn: workosSignIn({ address, secret, workos, onSignIn: (person) => records.savePerson(person) }),
       services: new Map([
         [
           github.address,
@@ -172,6 +176,7 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
         ]
       ])
     }),
+    lists: projectLists({ members, records }),
     async findProject(asked) {
       const id = asked ?? firstProject
 
