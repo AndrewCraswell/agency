@@ -1,6 +1,9 @@
 const ACTION = "betterapps-hq/refracto-action/.github/workflows/review.yml@v0"
 const USUAL_INDENT = "  "
-const PLAIN_VALUE = /^[A-Za-z0-9_.][\w./@-]*$/
+const PLAIN_VALUE = /^[A-Za-z_][\w./@-]*$/
+
+/** YAML reads these as something else than text. */
+const YAML_WORD = /^(?:null|true|false|yes|no|on|off|y|n)$/i
 
 export interface WorkflowOptions {
   /** Empty for the top of the repository. */
@@ -89,10 +92,12 @@ function nameJob(folder: string, taken: readonly string[]): string {
       .replace(/^[-\d]+/, "")
       .replace(/-+$/, "") || "refracto"
 
-  let free = name
+  // YAML would read the name of the job as something else, too.
+  const readable = YAML_WORD.test(name) ? `${name}-storybook` : name
+  let free = readable
 
   for (let count = 2; taken.includes(free); count++) {
-    free = `${name}-${count}`
+    free = `${readable}-${count}`
   }
 
   return free
@@ -100,7 +105,7 @@ function nameJob(folder: string, taken: readonly string[]): string {
 
 /** Puts a value in quotes where YAML could read it as something else. */
 function quote(value: string): string {
-  return PLAIN_VALUE.test(value) ? value : JSON.stringify(value)
+  return PLAIN_VALUE.test(value) && !YAML_WORD.test(value) ? value : JSON.stringify(value)
 }
 
 function plain(text: string): WorkflowLine {

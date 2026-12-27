@@ -1,4 +1,4 @@
-import { isEqual } from "es-toolkit"
+import { isEqual, sortBy } from "es-toolkit"
 import type { Change, Picture, RunDetails, Shot } from "../../../review/model.ts"
 import { countScreenshots, listScreenshots, type Screenshot } from "../../../review/verdicts.ts"
 import type { Draft } from "./drafts.ts"
@@ -19,14 +19,6 @@ export function moveDraft(draft: Draft, from: RunDetails, to: RunDetails, own: D
   const verdicts = { ...own.verdicts }
   const acceptedIssues = { ...own.acceptedIssues }
 
-  for (const { change, shot } of same) {
-    const verdict = draft.verdicts[change.id]?.[shot.id]
-
-    if (verdict !== undefined) {
-      verdicts[change.id] = { [shot.id]: verdict, ...verdicts[change.id] }
-    }
-  }
-
   for (const change of to.changes) {
     // A reason counts for the whole story, so it only fits when every mode that has the issue is the same.
     const isStillRight = (issueId: string) =>
@@ -38,6 +30,18 @@ export function moveDraft(draft: Draft, from: RunDetails, to: RunDetails, own: D
 
     if (reasons.length > 0) {
       acceptedIssues[change.id] = { ...Object.fromEntries(reasons), ...acceptedIssues[change.id] }
+    }
+  }
+
+  for (const { change, shot } of same) {
+    const verdict = draft.verdicts[change.id]?.[shot.id]
+    const reasons = acceptedIssues[change.id] ?? {}
+
+    // An approval needs a reason for each new issue. When one of those didn't fit anymore, someone has to look again.
+    const isComplete = verdict !== "approved" || listNewIssues(change, shot).every(({ id }) => reasons[id])
+
+    if (verdict !== undefined && isComplete) {
+      verdicts[change.id] = { [shot.id]: verdict, ...verdicts[change.id] }
     }
   }
 
@@ -70,9 +74,12 @@ function isSamePicture(picture: Picture | null, other: Picture | null): boolean 
   return picture?.url === other?.url
 }
 
-function listNewIssues({ issues }: Change, { id }: Shot): readonly string[] {
-  return issues
-    .filter(({ states }) => states[id] === "new")
-    .map((issue) => issue.id)
-    .toSorted()
+/** The same rule can be broken by other elements, even when the picture is the same. */
+function listNewIssues({ issues }: Change, { id }: Shot) {
+  return sortBy(
+    issues
+      .filter(({ states }) => states[id] === "new")
+      .map((issue) => ({ id: issue.id, element: issue.element, canAccept: issue.canAccept, boxes: issue.boxes[id] })),
+    ["id"]
+  )
 }

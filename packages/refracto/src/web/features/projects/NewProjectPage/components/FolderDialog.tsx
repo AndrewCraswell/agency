@@ -29,6 +29,7 @@ export interface FolderDialogProps {
 export function FolderDialog({ repository, isMain, onChoose }: FolderDialogProps) {
   const classes = useFolderDialogStyles()
   const [parent, setParent] = useState("")
+  /** Until someone picks a folder in the list, it is the one that is open. At first, that is the top of the repository. */
   const [chosen, setChosen] = useState<string | null>(null)
 
   function handleOpenFolder(folder: string) {
@@ -77,7 +78,7 @@ export function FolderDialog({ repository, isMain, onChoose }: FolderDialogProps
               <Button>Cancel</Button>
             </DialogTrigger>
             <DialogTrigger disableButtonEnhancement>
-              <Button appearance="primary" disabled={chosen === null} onClick={() => chosen && onChoose(chosen)}>
+              <Button appearance="primary" onClick={() => onChoose(chosen ?? parent)}>
                 Choose
               </Button>
             </DialogTrigger>

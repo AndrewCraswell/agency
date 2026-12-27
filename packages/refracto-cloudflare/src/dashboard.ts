@@ -1,6 +1,8 @@
 import {
   COMMENT_CARDS,
+  drawCardButton,
   drawCommentCard,
+  parseCardButton,
   parseCommentCard,
   type CardSample
 } from "@better-apps/refracto/adapters/commentCard"
@@ -75,6 +77,12 @@ export function createDashboard({ assets, signIn, findProject, lists, setups }: 
 
   /** Also answers without a sign-in. A card only says what its address says. */
   async function openCommentCard(url: URL): Promise<Response> {
+    const button = parseCardButton(url)
+
+    if (button) {
+      return showDrawing(drawCardButton(button))
+    }
+
     const card = parseCommentCard(url)
 
     const readSample = async (name: CardSample) => {

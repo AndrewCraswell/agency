@@ -74,15 +74,14 @@ export const reviewApi = createApi({
       invalidatesTags: ["Runs", "NewProject"]
     }),
     getProjectSetup: build.query<ProjectSetup, string>({
-      query: (id) => `/projects/${encodeURIComponent(id)}/setup`,
-      providesTags: ["NewProject"]
+      query: (id) => `/projects/${encodeURIComponent(id)}/setup`
     }),
     getProjectUsage: build.query<ProjectUsage, string>({
       query: (id) => `/projects/${encodeURIComponent(id)}/usage`
     }),
     deleteProject: build.mutation<void, string>({
       query: (id) => ({ url: `/projects/${encodeURIComponent(id)}`, method: "DELETE", body: {} }),
-      invalidatesTags: (_, error) => (error ? [] : ["Runs"])
+      invalidatesTags: (_, error) => (error ? [] : ["Runs", "NewProject"])
     }),
     checkCaptureService: build.query<{ answers: boolean }, string>({
       query: (address) => ({ url: "/capture-service", params: { address } })

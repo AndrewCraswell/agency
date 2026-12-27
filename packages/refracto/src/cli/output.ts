@@ -10,6 +10,7 @@ import {
   hasPicture,
   isSetAside
 } from "../engine/gate.ts"
+import type { ImageDifference } from "../engine/imageComparison.ts"
 import { isRecordOutdated } from "../engine/knownFailures.ts"
 import { isOnMain } from "../engine/mainBranch.ts"
 import { describeUnreachableHosts } from "../engine/unreachableHosts.ts"
@@ -17,6 +18,7 @@ import { formatShare } from "../formatShare.ts"
 import { plural } from "../plural.ts"
 import { describeUnchangedResults } from "../unchangedResults.ts"
 import { colors } from "./colors.ts"
+import { listBlockingIssues } from "./issues.ts"
 
 /** How many stories to list under one heading. The report files hold the full list. */
 const LIST_LIMIT = 20
@@ -33,7 +35,7 @@ export function storyLabel({ title, name, mode }: StoryResult): string {
   return `${name ? `${title} / ${name}` : title} (${mode})`
 }
 
-export function describeComparison(comparison: ImageComparison): string {
+export function describeComparison(comparison: ImageComparison | ImageDifference): string {
   if (comparison.status === "same") {
     return "looks the same"
   }
@@ -96,8 +98,7 @@ export function describeAccessibility(result: StoryResult): string | null {
     return accessibility.status === "failed" ? `The check didn't finish: ${firstLines(accessibility.message)}` : null
   }
 
-  return accessibility.violations
-    .filter(({ isNew }) => isNew || accessibility.strict)
+  return listBlockingIssues(result)
     .map(({ rule, elements }) => `${rule} on ${plural(elements.length, "element")}`)
     .join(", ")
 }
