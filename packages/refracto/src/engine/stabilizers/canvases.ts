@@ -1,4 +1,5 @@
 import type { Stabilizer } from "../../contracts/stabilizer.ts"
+import type { BrowserClock } from "../browserClock.ts"
 
 declare global {
   /** When something was last drawn on a canvas, and how long Refracto has waited for drawings. */
@@ -61,7 +62,7 @@ export const canvases: Stabilizer = {
   },
   async whenFinished() {
     const canvases = globalThis.__REFRACTO_CANVASES__
-    const clock = globalThis.__REFRACTO_CLOCK__
+    const clock: BrowserClock = globalThis.__REFRACTO_CLOCK__
 
     if (!canvases) {
       return

@@ -1,4 +1,5 @@
 import type { Stabilizer } from "../../contracts/stabilizer.ts"
+import type { BrowserClock } from "../browserClock.ts"
 
 declare global {
   /** The short timers that haven't ended yet, and how long Refracto has waited for some. */
@@ -46,7 +47,7 @@ export const timers: Stabilizer = {
   },
   async whenFinished() {
     const timers = globalThis.__REFRACTO_TIMERS__
-    const clock = globalThis.__REFRACTO_CLOCK__
+    const clock: BrowserClock = globalThis.__REFRACTO_CLOCK__
 
     if (!timers) {
       return

@@ -1,5 +1,6 @@
 import type { AxeReporter, AxeResults, ContextProp, NodeResult, RunOptions, Spec } from "axe-core"
 import type { Box, FailureReason, Violation, ViolationElement } from "../contracts/runRecord.ts"
+import type { BrowserClock } from "./browserClock.ts"
 import type { PageStabilizers } from "./pageStabilizers.ts"
 import type { StillVideos } from "./stabilizers/videos.ts"
 import type { RecordedTest } from "./testRecorder.ts"
@@ -231,7 +232,7 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
   const mostBusyMs = 1000
   const stabilizers = globalThis.__REFRACTO_STABILIZERS__
   // Not the page's own, because a story can leave a fake clock on that never moves again.
-  const clock = globalThis.__REFRACTO_CLOCK__
+  const clock: BrowserClock = globalThis.__REFRACTO_CLOCK__
   let changedAt = clock.now()
   let hasNewContent = false
 

@@ -1,4 +1,5 @@
 import type { Stabilizer } from "../../contracts/stabilizer.ts"
+import type { BrowserClock } from "../browserClock.ts"
 
 /**
  * Stops every video, and shows its poster. Without one it shows its first frame, or a gray area if it can't be played.
@@ -46,7 +47,7 @@ function prepareVideos() {
 
   /** How long to wait for a video that neither loads nor fails. */
   const limitMs = 3000
-  const clock = globalThis.__REFRACTO_CLOCK__
+  const clock: BrowserClock = globalThis.__REFRACTO_CLOCK__
 
   interface Poster {
     url: string

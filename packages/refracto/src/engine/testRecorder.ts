@@ -2,6 +2,8 @@
  * Playwright sends `recordTest` to the browser as text. It can't use anything from outside its own body, except types.
  */
 
+import type { BrowserClock } from "./browserClock.ts"
+
 /** A value that a test gave to a call, as Storybook writes it down. */
 export type RecordedValue = string | number | boolean | null | undefined | RecordedObject
 
@@ -109,6 +111,7 @@ export function recordTest() {
   // Storybook's own functions can take up the ten places that a browser keeps, and the story's line comes after them.
   Error.stackTraceLimit = 30
 
+  const clock: BrowserClock = globalThis.__REFRACTO_CLOCK__
   const mostArgs = 2
   const mostText = 200
   const startTimes = new Map<string, number>()
@@ -151,7 +154,7 @@ export function recordTest() {
       return
     }
 
-    const now = globalThis.__REFRACTO_CLOCK__.now()
+    const now = clock.now()
     const startTime = startTimes.get(id) ?? now
     startTimes.set(id, startTime)
 
@@ -182,7 +185,7 @@ export function recordTest() {
     instrumenter.update = record
 
     instrumenter.invoke = (callback, object, call, options) => {
-      startTimes.set(call.id, globalThis.__REFRACTO_CLOCK__.now())
+      startTimes.set(call.id, clock.now())
 
       return invoke(callback, object, call, options)
     }
@@ -197,7 +200,7 @@ export function recordTest() {
   }
 
   function enterPhase(phase: string) {
-    const now = globalThis.__REFRACTO_CLOCK__.now()
+    const now = clock.now()
 
     if (phase === "rendering") {
       renderStart = now
@@ -256,7 +259,7 @@ export function recordTest() {
 
       return {
         renderMs,
-        durationMs: (end ?? globalThis.__REFRACTO_CLOCK__.now()) - start,
+        durationMs: (end ?? clock.now()) - start,
         hasEnded: end !== null,
         calls: [...calls.values()].map(({ exception: _exception, ...call }) => call),
         error: readError(),
