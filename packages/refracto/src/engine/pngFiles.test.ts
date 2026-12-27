@@ -8,6 +8,9 @@ const [WIDTH, HEIGHT] = [23, 17]
 /** Where the type of colors is in a file, and where the header with it ends. */
 const [COLOR_TYPE, HEADER_END] = [25, 29]
 
+/** The length of the part that ends every file. */
+const END_LENGTH = 12
+
 /** Colors that are different everywhere, with a few plain rows. */
 function createPicture(options: PNGOptions = {}): Buffer {
   const picture = new PNG({ width: WIDTH, height: HEIGHT })
@@ -55,6 +58,8 @@ describe("readPng", () => {
     ["is empty", "finished stream", () => Buffer.alloc(0)],
     ["is something else", "unrecognised content", () => Buffer.from("<svg></svg>")],
     ["ends too early", "finished stream", (file) => file.subarray(0, Math.floor(file.length / 2))],
+    ["has all of its pixels, but no end", "finished stream", (file) => file.subarray(0, -END_LENGTH)],
+    ["goes on after its end", "unrecognised content", (file) => Buffer.concat([file, Buffer.from([0])])],
     [
       "has a changed byte",
       "unrecognised content",

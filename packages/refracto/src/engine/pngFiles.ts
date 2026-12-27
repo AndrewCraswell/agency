@@ -98,7 +98,8 @@ function readParts(bytes: Buffer): Map<string, Buffer[]> | null {
     position = end + PART_END
   }
 
-  return parts
+  // A file that was cut off can still have all of its pixels.
+  return parts.has("IEND") && position === bytes.length ? parts : null
 }
 
 /**
