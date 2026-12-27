@@ -68,6 +68,33 @@ it("asks again when a picture is the same but has another new issue", () => {
   )
 })
 
+it.each([
+  { name: "is about another element", change: { element: "#another" } },
+  { name: "can’t be ignored anymore", change: { canAccept: false } }
+])("asks again when a picture is the same but its issue $name", ({ change }) => {
+  const reasons = Object.fromEntries(withIssues.issues.map(({ id }) => [id, "Fix is planned"]))
+  const draft = { ...decide(withIssues), acceptedIssues: { [withIssues.id]: reasons } }
+  const [issue, ...others] = withIssues.issues
+  const shot = withIssues.shots.find(({ id }) => issue!.states[id] === "new")!
+  const moved = move(draft, withIssues, { ...withIssues, issues: [{ ...issue!, ...change }, ...others] })
+
+  expect(move(draft, withIssues, withIssues).verdicts).toEqual(draft.verdicts)
+  expect(moved.verdicts[withIssues.id] ?? {}).not.toHaveProperty(shot.id)
+  expect(moved.acceptedIssues[withIssues.id] ?? {}).not.toHaveProperty(issue!.id)
+})
+
+it("asks again about an approval whose reason doesn’t fit anymore, because another mode has changed", () => {
+  const [issue] = withIssues.issues
+  const [first, second] = withIssues.shots
+  const inBoth = { ...issue!, states: { [first!.id]: "new" as const, [second!.id]: "new" as const } }
+  const from = { ...withIssues, issues: [inBoth] }
+  const draft = { ...decide(from), acceptedIssues: { [from.id]: { [issue!.id]: "Fix is planned" } } }
+  const to = edit(from, second!.id, { after: { ...second!.after!, url: "/pictures/other.png" } })
+
+  expect(move(draft, from, from).verdicts).toEqual(draft.verdicts)
+  expect(move(draft, from, to)).toMatchObject({ verdicts: {}, acceptedIssues: {} })
+})
+
 it("keeps what someone already decided and wrote in the newer run", () => {
   const earlier = { ...decide(plain), note: "The old note" }
   const own = { ...decide(plain, "rejected"), note: "The new note" }
