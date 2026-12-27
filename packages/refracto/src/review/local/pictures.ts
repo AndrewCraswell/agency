@@ -13,7 +13,8 @@ export interface PictureFinder {
   learnSizes(this: void, run: RunRecord): void
 }
 
-export function createPictureFinder(blobs: BlobStore): PictureFinder {
+/** The addresses of the pictures start with `address`. */
+export function createPictureFinder(blobs: BlobStore, address = ""): PictureFinder {
   const sizes = new Map<string, { width: number; height: number }>()
 
   const find: FindPicture = async (hash, background) => {
@@ -26,8 +27,8 @@ export function createPictureFinder(blobs: BlobStore): PictureFinder {
     sizes.set(hash, size)
 
     return {
-      url: `/api/pictures/${hash}`,
-      ...(blobs.previews && size.width > PREVIEW_WIDTH && { previewUrl: PREVIEWS + hash }),
+      url: `${address}/api/pictures/${hash}`,
+      ...(blobs.previews && size.width > PREVIEW_WIDTH && { previewUrl: `${address}${PREVIEWS}${hash}` }),
       ...size,
       scale: 1,
       background
