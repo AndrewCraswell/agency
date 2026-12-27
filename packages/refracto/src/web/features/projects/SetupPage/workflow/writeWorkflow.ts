@@ -2,7 +2,9 @@ export const WORKFLOW_PATH = ".github/workflows/refracto.yml"
 
 const ACTION = "betterapps-hq/refracto-action/.github/workflows/review.yml@v0"
 const USUAL_INDENT = "  "
-const PLAIN_VALUE = /^[A-Za-z_][\w./@-]*$/
+
+/** Text that YAML reads as it is, such as a branch or a web address. Everything else gets quotes. */
+const PLAIN_VALUE = /^(?:https:\/\/)?[A-Za-z_][\w./@-]*$/
 
 /** YAML reads these as something else than text. */
 const YAML_WORD = /^(?:null|true|false|yes|no|on|off|y|n)$/i
@@ -79,8 +81,8 @@ function writeJob({ folder, dashboardUrl, captureOn }: WorkflowOptions, name: st
     plain(`${indent.repeat(2)}uses: ${ACTION}`),
     plain(`${indent.repeat(2)}with:`),
     ...(folder ? [plain(`${indent.repeat(3)}folder: ${quote(folder)}`)] : []),
-    plain(`${indent.repeat(3)}dashboard: ${dashboardUrl}`),
-    ...(captureOn ? [{ text: `${indent.repeat(3)}capture-on: ${captureOn}`, isMarked: true }] : [])
+    plain(`${indent.repeat(3)}dashboard: ${quote(dashboardUrl)}`),
+    ...(captureOn ? [{ text: `${indent.repeat(3)}capture-on: ${quote(captureOn)}`, isMarked: true }] : [])
   ]
 }
 
@@ -105,7 +107,10 @@ function nameJob(folder: string, taken: readonly string[]): string {
   return free
 }
 
-/** Puts a value in quotes where YAML could read it as something else. */
+/**
+ * Puts a value in quotes where YAML could read it as something else. In quotes, a line break is only "\n", so no value can
+ * add lines of its own to the file.
+ */
 function quote(value: string): string {
   return PLAIN_VALUE.test(value) && !YAML_WORD.test(value) ? value : JSON.stringify(value)
 }

@@ -42,3 +42,17 @@ it.each([
 ] as const)("is %s that %o is all the workflow needs", (isEnough, choice) => {
   expect(isComplete(choice)).toBe(isEnough)
 })
+
+it.each([
+  ["https://capture.contoso.com:8443/pictures", '"https://capture.contoso.com:8443/pictures"'],
+  [
+    "https://capture.contoso.com/\n    secrets: inherit\n  other:",
+    '"https://capture.contoso.com/%20%20%20%20secrets:%20inherit%20%20other:"'
+  ],
+  ["https://capture.contoso.com/ #a", '"https://capture.contoso.com/%20#a"']
+])("writes the address %j on one line, also when it comes from someone else’s link", (address, written) => {
+  const lines = describeWorkflow(SETUP, { ...OWN, address })
+
+  expect(lines).toHaveLength(describeWorkflow(SETUP, OWN).length)
+  expect(joinLines(lines)).toContain(`capture-on: ${written}\n`)
+})

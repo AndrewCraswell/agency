@@ -19,12 +19,18 @@ export function isWebAddress(text: string): boolean {
   return URL.canParse(text) && new URL(text).protocol === "https:"
 }
 
+/** An address without a path looks better without the slash that parsing adds. */
+function shorten({ href, origin }: URL): string {
+  return href === `${origin}/` ? origin : href
+}
+
 /** Writes the workflow for what someone chose. */
 export function describeWorkflow(setup: ProjectSetup, { place, address }: Choice): WorkflowLine[] {
   const places = {
     refracto: "refracto",
     github: null,
-    own: isWebAddress(address) ? address : EXAMPLE_ADDRESS
+    // The address can come from a link that someone else sent, and parsing drops line breaks. So this never writes the text.
+    own: isWebAddress(address) ? shorten(new URL(address)) : EXAMPLE_ADDRESS
   }
 
   return writeWorkflow({ ...setup, captureOn: places[place], existing: setup.workflowFile })

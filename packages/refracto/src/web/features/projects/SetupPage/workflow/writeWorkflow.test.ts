@@ -68,6 +68,18 @@ it("keeps a folder with the name of a YAML word a text, and gives its job anothe
   expect(write({ folder: "null" })).toContain('folder: "null"\n')
 })
 
+it.each(["folder", "mainBranch", "dashboardUrl", "captureOn"] as const)(
+  "never lets the %s add lines or a comment to the file",
+  (option) => {
+    for (const value of ["https://a.example/\n  other:\n    runs-on: self-hosted", "a\r\nb", "a #b", "a: b", 'a"b']) {
+      const file = write({ [option]: value })
+
+      expect(file.split(/[\r\n]/)).toHaveLength(write().split("\n").length)
+      expect(file).toContain(JSON.stringify(value))
+    }
+  }
+)
+
 it("adds a job after the last one, and gives it a name of its own", () => {
   const existing = write({ folder: "old/design-system" })
   const file = write({ existing })
