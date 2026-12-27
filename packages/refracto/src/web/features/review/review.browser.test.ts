@@ -7,7 +7,8 @@ import { localFolder } from "../../../adapters/localFolder.ts"
 import type { CaptureModes } from "../../../contracts/captureMode.ts"
 import { createProject } from "../../../fixtures/fakeProject.ts"
 import { createLocalSource } from "../../../review/local/createLocalSource.ts"
-import type { RunStorybook } from "../../../review/model.ts"
+import type { RunDetails, RunStorybook, RunSummary } from "../../../review/model.ts"
+import { ReplacedRunError } from "../../../review/replacedRunError.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
 import { withBlockedStories, withChange, withKnownFailure, withLongTestError } from "../../testing/sources.ts"
@@ -1227,9 +1228,10 @@ describe("a run that a newer one replaced", () => {
     await expect.poll(isShown(page.getByRole("button", { name: "Approve all" }))).toBe(true)
   })
 
-  it("leaves decisions that weren’t sent to the newest run, where the pictures are the same", async () => {
+  /** The newer run gets its results in the middle of a test. The list of runs and the run itself can learn that apart. */
+  function createSourceWithNewerRun() {
     const demo = createDemoSource()
-    let isReplaced = false
+    const replaced = { inList: false, inRun: false }
 
     // Until the newer run has results, the older one waits.
     const waiting = { outcome: "review", replacedBy: null } as const
@@ -1240,26 +1242,89 @@ describe("a run that a newer one replaced", () => {
         const runs = await demo.listRuns()
         const older = runs.filter(({ id }) => id !== "1042")
 
-        return isReplaced ? runs : older.map((run) => (run.id === "1041b" ? { ...run, outcome: waiting.outcome } : run))
+        return replaced.inList
+          ? runs
+          : older.map((run) => (run.id === "1041b" ? { ...run, outcome: waiting.outcome } : run))
       },
       loadRun: async (id) => {
         const run = await demo.loadRun(id)
 
-        return run && id === "1041b" && !isReplaced ? { ...run, ...waiting } : run
+        return run && id === "1041b" && !replaced.inRun ? { ...run, ...waiting } : run
       }
     }
 
-    const { page } = await openApp(replacedPage, { source })
+    return { source, replaced }
+  }
+
+  const readDrafts = (page: Page) =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("refracto-drafts") ?? "{}").state.drafts)
+
+  const oneApproval = { "button--primary": { "light-d": "approved" } }
+
+  it("leaves decisions that weren’t sent to the newest run, where the pictures are the same", async () => {
+    const { source, replaced } = createSourceWithNewerRun()
+    const { page, goTo } = await openApp(replacedPage, { source })
     await waitForPictures(page)
     await approveOf(page).click()
     await expect.poll(progressOf(page)).toMatch(/^1 of /)
 
-    isReplaced = true
-    await page.goto(new URL("/runs/1042", page.url()).href)
+    Object.assign(replaced, { inList: true, inRun: true })
+    await goTo("/runs/1042")
     await expect.poll(progressOf(page)).toBe("20 of 46 reviewed")
 
-    const drafts = await page.evaluate(() => JSON.parse(localStorage.getItem("refracto-drafts") ?? "{}").state.drafts)
+    const drafts = await readDrafts(page)
     expect(Object.keys(drafts)).toEqual(["1042"])
-    expect(drafts["1042"].verdicts).toEqual({ "button--primary": { "light-d": "approved" } })
+    expect(drafts["1042"].verdicts).toEqual(oneApproval)
+  })
+
+  it("keeps those decisions when the list of runs knows about the newest run first", async () => {
+    const { source, replaced } = createSourceWithNewerRun()
+    const { page, goTo } = await openApp(replacedPage, { source })
+    await waitForPictures(page)
+    await approveOf(page).click()
+    await expect.poll(progressOf(page)).toMatch(/^1 of /)
+
+    replaced.inList = true
+    await goTo(replacedPage)
+    await waitForPictures(page)
+    await expect.poll(progressOf(page)).toMatch(/^1 of /)
+    expect(await readDrafts(page)).toMatchObject({ "1041b": { verdicts: oneApproval } })
+
+    replaced.inRun = true
+    await goTo("/runs/1042")
+    await expect.poll(progressOf(page)).toBe("20 of 46 reviewed")
+    expect(await readDrafts(page)).toMatchObject({ "1042": { verdicts: oneApproval } })
+  })
+
+  it("says so when a review comes too late, and keeps its decisions", async () => {
+    const demo = createDemoSource()
+    let isReplaced = false
+
+    const change = <Run extends RunSummary | RunDetails>(run: Run): Run =>
+      isReplaced && run.id === "1041" ? { ...run, outcome: "replaced", replacedBy: "1042" } : run
+
+    const { page } = await openApp("/runs/1041", {
+      source: {
+        listRuns: async () => (await demo.listRuns()).map(change),
+        loadRun: async (id) => {
+          const run = await demo.loadRun(id)
+
+          return run && change(run)
+        },
+        submitReview: async () => {
+          isReplaced = true
+          throw new ReplacedRunError("Use new avatars everywhere")
+        }
+      }
+    })
+
+    await approveAll(page)
+    const { "1041": draft } = await readDrafts(page)
+    await page.getByRole("button", { name: "Approve run" }).click()
+
+    await page.locator(".fui-Toast").getByText("A newer run replaced this one: “Use new avatars everywhere”").waitFor()
+    await expect.poll(isShown(page.getByRole("button", { name: "Open newest run" }))).toBe(true)
+    await expect.poll(() => page.getByRole("dialog").count()).toBe(0)
+    expect(await readDrafts(page)).toEqual({ "1041": draft })
   })
 })

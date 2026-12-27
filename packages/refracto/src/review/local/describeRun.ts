@@ -35,7 +35,7 @@ export async function summarizeForReview(run: RunRecord, me: Person, findPicture
 
   return {
     id: run.id,
-    title: run.title ?? `Run on ${run.branch}`,
+    title: titleOf(run),
     branch: run.branch,
     isOnMain: isOnMain(run),
     pullRequest: null,
@@ -162,4 +162,8 @@ function findOutcome(run: RunRecord, verdicts: readonly (Verdict | null)[]): Run
   }
 
   return "approved"
+}
+
+export function titleOf({ title, branch }: Pick<RunRecord, "branch" | "title">): string {
+  return title ?? `Run on ${branch}`
 }

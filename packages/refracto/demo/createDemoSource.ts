@@ -3,6 +3,7 @@ import { plural } from "../src/plural.ts"
 import { findReplacedRuns } from "../src/review/local/findReplacedRuns.ts"
 import type { Issue, Notice, ReviewSubmission, RunDetails, RunSummary, Shot } from "../src/review/model.ts"
 import { notImplemented } from "../src/review/notImplemented.ts"
+import { ReplacedRunError } from "../src/review/replacedRunError.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { countScreenshots, isOpenIssue, isShotWaiting, NO_DECISIONS } from "../src/review/verdicts.ts"
 import collaboration from "./collaboration.ts"
@@ -166,6 +167,14 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     ]
   }
 
+  function refuseReplaced(id: string) {
+    const newest = findReplacedRuns(runs).get(id)
+
+    if (newest) {
+      throw new ReplacedRunError(findRun(newest).title)
+    }
+  }
+
   function findRun(id: string): DemoRun {
     const run = runs.find((candidate) => candidate.id === id)
 
@@ -285,6 +294,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     readPreview: async () => null,
     async submitReview(runId, submission) {
       const run = findRun(runId)
+      refuseReplaced(runId)
       run.changes = applySubmission(run.changes, submission)
       const hasRejected = run.changes.some(({ shots }) => shots.some(({ verdict }) => verdict === "rejected"))
       const verdict = hasRejected ? "rejected" : "approved"
@@ -323,7 +333,9 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     async setNoticesUnread(ids, isUnread) {
       notices = notices.map((notice) => (ids.includes(notice.id) ? { ...notice, isUnread } : notice))
     },
-    async setFlaky(_runId, storyIds, isFlaky) {
+    async setFlaky(runId, storyIds, isFlaky) {
+      refuseReplaced(runId)
+
       for (const id of storyIds) {
         if (isFlaky) {
           flaky.add(id)

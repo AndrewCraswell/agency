@@ -43,6 +43,11 @@ export interface SubmitReviewDialogProps {
   onOpenChange: (isOpen: boolean) => void
 }
 
+const NOT_SENT = "Your review wasn’t sent."
+
+/** The status of an answer about a run that a newer one replaced. */
+const REPLACED = 409
+
 /** The last step of a review. Everything before it can still be undone. */
 export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: SubmitReviewDialogProps) {
   const classes = useSubmitReviewDialogStyles()
@@ -97,6 +102,10 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
       notify(describeResult(run, isRejecting, standing))
       inviteGuests(note)
       await navigate({ to: "/runs" })
+    } else if (isTooLate(problem)) {
+      // The page now shows the run without anything to decide, so this dialog goes away.
+      onOpenChange(false)
+      notify({ title: NOT_SENT, body: describeError(problem).message, intent: "error" })
     }
   }
 
@@ -111,8 +120,8 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
         <DialogBody>
           <DialogTitle>{isRejecting ? "Request changes?" : "Approve this run?"}</DialogTitle>
           <DialogContent className={classes.content}>
-            {error && (
-              <InlineMessage intent="error" title="Your review wasn’t sent.">
+            {error && !isTooLate(error) && (
+              <InlineMessage intent="error" title={NOT_SENT}>
                 {describeSubmitProblem(error)}
               </InlineMessage>
             )}
@@ -211,6 +220,10 @@ function describeAction(isRejecting: boolean, isSending: boolean): string {
   }
 
   return isRejecting ? "Request changes" : "Approve run"
+}
+
+function isTooLate<Input>(error: Input): boolean {
+  return describeError(error).status === REPLACED
 }
 
 function describeSubmitProblem<Input>(error: Input): string {

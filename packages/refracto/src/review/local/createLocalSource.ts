@@ -8,13 +8,14 @@ import { saveFlakyMark, saveReview, withoutHeldApprovals, type Checkout } from "
 import type { Person, RunDetails, RunStorybook, RunSummary } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
 import { findProjects } from "../projects.ts"
+import { ReplacedRunError } from "../replacedRunError.ts"
 import type { ReviewSource } from "../source.ts"
 import { describeAccessibility } from "./describeAccessibility.ts"
 import { describeComponent, listComponents } from "./describeComponents.ts"
 import { describeOwnProject } from "./describeOwnProject.ts"
 import { describeProjectModes } from "./describeProjectModes.ts"
 import { describeReviewNote } from "./describeReviewNote.ts"
-import { describePerson, describeRun, summarizeForReview } from "./describeRun.ts"
+import { describePerson, describeRun, summarizeForReview, titleOf } from "./describeRun.ts"
 import { describeStartedRun, isCapturing, isRecent } from "./describeStartedRun.ts"
 import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
@@ -129,6 +130,16 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return findReplacedRuns([run, ...others]).get(run.id) ?? null
   }
 
+  /** A page can be older than the newest run, so it can still offer decisions that are too late. */
+  async function refuseReplaced(run: RunSummary) {
+    const id = await findReplacement(run)
+    const newest = id && (await findRun(id))
+
+    if (newest) {
+      throw new ReplacedRunError(titleOf(newest))
+    }
+  }
+
   return {
     async listProjects(text) {
       const [runs, components, storyCount] = await Promise.all([
@@ -213,6 +224,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     },
     async submitReview(runId, submission) {
       const run = await findRunToChange(runId)
+      const summary = await summarizeForReview(run, me, findPicture)
+      // Someone else can have answered since the page opened, and a second answer would be just as outdated.
+      await refuseReplaced(summary.outcome === "unchanged" ? summary : { ...summary, outcome: "review" })
 
       const review = {
         reviewer: options.me,
@@ -232,6 +246,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     remindReviewer: async () => notImplemented("reviewers"),
     async setFlaky(runId, storyIds, isFlaky) {
       const run = await findRunToChange(runId)
+      await refuseReplaced(await summarizeForReview(run, me, findPicture))
       const unknown = storyIds.find((id) => !run.results.some(({ storyId }) => storyId === id))
 
       if (unknown !== undefined) {
