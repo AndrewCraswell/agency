@@ -13,7 +13,7 @@ import { loadLatestRun } from "./decide.ts"
 import { exportPicture } from "./exportPicture.ts"
 import { listBlockingIssues } from "./issues.ts"
 import { measureDifference, type MeasuredDifference } from "./measureDifference.ts"
-import { describeAccessibility, print, shortenList } from "./output.ts"
+import { describeAccessibility, describeNamedRun, print, shortenList } from "./output.ts"
 import { listSteps } from "./review.ts"
 
 const STORIES_AT_ONCE = 16
@@ -63,9 +63,12 @@ export async function status({ json = false }: StatusFlags): Promise<number> {
   const standing = findStanding(run)
 
   if (json) {
-    const { passed, left } = standing
+    const { left } = standing
+    const { branch, onlyStories = null } = run
+    // A script that only reads `passed` must not take a few stories for the whole project.
+    const passed = onlyStories ? null : standing.passed
     const stories = await describeStories(config, run, standing)
-    print(JSON.stringify({ branch: run.branch, passed, left, stories }, null, 2))
+    print(JSON.stringify({ branch, onlyStories, passed, left, stories }, null, 2))
   } else {
     print(describeStatus(run, standing, new Date()))
   }
@@ -92,15 +95,23 @@ function findStanding(run: RunRecord): Standing {
   }
 }
 
-/** Lists what keeps the run from passing, with one entry for each mode, and copies the pictures to where it says. */
-async function describeStories(config: ResolvedConfig, run: RunRecord, { open }: Standing): Promise<StoryStatus[]> {
+/**
+ * Lists what keeps the run from passing, with one entry for each mode, and copies the pictures to where it says. A run of
+ * named stories also lists the ones that pass, because someone wants to know about each of them.
+ */
+async function describeStories(
+  config: ResolvedConfig,
+  run: RunRecord,
+  { open, stories }: Standing
+): Promise<StoryStatus[]> {
+  const listed = run.onlyStories ? [...new Set([...open, ...stories])] : open
   // Only the workflow that saves runs for the dashboard has this address.
   const dashboardUrl = process.env.REFRACTO_ADDRESS
 
   const describe = limitAsync(async (result: StoryResult): Promise<StoryStatus | null> => {
     const status = listReasons(result)
 
-    if (status.length === 0) {
+    if (status.length === 0 && !run.onlyStories) {
       return null
     }
 
@@ -133,7 +144,7 @@ async function describeStories(config: ResolvedConfig, run: RunRecord, { open }:
     }
   }, STORIES_AT_ONCE)
 
-  const described = await Promise.all(open.flat().map(describe))
+  const described = await Promise.all(listed.flat().map(describe))
 
   return described.filter((story) => story !== null)
 }
@@ -187,9 +198,10 @@ function describeStatus(run: RunRecord, standing: Standing, now: Date): string {
     `\n${colors.bold(run.branch)}  ${colors.dim(describeAge(run.startedAt, now))}`,
     sections,
     `${plural(stories.length, "story", "stories")}: ${describeOutcome(standing)}`,
-    describeNextStep(run, standing)
+    describeNextStep(run, standing),
+    describeNamedRun(run)
   ]
-    .filter((text) => text !== "")
+    .filter(Boolean)
     .join("\n\n")
 }
 

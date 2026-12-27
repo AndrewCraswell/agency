@@ -17,6 +17,7 @@ import { fingerprintStories } from "./finishedFiles/fingerprintStories.ts"
 import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
 import { openLocalCrew } from "./localCrew.ts"
 import { measurePictures } from "./measurePictures.ts"
+import { pickNamedStories } from "./namedStories.ts"
 import { leaveOutDetails, listPassedRules } from "./reviewDetails.ts"
 import { createRunId, takePart, type RunPart } from "./runParts.ts"
 import { readSiteFile } from "./siteServer.ts"
@@ -50,6 +51,11 @@ export interface RunOptions {
   /** Captures only this share of the stories. The result isn't a whole run, so it isn't saved as one. */
   part?: RunPart
   /**
+   * Captures only these stories, each named by its ID or by its ID and mode. The saved run says so, because it knows
+   * nothing about the others.
+   */
+  onlyStories?: readonly string[]
+  /**
    * Captures only the stories that can look different from what this run captured, and takes over the results of the
    * others. Null when there is none, which captures every story. So does leaving it out.
    */
@@ -80,7 +86,7 @@ export interface RunPlan {
   /** How many captures this machine takes. */
   total: number
   workers: number
-  /** Every story and mode of the whole run, even when this is one part of it. */
+  /** Every story and mode of the whole run, even when this is one part of it. Only the named ones when there are names. */
   keys: readonly string[]
   /** Why `onlyChangedSince` left out nothing, to follow the word "because". */
   reason: string | null
@@ -88,21 +94,25 @@ export interface RunPlan {
 
 /** Captures the stories, compares each one with its baseline, and saves the run. */
 export async function runStorybook(options: RunOptions): Promise<RunRecord> {
-  const { buildDir, modes, onlyChangedSince: since, part, records } = options
+  const { buildDir, modes, onlyChangedSince: since, onlyStories, part, records } = options
   const startedAt = new Date()
-  const wholePlan = planCaptures(await readStories(buildDir), modes)
+  const everyStory = planCaptures(await readStories(buildDir), modes)
 
-  if (wholePlan.length === 0) {
+  if (everyStory.length === 0) {
     throw new Error("This Storybook has no stories to capture.")
   }
+
+  const wholePlan = onlyStories ? pickNamedStories(everyStory, onlyStories) : everyStory
 
   // Reading all code of a large Storybook keeps this program busy for seconds, and nothing gets sent in that time. So a farm
   // first gets what it can work with. After an earlier run, the code decides which stories that is.
   const readCode = once(() => fingerprintStories(buildDir))
+  // It only says what a later run can leave out, and nothing starts from a run of named stories.
+  const needsCode = !onlyStories
   const neededFirst: SentToFarm = since === undefined ? "stories" : "storybook"
 
   function onSent(what: SentToFarm) {
-    if (what === neededFirst) {
+    if (needsCode && what === neededFirst) {
       // A failure counts once someone needs the result.
       readCode().catch(() => undefined)
     }
@@ -113,7 +123,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
   const [crew, settings] = await Promise.all([
     opening,
     identifySettings(options),
-    options.farm ? undefined : readCode()
+    needsCode && !options.farm ? readCode() : undefined
   ]).catch(async (error: Error) => {
     // Its browsers would stay open, and keep this program running.
     await opening.then((crew) => crew.close()).catch(() => undefined)
@@ -181,7 +191,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const others = [
       ...unaffected.map((story) => takeOverResult(story, since!, findBaseline(story.key))),
       // Every part knows the whole plan, so one of them can report these for all.
-      ...(!part || part.index === 1 ? findRemovedStories(manifest, wholePlan) : [])
+      ...(!onlyStories && (!part || part.index === 1) ? findRemovedStories(manifest, wholePlan) : [])
     ]
 
     const allResults = [...results, ...others].map(leaveOutDetails).toSorted((a, b) => compareText(a.key, b.key))
@@ -202,6 +212,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       modes,
       externalHosts: joinNames(traces.map(({ externalHosts }) => externalHosts)),
       unreachableHosts: joinNames(traces.map(({ unreachableHosts }) => unreachableHosts)),
+      ...(onlyStories && { onlyStories }),
       results: allResults,
       passedRules: await describeRules(listPassedRules(allResults)),
       review: null
@@ -212,7 +223,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     }
 
     const captures =
-      unaffected.length === 0
+      unaffected.length === 0 && !onlyStories
         ? saveCaptures({
             run,
             conditions,
