@@ -89,11 +89,11 @@ async function comeBack(page: string, answer = "code=one-time") {
   return { ...browser, back: browser.keepCookies(back) }
 }
 
-it.each(["/auth/github", "/sign-in"])("leads from %s to GitHub, and then to the page in the address", async (from) => {
+it("leads from the button on the page for signing in to GitHub, and then to the page in the address", async () => {
   const signInFrom = async (page: string) => {
     const { toRequest, keepCookies } = openBrowser()
-    const request = toRequest(`${from}?page=${encodeURIComponent(page)}`)
-    const start = keepCookies(await (from === "/sign-in" ? signIn.start(request) : signIn.finish(request)))
+    const request = toRequest(`/auth/github?page=${encodeURIComponent(page)}`)
+    const start = keepCookies(await signIn.finish(request))
     const github = new URL(start.headers.get("location")!)
     const state = encodeURIComponent(github.searchParams.get("state")!)
     const back = await signIn.finish(toRequest(`/auth/callback/github?code=one-time&state=${state}`))

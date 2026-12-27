@@ -117,7 +117,6 @@ async function openDashboardOf(
           : new Response("<!doctype html>", { headers: { "content-type": "text/html" } })
     },
     signIn: {
-      usesApp: false,
       ways: ["github"],
       start: async () => Response.redirect("https://github.com/login"),
       finish: async () => new Response("signed in"),
@@ -426,7 +425,7 @@ describe("another company in the same bucket", () => {
 
 describe("signing in on a page of the app", () => {
   it("opens that page and the app's code for everyone, and nothing else", async () => {
-    const { send } = await openDashboard({ signIn: { usesApp: true } })
+    const { send } = await openDashboard()
 
     expect((await send("/sign-in?page=%2Fruns")).status).toBe(200)
     expect((await send("/assets/index.js")).status).toBe(200)
@@ -439,17 +438,6 @@ describe("signing in on a page of the app", () => {
     const { send } = await openDashboard({ signIn: { ways: ["google", "email"] } })
 
     expect(await (await send("/auth/ways")).json()).toEqual(["google", "email"])
-  })
-
-  it("leads on from that address where the app has no page for it", async () => {
-    const { send } = await openDashboard()
-    const leadTo = async (path: string) => (await send(path, "bob")).headers.get("location")
-
-    expect(await leadTo("/sign-in")).toBe(`${ORIGIN}/`)
-    expect(await leadTo(`/sign-in?page=${encodeURIComponent("/runs/7?view=split")}`)).toBe(
-      `${ORIGIN}/runs/7?view=split`
-    )
-    expect(await leadTo("/sign-in?page=//evil.example")).toBe(`${ORIGIN}/`)
   })
 
   it("sends a renewed session along, and lets no cache keep it", async () => {
@@ -465,7 +453,7 @@ describe("signing in on a page of the app", () => {
   })
 
   it("shows no data while nobody can tell who someone is", async () => {
-    const { send } = await openDashboard({ signIn: { usesApp: true, findSession: async () => "unknown" } })
+    const { send } = await openDashboard({ signIn: { findSession: async () => "unknown" } })
 
     expect((await send("/runs")).status).toBe(200)
     expect((await send(`/api/runs/${run.id}`)).status).toBe(503)

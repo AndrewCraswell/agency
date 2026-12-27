@@ -72,8 +72,6 @@ export interface NewReviewRule {
   isOptional: boolean
 }
 
-export type SignInProvider = "github" | "microsoft"
-
 /** Everything the review app reads and does. The app's server is the same for every source. */
 export interface ReviewSource {
   /** The projects that the person can open, by company and team. With a text, only those that match it. */
@@ -132,6 +130,4 @@ export interface ReviewSource {
   addReviewRule(rule: NewReviewRule): Promise<void>
   updateReviewRule(id: string, change: Partial<NewReviewRule>): Promise<void>
   removeReviewRule(id: string): Promise<void>
-
-  signIn(provider: SignInProvider): Promise<void>
 }
