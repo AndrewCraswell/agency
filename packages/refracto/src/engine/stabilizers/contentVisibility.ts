@@ -8,6 +8,8 @@ import type { Stabilizer } from "../../contracts/stabilizer.ts"
 export const contentVisibility: Stabilizer = {
   beforePage() {
     const skipped = new Set<HTMLElement | SVGElement>()
+    // The browser's own. A story can replace it with a fake clock, and that may never get to the next frame.
+    const waitForFrame = window.requestAnimationFrame.bind(window)
 
     /** Reads all of them before it changes any, or the browser would work out the styles again for each one. */
     function drawSkipped() {
@@ -31,7 +33,7 @@ export const contentVisibility: Stabilizer = {
       }
 
       if (skipped.size === 0) {
-        requestAnimationFrame(drawSkipped)
+        waitForFrame(drawSkipped)
       }
 
       skipped.add(target)

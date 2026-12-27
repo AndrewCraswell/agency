@@ -62,12 +62,16 @@ const checks = new Map(
     },
     contentVisibility: {
       // The first block sticks out of its section, which cuts it off. The second is inside a closed shadow root, and the
-      // story hides the third one on purpose.
+      // story hides the third one on purpose. Until the browser has left them out, a fake clock never gets to the next frame.
       story: `
+      const { requestAnimationFrame } = window
+      window.requestAnimationFrame = () => 0
       document.body.style.margin = 0
       const block = (visibility) => "<section style='content-visibility: " + visibility + "; height: 50px'><div style='height: 100px; background: lime'></div></section>"
       root.innerHTML = "<div style='height: 4000px'></div>" + block("auto") + "<div style='height: 100px'></div><article></article>" + block("hidden")
-      root.querySelector("article").attachShadow({ mode: "closed" }).innerHTML = block("auto")`,
+      root.querySelector("article").attachShadow({ mode: "closed" }).innerHTML = block("auto")
+      await pause(300)
+      window.requestAnimationFrame = requestAnimationFrame`,
       look: (page, taken) => Promise.all([4020, 4070, 4170, 4220].map(async (y) => colorAt(20, y)(page, taken))),
       expected: [lime, white, lime, white]
     },
