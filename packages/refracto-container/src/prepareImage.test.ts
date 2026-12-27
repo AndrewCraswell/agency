@@ -4,7 +4,7 @@ import type { ContainerTool } from "./containerTools.ts"
 import { prepareImage } from "./prepareImage.ts"
 
 const TOOL: ContainerTool = { name: "Docker", command: "docker", platformArgs: [], readyCheck: [] }
-const ADDRESS = "registry.example/refracto-capture@sha256:abc"
+const ADDRESS = "registry.example/refracto-capture-linux@sha256:abc"
 const ownName = await captureImageName()
 
 beforeEach(() => void vi.spyOn(console, "warn").mockReturnValue(undefined))
@@ -45,7 +45,7 @@ it.each([
 
 it.each([
   ["nobody published one", null],
-  ["the published one was made from other files", { builtFrom: "refracto-capture:old", address: ADDRESS }]
+  ["the published one was made from other files", { builtFrom: "refracto-capture-linux:old", address: ADDRESS }]
 ])("builds the image when %s", async (_name, published) => {
   const computer = createComputer({ has: [ADDRESS] })
 
