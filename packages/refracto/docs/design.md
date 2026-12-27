@@ -396,6 +396,8 @@ environment.
   One that its story holds at a moment of its choice, such as a spinner halfway through its turn, stays there. An
   animation that changes nothing is a timer, so Refracto stops it instead. Fluent uses one to close a message after a
   while. A GIF, or another image that moves, shows its first frame.
+- **Content below the window:** with `content-visibility: auto`, the browser leaves out what nobody has scrolled to yet. The
+  picture shows the whole page, so Refracto draws all of it. What sticks out of such an element stays cut off.
 - **Videos:** a video keeps its size and place, and shows its poster. Without one, it shows its first frame. If it can't be
   played, it is a gray area with a play icon. See [Videos](#videos).
 - **Readiness:** wait for Storybook's `storyFinished` event, then for fonts, images, and any request that is still running, and

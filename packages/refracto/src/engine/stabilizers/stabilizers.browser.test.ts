@@ -60,6 +60,17 @@ const checks = new Map(
       look: readSeen,
       expected: "0021c175-8838-4cad-adef-6284d4080d87"
     },
+    contentVisibility: {
+      // The first block sticks out of its section, which cuts it off. The second is inside a closed shadow root, and the
+      // story hides the third one on purpose.
+      story: `
+      document.body.style.margin = 0
+      const block = (visibility) => "<section style='content-visibility: " + visibility + "; height: 50px'><div style='height: 100px; background: lime'></div></section>"
+      root.innerHTML = "<div style='height: 4000px'></div>" + block("auto") + "<div style='height: 100px'></div><article></article>" + block("hidden")
+      root.querySelector("article").attachShadow({ mode: "closed" }).innerHTML = block("auto")`,
+      look: (page, taken) => Promise.all([4020, 4070, 4170, 4220].map(async (y) => colorAt(20, y)(page, taken))),
+      expected: [lime, white, lime, white]
+    },
     timers: {
       story: `setTimeout(() => { document.body.style.background = "lime" }, 300)`,
       look: colorAt(20, 20),
