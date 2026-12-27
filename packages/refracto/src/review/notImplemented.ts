@@ -11,6 +11,8 @@ export const remainingFeatures = {
   fullLog: "The full log isn’t available yet",
   inbox: "The inbox isn’t available yet",
   invitations: "Inviting people isn’t available yet",
+  joiningCompanies: "Joining a company isn’t available yet",
+  newCompanies: "Setting up a company isn’t available yet",
   newProjects: "Creating projects isn’t available yet",
   nameAndFolder: "Changing the name and the folder isn’t available yet",
   people: "Finding people isn’t available yet",

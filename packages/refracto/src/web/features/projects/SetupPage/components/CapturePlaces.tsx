@@ -1,9 +1,10 @@
 import { RadioGroup, Subtitle1, Subtitle2 } from "@fluentui/react-components"
 import { Cloud24Regular, Flash24Regular } from "@fluentui/react-icons"
 import { useGetProjectUsageQuery } from "../../../../shared/api/reviewApi.ts"
+import { ChoiceCard } from "../../../../shared/components/ChoiceCard/ChoiceCard.tsx"
+import { ChoiceIcon } from "../../../../shared/components/ChoiceCard/ChoiceIcon.tsx"
 import { GitHubLogo } from "../../../../shared/components/GitHubLogo/GitHubLogo.tsx"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
-import { ChoiceCard } from "../../components/ChoiceCard/ChoiceCard.tsx"
 import { comparePrices, guessUsage } from "../prices/estimatePrices.ts"
 import { formatDollarRange } from "../prices/formatPrices.ts"
 import { useSetupPageStyles } from "../SetupPage.styles.ts"
@@ -48,9 +49,9 @@ export function CapturePlaces({ projectId }: CapturePlacesProps) {
           value="refracto"
           isChosen={place === "refracto"}
           icon={
-            <span className={classes.icon}>
+            <ChoiceIcon>
               <Flash24Regular />
-            </span>
+            </ChoiceIcon>
           }
           title="Refracto’s machines"
           text="Takes about 30 seconds"
@@ -69,9 +70,9 @@ export function CapturePlaces({ projectId }: CapturePlacesProps) {
           value="github"
           isChosen={place === "github"}
           icon={
-            <span className={classes.icon}>
+            <ChoiceIcon>
               <GitHubLogo size={24} />
-            </span>
+            </ChoiceIcon>
           }
           title="GitHub’s machines"
           text={`Takes a few minutes, ${known?.isPublic ? "free for public code" : "on your GitHub bill"}`}
@@ -80,9 +81,9 @@ export function CapturePlaces({ projectId }: CapturePlacesProps) {
           value="own"
           isChosen={place === "own"}
           icon={
-            <span className={classes.icon}>
+            <ChoiceIcon>
               <Cloud24Regular />
-            </span>
+            </ChoiceIcon>
           }
           title="Your own cloud"
           text="On your Azure, Cloudflare, or AWS bill"

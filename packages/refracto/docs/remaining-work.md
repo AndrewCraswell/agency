@@ -68,7 +68,7 @@ A dashboard with one project shows one card. The server of a dashboard for sever
 | The first run of a project | The page waits with the workflow | A page that follows the first run, and shows its pictures as they arrive |
 | Changing the name or the folder of a project | A message says that it isn't available | The settings of a project |
 | Taking pictures in someone's own Azure or AWS | A message says that it isn't available | See the farms on Azure and AWS above |
-| Companies | The page shows the companies of someone who has more than one | The invitation to a second company, and the sign-in of a company that has its own |
+| Companies | The page shows the companies of someone who has more than one | The sign-in of a company that has its own |
 | Searching in other projects | It finds their names, but only the pull requests, commits, components, and stories of the open one. What someone opened recently is also only from there | An index of every project that someone can open |
 | Letting everyone from a company in | Left out of the page without projects | Proof that a domain belongs to the company |
 | The menu while no project is open | "Runs", "Library", and the other pages of a project say that they can't load, and the search doesn't work | A menu and a search with only what works without a project |
@@ -86,7 +86,9 @@ arrive with the hosted record store.
 | Feature | In the app until then | To build |
 |---|---|---|
 | Seeing and disconnecting a connected GitHub account | A refused review offers to connect one. Nothing shows which one is connected | The server's part is there: [`connectedAccounts.ts`](../../refracto-cloudflare/src/connectedAccounts.ts) answers `/auth/account`, and removes a connection. The settings have to show it |
-| Setting up a company, and its teams, guests, and roles | Not in the app | The server's part is there: [`createCompany.ts`](../../refracto-cloudflare/src/createCompany.ts) and [`companyRecords.ts`](../../refracto-cloudflare/src/companyRecords.ts). It needs addresses under `/api/` that only admins can use, and the screens |
+| Joining a company | The page for it is there, and only the demo has something to join. On the server, a link with an invitation says that joining isn't available | Send invitations through WorkOS, find one by the ID in its link, and compare its address with the person's own. To offer companies without an invitation, a company first has to prove that an email domain belongs to it. Someone who was removed has to stay out |
+| Limit how many companies someone can set up | Anyone who can sign in can set up as many as they like, and each is an organization at WorkOS | A limit for each person, before the dashboard is open to everyone |
+| Changing a company, and its teams, guests, and roles | Not in the app | The server's part is there: [`companyRecords.ts`](../../refracto-cloudflare/src/companyRecords.ts). It needs addresses under `/api/` that only admins can use, and the screens |
 | Access for everyone with the company's email address | Only people with a role, guests, and people who work in the repository can open a project | Let WorkOS add people by their address. Someone who was removed has to stay out |
 | Limit who can ask for codes by email | WorkOS allows three codes a minute for each address, but one computer can ask for many addresses | Turn on WorkOS Radar, or limit the requests of each computer in Cloudflare, before the dashboard is open to everyone |
 | Someone who was removed from their company, or is invited as a guest | Nothing yet | The server says why someone can't come in, or who invited them, and the page shows it |

@@ -6,11 +6,11 @@ import { signInUrl, useGetSignInWaysQuery, type SignInProvider } from "../../../
 import { GitHubLogo } from "../../../../shared/components/GitHubLogo/GitHubLogo.tsx"
 import { InlineMessage } from "../../../../shared/components/InlineMessage/InlineMessage.tsx"
 import { isPlainClick } from "../../../../shared/isPlainClick.ts"
+import { FirstScene } from "../../components/FirstScene.tsx"
+import { SignInLayout } from "../../components/SignInLayout.tsx"
 import { useSignInPageStyles } from "../SignInPage.styles.ts"
-import { FirstScene } from "./FirstScene.tsx"
 import { GoogleLogo } from "./GoogleLogo.tsx"
 import { NotWorking } from "./NotWorking.tsx"
-import { SignInLayout } from "./SignInLayout.tsx"
 
 export interface ChooseWayProps {
   /** Where people get to after signing in. */

@@ -1,5 +1,5 @@
-import { samples, type SampleName } from "../../../../shared/components/PictureFan/samples.ts"
-import { tintOf } from "../../../../shared/surfaces.ts"
+import { samples, type SampleName } from "../../../shared/components/PictureFan/samples.ts"
+import { tintOf } from "../../../shared/surfaces.ts"
 import { useComponentWallStyles } from "./ComponentWall.styles.ts"
 
 interface Column {

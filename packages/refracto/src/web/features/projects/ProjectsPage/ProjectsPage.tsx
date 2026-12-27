@@ -1,4 +1,5 @@
 import { useDocumentTitle, useMediaQuery } from "@mantine/hooks"
+import { Navigate } from "@tanstack/react-router"
 import { sumBy } from "es-toolkit"
 import type { CompanyProjects } from "../../../../review/model.ts"
 import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
@@ -50,6 +51,10 @@ export function ProjectsPage() {
         )}
       </Page>
     )
+  }
+
+  if (companies.length === 0) {
+    return <Navigate to="/companies/new" replace />
   }
 
   // With several companies, each one is the title of its own projects.
