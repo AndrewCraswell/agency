@@ -805,14 +805,14 @@ describe("how a project is doing", () => {
 
     it("is found later when the storage wasn't answering, and other projects don't wait for it", async () => {
       vi.spyOn(console, "error").mockImplementation(() => undefined)
-      const { list } = { ...bucket }
+      const working = { ...bucket }
 
       const away = vi.spyOn(bucket, "list").mockImplementation(async (options) => {
         if (options.prefix.includes(shop)) {
           throw new Error("The storage is away.")
         }
 
-        return list(options)
+        return working.list(options)
       })
 
       await look("ada")
