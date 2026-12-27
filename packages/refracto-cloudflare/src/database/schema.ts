@@ -105,7 +105,7 @@ export const guests = sqliteTable(
     role: text({ enum: ["reviewer", "viewer"] }).notNull(),
     createdAt: createdAt()
   },
-  (table) => [primaryKey({ columns: [table.projectId, table.email] })]
+  (table) => [primaryKey({ columns: [table.projectId, table.email] }), index("guests_email").on(table.email)]
 )
 
 /**

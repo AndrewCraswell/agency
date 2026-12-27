@@ -13,6 +13,7 @@ import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import { image, picture, run } from "./fixtures/shopRun.ts"
 import { hostedProjects } from "./hostedProjects.ts"
+import { listCompanies } from "./listCompanies.ts"
 import { r2Binding } from "./r2Binding.ts"
 import type { Role } from "./role.ts"
 import { storybookSite, storybookFolder, START_PAGE } from "./storybookSite.ts"
@@ -298,6 +299,46 @@ describe("in their own company", () => {
     expect(await open("bob", shop)).toBe(200)
     expect(commits).toEqual([])
   })
+})
+
+it.each([
+  { name: "ada", visible: ["plans", "shop"] },
+  { name: "bob", visible: ["shop"] },
+  { name: "cleo", visible: ["plans", "shop"] },
+  { name: "eve", visible: ["plans", "rival"] },
+  { name: "kim", visible: ["rival"] }
+])("lists exactly the projects that open for $name", async ({ name, visible }) => {
+  await records.addTeam({ organizationId: contoso, name: "Planning", people: [people.get("cleo")!], projects: [plans] })
+  await records.inviteGuest(rival, emailOf("kim"), "viewer")
+  await records.inviteGuest(plans, emailOf("eve"), "reviewer")
+  // Without an account, nobody comes in through the repository.
+  unconnected.add(name)
+
+  const listed = await listCompanies({
+    person: { id: people.get(name)!, email: emailOf(name) },
+    members: workosMembers(workos),
+    records
+  })
+
+  const answers = await Promise.all(
+    Object.entries({ plans, rival, shop }).map(async ([project, id]) => ({ project, status: await open(name, id) }))
+  )
+
+  const opened = answers.filter(({ status }) => status === 200).map(({ project }) => project)
+
+  expect(opened).toEqual(visible)
+  expect(listed.flatMap(({ projects }) => projects.map((project) => project.name)).toSorted()).toEqual(visible)
+})
+
+it("knows people by the same ID after they connect their account", async () => {
+  const readMe = async () => (await (await ask("bob", `/projects/${shop}/api/project`)).json()).me
+
+  unconnected.add("bob")
+  const before = await readMe()
+  unconnected.delete("bob")
+
+  expect(before).toMatchObject({ id: emailOf("bob") })
+  expect(await readMe()).toEqual(before)
 })
 
 describe("in another company", () => {
