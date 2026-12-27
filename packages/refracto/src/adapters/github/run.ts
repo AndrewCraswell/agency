@@ -1,7 +1,8 @@
 import { setTimeout } from "node:timers/promises"
 import { z } from "zod"
-import type { RunRecord } from "../contracts/runRecord.ts"
-import { checkAnswer, githubApi, type GithubApiOptions } from "./github/api.ts"
+import type { RunRecord } from "../../contracts/runRecord.ts"
+import { nameForkBranch } from "../../forkBranch.ts"
+import { checkAnswer, githubApi, type GithubApiOptions } from "./api.ts"
 
 /** GitHub doesn't count an answer that nothing changed, so asking this often doesn't use up the limit of requests. */
 const POLL_MS = 5000
@@ -54,7 +55,7 @@ export function readGithubRun<Input>(event: Input): GithubRun {
   return {
     // Names of runs start with the time, so that they sort from the oldest to the newest.
     id: run.run_started_at.replaceAll(":", "-").replace(/(\.\d+)?Z$/, `-${run.id}-${run.run_attempt}Z`),
-    branch: isFork ? `${origin?.owner.login ?? "unknown"}:${branch}` : branch,
+    branch: isFork ? nameForkBranch(origin?.owner.login ?? "unknown", branch) : branch,
     commit: run.head_sha,
     title: commit?.message.split("\n")[0] || null,
     author: commit?.author ?? null,

@@ -1,9 +1,9 @@
 import { readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
-import { createResult, createRun, passedSummary } from "../fixtures/results.ts"
-import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
-import { describeRun, githubActions } from "./githubActions.ts"
+import { createResult, createRun, passedSummary } from "../../fixtures/results.ts"
+import { createTemporaryFolder } from "../../fixtures/temporaryFolder.ts"
+import { describeRun, githubActions } from "./actions.ts"
 
 const github = githubActions()
 

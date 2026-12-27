@@ -3,9 +3,9 @@ import type { CaptureFarm, FarmSession } from "../contracts/captureFarm.ts"
 import { hashBytes } from "../hash.ts"
 import { compressText, decompressText } from "./compressedText.ts"
 import { NEWS_LIMIT_MS, SIGN_OF_LIFE_MS, type AnswerLine, type Arrival, type TaskBatch } from "./coordinator.ts"
-import { githubIdentity } from "./githubIdentity.ts"
 import { httpObjects, type FarmObjects, type Send } from "./httpObjects.ts"
 import { ownConnection } from "./ownConnection.ts"
+import { proveRun } from "./proveRun.ts"
 
 const BINARY = "application/octet-stream"
 
@@ -30,7 +30,8 @@ export const fileKey = (hash: string) => `files/${hash}`
 export function farmAt({ address: writtenAddress, key }: FarmOptions): CaptureFarm {
   // The farm compares this with its own address, which has no slash at the end.
   const address = new URL(writtenAddress).origin
-  const authorize = key ? async () => `Bearer ${key}` : githubIdentity(address)
+  const prove = key ? async () => key : proveRun(address)
+  const authorize = async () => `Bearer ${await prove()}`
 
   const send: Send = async (path, request = {}) => {
     const headers = new Headers(request.headers)

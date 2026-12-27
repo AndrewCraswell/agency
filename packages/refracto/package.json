@@ -24,11 +24,12 @@
   "exports": {
     ".": "./src/config.ts",
     "./adapters/*": "./src/adapters/*.ts",
+    "./adapters/ciProviders": null,
     "./adapters/files": null,
     "./adapters/github/*": null,
     "./adapters/github/host": "./src/adapters/github/host.ts",
-    "./adapters/githubRun": null,
     "./adapters/manifests": null,
+    "./adapters/signedNote": null,
     "./contract-tests/*": "./src/contract-tests/*.ts",
     "./contracts/*": "./src/contracts/*.ts",
     "./engine/contentTypes": "./src/engine/contentTypes.ts",
@@ -124,14 +125,15 @@
         "types": "./dist/adapters/*.d.ts",
         "default": "./dist/adapters/*.js"
       },
+      "./adapters/ciProviders": null,
       "./adapters/files": null,
       "./adapters/github/*": null,
       "./adapters/github/host": {
         "types": "./dist/adapters/github/host.d.ts",
         "default": "./dist/adapters/github/host.js"
       },
-      "./adapters/githubRun": null,
       "./adapters/manifests": null,
+      "./adapters/signedNote": null,
       "./contracts/*": {
         "types": "./dist/contracts/*.d.ts",
         "default": "./dist/contracts/*.js"

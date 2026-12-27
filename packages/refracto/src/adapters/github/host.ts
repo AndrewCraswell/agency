@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { RepositoryHost } from "../../contracts/repositoryHost.ts"
 import { githubApi } from "./api.ts"
 import { githubBranchFiles } from "./branchFiles.ts"
+import { checkGithubProof } from "./proof.ts"
 
 const TOO_MANY_REQUESTS = 429
 const SERVER_ERROR = 500
@@ -23,6 +24,7 @@ export function githubHost({ apiUrl }: { apiUrl?: string } = {}): RepositoryHost
 
       return { canRead: response.ok, canPush: response.ok && data?.permissions.push === true }
     },
+    checkProof: checkGithubProof,
     files: (token, repository) => githubBranchFiles({ repository, readToken: async () => token, apiUrl })
   }
 }

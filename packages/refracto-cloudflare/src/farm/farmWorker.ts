@@ -1,3 +1,4 @@
+import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { answerObject } from "@better-apps/refracto/farm/answerObject"
 import { createCoordinator, type Coordinator, type LastRun, type RunPlan } from "@better-apps/refracto/farm/coordinator"
 import { waitForObject } from "@better-apps/refracto/farm/waitForObject"
@@ -291,6 +292,7 @@ export default {
     const mayEnter = createAccessCheck({
       audience: origin,
       key: environment.KEY,
+      host: githubHost(),
       repositories: environment.REPOSITORIES?.split(",").map((name) => name.trim()) ?? []
     })
 
