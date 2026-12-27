@@ -406,12 +406,148 @@ describe("a flaky story", () => {
   })
 })
 
+it("lists its own project, with the runs that wait for a review", async () => {
+  const { source } = await openRun(createRun([createChange("card--default")]))
+
+  expect(await source.listProjects("")).toMatchObject([
+    {
+      name: null,
+      teams: [],
+      projects: [{ name: "shop", isOpen: true, storyCount: 1, newestRun: { outcome: "review" }, waiting: { count: 1 } }]
+    }
+  ])
+  expect(await source.listProjects("sho")).toMatchObject([{ projects: [{ name: "shop" }] }])
+  expect(await source.listProjects("nowhere")).toMatchObject([{ projects: [] }])
+  expect(await source.loadTeamProjects("none")).toBeNull()
+})
+
 it("finds the Storybook of each run, and of the one that the library shows", async () => {
   const { source, records } = await openRun(createRun([createResult()]))
   await records.saveRun({ ...createRun([createResult()]), id: "run-2", branch: "cards" })
 
   expect(await source.loadProject()).toMatchObject({ mainRunId: "run-1", storybook: { url: "/storybooks/run-1" } })
   expect(await source.loadRun("run-2")).toMatchObject({ storybook: { url: "/storybooks/run-2" } })
+})
+
+describe("a run whose branch has a newer one", () => {
+  const issue = createResult({
+    key: "button--primary/default",
+    storyId: "button--primary",
+    title: "Button",
+    outcome: {
+      ...newOutcome,
+      accessibility: { status: "checked", reused: false, strict: false, violations: [{ ...contrast, isNew: true }] }
+    },
+    baseline: null
+  })
+
+  /** The older run changes more than the newer one, which starts a day later. */
+  async function openTwoRuns() {
+    const older = { ...createRun([createChange("card--default"), issue]), branch: "cards" }
+    const approved = { ...createRun([createResult({ title: "Button" })]), id: "main", branch: "main" }
+    const { source, records, blobs } = await openRun({ ...older, startedAt: "2026-07-01T10:00:00.000Z" })
+    await records.saveRun({ ...approved, startedAt: "2026-06-01T10:00:00.000Z" })
+    await blobs.write("new", new Uint8Array(24))
+
+    return {
+      source,
+      records,
+      addNewer: () =>
+        records.saveRun({
+          ...older,
+          id: "run-2",
+          startedAt: "2026-07-02T10:00:00.000Z",
+          results: [createChange("card--default")]
+        })
+    }
+  }
+
+  it("doesn’t wait for a review anymore, and says which one replaced it", async () => {
+    const { source, addNewer } = await openTwoRuns()
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "review", replacedBy: null })
+
+    await addNewer()
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "replaced", replacedBy: "run-2" })
+    expect(await source.loadRun("run-2")).toMatchObject({ outcome: "review", replacedBy: null })
+    expect((await source.listRuns()).map(({ id, outcome }) => [id, outcome])).toEqual([
+      ["run-2", "review"],
+      ["run-1", "replaced"],
+      ["main", "unchanged"]
+    ])
+    expect(await source.listProjects("")).toMatchObject([{ projects: [{ waiting: { count: 1 } }] }])
+  })
+
+  it("takes no decisions anymore, not even from a page that was open before", async () => {
+    const { source, records, addNewer } = await openTwoRuns()
+    await addNewer()
+    const before = await records.loadRun("run-1")
+    const approve = { verdicts: { "card--default": { default: "approved" as const } }, acceptedIssues: {}, note: "" }
+
+    await expect(source.submitReview("run-1", approve)).rejects.toThrow(/newer run replaced this one: “Bigger buttons”/)
+    await expect(source.setFlaky("run-1", ["card--default"], true)).rejects.toThrow(/newer run replaced this one/)
+
+    expect(await records.loadRun("run-1")).toEqual(before)
+  })
+
+  it("isn’t what the library and the accessibility page call open", async () => {
+    const { source, addNewer } = await openTwoRuns()
+    expect(await source.loadComponent("button")).toMatchObject({ isInReview: true, openChange: { runId: "run-1" } })
+    expect(await source.loadAccessibility()).toMatchObject({ stopped: { runId: "run-1" } })
+
+    await addNewer()
+
+    expect(await source.loadComponent("button")).toMatchObject({ isInReview: false, openChange: null })
+    expect(await source.loadAccessibility()).toMatchObject({ stopped: null })
+  })
+})
+
+describe("what a search can find", () => {
+  it("has every story of the main branch once, and says which run asks about it", async () => {
+    const dialog = createResult({ key: "dialog--open/default", storyId: "dialog--open", title: "Overlays/Dialog" })
+    const dark = { ...dialog, key: "dialog--open/dark" }
+
+    const main = {
+      ...createRun([dialog, dark]),
+      id: "run-1",
+      branch: "main",
+      startedAt: "2026-07-20T10:00:00.000Z"
+    }
+
+    const { source, records } = await openRun(main)
+    await records.saveRun({
+      ...createRun([dialog, createChange("tabs--new", { title: "Navigation/Tabs" })]),
+      id: "run-2",
+      branch: "ada/tabs",
+      startedAt: "2026-07-21T10:00:00.000Z"
+    })
+
+    const { projects, teams, stories, runs, components } = await source.loadSearchable()
+
+    expect(stories).toMatchObject([
+      { id: "dialog--open", component: { id: "dialog", name: "Dialog", kind: "Overlays" }, openChange: null },
+      { id: "tabs--new", openChange: { runId: "run-2", changeId: "tabs--new" } }
+    ])
+    expect(projects).toMatchObject([{ project: { name: "shop", isOpen: true }, teams: [] }])
+    expect(teams).toEqual([])
+    expect(runs.map(({ id }) => id)).toEqual(["run-2", "run-1"])
+    expect(components.map(({ name }) => name)).toContain("Dialog")
+  })
+
+  it("leaves out a commit’s ID when the project isn’t in a git repository", async () => {
+    const commit = "3f2a91c0d4e5b6a7f8091a2b3c4d5e6f70819203"
+    const withGit = await openRun({ ...createRun([]), branch: "main", commit, title: "Round the corners" })
+
+    const withoutGit = await openRun({
+      ...createRun([]),
+      branch: "unknown",
+      commit: "unknown",
+      title: null
+    })
+
+    expect(await withGit.source.listRuns()).toMatchObject([{ commit: { id: commit, title: "Round the corners" } }])
+    expect(await withoutGit.source.listRuns()).toMatchObject([{ commit: { id: null, title: "Run on unknown" } }])
+  })
 })
 
 describe("submitting a review", () => {

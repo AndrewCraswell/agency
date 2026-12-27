@@ -52,6 +52,20 @@ The code is there. These need someone's approval, an account, or another compute
 | Delete a farm's old Storybooks for many projects | They are in `files/` in each project's folder. A bucket rule can only name one folder, and a bucket has up to 1,000 rules. With more projects, a Worker has to delete them on a schedule |
 | Delete old files from R2, and limit new ones | Nothing limits how many pictures one run can add, and nothing deletes any. A bucket rule could delete Storybooks and runs by age, but images have no date of their last use |
 
+## Projects
+
+A dashboard shows one project, and nothing stores more of them yet. So the Projects page has one card, except in the demo.
+
+| Feature | In the app until then | To build |
+|---|---|---|
+| Creating a project | A message says that it isn't available | The screens, and a store of projects. Refracto can already [list someone's repositories and find the Storybooks in one](design.md#finding-the-storybooks-in-a-repository) |
+| Opening another project | A message says that it isn't available. Only the demo has others | An address for each project, and pages that load by project |
+| Searching in other projects | It finds their names, but only the pull requests, commits, components, and stories of the open one. What someone opened recently is also only from there | An index of every project that someone can open, and an address for each project |
+| Companies | The page has no company. The demo shows the pages of someone in one company, and its stories those of someone in two | Companies with members, from WorkOS. Then the page also needs the invitation to a second company, and the sign-in of a company that has its own |
+| Letting everyone from a company in | Left out of the page without projects | Proof that a domain belongs to the company |
+| Teams and their projects | Only the demo has teams. A company without any shows its projects in one list | The teams from the store of companies, with the names of up to three people, and what each project's newest runs need |
+| A project whose runs can't finish anymore | Its badge stays as it was after the last results | Save such a run with its error |
+
 ## Sign in, comments, and approvals
 
 The dashboard that we host moves to [WorkOS](https://workos.com) for sign-in. Whoever hosts Refracto themself keeps

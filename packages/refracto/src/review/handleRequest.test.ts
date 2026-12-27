@@ -47,6 +47,19 @@ describe("answering the review app", () => {
     })
   })
 
+  it("looks for projects, and finds one team with all of its projects", async () => {
+    const [found, team] = await Promise.all([
+      ask("/api/projects?text=check-in"),
+      ask("/api/projects/teams/design-systems")
+    ])
+
+    expect(found.body).toMatchObject([
+      { teams: expect.arrayContaining([expect.objectContaining({ projectCount: 1 })]) }
+    ])
+    expect(team).toMatchObject({ status: 200, body: { name: "Design systems", projectCount: 5 } })
+    expect(await ask("/api/projects/teams/nobody")).toMatchObject({ status: 404 })
+  })
+
   it("refuses a review with an unknown verdict, and saves nothing", async () => {
     const submitReview = vi.fn<ReviewSource["submitReview"]>()
     const body = { verdicts: { story: "maybe" }, acceptedIssues: {}, note: "" }
@@ -55,6 +68,15 @@ describe("answering the review app", () => {
       status: 400
     })
     expect(submitReview).not.toHaveBeenCalled()
+  })
+
+  it("refuses decisions on a run that a newer one replaced", async () => {
+    const review = { verdicts: {}, acceptedIssues: {}, note: "" }
+    const flaky = { storyIds: ["button--primary"], isFlaky: true }
+    const refusal = { status: 409, body: { message: expect.stringContaining("A newer run replaced this one") } }
+
+    expect(await ask("/api/runs/1041b/review", { method: "POST", body: review })).toMatchObject(refusal)
+    expect(await ask("/api/runs/1041b/flaky-stories", { method: "PUT", body: flaky })).toMatchObject(refusal)
   })
 
   it("changes, adds, and removes review rules", async () => {
@@ -92,13 +114,18 @@ describe("answering the review app", () => {
     expect([await source.loadEmailSettings(), await source.loadReviewSettings()]).toEqual(before)
   })
 
-  it("finds runs, stories to review, and components by any part of their name", async () => {
+  it("searches for every kind, or for the one that someone chose", async () => {
     expect(await ask("/api/search?text=TABS")).toMatchObject({
       status: 200,
       body: {
-        changes: [{ runId: "1042", changeId: "tabs--vertical", name: "Tabs vertical" }],
-        components: [{ name: "Tabs" }]
+        counts: { components: 1, stories: 1 },
+        results: [{ component: { name: "Tabs" } }, { story: { id: "tabs--vertical" } }]
       }
     })
+    expect(await ask("/api/search?text=tabs&kind=stories")).toMatchObject({
+      status: 200,
+      body: { results: [{ kind: "stories" }] }
+    })
+    expect(await ask("/api/search?text=tabs&kind=gossip")).toMatchObject({ status: 400 })
   })
 })

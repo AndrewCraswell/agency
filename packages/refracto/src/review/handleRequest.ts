@@ -1,6 +1,7 @@
 import { match, P } from "ts-pattern"
 import { z } from "zod"
 import { NotImplementedError } from "./notImplemented.ts"
+import { ReplacedRunError } from "./replacedRunError.ts"
 import { ReviewRefusedError } from "./reviewRefused.ts"
 import {
   conversationChangeSchema,
@@ -15,7 +16,8 @@ import {
   settingsSchema,
   submissionSchema
 } from "./schemas.ts"
-import { search } from "./search.ts"
+import { SEARCH_KINDS } from "./search/kinds.ts"
+import { search } from "./search/search.ts"
 import type { ReviewSource } from "./source.ts"
 
 /** Answers one request from the review app. It works wherever `Request` and `Response` exist, so tests can call it too. */
@@ -26,6 +28,10 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 
   try {
     return await match([request.method, ...path])
+      .with(["GET", "projects"], async () => Response.json(await source.listProjects(searchParams.get("text") ?? "")))
+      .with(["GET", "projects", "teams", P.string], async ([, , , id]) =>
+        jsonOrMissing(await source.loadTeamProjects(id))
+      )
       .with(["GET", "project"], async () => Response.json(await source.loadProject()))
       .with(["PUT", "settings"], async () => done(source.saveSettings(await readBody(settingsSchema))))
       .with(["GET", "settings", "email"], async () => Response.json(await source.loadEmailSettings()))
@@ -43,7 +49,11 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
         done(source.updateReviewRule(id, await readBody(ruleSchema.partial())))
       )
       .with(["DELETE", "settings", "reviews", "rules", P.string], ([, , , , id]) => done(source.removeReviewRule(id)))
-      .with(["GET", "search"], async () => Response.json(await search(source, searchParams.get("text") ?? "")))
+      .with(["GET", "search"], async () => {
+        const kind = z.enum(SEARCH_KINDS).nullable().parse(searchParams.get("kind"))
+
+        return Response.json(await search(source, { text: searchParams.get("text") ?? "", kind }))
+      })
       .with(["GET", "runs"], async () => Response.json(await source.listRuns()))
       .with(["POST", "runs"], async () => {
         const { branch } = await readBody(z.object({ branch: z.string().min(1) }))
@@ -125,6 +135,10 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 
     if (error instanceof z.ZodError) {
       return sendProblem(400, z.prettifyError(error))
+    }
+
+    if (error instanceof ReplacedRunError) {
+      return sendProblem(409, error.message)
     }
 
     return sendProblem(500, error instanceof Error ? error.message : String(error))

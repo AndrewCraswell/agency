@@ -31,7 +31,7 @@ const MOST_LISTED_CHANGES = 36
 export function ChangeList({ run, review, current, selection, actions }: ChangeListProps) {
   const classes = useChangeListStyles()
   // Where only flaky stories changed, nobody has to decide, but people can still select some of them.
-  const showsFooter = run.counts.changed > 0 || selection.changes.length > 0
+  const showsFooter = (run.counts.changed > 0 && run.outcome !== "replaced") || selection.changes.length > 0
 
   function describeChange(change: Change): PictureListEntry {
     const shot = leadShot(change)

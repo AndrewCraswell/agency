@@ -29,7 +29,7 @@ import { useCommentsPanel } from "../../../useCommentsPanel.ts"
 import { useDecidedList } from "../../../useDecidedList.ts"
 import type { Review } from "../../../useReview.ts"
 import { DecisionRow } from "./DecisionRow.tsx"
-import { describeNextStep, describeSubmitProblem, findStanding, type Standing } from "./SubmitReview.utils.ts"
+import { describeNextStep, describeSubmitProblem, findStanding, NOT_SENT, type Standing } from "./SubmitReview.utils.ts"
 import { useSubmitReviewDialogStyles } from "./SubmitReviewDialog.styles.ts"
 import type { SendReview } from "./useSendReview.ts"
 
@@ -84,7 +84,9 @@ export function SubmitReviewDialog({ run, review, sending, isOpen, onOpenChange 
       return
     }
 
-    await sending.send()
+    if (await sending.send()) {
+      onOpenChange(false)
+    }
   }
 
   return (
@@ -99,7 +101,7 @@ export function SubmitReviewDialog({ run, review, sending, isOpen, onOpenChange 
           <DialogTitle>{isRejecting ? "Request changes?" : "Approve this run?"}</DialogTitle>
           <DialogContent className={classes.content}>
             {problem && (
-              <InlineMessage intent="error" title="Your review wasn’t sent.">
+              <InlineMessage intent="error" title={NOT_SENT}>
                 {describeSubmitProblem(problem)}
               </InlineMessage>
             )}

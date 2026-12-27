@@ -11,7 +11,8 @@ export function RunReviewers({ run }: RunReviewersProps) {
   const classes = useRunReviewersStyles()
 
   return (
-    run.counts.changed > 0 && (
+    run.counts.changed > 0 &&
+    run.outcome !== "replaced" && (
       <span className={classes.root}>
         <Reviewers run={run} />
       </span>

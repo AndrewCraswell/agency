@@ -6,6 +6,7 @@ import { useDetailsPanel } from "../../../../../shared/components/CompareLayout/
 import { Stage } from "../../../../../shared/components/Stage/Stage.tsx"
 import { StoryMenu } from "../../../../../shared/components/StoryMenu/StoryMenu.tsx"
 import { ViewSwitch } from "../../../../../shared/components/ViewSwitch/ViewSwitch.tsx"
+import { useRecordOpened } from "../../../../../shared/hooks/useRecordOpened.ts"
 import { useSetting } from "../../../../../shared/hooks/useSetting.ts"
 import type { CompareView } from "../../../../../shared/state/preferences.ts"
 import { useCommentsPanel } from "../../../useCommentsPanel.ts"
@@ -15,6 +16,7 @@ import { DecidedDrawer } from "../DecidedDrawer/DecidedDrawer.tsx"
 import { RunMessages } from "../RunMessages.tsx"
 import { ChangeList } from "./ChangeList.tsx"
 import { DecisionBar } from "./DecisionBar.tsx"
+import { describeOpened } from "./describeOpened.ts"
 import { Inspector } from "./Inspector/Inspector.tsx"
 import { ModeMenu } from "./ModeMenu.tsx"
 import { ModeTag } from "./ModeTag.tsx"
@@ -62,6 +64,8 @@ export function Compare({ run, change, shot, onFinished }: CompareProps) {
     isBroken,
     onFinished
   })
+
+  useRecordOpened(change.size === null ? describeOpened(run, current) : null)
 
   const openMode = ({ id }: Shot) => void setMode(id)
   const verdictOf = (other: Shot) => review.verdictOfShot({ change, shot: other })

@@ -7,6 +7,7 @@ it.each([
   ["/projects/newsroom/runs", "/projects/newsroom"],
   ["/projects/new", ""],
   ["/projects/new/storybook", ""],
+  ["/projects/teams/k3v9x2m4p7q1w8e5r6t0", ""],
   ["/projects", ""],
   ["/runs/projects/shop/runs", ""],
   ["/", ""]

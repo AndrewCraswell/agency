@@ -35,10 +35,11 @@ export async function summarizeForReview(run: RunRecord, me: Person, findPicture
 
   return {
     id: run.id,
-    title: run.title ?? `Run on ${run.branch}`,
+    title: titleOf(run),
     branch: run.branch,
     isOnMain: isOnMain(run),
     pullRequest: null,
+    commit: describeCommit(run),
     author: run.author && describePerson(run.author),
     // Runs on this computer wait for the person who uses it, and for nobody else.
     reviewers: [describeReviewer(run, me, outcome)],
@@ -59,6 +60,11 @@ export async function summarizeForReview(run: RunRecord, me: Person, findPicture
   }
 }
 
+/** Outside a git repository, there is neither an ID nor a message. */
+export function describeCommit({ branch, commit, title }: Pick<RunRecord, "branch" | "commit" | "title">) {
+  return { id: /^[\da-f]{7,}$/.test(commit) ? commit : null, title: title ?? `Run on ${branch}` }
+}
+
 /** Leaves out the parts of the version that say nothing to people. */
 function describeBrowser({ browser, browserVersion }: CaptureEnvironment): string {
   return `${capitalize(browser)} ${browserVersion.split(".")[0]}`
@@ -68,7 +74,7 @@ export async function describeRun(
   run: RunRecord,
   me: Person,
   findPicture: FindPicture
-): Promise<Omit<RunDetails, "storybook">> {
+): Promise<Omit<RunDetails, "replacedBy" | "storybook">> {
   const [summary, changes] = await Promise.all([
     summarizeForReview(run, me, findPicture),
     Promise.all(
@@ -162,4 +168,8 @@ function findOutcome(run: RunRecord, verdicts: readonly (Verdict | null)[]): Run
   }
 
   return "approved"
+}
+
+export function titleOf({ title, branch }: Pick<RunRecord, "branch" | "title">): string {
+  return title ?? `Run on ${branch}`
 }

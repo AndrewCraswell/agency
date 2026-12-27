@@ -45,6 +45,9 @@ uses. It adds `--output-dir` to the end of the script. If your script does somet
 The first run reports every story as new. After you accept the images, commit the `.refracto/baselines` folder. Refracto
 keeps everything else in `.refracto` out of git.
 
+If your project checks its formatting, for example with Prettier, leave `.refracto/baselines` out of that check.
+Refracto keeps each picture on a line of its own, so git can merge approvals from different branches.
+
 To try it on a project in this repository without adding the dependency, build the review app once with
 `pnpm --filter @better-apps/refracto build`, then run it from the root:
 

@@ -72,7 +72,7 @@ export function RunHeader({ run, isInReview = false, actions }: RunHeaderProps) 
         isInReview ? (
           <span className={classes.people}>
             <CommentsButton runId={run.id} />
-            <Reviewers run={run} most={isNarrow ? 2 : 3} />
+            {run.outcome !== "replaced" && <Reviewers run={run} most={isNarrow ? 2 : 3} />}
             {actions}
           </span>
         ) : (

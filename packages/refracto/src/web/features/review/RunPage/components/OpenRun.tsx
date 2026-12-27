@@ -1,10 +1,10 @@
 import { useState } from "react"
 import type { RunDetails, RunSummary } from "../../../../../review/model.ts"
 import { useGetRunsQuery } from "../../../../shared/api/reviewApi.ts"
-import { RunAgainButton } from "./RunAgainButton.tsx"
+import { useEarlierDraft } from "../../useEarlierDraft.ts"
+import { RunActions } from "./RunActions.tsx"
 import { RunBody } from "./RunBody.tsx"
 import { RunHeader } from "./RunHeader.tsx"
-import { SubmitReview } from "./SubmitReview/SubmitReview.tsx"
 
 export interface OpenRunProps {
   runId: string
@@ -21,6 +21,7 @@ export function OpenRun({ runId, run }: OpenRunProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const known = run ?? runs?.find(({ id }) => id === runId)
   const isReview = known !== undefined && isInReview(known)
+  const isBringingDraft = useEarlierDraft(run)
 
   return (
     <>
@@ -28,14 +29,17 @@ export function OpenRun({ runId, run }: OpenRunProps) {
         run={known}
         isInReview={isReview}
         actions={
-          run?.outcome === "failed" ? (
-            <RunAgainButton runId={runId} />
-          ) : (
-            run && isReview && <SubmitReview run={run} isOpen={isSubmitting} onOpenChange={setIsSubmitting} />
+          run && (
+            <RunActions
+              run={run}
+              isInReview={isReview}
+              isSubmitting={isSubmitting}
+              onSubmittingChange={setIsSubmitting}
+            />
           )
         }
       />
-      <RunBody run={run} onFinished={() => setIsSubmitting(true)} />
+      <RunBody run={isBringingDraft ? undefined : run} onFinished={() => setIsSubmitting(true)} />
     </>
   )
 }

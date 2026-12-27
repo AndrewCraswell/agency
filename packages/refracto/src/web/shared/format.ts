@@ -77,6 +77,11 @@ export function inSentence(age: string): string {
   return age === "Yesterday" || age === "Just now" ? age.toLowerCase() : age
 }
 
+/** Fits a time from `formatAge` after what happened then, such as "Started yesterday" or "Started on 20 Dec". */
+export function afterVerb(age: string): string {
+  return /^\d+ \p{Lu}/u.test(age) ? `on ${age}` : inSentence(age)
+}
+
 /** A size never breaks across two lines, wherever it is. */
 export function formatScreen({ width, height }: ScreenSize): string {
   return `${width}\u00a0×\u00a0${height}`

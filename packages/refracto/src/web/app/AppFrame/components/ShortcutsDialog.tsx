@@ -1,7 +1,6 @@
 import {
   Body1,
   Button,
-  Caption1,
   Dialog,
   DialogActions,
   DialogBody,
@@ -11,6 +10,7 @@ import {
   DialogTrigger,
   Subtitle2
 } from "@fluentui/react-components"
+import { Keys } from "../../../shared/components/Keys/Keys.tsx"
 import { useShortcutsDialogStyles } from "./ShortcutsDialog.styles.ts"
 
 export interface ShortcutsDialogProps {
@@ -58,7 +58,7 @@ const GROUPS: readonly { title: string; shortcuts: readonly (readonly [action: s
   {
     title: "Anywhere",
     shortcuts: [
-      ["Search", "Ctrl K"],
+      ["Search", "Ctrl+K"],
       ["This list", "?"]
     ]
   }
@@ -83,9 +83,7 @@ export function ShortcutsDialog({ isOpen, onClose }: ShortcutsDialogProps) {
                     <Body1>{action}</Body1>
                     <span className={classes.keys}>
                       {keys.map((key) => (
-                        <Caption1 key={key} as="span" className={classes.key}>
-                          {key}
-                        </Caption1>
+                        <Keys key={key} keys={key === "+" ? [key] : key.split("+")} />
                       ))}
                     </span>
                   </div>

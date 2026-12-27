@@ -28,6 +28,11 @@ type Story = StoryObj<typeof meta>
 
 export const JustOpened: Story = {}
 
+/** A newer run of the same branch has results, so nobody has to review this one anymore. */
+export const Replaced: Story = {
+  parameters: { url: "/runs/1041b/button--primary" }
+}
+
 export const ApprovingAll: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Approve all" }))

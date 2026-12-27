@@ -2,6 +2,7 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react"
 import type {
   AccessibilityOverview,
   Approver,
+  CompanyProjects,
   ComponentDetails,
   ComponentSummary,
   Conversation,
@@ -16,8 +17,10 @@ import type {
   ReviewSubmission,
   RunDetails,
   RunSummary,
+  SearchQuery,
   SearchResults,
   SomeoneDetails,
+  TeamDetails,
   TeamMember
 } from "../../../review/model.ts"
 import type {
@@ -50,6 +53,14 @@ export const reviewApi = createApi({
   ],
   refetchOnFocus: true,
   endpoints: (build) => ({
+    getProjects: build.query<readonly CompanyProjects[], string>({
+      query: (text) => ({ url: "/projects", params: text ? { text } : undefined }),
+      providesTags: ["Runs"]
+    }),
+    getTeamProjects: build.query<TeamDetails, string>({
+      query: (id) => `/projects/teams/${encodeURIComponent(id)}`,
+      providesTags: ["Runs"]
+    }),
     getProject: build.query<Project, void>({ query: () => "/project", providesTags: ["Project"] }),
     getRuns: build.query<readonly RunSummary[], void>({ query: () => "/runs", providesTags: ["Runs"] }),
     getRun: build.query<RunDetails, string>({
@@ -86,7 +97,10 @@ export const reviewApi = createApi({
     findPeople: build.query<PeopleSearch, string>({ query: (text) => ({ url: "/people", params: { text } }) }),
     getPerson: build.query<SomeoneDetails, string>({ query: (id) => `/people/${encodeURIComponent(id)}` }),
     getGroup: build.query<PeopleGroupDetails, string>({ query: (id) => `/groups/${encodeURIComponent(id)}` }),
-    search: build.query<SearchResults, string>({ query: (text) => ({ url: "/search", params: { text } }) }),
+    search: build.query<SearchResults, SearchQuery>({
+      query: ({ text, kind }) => ({ url: "/search", params: { text, ...(kind && { kind }) } }),
+      providesTags: ["Components", "Runs"]
+    }),
 
     submitReview: build.mutation<void, { runId: string; submission: ReviewSubmission }>({
       query: ({ runId, submission }) => ({ url: `/runs/${runId}/review`, method: "POST", body: submission }),
@@ -252,11 +266,14 @@ export const {
   useGetNoticesQuery,
   useGetPersonQuery,
   useGetProjectQuery,
+  useGetProjectsQuery,
+  useGetTeamProjectsQuery,
   useGetReviewSettingsQuery,
   useGetRunQuery,
   useGetRunsQuery,
   useGetTeamQuery,
   useInviteMutation,
+  useLazySearchQuery,
   useRemindReviewerMutation,
   useRemoveReviewerMutation,
   useRemoveReviewRuleMutation,

@@ -6,6 +6,7 @@ import { backgroundOf, describeModes } from "./describeMode.ts"
 import { describePerson } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
 import { countOpenIssues, findMainRun } from "./findOpenViolations.ts"
+import { listNewestOfBranches } from "./findReplacedRuns.ts"
 import { framePicture } from "./frameContent.ts"
 import type { FindPicture } from "./pictures.ts"
 
@@ -58,7 +59,7 @@ export async function describeComponent(
     return null
   }
 
-  const openRun = runs.find((run) => findComponentsInReview([run]).has(id))
+  const openRun = listNewestOfBranches(runs).find((run) => findComponentsInReview([run]).has(id))
   const openChange = openRun && listChangedStories(openRun).find(([first]) => first && describeStory(first).id === id)
 
   const [summary, stories, versions] = await Promise.all([
@@ -204,10 +205,19 @@ export async function findApprovedPicture(
 }
 
 function findComponentsInReview(runs: readonly RunRecord[]): Set<string> {
-  const waiting = runs
-    .filter(({ review }) => !review)
-    .flatMap((run) => listChangedStories(run).flat())
-    .filter(({ decisions }) => decisions.image === null && decisions.violations === null)
+  return new Set(listWaitingStories(runs).map(({ results }) => describeStory(results[0]!).id))
+}
 
-  return new Set(waiting.map((result) => describeStory(result).id))
+/** A story of one run, in every mode that it has. */
+export interface SavedStory {
+  run: RunRecord
+  results: readonly StoryResult[]
+}
+
+/** Lists the stories that someone still has to look at. The newest run comes first. */
+export function listWaitingStories(runs: readonly RunRecord[]): SavedStory[] {
+  return listNewestOfBranches(runs)
+    .filter(({ review }) => !review)
+    .flatMap((run) => listChangedStories(run).map((results) => ({ run, results })))
+    .filter(({ results }) => results.some(({ decisions }) => decisions.image === null && decisions.violations === null))
 }

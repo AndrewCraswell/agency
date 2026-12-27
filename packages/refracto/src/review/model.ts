@@ -116,9 +116,69 @@ export interface Project {
   settings: ProjectSettings
 }
 
+/** What people see of a project before they open it. */
+export interface ProjectSummary {
+  id: string
+  name: string
+  /** Such as `contoso/web-ui`. Null on your own computer. */
+  repository: string | null
+  /** The Storybook's folder in the repository. Null when it is at the top. */
+  folder: string | null
+  /** The clearest one first. Empty before the first run. */
+  pictures: readonly Picture[]
+  /** Null before the first run. */
+  storyCount: number | null
+  /** The newest run that has results. Null before the first one. */
+  newestRun: Pick<RunSummary, "outcome" | "startedAt"> | null
+  /** The runs that need a review, and when the newest of them started. Null when there are none. */
+  waiting: { count: number; startedAt: string } | null
+  /** Whether it is the one that the rest of the app shows. */
+  isOpen: boolean
+}
+
+/** A team and its projects. Only what the person who is looking can open is here, and counts. */
+export interface TeamProjects {
+  id: string
+  /** Null for everything that is in no team. */
+  name: string | null
+  /** Its position among the company's teams, which gives it its color. */
+  position: number
+  /** Whether the person who is looking is in it. */
+  isMine: boolean
+  /** The first few. */
+  people: readonly Pick<Person, "id" | "name">[]
+  repositoryCount: number
+  /** While someone searches, only those that match. */
+  projectCount: number
+  /** The first few, unless it is about one team. What needs someone comes first. */
+  projects: readonly ProjectSummary[]
+}
+
+/** One team with every project. */
+export interface TeamDetails extends TeamProjects {
+  /** Whether the person who is looking can add a project. */
+  canCreate: boolean
+}
+
+export interface CompanyProjects {
+  id: string
+  /** Null on your own computer. */
+  name: string | null
+  /** Whether the person who is looking can add a project. */
+  canCreate: boolean
+  /**
+   * The teams of the person who is looking come first, and what is in no team comes last. A team that has every project
+   * anyway isn't here. While someone searches, a team without a match has no projects.
+   */
+  teams: readonly TeamProjects[]
+  /** Everything, in a company without teams. Otherwise, the teams have all of it. */
+  projects: readonly ProjectSummary[]
+}
+
 export type Verdict = "approved" | "rejected"
 
-export type RunOutcome = "capturing" | "review" | "unchanged" | "rejected" | "approved" | "failed"
+/** Nobody has to review a run anymore that is `replaced`, because a newer one of its branch has results. */
+export type RunOutcome = "capturing" | "review" | "replaced" | "unchanged" | "rejected" | "approved" | "failed"
 
 export interface StyleChange {
   property: string
@@ -388,6 +448,8 @@ export interface RunSummary {
   branch: string
   isOnMain: boolean
   pullRequest: { number: number; url: string | null } | null
+  /** What it took pictures of. The ID is null outside a git repository. */
+  commit: { id: string | null; title: string }
   author: Person | null
   reviewers: readonly Reviewer[]
   /** How many approvals the pull request needs. */
@@ -435,6 +497,8 @@ export interface NotCaptured {
 }
 
 export interface RunDetails extends RunSummary {
+  /** The newest run of the branch, for a run that it replaced. */
+  replacedBy: string | null
   /** Every story to decide on, and those that already fail on the main branch, which the counts leave out. */
   changes: readonly Change[]
   /** What each accessibility rule in `passedRules` makes sure of. A story's own rules aren't in it. */
@@ -634,10 +698,58 @@ export interface ReviewSettings {
   rules: readonly ReviewRule[]
 }
 
+/** A story without its pictures, because there can be thousands of them. */
+export interface StoryOutline {
+  id: string
+  name: string
+  component: Pick<ComponentReference, "id" | "kind" | "name">
+  /** Where it waits for a review. */
+  openChange: { runId: string; changeId: string } | null
+}
+
+export interface FoundProject {
+  project: ProjectSummary
+  /** Without those that have every project anyway. */
+  teams: readonly Pick<TeamProjects, "id" | "name" | "position">[]
+  /** Null for someone with only one. */
+  company: string | null
+}
+
+export type FoundTeam = Omit<TeamProjects, "projects"> & Pick<FoundProject, "company">
+
+/** What a search shows of a run. */
+export type FoundRun = Pick<
+  RunSummary,
+  "author" | "branch" | "commit" | "id" | "outcome" | "pullRequest" | "startedAt" | "title"
+>
+
+export type SearchResult =
+  | ({ kind: "projects" } & FoundProject)
+  | { kind: "teams"; team: FoundTeam }
+  | { kind: "pullRequests"; run: FoundRun }
+  | { kind: "commits"; run: FoundRun }
+  | { kind: "components"; component: Pick<ComponentSummary, "id" | "kind" | "name" | "picture" | "storyCount"> }
+  | { kind: "stories"; story: StoryOutline; picture: Picture | null }
+
+export type SearchKind = SearchResult["kind"]
+
+export interface SearchQuery {
+  text: string
+  /** The only kind to look for, or null for all of them. */
+  kind: SearchKind | null
+}
+
 export interface SearchResults {
-  runs: readonly { id: string; title: string }[]
-  changes: readonly { runId: string; changeId: string; name: string }[]
-  components: readonly { id: string; name: string }[]
+  /** What someone looked for. */
+  query: SearchQuery
+  /** How many there are of each kind. */
+  counts: Readonly<Record<SearchKind, number>>
+  /** The best ones first. */
+  results: readonly SearchResult[]
+  /** What the results are for, when nothing matches the text that someone typed. */
+  correctedText: string | null
+  /** The results are of other kinds, because nothing of the one that someone chose matches. */
+  isElsewhere: boolean
 }
 
 /** Everything a reviewer sends when they finish a run. */

@@ -6,6 +6,8 @@ export const useAppFrameStyles = makeStyles({
   frame: { display: "flex", flexDirection: "column", flex: "1", minHeight: "0", background: CANVAS },
   body: { display: "flex", flex: "1", minHeight: "0", [PHONE]: { flexDirection: "column-reverse" } },
   sheet: {
+    // Nothing on the page can lie over the search, whatever its own order is.
+    isolation: "isolate",
     flex: "1",
     minWidth: "0",
     minHeight: "0",

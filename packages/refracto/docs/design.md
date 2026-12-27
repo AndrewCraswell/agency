@@ -321,6 +321,19 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **Nobody accepts an accessibility issue.** People can only ignore it, and they have to say why, in the app and in the
   terminal. The run keeps the reason with the result of each mode, until someone rejects the issue. The Accessibility tab
   shows it next to the issue, whoever gave it. Baselines only remember that the issue is ignored.
+- **The Projects page lists every project that someone can open, by team.** Each team is a block in its own color, with its
+  first three projects and a way to all of them. A project in several teams is in each of their blocks, and a team that has
+  every project anyway has none. A badge says what a project needs, always one of the same four: "Needs review" when the
+  newest run of a branch waits for one, then "Needs a fix" when the newest results were rejected, "Needs setup" before the
+  first results, and "Up to date". That is also the order of the projects. A run that is still going, or that couldn't
+  finish, doesn't change the badge. The server looks for projects and leaves out the rest of each team, because a team can
+  have hundreds.
+- **A newer run replaces the one before it.** Once a run has results, nobody has to review the older ones of its branch that
+  still wait. They say "Replaced", and open the newest run instead of asking for a decision. People can still look at them
+  and comment. A run that was approved or rejected keeps its result, and while the newer run takes pictures or couldn't
+  finish, the older one keeps waiting. Nothing about this is saved: it is worked out from the list of runs. The server
+  takes no more decisions on a replaced run, not even from a page that was open before. Decisions that someone hasn't sent
+  yet move to the newest run, for every picture that is exactly the same there.
 - **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
 
 ## Baseline identity

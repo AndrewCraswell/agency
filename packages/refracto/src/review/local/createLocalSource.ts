@@ -5,17 +5,22 @@ import type { Author, RunRecord } from "../../contracts/runRecord.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
 import { readBlob } from "../../engine/blobs.ts"
 import { saveFlakyMark, saveReview, withoutHeldApprovals, type Checkout } from "../../engine/decisions.ts"
-import type { Person, RunDetails, RunStorybook } from "../model.ts"
+import type { Person, RunDetails, RunStorybook, RunSummary } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
+import { findProjects } from "../projects.ts"
+import { ReplacedRunError } from "../replacedRunError.ts"
 import type { ReviewSource } from "../source.ts"
 import { describeAccessibility } from "./describeAccessibility.ts"
 import { describeComponent, listComponents } from "./describeComponents.ts"
+import { describeOwnProject } from "./describeOwnProject.ts"
 import { describeProjectModes } from "./describeProjectModes.ts"
 import { describeReviewNote } from "./describeReviewNote.ts"
-import { describePerson, describeRun, summarizeForReview } from "./describeRun.ts"
+import { describePerson, describeRun, summarizeForReview, titleOf } from "./describeRun.ts"
 import { describeStartedRun, isCapturing, isRecent } from "./describeStartedRun.ts"
+import { describeStories } from "./describeStories.ts"
 import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
+import { findReplacedRuns } from "./findReplacedRuns.ts"
 import { createPictureFinder } from "./pictures.ts"
 import { toDecisions } from "./toDecisions.ts"
 
@@ -81,8 +86,10 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return run
   }
 
-  const loadApprovedState = async () =>
-    (await loadRuns()).map((run) => ({ ...run, results: run.results.map(withoutHeldApprovals) }))
+  const toApprovedState = (runs: readonly RunRecord[]) =>
+    runs.map((run) => ({ ...run, results: run.results.map(withoutHeldApprovals) }))
+
+  const loadApprovedState = async () => toApprovedState(await loadRuns())
 
   async function describeStorybook(
     run: Pick<RunRecord, "id" | "branch">,
@@ -105,7 +112,57 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return run ? { ...describeStartedRun(run), storybook: await describeStorybook(run, run) } : null
   }
 
+  async function describeRuns(runs: readonly RunRecord[]) {
+    const started = (await records.started?.list(MOST_STARTED_RUNS)) ?? []
+    const finished = new Set(runs.map(({ id }) => id))
+    const capturing = started.filter((run) => !finished.has(run.id) && isCapturing(run))
+
+    const summaries: RunSummary[] = [
+      ...capturing.map(describeStartedRun),
+      ...(await Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture))))
+    ]
+
+    const replaced = findReplacedRuns(summaries)
+
+    return summaries.map((run) => (replaced.has(run.id) ? { ...run, outcome: "replaced" as const } : run))
+  }
+
+  /** Everything about the project that lists show. It reads the runs only once. */
+  async function describeProject() {
+    const saved = await loadRuns()
+    const approved = toApprovedState(saved)
+    const [runs, components] = await Promise.all([describeRuns(saved), listComponents(approved, findPicture)])
+    const storyCount = countStories(findMainRun(saved))
+
+    return { approved, runs, components, own: describeOwnProject({ name: project, storyCount, runs, components }) }
+  }
+
+  /** The newest run of the same branch, when it replaced this one. */
+  async function findReplacement(run: RunSummary): Promise<string | null> {
+    const saved = run.outcome === "review" ? await loadRuns() : []
+    const others = saved.map(({ id, branch, startedAt }) => ({ id, branch, startedAt, outcome: "unchanged" as const }))
+
+    return findReplacedRuns([run, ...others]).get(run.id) ?? null
+  }
+
+  /** A page can be older than the newest run, so it can still offer decisions that are too late. */
+  async function refuseReplaced(run: RunSummary) {
+    const id = await findReplacement(run)
+    const newest = id && (await findRun(id))
+
+    if (newest) {
+      throw new ReplacedRunError(titleOf(newest))
+    }
+  }
+
   return {
+    async listProjects(text) {
+      const { own } = await describeProject()
+
+      return [{ id: "local", name: null, canCreate: true, teams: [], projects: findProjects([own], text) }]
+    },
+    // There are no teams on someone's own computer.
+    loadTeamProjects: async () => null,
     async loadProject() {
       const run = findMainRun(await loadRuns())
       const results = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []
@@ -113,7 +170,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return {
         name: project,
         me,
-        storyCount: new Set(results.map(({ storyId }) => storyId)).size,
+        storyCount: countStories(run),
         screenshotCount: results.length,
         componentCount: new Set(results.map((result) => describeStory(result).id)).size,
         modes: run ? await describeProjectModes(run, findPicture) : [],
@@ -124,16 +181,18 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         settings: { ignoreBelowPercent: 0, flakyAfterRuns: null, blocksNewIssues: true }
       }
     },
-    async listRuns() {
-      const [runs, started = []] = await Promise.all([loadRuns(), records.started?.list(MOST_STARTED_RUNS)])
-      const finished = new Set(runs.map(({ id }) => id))
-      const capturing = started.filter((run) => !finished.has(run.id) && isCapturing(run))
+    async loadSearchable() {
+      const { approved, runs, components, own } = await describeProject()
 
-      return [
-        ...capturing.map(describeStartedRun),
-        ...(await Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture))))
-      ]
+      return {
+        projects: [{ project: own, teams: [], company: null }],
+        teams: [],
+        runs,
+        components,
+        ...describeStories(approved, findPicture)
+      }
     },
+    listRuns: async () => describeRuns(await loadRuns()),
     async loadRun(id) {
       const run = await findRun(id)
 
@@ -142,8 +201,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       }
 
       const [details, storybook] = await Promise.all([describeRun(run, me, findPicture), describeStorybook(run)])
+      const replacedBy = await findReplacement(details)
 
-      return { ...details, storybook }
+      return { ...details, ...(replacedBy && { outcome: "replaced" }), replacedBy, storybook }
     },
     async listComponents() {
       return listComponents(await loadApprovedState(), findPicture)
@@ -185,6 +245,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     },
     async submitReview(runId, submission) {
       const run = await findRunToChange(runId)
+      const summary = await summarizeForReview(run, me, findPicture)
+      // Someone else can have answered since the page opened, and a second answer would be just as outdated.
+      await refuseReplaced(summary.outcome === "unchanged" ? summary : { ...summary, outcome: "review" })
 
       const review = {
         reviewer: options.me,
@@ -204,6 +267,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     remindReviewer: async () => notImplemented("reviewers"),
     async setFlaky(runId, storyIds, isFlaky) {
       const run = await findRunToChange(runId)
+      await refuseReplaced(await summarizeForReview(run, me, findPicture))
       const unknown = storyIds.find((id) => !run.results.some(({ storyId }) => storyId === id))
 
       if (unknown !== undefined) {
@@ -222,4 +286,10 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     updateReviewRule: async () => notImplemented("reviewRules"),
     removeReviewRule: async () => notImplemented("reviewRules")
   }
+}
+
+function countStories(run: RunRecord | undefined): number {
+  const present = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []
+
+  return new Set(present.map(({ storyId }) => storyId)).size
 }

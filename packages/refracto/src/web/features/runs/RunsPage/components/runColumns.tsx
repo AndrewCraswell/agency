@@ -1,12 +1,22 @@
-import type { RunSummary } from "../../../../../review/model.ts"
+import type { RunOutcome, RunSummary } from "../../../../../review/model.ts"
 import { Age } from "../../../../shared/components/Age/Age.tsx"
 import type { DataTableColumn } from "../../../../shared/components/DataTable/DataTable.tsx"
-import { OutcomeBadge } from "../../../../shared/components/OutcomeBadge/OutcomeBadge.tsx"
 import { PersonLabel } from "../../../../shared/components/PersonLabel/PersonLabel.tsx"
 import { countAnswers } from "../../../../shared/components/Reviewers/Reviewers.utils.ts"
 import { RunResult } from "./RunResult.tsx"
 import { RunReviewers } from "./RunReviewers.tsx"
 import { RunTitle } from "./RunTitle.tsx"
+
+/** What needs someone comes first. */
+const URGENCY: readonly RunOutcome[] = [
+  "review",
+  "rejected",
+  "failed",
+  "capturing",
+  "approved",
+  "unchanged",
+  "replaced"
+]
 
 export const runColumns: readonly DataTableColumn<RunSummary>[] = [
   {
@@ -17,18 +27,10 @@ export const runColumns: readonly DataTableColumn<RunSummary>[] = [
     render: (run) => <RunTitle run={run} />
   },
   {
-    id: "status",
-    label: "Status",
-    flex: "0 0 158px",
-    compare: (a, b) => a.outcome.localeCompare(b.outcome),
-    render: ({ outcome }) => <OutcomeBadge outcome={outcome} />
-  },
-  {
     id: "result",
-    label: "Changes",
-    flex: "0 0 176px",
-    isExtra: true,
-    compare: (a, b) => a.counts.changed - b.counts.changed,
+    label: "Result",
+    flex: "0 0 158px",
+    compare: (a, b) => URGENCY.indexOf(a.outcome) - URGENCY.indexOf(b.outcome),
     render: (run) => <RunResult run={run} />
   },
   {

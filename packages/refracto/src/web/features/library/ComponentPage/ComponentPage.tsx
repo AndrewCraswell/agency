@@ -2,6 +2,7 @@ import { Body1, Button, Subtitle1, Tab, TabList } from "@fluentui/react-componen
 import { DocumentSearch32Regular, History20Regular } from "@fluentui/react-icons"
 import { useDocumentTitle } from "@mantine/hooks"
 import { useNavigate, useParams } from "@tanstack/react-router"
+import { pick } from "es-toolkit"
 import { parseAsStringLiteral, useQueryState } from "nuqs"
 import { plural } from "../../../../plural.ts"
 import type { ComponentDetails } from "../../../../review/model.ts"
@@ -14,6 +15,7 @@ import { CardsSkeleton } from "../../../shared/components/skeletons/CardsSkeleto
 import { StoryMenu } from "../../../shared/components/StoryMenu/StoryMenu.tsx"
 import { Thumbnail } from "../../../shared/components/Thumbnail/Thumbnail.tsx"
 import { useMe } from "../../../shared/hooks/useMe.ts"
+import { useRecordOpened } from "../../../shared/hooks/useRecordOpened.ts"
 import { useComponentPageStyles } from "./ComponentPage.styles.ts"
 import { ComponentHistory } from "./components/ComponentHistory.tsx"
 import { ComponentIssues } from "./components/ComponentIssues.tsx"
@@ -29,6 +31,11 @@ export function ComponentPage() {
   const { isMe } = useMe()
   const { currentData: component, error, isFetching, refetch } = useGetComponentQuery(componentId)
   const [tab, setTab] = useQueryState("tab", parseAsStringLiteral(TABS).withDefault("stories"))
+  useRecordOpened(
+    component
+      ? { kind: "components", component: pick(component, ["id", "kind", "name", "picture", "storyCount"]) }
+      : null
+  )
   useDocumentTitle(component ? `${component.name} - Refracto` : "Refracto")
 
   if (error && !component) {
