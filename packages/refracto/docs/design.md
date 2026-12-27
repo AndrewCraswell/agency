@@ -459,6 +459,10 @@ A story that fails also gets a second try, unless it already fails the same way 
 element after one second, which a busy computer can need for the page alone. The second try waits for the page to settle too.
 If it works, its picture counts, and the story is listed as unstable.
 
+**A story can still break after it finished.** Storybook says that a story finished as soon as it is on the page, but a part
+of it can load later, such as a video player. If that part breaks, Storybook shows its error in place of the story. So
+Refracto asks again right before it takes the picture. Otherwise, the error would be saved as the story's approved image.
+
 **A page that hangs never holds up a run.** Every step that waits for the page has a time limit, also the ones after the
 picture was taken and the ones that get the page ready for its next story. When a page stops answering, a new one takes its
 place, and the story gets one more try. If that one hangs too, the story fails, and the run goes on.
