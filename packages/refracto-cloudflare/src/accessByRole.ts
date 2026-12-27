@@ -30,7 +30,7 @@ export interface AccessByRoleOptions {
  * to the repository.
  */
 export function accessByRole({ project, host, members, records }: AccessByRoleOptions): ProjectAccess {
-  const known = createMemory<Role | null>({ lifeMs: ROLE_LIFE_MS })
+  const known = createMemory<Role>({ lifeMs: ROLE_LIFE_MS })
   const repository = { path: project.repository, id: project.repositoryId }
 
   /** Connecting an account can open a project, so what was true without it doesn't count any more. */
@@ -47,7 +47,16 @@ export function accessByRole({ project, host, members, records }: AccessByRoleOp
     const canComeThroughRepository = !role && grants?.isOpenToEveryone && !grants.isRemoved && !isInactive
     const found = canComeThroughRepository ? await readRepositoryRole(reviewer) : role
 
-    return found === "silent" ? found : known.keep(keyOf(reviewer), found)
+    if (found && found !== "silent") {
+      return known.keep(keyOf(reviewer), found)
+    }
+
+    // Nobody waits to get in after they were invited, or connected their account again. So a no is never remembered.
+    if (!found) {
+      known.forget(keyOf(reviewer))
+    }
+
+    return found
   }
 
   async function readRepositoryRole(reviewer: Reviewer): Promise<Role | "silent" | null> {

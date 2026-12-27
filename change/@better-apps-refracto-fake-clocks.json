@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Capture stories that leave a fake clock on, instead of failing them because their fonts or images didn't load.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

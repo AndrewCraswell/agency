@@ -46,6 +46,9 @@ let commits: string[]
 /** What someone may do in a repository, such as "bob at git/shop". Null means that the service isn't answering. */
 let rights: Map<string, RepositoryAccess | "expired" | null>
 
+/** Whether nobody can reach the service at all. */
+let isForgeGone: boolean
+
 /** Names that now belong to a repository of someone else. */
 let takenOver: Set<string>
 
@@ -87,6 +90,10 @@ const forge: RepositoryHost = {
   name: "Forge",
   address: "forge.example",
   async readAccess(name, { path, id }) {
+    if (isForgeGone) {
+      throw new TypeError("fetch failed")
+    }
+
     const answer = rights.get(`${name} at ${path}`)
     const isTheSame = !takenOver.has(path) && path === `git/${id}`
 
@@ -188,6 +195,7 @@ beforeEach(async () => {
   people = new Map()
   unconnected = new Set()
   takenOver = new Set()
+  isForgeGone = false
   bucket = memoryBucket()
   commits = []
   rights = new Map(
@@ -275,6 +283,13 @@ describe("in their own company", () => {
     expect(await askWhyNot("bob", shop)).toMatchObject({ status: 403, reason: "connectionExpired" })
 
     rights.set("bob at git/shop", null)
+    expect(await askWhyNot("bob", shop)).toEqual({
+      status: 503,
+      message: "Forge isn’t answering right now. Try again in a minute."
+    })
+
+    rights.set("bob at git/shop", CAN_PUSH)
+    isForgeGone = true
     expect(await askWhyNot("bob", shop)).toEqual({
       status: 503,
       message: "Forge isn’t answering right now. Try again in a minute."
@@ -436,6 +451,14 @@ describe("someone from outside who works in the repository", () => {
     expect(await open("kim", shop)).toBe(404)
 
     unconnected.delete("kim")
+    expect(await open("kim", shop)).toBe(200)
+  })
+
+  it("gets in as soon as they connect the same account again", async () => {
+    rights.set("kim at git/shop", "expired")
+    expect(await open("kim", shop)).toBe(404)
+
+    rights.set("kim at git/shop", CAN_PUSH)
     expect(await open("kim", shop)).toBe(200)
   })
 

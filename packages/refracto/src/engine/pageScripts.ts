@@ -1,5 +1,6 @@
 import type { AxeReporter, AxeResults, ContextProp, NodeResult, RunOptions, Spec } from "axe-core"
 import type { Box, FailureReason, Violation, ViolationElement } from "../contracts/runRecord.ts"
+import type { BrowserClock } from "./browserClock.ts"
 import type { PageStabilizers } from "./pageStabilizers.ts"
 import type { StillVideos } from "./stabilizers/videos.ts"
 import type { RecordedTest } from "./testRecorder.ts"
@@ -107,7 +108,7 @@ export function preparePage() {
   function listen(channel: StorybookChannel) {
     const fail = (reason: FailureReason, message: string) => finish({ status: "failed", reason, message })
 
-    channel.on("storyPrepared", () => start(performance.now()))
+    channel.on("storyPrepared", () => start(globalThis.__REFRACTO_CLOCK__.now()))
     channel.on("storyMissing", () => {
       const details = document.querySelector("#error-message")?.textContent?.trim()
       fail("missing", details || "Storybook couldn't find this story.")
@@ -230,11 +231,13 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
   const { quietMs, mostLooks, timeoutMs } = options
   const mostBusyMs = 1000
   const stabilizers = globalThis.__REFRACTO_STABILIZERS__
-  let changedAt = performance.now()
+  // Not the page's own, because a story can leave a fake clock on that never moves again.
+  const clock: BrowserClock = globalThis.__REFRACTO_CLOCK__
+  let changedAt = clock.now()
   let hasNewContent = false
 
   const noteChange = () => {
-    changedAt = performance.now()
+    changedAt = clock.now()
     hasNewContent = true
   }
 
@@ -243,13 +246,8 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
 
   async function nextFrames() {
     for (let frame = 0; frame < 2; frame += 1) {
-      await new Promise((resolve) => requestAnimationFrame(resolve))
+      await clock.nextFrame()
     }
-  }
-
-  /** A framework can spend a while on the next version of the page before any of it shows up. */
-  async function untilIdle() {
-    await new Promise((resolve) => requestIdleCallback(resolve, { timeout: mostBusyMs }))
   }
 
   async function settle(): Promise<Rest> {
@@ -257,8 +255,9 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
       hasNewContent = false
       await stabilizers?.run("whenFinished")
       await nextFrames()
-      await untilIdle()
-      const unchangedMs = performance.now() - changedAt
+      // A framework can spend a while on the next version of the page before any of it shows up.
+      await clock.untilIdle(mostBusyMs)
+      const unchangedMs = clock.now() - changedAt
 
       // On a busy page, a look can take longer than the quiet time. The stabilizers haven't seen what appeared during it,
       // such as a picture that still has to load.
@@ -266,7 +265,7 @@ export async function waitUntilStill(options: Stillness & { timeoutMs: number })
         return { isStill: true }
       }
 
-      await new Promise((resolve) => setTimeout(resolve, quietMs - unchangedMs))
+      await clock.wait(quietMs - unchangedMs)
     }
   }
 
@@ -454,15 +453,17 @@ export async function runAxe(): Promise<PageCheck> {
   const needsMedia = globalThis.__REFRACTO_VIDEOS__?.hasUnplayable() !== true
   const assets = [needsStylesheets && "cssom", needsMedia && "media"].filter((asset) => asset !== false)
 
-  const { violations } = await axe.run(
-    { include: scope.include ?? document.body, exclude },
-    {
-      preload: { assets },
-      ...options,
-      elementRef: true,
-      reporter: undefined,
-      resultTypes: ["violations"]
-    }
+  const { violations } = await globalThis.__REFRACTO_CLOCK__.withOwnTimers(async () =>
+    axe.run(
+      { include: scope.include ?? document.body, exclude },
+      {
+        preload: { assets },
+        ...options,
+        elementRef: true,
+        reporter: undefined,
+        resultTypes: ["violations"]
+      }
+    )
   )
 
   function measureBox(element: Element | undefined): Box | null {
