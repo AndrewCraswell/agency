@@ -222,6 +222,17 @@ describe("for scripts", () => {
   const hashOf = (image: string) => hashBytes(Buffer.from(image))
   const hashes = { image: hashOf("after"), baseline: hashOf("before") }
 
+  const different = {
+    status: "different",
+    differentPixels: 643,
+    totalPixels: 10_000,
+    sizeChanged: true,
+    areas: [[8, 16, 100, 40]],
+    diffImage: hashOf("difference")
+  } as const
+
+  const notCompared = { share: null, sizeChanged: null, areas: null, difference: null }
+
   it("lists each mode that needs something, the most urgent first, with pictures that exist", async () => {
     const run = createRun([
       story("unchanged"),
@@ -238,8 +249,19 @@ describe("for scripts", () => {
       after: `${folder}/${name}/after.png`
     })
 
-    const wide = { id: "wide", status: ["changed"], rejected: [], review: null }
-    const dialog = { id: "dialog", mode: "light", status: ["failed"], rejected: [], share: null, review: null }
+    const all = { file: "src/Button.stories.tsx", rejected: [], issues: [], review: null }
+
+    const wide = {
+      ...all,
+      id: "wide",
+      status: ["changed"],
+      error: null,
+      sizeChanged: false,
+      areas: [],
+      difference: null
+    }
+
+    const dialog = { ...all, ...notCompared, id: "dialog", mode: "light", status: ["failed"], error: "No button." }
 
     expect(report).toEqual({
       branch: "main",
@@ -255,6 +277,76 @@ describe("for scripts", () => {
     expect(await readPicture(`${folder}/wide/dark/after.png`)).toBe("after")
     expect(await readPicture(`${folder}/dialog/light/after.png`)).toBe("failure")
     expect(code).toBe(1)
+  })
+
+  it("shows where a picture differs, for a changed story and for one that is only new to this browser", async () => {
+    const { baseline, image } = hashes
+    const { environment } = createRun([])
+
+    const run = createRun([
+      story("wide", captured({ status: "changed", image, baseline, comparison: different, unstable: false })),
+      story(
+        "upgraded",
+        captured({ status: "new", image, previous: { environment, image: baseline, comparison: different } })
+      ),
+      story("added", { ...isNew, file: null })
+    ])
+
+    const { report, readPicture } = await readJson(run, ["before", "after", "difference"])
+    const measured = { share: 0.0643, sizeChanged: true, areas: [[8, 16, 100, 40]] }
+
+    expect(report).toMatchObject({
+      stories: [
+        { id: "wide", ...measured, difference: `${folder}/wide/light/difference.png` },
+        { id: "upgraded", ...measured, difference: `${folder}/upgraded/light/difference.png` },
+        { id: "added", file: null, ...notCompared }
+      ]
+    })
+    expect(await readPicture(`${folder}/upgraded/light/difference.png`)).toBe("difference")
+  })
+
+  it("says why a story failed without the colors of the message", async () => {
+    const message = "\u001B[31mexpected 'Submit' to equal 'Success'\u001B[39m\n\nReceived:\n  Submit\n"
+    const { report } = await readJson(createRun([story("dialog", failed(message))]))
+
+    expect(report).toMatchObject({
+      stories: [{ status: ["failed"], error: "expected 'Submit' to equal 'Success'\n\nReceived:\n  Submit" }]
+    })
+  })
+
+  it("lists the accessibility issues that keep a story from passing, with what to fix and where", async () => {
+    const unchanged = { status: "unchanged", image: "old", unstable: false } as const
+    const { rule, impact, help, helpUrl, elements } = contrast
+    const known = { ...contrast, rule: "known", isNew: false }
+    const issues = { ...passed, violations: [{ ...contrast, isNew: true }, known] }
+    const brokenCheck = { status: "failed", message: "axe took too long." } as const
+
+    const { report } = await readJson(
+      createRun([
+        story("new-issue", captured(unchanged, issues)),
+        story("strict", captured(unchanged, { ...issues, strict: true })),
+        story("broken-check", captured(unchanged, brokenCheck)),
+        story("ignored", { ...changed(643, hashes, issues), decisions: { image: null, violations: "accepted" } })
+      ])
+    )
+
+    const described = {
+      rule,
+      impact,
+      help,
+      helpUrl,
+      elements: elements.map(({ target, html, message, box }) => ({ target, html, message, area: box }))
+    }
+
+    expect(report).toMatchObject({
+      stories: [
+        { id: "ignored", status: ["changed"], issues: [] },
+        { id: "new-issue", error: null, share: 0, sizeChanged: false, areas: [], difference: null },
+        { id: "strict", issues: [described, { ...described, rule: "known" }] },
+        { id: "broken-check", status: ["accessibility"], error: "axe took too long.", issues: [] }
+      ]
+    })
+    expect(report).toHaveProperty("stories.1.issues", [described])
   })
 
   it("lists every problem that nobody accepted, and which ones someone rejected", async () => {
@@ -295,7 +387,7 @@ describe("for scripts", () => {
 
     expect(report).toMatchObject({
       stories: [
-        { id: "wide", before: null, after: `${folder}/wide/light/after.png` },
+        { id: "wide", before: null, after: `${folder}/wide/light/after.png`, difference: null },
         { id: "gone", status: ["removed"], share: null, before: null, after: null }
       ]
     })

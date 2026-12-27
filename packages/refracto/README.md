@@ -106,31 +106,58 @@ many modes it has, while the review app counts every screenshot. Decisions in th
     {
       "id": "button--primary",
       "mode": "dark",
+      "file": "src/Button.stories.tsx",
       "status": ["changed", "accessibility"],
       "rejected": [],
+      "error": null,
+      "issues": [
+        {
+          "rule": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.12/color-contrast",
+          "elements": [
+            {
+              "target": "button",
+              "html": "<button type=\"button\">Save</button>",
+              "message": "Element has insufficient color contrast of 3.2. Expected contrast ratio of 4.5:1",
+              "area": [16, 16, 96, 32]
+            }
+          ]
+        }
+      ],
       "share": 0.0643,
+      "sizeChanged": false,
+      "areas": [[16, 16, 96, 32]],
       "review": null,
       "before": ".refracto/runs/2026-12-24T04-19-49-793Z/images/button--primary/dark/before.png",
-      "after": ".refracto/runs/2026-12-24T04-19-49-793Z/images/button--primary/dark/after.png"
+      "after": ".refracto/runs/2026-12-24T04-19-49-793Z/images/button--primary/dark/after.png",
+      "difference": ".refracto/runs/2026-12-24T04-19-49-793Z/images/button--primary/dark/difference.png"
     }
   ]
 }
 ```
 
-| Field      | What it says                                                                                                                                                |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `branch`   | The branch of the run, or `unknown` when none was checked out                                                                                               |
-| `passed`   | Whether nothing blocks the merge. `stories` is then empty                                                                                                   |
-| `left`     | How many stories still need a decision or a fix                                                                                                             |
-| `stories`  | What keeps the run from passing, the most urgent first. A story has one entry for each mode that needs something                                            |
-| `id`       | The story's ID, which `refracto accept`, `refracto ignore`, and `refracto reject` take                                                                      |
-| `mode`     | The mode, as named in the config                                                                                                                            |
-| `status`   | What keeps the story from passing, the most urgent first: `failed`, `changed`, `accessibility`, `new`, or `removed`. Accepted and ignored ones are left out |
-| `rejected` | The ones in `status` that someone rejected. Empty when nobody rejected any                                                                                  |
-| `share`    | How much of the picture differs from the approved one, from 0 to 1. `null` when they weren't compared                                                       |
-| `review`   | The story's address in the hosted dashboard. `null` everywhere except in the workflow that saves runs for it                                                |
-| `before`   | The approved picture. For a new story after a browser upgrade, the one from the earlier browser. `null` when there isn't one                                |
-| `after`    | The picture from this run. For a failed story, what the page looked like then. `null` when there isn't one                                                  |
+| Field         | What it says                                                                                                                                                |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branch`      | The branch of the run, or `unknown` when none was checked out                                                                                               |
+| `passed`      | Whether nothing blocks the merge. `stories` is then empty                                                                                                   |
+| `left`        | How many stories still need a decision or a fix                                                                                                             |
+| `stories`     | What keeps the run from passing, the most urgent first. A story has one entry for each mode that needs something                                            |
+| `id`          | The story's ID, which `refracto accept`, `refracto ignore`, and `refracto reject` take                                                                      |
+| `mode`        | The mode, as named in the config                                                                                                                            |
+| `file`        | The file that defines the story, starting from the project's folder. `null` for a removed story, and when the Storybook doesn't say                         |
+| `status`      | What keeps the story from passing, the most urgent first: `failed`, `changed`, `accessibility`, `new`, or `removed`. Accepted and ignored ones are left out |
+| `rejected`    | The ones in `status` that someone rejected. Empty when nobody rejected any                                                                                  |
+| `error`       | Why the story failed, or why its accessibility check didn't finish. `null` when neither happened                                                            |
+| `issues`      | The accessibility issues behind `accessibility` in `status`. [Their fields](#fields-of-an-accessibility-issue) say what to fix, and where                   |
+| `share`       | How much of the picture differs from the approved one, from 0 to 1. `null` when they weren't compared                                                       |
+| `sizeChanged` | Whether the picture has another width or height than the approved one. `null` when they weren't compared                                                    |
+| `areas`       | Rectangles around everything that differs, as `[left, top, width, height]`. `null` when the pictures weren't compared                                       |
+| `review`      | The story's address in the hosted dashboard. `null` everywhere except in the workflow that saves runs for it                                                |
+| `before`      | The approved picture. For a new story after a browser upgrade, the one from the earlier browser. `null` when there isn't one                                |
+| `after`       | The picture from this run. For a failed story, what the page looked like then. `null` when there isn't one                                                  |
+| `difference`  | The picture with every different pixel in red, and the rest in light gray. `null` when nothing differs or there isn't one                                   |
 
 What is in `rejected` needs a fix in the code. So does `failed`, and `accessibility` in a story that
 [fails on every issue](#accessibility). Anything else in `status` still needs a review. For example, when someone
@@ -140,9 +167,27 @@ rejected the picture above but hasn't decided on its accessibility issues yet, `
 `left` counts whole stories. A story with anything in `rejected` doesn't count, and once a review is submitted, neither
 does one that nobody can accept, such as a failed story.
 
-`before` and `after` are PNG files, and their paths start from the project's folder. The command ends with 0 when the
-run passed and 1 when it didn't. When it can't read a run, it ends with 2, prints nothing on standard output, and says
-why on standard error.
+`before`, `after`, and `difference` are PNG files, and their paths start from the project's folder. `areas` are pixels
+of these files, so you can cut a change out of all three with the same numbers. When the size changed, an area can lie
+outside the smaller picture. An element that a story [ignores](#ignore-content-that-changes-by-itself) shows in `before`
+and `after`, but never counts as a difference.
+
+The command ends with 0 when the run passed and 1 when it didn't. When it can't read a run, it ends with 2, prints
+nothing on standard output, and says why on standard error.
+
+### Fields of an accessibility issue
+
+| Field      | What it says                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------------- |
+| `rule`     | The name of the rule in axe-core                                                               |
+| `impact`   | How much it affects people: `minor`, `moderate`, `serious`, or `critical`                      |
+| `help`     | What the rule asks for                                                                         |
+| `helpUrl`  | A page that explains the rule                                                                  |
+| `elements` | Every element that breaks the rule                                                             |
+| `target`   | A CSS selector for the element                                                                 |
+| `html`     | The element's own HTML                                                                         |
+| `message`  | What is wrong with this element                                                                |
+| `area`     | Where the element is in `after`, as `[left, top, width, height]`. `null` when it isn't visible |
 
 ## Review in the browser
 
