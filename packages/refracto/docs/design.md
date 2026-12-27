@@ -1182,7 +1182,7 @@ ways to keep the code in them:
 | Written by | Vite, with Rollup or Rolldown | webpack and Rspack, and so Next.js, Angular, and Rsbuild |
 | A piece is | A file | A module, which has its path as a name. Which modules share a file depends on the size of all of them, so only the modules count |
 | The list of stories | One script has a line for each story file | One module has a line for each story file, with the module and the IDs of the files that it needs |
-| A piece that no name leads to | Counts for every story, together with its path | A style sheet: counts for every story. A module: every story is captured, because something uses it in an unknown way. A module in a file that nothing loads: doesn't count. Any other file: every story is captured if one of them asked for it |
+| A piece that no name leads to | Counts for every story, together with its path | A style sheet: counts for every story. A module: every story is captured, because something uses it in an unknown way. A module in a file that nothing loads, or a list without files: doesn't count. Any other file: every story is captured if one of them asked for it |
 
 In the second format, the bundler gives each file an ID, and a story's line has the IDs of the files that it needs. The same
 files can get other IDs after a small edit, such as a new version of a tool. So in a story's line, Refracto compares what it
@@ -1217,6 +1217,11 @@ later removes the code around an `import()`, because it never runs, the file sta
 file, but only if nothing mentions its ID: no module that loads files, no line in a list, and neither the page nor its
 scripts, which also load files at the start or early. If any module works out an ID while the page runs, it could be the ID
 of any file, so Refracto captures every story.
+
+The same happens to a `require(name)` for which webpack finds no file. webpack writes a list without any files for it, and the
+list stays when the minifier removes the `require`. Storybook's own package for Next.js has such a list. An unused one doesn't
+count, because all it can do is fail. As soon as it has a file, webpack writes it in another way, and Refracto captures every
+story if it can't tell which ones use it.
 
 The short names that a minifier makes up for variables count as well. They can be different
 after an edit to another module in the same file, but only a full JavaScript parser could tell them from other words for
