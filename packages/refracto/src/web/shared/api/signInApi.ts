@@ -5,6 +5,14 @@ export type SignInProvider = "github" | "google"
 
 export type SignInWay = SignInProvider | "email"
 
+export interface Account {
+  id: string
+  name: string
+  email: string
+  /** Their accounts where repositories are, such as at `github.com`. */
+  connections: readonly { host: string; account: string; state: "connected" | "expired" }[]
+}
+
 /** Everything the app asks the server about signing in. It isn't about one project, so it has addresses of its own. */
 export const signInApi = createApi({
   reducerPath: "signIn",
@@ -12,6 +20,7 @@ export const signInApi = createApi({
   endpoints: (build) => ({
     /** The ways that this dashboard offers, in their order. */
     getSignInWays: build.query<SignInWay[], void>({ query: () => "/ways" }),
+    getAccount: build.query<Account, void>({ query: () => "/account" }),
     sendCode: build.mutation<void, { email: string }>({
       query: (body) => ({ url: "/code", method: "POST", body })
     }),
@@ -34,6 +43,7 @@ export const {
   useConfirmEmailMutation,
   useGetSignInWaysQuery,
   useGetUnconfirmedEmailQuery,
+  useLazyGetAccountQuery,
   useSendCodeMutation,
   useSendConfirmationMutation,
   useSignInWithCodeMutation,
@@ -43,4 +53,9 @@ export const {
 /** Leads to the provider, and back to a page of the app. */
 export function signInUrl(provider: SignInProvider, page: string): string {
   return `/auth/${provider}?${new URLSearchParams({ page }).toString()}`
+}
+
+/** Leads to GitHub to connect someone's account, and back to a page of the app. */
+export function connectUrl(page: string): string {
+  return `/auth/connections/github.com?${new URLSearchParams({ page }).toString()}`
 }

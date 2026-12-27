@@ -5,6 +5,7 @@ import { crowdedRun, reviewRun, sampleConversation, wideRun } from "../../../../
 import { decide, failsToAnswer } from "../../../../../testing/sources.ts"
 import { useReview } from "../../../useReview.ts"
 import { SubmitReviewDialog } from "./SubmitReviewDialog.tsx"
+import { useSendReview } from "./useSendReview.ts"
 
 interface SubmittedRunProps {
   run: RunDetails
@@ -12,7 +13,11 @@ interface SubmittedRunProps {
 
 /** The review comes from a hook, as on the page that owns the dialog. */
 function SubmittedRun({ run }: SubmittedRunProps) {
-  return <SubmitReviewDialog isOpen run={run} review={useReview(run)} onOpenChange={fn()} />
+  const review = useReview(run)
+
+  return (
+    <SubmitReviewDialog isOpen run={run} review={review} sending={useSendReview(run, review)} onOpenChange={fn()} />
+  )
 }
 
 const meta = {

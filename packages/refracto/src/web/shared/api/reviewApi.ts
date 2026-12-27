@@ -1,6 +1,7 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react"
 import type {
   AccessibilityOverview,
+  Approver,
   ComponentDetails,
   ComponentSummary,
   Conversation,
@@ -67,6 +68,7 @@ export const reviewApi = createApi({
       query: () => "/accessibility",
       providesTags: ["Accessibility"]
     }),
+    getApprovers: build.query<readonly Approver[], void>({ query: () => "/approvers" }),
     getTeam: build.query<readonly TeamMember[], void>({ query: () => "/team", providesTags: ["Team"] }),
     getConversations: build.query<readonly Conversation[], string>({
       query: (runId) => `/runs/${encodeURIComponent(runId)}/conversations`,
@@ -241,6 +243,7 @@ export const {
   useAddReviewRuleMutation,
   useFindPeopleQuery,
   useGetAccessibilityQuery,
+  useGetApproversQuery,
   useGetComponentQuery,
   useGetComponentsQuery,
   useGetConversationsQuery,
