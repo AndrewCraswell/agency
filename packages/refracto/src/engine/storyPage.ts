@@ -9,6 +9,7 @@ import { describeUnfinished, RESPONSE_LIMIT_MS, waitForStabilizers } from "./pag
 import {
   drawStory,
   preparePage,
+  readFailure,
   waitForStory,
   waitUntilStill,
   type Rest,
@@ -200,6 +201,12 @@ export async function openStoryPage(
     throw new Error("The story left or reloaded its page.")
   }
 
+  async function fail(failure: Extract<StoryReadiness, { status: "failed" }>) {
+    const lateHosts = requests.lateHosts()
+
+    return { ...failure, lateHosts, ...(await takeLastLook({ page, devTools }, stabilizers.screenshot)) }
+  }
+
   return {
     page,
     async capture(identity, mode, { settle = false } = {}) {
@@ -209,12 +216,16 @@ export async function openStoryPage(
       const readiness = await openStory(storyUrl(siteUrl, identity, mode), settle ? SETTLED : STILL)
 
       if (readiness.status === "failed") {
-        const lateHosts = requests.lateHosts()
-
-        return { ...readiness, lateHosts, ...(await takeLastLook({ page, devTools }, stabilizers.screenshot)) }
+        return fail(readiness)
       }
 
       await clock.time("draw", draw())
+      const lateFailure = await withLimit(page.evaluate(readFailure), timeoutMs)
+
+      if (lateFailure) {
+        return fail({ ...lateFailure, test: readiness.test })
+      }
+
       const lateHosts = requests.lateHosts()
       const takePicture = (part?: Box) => takeScreenshot({ page, devTools }, timeoutMs, stabilizers.screenshot, part)
       const image = await clock.time("screenshot", takePicture())
