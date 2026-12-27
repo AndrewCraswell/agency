@@ -2,8 +2,8 @@ import type { RepositoryAccess } from "@better-apps/refracto/contracts/repositor
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { accessByRepository } from "./accessByRepository.ts"
 
-const ada = { name: "Ada", email: "ada@example.com", token: "token-of-ada" }
-const bob = { name: "Bob", email: "bob@example.com", token: "token-of-bob" }
+const ada = { id: "ada", name: "Ada", email: "ada@example.com", token: "token-of-ada" }
+const bob = { id: "bob", name: "Bob", email: "bob@example.com", token: "token-of-bob" }
 const silent = { isGranted: false, status: 503, message: "Forge isn’t answering right now. Try again in a minute." }
 
 const cannotOpen = {

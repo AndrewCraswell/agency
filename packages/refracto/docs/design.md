@@ -985,8 +985,20 @@ to connect to it.
   nothing about a project.
 - **Who someone is and what they may do are two separate parts.** `SignIn` answers the first question and `ProjectAccess` the
   second, and the dashboard doesn't know how. Today the second one asks the repository: people who can see it can open the
-  dashboard, and people who can push to it can review. A dashboard for several companies needs other answers to both.
-- **One Worker shows one project.** Its newest 30 runs are enough for a few weeks, and fit in a Worker's memory.
+  dashboard, and people who can push to it can review. A dashboard for several companies asks for the person's role instead.
+- **Its database has only what WorkOS doesn't know**: projects, teams, guests, and who was removed. Who works at a company, and
+  as what, stays in WorkOS, so there is one place to change it. One function, `decideRole`, turns both into a role. The pages,
+  the pictures, and the Storybooks all ask it.
+- **Every address names its project**, as in `/projects/<id>/runs/<run>`. The dashboard finds the project first, then asks what the
+  person may do there. Only then does it open the project's files, through a store that ends at the project's folder. The company
+  isn't in the address, because the project says which one it belongs to. An ID says nothing about the project and is too long to
+  guess. A project that someone can't open and one that doesn't exist get the same answer.
+- **The database refuses to mix companies too.** A team and its projects have to belong to the same one, so a mistake in the code
+  can't give one company's project to the other's team.
+- **The app loads again for another project**, instead of switching in place. So nothing of the first project is left in memory.
+  What the browser keeps, such as an unfinished review, is saved for each project, because two projects can have a run of the
+  same ID.
+- **A project shows its newest 30 runs.** They are enough for a few weeks, and fit in a Worker's memory.
 
 ## Finding the Storybooks in a repository
 
@@ -1057,7 +1069,7 @@ and a Cloudflare Worker, so it waits for approval to create them.
 | Capture runners | Local Playwright | One shared Linux image | The same image on cloud servers, Playwright Workspaces on Azure |
 | Blob storage | Local folder | Cloudflare R2 | Azure Blob, other S3-compatible |
 | Records | Local files | Runs in Cloudflare R2, baselines on a GitHub branch | |
-| Dashboard | On your own computer | Cloudflare Workers | Several projects in one |
+| Dashboard | On your own computer | Cloudflare Workers, for one project or for several companies | |
 | CI | Exit codes | GitHub Actions, for any repository | Azure DevOps, generic fallback |
 | Reports | JSON, JUnit | | SARIF |
 | Storybook publishing | | Cloudflare R2, for people who can see the repository | Cloudflare Workers Previews, other hosts |

@@ -1,5 +1,5 @@
 import type { RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
-import type { Permission, ProjectAccess } from "./projectAccess.ts"
+import { withoutKey, type Permission, type ProjectAccess } from "./projectAccess.ts"
 
 const ACCESS_LIFE_MS = 5 * 60_000
 
@@ -13,12 +13,6 @@ export interface AccessByRepositoryOptions {
 export function accessByRepository({ host, repository }: AccessByRepositoryOptions): ProjectAccess {
   // Cloudflare keeps a Worker running between requests, so this saves asking the host for every picture.
   const known = new Map<string, { access: RepositoryAccess; checkedAt: number }>()
-
-  const withoutKey: Permission = {
-    isGranted: false,
-    status: 403,
-    message: `You signed in without ${host.name}, so you can’t open the reviews of ${repository} yet.`
-  }
 
   async function readAccess(token: string): Promise<RepositoryAccess | null> {
     const access = await host.readAccess(token, repository)
@@ -45,7 +39,7 @@ export function accessByRepository({ host, repository }: AccessByRepositoryOptio
   return {
     async canOpen({ token }) {
       if (token === null) {
-        return withoutKey
+        return withoutKey(host.name, repository)
       }
 
       const earlier = known.get(token)
@@ -59,7 +53,7 @@ export function accessByRepository({ host, repository }: AccessByRepositoryOptio
     },
     async canReview({ token }) {
       if (token === null) {
-        return withoutKey
+        return withoutKey(host.name, repository)
       }
 
       return decide(

@@ -1,60 +1,19 @@
-import { createHash } from "node:crypto"
 import { createServer } from "node:http"
 import { json } from "node:stream/consumers"
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
-import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
 import type { RunStorybook } from "@better-apps/refracto/review/model"
 import { describe, expect, it, onTestFinished } from "vite-plus/test"
 import { accessByRepository } from "./accessByRepository.ts"
 import { createDashboard } from "./dashboard.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
+import { image, picture, run } from "./fixtures/shopRun.ts"
+import { openProject } from "./projectPages.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
 import type { Session, SignIn } from "./signIn.ts"
 
 const ORIGIN = "https://refracto.example.com"
-const picture = new Uint8Array(32).fill(1)
-const image = createHash("sha256").update(picture).digest("hex")
-
-const newStory: StoryResult = {
-  key: "button--primary/default",
-  storyId: "button--primary",
-  title: "Button",
-  name: "Primary",
-  mode: "default",
-  file: null,
-  hasTest: false,
-  durationMs: 1,
-  baseline: null,
-  acceptedViolations: {},
-  outcome: {
-    status: "captured",
-    visual: { status: "new", image, previous: null },
-    accessibility: { status: "off" },
-    content: null
-  },
-  decisions: { image: null, violations: null }
-}
-
-const run: RunRecord = {
-  formatVersion: 1,
-  id: "2026-01-01",
-  project: "shop",
-  branch: "feature/buttons",
-  commit: "abc",
-  title: "Bigger buttons",
-  author: null,
-  startedAt: "2026-01-01T00:00:00.000Z",
-  captureMs: 1,
-  workers: 1,
-  environment: { id: "linux-a", os: "linux", browser: "chromium", browserVersion: "151" },
-  modes: { default: { viewport: { width: 1280, height: 800 } } },
-  externalHosts: [],
-  unreachableHosts: [],
-  results: [newStory],
-  review: null
-}
 
 /** Stands in for GitHub. Ada can push to the shop's repository, Bob can only see it, and Eve only has one of her own. */
 async function startFakeGithub() {
@@ -134,6 +93,21 @@ async function openDashboardOf(
   const host = githubHost({ apiUrl: github.url })
   const objects = projectObjects(r2Binding(bucket), company)
 
+  const project = openProject({
+    id: company.project,
+    name: "@contoso/shop",
+    objects,
+    access: accessByRepository({ host, repository: company.repository }),
+    storybooks: {
+      isolatesRuns,
+      has: async (runId) => runId !== run.id,
+      letIn: async (runId, page) => `https://storybooks.example.com/${runId}/${page}`
+    },
+    host,
+    repository: company.repository,
+    folder: "apps/shop"
+  })
+
   const answer = createDashboard({
     assets: {
       fetch: async ({ url }) =>
@@ -141,7 +115,6 @@ async function openDashboardOf(
           ? new Response(picture)
           : new Response("<!doctype html>", { headers: { "content-type": "text/html" } })
     },
-    objects,
     signIn: {
       usesApp: false,
       ways: ["github"],
@@ -151,22 +124,15 @@ async function openDashboardOf(
         const name = headers.get("x-person")
 
         return name
-          ? { reviewer: { name, email: `${name}@example.com`, token: `token-of-${name}` }, renewedCookie: null }
+          ? {
+              reviewer: { id: name, name, email: `${name}@example.com`, token: `token-of-${name}` },
+              renewedCookie: null
+            }
           : null
       },
       ...signIn
     },
-    access: accessByRepository({ host, repository: company.repository }),
-    storybooks: {
-      isolatesRuns,
-      has: async (runId) => runId !== run.id,
-      letIn: async (runId, page) => `https://storybooks.example.com/${runId}/${page}`
-    },
-    projectId: company.project,
-    project: "@contoso/shop",
-    host,
-    repository: company.repository,
-    folder: "apps/shop"
+    findProject: async (id) => (id === null || id === company.project ? project : null)
   })
 
   const send = (path: string, person?: string, init: RequestInit = {}) =>
@@ -301,8 +267,11 @@ it("links every run to its own Storybook, if it has one", async () => {
   const read = async (path: string): Promise<{ storybook: RunStorybook }> => await (await send(path, "bob")).json()
 
   expect((await read(`/api/runs/${run.id}`)).storybook).toEqual({ state: "missing" })
-  expect((await read(`/api/runs/${other}`)).storybook).toEqual({ state: "ready", url: `/storybooks/${other}` })
-  expect((await read("/api/project")).storybook).toEqual({ state: "ready", url: `/storybooks/${other}` })
+  expect((await read(`/api/runs/${other}`)).storybook).toEqual({
+    state: "ready",
+    url: `/projects/shop/storybooks/${other}`
+  })
+  expect((await read("/api/project")).storybook).toEqual({ state: "ready", url: `/projects/shop/storybooks/${other}` })
 })
 
 it("opens the Storybook of a run while its pictures are taken", async () => {
@@ -312,7 +281,7 @@ it("opens the Storybook of a run while its pictures are taken", async () => {
 
   expect(await (await send(`/api/runs/${id}`, "bob")).json()).toMatchObject({
     outcome: "capturing",
-    storybook: { state: "ready", url: `/storybooks/${id}` }
+    storybook: { state: "ready", url: `/projects/shop/storybooks/${id}` }
   })
   expect((await send(`/storybooks/${id}/`, "bob")).headers.get("location")).toBe(
     `https://storybooks.example.com/${id}/`
@@ -379,8 +348,8 @@ it("opens a Storybook at an address with the project's ID, but not one of anothe
   const id = "2026-01-07T12-00-00-000Z"
   await saveRun({ ...run, id })
 
-  expect((await send(`/storybooks/shop/${id}/`, "bob")).headers.get("location")).toContain(id)
-  expect((await send(`/storybooks/rival/${id}/`, "bob")).status).toBe(404)
+  expect((await send(`/projects/shop/storybooks/${id}/`, "bob")).headers.get("location")).toContain(id)
+  expect((await send(`/projects/rival/storybooks/${id}/`, "bob")).status).toBe(404)
 })
 
 describe("another company in the same bucket", () => {
@@ -478,7 +447,7 @@ describe("signing in on a page of the app", () => {
   })
 
   it("sends a renewed session along, and lets no cache keep it", async () => {
-    const reviewer = { name: "ada", email: "ada@example.com", token: "token-of-ada" }
+    const reviewer = { id: "ada", name: "ada", email: "ada@example.com", token: "token-of-ada" }
     const findSession = async () => ({ reviewer, renewedCookie: "session=new; HttpOnly" })
     const { send } = await openDashboard({ signIn: { findSession } })
     const answer = await send(`/api/pictures/${image}`)
@@ -497,7 +466,7 @@ describe("signing in on a page of the app", () => {
   })
 
   it("explains why someone without a key to the repository can't open the project", async () => {
-    const reviewer = { name: "bo", email: "bo@example.com", token: null }
+    const reviewer = { id: "bo", name: "bo", email: "bo@example.com", token: null }
     const { send } = await openDashboard({ signIn: { findSession: async () => ({ reviewer, renewedCookie: null }) } })
     const answer = await send(`/api/runs/${run.id}`)
 

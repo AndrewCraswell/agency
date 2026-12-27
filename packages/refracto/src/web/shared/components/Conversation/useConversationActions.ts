@@ -35,8 +35,8 @@ export function useConversationActions(runId: string, conversation: Conversation
     },
     setBlocking: (isBlocking: boolean) => save("The change wasn’t saved", () => change({ isBlocking })),
     async copyLink(this: void) {
-      const { href } = router.buildLocation(linkToConversation(runId, conversation))
-      const link = new URL(href, window.location.origin).href
+      const { publicHref } = router.buildLocation(linkToConversation(runId, conversation))
+      const link = new URL(publicHref, window.location.origin).href
 
       if (await save("The link wasn’t copied", () => navigator.clipboard.writeText(link))) {
         notify({ title: "Link copied" })

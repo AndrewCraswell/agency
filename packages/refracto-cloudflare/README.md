@@ -46,8 +46,8 @@ later, because the files don't move along.
 | `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` | From the GitHub App below. The second one is a secret                                                                                                                                                                                                            |
 | `SIGN_IN_SECRET`                              | A random text with at least 32 characters that encrypts the cookies. A secret                                                                                                                                                                                    |
 
-Turn on the `nodejs_compat` setting. The Worker is between 500 and 600 KB compressed. If a setting is missing, the
-dashboard's page names it.
+Turn on the `nodejs_compat` setting. The Worker is about 650 KB compressed. If a setting is missing, the dashboard's
+page names it.
 
 These are the settings for Cloudflare's `cf` CLI, in a `cloudflare.config.ts`:
 
@@ -80,27 +80,62 @@ Virginia, all of them did.
 The GitHub App needs read and write access to **Contents**, and read access to **Email addresses**. Its callback address
 is `<ADDRESS>/auth/callback/github`. Install it on the repository.
 
-### Sign in with WorkOS
+### Several companies in one dashboard
 
-This is for a dashboard that serves several companies, and it isn't finished. People can sign in, but they can't open a
-project yet. Keep GitHub's sign-in until then.
+This isn't finished. People can sign in, and the dashboard knows which projects are theirs, but it can't show them the
+runs yet. Keep the dashboard of one project until then.
 
-With `SIGN_IN` set to `workos`, people sign in through [WorkOS](https://workos.com) with GitHub, Google, or a code by
-email. The Worker then needs these two settings instead of GitHub's:
+With `SIGN_IN` set to `workos`, one dashboard serves many companies. People sign in through [WorkOS](https://workos.com)
+with GitHub, Google, or a code by email. The Worker finds each project in its own database, so it doesn't need
+`ORGANIZATION`, `PROJECT`, `REPOSITORY`, `FOLDER`, and GitHub's settings. It needs these instead:
 
-| Name               | What it is                                          |
-| ------------------ | --------------------------------------------------- |
-| `WORKOS_CLIENT_ID` | The client ID of the WorkOS environment             |
-| `WORKOS_API_KEY`   | An API key of the same environment. It is a secret. |
+| Name               | What it is                                                                                         |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| `DATABASE`         | A D1 database, as in `DATABASE: bindings.d1({ name: "refracto" })`                                 |
+| `WORKOS_CLIENT_ID` | The client ID of the WorkOS environment                                                            |
+| `WORKOS_API_KEY`   | An API key of the same environment. It is a secret                                                 |
+| `PROJECT_ID`       | Only for a dashboard that had one project before. Links without a project keep leading to this one |
 
-In WorkOS, add `<ADDRESS>/auth/callback` as a redirect address, turn on GitHub, Google, and Magic Auth, and let access
-tokens last 5 minutes. Someone who loses their access keeps their pages for as long as that.
+Create the database near the Worker's `placement`. Then add its tables, and do it again before each new version of the
+Worker:
+
+```sh
+cf d1 migrations apply <database-id> --dir packages/refracto-cloudflare/migrations
+```
+
+In WorkOS:
+
+- Add `<ADDRESS>/auth/callback` as a redirect address.
+- Turn on GitHub, Google, and Magic Auth, and require people to confirm their email address. An invitation to a project
+  goes to an address, so nobody may sign in with one that isn't theirs.
+- Let access tokens last 5 minutes. Someone who loses their access keeps their pages for as long as that.
+- Add the roles `admin`, `reviewer`, and `viewer`. Someone with any other role can only look.
+
+Every address of a project starts with `/projects/<id>/`. To save a project's runs from GitHub, set `REFRACTO_ADDRESS`
+to `<ADDRESS>/projects/<id>`, so that the links in its pull requests lead there.
+
+To change the tables, edit `src/database/schema.ts` and run `pnpm db:generate --name <what changed>`.
 
 ## Who can do what
+
+In a dashboard of one project:
 
 - Whoever can see the repository on GitHub can open the dashboard and the Storybooks.
 - Whoever can push to the repository can review. An approval is a commit with the reviewer's own access, so GitHub
   checks it again, and the rules for protected branches apply.
+
+In a dashboard of several companies:
+
+- Admins can open and review every project of their company.
+- Reviewers can review, and viewers can only look. They see the projects that are open to everyone in the company, and
+  those of their teams. A team decides which projects someone sees, and not what they may do there.
+- A guest only has the projects that they were invited to, as a reviewer or a viewer.
+- Someone whom an admin removes can't review from that moment, and can't look after at most 5 minutes. They stay out,
+  even with a new account for the same address, until an admin invites them again.
+- A project that someone can't open looks as if it didn't exist.
+
+In both:
+
 - Nobody can approve changes on the main branch, or on a fork. For a fork, accept the changes on your computer.
 - Nobody can open the Storybook of a pull request from a fork, unless
   [each run has an address of its own](#storybooks-of-forks). Its pictures and results are in the dashboard.

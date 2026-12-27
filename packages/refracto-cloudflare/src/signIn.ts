@@ -1,6 +1,9 @@
 /** Someone who signed in. */
 export interface Reviewer {
+  /** Stays the same when their name or their address changes. */
+  id: string
   name: string
+  /** Theirs for sure. Nobody can sign in with an address that they haven't confirmed. */
   email: string
   /**
    * Their own key to the repository. It says what they may do there, and their approvals are committed with it. Null when

@@ -1,5 +1,6 @@
 import { createEmulator, type Emulator, type EmulatorSeedConfig } from "@workos/emulate"
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
+import { connectWorkos } from "./connectWorkos.ts"
 import { openBrowser as openBrowserAt } from "./fixtures/openBrowser.ts"
 import { workosSignIn } from "./workosSignIn.ts"
 
@@ -31,10 +32,12 @@ async function startWorkos(seed: EmulatorSeedConfig = { users: [ADA] }) {
 const openSignIn = (secret = SECRET) =>
   workosSignIn({
     address: ADDRESS,
-    clientId: CLIENT,
-    apiKey: workos.apiKey,
     secret,
-    server: { apiHostname: "localhost", port: Number(new URL(workos.url).port), https: false }
+    workos: connectWorkos({
+      clientId: CLIENT,
+      apiKey: workos.apiKey,
+      server: { apiHostname: "localhost", port: Number(new URL(workos.url).port), https: false }
+    })
   })
 
 beforeEach(() => startWorkos())
@@ -99,7 +102,7 @@ it.each([
   expect(address.searchParams.get("code_challenge_method")).toBe("S256")
   expect(readLocation(back)).toBe(`${ADDRESS}/runs/7?view=split&zoom=2`)
   expect(await signIn.findSession(browser.toRequest("/runs/7"))).toEqual({
-    reviewer: { name: "Ada Kowalski", email: ADA.email, token: null },
+    reviewer: { id: expect.stringMatching(/^user_/), name: "Ada Kowalski", email: ADA.email, token: null },
     renewedCookie: null
   })
 })
@@ -225,6 +228,17 @@ it("asks for a code when WorkOS doesn't know yet whose address it is", async () 
 
   expect(used.status).toBe(401)
   expect(await used.json()).toEqual({ message: "This took too long. Sign in again." })
+})
+
+it("lets nobody in whose address WorkOS hasn't checked", async () => {
+  vi.spyOn(console, "error").mockReturnValue()
+  await workos.close()
+  await startWorkos({ users: [{ ...ADA, email_verified: false }] })
+  const browser = openBrowser()
+  const { back } = await comeBack(browser, "/runs")
+
+  expect(readLocation(back)).toBe(`${ADDRESS}/sign-in?problem=unavailable&page=%2Fruns`)
+  expect(browser.cookies.size).toBe(0)
 })
 
 it("sends no new code when there is no address to confirm", async () => {

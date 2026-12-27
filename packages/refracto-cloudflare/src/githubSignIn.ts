@@ -80,7 +80,7 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
       const { accessToken } = await auth.api.getAccessToken({ body: { useAccountCookie: true }, headers })
 
       return {
-        reviewer: { name: session.user.name, email: session.user.email, token: accessToken },
+        reviewer: { id: session.user.id, name: session.user.name, email: session.user.email, token: accessToken },
         renewedCookie: null
       }
     }

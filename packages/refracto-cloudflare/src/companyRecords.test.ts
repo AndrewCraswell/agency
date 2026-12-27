@@ -1,0 +1,155 @@
+import { beforeEach, describe, expect, it } from "vite-plus/test"
+import { companyRecords, createId, type CompanyRecords, type D1Database } from "./companyRecords.ts"
+import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
+
+const ADA = { id: "user_ada", email: "ada@contoso.example" }
+const PLACE = { host: "github", repositoryId: "1", repository: "contoso/shop", folder: "apps/shop" }
+const EVERYONE = { isRemoved: false, isInAudience: true, guestRole: null }
+const NOBODY = { isRemoved: false, isInAudience: false, guestRole: null }
+
+let database: D1Database
+let records: CompanyRecords
+
+/** Every test starts with two companies, each with one project. */
+beforeEach(async () => {
+  database = await memoryDatabase()
+  records = companyRecords(database)
+  await records.addOrganization({ id: "contoso", workosId: "org_contoso", name: "Contoso" })
+  await records.addOrganization({ id: "fabrikam", workosId: "org_fabrikam", name: "Fabrikam" })
+})
+
+const addShop = (changes = {}) =>
+  records.addProject({ organizationId: "contoso", name: "Shop", ...PLACE, ...changes }).then((id) => id!)
+
+it("finds a project with the company that it belongs to", async () => {
+  const id = await addShop()
+
+  expect(id).toMatch(/^[a-z\d]{20}$/)
+  expect(await records.findProject(id)).toEqual({
+    id,
+    organizationId: "contoso",
+    workosOrganizationId: "org_contoso",
+    name: "Shop",
+    ...PLACE,
+    isOpenToEveryone: true
+  })
+  expect(await records.findProject("nowhere")).toBeNull()
+  expect(await records.findGrants("nowhere", ADA)).toBeNull()
+})
+
+it("lets a folder of a repository belong to one project only, whichever company asks", async () => {
+  await addShop()
+
+  expect(await addShop({ organizationId: "fabrikam", repository: "contoso/renamed" })).toBeNull()
+  expect(await addShop({ organizationId: "fabrikam", folder: "apps/other" })).not.toBeNull()
+})
+
+/** A Storybook's address only names the project, so two companies with the same ID could open each other's. */
+it("has every project's ID only once in all companies", async () => {
+  const id = await addShop()
+  const takeId = database.prepare("update projects set id = ? where organization_id = 'fabrikam'").bind(id)
+  const theirs = await addShop({ organizationId: "fabrikam", folder: "apps/other" })
+
+  await expect(takeId.run()).rejects.toThrow("UNIQUE constraint failed: projects.id")
+  expect(await records.findProject(theirs)).toMatchObject({ organizationId: "fabrikam" })
+  expect(await records.findProject(id)).toMatchObject({ organizationId: "contoso" })
+})
+
+it("makes an ID that fits into the name of a host, and never the same twice", () => {
+  const ids = Array.from({ length: 1000 }, createId)
+
+  expect(new Set(ids).size).toBe(1000)
+  expect(ids.every((id) => /^[a-z\d]{20}$/.test(id))).toBe(true)
+})
+
+describe("teams", () => {
+  it("open a project that isn't open to everyone", async () => {
+    const [id, other] = [await addShop({ isOpenToEveryone: false }), await addShop({ folder: "apps/other" })]
+
+    expect(await records.findGrants(id, ADA)).toEqual(NOBODY)
+
+    await records.addTeam({ organizationId: "contoso", name: "Checkout", people: [ADA.id], projects: [other] })
+
+    expect(await records.findGrants(id, ADA)).toEqual(NOBODY)
+
+    const team = await records.addTeam({ organizationId: "contoso", name: "Shop", people: [ADA.id], projects: [id] })
+
+    expect(await records.findGrants(id, ADA)).toEqual(EVERYONE)
+    expect(await records.findGrants(id, { ...ADA, id: "user_bob" })).toEqual(NOBODY)
+
+    await records.deleteTeam("fabrikam", team)
+
+    expect(await records.findGrants(id, ADA)).toEqual(EVERYONE)
+
+    await records.deleteTeam("contoso", team)
+
+    expect(await records.findGrants(id, ADA)).toEqual(NOBODY)
+  })
+
+  it("can have all projects of their company, later ones too, but none of another company", async () => {
+    await records.addTeam({ organizationId: "contoso", name: "Design", hasAllProjects: true, people: [ADA.id] })
+    const id = await addShop({ isOpenToEveryone: false })
+    const theirs = await addShop({ organizationId: "fabrikam", folder: "", isOpenToEveryone: false })
+
+    expect(await records.findGrants(id, ADA)).toEqual(EVERYONE)
+    expect(await records.findGrants(theirs, ADA)).toEqual(NOBODY)
+  })
+
+  it("can't be given the project of another company", async () => {
+    const theirs = await addShop({ organizationId: "fabrikam", isOpenToEveryone: false })
+    const team = { organizationId: "contoso", name: "Thieves", people: [ADA.id], projects: [theirs] }
+
+    await expect(records.addTeam(team)).rejects.toThrow("FOREIGN KEY constraint failed")
+    expect(await records.findGrants(theirs, ADA)).toEqual(NOBODY)
+    // Nothing of the team is left behind, so its name is free.
+    await expect(records.addTeam({ ...team, projects: [] })).resolves.toMatch(/^[a-z\d]{20}$/)
+  })
+})
+
+describe("guests", () => {
+  it("see the project that they were invited to, by any spelling of their address", async () => {
+    const [id, other] = [await addShop(), await addShop({ folder: "apps/other" })]
+    const guest = { id: "user_kim", email: "Kim@agency.example" }
+    await records.inviteGuest(id, " kim@Agency.example", "viewer")
+
+    expect(await records.findGrants(id, guest)).toMatchObject({ guestRole: "viewer" })
+    expect(await records.findGrants(other, guest)).toMatchObject({ guestRole: null })
+
+    await records.inviteGuest(id, guest.email, "reviewer")
+
+    expect(await records.findGrants(id, guest)).toMatchObject({ guestRole: "reviewer" })
+  })
+})
+
+describe("someone who was removed", () => {
+  it("loses their teams and invitations in this company, and no others", async () => {
+    const id = await addShop({ isOpenToEveryone: false })
+    const theirs = await addShop({ organizationId: "fabrikam", folder: "", isOpenToEveryone: false })
+    await records.addTeam({ organizationId: "contoso", name: "Shop", people: [ADA.id], projects: [id] })
+    await records.addTeam({ organizationId: "fabrikam", name: "Shop", people: [ADA.id], projects: [theirs] })
+    await records.inviteGuest(id, ADA.email, "reviewer")
+    await records.inviteGuest(theirs, ADA.email, "viewer")
+
+    await records.removePerson("contoso", ADA)
+
+    expect(await records.findGrants(id, ADA)).toEqual({ ...NOBODY, isRemoved: true })
+    expect(await records.findGrants(theirs, ADA)).toEqual({ ...EVERYONE, guestRole: "viewer" })
+  })
+
+  it("stays out with a new account or a new address, until someone invites them again", async () => {
+    const id = await addShop()
+    await records.removePerson("contoso", ADA)
+    await records.removePerson("contoso", ADA)
+
+    expect(await records.findGrants(id, { id: "user_new", email: "ADA@contoso.example" })).toMatchObject({
+      isRemoved: true
+    })
+    expect(await records.findGrants(id, { id: ADA.id, email: "lovelace@contoso.example" })).toMatchObject({
+      isRemoved: true
+    })
+
+    await records.readmitPerson("contoso", ADA.email)
+
+    expect(await records.findGrants(id, ADA)).toEqual(EVERYONE)
+  })
+})

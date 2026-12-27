@@ -52,6 +52,49 @@ describe("finding the way", () => {
   })
 })
 
+describe("in one of many projects", () => {
+  it("keeps every address in the project", async () => {
+    const { page } = await openApp("/projects/shop/runs")
+    const asked: string[] = []
+    page.on("request", (request) => asked.push(new URL(request.url()).pathname))
+    const main = page.getByRole("navigation", { name: "Main" })
+
+    expect(await main.getByRole("link", { name: "Library" }).getAttribute("href")).toBe("/projects/shop/library")
+
+    await page.getByRole("searchbox", { name: "Filter" }).first().fill("tabs")
+    await expect.poll(() => new URL(page.url()).search).toBe("?filter=tabs")
+    expect(pathOf(page)()).toBe("/projects/shop/runs")
+
+    await main.getByText("Library").click()
+    await expect.poll(pathOf(page)).toBe("/projects/shop/library")
+    await page.goBack()
+    await expect.poll(pathOf(page)).toBe("/projects/shop/runs")
+
+    await page.keyboard.press("Control+k")
+    await page.keyboard.type("tabs vert")
+    await page.getByRole("option", { name: "Tabs vertical" }).waitFor()
+    await page.keyboard.press("Enter")
+
+    await expect.poll(pathOf(page)).toBe("/projects/shop/runs/1042/tabs--vertical")
+    expect(asked.filter((pathname) => pathname.startsWith("/api/"))).toEqual([])
+    expect(asked).toContain("/projects/shop/api/runs/1042")
+  })
+
+  it("keeps an unfinished review out of another project’s run with the same ID", async () => {
+    const { page, goTo } = await openApp("/projects/shop/runs/1041/dialog--focus")
+    const progress = page.getByRole("progressbar", { name: "Reviewed" })
+    const readProgress = () => progress.getAttribute("aria-valuetext")
+    await page.getByRole("button", { name: "Approve", exact: true }).click()
+    await expect.poll(readProgress).toBe("1 of 5 reviewed")
+
+    await goTo("/projects/rival/runs/1041/dialog--focus")
+    await expect.poll(readProgress).toBe("0 of 5 reviewed")
+
+    await goTo("/projects/shop/runs/1041/dialog--focus")
+    await expect.poll(readProgress).toBe("1 of 5 reviewed")
+  })
+})
+
 describe("what isn’t built yet", () => {
   it("says so when someone tries it, and stays where it was", async () => {
     const { page } = await openApp("/runs", { source: { startRun: async () => notImplemented("startRun") } })

@@ -10,6 +10,7 @@
     "./storybooksIn": "./src/storybooksIn.ts"
   },
   "files": [
+    "migrations",
     "src"
   ],
   "engines": {
@@ -19,6 +20,7 @@
     "check:format": "vp fmt --check .",
     "check:types": "tsc --noEmit",
     "check:unused": "knip --directory ../.. --workspace packages/refracto-cloudflare",
+    "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
     "lint": "vp lint --max-warnings=0",
     "test": "vp test run",
     "test:coverage": "vp test run --coverage",
@@ -28,13 +30,15 @@
     "@aws-sdk/client-s3": "^3.900.0",
     "@better-apps/refracto": "workspace:*",
     "@workos-inc/node": "^12.6.0",
-    "better-auth": "^1.7.31"
+    "better-auth": "^1.7.31",
+    "drizzle-orm": "^0.45.2"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@workos/emulate": "^0.25.0",
+    "drizzle-kit": "^0.31.10",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "vite-plus": "catalog:"
