@@ -38,8 +38,16 @@ export interface PicturedStory extends CommentStory {
  */
 export interface ReviewComment {
   dashboardUrl: string
+  /** How the run is going. `passed` means that nothing needs a review. */
+  state: "capturing" | "passed" | "review" | "stopped"
   title: string
-  isApproved: boolean
+  commit: string
+  /** How many stories the run has, and how many need a review. Null without results. */
+  stories: { toReview: number; total: number } | null
+  /** Where to go from here, such as the review or the log. */
+  link: { label: string; url: string }
+  /** Null while nobody can open it. */
+  storybookUrl: string | null
   /** The most urgent stories that have pictures. */
   pictured: readonly PicturedStory[]
   listed: readonly CommentStory[]
@@ -47,11 +55,7 @@ export interface ReviewComment {
   more: { count: number; url: string } | null
   /** Whether the list can start folded below the pictures. */
   canFoldList: boolean
-  buttons: readonly (CommentImage & { url: string })[]
   note: string | null
-  commit: string
-  /** Comes after the commit. */
-  link: { label: string; url: string } | null
 }
 
 /** Shows how a run is going on its pull request. Each host has an adapter. */

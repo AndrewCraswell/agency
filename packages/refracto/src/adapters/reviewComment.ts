@@ -3,8 +3,8 @@ import type { PicturesToReview, RunSummary, StoryToReview } from "../contracts/r
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { isForkBranch } from "../forkBranch.ts"
 import { formatShare } from "../formatShare.ts"
-import { plural } from "../plural.ts"
 import { runAddress, storyAddress, storybookAddress } from "../reviewAddress.ts"
+import { CARD_ACTIONS, nameCard } from "./commentCard.ts"
 import { describeCommentPicture } from "./commentPicture.ts"
 
 const MOST_PICTURES = 3
@@ -31,46 +31,41 @@ export interface CommentSubject extends Pick<RunRecord, "id" | "branch" | "commi
 
 /** The pictures aren't done yet, but the Storybook can already be opened. */
 export function describeCapturing(subject: CommentSubject): ReviewComment {
-  return describe(subject, { title: "Taking pictures" })
+  return describe(subject, { state: "capturing" })
 }
 
 /** The run ended without results. */
 export function describeStopped(subject: CommentSubject, logUrl: string): ReviewComment {
-  return describe(subject, { title: "This run didn’t finish", link: { label: "open the log", url: logUrl } })
+  return describe(subject, { state: "stopped", link: { label: CARD_ACTIONS.stopped, url: logUrl } })
 }
 
 /** Nothing needs a review. Without results, the change touched nothing that the stories load. */
-export function describeEnd(subject: CommentSubject, hasResults: boolean): ReviewComment {
-  const url = runAddress(subject.dashboardUrl, subject.id)
-
-  return describe(subject, {
-    title: "Nothing to review",
-    isApproved: true,
-    link: hasResults ? { label: "open the run", url } : null
-  })
+export function describeEnd(subject: CommentSubject, run: Pick<RunRecord, "results"> | null): ReviewComment {
+  return run
+    ? describe(subject, { state: "passed", stories: { toReview: 0, total: countStories(run) } })
+    : describe(subject, { state: "passed", link: { label: "Open Refracto", url: subject.dashboardUrl } })
 }
 
 /** Shows what to review: pictures of the most urgent stories, and the names of the others. */
 export function describeReview(
   subject: CommentSubject,
-  { results }: Pick<RunRecord, "results">,
+  run: Pick<RunRecord, "results">,
   { toReview }: Pick<RunSummary, "toReview">
 ): ReviewComment {
   const { dashboardUrl, id, branch } = subject
-  const total = new Set(results.map(({ storyId }) => storyId)).size
   const url = runAddress(dashboardUrl, id)
   const shown = toReview.filter(({ pictures }) => pictures !== null).slice(0, MOST_PICTURES)
   const listed = toReview.filter((story) => !shown.includes(story))
   const left = listed.length - MOST_LISTED
 
   return describe(subject, {
-    title: `${toReview.length} of ${plural(total, "story", "stories")} to review`,
+    state: "review",
+    stories: { toReview: toReview.length, total: countStories(run) },
     pictured: shown.map((story) => addPictures(describeStory(story, url), story.pictures!, dashboardUrl)),
     listed: listed.slice(0, MOST_LISTED).map((story) => describeStory(story, url)),
     more: left > 0 ? { count: left, url } : null,
     // Nobody can approve a failure, so it must not stay hidden.
     canFoldList: !listed.some(({ reasons }) => reasons.includes("failed")),
-    buttons: [{ name: "review", label: "Open the review", url }, ...storybookButtons(subject)],
     note: isForkBranch(branch)
       ? "This pull request comes from a fork. Approve its changes on your computer, and push them to the fork."
       : null
@@ -78,26 +73,30 @@ export function describeReview(
 }
 
 function describe(
-  subject: CommentSubject,
-  content: Partial<ReviewComment> & Pick<ReviewComment, "title">
+  { dashboardUrl, id, commit, hasStorybook }: CommentSubject,
+  content: Omit<Partial<ReviewComment>, "title"> & Pick<ReviewComment, "state">
 ): ReviewComment {
+  const { state, stories = null } = content
+
   return {
-    dashboardUrl: subject.dashboardUrl,
-    isApproved: false,
+    dashboardUrl,
+    title: nameCard({ state, stories }),
+    commit: commit.slice(0, 7),
+    stories,
+    link: { label: CARD_ACTIONS[state], url: runAddress(dashboardUrl, id) },
+    storybookUrl: hasStorybook ? storybookAddress(dashboardUrl, id) : null,
     pictured: [],
     listed: [],
     more: null,
     canFoldList: true,
-    buttons: storybookButtons(subject),
     note: null,
-    commit: subject.commit.slice(0, 7),
-    link: null,
     ...content
   }
 }
 
-function storybookButtons({ dashboardUrl, id, hasStorybook }: CommentSubject): ReviewComment["buttons"] {
-  return hasStorybook ? [{ name: "storybook", label: "Open Storybook", url: storybookAddress(dashboardUrl, id) }] : []
+/** A story can have several results, such as one for each size. */
+function countStories({ results }: Pick<RunRecord, "results">): number {
+  return new Set(results.map(({ storyId }) => storyId)).size
 }
 
 function describeStory(story: StoryToReview, reviewUrl: string): CommentStory {

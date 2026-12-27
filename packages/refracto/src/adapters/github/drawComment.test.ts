@@ -15,7 +15,7 @@ const page = "https://refracto.example.com"
 const subject: CommentSubject = {
   id: "run-1",
   branch: "buttons",
-  commit: "new",
+  commit: "97b93b9c0ffee",
   dashboardUrl: page,
   hasStorybook: true
 }
@@ -49,31 +49,68 @@ function readRows(comment: string): string[] {
     )
 }
 
-it("leads to the Storybook and to the run", () => {
-  const openStorybook = `<a href="${page}/storybooks/run-1/"><img src="${page}/comment/storybook.svg"`
-  const openReview = `<a href="${page}/runs/run-1"><img src="${page}/comment/review.svg"`
-  const capturing = drawComment(describeCapturing(subject))
+/** Where each part of the card leads, and what it says where images don't load. */
+function readCard(comment: string): string[][] {
+  const [card = ""] = comment.split("\n")
 
-  expect(capturing).toMatch(/^<h3>.* Taking pictures<\/h3>/)
-  expect(capturing).toContain(openStorybook)
+  return [...card.matchAll(/<a href="([^"]+)"><img src="([^"]+)" width="([^"]+)"[^>]*? alt="([^"]+)"><\/a>/g)].map(
+    ([, ...parts]) => parts
+  )
+}
 
-  const review = drawReview([story("Button", "Primary")])
+it("starts with a card that leads to the run and to its Storybook", () => {
+  const run = `${page}/runs/run-1`
+  const storybook = [`${page}/storybooks/run-1/`, `${page}/comment/card-storybook.svg`, "26%", "Open Storybook"]
+  const results = ["a", "a", "b"].map((storyId) => createResult({ storyId }))
 
-  expect(review).toContain("1 of 0 stories to review")
-  expect(review.indexOf(openReview)).toBeGreaterThan(0)
-  expect(review.indexOf(openStorybook)).toBeGreaterThan(review.indexOf(openReview))
+  expect(readCard(drawComment(describeCapturing(subject)))).toEqual([
+    [
+      run,
+      `${page}/comment/cards/97b93b9/capturing-storybook.svg`,
+      "74%",
+      "Refracto: Taking pictures. Commit 97b93b9. Open the run."
+    ],
+    storybook
+  ])
+  expect(readCard(drawComment(describeEnd(subject, { results })))).toEqual([
+    [
+      run,
+      `${page}/comment/cards/97b93b9/passed-0-2-storybook.svg`,
+      "74%",
+      "Refracto: Nothing to review. Checked 2 stories at 97b93b9. Open the run."
+    ],
+    storybook
+  ])
+  expect(readCard(drawReview([story("Button", "Primary")], ["a", "b"]))).toEqual([
+    [
+      run,
+      `${page}/comment/cards/97b93b9/review-1-2-storybook.svg`,
+      "74%",
+      "Refracto: 1 of 2 stories to review. Commit 97b93b9. Open the review."
+    ],
+    [storybook[0], `${page}/comment/card-storybook-review.svg`, "26%", "Open Storybook"]
+  ])
+})
 
-  const end = drawComment(describeEnd(subject, true))
+it("fills the width without a Storybook", () => {
+  const closed = { ...subject, hasStorybook: false }
 
-  expect(end).toContain("Nothing to review")
-  expect(end).toContain(openStorybook)
-  expect(end).toContain(`<sub>Commit new, <a href="${page}/runs/run-1">open the run</a></sub>`)
-
-  const stopped = drawComment(describeStopped({ ...subject, hasStorybook: false }, "https://github.com/log"))
-
-  expect(stopped).toContain("This run didn’t finish")
-  expect(stopped).toContain('<a href="https://github.com/log">open the log</a>')
-  expect(stopped).not.toContain("storybook")
+  expect(readCard(drawComment(describeStopped(closed, "https://github.com/log")))).toEqual([
+    [
+      "https://github.com/log",
+      `${page}/comment/cards/97b93b9/stopped.svg`,
+      "100%",
+      "Refracto: This run didn’t finish. Commit 97b93b9. Open the log."
+    ]
+  ])
+  expect(readCard(drawComment(describeEnd(closed, null)))).toEqual([
+    [
+      page,
+      `${page}/comment/cards/97b93b9/passed.svg`,
+      "100%",
+      "Refracto: Nothing to review. Commit 97b93b9. Open Refracto."
+    ]
+  ])
 })
 
 it("shows the pictures of the first stories, and links each one to its place in the review", () => {

@@ -112,7 +112,12 @@ async function openDashboard({ isolatesRuns = false } = {}) {
   await runsIn(objects, "shop").saveRun(run)
 
   const answer = createDashboard({
-    assets: { fetch: async () => new Response("<!doctype html>", { headers: { "content-type": "text/html" } }) },
+    assets: {
+      fetch: async ({ url }) =>
+        url.endsWith(".png")
+          ? new Response(picture)
+          : new Response("<!doctype html>", { headers: { "content-type": "text/html" } })
+    },
     objects,
     signIn: {
       start: async () => Response.redirect("https://github.com/login"),
@@ -206,6 +211,19 @@ it("shows the images of the pull request comment without a sign-in, because GitH
   expect(await drawing.text()).toContain(Buffer.from(picture).toString("base64"))
   expect((await send(`/comment/pictures/${"0".repeat(64)}.svg`)).status).toBe(404)
   expect((await send(`/api/pictures/${image}`)).status).toBe(401)
+})
+
+it("draws the card of the pull request comment without a sign-in", async () => {
+  const { send } = await openDashboard()
+  const card = await send("/comment/cards/97b93b9/passed-0-329-storybook.svg")
+
+  expect(card.headers.get("content-type")).toBe("image/svg+xml")
+
+  const drawing = await card.text()
+
+  expect(drawing).toContain("Checked 329 stories at 97b93b9")
+  expect(drawing).toContain(Buffer.from(picture).toString("base64"))
+  expect((await send("/comment/cards/97b93b9/anything.svg")).status).toBe(404)
 })
 
 it("shows runs and pictures to people who can see the repository", async () => {

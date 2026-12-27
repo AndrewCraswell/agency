@@ -373,7 +373,7 @@ it("reports results that it can't save, and keeps the reason in its own log", as
   expect(statuses["Refracto dashboard"]).toBe("error, Refracto couldn’t save this run. Open the log to see why.")
   expect(links["Refracto dashboard"]).toBe(LOG)
   expect(comments[0]?.body).toContain("This run didn’t finish")
-  expect(comments[0]?.body).not.toContain("card")
+  expect(comments[0]?.body).not.toContain("some stories are missing")
   expect(await runs.started.load(ID)).toMatchObject({ hasStopped: true })
 })
 
