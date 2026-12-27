@@ -1,7 +1,7 @@
 import { groupBy } from "es-toolkit"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { ComponentDetails, ComponentStory, ComponentSummary, ComponentVersion, Picture } from "../model.ts"
-import { describeChange, findChangedAreas, listChangedStories } from "./describeChanges.ts"
+import { describeChange, findChangedAreas, findVerdict, isChange, listChangedStories } from "./describeChanges.ts"
 import { backgroundOf, describeModes } from "./describeMode.ts"
 import { describePerson } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
@@ -219,5 +219,5 @@ export function listWaitingStories(runs: readonly RunRecord[]): SavedStory[] {
   return listNewestOfBranches(runs)
     .filter(({ review }) => !review)
     .flatMap((run) => listChangedStories(run).map((results) => ({ run, results })))
-    .filter(({ results }) => results.some(({ decisions }) => decisions.image === null && decisions.violations === null))
+    .filter(({ run, results }) => results.some((result) => isChange(result) && findVerdict(run, result) === null))
 }

@@ -7,6 +7,9 @@ import type { StartedRun, StartedRunStore } from "../contracts/startedRun.ts"
 const RUNS = "runs/"
 const STARTED = "started/"
 
+/** Has an empty object for each run, by branch. That finds a branch's newest run without reading those of the others. */
+const BRANCHES = "branches/"
+
 /** Keeps a project's images in an object store. An image's name comes from its content. */
 export function imagesIn(objects: Omit<ObjectStore, "list">): Required<BlobStore> {
   return {
@@ -40,6 +43,7 @@ function filesIn(
  */
 export function runsIn(objects: ObjectStore): RunStore & { started: StartedRunStore } {
   const keyFor = (id: string) => RUNS + nameFor(id)
+  const branchFolder = (branch: string) => `${BRANCHES}${encodeURIComponent(branch)}/`
   const parse = (bytes: Uint8Array): RunRecord => JSON.parse(new TextDecoder().decode(bytes))
   const format = (run: RunRecord) => new TextEncoder().encode(JSON.stringify(run))
   const contentType = "application/json"
@@ -77,6 +81,7 @@ export function runsIn(objects: ObjectStore): RunStore & { started: StartedRunSt
     name: objects.name,
     async saveRun(run) {
       await objects.write(keyFor(run.id), format(run), { contentType })
+      await objects.write(branchFolder(run.branch) + nameFor(run.id), new Uint8Array(), { contentType })
     },
     async updateRun(id, change) {
       const key = keyFor(id)
@@ -100,6 +105,12 @@ export function runsIn(objects: ObjectStore): RunStore & { started: StartedRunSt
       return id === undefined ? ((await listRuns(1))[0] ?? null) : readRun(keyFor(id))
     },
     listRuns,
+    async findNewestRun(branch) {
+      const folder = branchFolder(branch)
+      const [newest] = await objects.list(folder, 1)
+
+      return newest ? readRun(RUNS + newest.key.slice(folder.length)) : null
+    },
     started: startedRunsIn(objects)
   }
 }
