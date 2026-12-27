@@ -1,0 +1,27 @@
+{
+  "name": "@repo/refracto-dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The settings of our own Refracto dashboard, app.refracto.dev.",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "cf build",
+    "check:format": "vp fmt --check .",
+    "check:types": "tsc --noEmit",
+    "check:unused": "knip --directory ../.. --workspace packages/refracto-dashboard",
+    "lint": "vp lint --max-warnings=0",
+    "verify": "vp run check:types && vp run lint && vp run check:format && vp run check:unused && cf deploy --dry-run"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.3",
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "cf": "1.3.0",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
