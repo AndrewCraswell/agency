@@ -45,7 +45,7 @@ export async function readFileForEachStory(build: FinishedFiles): Promise<Finish
       ...[...otherFiles].map(([file, hash]) => [file, { hash, uses: [] }] as const)
     ]),
     // Nobody knows who loads such a file.
-    judgeUnused: (names) => ({ everyStory: names })
+    findForEveryStory: (names) => names
   }
 }
 

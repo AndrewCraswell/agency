@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Leave out unchanged stories in a webpack or Rspack build that still has a module that no code uses anymore. Before, one such module made Refracto capture every story.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

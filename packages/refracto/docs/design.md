@@ -1240,7 +1240,7 @@ ways to keep the code in them:
 | Written by | Vite, with Rollup or Rolldown | webpack and Rspack, and so Next.js, Angular, and Rsbuild |
 | A piece is | A file | A module, which has its path as a name. Which modules share a file depends on the size of all of them, so only the modules count |
 | The list of stories | One script has a line for each story file | One module has a line for each story file, with the module and the IDs of the files that it needs |
-| A piece that no name leads to | Counts for every story, together with its path | A style sheet: counts for every story. A module: every story is captured, because something uses it in an unknown way. A module in a file that nothing loads, or a list without files: doesn't count. Any other file: every story is captured if one of them asked for it |
+| A piece that no name leads to | Counts for every story, together with its path | A style sheet: counts for every story. A module: counts for every story, together with all that it uses. A module in a file that nothing loads, or a list without files: doesn't count. Any other file: every story is captured if one of them asked for it |
 
 In the second format, the bundler gives each file an ID, and a story's line has the IDs of the files that it needs. The same
 files can get other IDs after a small edit, such as a new version of a tool. So in a story's line, Refracto compares what it
@@ -1270,6 +1270,12 @@ If it knows the script, a single ID still counts whenever it could mean more tha
 
 Everywhere else, an ID counts like all other text, because an app can have a method that looks as if it loads a file.
 
+A module can also stay in a file that the page does load, although no code uses it anymore. The bundler puts the module of
+every `require()` into the build. When the minifier then removes the function around a `require()`, because nobody calls it,
+the module stays. Refracto can't tell that from a module that something uses in an unknown way. So a change to such a module
+counts for every story. The same goes for a change to anything that the module uses, because a story that uses the module
+would use that, too. All other changes count only for the stories that use what changed.
+
 webpack also leaves files behind that nothing loads. It makes one for every `import()` in the source code. When the minifier
 later removes the code around an `import()`, because it never runs, the file stays. Refracto ignores the modules in such a
 file, but only if nothing mentions its ID: no module that loads files, no line in a list, and neither the page nor its
@@ -1279,8 +1285,8 @@ look like that, too. Then a few stories are captured that didn't need it.
 
 The same happens to a `require(name)` for which webpack finds no file. webpack writes a list without any files for it, and the
 list stays when the minifier removes the `require`. Storybook's own package for Next.js has such a list. An unused one doesn't
-count, because all it can do is fail. As soon as it has a file, webpack writes it in another way, and Refracto captures every
-story if it can't tell which ones use it.
+count, because all it can do is fail. As soon as it has a file, webpack writes it in another way, and it counts like any other
+module that nothing uses.
 
 The short names that a minifier makes up for variables count as well. They can be different
 after an edit to another module in the same file, but only a full JavaScript parser could tell them from other words for

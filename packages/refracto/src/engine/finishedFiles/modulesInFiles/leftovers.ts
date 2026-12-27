@@ -4,27 +4,36 @@ import { nameModule, QUOTES, readFileId } from "./names.ts"
 
 const NUMBER = /(?<![\w$])\d\w*/g
 
-/** Says what it means that nothing leads to some modules and files. */
-export function judgeUnused(
+/**
+ * Finds what counts for every story, although nothing leads there. `leadsTo` says what else a module or file uses.
+ *
+ * A module stays in the build when the minifier removes the code that used it. Something can also use it in a way that isn't
+ * known here, and then it uses all that the module leads to as well.
+ */
+export function findForEveryStory(
   { codeById }: Bundle,
-  names: readonly string[],
-  leftovers: ReadonlySet<string>
-): { everyStory: readonly string[] } | { reason: string } {
-  const unused = new Set(names)
-
+  unusedNames: readonly string[],
+  leftovers: ReadonlySet<string>,
+  leadsTo: (name: string) => readonly string[]
+): readonly string[] {
   // An empty list stays when the code around the `require(name)` goes, because the minifier only does that afterwards.
-  const id = [...codeById].find(([name, codes]) => {
-    const module = nameModule(name)
+  const modules = [...codeById].flatMap(([id, codes]) =>
+    [...codes].every((code) => isEmptyList(id, code)) ? [] : [nameModule(id)]
+  )
 
-    return unused.has(module) && !leftovers.has(module) && ![...codes].every((code) => isEmptyList(name, code))
-  })?.[0]
+  const unused = new Set(unusedNames)
+  const found = new Set(modules.filter((name) => unused.has(name) && !leftovers.has(name)))
 
-  // Apart from those, bundlers leave out what nobody uses. So something uses this module in a way that isn't known here.
+  // A set also visits what is added to it on the way.
+  for (const name of found) {
+    for (const used of leadsTo(name)) {
+      found.add(used)
+    }
+  }
+
   // The same goes for styles. Any other file can be one that was only copied, and a run notices when a story asks for it.
   // That wouldn't be enough for a style sheet, because a new one can appear without a change to any script.
-  return id === undefined
-    ? { everyStory: names.filter((name) => name.endsWith(".css")) }
-    : { reason: `Refracto can’t tell which stories use ${id}` }
+  return [...found, ...unusedNames.filter((name) => name.endsWith(".css") && !found.has(name))]
 }
 
 /**

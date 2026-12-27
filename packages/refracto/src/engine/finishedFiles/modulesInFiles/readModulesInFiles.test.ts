@@ -352,8 +352,6 @@ describe("a build with many modules in one file", () => {
     const buildWith = (button: string, files = LEFTOVER) =>
       build({ button: `load('./src/size.js');${button}` }, { files })
 
-    const CANNOT_TELL = "Refracto can’t tell which stories use ./src/gone.js"
-
     const CHANGED = { "gone.js": LEFTOVER["gone.js"].replace("Gone", "Still gone") }
 
     /** Finds the stories that a change to the file doesn't count for, and those that may load it. */
@@ -368,6 +366,7 @@ describe("a build with many modules in one file", () => {
     }
 
     const ONLY_FOR_BUTTON = { same: ["card", "menu"], mayLoad: ["button"] }
+    const FOR_EVERY_STORY = { same: [], mayLoad: [] }
 
     it("reads the build when that file includes a smaller one", async () => {
       const files = { "gone.js": LEFTOVER["gone.js"].replace('[["gone"]', '[["gone","shared"]') }
@@ -387,8 +386,8 @@ describe("a build with many modules in one file", () => {
       ["loads it", `load.e("gone").then(draw)`],
       ["loads it, among others", `Promise.all([load.e("shared"),load.e("gone")]).then(draw)`],
       ["gives its address to a web worker", `new Worker(new URL(load.p+load.u("gone"),load.b))`]
-    ])("doesn't guess when a story %s", async (_name, button) => {
-      expect(await readReason(buildWith(button))).toBe(CANNOT_TELL)
+    ])("counts it for every story when one %s", async (_name, button) => {
+      expect(await compareWith((files) => buildWith(button, files))).toEqual(FOR_EVERY_STORY)
     })
 
     it.each<[string, string]>([
@@ -422,12 +421,13 @@ describe("a build with many modules in one file", () => {
       expect(await readReason(build({}, { files: LEFTOVER, isSpacedOut: true }))).toBeNull()
     })
 
-    it("doesn't guess when a story names it, even if another one works out what to load", async () => {
-      const files = editFiles(await buildWith("load.e(draw.file).then(draw)"), /^card/, (script) =>
-        script.replace("(e,t,n){", '(e,t,n){new Worker("gone.js");')
-      )
+    it("counts it for every story when one names it, even if another one works out what to load", async () => {
+      const buildWithFiles = async (files: typeof LEFTOVER) =>
+        editFiles(await buildWith("load.e(draw.file).then(draw)", files), /^card/, (script) =>
+          script.replace("(e,t,n){", '(e,t,n){new Worker("gone.js");')
+        )
 
-      expect(await readReason(files)).toBe(CANNOT_TELL)
+      expect(await compareWith(buildWithFiles)).toEqual({ same: [], mayLoad: ["card"] })
     })
 
     it.each<[string, string, (script: string) => string]>([
@@ -451,28 +451,54 @@ describe("a build with many modules in one file", () => {
       ["has it in the line of a story", /^main/, (script) => script.replaceAll('["shared","card"]', '["gone","card"]')],
       ["has it in other quotes", /^runtime/, (script) => `/"/.test("");var early={shared:['gone']};${script}`],
       ["names it", /^iframe/, (page) => `${page}<script src="gone.js"></script>`]
-    ])("doesn't guess when the page %s", async (_name, files, edit) => {
-      expect(await readReason(editFiles(await build({}, { files: LEFTOVER }), files, edit))).toBe(CANNOT_TELL)
+    ])("counts it for every story when the page %s", async (_name, names, edit) => {
+      const { same } = await compareWith(async (files) => editFiles(await build({}, { files }), names, edit))
+
+      expect(same).toEqual([])
     })
 
-    it("doesn't guess when something loads it by a number that is written in another way", async () => {
-      const files = { "gone.js": LEFTOVER["gone.js"].replace('[["gone"]', "[[1e3]") }
+    it.each<[string, string, string, string[]]>([
+      ["loads another file", "load.e(999).then(draw)", "", ["button", "card", "menu"]],
+      ["loads it", "load.e(1000).then(draw)", "", []],
+      ["loads it early", "", ";var early={7:[1000]}", []]
+    ])("compares numbers that are written in another way when something %s", async (_name, button, start, expected) => {
+      const { same } = await compareWith(async (files) => {
+        const numbered = { "gone.js": files["gone.js"].replace('[["gone"]', "[[1e3]") }
 
-      expect(await readReason(buildWith("load.e(999).then(draw)", files))).toBeNull()
-      expect(await readReason(buildWith("load.e(1000).then(draw)", files))).toBe(CANNOT_TELL)
+        return editFiles(await buildWith(button, numbered), /^runtime/, (script) => script + start)
+      })
 
-      const loadsEarly = editFiles(await build({}, { files }), /^runtime/, (script) => `${script};var early={7:[1000]}`)
-      expect(await readReason(loadsEarly)).toBe(CANNOT_TELL)
+      expect(same).toEqual(expected)
     })
 
-    it("doesn't guess when a module is also in a file that something loads", async () => {
-      const both = '"./src/size.js":(e,t,n)=>{e.exports=1},"./src/lost.js"(e,t,n){e.exports=2}'
+    it("counts a module for every story when it is also in a file that something loads", async () => {
+      const buildBoth = async (value: number) =>
+        editFiles(await build({}, { files: LEFTOVER }), /^(?:gone|shared)/, (script) =>
+          script.replace("{", `{"./src/size.js":(e,t,n)=>{e.exports=1},"./src/lost.js"(e,t,n){e.exports=${value}},`)
+        )
 
-      const buildDir = await editFiles(await build({}, { files: LEFTOVER }), /^(?:gone|shared)/, (script) =>
-        script.replace("{", `{${both},`)
-      )
+      const before = await readFingerprints(buildBoth(2))
+      const after = await readFingerprints(buildBoth(3))
 
-      expect(await readReason(buildDir)).toBe("Refracto can’t tell which stories use ./src/lost.js")
+      expect(findSame(before, after)).toEqual([])
+    })
+  })
+
+  describe("with a module that nothing uses anymore", () => {
+    const LOST = { "./src/lost.js": "module.exports=load('./src/size.js')" }
+    const buildWithLost = (changed = {}) => build({}, { modules: { ...LOST, ...changed } })
+
+    it.each<[string, Record<string, string>, string[]]>([
+      ["no story when it stays the same", {}, ["button", "card", "menu"]],
+      ["every story when it changes", { "./src/lost.js": "module.exports=load('./src/size.js')+1" }, []],
+      // Only the button is known to use this one. A story that uses the lost module without saying so would use it, too.
+      ["every story when something that it uses changes", { "./src/size.js": "module.exports=2" }, []],
+      ["only the stories that use another module", { "./src/label.js": "module.exports='New card'" }, ["button"]]
+    ])("changes %s", async (_name, changed, expected) => {
+      const before = await readFingerprints(buildWithLost())
+      const after = await readFingerprints(buildWithLost(changed))
+
+      expect(findSame(before, after)).toEqual(expected)
     })
   })
 
@@ -498,16 +524,14 @@ describe("a build with many modules in one file", () => {
       }
     )
 
-    it("doesn't guess when it has files", async () => {
-      expect(await readReason(buildWithList(LIST, writeList("()=>Object.keys(files)")))).toBe(
-        `Refracto can’t tell which stories use ${LIST}`
-      )
-    })
+    it.each([
+      ["it has files", LIST, "()=>Object.keys(files)"],
+      ["it is a module of the app", "./src/themes.js", "()=>[]"]
+    ])("counts a change to it for every story when %s", async (_name, name, keys) => {
+      const before = await readFingerprints(buildWithList(name, writeList(keys)))
+      const after = await readFingerprints(buildWithList(name, `${writeList(keys)};draw()`))
 
-    it("doesn't guess when it is a module of the app", async () => {
-      expect(await readReason(buildWithList("./src/themes.js", writeList("()=>[]")))).toBe(
-        "Refracto can’t tell which stories use ./src/themes.js"
-      )
+      expect(findSame(before, after)).toEqual([])
     })
   })
 
@@ -791,7 +815,7 @@ describe("a build with many modules in one file", () => {
       "numbers for modules, but only where they are used",
       (script) =>
         script.replaceAll(/\((["'])(\.\/src\/[^"'.]+\.js)\1\)/g, (_call, _quote, id: string) => `(${shorten(id)})`),
-      "can’t tell which stories use ./src/"
+      ""
     ],
     [
       "code in strings",
