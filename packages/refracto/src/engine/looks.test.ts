@@ -12,7 +12,6 @@ import {
   isRepeated,
   isSameLook,
   passesWithoutReview,
-  showsLook,
   type Look
 } from "./looks.ts"
 
@@ -134,13 +133,17 @@ describe("deciding whether a story passes", () => {
   const withBackground = (shade: number, areas: Box[] = [clock]) =>
     createLook(draw([[clock, shade + 100]]), { areas, image: draw([[clock, shade]]) })
 
+  async function passes(...looks: Parameters<typeof compareLooks>): Promise<boolean> {
+    return passesWithoutReview(await compareLooks(...looks))
+  }
+
   it("takes a second capture for granted only when the first shows the approved look", async () => {
     const store = createStore()
     const approved = await store.approve(createLook(early.image, null))
 
-    expect(await showsLook(store, approved, drawStory({ clock: [clock, 200] }))).toBe(true)
-    expect(await showsLook(store, approved, drawStory({ clock: [clock, 200], button: [0, 50, 20, 20] }))).toBe(false)
-    expect(await showsLook(store, approved, createLook(draw([[clock, 200]]), null))).toBe(false)
+    expect(await passes(store, approved, drawStory({ clock: [clock, 200] }))).toBe(true)
+    expect(await passes(store, approved, drawStory({ clock: [clock, 200], button: [0, 50, 20, 20] }))).toBe(false)
+    expect(await passes(store, approved, createLook(draw([[clock, 200]]), null))).toBe(false)
   })
 
   it("agrees with a second capture whatever is in an ignored area, or behind it", async () => {
@@ -150,6 +153,18 @@ describe("deciding whether a story passes", () => {
     expect(await isRepeated(store, withBackground(50), withBackground(60))).toBe(true)
     expect(await isRepeated(store, withBackground(50), withBackground(60, [[10, 10, 20, 9]]))).toBe(false)
     expect(await isRepeated(store, early, createLook(draw([]), null))).toBe(false)
+  })
+
+  it("takes a difference that is too small to see for the same look", async () => {
+    const store = createStore()
+    const drawBox = (shade: number) => createLook(draw([[[50, 50, 20, 20], shade]]), null)
+    const approved = await store.approve(drawBox(100))
+
+    expect(await passes(store, approved, drawBox(101))).toBe(true)
+    expect(await isRepeated(store, drawBox(100), drawBox(101))).toBe(true)
+
+    expect(await passes(store, approved, drawBox(110))).toBe(false)
+    expect(await isRepeated(store, drawBox(100), drawBox(110))).toBe(false)
   })
 
   it("asks for no review when a story marks more than before, even all of it", async () => {

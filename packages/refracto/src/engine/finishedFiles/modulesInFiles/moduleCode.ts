@@ -8,6 +8,12 @@ import { nameModule, QUOTES, readFileId, readFileIds, removeEscapes } from "./na
 /** The bundler's name for a module with a list of files to choose from while the page runs. */
 const LIST_NAME = / lazy recursive\b/
 
+/** The name of any list that the bundler makes for `require(name)` or `import(name)`, also one without files. */
+const ANY_LIST_NAME = / (?:sync|weak|async-weak|eager|lazy|lazy-once)(?: |$)/
+
+/** A list says which files it has with `keys`. Without any, that is `t.keys=()=>[]`. */
+const HAS_NO_FILES = /\.keys\s*=\s*(?:\(\)\s*=>\s*\(?|function\s*\(\)\s*\{\s*return\s*)\[\]/
+
 /** What follows the name of a list in `load("./src lazy recursive")("./card.stories.ts")`. It isn't kept for another call. */
 const CALLED_AT_ONCE = /["'`]\s*\)\s*\(/y
 
@@ -26,6 +32,12 @@ const PARAMETERS =
 
 /** Whether a module is a list of files to choose from while the page runs. */
 export const isList = (id: string) => LIST_NAME.test(id)
+
+/**
+ * Whether a module is a list without any files. The bundler writes one for `require(name)` when it finds nothing that this
+ * could mean. All it does is fail, so it looks the same until it gets a file.
+ */
+export const isEmptyList = (id: string, code: string) => ANY_LIST_NAME.test(id) && HAS_NO_FILES.test(code)
 
 interface StoryLine {
   storyFile: string
