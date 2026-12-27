@@ -15,6 +15,16 @@ it("offers a small copy of pictures that are too wide for a list", async () => {
   expect(await find("narrow", "#fff")).not.toHaveProperty("previewUrl")
 })
 
+it("puts the project in front of a picture's address", async () => {
+  const blobs = imagesIn(memoryObjects())
+  await blobs.write("wide", PNG.sync.write(new PNG({ width: 1280, height: 8 })))
+
+  expect(await createPictureFinder(blobs, "/projects/shop").find("wide", "#fff")).toMatchObject({
+    url: "/projects/shop/api/pictures/wide",
+    previewUrl: "/projects/shop/api/previews/wide"
+  })
+})
+
 it("reads no picture that a run has the size of", async () => {
   const blobs = imagesIn(memoryObjects())
   await blobs.write("unknown", PNG.sync.write(new PNG({ width: 640, height: 8 })))

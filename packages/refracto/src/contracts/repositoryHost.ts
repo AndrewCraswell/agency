@@ -1,15 +1,28 @@
 import type { BranchFiles } from "./branchFiles.ts"
 import type { Repository } from "./repository.ts"
 
+/** Which repository someone means. */
+export interface NamedRepository {
+  /** Such as `ada/shop`. */
+  path: string
+  /**
+   * The service's own ID, for whoever knows it. After a repository gets another name, someone else can take the old one, and
+   * would get in without this.
+   */
+  id?: string
+}
+
 /** Knows one service that keeps repositories, such as GitHub. */
 export interface RepositoryHost {
   /** The service's name, for messages to people. */
   name: string
+  /** Where it is, such as `github.com`. A company's own server has another one, and its own IDs for repositories. */
+  address: string
   /**
-   * What the owner of this token may do in a repository, such as `ada/shop`. Returns `null` when the service isn't
-   * answering.
+   * What the owner of this token may do in a repository. Returns "expired" when the service doesn't take the token any more, and
+   * `null` when it isn't answering.
    */
-  readAccess(token: string, repository: string): Promise<RepositoryAccess | null>
+  readAccess(token: string, repository: NamedRepository): Promise<RepositoryAccess | "expired" | null>
   /**
    * Returns the repository of the run that sent this proof, or null when the proof isn't real, is too old, or is for another
    * server than `audience`. Rejects when it can't be read or the service isn't answering.
@@ -22,4 +35,9 @@ export interface RepositoryHost {
 export interface RepositoryAccess {
   canRead: boolean
   canPush: boolean
+  /**
+   * Everyone can read a repository that isn't, so reading that one says nothing about a person. One that a whole company can
+   * read counts as private. Anything unknown doesn't.
+   */
+  isPrivate: boolean
 }

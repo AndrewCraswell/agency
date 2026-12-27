@@ -1,19 +1,37 @@
+import { githubAccounts } from "@better-apps/refracto/adapters/github/accounts"
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import { accessByRepository } from "./accessByRepository.ts"
+import { companyRecords, type D1Database } from "./companyRecords.ts"
+import { withConnectedAccounts } from "./connectedAccounts.ts"
+import { connectWorkos } from "./connectWorkos.ts"
 import { createDashboard, type DashboardOptions } from "./dashboard.ts"
 import { githubSignIn } from "./githubSignIn.ts"
+import { hostedProjects } from "./hostedProjects.ts"
+import { openProject } from "./projectPages.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
-import { storybookSite } from "./storybookSite.ts"
+import { storybookSite, type StorybookSite, type StorybookSiteOptions } from "./storybookSite.ts"
+import { workosMembers } from "./workosMembers.ts"
+import { workosSignIn } from "./workosSignIn.ts"
 
-/** What the Worker is connected to, and its settings. The last three are secrets. */
-interface Environment {
+/** What every dashboard is connected to, and its settings. */
+interface Settings {
   ASSETS: DashboardOptions["assets"]
   BUCKET: R2Bucket
   /** The dashboard's own address, such as `https://refracto.example.com`. */
   ADDRESS: string
   /** Another address of this Worker, which shows the Storybooks. With `*.` in front, each run gets its own. */
   STORYBOOK_ADDRESS: string
+  /** Encrypts the cookies. It is a secret. */
+  SIGN_IN_SECRET: string
+  /** From a GitHub App. */
+  GITHUB_CLIENT_ID: string
+  /** It is a secret. */
+  GITHUB_CLIENT_SECRET: string
+}
+
+/** For the dashboard of one project, where people sign in with GitHub. */
+interface OneProjectSettings {
   /** The ID of the company or team that the project belongs to. */
   ORGANIZATION: string
   PROJECT_ID: string
@@ -23,9 +41,20 @@ interface Environment {
   REPOSITORY: string
   /** The project's folder in the repository. */
   FOLDER: string
-  GITHUB_CLIENT_ID: string
-  GITHUB_CLIENT_SECRET: string
-  SIGN_IN_SECRET: string
+}
+
+/** For the dashboard of many companies, where people sign in with WorkOS. */
+interface CompaniesSettings {
+  /** Knows the companies and their projects. */
+  DATABASE: D1Database
+  WORKOS_CLIENT_ID: string
+  /** It is a secret. */
+  WORKOS_API_KEY: string
+}
+
+interface Environment extends Partial<Settings & OneProjectSettings & CompaniesSettings> {
+  /** Who signs people in: `github`, or `workos`. Without it, GitHub does. */
+  SIGN_IN?: string
 }
 
 const SETTINGS = [
@@ -33,69 +62,137 @@ const SETTINGS = [
   "BUCKET",
   "ADDRESS",
   "STORYBOOK_ADDRESS",
-  "ORGANIZATION",
-  "PROJECT_ID",
-  "PROJECT",
-  "REPOSITORY",
-  "FOLDER",
+  "SIGN_IN_SECRET",
   "GITHUB_CLIENT_ID",
-  "GITHUB_CLIENT_SECRET",
-  "SIGN_IN_SECRET"
-] as const satisfies (keyof Environment)[]
+  "GITHUB_CLIENT_SECRET"
+] as const
 
-let answer: ((request: Request) => Promise<Response>) | undefined
+const ONE_PROJECT_SETTINGS = ["ORGANIZATION", "PROJECT_ID", "PROJECT", "REPOSITORY", "FOLDER"] as const
+
+const COMPANIES_SETTINGS = ["DATABASE", "WORKOS_CLIENT_ID", "WORKOS_API_KEY"] as const
+
+type Answer = (request: Request) => Promise<Response>
+
+let answer: Answer | undefined
 
 /** The hosted dashboard, as a Cloudflare Worker. */
 export default {
-  async fetch(request: Request, environment: Partial<Environment>): Promise<Response> {
-    if (!isComplete(environment)) {
-      const missing = SETTINGS.filter((name) => !environment[name]).join(", ")
+  async fetch(request: Request, environment: Environment): Promise<Response> {
+    answer ??= connect(environment) ?? undefined
 
-      return new Response(`This dashboard isn’t set up yet. Its Worker still needs: ${missing}.`, { status: 503 })
-    }
-
-    answer ??= connect(environment)
-
-    return answer(request)
+    return answer ? answer(request) : new Response(listMissing(environment), { status: 503 })
   }
 }
 
-function isComplete(environment: Partial<Environment>): environment is Environment {
-  return SETTINGS.every((name) => environment[name])
+/** Returns null when a setting is missing. */
+function connect(environment: Environment): Answer | null {
+  if (!hasAll(environment, SETTINGS)) {
+    return null
+  }
+
+  if (environment.SIGN_IN === "workos") {
+    return hasAll(environment, COMPANIES_SETTINGS) ? connectCompanies(environment) : null
+  }
+
+  return hasAll(environment, ONE_PROJECT_SETTINGS) ? connectOneProject(environment) : null
 }
 
-function connect(environment: Environment): (request: Request) => Promise<Response> {
-  const { ADDRESS: address, STORYBOOK_ADDRESS: siteUrl, SIGN_IN_SECRET: secret } = environment
-  const { ORGANIZATION: organization, PROJECT_ID: projectId, REPOSITORY: repository } = environment
-  const place = { organization, project: projectId }
+function listMissing(environment: Environment): string {
+  const needed = [...SETTINGS, ...(environment.SIGN_IN === "workos" ? COMPANIES_SETTINGS : ONE_PROJECT_SETTINGS)]
+  const missing = needed.filter((name) => !environment[name]).join(", ")
+
+  return `This dashboard isn’t set up yet. Its Worker still needs: ${missing}.`
+}
+
+function hasAll<Name extends keyof Environment>(
+  environment: Environment,
+  names: readonly Name[]
+): environment is Environment & Required<Pick<Environment, Name>> {
+  return names.every((name) => environment[name])
+}
+
+function connectOneProject(environment: Settings & OneProjectSettings): Answer {
+  const { ADDRESS: address, SIGN_IN_SECRET: secret, PROJECT_ID: id, REPOSITORY: repository } = environment
+  const place = { organization: environment.ORGANIZATION, project: id }
   const host = githubHost()
-  const objects = r2Binding(environment.BUCKET)
+  const site = openSite(environment, async (asked) => (asked === id ? place : null))
 
-  const site = storybookSite({
-    objects,
-    findProject: async (id) => (id === projectId ? place : null),
-    dashboardUrl: address,
-    siteUrl,
-    secret
-  })
-
-  const dashboard = createDashboard({
-    assets: environment.ASSETS,
-    objects: projectObjects(objects, place),
-    signIn: githubSignIn({
-      address,
-      clientId: environment.GITHUB_CLIENT_ID,
-      clientSecret: environment.GITHUB_CLIENT_SECRET,
-      secret
-    }),
+  const project = openProject({
+    id,
+    name: environment.PROJECT,
+    objects: projectObjects(r2Binding(environment.BUCKET), place),
     access: accessByRepository({ host, repository }),
     storybooks: site.forProject(place),
-    projectId,
-    project: environment.PROJECT,
     host,
     repository,
     folder: environment.FOLDER
   })
 
-  return (request) => (site.isAt(new URL(request.url)) ? site.answer(request) : dashboard(request))
+  const dashboard = createDashboard({
+    assets: environment.ASSETS,
+    signIn: githubSignIn({
+      address,
+      secret,
+      clientId: environment.GITHUB_CLIENT_ID,
+      clientSecret: environment.GITHUB_CLIENT_SECRET
+    }),
+    findProject: async (asked) => (asked === null || asked === id ? project : null)
+  })
+
+  return answerBoth(site, dashboard)
 }
+
+function connectCompanies(environment: Environment & Settings & CompaniesSettings): Answer {
+  const { ADDRESS: address, SIGN_IN_SECRET: secret, PROJECT_ID: firstProject } = environment
+  const github = githubHost()
+  const workos = connectWorkos({ clientId: environment.WORKOS_CLIENT_ID, apiKey: environment.WORKOS_API_KEY })
+
+  const projects = hostedProjects({
+    objects: r2Binding(environment.BUCKET),
+    records: companyRecords(environment.DATABASE),
+    members: workosMembers(workos),
+    hosts: new Map([github].map((host) => [host.address, host]))
+  })
+
+  const site = openSite(environment, projects.findPlace)
+
+  const dashboard = createDashboard({
+    assets: environment.ASSETS,
+    signIn: withConnectedAccounts({
+      address,
+      secret,
+      signIn: workosSignIn({ address, secret, workos }),
+      services: new Map([
+        [
+          github.address,
+          githubAccounts({
+            clientId: environment.GITHUB_CLIENT_ID,
+            clientSecret: environment.GITHUB_CLIENT_SECRET
+          })
+        ]
+      ])
+    }),
+    async findProject(asked) {
+      const id = asked ?? firstProject
+
+      return id ? projects.findPages(id, site) : null
+    }
+  })
+
+  return answerBoth(site, dashboard)
+}
+
+function openSite(environment: Settings, findProject: StorybookSiteOptions["findProject"]): StorybookSite {
+  return storybookSite({
+    objects: r2Binding(environment.BUCKET),
+    findProject,
+    dashboardUrl: environment.ADDRESS,
+    siteUrl: environment.STORYBOOK_ADDRESS,
+    secret: environment.SIGN_IN_SECRET
+  })
+}
+
+const answerBoth =
+  (site: StorybookSite, dashboard: Answer): Answer =>
+  (request) =>
+    site.isAt(new URL(request.url)) ? site.answer(request) : dashboard(request)

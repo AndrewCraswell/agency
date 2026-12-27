@@ -1,6 +1,7 @@
 import { projectObjects, type ProjectPlace } from "@better-apps/refracto/adapters/projectObjects"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import { contentTypeOf } from "@better-apps/refracto/engine/contentTypes"
+import { readCookie, writeCookie } from "./cookies.ts"
 
 const PASS = "refracto-pass"
 
@@ -13,20 +14,21 @@ export const START_PAGE = "index.html"
 /** The name of a run's own host: the project's ID, then the run's. */
 const RUN_HOST = /^([a-z\d]{1,20})-(\d{4}-\d\d-\d\dt[\d-]+z)$/
 
-/** An address inside a run's Storybook: the project's ID, the run's ID, then the file. */
-const IN_STORYBOOK = /^(?:\/([a-z\d]{1,20}))?\/(\d{4}-\d\d-\d\dT[\d-]+Z)\/(.*)$/
+/** An address in the Storybooks of one project: the run's ID, then the file. */
+const IN_STORYBOOKS = /^\/(\d{4}-\d\d-\d\dT[\d-]+Z)\/(.*)$/
+
+/** An address on the site that all Storybooks share: the project's ID, then an address in its Storybooks. */
+const IN_PROJECT = /^\/([a-z\d]{1,20})(\/.*)$/
 
 interface StorybookPlace {
-  /** The project's ID. The dashboard's own links leave it out, because they stay in their project. */
-  project: string | null
   runId: string
   file: string
 }
 
 export function parseStorybookPath(pathname: string): StorybookPlace | null {
-  const [, project = null, runId, file] = IN_STORYBOOK.exec(pathname) ?? []
+  const [, runId, file] = IN_STORYBOOKS.exec(pathname) ?? []
 
-  return runId === undefined || file === undefined ? null : { project, runId, file }
+  return runId === undefined || file === undefined ? null : { runId, file }
 }
 
 /** Where the files of a run's Storybook are kept. */
@@ -54,7 +56,10 @@ const KEEPS_OTHERS_OUT = {
 export interface StorybookSiteOptions {
   /** The files of all projects. */
   objects: ObjectStore
-  /** Finds the project with this ID. */
+  /**
+   * Finds the project with this ID. No two companies may have projects with the same ID, because the addresses of Storybooks
+   * and the passes for them don't name the company.
+   */
   findProject(this: void, id: string): Promise<ProjectPlace | null>
   /** The dashboard's address, which signs people in. */
   dashboardUrl: string
@@ -130,9 +135,10 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
   /** The names of hosts have no capital letters, and an ID has no small ones. */
   function findPlace({ host, pathname }: URL): (Run & { file: string }) | null {
     if (!isolatesRuns) {
-      const place = parseStorybookPath(pathname)
+      const [, project, path = ""] = IN_PROJECT.exec(pathname) ?? []
+      const place = parseStorybookPath(path)
 
-      return place?.project ? { ...place, project: place.project } : null
+      return project && place ? { ...place, project } : null
     }
 
     const [, project, runId] = RUN_HOST.exec(host.slice(0, -parent.length)) ?? []
@@ -186,7 +192,7 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
       if (pass !== null && (await isValid(pass, place))) {
         url.searchParams.delete(PASS)
         const scope = isolatesRuns ? "/" : `/${project}/${runId}/`
-        const cookie = `${cookieName}=${pass}; Path=${scope}; Max-Age=${PASS_LIFE_SECONDS}; HttpOnly; Secure; SameSite=Lax`
+        const cookie = writeCookie(cookieName, pass, { seconds: PASS_LIFE_SECONDS, path: scope })
 
         return new Response(null, { status: 302, headers: { location: url.href, "set-cookie": cookie } })
       }
@@ -201,7 +207,7 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
 
         // It doesn't say whether there is such a project. The dashboard only tells people who may know.
         return Response.redirect(
-          new URL(`/storybooks/${project}/${runId}/${file}${url.search}`, dashboardUrl).href,
+          new URL(`/projects/${project}/storybooks/${runId}/${file}${url.search}`, dashboardUrl).href,
           302
         )
       }
@@ -224,12 +230,6 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
         : new Response("This Storybook doesn’t have that file.", { status: 404 })
     }
   }
-}
-
-function readCookie({ headers }: Request, name: string): string {
-  const cookies = headers.get("cookie")?.split("; ") ?? []
-
-  return cookies.find((cookie) => cookie.startsWith(`${name}=`))?.slice(name.length + 1) ?? ""
 }
 
 function toHex(bytes: ArrayBuffer): string {

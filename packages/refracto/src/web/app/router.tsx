@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter, redirect, type RouterHistory } from "@tanstack/react-router"
+import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router"
 import { AccessibilityPage } from "../features/accessibility/AccessibilityPage/AccessibilityPage.tsx"
 import { ProblemPage } from "../features/accessibility/ProblemPage/ProblemPage.tsx"
 import { InboxPage } from "../features/inbox/InboxPage/InboxPage.tsx"
@@ -59,9 +59,13 @@ const routeTree = rootRoute.addChildren([
   ])
 ])
 
-/** Stories and tests pass their own history, so they can start on any page. */
-export function createAppRouter(history?: RouterHistory) {
-  return createRouter({ routeTree, ...(history && { history }) })
+export interface AppRouterOptions {
+  /** What every address starts with. The app itself never sees it. */
+  basepath: string
+}
+
+export function createAppRouter({ basepath }: AppRouterOptions) {
+  return createRouter({ routeTree, basepath })
 }
 
 declare module "@tanstack/react-router" {

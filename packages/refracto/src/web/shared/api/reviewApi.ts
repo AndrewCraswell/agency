@@ -29,13 +29,14 @@ import type {
   ReviewSettingsChange,
   SignInProvider
 } from "../../../review/source.ts"
+import { projectAddress } from "../projectAddress.ts"
 
 const conversationUrl = (runId: string, conversationId: string) => `/runs/${runId}/conversations/${conversationId}`
 
 /** Everything the app reads from the review server and sends to it. */
 export const reviewApi = createApi({
   reducerPath: "review",
-  baseQuery: fetchBaseQuery({ baseUrl: "/api" }),
+  baseQuery: fetchBaseQuery({ baseUrl: `${projectAddress}/api` }),
   tagTypes: [
     "Accessibility",
     "Components",

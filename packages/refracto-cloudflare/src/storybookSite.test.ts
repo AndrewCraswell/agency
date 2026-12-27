@@ -141,13 +141,15 @@ it("sends everyone else to the dashboard", async () => {
   const later = expired.replace(endsAt!, String(Number(endsAt) + 1))
   const sentTo = async (url: string, withCookie?: string) => (await open(url, withCookie)).headers.get("location")
 
-  expect(await sentTo(`/shop/${RUN}/index.html?a=1`)).toBe(`${DASHBOARD}/storybooks/shop/${RUN}/index.html?a=1`)
+  expect(await sentTo(`/shop/${RUN}/index.html?a=1`)).toBe(
+    `${DASHBOARD}/projects/shop/storybooks/${RUN}/index.html?a=1`
+  )
   // A pass for another run, one that someone made last longer, and one that is over.
-  expect(await sentTo(`/shop/${RUN}/`, cookie)).toBe(`${DASHBOARD}/storybooks/shop/${RUN}/`)
-  expect(await sentTo(later)).toBe(`${DASHBOARD}/storybooks/shop/${RUN}/`)
+  expect(await sentTo(`/shop/${RUN}/`, cookie)).toBe(`${DASHBOARD}/projects/shop/storybooks/${RUN}/`)
+  expect(await sentTo(later)).toBe(`${DASHBOARD}/projects/shop/storybooks/${RUN}/`)
   vi.useFakeTimers({ now: Date.now() + 8 * 60 * 60_000 })
   onTestFinished(() => void vi.useRealTimers())
-  expect(await sentTo(expired)).toBe(`${DASHBOARD}/storybooks/shop/${RUN}/`)
+  expect(await sentTo(expired)).toBe(`${DASHBOARD}/projects/shop/storybooks/${RUN}/`)
 })
 
 it("finds a file at the root of the site in the Storybook that asks for it", async () => {
@@ -196,7 +198,7 @@ it("keeps the code of one run away from the others", async () => {
 
   // The cookie of one run doesn't open another one.
   expect((await open(`${OTHER_RUN_SITE}/index.html?a=1`, cookie)).headers.get("location")).toBe(
-    `${DASHBOARD}/storybooks/shop/${OTHER_RUN}/index.html?a=1`
+    `${DASHBOARD}/projects/shop/storybooks/${OTHER_RUN}/index.html?a=1`
   )
   expect(Object.fromEntries(page.headers)).toMatchObject({
     "content-security-policy": "frame-ancestors 'self'",
@@ -226,7 +228,7 @@ describe.each([
     const { enter, open, site } = await openSite(siteUrl)
     const { cookie } = await enter(RUN, RIVAL)
     const pass = new URL(await site.forProject(RIVAL).letIn(RUN, "")).search
-    const sentAway = `${DASHBOARD}/storybooks/shop/${RUN}/`
+    const sentAway = `${DASHBOARD}/projects/shop/storybooks/${RUN}/`
 
     expect((await open(addressIn("shop"), cookie)).headers.get("location")).toBe(sentAway)
     expect((await open(`${addressIn("shop")}${pass}`)).headers.get("location")).toBe(sentAway)

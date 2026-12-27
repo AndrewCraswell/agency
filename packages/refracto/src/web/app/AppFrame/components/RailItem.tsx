@@ -2,6 +2,7 @@ import { Caption1, CounterBadge, mergeClasses, NavItem } from "@fluentui/react-c
 import { useNavigate } from "@tanstack/react-router"
 import type { MouseEvent, ReactElement } from "react"
 import { isPlainClick } from "../../../shared/isPlainClick.ts"
+import { projectAddress } from "../../../shared/projectAddress.ts"
 import { useNavigationRailStyles } from "./NavigationRail.styles.ts"
 
 export interface RailItemProps {
@@ -29,7 +30,7 @@ export function RailItem({ to, page, icon, count = 0, children }: RailItemProps)
   return (
     <NavItem
       value={to}
-      href={to}
+      href={projectAddress + to}
       icon={icon}
       className={mergeClasses(classes.item, isOpen && classes.openItem)}
       onClick={handleClick}
