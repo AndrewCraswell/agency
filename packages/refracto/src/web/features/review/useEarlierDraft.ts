@@ -27,8 +27,14 @@ export function useEarlierDraft(run: RunDetails | undefined): boolean {
       )
     : undefined
 
-  const { currentData: replaced, isError: isGone } = useGetRunQuery(earlier?.id ?? skipToken)
-  const draft = replaced && drafts[replaced.id]
+  const { currentData: replaced, isFetching } = useGetRunQuery(earlier?.id ?? skipToken, {
+    // Another run can have replaced it since it was read.
+    refetchOnMountOrArgChange: true
+  })
+
+  // A run of a few named stories is newer, too, but isn't in the list and replaces nothing.
+  const isReplacement = !isFetching && replaced !== undefined && replaced.replacedBy === run?.id
+  const draft = isReplacement ? drafts[replaced.id] : undefined
 
   useEffect(() => {
     if (run && replaced && draft) {
@@ -38,7 +44,7 @@ export function useEarlierDraft(run: RunDetails | undefined): boolean {
   }, [run, replaced, draft, update, discard])
 
   const isListing = hasOthers && !runs && !hasNoList
-  const isMoving = earlier !== undefined && !isGone
+  const isMoving = earlier !== undefined && (isFetching || isReplacement)
 
   return isWaiting && (isListing || isMoving)
 }

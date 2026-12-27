@@ -5,7 +5,7 @@ import type { Author, RunRecord } from "../../contracts/runRecord.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
 import { readBlob } from "../../engine/blobs.ts"
 import { saveFlakyMark, saveReview, withoutHeldApprovals, type Checkout } from "../../engine/decisions.ts"
-import type { Person, RunDetails, RunStorybook, RunSummary } from "../model.ts"
+import type { Person, RunDetails, RunOutcome, RunStorybook, RunSummary } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
 import { findProjects } from "../projects.ts"
 import { ReplacedRunError } from "../replacedRunError.ts"
@@ -138,9 +138,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return { approved, runs, components, own: describeOwnProject({ name: project, storyCount, runs, components }) }
   }
 
-  /** The newest run of the same branch, when it replaced this one. */
-  async function findReplacement(run: RunSummary): Promise<string | null> {
-    if (run.outcome !== "review") {
+  /** The newest run of the same branch, when it replaced this one. A run of named stories is only about those, so it stays. */
+  async function findReplacement(run: RunRecord, outcome: RunOutcome): Promise<string | null> {
+    if (outcome !== "review" || run.onlyStories) {
       return null
     }
 
@@ -155,12 +155,12 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       outcome: "unchanged" as const
     }))
 
-    return findReplacedRuns([run, ...others]).get(run.id) ?? null
+    return findReplacedRuns([{ ...run, outcome }, ...others]).get(run.id) ?? null
   }
 
   /** A page can be older than the newest run, so it can still offer decisions that are too late. */
-  async function refuseReplaced(run: RunSummary) {
-    const id = await findReplacement(run)
+  async function refuseReplaced(run: RunRecord, outcome: RunOutcome) {
+    const id = await findReplacement(run, outcome)
     const newest = id && (await findRun(id))
 
     if (newest) {
@@ -219,7 +219,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       }
 
       const [details, storybook] = await Promise.all([describeRun(run, me, findPicture), describeStorybook(run)])
-      const replacedBy = await findReplacement(details)
+      const replacedBy = await findReplacement(run, details.outcome)
 
       return { ...details, ...(replacedBy && { outcome: "replaced" }), replacedBy, storybook }
     },
@@ -263,9 +263,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     },
     async submitReview(runId, submission) {
       const run = await findRunToChange(runId)
-      const summary = await summarizeForReview(run, me, findPicture)
+      const { outcome } = await summarizeForReview(run, me, findPicture)
       // Someone else can have answered since the page opened, and a second answer would be just as outdated.
-      await refuseReplaced(summary.outcome === "unchanged" ? summary : { ...summary, outcome: "review" })
+      await refuseReplaced(run, outcome === "unchanged" ? outcome : "review")
 
       const review = {
         reviewer: options.me,
@@ -285,7 +285,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     remindReviewer: async () => notImplemented("reviewers"),
     async setFlaky(runId, storyIds, isFlaky) {
       const run = await findRunToChange(runId)
-      await refuseReplaced(await summarizeForReview(run, me, findPicture))
+      const { outcome } = await summarizeForReview(run, me, findPicture)
+      await refuseReplaced(run, outcome)
       const unknown = storyIds.find((id) => !run.results.some(({ storyId }) => storyId === id))
 
       if (unknown !== undefined) {

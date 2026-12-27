@@ -1296,6 +1296,29 @@ describe("a run that a newer one replaced", () => {
     expect(await readDrafts(page)).toMatchObject({ "1042": { verdicts: oneApproval } })
   })
 
+  it("doesn’t move those decisions to a run of a few named stories, which replaces nothing", async () => {
+    const { source, replaced } = createSourceWithNewerRun()
+
+    const loadRun: ReviewSource["loadRun"] = async (id) => {
+      const run = await source.loadRun(id === "named" ? "1042" : id)
+
+      return run && id === "named" ? { ...run, id } : run
+    }
+
+    const { page, goTo } = await openApp(replacedPage, { source: { ...source, loadRun } })
+    await waitForPictures(page)
+    await approveOf(page).click()
+    await expect.poll(progressOf(page)).toMatch(/^1 of /)
+
+    Object.assign(replaced, { inList: true, inRun: true })
+    await goTo("/runs/named")
+    await expect.poll(progressOf(page)).toBe("19 of 46 reviewed")
+    expect(await readDrafts(page)).toMatchObject({ "1041b": { verdicts: oneApproval } })
+
+    await goTo("/runs/1042")
+    await expect.poll(progressOf(page)).toBe("20 of 46 reviewed")
+  })
+
   it("says so when a review comes too late, and keeps its decisions", async () => {
     const demo = createDemoSource()
     let isReplaced = false
