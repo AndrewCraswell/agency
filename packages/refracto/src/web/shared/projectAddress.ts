@@ -1,5 +1,5 @@
-/** `new` is a page, where people set up a project. */
-const IN_PROJECT = /^\/projects\/(?!new(?:\/|$))[a-z\d]{1,20}(?=\/|$)/
+/** `new` is a page, where people set up a project, and `teams` are pages with the projects of a team. */
+const IN_PROJECT = /^\/projects\/(?!(?:new|teams)(?:\/|$))[a-z\d]{1,20}(?=\/|$)/
 
 /** What the addresses of the open project start with, such as `/projects/shop`. Empty when the server has only one project. */
 export function readProjectAddress(pathname: string): string {
