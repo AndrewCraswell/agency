@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "See in `refracto status --json` how old a result is, and when a difference may not come from a change.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

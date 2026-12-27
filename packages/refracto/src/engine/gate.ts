@@ -139,7 +139,8 @@ export function hasPicture(result: StoryResult, status: VisualResult["status"]):
   return outcome.status === "captured" && outcome.visual.status === status && !isSetAside(result)
 }
 
-function isUnstable({ outcome }: StoryResult): boolean {
+/** Whether two captures of the story disagreed, in this run or in an earlier one. */
+export function isUnstable({ outcome }: StoryResult): boolean {
   return outcome.status === "captured" && outcome.visual.unstable === true
 }
 

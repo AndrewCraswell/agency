@@ -2,7 +2,7 @@ import { stripVTControlCharacters } from "node:util"
 import { limitAsync } from "es-toolkit"
 import type { ReviewReason } from "../contracts/reporter.ts"
 import type { Box, RunRecord, StoryResult, Violation } from "../contracts/runRecord.ts"
-import { listReasons, needsReview, summarizeRun } from "../engine/gate.ts"
+import { isUnstable, listReasons, needsReview, summarizeRun } from "../engine/gate.ts"
 import { plural } from "../plural.ts"
 import { findComparison, findVerdict, isChange, listChangedStories } from "../review/local/describeChanges.ts"
 import { findLooks } from "../review/local/findPictures.ts"
@@ -33,6 +33,8 @@ interface StoryStatus extends MeasuredDifference {
   file: string | null
   status: readonly ReviewReason[]
   rejected: readonly ReviewReason[]
+  capturesDisagreed: boolean
+  markedFlaky: boolean
   error: string | null
   issues: readonly IssueStatus[]
   review: string | null
@@ -64,11 +66,12 @@ export async function status({ json = false }: StatusFlags): Promise<number> {
 
   if (json) {
     const { left } = standing
-    const { branch, onlyStories = null } = run
+    const { branch, commit, startedAt, unreachableHosts, onlyStories = null } = run
     // A script that only reads `passed` must not take a few stories for the whole project.
     const passed = onlyStories ? null : standing.passed
     const stories = await describeStories(config, run, standing)
-    print(JSON.stringify({ branch, onlyStories, passed, left, stories }, null, 2))
+    const report = { branch, commit, startedAt, onlyStories, passed, left, unreachableHosts, stories }
+    print(JSON.stringify(report, null, 2))
   } else {
     print(describeStatus(run, standing, new Date()))
   }
@@ -134,6 +137,8 @@ async function describeStories(
       file: result.file,
       status,
       rejected: status.filter((reason) => isRejected(result, reason)),
+      capturesDisagreed: isUnstable(result),
+      markedFlaky: result.isFlaky ?? false,
       error: findError(result),
       issues: status.includes("accessibility") ? listBlockingIssues(result).map(describeIssue) : [],
       ...measureDifference(comparison),
