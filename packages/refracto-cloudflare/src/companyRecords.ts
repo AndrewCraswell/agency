@@ -1,7 +1,18 @@
-import { and, eq, exists, inArray, or, sql, type SQL } from "drizzle-orm"
+import { and, eq, exists, inArray, isNull, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
-import { guests, organizations, projects, removedPeople, teamPeople, teamProjects, teams } from "./database/schema.ts"
+import {
+  guests,
+  organizations,
+  people,
+  projects,
+  projectStates,
+  removedPeople,
+  teamPeople,
+  teamProjects,
+  teams,
+  type SavedState
+} from "./database/schema.ts"
 import type { ProjectGrants } from "./role.ts"
 
 export type SqlValue = string | number | null
@@ -20,12 +31,12 @@ export interface D1Database {
   batch(statements: readonly D1Statement[]): Promise<readonly { results: readonly object[] }[]>
 }
 
-export type Project = Omit<typeof projects.$inferSelect, "createdAt"> & {
+export type Project = Omit<typeof projects.$inferSelect, "checkedAt" | "createdAt"> & {
   /** The company's ID at WorkOS, which knows who works there. */
   workosOrganizationId: string
 }
 
-type NewProject = Omit<typeof projects.$inferInsert, "id" | "createdAt">
+type NewProject = Omit<typeof projects.$inferInsert, "id" | "checkedAt" | "createdAt">
 
 export interface Person {
   id: string
@@ -46,6 +57,9 @@ export type CompanyRecords = ReturnType<typeof companyRecords>
 const LETTERS = "abcdefghijklmnopqrstuvwxyz0123456789"
 const ID_LENGTH = 20
 
+/** How many people the list of projects shows of each team. */
+const MOST_FACES = 3
+
 /** Can be part of a file's name and of a host's name, and nobody can guess it. */
 export function createId(): string {
   const numbers = crypto.getRandomValues(new Uint32Array(ID_LENGTH))
@@ -57,7 +71,23 @@ export function createId(): string {
 const isOneOf = (column: AnySQLiteColumn, values: readonly string[]) =>
   sql`${column} in (select value from json_each(${JSON.stringify(values)}))`
 
+const PROJECT = {
+  id: projects.id,
+  organizationId: projects.organizationId,
+  workosOrganizationId: organizations.workosId,
+  name: projects.name,
+  host: projects.host,
+  repositoryId: projects.repositoryId,
+  repository: projects.repository,
+  folder: projects.folder,
+  isOpenToEveryone: projects.isOpenToEveryone
+}
+
 const byName = (column: AnySQLiteColumn) => sql`${column} collate nocase`
+
+/** By when the teams were made, so a new one doesn't move the others. */
+const positionInCompany = sql<number>`row_number() over (partition by ${teams.organizationId} order by ${teams.createdAt}, ${teams.id}) - 1`
+
 const isTrue = (condition: SQL) => sql<boolean>`${condition}`.mapWith(Boolean)
 const inSmallLetters = (email: string) => email.trim().toLowerCase()
 
@@ -124,23 +154,64 @@ export function companyRecords(database: D1Database) {
 
     async findProject(id: string): Promise<Project | null> {
       const found = await orm
-        .select({
-          id: projects.id,
-          organizationId: projects.organizationId,
-          workosOrganizationId: organizations.workosId,
-          name: projects.name,
-          host: projects.host,
-          repositoryId: projects.repositoryId,
-          repository: projects.repository,
-          folder: projects.folder,
-          isOpenToEveryone: projects.isOpenToEveryone
-        })
+        .select(PROJECT)
         .from(projects)
         .innerJoin(organizations, eq(organizations.id, projects.organizationId))
         .where(eq(projects.id, id))
         .get()
 
       return found ?? null
+    },
+
+    /**
+     * Picks the projects whose runs nobody has checked since then, those that wait the longest first. Each one goes to only
+     * one of the people who look at the same moment. `runs` is the fingerprint from the saved state.
+     */
+    async takeUnchecked(ids: readonly string[], { since, most }: { since: Date; most: number }) {
+      const waiting = orm
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(isOneOf(projects.id, ids), or(isNull(projects.checkedAt), lte(projects.checkedAt, since))))
+        .orderBy(projects.checkedAt)
+        .limit(most)
+
+      const taken = await orm
+        .update(projects)
+        .set({ checkedAt: new Date() })
+        .where(inArray(projects.id, waiting))
+        .returning({ id: projects.id })
+
+      const takenIds = taken.map(({ id }) => id)
+
+      return orm
+        .select({ project: PROJECT, runs: projectStates.runs })
+        .from(projects)
+        .innerJoin(organizations, eq(organizations.id, projects.organizationId))
+        .leftJoin(projectStates, eq(projectStates.projectId, projects.id))
+        .where(isOneOf(projects.id, takenIds))
+    },
+
+    /** Does nothing for a project that is gone. */
+    async saveState(projectId: string, { runs, ...state }: SavedState) {
+      const itsProject = orm
+        .select({
+          projectId: projects.id,
+          state: sql`${JSON.stringify(state)}`.as("state"),
+          runs: sql`${runs}`.as("runs")
+        })
+        .from(projects)
+        .where(eq(projects.id, projectId))
+
+      await orm
+        .insert(projectStates)
+        .select(itsProject)
+        .onConflictDoUpdate({ target: projectStates.projectId, set: { state, runs } })
+    },
+
+    async findState(projectId: string): Promise<SavedState | null> {
+      const found = await orm.select().from(projectStates).where(eq(projectStates.projectId, projectId)).get()
+
+      return found ? { ...found.state, runs: found.runs } : null
     },
 
     /** Returns null when there is no such project any more. */
@@ -175,7 +246,24 @@ export function companyRecords(database: D1Database) {
         .from(projects)
         .where(inArray(projects.id, invitations))
 
-      const [companies, itsProjects, itsTeams] = await orm.batch([
+      // The first few people of each team, by name.
+      const ranked = orm
+        .select({
+          teamId: teamPeople.teamId,
+          id: people.id,
+          name: people.name,
+          place:
+            sql<number>`row_number() over (partition by ${teamPeople.teamId} order by ${byName(people.name)}, ${people.id})`.as(
+              "place"
+            )
+        })
+        .from(teamPeople)
+        .innerJoin(people, eq(people.id, teamPeople.userId))
+        .innerJoin(teams, eq(teams.id, teamPeople.teamId))
+        .where(inArray(teams.organizationId, employers))
+        .as("ranked")
+
+      const [companies, itsProjects, itsTeams, shares, faces] = await orm.batch([
         orm
           .select({
             id: organizations.id,
@@ -195,28 +283,39 @@ export function companyRecords(database: D1Database) {
             repositoryId: projects.repositoryId,
             repository: projects.repository,
             folder: projects.folder,
+            state: projectStates.state,
             ...grantsOf(person)
           })
           .from(projects)
           .leftJoin(guests, isInvitationOf(person))
+          .leftJoin(projectStates, eq(projectStates.projectId, projects.id))
           .where(or(inArray(projects.organizationId, employers), inArray(projects.id, invitations)))
           .orderBy(byName(projects.name), projects.id),
-        // One line for each project of a team. Someone who can open every project doesn't work on all of them.
+        // Someone who can open every project doesn't work on all of them, so a team with all projects isn't here.
         orm
           .select({
-            projectId: teamProjects.projectId,
             id: teams.id,
+            organizationId: teams.organizationId,
             name: teams.name,
+            position: positionInCompany,
             isMine: isTrue(sql`${teamPeople.userId} is not null`)
           })
-          .from(teamProjects)
-          .innerJoin(teams, eq(teams.id, teamProjects.teamId))
+          .from(teams)
           .leftJoin(teamPeople, and(eq(teamPeople.teamId, teams.id), eq(teamPeople.userId, person.id)))
-          .where(and(inArray(teamProjects.organizationId, employers), eq(teams.hasAllProjects, false)))
-          .orderBy(byName(teams.name))
+          .where(and(inArray(teams.organizationId, employers), eq(teams.hasAllProjects, false)))
+          .orderBy(byName(teams.name)),
+        orm
+          .select({ teamId: teamProjects.teamId, projectId: teamProjects.projectId })
+          .from(teamProjects)
+          .where(inArray(teamProjects.organizationId, employers)),
+        orm
+          .select({ teamId: ranked.teamId, id: ranked.id, name: ranked.name })
+          .from(ranked)
+          .where(lte(ranked.place, MOST_FACES))
+          .orderBy(sql`${ranked.place}`)
       ])
 
-      return { companies, projects: itsProjects, teams: itsTeams }
+      return { companies, projects: itsProjects, teams: itsTeams, teamProjects: shares, teamPeople: faces }
     },
 
     async addTeam({ organizationId, name, hasAllProjects, people = [], projects: chosen = [] }: NewTeam) {
@@ -242,6 +341,14 @@ export function companyRecords(database: D1Database) {
         .onConflictDoUpdate({ target: [guests.projectId, guests.email], set: { role } })
     },
 
+    /** Keeps the name that they have now. */
+    async savePerson({ id, name }: { id: string; name: string }) {
+      await orm
+        .insert(people)
+        .values({ id, name })
+        .onConflictDoUpdate({ target: people.id, set: { name }, setWhere: ne(people.name, name) })
+    },
+
     /** Takes away everything that they were given in this company, and keeps them out of it. */
     async removePerson(organizationId: string, person: Person) {
       const email = inSmallLetters(person.email)
@@ -258,7 +365,13 @@ export function companyRecords(database: D1Database) {
           .values({ organizationId, userId: person.id, email })
           .onConflictDoUpdate({ target: [removedPeople.organizationId, removedPeople.userId], set: { email } }),
         orm.delete(teamPeople).where(and(eq(teamPeople.userId, person.id), inArray(teamPeople.teamId, theirTeams))),
-        orm.delete(guests).where(and(eq(guests.email, email), inArray(guests.projectId, itsProjects)))
+        orm.delete(guests).where(and(eq(guests.email, email), inArray(guests.projectId, itsProjects))),
+        // Only teams show names.
+        orm
+          .delete(people)
+          .where(
+            and(eq(people.id, person.id), notInArray(people.id, orm.select({ id: teamPeople.userId }).from(teamPeople)))
+          )
       ])
     },
 

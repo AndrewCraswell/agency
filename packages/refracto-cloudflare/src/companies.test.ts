@@ -1,6 +1,7 @@
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import type { RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
+import type { CompanyProjects, ProjectSummary } from "@better-apps/refracto/review/model"
 import type { WorkOS } from "@workos-inc/node"
 import { createEmulator, type Emulator } from "@workos/emulate"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
@@ -14,6 +15,7 @@ import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import { image, picture, run } from "./fixtures/shopRun.ts"
 import { hostedProjects } from "./hostedProjects.ts"
 import { listCompanies } from "./listCompanies.ts"
+import { projectLists } from "./projectLists.ts"
 import { r2Binding } from "./r2Binding.ts"
 import type { Role } from "./role.ts"
 import { storybookSite, storybookFolder, START_PAGE } from "./storybookSite.ts"
@@ -21,6 +23,9 @@ import { workosMembers } from "./workosMembers.ts"
 
 const ORIGIN = "https://refracto.example.com"
 const STORYBOOK_RUN = "2026-01-07T12-00-00-000Z"
+
+/** When the project's other run started. */
+const EARLIER = "2025-12-31T00:00:00.000Z"
 const FIVE_MINUTES = 5 * 60_000
 const NO_PROJECT = { message: "There is no such project, or you can’t open it." }
 
@@ -42,6 +47,9 @@ let rival: string
 let bucket: ReturnType<typeof memoryBucket>
 let dashboard: ReturnType<typeof createDashboard>
 let commits: string[]
+
+/** What goes on after the answers. */
+let later: Promise<void>[]
 
 /** What someone may do in a repository, such as "bob at git/shop". Null means that the service isn't answering. */
 let rights: Map<string, RepositoryAccess | "expired" | null>
@@ -73,7 +81,13 @@ async function addProject(organizationId: string, name: string, isOpenToEveryone
   const id = await records.addProject({ organizationId, name, ...place, isOpenToEveryone })
   const objects = projectObjects(r2Binding(bucket), { organization: organizationId, project: id! })
   await runsIn(objects).saveRun({ ...run, title: `A run of ${name}` })
-  await runsIn(objects).saveRun({ ...run, id: STORYBOOK_RUN, title: `A run of ${name}` })
+  await runsIn(objects).saveRun({
+    ...run,
+    id: STORYBOOK_RUN,
+    title: `A run of ${name}`,
+    branch: "another-branch",
+    startedAt: EARLIER
+  })
   await imagesIn(objects).write(image, picture)
   await objects.write(`${storybookFolder(STORYBOOK_RUN)}${START_PAGE}`, new TextEncoder().encode(name), {
     contentType: "text/html"
@@ -145,7 +159,12 @@ function openDashboard() {
           : null
       }
     },
-    findProject: async (id) => projects.findPages(id ?? shop, site)
+    findProject: async (id) => projects.findPages(id ?? shop, site),
+    lists: projectLists({
+      members: workosMembers(workos),
+      records,
+      checkRuns: (ids) => projects.checkRuns(ids, site)
+    })
   })
 }
 
@@ -153,7 +172,7 @@ function ask(name: string, path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers)
   headers.set("x-person", name)
 
-  return dashboard(new Request(`${ORIGIN}${path}`, { ...init, headers }))
+  return dashboard(new Request(`${ORIGIN}${path}`, { ...init, headers }), (work) => later.push(work))
 }
 
 const send = (name: string, path: string, method: string, body = {}) =>
@@ -198,6 +217,7 @@ beforeEach(async () => {
   isForgeGone = false
   bucket = memoryBucket()
   commits = []
+  later = []
   rights = new Map(
     [
       "ada at git/shop",
@@ -583,6 +603,260 @@ it("lets people with a role that Refracto doesn't know only look", async () => {
 
   expect(await open("dan", shop)).toBe(200)
   expect(await approve("dan", shop)).toBe(403)
+})
+
+it("starts with the projects, because every other page belongs to one of them", async () => {
+  const open = async (path: string) => (await ask("ada", path)).headers.get("location")
+
+  expect(await open("/")).toBe(`${ORIGIN}/projects`)
+  expect(await open("/projects")).toBeNull()
+  expect(await open(`/projects/${shop}/runs`)).toBeNull()
+  // Links in pull requests from before addresses had the project.
+  expect(await open("/runs/run-1")).toBeNull()
+})
+
+describe("the list of projects", () => {
+  const read = async (name: string, path: string) => (await ask(name, path)).json()
+
+  it("shows each project as its own page does, and marks the open one", async () => {
+    await approve("bob", shop)
+
+    const [company] = await read("ada", `/projects/${shop}/api/projects`)
+    const [project] = (await read("ada", `/projects/${shop}/api/projects?text=git/shop`))[0].projects
+
+    expect(company).toMatchObject({ id: contoso, name: "Contoso", canCreate: true, teams: [] })
+    expect(company.projects.map(({ id, isOpen }: ProjectSummary) => [id, isOpen])).toEqual([
+      [shop, true],
+      [plans, false]
+    ])
+    expect(project).toMatchObject({
+      name: "shop",
+      repository: "git/shop",
+      folder: null,
+      newestRun: { outcome: "approved" },
+      waiting: { count: 1 }
+    })
+  })
+
+  it("leaves out everything that someone can't open, with and without a project in the address", async () => {
+    await records.addTeam({ organizationId: contoso, name: "Secret merger", projects: [plans] })
+
+    const idsFor = async (name: string, path: string) =>
+      (await read(name, path)).flatMap(({ projects, teams }: CompanyProjects) =>
+        [...projects, ...teams.flatMap((team) => team.projects)].map(({ id }) => id)
+      )
+
+    for (const path of ["/api/projects", `/projects/${shop}/api/projects`, `/projects/${rival}/api/projects`]) {
+      expect(await idsFor("cleo", path)).toEqual([shop])
+      expect(await idsFor("eve", path)).toEqual([rival])
+      expect(await idsFor("kim", path)).toEqual([])
+    }
+
+    expect(JSON.stringify(await read("cleo", "/api/projects"))).not.toContain("Secret")
+  })
+
+  it("shows a team only to those who can open one of its projects", async () => {
+    const team = await records.addTeam({ organizationId: contoso, name: "Planning", projects: [plans] })
+    const path = `/api/projects/teams/${team}`
+
+    expect(await read("ada", path)).toMatchObject({ name: "Planning", canCreate: true, projects: [{ id: plans }] })
+    expect((await ask("cleo", path)).status).toBe(404)
+    expect((await ask("eve", path)).status).toBe(404)
+    expect((await ask("eve", `/api/projects/teams/${contoso}-none`)).status).toBe(404)
+  })
+
+  it("says so while the database isn't answering", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.spyOn(records, "findCompanies").mockRejectedValue(new Error("The database is away."))
+
+    expect((await ask("ada", "/api/projects")).status).toBe(503)
+  })
+})
+
+describe("how a project is doing", () => {
+  const stateOf = async (project: string) => (await records.findState(project))?.newestRun?.outcome
+
+  it("is known after someone opens its runs, and changes with every review", async () => {
+    expect(await stateOf(shop)).toBeUndefined()
+
+    await ask("cleo", `/projects/${shop}/api/runs`)
+    expect(await records.findState(shop)).toMatchObject({
+      newestRun: { outcome: "review", startedAt: run.startedAt },
+      waiting: { count: 2, startedAt: run.startedAt }
+    })
+
+    expect(await approve("bob", shop)).toBe(200)
+    expect(await records.findState(shop)).toMatchObject({
+      newestRun: { outcome: "approved", startedAt: run.startedAt },
+      waiting: { count: 1, startedAt: EARLIER }
+    })
+    expect(await stateOf(rival)).toBeUndefined()
+  })
+
+  it("shows pictures at the project's own address", async () => {
+    await ask("ada", `/projects/${plans}/api/runs`)
+    const [picture] = (await records.findState(plans))!.pictures
+
+    expect(picture!.url).toMatch(`/projects/${plans}/api/pictures/`)
+    expect((await ask("ada", picture!.url)).status).toBe(200)
+    expect((await ask("cleo", picture!.url)).status).toBe(404)
+  })
+
+  it("is only worked out again when the list of runs says something else", async () => {
+    const find = vi.spyOn(records, "findState")
+    const save = vi.spyOn(records, "saveState")
+    await ask("cleo", `/projects/${shop}/api/runs`)
+
+    expect(save).toHaveBeenCalledOnce()
+
+    find.mockClear()
+    await ask("cleo", `/projects/${shop}/api/runs`)
+
+    expect(find).toHaveBeenCalledOnce()
+    expect(save).toHaveBeenCalledOnce()
+
+    const objects = projectObjects(r2Binding(bucket), { organization: contoso, project: shop })
+    await runsIn(objects).saveRun({ ...run, id: "past-the-server", startedAt: "2026-02-01T00:00:00.000Z" })
+    await ask("cleo", `/projects/${shop}/api/runs`)
+
+    expect((await records.findState(shop))?.newestRun?.startedAt).toBe("2026-02-01T00:00:00.000Z")
+  })
+
+  it("has the stories of a run on the main branch that ends after a newer one", async () => {
+    await ask("cleo", `/projects/${shop}/api/runs`)
+    const before = await records.findState(shop)
+    const [story] = run.results
+
+    const older = {
+      ...run,
+      id: "slow-run",
+      branch: "main",
+      startedAt: "2025-12-01T00:00:00.000Z",
+      results: ["one", "two", "three"].map((storyId) => ({
+        ...story!,
+        storyId,
+        key: `${storyId}/default`,
+        decisions: { image: "accepted" as const, violations: null }
+      }))
+    }
+
+    await runsIn(projectObjects(r2Binding(bucket), { organization: contoso, project: shop })).saveRun(older)
+    await ask("cleo", `/projects/${shop}/api/runs`)
+
+    expect(before).toMatchObject({ storyCount: 1 })
+    expect(await records.findState(shop)).toMatchObject({
+      newestRun: before!.newestRun,
+      waiting: before!.waiting,
+      storyCount: 3
+    })
+  })
+
+  describe("when CI saves a run past the dashboard", () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }))
+
+    const storageOf = (project: string) => projectObjects(r2Binding(bucket), { organization: contoso, project })
+
+    /** Opens only the list, and waits for what goes on after the answer. */
+    async function look(name: string) {
+      const list = await (await ask(name, "/api/projects")).text()
+      await Promise.all(later.splice(0))
+
+      return list
+    }
+
+    it("is known to the next one who opens the list", async () => {
+      await look("cleo")
+      expect(await stateOf(shop)).toBe("review")
+
+      const isFine = { image: "accepted" as const, violations: null }
+      const startedAt = "2026-02-01T00:00:00.000Z"
+      const results = run.results.map((result) => ({ ...result, decisions: isFine }))
+      await runsIn(storageOf(shop)).saveRun({ ...run, id: startedAt, startedAt, results })
+      vi.advanceTimersByTime(60_000)
+
+      expect(await look("cleo")).not.toContain(startedAt)
+      expect(await look("cleo")).toContain(startedAt)
+      expect(await stateOf(shop)).toBe("approved")
+    })
+
+    it("is looked for once a minute at most, and reads no runs that it knows", async () => {
+      await look("cleo")
+      const list = vi.spyOn(bucket, "list")
+      const get = vi.spyOn(bucket, "get")
+      await look("cleo")
+
+      expect(list).not.toHaveBeenCalled()
+
+      vi.advanceTimersByTime(60_000)
+      await Promise.all([look("cleo"), look("bob")])
+      const listed = list.mock.calls.filter(([{ prefix }]) => prefix.includes(shop))
+
+      expect(listed).toHaveLength(1)
+      expect(get).not.toHaveBeenCalled()
+    })
+
+    it("is only looked for in projects that the person can open", async () => {
+      await look("eve")
+
+      expect(await stateOf(rival)).toBe("review")
+      expect(await stateOf(shop)).toBeUndefined()
+    })
+
+    it("is found later when the storage wasn't answering, and other projects don't wait for it", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined)
+      const working = { ...bucket }
+
+      const away = vi.spyOn(bucket, "list").mockImplementation(async (options) => {
+        if (options.prefix.includes(shop)) {
+          throw new Error("The storage is away.")
+        }
+
+        return working.list(options)
+      })
+
+      await look("ada")
+      expect([await stateOf(shop), await stateOf(plans)]).toEqual([undefined, "review"])
+
+      away.mockRestore()
+      vi.advanceTimersByTime(60_000)
+      await look("ada")
+      expect(await stateOf(shop)).toBe("review")
+    })
+
+    it("takes the projects that wait the longest first", async () => {
+      const take = async (most: number) => {
+        const taken = await records.takeUnchecked([shop, plans, rival], { since: new Date(), most })
+        vi.advanceTimersByTime(1000)
+
+        return taken.map(({ project }) => project.id)
+      }
+
+      const first = await take(1)
+      const others = await take(2)
+
+      expect([...first, ...others].toSorted()).toEqual([shop, plans, rival].toSorted())
+      expect(await take(1)).toEqual(first)
+    })
+  })
+
+  it("isn't corrected for someone who can't open the project", async () => {
+    await ask("eve", `/projects/${shop}/api/runs`)
+
+    expect(await stateOf(shop)).toBeUndefined()
+  })
+
+  it("can be old for a while, but a review always counts", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    await ask("bob", `/projects/${shop}/api/runs`)
+    const away = vi.spyOn(records, "saveState").mockRejectedValue(new Error("The database is away."))
+
+    expect(await approve("bob", shop)).toBe(200)
+    expect(await stateOf(shop)).toBe("review")
+
+    away.mockRestore()
+    await ask("bob", `/projects/${shop}/api/runs`)
+    expect(await stateOf(shop)).toBe("approved")
+  })
 })
 
 it("shows the pictures and signs of a pull request's comment under the project's address", async () => {
