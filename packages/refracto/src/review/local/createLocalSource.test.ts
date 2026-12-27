@@ -553,6 +553,25 @@ describe("what a search can find", () => {
     expect(components.map(({ name }) => name)).toContain("Dialog")
   })
 
+  it.each([
+    ["the picture still waits", { image: null, violations: "accepted" }, "run-1"],
+    ["the issues still wait", { image: "accepted", violations: null }, "run-1"],
+    ["everything is accepted", { image: "accepted", violations: "accepted" }, null]
+  ] as const)("says whether a run asks about a story when %s", async (_case, decisions, runId) => {
+    const story = createChange("card--new", {
+      decisions,
+      outcome: {
+        ...newOutcome,
+        accessibility: { ...newOutcome.accessibility, violations: [{ ...contrast, isNew: true }] }
+      }
+    })
+
+    const { source } = await openRun(createRun([story]))
+    const { stories } = await source.loadSearchable()
+
+    expect(stories.find(({ id }) => id === "card--new")?.openChange?.runId ?? null).toBe(runId)
+  })
+
   it("leaves out a commit’s ID when the project isn’t in a git repository", async () => {
     const commit = "3f2a91c0d4e5b6a7f8091a2b3c4d5e6f70819203"
     const withGit = await openRun({ ...createRun([]), branch: "main", commit, title: "Round the corners" })
