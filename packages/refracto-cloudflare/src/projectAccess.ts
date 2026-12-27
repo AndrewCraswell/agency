@@ -73,5 +73,11 @@ export async function readRepositoryAccess(
     return "silent"
   }
 
-  return token === null ? "expired" : ((await host.readAccess(token, repository)) ?? "silent")
+  if (token === null) {
+    return "expired"
+  }
+
+  const access = await attempted(host.readAccess(token, repository))
+
+  return access === null || access instanceof Error ? "silent" : access
 }
