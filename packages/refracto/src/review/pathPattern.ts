@@ -41,6 +41,8 @@ const BRACES = /^(.*?)\{([^{}]*)\}(.*)$/s
  */
 const UNCLEAR = /\*\*(?:[@+!]\(|$)|\)(?:\*\*|\?)|\?[|)]/
 
+const WILDCARD = /^[*?]/
+
 /** Longer than any path that Git can check out on every computer. */
 const LONGEST_PATTERN = 1000
 
@@ -77,6 +79,10 @@ function writeOutBraces(pattern: string): string[] | null {
   for (let next = open.pop(); next !== undefined; next = open.pop()) {
     const [, before = "", choices = "", after = ""] = BRACES.exec(next) ?? []
 
+    if (isUnclearChoice(before, choices.split(","), after)) {
+      return null
+    }
+
     if (choices.includes(",")) {
       open.push(...choices.split(",").map((choice) => `${before}${choice}${after}`))
     } else if (/[{}]/.test(next)) {
@@ -91,6 +97,26 @@ function writeOutBraces(pattern: string): string[] | null {
   }
 
   return written
+}
+
+/**
+ * Says whether a pattern means something else once its braces are written out. In brackets it does. It also does when a
+ * wildcard then follows a slash, because only there it leaves out names that start with a dot, or another star.
+ */
+function isUnclearChoice(before: string, choices: readonly string[], after: string): boolean {
+  const isInBrackets = before.split("(").length > before.split(")").length
+  const isAtEdge = /(?:^|[/*{,])$/.test(before)
+
+  return (
+    isInBrackets ||
+    before.endsWith("**") ||
+    choices.some(
+      (choice) =>
+        /^\*\*|\*\*$/.test(choice) ||
+        (isAtEdge && WILDCARD.test(choice || after)) ||
+        (/[/*]$/.test(choice) && WILDCARD.test(after))
+    )
+  )
 }
 
 /** Reads from the end to the start, so that every part knows the one after it. Returns null for what it can't read. */
@@ -134,7 +160,7 @@ function readBrackets(pattern: string, isNameStart: boolean, end: Part): Part | 
   }
 
   if (pattern.startsWith("@")) {
-    const choices = brackets.choices.flatMap((choice) => readPattern(choice, isNameStart, next) ?? [])
+    const choices = brackets.choices.flatMap((choice) => readPattern(choice, false, next) ?? [])
 
     return choices.length === brackets.choices.length ? { kind: "choices", choices } : null
   }

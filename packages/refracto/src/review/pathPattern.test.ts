@@ -31,7 +31,7 @@ it.each([
     ["src/forms/field.stories.js", "lib/next/menu.story.tsx"]
   ],
   ["src/+(for)/*.stories.js", []],
-  ["{src/**,lib}/{*.stories,next/*}.@(js|story.tsx)", ["src/forms/field.stories.js", "lib/next/menu.story.tsx"]]
+  ["{src/**/f,lib/next/m}*.@(js|story.tsx)", ["src/forms/field.stories.js", "lib/next/menu.story.tsx"]]
 ])("finds the files for %s", (pattern, files) => {
   const matcher = pathPattern(pattern)
 
@@ -51,6 +51,14 @@ it.each([
   "src/**@(a|b).stories.tsx",
   "src/!(a)?*.stories.tsx",
   "src/@(a?|b).stories.tsx",
+  "src/!({a,b})*.stories.tsx",
+  "src/+({a,b}).stories.tsx",
+  "src/{,a}*.stories.tsx",
+  "src/{*,a}.stories.tsx",
+  "src/{a/,b}*.stories.tsx",
+  "src/a{**,b}.stories.tsx",
+  "src/**{a,b}.stories.tsx",
+  "src/*{*/a,b}.stories.tsx",
   "src/{a}.stories.tsx",
   "src/{a,b.stories.tsx",
   "{../src,../lib}/*.stories.tsx"
