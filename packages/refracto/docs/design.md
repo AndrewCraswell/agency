@@ -939,8 +939,14 @@ repository's code. A folder is one project, even when it has settings for severa
 
 **The number of story files is left out unless it is certain.** Many projects put their list of stories together with code,
 so only a build knows it. In a trial with 20 large open-source projects, a guess from the written paths was as far off as 11
-instead of 125. Now it counts only when the settings spell out every path. Two of those projects publish their Storybook, which has 78
+instead of 125. Now it counts only when the settings spell out every path and nothing can replace
+the list afterwards, such as shared settings behind it or a function of the project around it. Two of those projects publish their Storybook, which has 78
 story files where Refracto counts 78, and 252 where it counts 253.
+
+**The settings are other people's files, so none of them may keep the server busy.** A regular expression for a pattern with six
+stars took 28 seconds for one path. So `pathPattern` matches paths itself, and each part of a pattern looks at each place
+in a path only once. A repository whose patterns still need more than 10 million steps gets no number. The largest
+of the 20 projects needs 3.6 million.
 
 GitHub cuts off the list of files of a very large repository, as it does for Kibana. Then Refracto reads each folder on its
 own, four at a time, because these answers would fill the memory of a Cloudflare Worker otherwise. Kibana, with 143,000 files, takes
