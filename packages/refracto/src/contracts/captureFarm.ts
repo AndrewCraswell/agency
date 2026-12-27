@@ -8,13 +8,11 @@ export interface CaptureFarm {
   name: string
   /** Where its machines find approved pictures, and save new ones. */
   images: Required<BlobStore>
-  /** Asks for machines. They get ready on their own, so ask as early as possible, such as before the Storybook is built. */
+  /** Asks for machines. They can warm up with what the project sent for its last run, and get ready on their own, so ask as early as possible, such as before the Storybook is built. */
   open(request: FarmRequest): Promise<FarmSession>
 }
 
 export interface FarmRequest {
-  /** Machines that wait can warm up with what this project sent for its last run. */
-  project: string
   /** How long the run should take at most, from the finished Storybook to the last answer. */
   targetMs: number
   /** Never more than this many, even if the run then takes longer. The farm uses as few as it can. */

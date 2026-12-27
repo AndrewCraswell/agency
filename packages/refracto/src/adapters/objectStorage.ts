@@ -4,12 +4,10 @@ import type { RunStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import type { StartedRun, StartedRunStore } from "../contracts/startedRun.ts"
 
-/** Where everything is that belongs to one project alone. */
-export function projectFolder(project: string): string {
-  return `projects/${project.replaceAll(/[^\w.-]+/g, "-")}`
-}
+const RUNS = "runs/"
+const STARTED = "started/"
 
-/** Keeps images in an object store. Projects share them, because an image's name comes from its content. */
+/** Keeps a project's images in an object store. An image's name comes from its content. */
 export function imagesIn(objects: Omit<ObjectStore, "list">): Required<BlobStore> {
   return {
     name: objects.name,
@@ -37,12 +35,11 @@ function filesIn(
 }
 
 /**
- * Keeps one project's runs in an object store. Its baselines stay where they are, so a config adds the two together:
- * `records: { ...localFiles(), ...runsIn(objects, "shop") }`.
+ * Keeps a project's runs in an object store. Its baselines stay where they are, so a config adds the two together:
+ * `records: { ...localFiles(), ...runsIn(objects) }`.
  */
-export function runsIn(objects: ObjectStore, project: string): RunStore & { started: StartedRunStore } {
-  const folder = `${projectFolder(project)}/runs/`
-  const keyFor = (id: string) => `${folder}${nameFor(id)}`
+export function runsIn(objects: ObjectStore): RunStore & { started: StartedRunStore } {
+  const keyFor = (id: string) => RUNS + nameFor(id)
   const parse = (bytes: Uint8Array): RunRecord => JSON.parse(new TextDecoder().decode(bytes))
   const format = (run: RunRecord) => new TextEncoder().encode(JSON.stringify(run))
   const contentType = "application/json"
@@ -63,7 +60,7 @@ export function runsIn(objects: ObjectStore, project: string): RunStore & { star
   }
 
   async function listRuns(limit: number): Promise<RunRecord[]> {
-    const versions = await objects.list(folder, limit)
+    const versions = await objects.list(RUNS, limit)
 
     const runs = await Promise.all(
       versions.map(async ({ key, version }) => {
@@ -103,13 +100,11 @@ export function runsIn(objects: ObjectStore, project: string): RunStore & { star
       return id === undefined ? ((await listRuns(1))[0] ?? null) : readRun(keyFor(id))
     },
     listRuns,
-    started: startedRunsIn(objects, project)
+    started: startedRunsIn(objects)
   }
 }
 
-function startedRunsIn(objects: ObjectStore, project: string): StartedRunStore {
-  const folder = `${projectFolder(project)}/started/`
-
+function startedRunsIn(objects: ObjectStore): StartedRunStore {
   async function read(key: string): Promise<StartedRun | null> {
     const stored = await objects.read(key)
 
@@ -119,11 +114,11 @@ function startedRunsIn(objects: ObjectStore, project: string): StartedRunStore {
   return {
     async save(run) {
       const content = new TextEncoder().encode(JSON.stringify(run))
-      await objects.write(folder + nameFor(run.id), content, { contentType: "application/json" })
+      await objects.write(STARTED + nameFor(run.id), content, { contentType: "application/json" })
     },
-    load: (id) => read(folder + nameFor(id)),
+    load: (id) => read(STARTED + nameFor(id)),
     async list(limit) {
-      const runs = await Promise.all((await objects.list(folder, limit)).map(({ key }) => read(key)))
+      const runs = await Promise.all((await objects.list(STARTED, limit)).map(({ key }) => read(key)))
 
       return runs.filter((run) => run !== null)
     }

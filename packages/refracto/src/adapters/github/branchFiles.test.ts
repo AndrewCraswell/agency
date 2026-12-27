@@ -81,7 +81,7 @@ testRecordStore("gitBaselines with GitHub", async () => {
   const options = { folder: "apps/shop/.refracto/baselines", mainBranch: "trunk" }
 
   return {
-    ...runsIn(memoryObjects(), "shop"),
+    ...runsIn(memoryObjects()),
     ...gitBaselines(githubBranchFiles(await startFakeGithub()), options)
   }
 })

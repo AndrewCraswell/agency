@@ -240,7 +240,13 @@ import { defineConfig } from "@better-apps/refracto"
 import { farmAt } from "@better-apps/refracto/farm/farmAt"
 
 export default defineConfig({
-  farm: farmAt({ address: "https://refracto-farm.example.com", key: process.env.REFRACTO_FARM_KEY })
+  farm: farmAt({
+    address: "https://refracto-farm.example.com",
+    key: process.env.REFRACTO_FARM_KEY,
+    // As in the farm's list of projects
+    organization: "acme",
+    project: "shop"
+  })
 })
 ```
 
@@ -256,7 +262,7 @@ that, and adds some when a run falls behind. To pay less, give it more time:
 
 ```ts
 export default defineConfig({
-  farm: farmAt({ address: "https://refracto-farm.example.com" }),
+  farm: farmAt({ address: "https://refracto-farm.example.com", organization: "acme", project: "shop" }),
   targetMs: 60_000
 })
 ```

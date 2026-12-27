@@ -36,6 +36,7 @@
     "./farm/answerObject": "./src/farm/answerObject.ts",
     "./farm/coordinator": "./src/farm/coordinator.ts",
     "./farm/farmAt": "./src/farm/farmAt.ts",
+    "./farm/projectPath": "./src/farm/projectPath.ts",
     "./farm/waitForObject": "./src/farm/waitForObject.ts",
     "./forkBranch": "./src/forkBranch.ts",
     "./hash": "./src/hash.ts",

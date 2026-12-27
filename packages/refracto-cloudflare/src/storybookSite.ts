@@ -1,4 +1,4 @@
-import { projectFolder } from "@better-apps/refracto/adapters/objectStorage"
+import { projectObjects, type ProjectPlace } from "@better-apps/refracto/adapters/projectObjects"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import { contentTypeOf } from "@better-apps/refracto/engine/contentTypes"
 
@@ -10,25 +10,34 @@ const PASS_LIFE_SECONDS = 7.5 * 60 * 60
 /** The page that every Storybook starts with. It is uploaded last, so a Storybook that has it is complete. */
 export const START_PAGE = "index.html"
 
-const RUN_ID = /^\d{4}-\d\d-\d\dT[\d-]+Z$/
+/** The name of a run's own host: the project's ID, then the run's. */
+const RUN_HOST = /^([a-z\d]{1,20})-(\d{4}-\d\d-\d\dt[\d-]+z)$/
 
-/** An address inside a run's Storybook: the run's ID, then the file. */
-const IN_STORYBOOK = /^\/(\d{4}-\d\d-\d\dT[\d-]+Z)\/(.*)$/
+/** An address inside a run's Storybook: the project's ID, the run's ID, then the file. */
+const IN_STORYBOOK = /^(?:\/([a-z\d]{1,20}))?\/(\d{4}-\d\d-\d\dT[\d-]+Z)\/(.*)$/
 
 interface StorybookPlace {
+  /** The project's ID. The dashboard's own links leave it out, because they stay in their project. */
+  project: string | null
   runId: string
   file: string
 }
 
 export function parseStorybookPath(pathname: string): StorybookPlace | null {
-  const [, runId, file] = IN_STORYBOOK.exec(pathname) ?? []
+  const [, project = null, runId, file] = IN_STORYBOOK.exec(pathname) ?? []
 
-  return runId === undefined || file === undefined ? null : { runId, file }
+  return runId === undefined || file === undefined ? null : { project, runId, file }
 }
 
 /** Where the files of a run's Storybook are kept. */
-export function storybookFolder(project: string, runId: string): string {
-  return `${projectFolder(project)}/storybooks/${runId}/`
+export function storybookFolder(runId: string): string {
+  return `storybooks/${runId}/`
+}
+
+/** Which run a pass is for. */
+interface Run {
+  project: string
+  runId: string
 }
 
 /**
@@ -43,8 +52,10 @@ const KEEPS_OTHERS_OUT = {
 }
 
 export interface StorybookSiteOptions {
+  /** The files of all projects. */
   objects: ObjectStore
-  project: string
+  /** Finds the project with this ID. */
+  findProject(this: void, id: string): Promise<ProjectPlace | null>
   /** The dashboard's address, which signs people in. */
   dashboardUrl: string
   /**
@@ -56,26 +67,32 @@ export interface StorybookSiteOptions {
 }
 
 export interface StorybookSite {
-  /** Each run has an address of its own, so code in one Storybook can't read another one. */
-  isolatesRuns: boolean
   /** Whether an address belongs to this site. */
   isAt(url: URL): boolean
+  answer(request: Request): Promise<Response>
+  /** What the dashboard of one project needs. It can't let anyone into the Storybooks of another project. */
+  forProject(place: ProjectPlace): ProjectStorybooks
+}
+
+export interface ProjectStorybooks {
+  /** Each run has an address of its own, so code in one Storybook can't read another one. */
+  isolatesRuns: boolean
   /** Whether the run has a complete Storybook. */
   has(runId: string): Promise<boolean>
   /** The address of a page for someone who may see it. It lets their browser in. */
   letIn(this: void, runId: string, page: string): Promise<string>
-  answer(request: Request): Promise<Response>
 }
 
 /**
  * Shows the Storybook of each run. They have an address of their own, where their code can't use the reviewer's session. The
- * dashboard decides who gets in, and gives them a signed pass for one run.
+ * dashboard decides who gets in, and gives them a signed pass for one run of one project. Whoever uploads a run chooses its ID,
+ * so the ID alone could also be the one of another company's run.
  *
  * The pass keeps people out, but not code. When all runs share one address, a script in one Storybook can read every other one
  * that the same browser has a pass for. Then only let someone into Storybooks whose authors can push to the repository.
  */
 export function storybookSite(options: StorybookSiteOptions): StorybookSite {
-  const { objects, project, dashboardUrl, siteUrl, secret } = options
+  const { objects, findProject, dashboardUrl, siteUrl, secret } = options
   const { host: siteHost } = new URL(siteUrl)
   const isolatesRuns = siteHost.startsWith("*.")
   /** What follows the run in the names of the hosts, such as `.storybooks.example`. */
@@ -98,11 +115,12 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
     ["sign", "verify"]
   )
 
-  const describePass = (runId: string, endsAt: number | string) => new TextEncoder().encode(`${runId}.${endsAt}`)
+  const describePass = ({ project, runId }: Run, endsAt: number | string) =>
+    new TextEncoder().encode(`${project}/${runId}.${endsAt}`)
 
-  async function isValid(pass: string, runId: string): Promise<boolean> {
+  async function isValid(pass: string, run: Run): Promise<boolean> {
     const [endsAt = "", signature = ""] = pass.split(".")
-    const isSigned = await crypto.subtle.verify("HMAC", await key, fromHex(signature), describePass(runId, endsAt))
+    const isSigned = await crypto.subtle.verify("HMAC", await key, fromHex(signature), describePass(run, endsAt))
 
     return isSigned && Date.now() < Number(endsAt)
   }
@@ -110,34 +128,43 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
   const isAt = ({ host }: URL) => (isolatesRuns ? host.endsWith(parent) : host === siteHost)
 
   /** The names of hosts have no capital letters, and an ID has no small ones. */
-  function findPlace({ host, pathname }: URL): StorybookPlace | null {
+  function findPlace({ host, pathname }: URL): (Run & { file: string }) | null {
     if (!isolatesRuns) {
-      return parseStorybookPath(pathname)
+      const place = parseStorybookPath(pathname)
+
+      return place?.project ? { ...place, project: place.project } : null
     }
 
-    const runId = host.slice(0, -parent.length).toUpperCase()
+    const [, project, runId] = RUN_HOST.exec(host.slice(0, -parent.length)) ?? []
 
-    return RUN_ID.test(runId) ? { runId, file: pathname.slice(1) } : null
+    return project && runId ? { project, runId: runId.toUpperCase(), file: pathname.slice(1) } : null
   }
 
   /** The page can be anything that someone put in a link. It comes after the whole host, so it never leads to another one. */
-  function addressOf(runId: string, page: string): URL {
-    const { origin } = new URL(isolatesRuns ? siteUrl.replace("*", runId.toLowerCase()) : siteUrl)
+  function addressOf({ project, runId }: Run, page: string): URL {
+    const { origin } = new URL(isolatesRuns ? siteUrl.replace("*", `${project}-${runId.toLowerCase()}`) : siteUrl)
 
-    return new URL(isolatesRuns ? `${origin}/${page}` : `${origin}/${runId}/${page}`)
+    return new URL(isolatesRuns ? `${origin}/${page}` : `${origin}/${project}/${runId}/${page}`)
   }
 
   return {
-    isolatesRuns,
     isAt,
-    has: (runId) => objects.has(storybookFolder(project, runId) + START_PAGE),
-    async letIn(runId, page) {
-      const endsAt = Date.now() + PASS_LIFE_SECONDS * 1000
-      const signature = await crypto.subtle.sign("HMAC", await key, describePass(runId, endsAt))
-      const url = addressOf(runId, page)
-      url.searchParams.set(PASS, `${endsAt}.${toHex(signature)}`)
+    forProject(place) {
+      const files = projectObjects(objects, place)
 
-      return url.href
+      return {
+        isolatesRuns,
+        has: (runId) => files.has(storybookFolder(runId) + START_PAGE),
+        async letIn(runId, page) {
+          const run = { project: place.project, runId }
+          const endsAt = Date.now() + PASS_LIFE_SECONDS * 1000
+          const signature = await crypto.subtle.sign("HMAC", await key, describePass(run, endsAt))
+          const url = addressOf(run, page)
+          url.searchParams.set(PASS, `${endsAt}.${toHex(signature)}`)
+
+          return url.href
+        }
+      }
     },
     async answer(request) {
       const url = new URL(request.url)
@@ -149,22 +176,22 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
         const asker = isolatesRuns ? null : findPlace(new URL(request.headers.get("referer") || request.url))
 
         return asker
-          ? Response.redirect(addressOf(asker.runId, `${url.pathname.slice(1)}${url.search}`).href, 302)
+          ? Response.redirect(addressOf(asker, `${url.pathname.slice(1)}${url.search}`).href, 302)
           : new Response("There is no Storybook at this address.", { status: 404 })
       }
 
-      const { runId, file } = place
+      const { project, runId, file } = place
 
       // The pass moves to a cookie right away, so that nobody shares it with the address.
-      if (pass !== null && (await isValid(pass, runId))) {
+      if (pass !== null && (await isValid(pass, place))) {
         url.searchParams.delete(PASS)
-        const scope = isolatesRuns ? "/" : `/${runId}/`
+        const scope = isolatesRuns ? "/" : `/${project}/${runId}/`
         const cookie = `${cookieName}=${pass}; Path=${scope}; Max-Age=${PASS_LIFE_SECONDS}; HttpOnly; Secure; SameSite=Lax`
 
         return new Response(null, { status: 302, headers: { location: url.href, "set-cookie": cookie } })
       }
 
-      if (!(await isValid(readCookie(request, cookieName), runId))) {
+      if (!(await isValid(readCookie(request, cookieName), place))) {
         // Signing in only helps someone who opens a page, and not the pictures and scripts on it.
         if ((request.headers.get("sec-fetch-mode") ?? "navigate") !== "navigate") {
           return new Response("Open this Storybook from the dashboard again.", { status: 401 })
@@ -172,11 +199,16 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
 
         url.searchParams.delete(PASS)
 
-        return Response.redirect(new URL(`/storybooks/${runId}/${file}${url.search}`, dashboardUrl).href, 302)
+        // It doesn't say whether there is such a project. The dashboard only tells people who may know.
+        return Response.redirect(
+          new URL(`/storybooks/${project}/${runId}/${file}${url.search}`, dashboardUrl).href,
+          302
+        )
       }
 
       const name = file || START_PAGE
-      const stored = await objects.read(storybookFolder(project, runId) + name)
+      const found = await findProject(project)
+      const stored = found && (await projectObjects(objects, found).read(storybookFolder(runId) + name))
 
       return stored
         ? new Response(stored.bytes.slice(), {

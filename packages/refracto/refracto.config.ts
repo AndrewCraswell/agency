@@ -2,15 +2,16 @@
 import { containerRunner } from "../refracto-container/src/containerRunner.ts"
 import { localFiles } from "./src/adapters/localFiles.ts"
 import { imagesIn, runsIn } from "./src/adapters/objectStorage.ts"
+import { projectObjects } from "./src/adapters/projectObjects.ts"
 import { defineConfig } from "./src/config.ts"
 import { farmAt } from "./src/farm/farmAt.ts"
 
-/** The dashboard keeps this project's runs under this name. */
-const PROJECT = "@better-apps/refracto"
+/** Where the dashboard and the farm keep this project. */
+const PLACE = { organization: "betterapps", project: "refracto" }
 
 /** Refracto reviews its own review app. */
 export default defineConfig({
-  project: PROJECT,
+  project: "@better-apps/refracto",
   runner: containerRunner(),
   ...openFarm(),
   ...(await openCloud())
@@ -20,7 +21,7 @@ export default defineConfig({
 function openFarm() {
   const { REFRACTO_FARM: address, REFRACTO_FARM_KEY: key, REFRACTO_MACHINES: machines } = process.env
 
-  return address ? { farm: farmAt({ address, key }), ...(machines && { machines: Number(machines) }) } : {}
+  return address ? { farm: farmAt({ address, key, ...PLACE }), ...(machines && { machines: Number(machines) }) } : {}
 }
 
 /** Only the workflow that saves runs for the dashboard has these keys. Everyone else keeps their runs to themselves. */
@@ -34,12 +35,12 @@ async function openCloud() {
     import("../refracto-cloudflare/src/storybooksIn.ts")
   ])
 
-  const objects = r2FromEnvironment(process.env)
+  const objects = projectObjects(r2FromEnvironment(process.env), PLACE)
 
   return {
     // A farm keeps the pictures itself. For the dashboard to find them, both need the same bucket.
     ...(!process.env.REFRACTO_FARM && { blobs: imagesIn(objects) }),
-    records: { ...localFiles(), ...runsIn(objects, PROJECT) },
-    storybooks: storybooksIn(objects, PROJECT, { takesForks: process.env.FORK_STORYBOOKS === "true" })
+    records: { ...localFiles(), ...runsIn(objects) },
+    storybooks: storybooksIn(objects, { takesForks: process.env.FORK_STORYBOOKS === "true" })
   }
 }

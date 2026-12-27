@@ -37,12 +37,13 @@ export default defineConfig({
 })
 
 // The same project, captured in the image that the whole team shares, with images and runs in Cloudflare R2
-const objects = r2({ accountId, bucket, accessKeyId, secretAccessKey })
+const bucket = r2({ accountId, bucket: "refracto", accessKeyId, secretAccessKey })
+const objects = projectObjects(bucket, { organization: "acme", project: "shop" })
 
 export default defineConfig({
   runner: containerRunner(),
   blobs: imagesIn(objects),
-  records: { ...localFiles(), ...runsIn(objects, "shop") } // baselines stay in git
+  records: { ...localFiles(), ...runsIn(objects) } // baselines stay in git
 })
 ```
 
@@ -368,7 +369,16 @@ Upgrading the browser in its own pull request keeps upgrade differences apart fr
 | Images, named by the SHA-256 of the PNG file | `.refracto/images/`, or `images/` in R2 | No, unless a team commits its local folder |
 | Small copies of images wider than 640 pixels, as WebP | Beside the images, or `previews/` in R2 | No |
 | Baseline manifest: one sorted line per story and mode, with its image hash, its ignored accessibility issues, and how it fails on main | `.refracto/baselines/<environment>.json` | Yes |
-| Run records and review decisions | `.refracto/runs/`, or `projects/<project>/runs/` in R2 | No |
+| Run records and review decisions | `.refracto/runs/`, or `runs/` in R2 | No |
+
+In R2, each project has a folder of its own, `<organization>/<project>/`, and the names above are inside it. `projectObjects`
+limits a store to that folder. The code that reads runs, images, and Storybooks only gets the limited store and never learns
+where it is, so it can't mix up two companies. Two projects with the same picture each keep their own copy. Sharing it would
+cost less, but then anyone who knows a picture's hash could open it from another company.
+
+A farm works the same way. The address of every request names the project, and the farm compares that with its own list of
+projects and with the repository that GitHub signed for. Its machines only reach the folder of their own project, and a run
+can only be found in the project that started it.
 
 Keeping the small manifest in git gives each branch its own baselines, and merging a branch merges its approvals. Two
 branches conflict only when they change the same story or neighboring lines.
@@ -675,7 +685,10 @@ is no second product to set up, no other tool in CI, and the same people get in.
   whether a run comes from a fork, and nothing in the run itself can change that.
   [An address for each run](#storybooks-of-forks) lifts this limit.
 - **The dashboard decides who gets in.** Its link carries a signed pass for one run, which moves into a cookie right away and
-  lasts 7.5 hours.
+  lasts 7.5 hours. The pass also names the project. Whoever uploads a run chooses its ID, so someone could otherwise copy the
+  ID of another company's run and open its Storybook with their own pass.
+- **Strangers learn nothing about projects.** Without a pass, the site sends everyone to the dashboard to sign in, whether
+  there is such a project or not.
 - **Files at the root of the site work too.** A story that asks for `/logo.png` gets the one from its own Storybook, although
   the Storybook is in a folder.
 - **Half an upload is no Storybook.** The start page is saved last, and the dashboard only links to a Storybook that has it.
@@ -686,8 +699,8 @@ is no second product to set up, no other tool in CI, and the same people get in.
 ### Storybooks of forks
 
 With a star in its address, such as `https://*.storybooks.example`, the Worker gives each run a host of its own, named after
-the run's ID. Browsers then keep the runs apart, so a fork's Storybook can be opened too. This is off until someone sets it
-up, because it needs [changes on Cloudflare](../../refracto-cloudflare/README.md#storybooks-of-forks).
+the IDs of the project and the run. Browsers then keep the runs apart, so a fork's Storybook can be opened too. This is off
+until someone sets it up, because it needs [changes on Cloudflare](../../refracto-cloudflare/README.md#storybooks-of-forks).
 
 - **Two settings have to agree.** The Worker's address says how Storybooks are shown, and `takesForks` in the project's config
   says which ones are saved. If only one of them is on, nobody can open a fork's Storybook.

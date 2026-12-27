@@ -15,7 +15,7 @@ testBlobStore("imagesIn", async () => imagesIn(memoryObjects()))
 
 testRecordStore("runsIn", async () => ({
   ...localFiles({ baselines: path.join(await createTemporaryFolder(), "baselines") }),
-  ...runsIn(memoryObjects(), "shop")
+  ...runsIn(memoryObjects())
 }))
 
 it("writes an image that is already there only once", async () => {
@@ -28,13 +28,12 @@ it("writes an image that is already there only once", async () => {
   expect(write).toHaveBeenCalledOnce()
 })
 
-it("keeps the runs of projects apart, and reads a run again only after it changed", async () => {
+it("reads a run again only after it changed", async () => {
   const objects = memoryObjects()
   const read = vi.spyOn(objects, "read")
-  const shop = runsIn(objects, "@repo/shop")
+  const shop = runsIn(objects)
   await shop.saveRun({ ...createRun([]), id: "2026-01-01" })
   await shop.saveRun({ ...createRun([]), id: "2026-01-02" })
-  await runsIn(objects, "@repo/blog").saveRun({ ...createRun([]), id: "2026-01-03" })
 
   expect((await shop.listRuns(5)).map(({ id }) => id)).toEqual(["2026-01-02", "2026-01-01"])
 
@@ -47,7 +46,7 @@ it("keeps the runs of projects apart, and reads a run again only after it change
 
 it("keeps runs that have started apart from the finished ones", async () => {
   const objects = memoryObjects()
-  const shop = runsIn(objects, "shop")
+  const shop = runsIn(objects)
 
   const start = (id: string) => ({
     id,
@@ -68,6 +67,5 @@ it("keeps runs that have started apart from the finished ones", async () => {
   expect((await shop.started.list(5)).map(({ id }) => id)).toEqual(["2026-01-02", "2026-01-01"])
   expect(await shop.started.list(1)).toHaveLength(1)
   expect(await shop.started.load("2026-01-01")).toEqual({ ...start("2026-01-01"), hasStopped: true })
-  expect(await runsIn(objects, "blog").started.load("2026-01-01")).toBeNull()
   expect(await shop.listRuns(5)).toEqual([])
 })
