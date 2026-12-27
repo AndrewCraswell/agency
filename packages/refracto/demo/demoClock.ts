@@ -14,9 +14,8 @@ const RECENT_MS = 6 * HOUR_MS
 export function createDemoClock(demoNow: string) {
   const start = Date.parse(demoNow)
 
-  function move(value: string): string {
+  function move(value: string, now: number): string {
     const time = Date.parse(value)
-    const now = Date.now()
     const isRecent = start - time <= RECENT_MS
     const distance = isRecent ? now - start : wholeDaysBetween(start, now) * DAY_MS
 
@@ -24,10 +23,12 @@ export function createDemoClock(demoNow: string) {
   }
 
   return {
-    /** Moves every time in a value so that the demo's day becomes today. */
+    /** Moves every time in a value so that the demo's day becomes today. Equal times stay equal, which keeps lists in order. */
     toNow<T>(this: void, value: T): T {
+      const now = Date.now()
+
       return JSON.parse(JSON.stringify(value), <Field>(key: string, field: Field) =>
-        TIME_FIELDS.has(key) && isString(field) ? move(field) : field
+        TIME_FIELDS.has(key) && isString(field) ? move(field, now) : field
       )
     },
     toDemoTime: (time: Date) => new Date(time.getTime() - Date.now() + start).toISOString()

@@ -1004,6 +1004,10 @@ to connect to it.
   has no project yet. `signInApi.ts` lists the addresses, and `withoutSignIn.ts` answers them on someone's own computer. The
   status says what the page does next: 400 is another try, 410 a new code, 401 the start, and 429 a minute's wait. The page
   it leads to afterwards comes from a link, so `findPage` only takes one of the same website.
+- **A review that needs a connected account is kept in the tab, and sent once.** Connecting leaves the page. `pendingReview.ts`
+  keeps the review for ten minutes with its run and its person, and takes it out before it is sent. So a link that says
+  "connected" approves nothing, and nothing is sent twice. The server says why it refuses a review with a `reason` from
+  `reviewRefused.ts`, and the page offers what helps: connecting, or someone else who can approve.
 - **Who someone is and what they may do are two separate parts.** `SignIn` answers the first question and `ProjectAccess` the
   second, and the dashboard doesn't know how. Today the second one asks the repository: people who can see it can open the
   dashboard, and people who can push to it can review. A dashboard for several companies asks for the person's role instead, and

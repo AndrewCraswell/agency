@@ -1,4 +1,5 @@
 import type {
+  Approver,
   AccessibilityOverview,
   CommentPlace,
   CompanyProjects,
@@ -86,6 +87,8 @@ export interface ReviewSource {
   loadComponent(id: string): Promise<ComponentDetails | null>
   loadAccessibility(): Promise<AccessibilityOverview>
   listTeam(): Promise<readonly TeamMember[]>
+  /** The few people who are the best to ask, for someone who can only look. */
+  listApprovers(): Promise<readonly Approver[]>
   readPicture(id: string): Promise<Uint8Array | null>
   /** Returns null when the picture has no small copy. */
   readPreview(id: string): Promise<Uint8Array | null>

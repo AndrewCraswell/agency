@@ -172,6 +172,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return describeAccessibility(await loadApprovedState(), new Date(), findPicture)
     },
     listTeam: async () => notImplemented("team"),
+    listApprovers: async () => notImplemented("approvers"),
     async listConversations(runId) {
       const run = await findRun(runId)
 

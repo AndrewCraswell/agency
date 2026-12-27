@@ -1,8 +1,9 @@
 import { z } from "zod"
+import { REFUSAL_REASONS, type RefusalReason } from "../../../review/reviewRefused.ts"
 
 const answerSchema = z.object({
   status: z.number(),
-  data: z.object({ message: z.string(), feature: z.string().optional() })
+  data: z.object({ message: z.string(), feature: z.string().optional(), reason: z.enum(REFUSAL_REASONS).optional() })
 })
 
 export interface RequestProblem {
@@ -12,6 +13,8 @@ export interface RequestProblem {
   /** Refracto can't do this yet, which docs/remaining-work.md lists. */
   isNotImplemented: boolean
   isMissing: boolean
+  /** What this person lacks to review the project. */
+  reason?: RefusalReason
   /** The server answered, so its message says what is wrong. */
   isAnswered: boolean
 }
@@ -25,6 +28,7 @@ export function describeError<Input>(error: Input): RequestProblem {
     message: answer?.data.message ?? "Refracto isn’t answering.",
     isNotImplemented: answer?.data.feature !== undefined,
     isMissing: answer?.status === 404,
+    reason: answer?.data.reason,
     isAnswered: answer !== undefined
   }
 }

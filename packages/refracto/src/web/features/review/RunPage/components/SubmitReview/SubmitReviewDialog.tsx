@@ -15,46 +15,41 @@ import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import type { RunDetails } from "../../../../../../review/model.ts"
 import { listScreenshots } from "../../../../../../review/verdicts.ts"
-import { describeError } from "../../../../../shared/api/describeError.ts"
-import { useGetConversationsQuery, useSubmitReviewMutation } from "../../../../../shared/api/reviewApi.ts"
+import { useGetConversationsQuery } from "../../../../../shared/api/reviewApi.ts"
 import { AvatarStack } from "../../../../../shared/components/AvatarStack/AvatarStack.tsx"
 import { CommentBox } from "../../../../../shared/components/CommentBox/CommentBox.tsx"
 import { EMPTY_COMMENT } from "../../../../../shared/components/CommentBox/commentDraft.ts"
-import { useInviteGuests } from "../../../../../shared/components/CommentBox/useInviteGuests.ts"
 import { linkToConversation } from "../../../../../shared/components/Conversation/Conversation.utils.ts"
 import { InlineMessage } from "../../../../../shared/components/InlineMessage/InlineMessage.tsx"
 import { MarkedAvatar } from "../../../../../shared/components/MarkedAvatar/MarkedAvatar.tsx"
 import { Quiet } from "../../../../../shared/components/Quiet/Quiet.tsx"
 import { useMe } from "../../../../../shared/hooks/useMe.ts"
-import { useNotify } from "../../../../../shared/hooks/useNotify.tsx"
 import { firstNameOf } from "../../../../../shared/names.ts"
-import { useDrafts } from "../../../../../shared/state/drafts.ts"
 import { useCommentsPanel } from "../../../useCommentsPanel.ts"
 import { useDecidedList } from "../../../useDecidedList.ts"
 import type { Review } from "../../../useReview.ts"
 import { DecisionRow } from "./DecisionRow.tsx"
-import { describeNextStep, describeResult, findStanding, type Standing } from "./SubmitReview.utils.ts"
+import { describeNextStep, describeSubmitProblem, findStanding, type Standing } from "./SubmitReview.utils.ts"
 import { useSubmitReviewDialogStyles } from "./SubmitReviewDialog.styles.ts"
+import type { SendReview } from "./useSendReview.ts"
 
 export interface SubmitReviewDialogProps {
   run: RunDetails
   review: Review
+  sending: SendReview
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
 }
 
 /** The last step of a review. Everything before it can still be undone. */
-export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: SubmitReviewDialogProps) {
+export function SubmitReviewDialog({ run, review, sending, isOpen, onOpenChange }: SubmitReviewDialogProps) {
   const classes = useSubmitReviewDialogStyles()
   const navigate = useNavigate()
-  const notify = useNotify()
-  const inviteGuests = useInviteGuests()
   const panel = useCommentsPanel()
   const [, setDecidedList] = useDecidedList()
   const { me } = useMe()
-  const discard = useDrafts((store) => store.discard)
   const conversations = useGetConversationsQuery(run.id)
-  const [submitReview, { isLoading, error }] = useSubmitReviewMutation()
+  const { problem, isSending } = sending
   const [wasTried, setWasTried] = useState(false)
   const note = { ...EMPTY_COMMENT, text: review.note, mentions: review.mentions, guests: review.guests }
   const screenshots = listScreenshots(run.changes).filter(({ shot }) => shot.toDecide !== null)
@@ -89,15 +84,7 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
       return
     }
 
-    const { error: problem } = await submitReview({ runId: run.id, submission: review.toSubmission() })
-
-    if (!problem) {
-      onOpenChange(false)
-      discard(run.id)
-      notify(describeResult(run, isRejecting, standing))
-      inviteGuests(note)
-      await navigate({ to: "/runs" })
-    }
+    await sending.send()
   }
 
   return (
@@ -111,9 +98,9 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
         <DialogBody>
           <DialogTitle>{isRejecting ? "Request changes?" : "Approve this run?"}</DialogTitle>
           <DialogContent className={classes.content}>
-            {error && (
+            {problem && (
               <InlineMessage intent="error" title="Your review wasn’t sent.">
-                {describeSubmitProblem(error)}
+                {describeSubmitProblem(problem)}
               </InlineMessage>
             )}
             {isUnsure && conversations.isError && (
@@ -183,12 +170,12 @@ export function SubmitReviewDialog({ run, review, isOpen, onOpenChange }: Submit
             </DialogTrigger>
             <Button
               appearance="primary"
-              icon={isLoading ? <Spinner size="tiny" aria-hidden /> : undefined}
-              disabledFocusable={isLoading || held !== undefined || isUnsure}
+              icon={isSending ? <Spinner size="tiny" aria-hidden /> : undefined}
+              disabledFocusable={isSending || held !== undefined || isUnsure}
               className={classes.button}
               onClick={handleSubmit}
             >
-              {describeAction(isRejecting, isLoading)}
+              {describeAction(isRejecting, isSending)}
             </Button>
           </DialogActions>
         </DialogBody>
@@ -211,10 +198,4 @@ function describeAction(isRejecting: boolean, isSending: boolean): string {
   }
 
   return isRejecting ? "Request changes" : "Approve run"
-}
-
-function describeSubmitProblem<Input>(error: Input): string {
-  const { message, isAnswered } = describeError(error)
-
-  return isAnswered ? `${message} Your decisions are saved.` : "Your decisions are saved. Try again."
 }
