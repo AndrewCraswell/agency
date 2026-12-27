@@ -144,6 +144,7 @@ async function openDashboardOf(
     objects,
     signIn: {
       usesApp: false,
+      ways: ["github"],
       start: async () => Response.redirect("https://github.com/login"),
       finish: async () => new Response("signed in"),
       async findSession({ headers }): Promise<Session | null> {
@@ -457,6 +458,12 @@ describe("signing in on a page of the app", () => {
     expect((await send("/runs")).status).toBe(302)
     expect((await send("/sign-in/../api/project")).status).toBe(401)
     expect((await send(`/api/runs/${run.id}`)).status).toBe(401)
+  })
+
+  it("tells everyone which ways there are to sign in", async () => {
+    const { send } = await openDashboard({ signIn: { ways: ["google", "email"] } })
+
+    expect(await (await send("/auth/ways")).json()).toEqual(["google", "email"])
   })
 
   it("leads on from that address where the app has no page for it", async () => {

@@ -51,6 +51,7 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
 
   return {
     usesApp: false,
+    ways: ["github"],
     async start({ headers, url }) {
       const { pathname, search, searchParams } = new URL(url)
 

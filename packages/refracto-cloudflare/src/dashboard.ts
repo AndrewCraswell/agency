@@ -21,7 +21,7 @@ import { createLocalSource } from "@better-apps/refracto/review/local/createLoca
 import type { RunStorybook } from "@better-apps/refracto/review/model"
 import type { Permission, ProjectAccess } from "./projectAccess.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
-import { NOT_WORKING, SIGN_IN_PAGE, type Reviewer, type SignIn } from "./signIn.ts"
+import { NOT_WORKING, SIGN_IN_PAGE, SIGN_IN_WAYS, type Reviewer, type SignIn } from "./signIn.ts"
 import { findPage } from "./signInProblem.ts"
 import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
 
@@ -178,6 +178,10 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
   return async (request) => {
     const url = new URL(request.url)
     const { pathname } = url
+
+    if (pathname === SIGN_IN_WAYS) {
+      return Response.json(signIn.ways)
+    }
 
     if (pathname.startsWith("/auth/")) {
       return signIn.finish(request)
