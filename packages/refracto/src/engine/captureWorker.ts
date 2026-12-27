@@ -19,6 +19,7 @@ import {
   createLook,
   findShownIgnored,
   isRepeated,
+  isSameLook,
   passesWithoutReview,
   writeLook,
   type Look
@@ -224,14 +225,17 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
         unstable = true
       } else {
         const next = createLook(second.image, second.ignored)
+        const isStable = await clock.time("compare", isRepeated(options, look, next))
+        // Two captures can agree although only one of them is close enough to the approved look.
+        const nextComparison = isSameLook(look.stored, next.stored) ? comparison : await compare(next)
 
-        if (!(await clock.time("compare", isRepeated(options, look, next)))) {
+        if (!isStable || (nextComparison && passesWithoutReview(nextComparison))) {
           // The first capture may have come too early, so the one that waited for the story to settle counts.
           unstable = true
           counted = second
           look = next
           details = await examine(second, next)
-          comparison = await compare(next)
+          comparison = nextComparison
         }
       }
     }

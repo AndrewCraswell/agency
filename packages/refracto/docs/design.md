@@ -449,11 +449,11 @@ early: a story that shows what a worker found out has already finished, as far a
 the second capture also waits until the page hasn't changed and hasn't asked for a file for 500 ms. After 3 seconds it stops
 waiting, because some pages never rest. An unchanged story whose first capture matches never waits for this.
 
-If the second capture matches the baseline, the story passes and is listed as unstable. If the two captures disagree with
-each other, the story is reported as new or changed, and as unstable. The second capture counts whenever the two disagree,
-unless the story failed in it: its image is the one to approve, and accessibility is checked again on that page. A new story
-that looks like its approved image from another environment isn't captured again, because that image has already
-shown up twice.
+If the second capture matches the baseline, the story passes and is listed as unstable, even if the two captures also match
+each other. If the two captures disagree with each other, the story is reported as new or changed, and as unstable. The
+second capture counts whenever the two disagree, unless the story failed in it: its image is the one to approve, and
+accessibility is checked again on that page. A new story that looks like its approved image from another environment isn't
+captured again, because that image has already shown up twice.
 
 A story that fails also gets a second try, unless it already fails the same way on main. Testing Library gives up on an
 element after one second, which a busy computer can need for the page alone. The second try waits for the page to settle too.
