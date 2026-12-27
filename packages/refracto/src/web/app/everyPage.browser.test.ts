@@ -8,6 +8,7 @@ import { prepareApp } from "../testing/prepareApp.ts"
 const AXE = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8")
 
 const PAGES = [
+  "/projects",
   "/runs",
   "/runs/1042",
   "/runs/1042/button--primary",

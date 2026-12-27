@@ -31,7 +31,8 @@ export const useNavigationRailStyles = makeStyles({
     ":hover": { backgroundColor: fade(tokens.colorNeutralBackground1, 55) },
     "::after": { left: "0", marginInlineStart: "0" },
     // The white card already marks the open page, and the line would be in the middle of the bar.
-    [PHONE]: { flex: "1", minWidth: "0", height: "52px", "::after": { display: "none" } }
+    // Equal shares, but never less than the name needs.
+    [PHONE]: { flex: "1", minWidth: "max-content", height: "52px", "::after": { display: "none" } }
   },
   openItem: {
     backgroundColor: tokens.colorNeutralBackground1,

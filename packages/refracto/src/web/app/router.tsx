@@ -4,6 +4,7 @@ import { ProblemPage } from "../features/accessibility/ProblemPage/ProblemPage.t
 import { InboxPage } from "../features/inbox/InboxPage/InboxPage.tsx"
 import { ComponentPage } from "../features/library/ComponentPage/ComponentPage.tsx"
 import { LibraryPage } from "../features/library/LibraryPage/LibraryPage.tsx"
+import { ProjectsPage } from "../features/projects/ProjectsPage/ProjectsPage.tsx"
 import { RunPage } from "../features/review/RunPage/RunPage.tsx"
 import { RunsPage } from "../features/runs/RunsPage/RunsPage.tsx"
 import { SettingsPage } from "../features/settings/SettingsPage/SettingsPage.tsx"
@@ -27,6 +28,7 @@ const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sign-
 const frameRoute = createRoute({ getParentRoute: () => rootRoute, id: "frame", component: AppFrame })
 const inFrame = { getParentRoute: () => frameRoute } as const
 
+const projectsRoute = createRoute({ ...inFrame, path: "/projects", component: ProjectsPage })
 const runsRoute = createRoute({ ...inFrame, path: "/runs", component: RunsPage })
 const runRoute = createRoute({ ...inFrame, path: "/runs/$runId", component: RunPage })
 const changeRoute = createRoute({ ...inFrame, path: "/runs/$runId/$changeId", component: RunPage })
@@ -44,6 +46,7 @@ const routeTree = rootRoute.addChildren([
   homeRoute,
   signInRoute,
   frameRoute.addChildren([
+    projectsRoute,
     runsRoute,
     runRoute,
     changeRoute,

@@ -10,6 +10,7 @@ import { notImplemented } from "../notImplemented.ts"
 import type { ReviewSource } from "../source.ts"
 import { describeAccessibility } from "./describeAccessibility.ts"
 import { describeComponent, listComponents } from "./describeComponents.ts"
+import { describeOwnProject } from "./describeOwnProject.ts"
 import { describeProjectModes } from "./describeProjectModes.ts"
 import { describeReviewNote } from "./describeReviewNote.ts"
 import { describePerson, describeRun, summarizeForReview } from "./describeRun.ts"
@@ -105,7 +106,26 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return run ? { ...describeStartedRun(run), storybook: await describeStorybook(run, run) } : null
   }
 
+  async function listRuns() {
+    const [runs, started = []] = await Promise.all([loadRuns(), records.started?.list(MOST_STARTED_RUNS)])
+    const finished = new Set(runs.map(({ id }) => id))
+    const capturing = started.filter((run) => !finished.has(run.id) && isCapturing(run))
+
+    return [
+      ...capturing.map(describeStartedRun),
+      ...(await Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture))))
+    ]
+  }
+
   return {
+    async listProjects() {
+      const [runs, components] = await Promise.all([
+        listRuns(),
+        loadApprovedState().then((approved) => listComponents(approved, findPicture))
+      ])
+
+      return [{ id: "local", name: null, canCreate: true, projects: [describeOwnProject(project, runs, components)] }]
+    },
     async loadProject() {
       const run = findMainRun(await loadRuns())
       const results = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []
@@ -124,16 +144,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         settings: { ignoreBelowPercent: 0, flakyAfterRuns: null, blocksNewIssues: true }
       }
     },
-    async listRuns() {
-      const [runs, started = []] = await Promise.all([loadRuns(), records.started?.list(MOST_STARTED_RUNS)])
-      const finished = new Set(runs.map(({ id }) => id))
-      const capturing = started.filter((run) => !finished.has(run.id) && isCapturing(run))
-
-      return [
-        ...capturing.map(describeStartedRun),
-        ...(await Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture))))
-      ]
-    },
+    listRuns,
     async loadRun(id) {
       const run = await findRun(id)
 

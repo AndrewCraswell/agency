@@ -1,27 +1,28 @@
 import { Skeleton, SkeletonItem } from "@fluentui/react-components"
-import { CardGrid } from "../CardGrid/CardGrid.tsx"
+import { CardGrid, type CardGridProps } from "../CardGrid/CardGrid.tsx"
 import { SkeletonLine } from "./SkeletonLine.tsx"
 import { useSkeletonStyles } from "./skeletons.styles.ts"
 import { fadeOut, pickWidth, range } from "./skeletons.utils.ts"
 
-export interface CardsSkeletonProps {
+export interface CardsSkeletonProps extends Pick<CardGridProps, "minWidth" | "mostColumns"> {
   label: string
   count?: number
 }
 
-const CARDS_IN_ROW = 4
+const USUAL_COLUMNS = 4
 
-export function CardsSkeleton({ label, count = 8 }: CardsSkeletonProps) {
+export function CardsSkeleton({ label, count = 8, minWidth, mostColumns }: CardsSkeletonProps) {
   const classes = useSkeletonStyles()
+  const cardsInRow = mostColumns ?? USUAL_COLUMNS
 
   return (
     <Skeleton aria-label={label}>
-      <CardGrid>
+      <CardGrid minWidth={minWidth} mostColumns={mostColumns}>
         {range(count).map((index) => (
           <div
             key={index}
             className={classes.card}
-            style={{ opacity: fadeOut(Math.floor(index / CARDS_IN_ROW), count / CARDS_IN_ROW) }}
+            style={{ opacity: fadeOut(Math.floor(index / cardsInRow), count / cardsInRow) }}
           >
             <SkeletonItem className={classes.cardPicture} />
             <div className={classes.cardText}>
