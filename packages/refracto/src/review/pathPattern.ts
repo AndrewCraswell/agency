@@ -1,74 +1,121 @@
-/**
- * Turns a pattern for paths, such as `src/**\/*.stories.@(ts|tsx)`, into a regular expression. Returns null for a pattern
- * that this can't read. Not every server that Refracto runs on has `path.matchesGlob`.
- */
-export function pathPattern(pattern: string): RegExp | null {
-  try {
-    return new RegExp(`^${convert(pattern, true)}$`)
-  } catch {
-    return null
-  }
+/** Says whether a path has the form of a pattern. */
+export type PathMatcher = (path: string, work: Work) => boolean
+
+/** How many more steps the patterns of one repository may take. */
+export interface Work {
+  stepsLeft: number
 }
 
-/** A `*` never stands for a name that starts with a dot, such as `.cache`. */
-const NOT_HIDDEN = "(?!\\.)"
+/** The patterns need more work than any real project does. */
+export class TooMuchWorkError extends Error {
+  override name = "TooMuchWorkError"
+}
 
-function convert(pattern: string, isNameStart: boolean): string {
-  if (pattern === "") {
-    return ""
+/** One part of a pattern, and the part that has to match after it. */
+type Part =
+  | { kind: "end" }
+  | { kind: "symbol"; symbol: string; next: Part }
+  /** `?`, which is any symbol of a name. */
+  | { kind: "any"; isNameStart: boolean; next: Part }
+  /** `*`, which is the rest of a name or less. */
+  | { kind: "rest"; isNameStart: boolean; next: Part }
+  /** `**` and its slash, which are any number of folders. */
+  | { kind: "folders"; next: Part }
+  /** Each choice goes on with what follows the brackets. */
+  | { kind: "choices"; choices: readonly Part[] }
+  | { kind: "not"; choices: readonly Part[]; next: Part }
+  /** One or more of these texts, one after the other. */
+  | { kind: "repeat"; texts: readonly string[]; next: Part }
+
+const END: Part = { kind: "end" }
+
+const PLAIN_TEXT = /^[^*?[\](){}\\]+$/
+
+/** Longer than any path that Git can check out on every computer. */
+const LONGEST_PATTERN = 1000
+
+/**
+ * Reads a pattern for paths, such as `src/**\/*.stories.@(ts|tsx)`. Returns null for a pattern that this can't read.
+ *
+ * The patterns come from other people's repositories, so this isn't a regular expression: six stars in a row would keep one
+ * busy for half a minute. Here, each part looks at each place in a path only once.
+ */
+export function pathPattern(pattern: string): PathMatcher | null {
+  if (pattern.length > LONGEST_PATTERN) {
+    return null
   }
 
-  const anyFolders = /^\*\*\//.exec(pattern)
+  const start = readPattern(pattern, true, END)
 
-  if (anyFolders && isNameStart) {
-    return `(?:${NOT_HIDDEN}[^/]+/)*${convert(pattern.slice(3), true)}`
+  return start && ((path, work) => matches(start, path, work))
+}
+
+/** Reads from the end to the start, so that every part knows the one after it. Returns null for what it can't read. */
+function readPattern(pattern: string, isNameStart: boolean, end: Part): Part | null {
+  if (pattern === "") {
+    return end
+  }
+
+  if (isNameStart && pattern.startsWith("**/")) {
+    const next = readPattern(pattern.slice(3), true, end)
+
+    return next && { kind: "folders", next }
   }
 
   const [opening] = /^(?:[@!+?*]\(|\{)/.exec(pattern) ?? []
 
   if (opening) {
-    const { choices, rest } = readChoices(pattern, opening)
-    const group = `(?:${choices.map((choice) => convert(choice, isNameStart)).join("|")})`
-    const after = convert(rest, false)
-
-    if (opening === "!(") {
-      return `${isNameStart ? NOT_HIDDEN : ""}(?!${group}${after}$)[^/]*${after}`
-    }
-
-    // `+(ts|tsx)` can repeat, but the end of a file name never does.
-    if (opening === "@(" || opening === "+(" || opening === "{") {
-      return `${group}${after}`
-    }
-
-    throw new SyntaxError(`Refracto can't read ${opening} in a pattern.`)
+    return readBrackets(pattern, opening, isNameStart, end)
   }
 
-  const [symbol = "", ...others] = pattern
-  const rest = convert(others.join(""), symbol === "/")
+  const symbol = pattern.charAt(0)
+  const next = "[\\".includes(symbol) ? null : readPattern(pattern.slice(1), symbol === "/", end)
+
+  if (!next) {
+    return null
+  }
 
   if (symbol === "*") {
-    return `${isNameStart ? NOT_HIDDEN : ""}[^/]*${rest}`
+    return { kind: "rest", isNameStart, next }
   }
 
-  if (symbol === "?") {
-    return `${isNameStart ? NOT_HIDDEN : ""}[^/]${rest}`
-  }
-
-  if (symbol === "[" || symbol === "\\") {
-    throw new SyntaxError(`Refracto can't read ${symbol} in a pattern.`)
-  }
-
-  return `${symbol.replace(/[$()+.|\]^}]/, String.raw`\$&`)}${rest}`
+  return symbol === "?" ? { kind: "any", isNameStart, next } : { kind: "symbol", symbol, next }
 }
 
-interface Choices {
+function readBrackets(pattern: string, opening: string, isNameStart: boolean, end: Part): Part | null {
+  const brackets = splitChoices(pattern, opening)
+  const next = brackets && readPattern(brackets.rest, false, end)
+
+  // The last two are too rare to read.
+  if (!next || opening === "?(" || opening === "*(") {
+    return null
+  }
+
+  if (opening === "+(") {
+    const texts = brackets.choices
+
+    return texts.every((text) => PLAIN_TEXT.test(text)) ? { kind: "repeat", texts, next } : null
+  }
+
+  const choices = brackets.choices.flatMap((choice) => readPattern(choice, isNameStart, next) ?? [])
+
+  if (choices.length < brackets.choices.length) {
+    return null
+  }
+
+  return opening === "!("
+    ? { kind: "not", choices, next: { kind: "rest", isNameStart, next } }
+    : { kind: "choices", choices }
+}
+
+interface Brackets {
   choices: string[]
   /** The pattern after the closing bracket. */
   rest: string
 }
 
-/** Splits `@(ts|tsx).snap` or `{ts,tsx}.snap` into its choices and what follows them. */
-function readChoices(pattern: string, opening: string): Choices {
+/** Splits `@(ts|tsx).snap` or `{ts,tsx}.snap` into its choices and what follows them. Returns null when it never closes. */
+function splitChoices(pattern: string, opening: string): Brackets | null {
   const separator = opening === "{" ? "," : "|"
   const choices = [""]
   let depth = 0
@@ -93,5 +140,133 @@ function readChoices(pattern: string, opening: string): Choices {
     }
   }
 
-  throw new SyntaxError("A pattern has a bracket that never closes.")
+  return null
+}
+
+function matches(start: Part, path: string, work: Work): boolean {
+  /** What each part answered at each place. */
+  const answers = new Map<Part, Map<number, boolean>>()
+
+  /** Whether the path from this place on has the form of this part and all after it. */
+  function matchesFrom(first: Part, place: number): boolean {
+    let part = first
+    let index = place
+
+    // Most of a pattern is plain text, which needs no memory.
+    while (part.kind === "symbol") {
+      takeStep(work)
+
+      if (path[index] !== part.symbol) {
+        return false
+      }
+
+      part = part.next
+      index += 1
+    }
+
+    if (part.kind === "end") {
+      return index === path.length
+    }
+
+    takeStep(work)
+
+    if (part.kind === "rest" || part.kind === "folders") {
+      return (part.kind === "folders" || !part.isNameStart || !isHidden(path, index)) && matchesLater(part, index)
+    }
+
+    if (part.kind === "any") {
+      return isInName(path, index) && !(part.isNameStart && isHidden(path, index)) && matchesFrom(part.next, index + 1)
+    }
+
+    const known = readAnswers(part)
+
+    const answer =
+      known.get(index) ?? (part.kind === "repeat" ? matchesRepeat(part, index) : matchesChoice(part, index))
+
+    known.set(index, answer)
+
+    return answer
+  }
+
+  function matchesChoice(part: Extract<Part, { kind: "choices" | "not" }>, index: number): boolean {
+    const isChosen = part.choices.some((choice) => matchesFrom(choice, index))
+
+    return part.kind === "choices" ? isChosen : !isChosen && matchesFrom(part.next, index)
+  }
+
+  function matchesRepeat(part: Extract<Part, { kind: "repeat" }>, index: number): boolean {
+    const known = readAnswers(part)
+    const places = new Set([index])
+
+    // This also visits the places that it adds on the way.
+    for (const place of places) {
+      if (place > index && (known.get(place) || matchesFrom(part.next, place))) {
+        return true
+      }
+
+      // Nothing after a place that was no use before can help now.
+      for (const text of known.has(place) ? [] : part.texts) {
+        takeStep(work)
+
+        if (path.startsWith(text, place)) {
+          places.add(place + text.length)
+        }
+      }
+    }
+
+    for (const place of places) {
+      known.set(place, false)
+    }
+
+    return false
+  }
+
+  /** Tries what follows a star at every place that the star can reach. All of them have the same answer in the end. */
+  function matchesLater(part: Extract<Part, { kind: "folders" | "rest" }>, index: number): boolean {
+    const known = readAnswers(part)
+    const tried: number[] = []
+    let answer: boolean | undefined
+    let place = index
+
+    while (answer === undefined) {
+      const next = part.kind === "rest" ? place + 1 : path.indexOf("/", place) + 1
+      const canGoOn = isInName(path, place) && next > place && (part.kind === "rest" || !isHidden(path, place))
+
+      tried.push(place)
+      answer = known.get(place) ?? (matchesFrom(part.next, place) || (canGoOn ? undefined : false))
+      place = next
+    }
+
+    for (const triedPlace of tried) {
+      known.set(triedPlace, answer)
+    }
+
+    return answer
+  }
+
+  function readAnswers(part: Part): Map<number, boolean> {
+    const known = answers.get(part) ?? new Map<number, boolean>()
+    answers.set(part, known)
+
+    return known
+  }
+
+  return matchesFrom(start, 0)
+}
+
+function isInName(path: string, index: number): boolean {
+  return index < path.length && path[index] !== "/"
+}
+
+/** A star never stands for a name that starts with a dot, such as `.cache`. */
+function isHidden(path: string, index: number): boolean {
+  return path[index] === "."
+}
+
+function takeStep(work: Work) {
+  work.stepsLeft -= 1
+
+  if (work.stepsLeft < 0) {
+    throw new TooMuchWorkError()
+  }
 }
