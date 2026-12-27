@@ -35,8 +35,11 @@ const PLAIN_TEXT = /^[^*?[\]()\\]+$/
 /** Braces with no others in them. */
 const BRACES = /^(.*?)\{([^{}]*)\}(.*)$/s
 
-/** Two stars at the end find everything in a folder, and next to brackets they are hardly on purpose. */
-const UNCLEAR_STARS = /\*\*(?:[@+]\(|$)|\)\*\*/
+/**
+ * Two stars at the end find everything in a folder, and next to brackets they are hardly on purpose. Storybook
+ * doesn't take a `?` at the end of brackets, or after them, for a symbol of a name.
+ */
+const UNCLEAR = /\*\*(?:[@+!]\(|$)|\)(?:\*\*|\?)|\?[|)]/
 
 /** Longer than any path that Git can check out on every computer. */
 const LONGEST_PATTERN = 1000
@@ -58,7 +61,7 @@ export function pathPattern(pattern: string): PathMatcher | null {
   }
 
   const starts = writeOutBraces(pattern)?.map((written) =>
-    UNCLEAR_STARS.test(written) ? null : readPattern(written, true, END)
+    UNCLEAR.test(written) ? null : readPattern(written, true, END)
   )
 
   return starts?.every((start) => start !== null)

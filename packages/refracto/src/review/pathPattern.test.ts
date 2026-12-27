@@ -49,6 +49,8 @@ it.each([
   "src/!(a)",
   "src/**",
   "src/**@(a|b).stories.tsx",
+  "src/!(a)?*.stories.tsx",
+  "src/@(a?|b).stories.tsx",
   "src/{a}.stories.tsx",
   "src/{a,b.stories.tsx",
   "{../src,../lib}/*.stories.tsx"
