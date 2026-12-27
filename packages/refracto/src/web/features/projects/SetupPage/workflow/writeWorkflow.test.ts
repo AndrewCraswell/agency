@@ -89,6 +89,12 @@ it("adds a job after the last one, and gives it a name of its own", () => {
   expect(marked({ existing })).toHaveLength(6)
 })
 
+it.each(['"web"', "'web'", "web "])("sees that the job %s has the name already", (name) => {
+  const existing = `jobs:\n  ${name}:\n    runs-on: ubuntu-latest\n`
+
+  expect(write({ existing, folder: "apps/web" })).toContain("\n  web-2:\n")
+})
+
 it("follows the indentation of the file, and stays in front of the section after the jobs", () => {
   const existing =
     "on: push\r\njobs:\r\n    web:\r\n        runs-on: ubuntu-latest\r\n\r\n# Shared\r\nenv:\r\n    CI: 1\r\n"

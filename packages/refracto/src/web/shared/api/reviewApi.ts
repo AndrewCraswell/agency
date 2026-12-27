@@ -74,7 +74,9 @@ export const reviewApi = createApi({
       invalidatesTags: ["Runs", "NewProject"]
     }),
     getProjectSetup: build.query<ProjectSetup, string>({
-      query: (id) => `/projects/${encodeURIComponent(id)}/setup`
+      query: (id) => `/projects/${encodeURIComponent(id)}/setup`,
+      // The way back to this page can lead to a project that someone deleted, or whose workflow they added on GitHub.
+      keepUnusedDataFor: 0
     }),
     getProjectUsage: build.query<ProjectUsage, string>({
       query: (id) => `/projects/${encodeURIComponent(id)}/usage`
