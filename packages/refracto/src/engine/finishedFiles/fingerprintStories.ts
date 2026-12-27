@@ -77,16 +77,20 @@ async function fingerprintPage(buildDir: string, page: string): Promise<Fingerpr
   const reached = new Set([shared, ...own.values()].flatMap(({ numbers }) => [...numbers.keys()]))
   const unexplained = storybook.findForEveryStory([...pieces.keys()].filter((name) => !reached.has(name)))
 
+  if ("reason" in unexplained) {
+    return { fingerprints: null, reason: unexplained.reason }
+  }
+
   // The path counts too, because a story that puts the address together itself gets something else when two of these files
   // change places.
-  const contents = unexplained.toSorted().map((file) => [file, load(file).hash])
+  const contents = unexplained.everyStory.toSorted().map((name) => [name, loadForStory(name).hash])
   const everyStory = hashBytes(JSON.stringify([ownCode, shared.hash, contents]))
 
   const covered = new Set([
     "iframe.html",
     "index.json",
     ...reached,
-    ...unexplained,
+    ...unexplained.everyStory,
     ...(modules?.byFile.keys() ?? []),
     ...(modules?.otherStarts ?? [])
   ])

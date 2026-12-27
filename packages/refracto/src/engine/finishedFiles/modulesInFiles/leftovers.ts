@@ -1,30 +1,52 @@
 import { findLoadedIds, isEmptyList, isList } from "./moduleCode.ts"
 import { findOwnIds, type Bundle } from "./moduleFiles.ts"
-import { nameModule, QUOTES, readFileId } from "./names.ts"
+import { nameModule, QUOTES, readFileId, removeEscapes } from "./names.ts"
 
 const NUMBER = /(?<![\w$])\d\w*/g
 
 /**
- * Finds what counts for every story, although nothing leads there. `leadsTo` says what else a module or file uses.
+ * Finds what counts for every story, although nothing leads there, or says why nobody can be certain of the build. `leadsTo`
+ * says what else a module or file uses, and `otherTexts` has all the text of the build that isn't in a module.
  *
- * A module stays in the build when the minifier removes the code that used it. Something can also use it in a way that isn't
- * known here, and then it uses all that the module leads to as well.
+ * A module stays in the build when the minifier removes the code that used it. Nothing names it anymore then. If something
+ * still does, it uses the module in a way that isn't known here. It could use any other module in that way, too, even one that
+ * a story also uses in a known way, so nobody can tell what such a build leads to.
  */
 export function findForEveryStory(
   { codeById }: Bundle,
   unusedNames: readonly string[],
   leftovers: ReadonlySet<string>,
+  otherTexts: readonly string[],
   leadsTo: (name: string) => readonly string[]
-): readonly string[] {
+): { everyStory: readonly string[] } | { reason: string } {
+  const names = new Set(unusedNames)
+
   // An empty list stays when the code around the `require(name)` goes, because the minifier only does that afterwards.
-  const modules = [...codeById].flatMap(([id, codes]) =>
-    [...codes].every((code) => isEmptyList(id, code)) ? [] : [nameModule(id)]
+  const unused = new Map(
+    [...codeById].filter(
+      ([id, codes]) =>
+        names.has(nameModule(id)) &&
+        !leftovers.has(nameModule(id)) &&
+        ![...codes].every((code) => isEmptyList(id, code))
+    )
   )
 
-  const unused = new Set(unusedNames)
-  const found = new Set(modules.filter((name) => unused.has(name) && !leftovers.has(name)))
+  // One that is left behind can still name another one that only it has used.
+  const texts = [
+    ...otherTexts,
+    ...[...codeById].flatMap(([id, codes]) => (names.has(nameModule(id)) ? [] : [...codes]))
+  ]
 
-  // A set also visits what is added to it on the way.
+  const named = [...unused.keys()].find((id) => isNamed(id, texts))
+
+  if (named !== undefined) {
+    return { reason: `Refracto can’t tell which stories use ${named}` }
+  }
+
+  const found = new Set([...unused.keys()].map(nameModule))
+
+  // Nothing is known about who uses one of these, so what it uses counts in the same way. A set also visits what is added to
+  // it on the way.
   for (const name of found) {
     for (const used of leadsTo(name)) {
       found.add(used)
@@ -33,7 +55,15 @@ export function findForEveryStory(
 
   // The same goes for styles. Any other file can be one that was only copied, and a run notices when a story asks for it.
   // That wouldn't be enough for a style sheet, because a new one can appear without a change to any script.
-  return [...found, ...unusedNames.filter((name) => name.endsWith(".css") && !found.has(name))]
+  return { everyStory: [...found, ...unusedNames.filter((name) => name.endsWith(".css") && !found.has(name))] }
+}
+
+/** Whether a text has the name anywhere, also as a part of a longer text, such as `"./a.js,./b.js".split(",")`. */
+function isNamed(id: string, texts: readonly string[]): boolean {
+  // A minifier writes only other letters and quotes with an escape.
+  const isPlain = /^[\w ./@+-]*$/.test(id)
+
+  return texts.some((text) => text.includes(id) || (!isPlain && removeEscapes(text).includes(id)))
 }
 
 /**

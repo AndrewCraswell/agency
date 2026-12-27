@@ -141,6 +141,7 @@ export async function readModulesInFiles(build: FinishedFiles): Promise<Finished
   }
 
   const otherFiles = await build.hashFiles([...usedNames].filter((name) => !pieces.has(name)))
+  const textsWithoutModules = [page, ...otherTexts.map(([, text]) => text)]
   const leadsTo = (name: string) => (storyLists.get(name)?.whole ?? pieces.get(name))?.uses ?? []
 
   return {
@@ -152,7 +153,7 @@ export async function readModulesInFiles(build: FinishedFiles): Promise<Finished
       ])
     ),
     pieces: new Map([...pieces, ...[...otherFiles].map(([file, hash]) => [file, { hash, uses: [] }] as const)]),
-    findForEveryStory: (names) => findForEveryStory(bundle, names, leftovers, leadsTo),
+    findForEveryStory: (names) => findForEveryStory(bundle, names, leftovers, textsWithoutModules, leadsTo),
     storyLists,
     modules: { byFile: modulesByFile, otherStarts }
   }

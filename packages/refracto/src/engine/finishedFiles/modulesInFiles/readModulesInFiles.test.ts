@@ -500,6 +500,58 @@ describe("a build with many modules in one file", () => {
 
       expect(findSame(before, after)).toEqual(expected)
     })
+
+    it("changes every story when it uses the list of stories, and one of them is imported in another way", async () => {
+      const lost = String.raw`module.exports=load("./src lazy recursive ^\\.\\/.*$")`
+
+      const withType = async (type: number) =>
+        editFiles(await build({}, { modules: { "./src/lost.js": lost } }), /^main/, (script) =>
+          script.replaceAll(/(?<=\["\.\/src\/card\.stories\.ts",)/g, `${type},`)
+        )
+
+      expect(findSame(await readFingerprints(withType(7)), await readFingerprints(withType(9)))).toEqual([])
+    })
+  })
+
+  describe("with a module that something names in an unknown way", () => {
+    /** The menu uses one of the modules in a known way. The card uses both in the unknown one. */
+    const buildBoth = async (names: string, edit: (script: string) => string = (script) => script) =>
+      editFiles(
+        await build(
+          { card: `draw(${names}.map((name)=>load(name)))`, menu: "draw(load('./src/both.js'))" },
+          { modules: { "./src/both.js": "module.exports='Both'", "./src/only.js": "module.exports='Only'" } }
+        ),
+        /^card/,
+        edit
+      )
+
+    // Nothing shows that the card uses the first module as well, so a change to it would go unnoticed.
+    it.each<[string, string, ((script: string) => string)?]>([
+      ["as a part of a longer text", '"./src/both.js,./src/only.js".split(",")'],
+      ["as a part of a longer text with a backslash", String.raw`"\n./src/both.js\n./src/only.js".split("\n")`],
+      [
+        "in a table beside the modules",
+        "names",
+        (script) => script.replace(/\]\);$/, `,()=>{names=["./src/both.js","./src/only.js"]}]);`)
+      ]
+    ])("doesn't guess when that is %s", async (_name, names, edit) => {
+      expect(await readReason(buildBoth(names, edit))).toBe("Refracto can’t tell which stories use ./src/only.js")
+    })
+
+    it("doesn't guess when a letter in the name has an escape", async () => {
+      const buildDir = build(
+        { card: String.raw`draw("./src/m\u00fc.js,./src/b.js".split(","))` },
+        { modules: { "./src/mü.js": "module.exports=1" } }
+      )
+
+      expect(await readReason(buildDir)).toBe("Refracto can’t tell which stories use ./src/mü.js")
+    })
+
+    it("reads the build when only a module that nothing uses names it", async () => {
+      const modules = { "./src/lost.js": "draw('./src/only.js,')", "./src/only.js": "module.exports=1" }
+
+      expect(await readReason(build({}, { modules }))).toBeNull()
+    })
   })
 
   describe("with a list that nothing uses anymore", () => {
