@@ -40,6 +40,24 @@ it.each(["before", "after"] as const)("asks again when the picture %s the change
   expect(moved.counts).toMatchObject({ rejected: plain.shots.length - 1, open: 1 })
 })
 
+it("asks again when a picture is gone in both runs, because it can have been another one", () => {
+  const [first] = plain.shots
+  const withoutNew = edit(plain, first!.id, { after: null })
+  const withoutApproved = edit(plain, first!.id, { before: null, isBeforeMissing: true })
+
+  expect(move(decide(plain), withoutNew, withoutNew).verdicts[plain.id]).not.toHaveProperty(first!.id)
+  expect(move(decide(plain), withoutApproved, withoutApproved).verdicts[plain.id]).not.toHaveProperty(first!.id)
+})
+
+it("brings along the decisions about new and removed stories, which only have one picture", () => {
+  const [first] = plain.shots
+  const added = edit(plain, first!.id, { before: null, isNew: true })
+  const removed = edit(plain, first!.id, { after: null, isRemoved: true })
+
+  expect(move(decide(plain), added, added).verdicts).toEqual(decide(plain).verdicts)
+  expect(move(decide(plain), removed, removed).verdicts).toEqual(decide(plain).verdicts)
+})
+
 it("asks again about a story that failed, about one that isn’t there, and about a change that many screenshots share", () => {
   const shared = wideRun.changes.find(({ size }) => size !== null)!
 

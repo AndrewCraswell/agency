@@ -49,6 +49,26 @@ it("creates a project for the Storybook, the name, and the teams that someone ch
   })
 })
 
+it("only searches when someone presses Enter in the search for a Storybook", async () => {
+  const many = ["cards", "charts", "forms", "icons", "maps", "menus", "tables"].map((name) => ({
+    folder: `packages/${name}`,
+    name,
+    storyFiles: 3,
+    project: null
+  }))
+
+  const { source, createProject } = watchCreated({ findStorybooks: async () => many })
+  const { page } = await openApp(PAGE, { source })
+  const search = page.getByRole("searchbox", { name: "Find a Storybook" })
+
+  await search.fill("map")
+  await search.press("Enter")
+  await expect.poll(() => page.getByRole("radio").count()).toBe(1)
+
+  expect(createProject).not.toHaveBeenCalled()
+  expect(pathOf(page)()).toBe(PAGE)
+})
+
 it("shows a new project in the block of its team", async () => {
   const { page } = await openApp(PAGE)
 

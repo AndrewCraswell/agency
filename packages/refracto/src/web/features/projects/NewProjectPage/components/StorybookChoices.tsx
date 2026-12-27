@@ -36,6 +36,8 @@ export function StorybookChoices({ storybooks, chosen, onChoose }: StorybookChoi
           className={classes.search}
           value={filter}
           onChange={(_, { value }) => setFilter(value)}
+          // The form around it would create the project.
+          onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
         />
       )}
       {shown.length === 0 && <Quiet>Nothing matches</Quiet>}
