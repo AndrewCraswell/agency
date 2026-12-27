@@ -11,7 +11,7 @@ import { loadLatestRun } from "./decide.ts"
 import { exportPicture } from "./exportPicture.ts"
 import { ignoreNewIssues, listNewIssues, rejectNewIssues } from "./issues.ts"
 import { openExternally } from "./openExternally.ts"
-import { describeComparison, describeViolation, storyLabel } from "./output.ts"
+import { describeComparison, describeNamedRun, describeViolation, storyLabel } from "./output.ts"
 import { readGitDetails } from "./processes.ts"
 
 /** The decisions to save, or what to do without any. */
@@ -59,6 +59,12 @@ export async function review(): Promise<number> {
 
   if (environmentChange && steps.length > 0) {
     log.info(environmentChange)
+  }
+
+  const named = describeNamedRun(run)
+
+  if (named) {
+    log.info(named)
   }
 
   for (const [index, step] of individual.entries()) {

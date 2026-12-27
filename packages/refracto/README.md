@@ -63,6 +63,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | Command                          | What it does                                                                        |
 | -------------------------------- | ----------------------------------------------------------------------------------- |
 | `refracto run`                   | Builds the Storybook, captures every story, and compares it with its baseline       |
+| `refracto run <stories>`         | Captures [only the stories you name](#capture-only-the-stories-you-name)            |
 | `refracto build`                 | Only builds the Storybook, into `.refracto/storybook`                               |
 | `refracto open`                  | Opens the review app in the browser                                                 |
 | `refracto follow`                | Saves a run for a hosted dashboard while a GitHub workflow captures it              |
@@ -101,6 +102,7 @@ many modes it has, while the review app counts every screenshot. Decisions in th
 ```json
 {
   "branch": "bigger-buttons",
+  "onlyStories": null,
   "passed": false,
   "left": 1,
   "stories": [
@@ -142,7 +144,8 @@ many modes it has, while the review app counts every screenshot. Decisions in th
 | Field         | What it says                                                                                                                                                |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `branch`      | The branch of the run, or `unknown` when none was checked out                                                                                               |
-| `passed`      | Whether nothing blocks the merge. `stories` is then empty                                                                                                   |
+| `onlyStories` | The names in `refracto run <stories>`. `null` when the run was about every story                                                                            |
+| `passed`      | Whether nothing blocks the merge. `stories` is then empty. `null` after a run of named stories, because nobody knows about the others                       |
 | `left`        | How many stories still need a decision or a fix                                                                                                             |
 | `stories`     | What keeps the run from passing, the most urgent first. A story has one entry for each mode that needs something                                            |
 | `id`          | The story's ID, which `refracto accept`, `refracto ignore`, and `refracto reject` take                                                                      |
@@ -173,8 +176,11 @@ of these files, so you can cut a change out of all three with the same numbers. 
 outside the smaller picture. An element that a story [ignores](#ignore-content-that-changes-by-itself) shows in `before`
 and `after`, but never counts as a difference.
 
-The command ends with 0 when the run passed and 1 when it didn't. When it can't read a run, it ends with 2, prints
-nothing on standard output, and says why on standard error.
+After a run of named stories, `stories` also lists the ones that pass, after the others. Their `status` is empty, and
+their `after` is the approved picture, because the new one looks the same.
+
+The command ends with 0 when the run passed and 1 when it didn't. After a run of named stories, that is only about those
+stories. When it can't read a run, it ends with 2, prints nothing on standard output, and says why on standard error.
 
 ### Fields of an accessibility issue
 
@@ -353,6 +359,23 @@ export default defineConfig({
 make a run take longer, because no number of machines makes a story itself faster.
 
 The farm that exists so far runs on Cloudflare: [set it up](../refracto-cloudflare/README.md#capture-on-a-farm).
+
+## Capture only the stories you name
+
+`refracto run button--primary card--with-image/dark` captures these stories and compares them with their baselines. Use
+the same names as for `refracto accept`: a story ID for all of its modes, or the ID and a mode for one. When a name
+doesn't exist, the command ends with 2 and says which names come closest.
+
+This is for checking one change while you work on it. It says nothing about the rest of the project:
+
+- The terminal says so, and `refracto status --json` has the names in `onlyStories` and `null` in `passed`.
+- The exit code is only about the named stories.
+- The other stories never show as removed, and accepting changes only the baselines of the named ones.
+- The review app doesn't list the run. Use `refracto status` or `refracto review`.
+- The next run with `--only-changed` still starts from the last one that captured everything.
+
+Refracto still builds the whole Storybook. To skip that when you already have one, pass `--build-dir`. Names don't work
+on GitHub Actions, where the check is about every story, or together with `--part` or `--only-changed`.
 
 ## Capture only what can have changed
 
