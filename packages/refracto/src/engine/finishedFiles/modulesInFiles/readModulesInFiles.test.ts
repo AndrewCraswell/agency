@@ -540,6 +540,7 @@ describe("a build with many modules in one file", () => {
     // Nothing shows that the card uses the first module as well, so a change to it would go unnoticed.
     it.each<[string, string, ((script: string) => string)?]>([
       ["as a part of a longer text", '"./src/both.js,./src/only.js".split(",")'],
+      ["as a part of a longer text with escapes", String.raw`".\/src\/both.js,.\/src\/only\x2ejs".split(",")`],
       ["as a part of a longer text with a backslash", String.raw`"\n./src/both.js\n./src/only.js".split("\n")`],
       [
         "in a table beside the modules",

@@ -37,7 +37,7 @@ export function findForEveryStory(
     ...[...codeById].flatMap(([id, codes]) => (names.has(nameModule(id)) ? [] : [...codes]))
   ]
 
-  const named = [...unused.keys()].find((id) => isNamed(id, texts))
+  const named = findNamed([...unused.keys()], texts)
 
   if (named !== undefined) {
     return { reason: `Refracto can’t tell which stories use ${named}` }
@@ -58,12 +58,19 @@ export function findForEveryStory(
   return { everyStory: [...found, ...unusedNames.filter((name) => name.endsWith(".css") && !found.has(name))] }
 }
 
-/** Whether a text has the name anywhere, also as a part of a longer text, such as `"./a.js,./b.js".split(",")`. */
-function isNamed(id: string, texts: readonly string[]): boolean {
-  // A minifier writes only other letters and quotes with an escape.
-  const isPlain = /^[\w ./@+-]*$/.test(id)
+/**
+ * Finds a module whose name is anywhere in a text, also as a part of a longer text, such as `"./a.js,./b.js".split(",")`. Any
+ * letter of it can have an escape.
+ */
+function findNamed(ids: readonly string[], texts: readonly string[]): string | undefined {
+  // Most builds have no such module, and removing the escapes from all their code takes time.
+  if (ids.length === 0) {
+    return undefined
+  }
 
-  return texts.some((text) => text.includes(id) || (!isPlain && removeEscapes(text).includes(id)))
+  const readable = texts.flatMap((text) => (text.includes("\\") ? [text, removeEscapes(text)] : [text]))
+
+  return ids.find((id) => readable.some((text) => text.includes(id)))
 }
 
 /**
