@@ -285,6 +285,40 @@ describe("a token that has ended", () => {
     expect(forge.renewals()).toBe(1)
   })
 
+  it("reaches everyone when the service needs a while to answer", async () => {
+    const browser = openBrowser()
+    await connect(browser)
+    const waitForReal = setTimeout
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"] })
+    vi.advanceTimersByTime(9 * HOUR)
+    const quickForge = { ...forge.accounts }
+
+    vi.spyOn(forge.accounts, "renew").mockImplementation(async (account) => {
+      await new Promise((resolve) => setTimeout(resolve, 8000))
+
+      return quickForge.renew(account)
+    })
+
+    const accounts = await Promise.all([1, 2].map(() => findAccount(browser, openAccounts())))
+    let isWaiting = true
+
+    const answers = Promise.allSettled(accounts.map((account) => account!.findToken())).finally(() => {
+      isWaiting = false
+    })
+
+    while (isWaiting) {
+      await vi.advanceTimersByTimeAsync(500)
+      // Encrypting takes a moment of real time.
+      await new Promise((resolve) => waitForReal(resolve, 5))
+    }
+
+    expect(await answers).toEqual([
+      { status: "fulfilled", value: "token-2" },
+      { status: "fulfilled", value: "token-2" }
+    ])
+    expect(forge.renewals()).toBe(1)
+  })
+
   it("is in the database only for a moment, and nobody can read it there", async () => {
     const browser = openBrowser()
     await connect(browser)

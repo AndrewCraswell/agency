@@ -12,8 +12,15 @@ const TURN_LIFE_MS = 15_000
 /** Requests that left with the old cookie arrive within this time. */
 const RESULT_LIFE_MS = 10 * 60_000
 
-/** How long to wait each time before looking for the result of another computer. */
-const WAITS_MS = [0, 100, 200, 400, 800, 1500, 2000]
+const LONGEST_WAIT_MS = 2000
+
+/**
+ * How long to wait each time before looking for the result of another computer. Together they are longer than a turn, so
+ * everyone gets a slow answer too, or the turn of someone who is gone.
+ */
+const WAITS_MS = [0, 100, 200, 400, 800, 1500].concat(
+  Array.from({ length: Math.ceil(TURN_LIFE_MS / LONGEST_WAIT_MS) }, () => LONGEST_WAIT_MS)
+)
 
 /** Swaps a key that works once. Everyone who comes with the same key gets the same answer. */
 export type RenewOnce = (key: string, renew: () => Promise<HostAccount | null>) => Promise<HostAccount | null>
