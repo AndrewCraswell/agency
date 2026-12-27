@@ -153,17 +153,19 @@ it("covers everything on the page below it", async () => {
   await page.keyboard.type("contoso")
   await expect.poll(optionsOf(page)).toBe(6)
 
-  const isCovered = await page.getByRole("option").evaluateAll((options) =>
-    options.every((option) => {
-      const { left, top, width, height } = option.getBoundingClientRect()
+  const isCovered = () =>
+    page.getByRole("option").evaluateAll((options) =>
+      options.every((option) => {
+        const { left, top, width, height } = option.getBoundingClientRect()
 
-      return [0.1, 0.3, 0.5, 0.7, 0.9].every((share) =>
-        option.contains(document.elementFromPoint(left + width * share, top + height / 2))
-      )
-    })
-  )
+        return [0.1, 0.3, 0.5, 0.7, 0.9].every((share) =>
+          option.contains(document.elementFromPoint(left + width * share, top + height / 2))
+        )
+      })
+    )
 
-  expect(isCovered).toBe(true)
+  // The panel can still be moving to its place.
+  await expect.poll(isCovered).toBe(true)
 })
 
 describe("searching for one kind", () => {
@@ -274,8 +276,18 @@ it("searches again after it failed", async () => {
     }
   })
 
+  const asked: (string | null)[] = []
+
+  page.on("request", (request) => {
+    const url = new URL(request.url())
+
+    if (url.pathname === "/api/search") {
+      asked.push(url.searchParams.get("text"))
+    }
+  })
+
   await boxOf(page).click()
-  await page.keyboard.type("slider")
+  await boxOf(page).fill("slider")
   const retry = page.getByRole("button", { name: "Try again" })
   await retry.waitFor()
 
@@ -284,4 +296,5 @@ it("searches again after it failed", async () => {
 
   await expect.poll(isShown(page.getByRole("option", { name: /^Slider/ }).first())).toBe(true)
   expect(await retry.count()).toBe(0)
+  expect(asked).toEqual(["slider", "slider"])
 })

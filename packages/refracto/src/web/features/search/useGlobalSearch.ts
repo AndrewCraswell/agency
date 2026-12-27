@@ -33,7 +33,9 @@ export function useGlobalSearch({ isOpen, onOpenChange, onLeave }: GlobalSearchO
   const wanted = text.trim()
   const [settled] = useDebouncedValue(wanted, TYPING_MS)
   const isSearching = wanted !== "" || kind !== null
-  const search = useSearchQuery({ text: settled, kind }, { skip: !isOpen || !isSearching })
+  // Right after the first letter, there is nothing to look for yet.
+  const canAsk = isSearching && (settled !== "" || kind !== null)
+  const search = useSearchQuery({ text: settled, kind }, { skip: !isOpen || !canAsk })
   const runs = useGetRunsQuery(undefined, { skip: !isOpen || isSearching })
   const [searchNow] = useLazySearchQuery()
   const projectKey = useProjectKey() ?? NO_PROJECT
