@@ -61,19 +61,27 @@ const checks = new Map(
       expected: "0021c175-8838-4cad-adef-6284d4080d87"
     },
     contentVisibility: {
-      // The first block sticks out of its section, which cuts it off. The second is inside a closed shadow root, and the
-      // story hides the third one on purpose. Until the browser has left them out, a fake clock never gets to the next frame.
+      // From the top: a block that sticks out of its section, which cuts it off, one inside a closed shadow root, one that
+      // the story hides from the start, one that it hides as soon as the browser leaves it out, and one that it hides later.
+      // A fake clock doesn't get to the next frame in between.
       story: `
       const { requestAnimationFrame } = window
       window.requestAnimationFrame = () => 0
       document.body.style.margin = 0
-      const block = (visibility) => "<section style='content-visibility: " + visibility + "; height: 50px'><div style='height: 100px; background: lime'></div></section>"
-      root.innerHTML = "<div style='height: 4000px'></div>" + block("auto") + "<div style='height: 100px'></div><article></article>" + block("hidden")
-      root.querySelector("article").attachShadow({ mode: "closed" }).innerHTML = block("auto")
+      const block = (visibility) => "<section style='height: 50px' class='" + visibility + "'><div style='height: 100px; background: lime'></div></section>"
+      const style = "<style>.auto { content-visibility: auto } .hidden { content-visibility: hidden }</style>"
+      root.innerHTML = style + "<div style='height: 4000px'></div>" + block("auto") + "<div style='height: 100px'></div><article></article>" + block("hidden") + block("auto") + block("auto")
+      const shadow = root.querySelector("article").attachShadow({ mode: "closed" })
+      shadow.innerHTML = style + block("auto")
+      shadow.adoptedStyleSheets = []
+      const [soon, later] = [...root.children].slice(-2)
+      soon.addEventListener("contentvisibilityautostatechange", () => { soon.className = "hidden" })
       await pause(300)
+      later.className = "hidden"
       window.requestAnimationFrame = requestAnimationFrame`,
-      look: (page, taken) => Promise.all([4020, 4070, 4170, 4220].map(async (y) => colorAt(20, y)(page, taken))),
-      expected: [lime, white, lime, white]
+      look: (page, taken) =>
+        Promise.all([4020, 4070, 4170, 4220, 4270, 4320].map(async (y) => colorAt(20, y)(page, taken))),
+      expected: [lime, white, lime, white, white, white]
     },
     timers: {
       story: `setTimeout(() => { document.body.style.background = "lime" }, 300)`,
