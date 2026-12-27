@@ -28,7 +28,8 @@ export function accessByRepository({ host, repository }: AccessByRepositoryOptio
 
   return {
     async canOpen(reviewer) {
-      const access = known.read(reviewer.id) ?? (await readRepositoryAccess(reviewer, remember(reviewer), repository))
+      const access =
+        known.read(reviewer.id) ?? (await readRepositoryAccess(reviewer, remember(reviewer), { path: repository }))
 
       if (access === "silent") {
         return { isGranted: false, status: 503, message: notAnswering(host.name) }
@@ -42,6 +43,6 @@ export function accessByRepository({ host, repository }: AccessByRepositoryOptio
             message: `You can’t see ${repository} on ${host.name}, so you can’t open its reviews.`
           }
     },
-    canReview: (reviewer) => canCommit(reviewer, remember(reviewer), repository)
+    canReview: (reviewer) => canCommit(reviewer, remember(reviewer), { path: repository })
   }
 }

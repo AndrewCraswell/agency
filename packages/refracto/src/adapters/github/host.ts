@@ -9,6 +9,7 @@ const TOO_MANY_REQUESTS = 429
 const SERVER_ERROR = 500
 
 const repositorySchema = z.object({
+  id: z.number().optional(),
   permissions: z.object({ push: z.boolean() }).optional(),
   private: z.boolean().optional()
 })
@@ -17,8 +18,8 @@ export function githubHost({ apiUrl }: { apiUrl?: string } = {}): RepositoryHost
   return {
     name: "GitHub",
     address: "github.com",
-    async readAccess(token, repository) {
-      const response = await githubApi({ repository, readToken: async () => token, apiUrl })()
+    async readAccess(token, { path, id }) {
+      const response = await githubApi({ repository: path, readToken: async () => token, apiUrl })()
 
       if (response.status === TOO_MANY_REQUESTS || response.status >= SERVER_ERROR) {
         return null
@@ -31,10 +32,12 @@ export function githubHost({ apiUrl }: { apiUrl?: string } = {}): RepositoryHost
       // GitHub leaves the permissions out when it doesn't know them.
       const { data } = repositorySchema.safeParse(await response.json().catch(() => null))
 
+      const canRead = response.ok && (id === undefined || String(data?.id) === id)
+
       return {
-        canRead: response.ok,
-        canPush: response.ok && data?.permissions?.push === true,
-        isPrivate: response.ok && data?.private === true
+        canRead,
+        canPush: canRead && data?.permissions?.push === true,
+        isPrivate: canRead && data?.private === true
       }
     },
     checkProof: checkGithubProof,

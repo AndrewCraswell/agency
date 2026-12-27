@@ -45,6 +45,9 @@ let commits: string[]
 /** What someone may do in a repository, such as "bob at git/shop". Null means that the service isn't answering. */
 let rights: Map<string, RepositoryAccess | "expired" | null>
 
+/** Names that now belong to a repository of someone else. */
+let takenOver: Set<string>
+
 const emailOf = (name: string) => `${name}@example.com`
 
 async function addPerson(name: string): Promise<string> {
@@ -82,10 +85,11 @@ const CAN_PUSH: RepositoryAccess = { canRead: true, canPush: true, isPrivate: tr
 const forge: RepositoryHost = {
   name: "Forge",
   address: "forge.example",
-  async readAccess(name, repository) {
-    const answer = rights.get(`${name} at ${repository}`)
+  async readAccess(name, { path, id }) {
+    const answer = rights.get(`${name} at ${path}`)
+    const isTheSame = !takenOver.has(path) && path === `git/${id}`
 
-    return answer === undefined ? NO_ACCESS : answer
+    return answer === undefined || !isTheSame ? NO_ACCESS : answer
   },
   checkProof: async () => null,
   files: (_token, repository) => ({
@@ -183,6 +187,7 @@ beforeEach(async () => {
   records = companyRecords(await memoryDatabase())
   people = new Map()
   unconnected = new Set()
+  takenOver = new Set()
   bucket = memoryBucket()
   commits = []
   rights = new Map(
@@ -392,6 +397,17 @@ describe("someone from outside who works in the repository", () => {
 
     unconnected.delete("kim")
     expect(await open("kim", shop)).toBe(200)
+  })
+
+  it("doesn't get in with a repository of their own that has taken over the old name", async () => {
+    rights.set("kim at git/shop", CAN_PUSH)
+    takenOver.add("git/shop")
+
+    expect(await open("kim", shop)).toBe(404)
+    expect(await approve("kim", shop)).toBe(404)
+    // Even a reviewer can't commit an approval there.
+    expect(await askWhyNot("bob", shop)).toMatchObject({ reason: "cannotPush" })
+    expect(commits).toEqual([])
   })
 
   it("doesn't get into a project that is only for some teams", async () => {

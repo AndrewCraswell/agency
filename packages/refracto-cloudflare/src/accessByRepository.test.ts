@@ -32,7 +32,7 @@ function openRepository() {
     host: {
       name: "Forge",
       address: "forge.example",
-      readAccess: async (token, repository) => (repository === "ada/shop" ? (rights.get(token) ?? null) : null)
+      readAccess: async (token, { path }) => (path === "ada/shop" ? (rights.get(token) ?? null) : null)
     },
     repository: "ada/shop"
   })

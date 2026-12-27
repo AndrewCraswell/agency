@@ -1,4 +1,4 @@
-import type { RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
+import type { NamedRepository, RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import { attempted } from "./attempted.ts"
 import type { Reviewer } from "./signIn.ts"
 
@@ -31,7 +31,7 @@ const deny = (reason: Reason, message: string): Permission => ({ isGranted: fals
 export async function canCommit(
   reviewer: Reviewer,
   host: Pick<RepositoryHost, "address" | "name" | "readAccess">,
-  repository: string
+  repository: NamedRepository
 ): Promise<Permission> {
   const access = await readRepositoryAccess(reviewer, host, repository)
 
@@ -49,7 +49,7 @@ export async function canCommit(
 
   return access.canPush
     ? { isGranted: true }
-    : deny("cannotPush", `Only people who can push to ${repository} can review its changes.`)
+    : deny("cannotPush", `Only people who can push to ${repository.path} can review its changes.`)
 }
 
 /**
@@ -59,7 +59,7 @@ export async function canCommit(
 export async function readRepositoryAccess(
   { accounts }: Reviewer,
   host: Pick<RepositoryHost, "address" | "readAccess">,
-  repository: string
+  repository: NamedRepository
 ): Promise<RepositoryAccess | "expired" | "none" | "silent"> {
   const account = accounts.get(host.address)
 

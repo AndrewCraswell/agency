@@ -20,7 +20,7 @@ async function askAbout({ status = 200, body = "" }: { status?: number; body?: s
 
   const host = githubHost({ apiUrl: `http://127.0.0.1:${address.port}` })
 
-  return (token: string) => host.readAccess(token, "ada/shop")
+  return (token: string, id?: string) => host.readAccess(token, { path: "ada/shop", id })
 }
 
 it("tells who can push to the repository, and who can only see it", async () => {
@@ -39,6 +39,17 @@ it("lets nobody push, and calls nothing private, when GitHub doesn't say so", as
   const readAccess = await askAbout({ body: JSON.stringify({ full_name: "ada/shop" }) })
 
   expect(await readAccess("token-of-ada")).toEqual({ canRead: true, canPush: false, isPrivate: false })
+})
+
+it("lets nobody in who has taken over the repository's old name", async () => {
+  const readAccess = await askAbout({ body: JSON.stringify({ id: 7, permissions: { push: true }, private: true }) })
+
+  expect(await readAccess("token-of-ada", "7")).toEqual({ canRead: true, canPush: true, isPrivate: true })
+  expect(await readAccess("token-of-ada", "1")).toEqual({ canRead: false, canPush: false, isPrivate: false })
+
+  const readUnknown = await askAbout({ body: JSON.stringify({ permissions: { push: true } }) })
+
+  expect(await readUnknown("token-of-ada", "7")).toMatchObject({ canRead: false, canPush: false })
 })
 
 it("says when GitHub doesn't take the token any more", async () => {

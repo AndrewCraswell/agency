@@ -19,7 +19,7 @@ import type { Reviewer } from "./signIn.ts"
 const ROLE_LIFE_MS = 5 * 60_000
 
 export interface AccessByRoleOptions {
-  project: Pick<Project, "id" | "repository" | "workosOrganizationId">
+  project: Pick<Project, "id" | "repository" | "repositoryId" | "workosOrganizationId">
   host: Pick<RepositoryHost, "address" | "name" | "readAccess">
   members: Members
   records: Pick<CompanyRecords, "findGrants">
@@ -31,6 +31,7 @@ export interface AccessByRoleOptions {
  */
 export function accessByRole({ project, host, members, records }: AccessByRoleOptions): ProjectAccess {
   const known = createMemory<Role | null>({ lifeMs: ROLE_LIFE_MS })
+  const repository = { path: project.repository, id: project.repositoryId }
 
   /** Connecting an account can open a project, so what was true without it doesn't count any more. */
   const keyOf = ({ id, accounts }: Reviewer) => JSON.stringify([id, accounts.get(host.address)?.name])
@@ -50,7 +51,7 @@ export function accessByRole({ project, host, members, records }: AccessByRoleOp
   }
 
   async function readRepositoryRole(reviewer: Reviewer): Promise<Role | "silent" | null> {
-    const access = await readRepositoryAccess(reviewer, host, project.repository)
+    const access = await readRepositoryAccess(reviewer, host, repository)
 
     if (access === "silent") {
       return access
@@ -93,7 +94,7 @@ export function accessByRole({ project, host, members, records }: AccessByRoleOp
               message: "You can look at this project, but not review its changes.",
               reason: "viewer"
             }
-          : canCommit(reviewer, host, project.repository)
+          : canCommit(reviewer, host, repository)
       )
   }
 }
