@@ -121,3 +121,14 @@ it("leads whoever can create projects to the setup of one that nobody has run", 
 
   expect(await isSettingUp()).toEqual([false])
 })
+
+it("leads nobody to the setup of a project that they were only invited to", async () => {
+  roles.set("org_contoso", "reviewer")
+  const place = { host: "github.com", repositoryId: "secret", repository: "contoso/secret", folder: "" }
+  const project = { organizationId: "contoso", name: "secret", ...place, isOpenToEveryone: false }
+  const id = (await records.addProject(project))!
+  await records.saveState(id, { ...NO_RUNS, isSettingUp: true })
+  await records.inviteGuest(id, ADA.email, "reviewer")
+
+  expect((await lists.list(LOOK, ""))[0]!.projects).toMatchObject([{ name: "secret", isSettingUp: false }])
+})

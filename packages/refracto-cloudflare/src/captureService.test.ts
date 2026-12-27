@@ -36,10 +36,22 @@ it("finds nothing where nobody answers", async () => {
   expect(await isCaptureService("https://nowhere.example.com")).toBe(false)
 })
 
-it.each(["", "farm.example.com", "http://farm.example.com", "file:///etc/passwd"])(
-  "sends nothing to %j",
-  async (address) => {
-    expect(await isCaptureService(address)).toBe(false)
-    expect(send).not.toHaveBeenCalled()
-  }
-)
+it.each([
+  "",
+  "farm.example.com",
+  "http://farm.example.com",
+  "file:///etc/passwd",
+  "https://localhost",
+  "https://farm.localhost.",
+  "https://intranet",
+  "https://farm.internal:8443",
+  "https://127.0.0.1",
+  "https://2130706433",
+  "https://192.168.1.10",
+  "https://169.254.169.254/latest",
+  "https://[::1]",
+  "https://[fd00::1]"
+])("sends nothing to %j", async (address) => {
+  expect(await isCaptureService(address)).toBe(false)
+  expect(send).not.toHaveBeenCalled()
+})

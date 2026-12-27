@@ -11,7 +11,7 @@ import { isCaptureService } from "./captureService.ts"
 import type { CompanyRecords, Project } from "./companyRecords.ts"
 import type { Members } from "./members.ts"
 import { needRepositoryAccess, NO_PROJECT, NOT_ANSWERING, notAnswering, type Refusal } from "./projectAccess.ts"
-import { decideRole } from "./role.ts"
+import { decideSetupRole } from "./role.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 
@@ -49,10 +49,7 @@ const isRefusal = <Found extends object>(found: Found | Refusal): found is Refus
 const refuseWith = ({ status, message, reason }: Refusal) => refuse(status, message, reason)
 
 export function projectSetups({ address, objects, records, members, hosts }: ProjectSetupsOptions): ProjectSetups {
-  /**
-   * Whoever can create projects in the company can also set them up, if they see this one. That leaves out guests, and people
-   * who only come through the repository.
-   */
+  /** Whoever can create projects in the company can also set them up, if they see this one. */
   async function findProject(id: string, reviewer: Reviewer): Promise<Project | Refusal> {
     const nothing: Refusal = { isGranted: false, status: 404, message: NO_PROJECT }
     const project = await records.findProject(id)
@@ -66,7 +63,7 @@ export function projectSetups({ address, objects, records, members, hosts }: Pro
       members.findRole(reviewer.id, project.workosOrganizationId)
     ])
 
-    const role = grants && decideRole(companyRole === "inactive" ? null : companyRole, { ...grants, guestRole: null })
+    const role = grants && decideSetupRole(companyRole === "inactive" ? null : companyRole, grants)
 
     if (role === "viewer") {
       const message = "You can look at this project, but not set it up."

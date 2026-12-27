@@ -74,6 +74,7 @@ it("lists a company's projects with their teams, by name", async () => {
           repository: "contoso/shop",
           folder: "apps/cart",
           role: "reviewer",
+          canSetUp: true,
           state: null,
           teamIds: [payments]
         },
@@ -83,6 +84,7 @@ it("lists a company's projects with their teams, by name", async () => {
           repository: "contoso/shop",
           folder: "apps/Checkout",
           role: "reviewer",
+          canSetUp: true,
           state: null,
           teamIds: [payments, web]
         },
@@ -92,6 +94,7 @@ it("lists a company's projects with their teams, by name", async () => {
           repository: "contoso/web",
           folder: "apps/website",
           role: "reviewer",
+          canSetUp: true,
           state: null,
           teamIds: [web]
         }
@@ -193,6 +196,7 @@ it("shows guests their projects only, and no teams", async () => {
           repository: "contoso/plans",
           folder: "apps/Plans",
           role: "reviewer",
+          canSetUp: false,
           state: null,
           teamIds: []
         }
