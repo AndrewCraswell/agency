@@ -321,6 +321,21 @@ it("ends a session when someone signs out, also for a copy of the cookie", async
   expect(await signIn.findSession(copy)).toBeNull()
 })
 
+it("ends the session even while WorkOS doesn't renew any", async () => {
+  const browser = openBrowser()
+  await comeBack(browser)
+  const copy = browser.toRequest("/runs")
+  waitForPassToEnd()
+  const hook = { method: "POST", path: "/user_management/authenticate", status: 503, body: { message: "Down" } }
+  const { id } = await askWorkos<{ id: string }>("/_emulate/hooks", hook)
+
+  expect((await signIn.finish(browser.toPost("/auth/sign-out"))).status).toBe(204)
+
+  await fetch(`${workos.url}/_emulate/hooks/${id}`, { method: "DELETE" })
+
+  expect(await openSignIn().findSession(copy)).toBeNull()
+})
+
 it("doesn't sign people out when WorkOS isn't answering", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined)
   const browser = openBrowser()

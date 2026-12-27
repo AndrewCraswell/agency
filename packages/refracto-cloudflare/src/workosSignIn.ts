@@ -72,7 +72,6 @@ export interface WorkosSignInOptions {
 }
 
 interface OpenSession {
-  id: string
   user: User
   renewedCookie: string | null
 }
@@ -242,14 +241,22 @@ export function workosSignIn({ address, clientId, apiKey, secret, server }: Work
   }
 
   async function signOut(request: Request): Promise<Response> {
-    const open = await openSession(request)
+    const sessionId = await findSessionId(request)
 
-    if (open && open !== "unknown") {
+    if (sessionId) {
       // Without this, a copy of the cookie would still work. The browser forgets it either way.
-      await users.revokeSession({ sessionId: open.id }).catch(report)
+      await users.revokeSession({ sessionId }).catch(report)
     }
 
     return done([forget(SESSION)])
+  }
+
+  /** The ID stays the same when a session is renewed. So signing out doesn't have to renew it first, which can fail. */
+  async function findSessionId(request: Request): Promise<string | null> {
+    const saved = users.loadSealedSession({ sessionData: readCookie(request, SESSION) ?? "", cookiePassword: secret })
+    const signOutUrl = await saved.getLogoutUrl().catch(() => null)
+
+    return signOutUrl && new URL(signOutUrl).searchParams.get("session_id")
   }
 
   async function openSession(request: Request): Promise<OpenSession | "unknown" | null> {
@@ -286,7 +293,7 @@ export function workosSignIn({ address, clientId, apiKey, secret, server }: Work
       if (current.authenticated) {
         const renewedCookie = sessionData === cookie ? null : writeSession(sessionData)
 
-        return { id: current.sessionId, user: current.user, renewedCookie }
+        return { user: current.user, renewedCookie }
       }
 
       const next = await saved.refresh()
@@ -294,7 +301,7 @@ export function workosSignIn({ address, clientId, apiKey, secret, server }: Work
       if (next.authenticated) {
         remember(cookie, next.sealedSession!)
 
-        return { id: next.sessionId, user: next.user!, renewedCookie: writeSession(next.sealedSession!) }
+        return { user: next.user!, renewedCookie: writeSession(next.sealedSession!) }
       }
 
       if (!next.retryable) {
