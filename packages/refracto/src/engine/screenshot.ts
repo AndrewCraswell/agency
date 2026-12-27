@@ -1,9 +1,13 @@
+import { retry } from "es-toolkit"
 import type { CDPSession, Frame, Page } from "playwright"
 import type { Box } from "../contracts/runRecord.ts"
 import type { ScreenshotSettings } from "./stabilizers/builtIn.ts"
 import { withLimit } from "./withLimit.ts"
 
-const ATTEMPTS = 3
+const RETRIES = 6
+
+/** How long to wait before the first retry. Each wait is twice as long as the last, so all of them take 3 seconds. */
+const FIRST_WAIT_MS = 50
 
 /** How long the page waits for an iframe that doesn't answer, such as one that is still loading. */
 const FRAME_LIMIT_MS = 1000
@@ -57,20 +61,16 @@ export async function takeScreenshot(
   return withLimit(retryRefusals(capture), timeoutMs)
 }
 
-/** On a busy machine, Chromium sometimes refuses the first request for a picture. */
-export async function retryRefusals<T>(capture: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await capture()
-    } catch (error) {
-      const isRefusal = error instanceof Error && error.message.includes("Unable to capture screenshot")
-
-      if (!isRefusal || attempt === ATTEMPTS) {
-        throw error
-      }
-    }
-  }
-}
+/**
+ * On a busy machine, Chromium sometimes refuses a picture because it has nothing drawn yet. It says so within milliseconds,
+ * so asking again at once only gets the same answer.
+ */
+export const retryRefusals = <T>(capture: () => Promise<T>): Promise<T> =>
+  retry(capture, {
+    retries: RETRIES,
+    delay: (attempt) => FIRST_WAIT_MS * 2 ** attempt,
+    shouldRetry: (error) => error instanceof Error && error.message.includes("Unable to capture screenshot")
+  })
 
 /**
  * Holds still what moves by itself, in the same way as Playwright does for its own screenshots. Returns the size of the

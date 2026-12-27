@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Serve the button of the pull request comment as an image of its own.",
+  "packageName": "@better-apps/refracto-cloudflare",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
