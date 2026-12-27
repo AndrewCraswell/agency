@@ -4,6 +4,9 @@ name: Refracto copy files
 # change that looks there is merged, and once after. It never deletes a file, and never replaces one that is newer in the new
 # folder, so it is safe to run again. Delete this workflow after the dashboard is updated.
 #
+# Until the dashboard is updated, only this workflow writes into the new folder. So "Newer in the new folder" has to be 0 in
+# the last round before that. Anything else is a copy that was interrupted while its original changed.
+#
 # Anyone can read the logs, so it only prints numbers.
 on:
   workflow_dispatch:

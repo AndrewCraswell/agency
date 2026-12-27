@@ -18,6 +18,9 @@ const FOLDERS = [
 const COPIES_AT_ONCE = 40
 const ALREADY_CHANGED = 412
 
+/** Something can change again while it is copied again. */
+const MOST_ROUNDS = 5
+
 interface StoredFile {
   key: string
   version: string
@@ -57,8 +60,16 @@ async function listFiles(client: S3Client, bucket: string, folder: string): Prom
   return files
 }
 
-/** A copy is newer than its original, unless the original has changed since. */
-async function compare(client: S3Client, bucket: string, folder: { from: string; to: string }) {
+/**
+ * A copy is newer than its original, unless the original has changed since. When it changed in the middle of the copy, the times
+ * say the opposite, so this has to know which versions are our own copies.
+ */
+async function compare(
+  client: S3Client,
+  bucket: string,
+  folder: { from: string; to: string },
+  ownCopies: ReadonlyMap<string, string>
+) {
   const [before, after] = await Promise.all([
     listFiles(client, bucket, folder.from),
     listFiles(client, bucket, folder.to)
@@ -74,9 +85,11 @@ async function compare(client: S3Client, bucket: string, folder: { from: string;
 
     if (!replaces) {
       missing.push(file)
-    } else if (from.version !== replaces.version && from.changedAt > replaces.changedAt) {
+    } else if (from.version === replaces.version) {
+      continue
+    } else if (from.changedAt > replaces.changedAt || ownCopies.get(file.to) === replaces.version) {
       outdated.push(file)
-    } else if (from.version !== replaces.version) {
+    } else {
       newer += 1
     }
   }
@@ -84,8 +97,8 @@ async function compare(client: S3Client, bucket: string, folder: { from: string;
   return { all: [...before.values()], missing, outdated, newer }
 }
 
-/** Returns false when someone has saved the file in the new folder in the meantime. Theirs stays. */
-async function copy(client: S3Client, bucket: string, { from, to, replaces }: FileToCopy): Promise<boolean> {
+/** Returns the copy's version, or null when someone has saved the file in the new folder in the meantime. Theirs stays. */
+async function copy(client: S3Client, bucket: string, { from, to, replaces }: FileToCopy): Promise<string | null> {
   const command = new CopyObjectCommand({
     Bucket: bucket,
     Key: to,
@@ -109,12 +122,12 @@ async function copy(client: S3Client, bucket: string, { from, to, replaces }: Fi
   )
 
   try {
-    await client.send(command)
+    const { CopyObjectResult } = await client.send(command)
 
-    return true
+    return CopyObjectResult?.ETag ?? from.version
   } catch (error) {
     if (error instanceof S3ServiceException && error.$metadata.httpStatusCode === ALREADY_CHANGED) {
-      return false
+      return null
     }
 
     throw error
@@ -124,19 +137,24 @@ async function copy(client: S3Client, bucket: string, { from, to, replaces }: Fi
 const hasHeaders = (request: unknown): request is { headers: Record<string, string> } =>
   request instanceof Object && "headers" in request
 
-async function copyAll(client: S3Client, bucket: string, files: readonly FileToCopy[]): Promise<number> {
+/** Returns the versions of the copies, by where they are. */
+async function copyAll(client: S3Client, bucket: string, files: readonly FileToCopy[]): Promise<Map<string, string>> {
   const waiting = files.values()
-  let kept = 0
+  const copies = new Map<string, string>()
 
   await Promise.all(
     Array.from({ length: COPIES_AT_ONCE }, async () => {
       for (const file of waiting) {
-        kept += (await copy(client, bucket, file)) ? 0 : 1
+        const version = await copy(client, bucket, file)
+
+        if (version) {
+          copies.set(file.to, version)
+        }
       }
     })
   )
 
-  return kept
+  return copies
 }
 
 const describe = (files: readonly StoredFile[]) => {
@@ -144,6 +162,9 @@ const describe = (files: readonly StoredFile[]) => {
 
   return `${files.length.toLocaleString("en")} (${megabytes.toLocaleString("en", { maximumFractionDigits: 1 })} MB)`
 }
+
+const countWaiting = (found: { missing: readonly FileToCopy[]; outdated: readonly FileToCopy[] }) =>
+  found.missing.length + found.outdated.length
 
 export interface CopyOptions {
   client: S3Client
@@ -159,20 +180,23 @@ export async function copyIntoProject({ client, bucket, copies, log }: CopyOptio
   let left = 0
 
   for (const folder of FOLDERS) {
-    const { all, missing, outdated, newer } = await compare(client, bucket, folder)
-    log(`${folder.name}: ${describe(all)}`)
-    log(`  Missing in the new folder: ${describe(missing.map(({ from }) => from))}`)
-    log(`  Changed since they were copied: ${describe(outdated.map(({ from }) => from))}`)
-    log(`  Newer in the new folder, so they stay: ${newer.toLocaleString("en")}`)
+    const ownCopies = new Map<string, string>()
+    let found = await compare(client, bucket, folder, ownCopies)
+    log(`${folder.name}: ${describe(found.all)}`)
+    log(`  Missing in the new folder: ${describe(found.missing.map(({ from }) => from))}`)
+    log(`  Changed since they were copied: ${describe(found.outdated.map(({ from }) => from))}`)
+    log(`  Newer in the new folder, so they stay: ${found.newer.toLocaleString("en")}`)
 
-    if (copies) {
+    for (let round = 1; copies && round <= MOST_ROUNDS && countWaiting(found) > 0; round += 1) {
       const startedAt = Date.now()
-      const kept = await copyAll(client, bucket, [...missing, ...outdated])
+      const done = await copyAll(client, bucket, [...found.missing, ...found.outdated])
+      const kept = countWaiting(found) - done.size
       log(`  Copied in ${Math.round((Date.now() - startedAt) / 1000)} s. Saved by someone else meanwhile: ${kept}`)
+      done.forEach((version, path) => ownCopies.set(path, version))
+      found = await compare(client, bucket, folder, ownCopies)
     }
 
-    const rest = copies ? await compare(client, bucket, folder) : { missing, outdated }
-    left += rest.missing.length + rest.outdated.length
+    left += countWaiting(found)
   }
 
   log(copies ? `Still to copy: ${left}` : `To copy: ${left}. Nothing was changed.`)
