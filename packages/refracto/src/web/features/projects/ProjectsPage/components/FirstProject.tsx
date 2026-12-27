@@ -3,8 +3,8 @@ import { useMediaQuery } from "@mantine/hooks"
 import { samples } from "../../../../shared/components/PictureFan/samples.ts"
 import { PictureSpread } from "../../../../shared/components/PictureSpread/PictureSpread.tsx"
 import { PHONE_QUERY } from "../../../../shared/media.ts"
+import { NewProjectButton } from "../../components/NewProjectButton.tsx"
 import { useFirstProjectStyles } from "./FirstProject.styles.ts"
-import { NewProjectButton } from "./NewProjectButton.tsx"
 
 /** The clearest one first, so that it lies on top. */
 const SHEETS = [samples.dialog, samples.card, samples.dropdown, samples.buttons, samples.tabs]

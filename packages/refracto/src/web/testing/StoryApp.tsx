@@ -13,6 +13,7 @@ export interface StoryAppProps {
 const PATHS = [
   "/",
   "/projects",
+  "/projects/teams/$teamId",
   "/runs",
   "/runs/$runId",
   "/runs/$runId/$changeId",

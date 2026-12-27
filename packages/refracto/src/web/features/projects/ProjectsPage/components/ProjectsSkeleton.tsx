@@ -1,18 +1,18 @@
-import { Skeleton, SkeletonItem } from "@fluentui/react-components"
+import { Skeleton } from "@fluentui/react-components"
 import { CardsSkeleton } from "../../../../shared/components/skeletons/CardsSkeleton.tsx"
-import { CARD_WIDTH, MOST_COLUMNS } from "./ProjectCards.tsx"
-import { useProjectListStyles } from "./ProjectList.styles.ts"
+import { SkeletonLine } from "../../../../shared/components/skeletons/SkeletonLine.tsx"
+import { CARD_WIDTH } from "../../components/ProjectGrid.tsx"
 
 const CARD_COUNT = 6
-const SEARCH_HEIGHT = 32
+const MOST_COLUMNS = 3
+const BAR_HEIGHT = 32
 
+/** Not everybody has teams, so it only shows what every list has. */
 export function ProjectsSkeleton() {
-  const classes = useProjectListStyles()
-
   return (
     <>
       <Skeleton aria-hidden>
-        <SkeletonItem size={SEARCH_HEIGHT} className={classes.search} />
+        <SkeletonLine width="280px" height={BAR_HEIGHT} />
       </Skeleton>
       <CardsSkeleton label="Loading projects" count={CARD_COUNT} minWidth={CARD_WIDTH} mostColumns={MOST_COLUMNS} />
     </>

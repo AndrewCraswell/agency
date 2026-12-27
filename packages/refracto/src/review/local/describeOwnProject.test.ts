@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test"
-import type { ComponentSummary } from "../model.ts"
-import { describeOwnProject } from "./describeOwnProject.ts"
+import type { ComponentSummary, RunOutcome } from "../model.ts"
+import { describeOwnProject, type OwnProject } from "./describeOwnProject.ts"
 
 function createComponent(kind: string, width: number): ComponentSummary {
   return {
@@ -17,51 +17,64 @@ function createComponent(kind: string, width: number): ComponentSummary {
   }
 }
 
+type Run = OwnProject["runs"][number]
+
+const run = (outcome: RunOutcome, startedAt: string, branch: string = outcome): Run => ({
+  id: `${branch} ${startedAt}`,
+  branch,
+  outcome,
+  startedAt
+})
+
+const describe = (project: Partial<OwnProject>) =>
+  describeOwnProject({ name: "Shop", storyCount: 12, runs: [], components: [], ...project })
+
 it("counts the runs that wait for a review, and says when the newest of them started", () => {
-  const { newestRun, waiting } = describeOwnProject(
-    "Shop",
-    [
-      { outcome: "unchanged", startedAt: "2026-05-04T10:00:00Z" },
-      { outcome: "review", startedAt: "2026-05-03T10:00:00Z" },
-      { outcome: "approved", startedAt: "2026-05-02T10:00:00Z" },
-      { outcome: "review", startedAt: "2026-05-01T10:00:00Z" }
-    ],
-    []
-  )
+  const { newestRun, waiting, storyCount } = describe({
+    runs: [
+      run("unchanged", "2026-05-04"),
+      run("review", "2026-05-03", "cards"),
+      run("approved", "2026-05-02"),
+      run("review", "2026-05-01", "tabs")
+    ]
+  })
 
-  expect(newestRun).toEqual({ outcome: "unchanged", startedAt: "2026-05-04T10:00:00Z" })
-  expect(waiting).toEqual({ count: 2, startedAt: "2026-05-03T10:00:00Z" })
+  expect(newestRun).toEqual({ outcome: "unchanged", startedAt: "2026-05-04" })
+  expect(waiting).toEqual({ count: 2, startedAt: "2026-05-03" })
+  expect(storyCount).toBe(12)
 })
 
-it("finds the newest run, even when an older one still takes pictures", () => {
-  const { newestRun } = describeOwnProject(
-    "Shop",
-    [
-      { outcome: "capturing", startedAt: "2026-05-03T10:00:00Z" },
-      { outcome: "approved", startedAt: "2026-05-04T10:00:00Z" }
-    ],
-    []
-  )
+it("doesn’t wait for a run whose branch has a newer one", () => {
+  const runs = [run("rejected", "2026-05-02", "cards"), run("review", "2026-05-01", "cards")]
 
-  expect(newestRun?.outcome).toBe("approved")
+  expect(describe({ runs })).toMatchObject({ newestRun: { outcome: "rejected" }, waiting: null })
 })
 
-it("has no run, no review, and no picture before the first run", () => {
-  expect(describeOwnProject("Shop", [], [])).toMatchObject({ newestRun: null, waiting: null, pictures: [] })
+it.each(["capturing", "failed"] as const)("leaves out a run that is %s, because it has no results", (outcome) => {
+  const runs = [run(outcome, "2026-05-04"), run("approved", "2026-05-03")]
+
+  expect(describe({ runs }).newestRun).toEqual({ outcome: "approved", startedAt: "2026-05-03" })
+})
+
+it("has no run, no review, no stories, and no picture before the first results", () => {
+  expect(describe({ runs: [run("capturing", "2026-05-04")] })).toMatchObject({
+    newestRun: null,
+    waiting: null,
+    storyCount: null,
+    pictures: []
+  })
 })
 
 it("shows the largest picture of three kinds of components", () => {
-  const { pictures } = describeOwnProject(
-    "Shop",
-    [],
-    [
+  const { pictures } = describe({
+    components: [
       createComponent("Actions", 200),
       createComponent("Overlays", 500),
       createComponent("Overlays", 400),
       createComponent("Inputs", 300),
       createComponent("Feedback", 100)
     ]
-  )
+  })
 
   expect(pictures.map(({ url }) => url)).toEqual(["/Overlays-500.png", "/Inputs-300.png", "/Actions-200.png"])
 })

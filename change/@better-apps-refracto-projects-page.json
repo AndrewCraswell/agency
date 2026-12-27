@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "Add a page with every project, its newest pictures, and what needs a review.",
+  "comment": "Add a page with the projects of each team, their newest pictures, and what each one needs.",
   "packageName": "@better-apps/refracto",
   "email": "email not defined",
   "dependentChangeType": "patch"

@@ -19,6 +19,7 @@ import type {
   RunDetails,
   RunSummary,
   SomeoneDetails,
+  TeamDetails,
   TeamMember
 } from "./model.ts"
 
@@ -75,8 +76,10 @@ export type SignInProvider = "github" | "microsoft"
 
 /** Everything the review app reads and does. The app's server is the same for every source. */
 export interface ReviewSource {
-  /** Every project that the person can open, by company. */
-  listProjects(): Promise<readonly CompanyProjects[]>
+  /** The projects that the person can open, by company and team. With a text, only those that match it. */
+  listProjects(text: string): Promise<readonly CompanyProjects[]>
+  /** One team with every project that the person can open. */
+  loadTeamProjects(id: string): Promise<TeamDetails | null>
   loadProject(): Promise<Project>
   /** The newest first. */
   listRuns(): Promise<readonly RunSummary[]>

@@ -9,6 +9,8 @@ const AXE = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.
 
 const PAGES = [
   "/projects",
+  "/projects?teams=all",
+  "/projects/teams/design-systems",
   "/runs",
   "/runs/1042",
   "/runs/1042/button--primary",

@@ -1,34 +1,49 @@
 import { useDocumentTitle, useMediaQuery } from "@mantine/hooks"
-import { useGetProjectsQuery } from "../../../shared/api/reviewApi.ts"
+import { sumBy } from "es-toolkit"
+import type { CompanyProjects } from "../../../../review/model.ts"
 import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
 import { Page } from "../../../shared/components/Page/Page.tsx"
 import { PHONE_QUERY } from "../../../shared/media.ts"
+import { NewProjectButton } from "../components/NewProjectButton.tsx"
+import { useProjectFilter } from "../components/useProjectFilter.ts"
 import { FirstProject } from "./components/FirstProject.tsx"
-import { NewProjectButton } from "./components/NewProjectButton.tsx"
 import { NoProjects } from "./components/NoProjects.tsx"
 import { ProjectList } from "./components/ProjectList.tsx"
+import { ProjectsBar } from "./components/ProjectsBar.tsx"
 import { ProjectsSkeleton } from "./components/ProjectsSkeleton.tsx"
 import { useProjectsPageStyles } from "./ProjectsPage.styles.ts"
+import { useFoundProjects } from "./useFoundProjects.ts"
+import { useTeamScope } from "./useTeamScope.ts"
 
-/** Every project that someone can open, in all of their companies. */
+/** Every project that someone can open, by team, in all of their companies. */
 export function ProjectsPage() {
   const classes = useProjectsPageStyles()
   const isPhone = useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false })
-  const { data: companies, error, isFetching, refetch } = useGetProjectsQuery()
+  const { filter, onFilterChange } = useProjectFilter()
+  const { companies, found, error, isFetching, refetch } = useFoundProjects(filter)
+  const teams = companies?.flatMap((company) => company.teams) ?? []
+
+  const { scope, onScopeChange } = useTeamScope({
+    isInTeam: teams.some(({ isMine }) => isMine),
+    isSearching: filter !== ""
+  })
+
   useDocumentTitle("Projects - Refracto")
 
-  if (!companies) {
+  const problem = error && (
+    <LoadError
+      subject="Your projects"
+      comfort="Nothing is lost."
+      error={error}
+      isRetrying={isFetching}
+      onRetry={refetch}
+    />
+  )
+
+  if (!companies || !found) {
     return (
       <Page title="Projects">
-        {error ? (
-          <LoadError
-            subject="Your projects"
-            comfort="Nothing is lost."
-            error={error}
-            isRetrying={isFetching}
-            onRetry={refetch}
-          />
-        ) : (
+        {problem || (
           <div className={classes.content}>
             <ProjectsSkeleton />
           </div>
@@ -40,15 +55,47 @@ export function ProjectsPage() {
   // With several companies, each one is the title of its own projects.
   const company = companies.length === 1 ? (companies[0]?.name ?? null) : null
   const canCreate = companies.some((candidate) => candidate.canCreate)
-  const isEmpty = companies.every(({ projects }) => projects.length === 0)
-  const newProject = canCreate && !isEmpty && <NewProjectButton appearance="primary" />
+  const projectCount = sumBy(companies, countProjects)
+
+  if (projectCount === 0) {
+    return (
+      <Page title="Projects" scope={company}>
+        <div className={classes.content}>{canCreate ? <FirstProject /> : <NoProjects company={company} />}</div>
+      </Page>
+    )
+  }
+
+  // One project needs no search.
+  const hasBar = projectCount > 1
+  const isActionInTitle = isPhone || !hasBar
+  const newProject = canCreate && <NewProjectButton appearance="primary" />
 
   return (
-    <Page title="Projects" scope={company} actions={isPhone && newProject}>
+    <Page title="Projects" scope={company} actions={isActionInTitle && newProject}>
       <div className={classes.content}>
-        {!isEmpty && <ProjectList companies={companies} action={!isPhone && newProject} />}
-        {isEmpty && (canCreate ? <FirstProject /> : <NoProjects company={company} />)}
+        {hasBar && (
+          <ProjectsBar
+            scope={teams.length > 0 ? scope : null}
+            filter={filter}
+            action={!isActionInTitle && newProject}
+            onScopeChange={onScopeChange}
+            onFilterChange={onFilterChange}
+          />
+        )}
+        {problem || (
+          <ProjectList
+            companies={found}
+            scope={scope}
+            filter={filter.trim()}
+            onClear={() => onFilterChange("")}
+            onShowAllTeams={() => onScopeChange("all")}
+          />
+        )}
       </div>
     </Page>
   )
+}
+
+function countProjects({ teams, projects }: CompanyProjects): number {
+  return projects.length + sumBy(teams, ({ projectCount }) => projectCount)
 }

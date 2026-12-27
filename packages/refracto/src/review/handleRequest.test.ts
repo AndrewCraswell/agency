@@ -47,6 +47,19 @@ describe("answering the review app", () => {
     })
   })
 
+  it("looks for projects, and finds one team with all of its projects", async () => {
+    const [found, team] = await Promise.all([
+      ask("/api/projects?text=check-in"),
+      ask("/api/projects/teams/design-systems")
+    ])
+
+    expect(found.body).toMatchObject([
+      { teams: expect.arrayContaining([expect.objectContaining({ projectCount: 1 })]) }
+    ])
+    expect(team).toMatchObject({ status: 200, body: { name: "Design systems", projectCount: 5 } })
+    expect(await ask("/api/projects/teams/nobody")).toMatchObject({ status: 404 })
+  })
+
   it("refuses a review with an unknown verdict, and saves nothing", async () => {
     const submitReview = vi.fn<ReviewSource["submitReview"]>()
     const body = { verdicts: { story: "maybe" }, acceptedIssues: {}, note: "" }
