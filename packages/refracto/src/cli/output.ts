@@ -17,6 +17,7 @@ import { formatShare } from "../formatShare.ts"
 import { plural } from "../plural.ts"
 import { describeUnchangedResults } from "../unchangedResults.ts"
 import { colors } from "./colors.ts"
+import { listBlockingIssues } from "./issues.ts"
 
 /** How many stories to list under one heading. The report files hold the full list. */
 const LIST_LIMIT = 20
@@ -96,8 +97,7 @@ export function describeAccessibility(result: StoryResult): string | null {
     return accessibility.status === "failed" ? `The check didn't finish: ${firstLines(accessibility.message)}` : null
   }
 
-  return accessibility.violations
-    .filter(({ isNew }) => isNew || accessibility.strict)
+  return listBlockingIssues(result)
     .map(({ rule, elements }) => `${rule} on ${plural(elements.length, "element")}`)
     .join(", ")
 }
