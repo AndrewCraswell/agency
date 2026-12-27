@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Add instructions that let an AI agent check its own visual changes.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
