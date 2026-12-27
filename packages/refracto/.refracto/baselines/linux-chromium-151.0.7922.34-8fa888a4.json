@@ -192,6 +192,7 @@
     "pages-set-up-a-project--no-pushes-yet/default": {"image":"a5d6cc5ff255570f8ae3f0a4577e1d8aa48bc5a03b52149dfa2c7525205205a2","violations":{}},
     "pages-set-up-a-project--no-such-project/default": {"image":"401d2dd30cbc2315097753da40143286faefede4c5c35d3058c76e966e8f68eb","violations":{}},
     "pages-set-up-a-project--not-available/default": {"image":"9cd19da79547f82ea6b65083f846127e2ec9875918df40066485227cab1593e0","violations":{}},
+    "pages-set-up-a-project--not-connected/default": {"image":"f2fe4289c9de93a2849183c3c30230b0edf6f95c91f5ecec274ec1ba4914dec9","violations":{}},
     "pages-set-up-a-project--own-cloud-that-is-not-ready/default": {"image":"0cecb07352366b774ab7b250fdb8f05b747a390a65950c1ffdf7b39a7519c614","violations":{}},
     "pages-set-up-a-project--own-cloud-without-an-answer/default": {"image":"ec3b94e5ba0f0beefb0b88b2b20eb3e74de7371307c113dc28597f7106199d87","violations":{}},
     "pages-set-up-a-project--own-cloud/default": {"image":"b62cfb4d92ca7d18d318ba87018ceca357ec54b5b8ed51f2fd10665605620820","violations":{}},
