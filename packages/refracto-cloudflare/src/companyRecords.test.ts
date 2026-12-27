@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test"
-import { companyRecords, createId, type CompanyRecords } from "./companyRecords.ts"
+import { companyRecords, createId, type CompanyRecords, type D1Database } from "./companyRecords.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 
 const ADA = { id: "user_ada", email: "ada@contoso.example" }
@@ -7,11 +7,13 @@ const PLACE = { host: "github", repositoryId: "1", repository: "contoso/shop", f
 const EVERYONE = { isRemoved: false, isInAudience: true, guestRole: null }
 const NOBODY = { isRemoved: false, isInAudience: false, guestRole: null }
 
+let database: D1Database
 let records: CompanyRecords
 
 /** Every test starts with two companies, each with one project. */
 beforeEach(async () => {
-  records = companyRecords(await memoryDatabase())
+  database = await memoryDatabase()
+  records = companyRecords(database)
   await records.addOrganization({ id: "contoso", workosId: "org_contoso", name: "Contoso" })
   await records.addOrganization({ id: "fabrikam", workosId: "org_fabrikam", name: "Fabrikam" })
 })
@@ -40,6 +42,17 @@ it("lets a folder of a repository belong to one project only, whichever company 
 
   expect(await addShop({ organizationId: "fabrikam", repository: "contoso/renamed" })).toBeNull()
   expect(await addShop({ organizationId: "fabrikam", folder: "apps/other" })).not.toBeNull()
+})
+
+/** A Storybook's address only names the project, so two companies with the same ID could open each other's. */
+it("has every project's ID only once in all companies", async () => {
+  const id = await addShop()
+  const takeId = database.prepare("update projects set id = ? where organization_id = 'fabrikam'").bind(id)
+  const theirs = await addShop({ organizationId: "fabrikam", folder: "apps/other" })
+
+  await expect(takeId.run()).rejects.toThrow("UNIQUE constraint failed: projects.id")
+  expect(await records.findProject(theirs)).toMatchObject({ organizationId: "fabrikam" })
+  expect(await records.findProject(id)).toMatchObject({ organizationId: "contoso" })
 })
 
 it("makes an ID that fits into the name of a host, and never the same twice", () => {
