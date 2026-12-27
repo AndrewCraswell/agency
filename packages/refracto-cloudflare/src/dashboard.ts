@@ -7,7 +7,7 @@ import {
 import { COMMENT_PICTURES } from "@better-apps/refracto/adapters/commentPicture"
 import { attempted } from "./attempted.ts"
 import { NO_PROJECT, NOT_ANSWERING } from "./projectAccess.ts"
-import type { ProjectLists } from "./projectLists.ts"
+import type { DoLater, Look, ProjectLists } from "./projectLists.ts"
 import { STORYBOOKS, type ProjectPages } from "./projectPages.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
 import { NOT_WORKING, SIGN_IN_PAGE, SIGN_IN_WAYS, SIGNED_OUT, type Reviewer, type SignIn } from "./signIn.ts"
@@ -100,7 +100,7 @@ export function createDashboard({ assets, signIn, findProject, lists }: Dashboar
   }
 
   /** Returns null for every other address. */
-  async function answerList(openId: string | null, request: Request, reviewer: Reviewer): Promise<Response | null> {
+  async function answerList(look: Look, request: Request): Promise<Response | null> {
     const { pathname, searchParams } = new URL(request.url)
     const [isList, teamId] = PROJECT_LISTS.exec(pathname) ?? []
 
@@ -108,8 +108,7 @@ export function createDashboard({ assets, signIn, findProject, lists }: Dashboar
       return null
     }
 
-    const read = async () =>
-      teamId ? lists.loadTeam(reviewer, teamId, openId) : lists.list(reviewer, searchParams.get("text") ?? "", openId)
+    const read = async () => (teamId ? lists.loadTeam(look, teamId) : lists.list(look, searchParams.get("text") ?? ""))
 
     const answer = await attempted(read())
 
@@ -122,22 +121,17 @@ export function createDashboard({ assets, signIn, findProject, lists }: Dashboar
     return answer ? Response.json(answer) : refuse(404, NO_TEAM)
   }
 
-  async function answerData(projectId: string | null, request: Request, reviewer: Reviewer): Promise<Response> {
-    return (await answerList(projectId, request, reviewer)) ?? answerProject(projectId, request, reviewer)
-  }
-
   async function showPage(request: Request): Promise<Response> {
     const { pathname, origin } = new URL(request.url)
 
     // The app starts with the runs, and those belong to a project that nobody has chosen yet.
-    if (lists && pathname === "/") {
-      return Response.redirect(`${origin}${PROJECTS_PAGE}`, 302)
-    }
-
-    return openPage(await assets.fetch(request))
+    return lists && pathname === "/"
+      ? Response.redirect(`${origin}${PROJECTS_PAGE}`, 302)
+      : openPage(await assets.fetch(request))
   }
 
-  return async (request: Request): Promise<Response> => {
+  /** Without `doLater`, work after the answer goes on by itself, as it does on a computer that stays on. */
+  return async (request: Request, doLater: DoLater = () => undefined): Promise<Response> => {
     const url = new URL(request.url)
     const [, projectId = null, path = url.pathname] = IN_PROJECT.exec(url.pathname) ?? []
     const inProject = new URL(url)
@@ -178,9 +172,13 @@ export function createDashboard({ assets, signIn, findProject, lists }: Dashboar
       return isPage ? openPage(await assets.fetch(request)) : turnAway(path, 503, NOT_WORKING)
     }
 
+    const { reviewer } = session
+    const data = new Request(inProject, request)
+
     const answer = isPage
       ? await showPage(request)
-      : await answerData(projectId, new Request(inProject, request), session.reviewer)
+      : ((await answerList({ person: reviewer, openId: projectId, doLater }, data)) ??
+        (await answerProject(projectId, data, reviewer)))
 
     const cookies = session.readCookies()
 

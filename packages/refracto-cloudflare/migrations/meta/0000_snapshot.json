@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a35ba9f5-f0dd-4738-993b-2efccbfe53d1",
+  "id": "b0d0ddcb-0254-46fd-84bd-440474f96221",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "guests": {
@@ -147,6 +147,13 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "runs": {
+          "name": "runs",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
         }
       },
       "indexes": {},
@@ -230,6 +237,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         }
       },

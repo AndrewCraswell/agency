@@ -1,16 +1,15 @@
+import type { ObjectVersion } from "@better-apps/refracto/contracts/objectStore"
 import type { RunStore } from "@better-apps/refracto/contracts/recordStore"
-import { describeOwnProject } from "@better-apps/refracto/review/local/describeOwnProject"
-import type { RunSummary } from "@better-apps/refracto/review/model"
 import { attempted } from "./attempted.ts"
-import type { ProjectState } from "./database/schema.ts"
+import type { SavedState } from "./database/schema.ts"
 
 /** Each further one means that someone else has changed a run at the same moment again. */
 const MOST_ROUNDS = 5
 
 /** Where the list of projects finds how one project is doing. */
 export interface StateStore {
-  find(): Promise<ProjectState | null>
-  save(state: ProjectState): Promise<void>
+  find(): Promise<SavedState | null>
+  save(state: SavedState): Promise<void>
 }
 
 /**
@@ -18,7 +17,7 @@ export interface StateStore {
  * same moment, and the one who read the files first can be the last to save. Never rejects: the files are right either way,
  * and the next one who opens the project's runs corrects the state.
  */
-export async function correctState(states: StateStore, readFiles: () => Promise<ProjectState>): Promise<void> {
+export async function correctState(states: StateStore, readFiles: () => Promise<SavedState>): Promise<void> {
   const result = await attempted(tryToCorrect(states, readFiles))
 
   if (result instanceof Error) {
@@ -27,16 +26,16 @@ export async function correctState(states: StateStore, readFiles: () => Promise<
 }
 
 /**
- * Whether the state still fits the project's list of runs. Everything else in it only changes together with a run, and would
- * take much longer to read.
+ * Changes with every run that comes, goes, or gets a decision. Everything in the state comes from the runs, and reading them
+ * would take much longer.
  */
-export function fitsRuns(state: ProjectState | null, runs: readonly RunSummary[]): boolean {
-  const { newestRun, waiting } = describeOwnProject({ name: "", storyCount: 0, runs, components: [] })
+export async function fingerprint(runs: readonly ObjectVersion[]): Promise<string> {
+  const text = JSON.stringify(runs.map(({ key, version }) => [key, version]))
 
-  return JSON.stringify([state?.newestRun, state?.waiting]) === JSON.stringify([newestRun, waiting])
+  return Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).toString("base64url")
 }
 
-async function tryToCorrect(states: StateStore, readFiles: () => Promise<ProjectState>): Promise<void> {
+async function tryToCorrect(states: StateStore, readFiles: () => Promise<SavedState>): Promise<void> {
   for (let round = 0; round < MOST_ROUNDS; round += 1) {
     const [state, saved] = await Promise.all([readFiles(), states.find()])
 

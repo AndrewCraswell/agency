@@ -62,6 +62,21 @@ it("reads only one run to find the newest one of a branch", async () => {
   expect(read).toHaveBeenCalledOnce()
 })
 
+it("tells whether a run changed without reading it", async () => {
+  const objects = memoryObjects()
+  const runs = runsIn(objects)
+  await runs.saveRun(createRun([]))
+  const read = vi.spyOn(objects, "read")
+  const before = await runs.listVersions(5)
+  await runs.saveRun({ ...createRun([]), title: "Another title" })
+  const after = await runs.listVersions(5)
+
+  expect(before).toHaveLength(1)
+  expect(after.map(({ key }) => key)).toEqual(before.map(({ key }) => key))
+  expect(after[0]!.version).not.toBe(before[0]!.version)
+  expect(read).not.toHaveBeenCalled()
+})
+
 it("keeps runs that have started apart from the finished ones", async () => {
   const objects = memoryObjects()
   const shop = runsIn(objects)
