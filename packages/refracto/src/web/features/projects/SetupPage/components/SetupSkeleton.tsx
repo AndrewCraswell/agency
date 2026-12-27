@@ -1,8 +1,8 @@
 import { Skeleton, Subtitle1 } from "@fluentui/react-components"
-import { DetailHeader } from "../../../../shared/components/DetailHeader/DetailHeader.tsx"
 import { SkeletonLine } from "../../../../shared/components/skeletons/SkeletonLine.tsx"
 import { StorybooksSkeleton } from "../../NewProjectPage/components/NewProjectSkeleton.tsx"
 import { useSetupPageStyles } from "../SetupPage.styles.ts"
+import { SetupHeaderSkeleton } from "./SetupHeader.tsx"
 import { useSetupSkeletonStyles } from "./SetupSkeleton.styles.ts"
 
 /** About as long as the lines of a workflow. */
@@ -14,19 +14,7 @@ export function SetupSkeleton() {
 
   return (
     <>
-      <DetailHeader
-        back={{ to: "/projects", label: "Back to projects" }}
-        title={
-          <Skeleton aria-label="Loading the project" className={classes.title}>
-            <SkeletonLine width="240px" height={20} />
-          </Skeleton>
-        }
-        facts={
-          <Skeleton aria-hidden className={classes.facts}>
-            <SkeletonLine width="320px" height={12} />
-          </Skeleton>
-        }
-      />
+      <SetupHeaderSkeleton />
       <div className={pageClasses.page}>
         <div className={pageClasses.column}>
           <Subtitle1 as="h2" className={pageClasses.columnTitle}>

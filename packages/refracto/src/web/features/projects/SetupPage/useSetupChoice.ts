@@ -15,6 +15,8 @@ const params = {
   cloud: parseAsStringLiteral(CLOUDS).withDefault("cloudflare"),
   /** Where someone's own machines answer. */
   address: parseAsWebAddress.withDefault(""),
+  /** Without it, the page moves on to the first run once there is one. */
+  file: parseAsStringLiteral(["open"]),
   // The numbers that someone changed in the estimate.
   runs: parseAsInteger,
   stories: parseAsInteger,
@@ -24,13 +26,14 @@ const params = {
 
 /** What someone chose for the pictures. It lives in the address, so a colleague with the link sees the same. */
 export function useSetupChoice() {
-  const [{ on, cloud, address, ...usage }, setParams] = useQueryStates(params)
+  const [{ on, cloud, address, file, ...usage }, setParams] = useQueryStates(params)
 
   return {
     place: on,
     cloud,
     address,
     changedUsage: usage,
+    keepsFileOpen: file === "open",
     choosePlace: (next: CapturePlace) => setParams({ on: next }),
     chooseCloud: (next: Cloud) => setParams({ cloud: next }),
     setAddress: (next: string) => setParams({ address: next || null }),

@@ -1112,7 +1112,10 @@ files, one level at a time.
 
 ## Setting up a project
 
-A project without any run leads to `/projects/setup/<id>`, where someone gets its workflow.
+A project without any run leads to `/projects/setup/<id>`, where someone gets its workflow. When they open GitHub from there,
+the page goes on to `/projects/setup/<id>/first-run`, which asks every few seconds how far the first run is, and opens its
+pictures once they are there. Someone who comes back later gets there too. With `file=open` in its address, the first page
+stays, so that they can still change the workflow.
 [`projectSetups.ts`](../../refracto-cloudflare/src/projectSetups.ts) answers that page.
 
 - **Whoever can create projects in the company can set one up**, if they can open it. Viewers, guests, and people who only

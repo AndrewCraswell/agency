@@ -40,6 +40,9 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["GET", "projects", P.string, "setup"], async ([, , id]) =>
         jsonOrMissing(await source.loadProjectSetup(id))
       )
+      .with(["GET", "projects", P.string, "first-run"], async ([, , id]) =>
+        jsonOrMissing(await source.loadFirstRun(id))
+      )
       .with(["GET", "projects", P.string, "usage"], async ([, , id]) =>
         Response.json(await source.loadProjectUsage(id))
       )

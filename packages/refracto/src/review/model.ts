@@ -194,6 +194,46 @@ export interface ProjectSetup {
   workflowFile: string | null
 }
 
+/** What happens until a new project has its first pictures, in this order. */
+export type FirstRunStep = "pullRequest" | "storybook" | "stories" | "pictures"
+
+/** How far a new project is on the way to its first pictures. Null stands for what nobody knows, or not yet. */
+export interface FirstRun {
+  /** What happens now. Null once the pictures are there. */
+  step: FirstRunStep | null
+  /** The run that has the pictures. */
+  runId: string | null
+  /** The one that adds the workflow. */
+  pullRequest: { title: string; number: number; url: string } | null
+  buildSeconds: number | null
+  componentCount: number | null
+  progress: CaptureProgress | null
+  storybookUrl: string | null
+  /** Why it doesn't go on, or why it takes longer. */
+  problem: FirstRunProblem | null
+}
+
+/** A line for the workflow that lets Storybook build. */
+export interface BuildFix {
+  /** The package that has to be built before. */
+  packageName: string
+  line: string
+  /** Where someone edits the workflow in the pull request. */
+  editUrl: string
+}
+
+export type FirstRunProblem =
+  | { kind: "storybookFailed"; afterSeconds: number; log: RunFailure["log"]; logUrl: string; fix: BuildFix | null }
+  | { kind: "stopped" }
+  | { kind: "actionsOff"; settingsUrl: string }
+  /** `foundIn` is the folder that has a Storybook in the pull request. */
+  | { kind: "wrongFolder"; foundIn: string | null }
+  | { kind: "noStories"; file: string; fileUrl: string }
+  | { kind: "noAccess"; settingsUrl: string }
+  | { kind: "serviceRefused"; address: string }
+  | { kind: "queued"; minutesLeft: number | null }
+  | { kind: "silent"; minutes: number; runUrl: string }
+
 /** How much a project would capture. */
 export interface ProjectUsage {
   /** Those to any branch in the last month, because not every service says which of them had a pull request. */

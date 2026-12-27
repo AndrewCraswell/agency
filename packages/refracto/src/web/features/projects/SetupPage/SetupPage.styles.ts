@@ -1,14 +1,10 @@
-import { makeStyles, tokens } from "@fluentui/react-components"
+import { makeStyles } from "@fluentui/react-components"
 import { PHONE } from "../../../shared/media.ts"
 
 /** Below this, the file goes under the choices. */
 const STACKED = "@media (max-width: 1100px)"
 
 export const useSetupPageStyles = makeStyles({
-  heading: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 12px" },
-  title: { margin: "0" },
-  facts: { display: "flex", flexWrap: "wrap", gap: "4px 20px", color: tokens.colorNeutralForeground2 },
-  fact: { display: "inline-flex", alignItems: "center", gap: "6px" },
   page: {
     display: "grid",
     gridTemplateColumns: "minmax(0, 5fr) minmax(0, 7fr)",

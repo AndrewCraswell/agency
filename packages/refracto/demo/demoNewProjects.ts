@@ -2,6 +2,7 @@ import { listFolders } from "../src/review/listFolders.ts"
 import type { ProjectSummary } from "../src/review/model.ts"
 import { ProjectTakenError } from "../src/review/projectTaken.ts"
 import type { ReviewSource } from "../src/review/source.ts"
+import { demoFirstRun, WAITING_FOR_GITHUB } from "./demoFirstRun.ts"
 import { DEMO_TEAMS, type DemoProjectOutline } from "./demoProjects.ts"
 import { findDemoStorybooks, listDemoFiles, listDemoRepositories, TAKEN_REPOSITORY } from "./demoRepositories.ts"
 
@@ -28,6 +29,7 @@ export interface DemoNewProjects {
     | "listFolders"
     | "listRepositories"
     | "loadNewProjectOptions"
+    | "loadFirstRun"
     | "loadProjectSetup"
     | "loadProjectUsage"
   >
@@ -42,6 +44,8 @@ export interface DemoNewProjectsOptions {
 export function createDemoNewProjects({ isCrowded, listProjects }: DemoNewProjectsOptions): DemoNewProjects {
   let created: readonly DemoProjectOutline[] = []
   const deleted = new Set<string>()
+  /** How often someone asked for the first run of a project. */
+  const asked = new Map<string, number>()
 
   const findProject = (repository: string, folder: string) =>
     listProjects().find((project) => project.repository === repository && (project.folder ?? "") === folder) ?? null
@@ -109,6 +113,22 @@ export function createDemoNewProjects({ isCrowded, listProjects }: DemoNewProjec
           dashboardUrl: DASHBOARD_URL,
           workflowFile: neighbor ? describeWorkflow(neighbor.folder ?? "") : null
         }
+      },
+      async loadFirstRun(id) {
+        const project = listProjects().find((candidate) => candidate.id === id && candidate.isSettingUp)
+
+        if (!project) {
+          return null
+        }
+
+        if (!created.some((outline) => outline.id === id)) {
+          return WAITING_FOR_GITHUB
+        }
+
+        const count = asked.get(id) ?? 0
+        asked.set(id, count + 1)
+
+        return demoFirstRun(count)
       },
       async loadProjectUsage(id) {
         const { repository = null, folder = null } = listProjects().find((candidate) => candidate.id === id) ?? {}
