@@ -64,6 +64,8 @@ export interface WorkosSignInOptions {
   workos: Pick<WorkOS, "userManagement">
   /** Any random text with at least 32 characters. It encrypts the cookies. */
   secret: string
+  /** Hears who has just signed in, with the name that they have now. */
+  onSignIn?(this: void, person: { id: string; name: string }): Promise<void>
 }
 
 interface OpenSession {
@@ -75,7 +77,7 @@ interface OpenSession {
  * Signs people in with GitHub, Google, or a code by email. WorkOS knows the people, and the app shows the pages. The session
  * is an encrypted cookie. It holds a pass that works for a few minutes, and a key to ask WorkOS for the next one.
  */
-export function workosSignIn({ address, workos, secret }: WorkosSignInOptions): SignIn {
+export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignInOptions): SignIn {
   const { userManagement: users } = workos
   const session = { sealSession: true, cookiePassword: secret }
   /** Requests that left with the old cookie can use what an earlier one got. */
@@ -138,12 +140,21 @@ export function workosSignIn({ address, workos, secret }: WorkosSignInOptions): 
     return redirect(signInPage(page, { confirm: "email" }), [writeAttempt({ page, pendingToken, email, userId })])
   }
 
-  /** Someone in several organizations has to choose one here. Refracto shows all of them together, so any one will do. */
   async function enter(authenticate: () => Promise<AuthenticationResponse>): Promise<AuthenticationResponse> {
+    const answer = checkEmail(await chooseOrganization(authenticate))
+    await onSignIn?.({ id: answer.user.id, name: nameOf(answer.user) }).catch(report)
+
+    return answer
+  }
+
+  /** Someone in several organizations has to choose one here. Refracto shows all of them together, so any one will do. */
+  async function chooseOrganization(
+    authenticate: () => Promise<AuthenticationResponse>
+  ): Promise<AuthenticationResponse> {
     const answer = await attempted(authenticate())
 
     if (!(answer instanceof Error)) {
-      return checkEmail(answer)
+      return answer
     }
 
     const { organizations, pendingToken } =
@@ -155,13 +166,11 @@ export function workosSignIn({ address, workos, secret }: WorkosSignInOptions): 
       throw answer
     }
 
-    return checkEmail(
-      await users.authenticateWithOrganizationSelection({
-        session,
-        organizationId: organizations[0].id,
-        pendingAuthenticationToken: pendingToken
-      })
-    )
+    return users.authenticateWithOrganizationSelection({
+      session,
+      organizationId: organizations[0].id,
+      pendingAuthenticationToken: pendingToken
+    })
   }
 
   async function sendCode(request: Request): Promise<Response> {
@@ -372,15 +381,17 @@ export function workosSignIn({ address, workos, secret }: WorkosSignInOptions): 
       }
 
       const { user, renewedCookie } = open
-      const name = user.name || [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email
 
       return {
-        reviewer: { id: user.id, name, email: user.email, accounts: new Map() },
+        reviewer: { id: user.id, name: nameOf(user), email: user.email, accounts: new Map() },
         readCookies: () => (renewedCookie ? [renewedCookie] : [])
       }
     }
   }
 }
+
+const nameOf = ({ name, firstName, lastName, email }: User) =>
+  name || [firstName, lastName].filter(Boolean).join(" ") || email
 
 const writeSession = (value: string) => writeCookie(SESSION, value, { seconds: SESSION_SECONDS })
 const keepSession = ({ sealedSession }: AuthenticationResponse) => writeSession(sealedSession!)

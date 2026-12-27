@@ -7,6 +7,7 @@ import {
 import { COMMENT_PICTURES } from "@better-apps/refracto/adapters/commentPicture"
 import { attempted } from "./attempted.ts"
 import { NO_PROJECT, NOT_ANSWERING } from "./projectAccess.ts"
+import type { DoLater, Look, ProjectLists } from "./projectLists.ts"
 import { STORYBOOKS, type ProjectPages } from "./projectPages.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
 import { NOT_WORKING, SIGN_IN_PAGE, SIGN_IN_WAYS, SIGNED_OUT, type Reviewer, type SignIn } from "./signIn.ts"
@@ -18,6 +19,13 @@ const COMMENT_IMAGES = "/comment/"
 const APP_CODE = "/assets/"
 
 const DATA = "/api/"
+
+/** The lists of someone's projects, which belong to no single project. */
+const PROJECT_LISTS = /^\/api\/projects(?:\/teams\/([\w-]+))?$/
+
+const PROJECTS_PAGE = "/projects"
+
+const NO_TEAM = "There is no such team, or none of its projects is open to you."
 
 /** What the server answers for one project. The app shows every other page of it. */
 const IN_PROJECT = /^\/projects\/([a-z\d]{1,20})(\/(?:api|comment|storybooks)\/.*)$/
@@ -31,10 +39,12 @@ export interface DashboardOptions {
    * in pull requests.
    */
   findProject(this: void, id: string | null): Promise<ProjectPages | null>
+  /** Only a dashboard with several projects has this. Otherwise, the one project answers for itself. */
+  lists?: ProjectLists
 }
 
 /** Answers every request to the dashboard. Who someone is comes first, then the project, then what they may do there. */
-export function createDashboard({ assets, signIn, findProject }: DashboardOptions) {
+export function createDashboard({ assets, signIn, findProject, lists }: DashboardOptions) {
   async function tryToFind(projectId: string | null): Promise<ProjectPages | "unknown" | null> {
     const project = await attempted(findProject(projectId))
 
@@ -89,7 +99,39 @@ export function createDashboard({ assets, signIn, findProject }: DashboardOption
     return project ? project.answer(request, reviewer) : turnAway(pathname, 404, NO_PROJECT)
   }
 
-  return async (request: Request): Promise<Response> => {
+  /** Returns null for every other address. */
+  async function answerList(look: Look, request: Request): Promise<Response | null> {
+    const { pathname, searchParams } = new URL(request.url)
+    const [isList, teamId] = PROJECT_LISTS.exec(pathname) ?? []
+
+    if (!lists || !isList || request.method !== "GET") {
+      return null
+    }
+
+    const read = async () => (teamId ? lists.loadTeam(look, teamId) : lists.list(look, searchParams.get("text") ?? ""))
+
+    const answer = await attempted(read())
+
+    if (answer instanceof Error) {
+      console.error("Nobody could tell which projects there are.", answer)
+
+      return refuse(503, NOT_ANSWERING)
+    }
+
+    return answer ? Response.json(answer) : refuse(404, NO_TEAM)
+  }
+
+  async function showPage(request: Request): Promise<Response> {
+    const { pathname, origin } = new URL(request.url)
+
+    // The app starts with the runs, and those belong to a project that nobody has chosen yet.
+    return lists && pathname === "/"
+      ? Response.redirect(`${origin}${PROJECTS_PAGE}`, 302)
+      : openPage(await assets.fetch(request))
+  }
+
+  /** Without `doLater`, work after the answer goes on by itself, as it does on a computer that stays on. */
+  return async (request: Request, doLater: DoLater = () => undefined): Promise<Response> => {
     const url = new URL(request.url)
     const [, projectId = null, path = url.pathname] = IN_PROJECT.exec(url.pathname) ?? []
     const inProject = new URL(url)
@@ -130,9 +172,13 @@ export function createDashboard({ assets, signIn, findProject }: DashboardOption
       return isPage ? openPage(await assets.fetch(request)) : turnAway(path, 503, NOT_WORKING)
     }
 
+    const { reviewer } = session
+    const data = new Request(inProject, request)
+
     const answer = isPage
-      ? openPage(await assets.fetch(request))
-      : await answerProject(projectId, new Request(inProject, request), session.reviewer)
+      ? await showPage(request)
+      : ((await answerList({ person: reviewer, openId: projectId, doLater }, data)) ??
+        (await answerProject(projectId, data, reviewer)))
 
     const cookies = session.readCookies()
 

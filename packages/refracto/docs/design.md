@@ -458,11 +458,11 @@ early: a story that shows what a worker found out has already finished, as far a
 the second capture also waits until the page hasn't changed and hasn't asked for a file for 500 ms. After 3 seconds it stops
 waiting, because some pages never rest. An unchanged story whose first capture matches never waits for this.
 
-If the second capture matches the baseline, the story passes and is listed as unstable. If the two captures disagree with
-each other, the story is reported as new or changed, and as unstable. The second capture counts whenever the two disagree,
-unless the story failed in it: its image is the one to approve, and accessibility is checked again on that page. A new story
-that looks exactly like its approved image from another environment isn't captured again, because that image has already
-shown up twice.
+If the second capture matches the baseline, the story passes and is listed as unstable, even if the two captures also match
+each other. If the two captures disagree with each other, the story is reported as new or changed, and as unstable. The
+second capture counts whenever the two disagree, unless the story failed in it: its image is the one to approve, and
+accessibility is checked again on that page. A new story that looks like its approved image from another environment isn't
+captured again, because that image has already shown up twice.
 
 A story that fails also gets a second try, unless it already fails the same way on main. Testing Library gives up on an
 element after one second, which a busy computer can need for the page alone. The second try waits for the page to settle too.
@@ -485,9 +485,16 @@ baseline, or took the image that was then approved. The mark is only a label: th
 goes away once someone approves an image whose two captures agreed. Refracto reads the earlier runs only when a story changed
 and its captures agreed.
 
-Any pixel difference counts, however small. In the same environment an unchanged story draws exactly the same pixels, so a
-tolerance would only hide real changes. The [benchmark](benchmark.md#the-same-pixels-every-time) has the counts. Comparing two
-large images takes 0.1 to 0.5 seconds, so it runs on separate threads and doesn't hold up captures.
+**Differences that are too small to see don't count.** Ignoring them is why Refracto compares with `pixelmatch`. Its tolerance
+is 0.01, which is about two of the 255 steps of a color, and less near black. At 0.02, five steps would go unnoticed, and the
+grays `#fafafa` and `#f5f5f5` are only that far apart. Smoothed edges count like everything else, because leaving them out can
+hide a small real change. So can passing every part of a picture that is 99% similar: a dot in a line of text then goes
+unnoticed.
+
+Each story is compared with its approved image, not with the last capture, so small differences can't add up unnoticed. In the
+same environment an unchanged story almost always draws exactly the same pixels anyway. The
+[benchmark](benchmark.md#the-same-pixels-every-time) has the counts. Comparing two large images can take 0.1 seconds or more,
+so it runs on separate threads and doesn't hold up captures.
 
 These made Chromium draw the same page in slightly different ways, and the rendering profile rules each one out:
 
@@ -1026,6 +1033,20 @@ to connect to it.
 - **Its database has only what WorkOS doesn't know about companies**: projects, teams, guests, and who was removed. Who works at a company, and
   as what, stays in WorkOS, so there is one place to change it. One function, `decideRole`, turns both into a role. The pages,
   the pictures, and the Storybooks all ask it.
+- **The names of people are the one thing that it copies from WorkOS.** The Projects page shows the first three people of each team, and asking WorkOS for
+  each of them would take too long. The database keeps the name that someone has when they sign in, and forgets it when an
+  admin removes them and no other team has them.
+- **The database also knows how each project is doing**: its newest run, what waits for a review, how many stories it has, and
+  its pictures. The files of its runs decide, and the database only keeps the result, because nobody can read the files of
+  hundreds of projects for one page. After every change, `correctState` works it out again. It looks once more after saving,
+  so two reviews at the same time can't leave the older result behind. If saving fails, the review still counts.
+- **The Projects page finds new runs by itself.** CI saves a run straight into the storage and can't reach the database. So the
+  page answers with what the database has, and then the server lists the runs of the projects that this person can open. A list
+  has each run's version, so this takes one request for each project and reads no run. Only a project with other versions than
+  last time is worked out again. One look checks up to 200 projects, those that wait the longest first, and each one once a
+  minute at most. A check that fails is repeated later.
+- **The Projects page takes one trip to the database**, about 50 ms for a company with 1,000 projects and 40 teams on a laptop.
+  Only the first three projects of each team go to the browser.
 - **Every address names its project**, as in `/projects/<id>/runs/<run>`. The dashboard finds the project first, then asks what the
   person may do there. Only then does it open the project's files, through a store that ends at the project's folder. The company
   isn't in the address, because the project says which one it belongs to. An ID says nothing about the project and is too long to
@@ -1174,7 +1195,7 @@ ways to keep the code in them:
 | Written by | Vite, with Rollup or Rolldown | webpack and Rspack, and so Next.js, Angular, and Rsbuild |
 | A piece is | A file | A module, which has its path as a name. Which modules share a file depends on the size of all of them, so only the modules count |
 | The list of stories | One script has a line for each story file | One module has a line for each story file, with the module and the IDs of the files that it needs |
-| A piece that no name leads to | Counts for every story, together with its path | A style sheet: counts for every story. A module: every story is captured, because something uses it in an unknown way. A module in a file that nothing loads: doesn't count. Any other file: every story is captured if one of them asked for it |
+| A piece that no name leads to | Counts for every story, together with its path | A style sheet: counts for every story. A module: every story is captured, because something uses it in an unknown way. A module in a file that nothing loads, or a list without files: doesn't count. Any other file: every story is captured if one of them asked for it |
 
 In the second format, the bundler gives each file an ID, and a story's line has the IDs of the files that it needs. The same
 files can get other IDs after a small edit, such as a new version of a tool. So in a story's line, Refracto compares what it
@@ -1209,6 +1230,11 @@ later removes the code around an `import()`, because it never runs, the file sta
 file, but only if nothing mentions its ID: no module that loads files, no line in a list, and neither the page nor its
 scripts, which also load files at the start or early. If any module works out an ID while the page runs, it could be the ID
 of any file, so Refracto captures every story.
+
+The same happens to a `require(name)` for which webpack finds no file. webpack writes a list without any files for it, and the
+list stays when the minifier removes the `require`. Storybook's own package for Next.js has such a list. An unused one doesn't
+count, because all it can do is fail. As soon as it has a file, webpack writes it in another way, and Refracto captures every
+story if it can't tell which ones use it.
 
 The short names that a minifier makes up for variables count as well. They can be different
 after an edit to another module in the same file, but only a full JavaScript parser could tell them from other words for

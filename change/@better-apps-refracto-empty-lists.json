@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Leave out unaffected stories in Storybooks for Next.js that webpack built, instead of capturing every story.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
