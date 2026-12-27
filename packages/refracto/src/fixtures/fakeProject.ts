@@ -57,6 +57,7 @@ export async function createProject() {
           | "farm"
           | "modes"
           | "onlyChangedSince"
+          | "onlyStories"
           | "part"
           | "projectDir"
           | "stabilizers"

@@ -7,7 +7,10 @@ import type { StartedRun, StartedRunStore } from "../contracts/startedRun.ts"
 const RUNS = "runs/"
 const STARTED = "started/"
 
-/** Has an empty object for each run, by branch. That finds a branch's newest run without reading those of the others. */
+/**
+ * Has an empty object for each run, by branch, except for runs of named stories. That finds a branch's newest run without
+ * reading those of the others.
+ */
 const BRANCHES = "branches/"
 
 /** Keeps a project's images in an object store. An image's name comes from its content. */
@@ -90,7 +93,10 @@ export function runsIn(objects: ObjectStore): StoredRuns {
     name: objects.name,
     async saveRun(run) {
       await objects.write(keyFor(run.id), format(run), { contentType })
-      await objects.write(branchFolder(run.branch) + nameFor(run.id), new Uint8Array(), { contentType })
+
+      if (!run.onlyStories) {
+        await objects.write(branchFolder(run.branch) + nameFor(run.id), new Uint8Array(), { contentType })
+      }
     },
     async updateRun(id, change) {
       const key = keyFor(id)
