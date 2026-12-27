@@ -431,6 +431,10 @@ A story that fails also gets a second try, unless it already fails the same way 
 element after one second, which a busy computer can need for the page alone. The second try waits for the page to settle too.
 If it works, its picture counts, and the story is listed as unstable.
 
+**A page that hangs never holds up a run.** Every step that waits for the page has a time limit, also the ones after the
+picture was taken and the ones that get the page ready for its next story. When a page stops answering, a new one takes its
+place, and the story gets one more try. If that one hangs too, the story fails, and the run goes on.
+
 The second capture costs the most on a project's first run, where every story is new. In 44 captures of a real app's stories
 it added 56% to the time spent on stories with accessibility checks, and 84% without them. Later runs only pay for stories
 that are new or changed.

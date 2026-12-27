@@ -2,6 +2,7 @@ import type { Page } from "playwright"
 import type { Box } from "../contracts/runRecord.ts"
 import { tidyAreas } from "./ignoredAreas.ts"
 import { isEmptyBeyond } from "./imageComparison.ts"
+import { withLimit } from "./withLimit.ts"
 
 /** Marks an element whose content changes by itself. React writes `data-refracto-ignore={false}` as `"false"`. */
 const IGNORED_ELEMENTS = '[data-refracto-ignore]:not([data-refracto-ignore="false"]), .refracto-ignore'
@@ -33,9 +34,9 @@ export interface IgnoredCapture {
 export async function captureWithoutIgnored(
   page: Page,
   takePicture: (part?: Box) => Promise<Uint8Array>,
-  selector = IGNORED_ELEMENTS
+  { timeoutMs, selector = IGNORED_ELEMENTS }: { timeoutMs: number; selector?: string }
 ): Promise<IgnoredCapture | null> {
-  const hidden = await page.evaluate(hideIgnoredElements, selector)
+  const hidden = await withLimit(page.evaluate(hideIgnoredElements, selector), timeoutMs)
 
   if (hidden.areas.length === 0) {
     return null
@@ -50,7 +51,10 @@ export async function captureWithoutIgnored(
       ? await takePicture([0, 0, smallerSize.width, smallerSize.height])
       : picture
 
-  await page.evaluate(() => globalThis.__REFRACTO_SHOW_IGNORED__?.())
+  await withLimit(
+    page.evaluate(() => globalThis.__REFRACTO_SHOW_IGNORED__?.()),
+    timeoutMs
+  )
 
   return { areas: tidyAreas(hidden.areas), image }
 }

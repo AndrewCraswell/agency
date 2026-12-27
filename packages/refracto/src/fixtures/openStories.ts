@@ -45,11 +45,11 @@ export async function openStories(
 
   return {
     page,
-    capture: (id: string, options?: { settle: boolean }) =>
+    capture: (id: string, { settle, width = 400 }: { settle?: boolean; width?: number } = {}) =>
       capture(
         { storyId: id, title: "Fake", name: id, mode: "default", key: `${id}/default`, file: null, hasTest: false },
-        { viewport: { width: 400, height: 300 } },
-        options
+        { viewport: { width, height: 300 } },
+        { settle }
       )
   }
 }

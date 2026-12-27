@@ -586,3 +586,18 @@ it("gives up on a Storybook that never starts", async () => {
     message: "The code of the Storybook and the story didn't load within 1.5 seconds."
   })
 })
+
+it("gives up on a page that got stuck after the last story", async () => {
+  const { page, capture } = await openStories({ card: `root.innerHTML = "<h1>Card</h1>"` }, { timeoutMs: 1500 })
+  await capture("card")
+
+  void page
+    .evaluate(() => {
+      for (;;) {
+        // It only ends when the browser closes.
+      }
+    })
+    .catch(() => undefined)
+
+  await expect(capture("card", { width: 300 })).rejects.toThrow("The story's page stopped responding.")
+})

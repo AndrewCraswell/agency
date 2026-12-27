@@ -201,7 +201,8 @@ export async function openStoryPage(
   return {
     page,
     async capture(identity, mode, { settle = false } = {}) {
-      await clock.time("reset", applyMode(mode).then(clearStorage))
+      // The story before this one can be stuck by now.
+      await clock.time("reset", withLimit(applyMode(mode).then(clearStorage), timeoutMs))
       requests.reset()
       const readiness = await openStory(storyUrl(siteUrl, identity, mode), settle ? SETTLED : STILL)
 
@@ -219,7 +220,10 @@ export async function openStoryPage(
       // The page answers in this order, so it is measured before anything is hidden.
       const [content, ignored] = await clock.time(
         "measure",
-        Promise.all([page.evaluate(measureContent), captureWithoutIgnored(page, takePicture)])
+        Promise.all([
+          withLimit(page.evaluate(measureContent), timeoutMs),
+          captureWithoutIgnored(page, takePicture, { timeoutMs })
+        ])
       )
 
       const { accessibility, test } = readiness

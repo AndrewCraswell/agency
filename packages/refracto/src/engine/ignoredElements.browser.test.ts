@@ -50,7 +50,7 @@ async function photograph(page: Page, part?: Box): Promise<Uint8Array> {
 }
 
 const capture = (page: Page, selector?: string) =>
-  captureWithoutIgnored(page, (part) => photograph(page, part), selector)
+  captureWithoutIgnored(page, (part) => photograph(page, part), { timeoutMs: 10_000, selector })
 
 async function find(html: string, selector?: string) {
   return (await capture(await open(html), selector))?.areas ?? []
