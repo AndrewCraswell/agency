@@ -928,6 +928,24 @@ to connect to it.
   dashboard, and people who can push to it can review. A dashboard for several companies needs other answers to both.
 - **One Worker shows one project.** Its newest 30 runs are enough for a few weeks, and fit in a Worker's memory.
 
+## Finding the Storybooks in a repository
+
+Someone who creates a project picks a repository, and then one of its Storybooks. `RepositoryList` lists the accounts and
+repositories that the person can see, and `findStorybooks` finds the Storybooks in one. The GitHub adapter only needs the
+permission to read contents.
+
+`findStorybooks` reads the list of files, each Storybook's settings, and its `package.json`. It never runs any of the
+repository's code. A folder is one project, even when it has settings for several versions of Storybook.
+
+**The number of story files is left out unless it is certain.** Many projects put their list of stories together with code,
+so only a build knows it. In a trial with 20 large open-source projects, a guess from the written paths was as far off as 11
+instead of 125. Now it counts only when the settings spell out every path. Two of those projects publish their Storybook, which has 78
+story files where Refracto counts 78, and 252 where it counts 253.
+
+GitHub cuts off the list of files of a very large repository, as it does for Kibana. Then Refracto reads each folder on its
+own, four at a time, because these answers would fill the memory of a Cloudflare Worker otherwise. Kibana, with 143,000 files, takes
+about 20 seconds.
+
 ## Keeping the review app fast
 
 Lists show screenshots at the size of a stamp, but a page's PNG is often more than 100 KB. So the browser that captures a

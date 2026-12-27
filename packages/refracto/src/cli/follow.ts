@@ -1,15 +1,16 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
-import type { GithubApiOptions } from "../adapters/githubApi.ts"
+import type { GithubApiOptions } from "../adapters/github/api.ts"
+import { githubPullRequests } from "../adapters/github/pullRequests.ts"
+import { readGithubRun, watchGithubRun, type GithubRun } from "../adapters/githubRun.ts"
 import {
-  commentOnPullRequest,
   describeCapturing,
   describeEnd,
   describeReview,
-  describeStopped
-} from "../adapters/githubComment.ts"
-import { readGithubRun, watchGithubRun, type GithubRun } from "../adapters/githubRun.ts"
-import { showStatus, type GithubStatus } from "../adapters/githubStatus.ts"
+  describeStopped,
+  type CommentSubject
+} from "../adapters/reviewComment.ts"
+import type { PullRequests, ReviewComment, ReviewStatus } from "../contracts/pullRequests.ts"
 import type { RunSummary } from "../contracts/reporter.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { summarizeRun } from "../engine/gate.ts"
@@ -31,6 +32,8 @@ export interface FollowOptions {
   config: ResolvedConfig
   run: GithubRun
   github: GithubApiOptions & { pollMs?: number }
+  /** Where the run says how it is going. */
+  pullRequests: PullRequests
   /** The project's name in the artifacts, which comes from its folder. */
   artifactId: string
   dashboardUrl: string
@@ -62,9 +65,12 @@ export async function follow(): Promise<void> {
   const token = read("GITHUB_TOKEN")
   const folder = path.relative(read("GITHUB_WORKSPACE"), process.cwd())
 
+  const github = { repository, readToken: async () => token, apiUrl: process.env.GITHUB_API_URL }
+
   const place = {
     run: readGithubRun(JSON.parse(await readFile(read("GITHUB_EVENT_PATH"), "utf8"))),
-    github: { repository, readToken: async () => token, apiUrl: process.env.GITHUB_API_URL },
+    github,
+    pullRequests: githubPullRequests(github),
     logUrl: `${read("GITHUB_SERVER_URL")}/${repository}/actions/runs/${read("GITHUB_RUN_ID")}`
   }
 
@@ -88,7 +94,7 @@ export async function follow(): Promise<void> {
  * are only data, and GitHub says which change they belong to.
  */
 export async function followRun(options: FollowOptions): Promise<void> {
-  const { config, run, github, artifactId, dashboardUrl, logUrl, download = downloadArtifact } = options
+  const { config, run, github, pullRequests, artifactId, dashboardUrl, logUrl, download = downloadArtifact } = options
   const { records, storybooks } = config
   const { id, branch, commit, title, author, startedAt, workflowRun } = run
   let stage: Stage = { name: "capturing" }
@@ -127,7 +133,7 @@ export async function followRun(options: FollowOptions): Promise<void> {
   const fetchArtifact = (name: string, folder: string) =>
     download({ repository: github.repository, workflowRun, name, folder })
 
-  const show = (status: GithubStatus) => showStatus(commit, status, github)
+  const show = (status: ReviewStatus) => pullRequests.showStatus(commit, status)
 
   /** Writes how things stand now. One comment waits for the other, so that an old one never replaces a newer one. */
   function comment(): Promise<void> {
@@ -136,8 +142,7 @@ export async function followRun(options: FollowOptions): Promise<void> {
       .then(() => {
         const subject = { id, branch, commit, dashboardUrl, hasStorybook }
 
-        return commentOnPullRequest(run, describeStage(stage, subject), {
-          ...github,
+        return pullRequests.comment(run, describeStage(stage, subject), {
           isOnlyUpdate: stage.name === "stopped" || (stage.name === "finished" && stage.summary.passed && !hasStorybook)
         })
       })
@@ -230,8 +235,8 @@ export async function followRun(options: FollowOptions): Promise<void> {
     // Either nothing that the stories load has changed, or the Storybook couldn't be built. The pull request already says
     // which, and only a comment about an earlier commit has to change.
     const subject = { id, branch, commit, dashboardUrl, hasStorybook }
-    const text = (await watcher.waitForEnd()) ? describeEnd(subject, false) : describeStopped(subject, run.url)
-    await commentOnPullRequest(run, text, { ...github, isOnlyUpdate: true })
+    const content = (await watcher.waitForEnd()) ? describeEnd(subject, false) : describeStopped(subject, run.url)
+    await pullRequests.comment(run, content, { isOnlyUpdate: true })
     print("There is nothing to save.")
 
     return
@@ -281,13 +286,13 @@ export async function followRun(options: FollowOptions): Promise<void> {
 async function failOnPullRequest<Failure>(
   error: Failure,
   what: "everything" | "this run",
-  { run, github, logUrl }: Pick<FollowOptions, "github" | "logUrl" | "run">
+  { run, pullRequests, logUrl }: Pick<FollowOptions, "logUrl" | "pullRequests" | "run">
 ): Promise<never> {
   const description = `Refracto couldn’t save ${what}. Open the log to see why.`
-  const status: GithubStatus = { name: "Refracto dashboard", state: "error", description, url: logUrl }
+  const status: ReviewStatus = { name: "Refracto dashboard", state: "error", description, url: logUrl }
 
   // GitHub may not answer either, and the first reason matters more.
-  await showStatus(run.commit, status, github).catch(() => undefined)
+  await pullRequests.showStatus(run.commit, status).catch(() => undefined)
   throw error
 }
 
@@ -295,7 +300,7 @@ function finish(run: RunRecord): Stage {
   return { name: "finished", run, summary: summarizeRun(run) }
 }
 
-function describeStage(stage: Stage, subject: Parameters<typeof describeCapturing>[0]): string {
+function describeStage(stage: Stage, subject: CommentSubject): ReviewComment {
   if (stage.name === "capturing") {
     return describeCapturing(subject)
   }
@@ -307,7 +312,7 @@ function describeStage(stage: Stage, subject: Parameters<typeof describeCapturin
   return stage.summary.passed ? describeEnd(subject, true) : describeReview(subject, stage.run, stage.summary)
 }
 
-function describeStatus(stage: Stage, address: string): Omit<GithubStatus, "name"> {
+function describeStatus(stage: Stage, address: string): Omit<ReviewStatus, "name"> {
   if (stage.name === "capturing") {
     return { state: "pending", description: "Taking pictures", url: address }
   }
