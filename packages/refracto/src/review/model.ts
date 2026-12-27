@@ -629,6 +629,13 @@ export interface TeamMember {
   minutesPerReview: number | null
 }
 
+/** Someone whose review the repository takes. */
+export interface Approver {
+  person: Person
+  /** When they last approved something in this project. */
+  approvedAt: string | null
+}
+
 /** Something that reached the person who is looking. */
 export interface Notice {
   id: string

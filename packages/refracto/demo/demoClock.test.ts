@@ -11,6 +11,7 @@ const demoStart = Date.parse(data.now)
 beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"] }))
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllEnvs()
 })
@@ -48,6 +49,16 @@ it.each([
   vi.setSystemTime(new Date(now))
 
   expect(moveToNow("2026-12-21T21:00:00.000Z")).toBe(expected)
+})
+
+it("keeps equal times equal while the clock goes on", () => {
+  let reads = 0
+  vi.spyOn(Date, "now").mockImplementation(() => demoStart + reads++)
+  const startedAt = new Date(demoStart - 2 * HALF_HOUR_MS).toISOString()
+
+  const [first, second] = createDemoClock(data.now).toNow([{ startedAt }, { startedAt }])
+
+  expect(first).toEqual(second)
 })
 
 function moveToNow(startedAt: string): string {

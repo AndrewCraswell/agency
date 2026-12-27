@@ -1,5 +1,8 @@
 import type { Reviewer, RunSummary } from "../../../../../../review/model.ts"
+import type { RequestProblem } from "../../../../../shared/api/describeError.ts"
 import { firstNameOf, joinNames } from "../../../../../shared/names.ts"
+
+export const NOT_SENT = "Your review wasn’t sent."
 
 type ReviewedRun = Pick<RunSummary, "author" | "neededApprovals" | "pullRequest" | "reviewers">
 
@@ -79,6 +82,11 @@ export function describeResult(
   }
 
   return { title: "Your approval is in", body: describeWaiting(waiting) }
+}
+
+/** Says why a review didn't arrive. Nobody has to decide anything again. */
+export function describeSubmitProblem({ message, isAnswered }: Pick<RequestProblem, "isAnswered" | "message">): string {
+  return isAnswered ? `${message} Your decisions are saved.` : "Your decisions are saved. Try again."
 }
 
 /** Says who a run still needs, for someone who already answered. */
