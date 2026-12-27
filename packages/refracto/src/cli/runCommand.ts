@@ -175,7 +175,7 @@ export async function build(): Promise<void> {
 }
 
 /** Keeps everything except the approved baselines out of git. */
-async function ignoreLocalData(): Promise<void> {
+export async function ignoreLocalData(): Promise<void> {
   const file = path.join(DATA_DIR, ".gitignore")
 
   if (!(await fileExists(file))) {

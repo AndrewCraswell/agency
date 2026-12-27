@@ -3,7 +3,13 @@ import { runCommand } from "./processes.ts"
 
 const ATTEMPTS = 3
 
+/** What a project is called in the names of what the workflow saves. It comes from its folder in the repository. */
+export function nameInArtifacts(folder: string): string {
+  return folder.split(/[/\\]/).filter(Boolean).join("-") || "root"
+}
+
 export interface ArtifactRequest {
+  /** The owner and the name, with the host in front when it isn't github.com. */
   repository: string
   workflowRun: number
   /** An artifact's name, or a pattern with `*`. With a pattern, each artifact gets a folder of its own. */

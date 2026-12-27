@@ -19,7 +19,7 @@ import { isForkBranch } from "../forkBranch.ts"
 import { runAddress, storybookAddress } from "../reviewAddress.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
-import { downloadArtifact } from "./downloadArtifact.ts"
+import { downloadArtifact, nameInArtifacts } from "./downloadArtifact.ts"
 import { saveJoinedRun } from "./merge.ts"
 import { print } from "./output.ts"
 import { hasAllParts, measureParts, partsDirectory } from "./partFiles.ts"
@@ -80,8 +80,7 @@ export async function follow(): Promise<void> {
     config: await loadConfig(process.cwd()).catch(<Failure>(error: Failure) =>
       failOnPullRequest(error, "this run", place)
     ),
-    // The workflow that captures names its artifacts the same way.
-    artifactId: folder.split(path.sep).join("-") || "root",
+    artifactId: nameInArtifacts(folder),
     dashboardUrl: read("REFRACTO_ADDRESS")
   })
 }

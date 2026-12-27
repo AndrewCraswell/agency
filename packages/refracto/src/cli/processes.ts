@@ -71,6 +71,11 @@ export async function readGitDetails(
   return { branch: branch || "unknown", ...parseCommit(commit), ...known }
 }
 
+/** The project's folder in its repository, or an empty text when it is the whole repository. */
+export function readProjectFolder(projectDir: string): Promise<string> {
+  return readGit(projectDir, "rev-parse", "--show-prefix")
+}
+
 /** Reads the name and email that git puts on this person's commits. */
 export async function readGitUser(projectDir: string): Promise<Author | null> {
   const [name, email] = await Promise.all([

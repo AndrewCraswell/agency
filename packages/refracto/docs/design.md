@@ -223,8 +223,9 @@ Everything outside of `adapters/github/` asks a contract and doesn't know which 
   else committed first. `reviewComment.ts` decides what a comment says. An adapter only reads, writes, and draws.
 - **Few places choose a host.** `ciProviders.ts` has the list for build machines. On a server, only `worker.ts` and
   `farmWorker.ts` name one.
-- **What only one host can do isn't part of a contract.** `refracto follow` is the only command that knows GitHub. It needs a
-  second workflow that GitHub starts [with the code on the main branch](#two-workflows-at-the-same-time).
+- **What only one host can do isn't part of a contract.** Only two commands know GitHub. `refracto follow` needs a
+  second workflow that GitHub starts [with the code on the main branch](#two-workflows-at-the-same-time), and
+  `refracto fetch` reads what the first one saved.
 - **A repository has the address of its host, an ID, and a name.** The ID survives a new name. The address is there because a
   company's own server has IDs of its own.
 
@@ -1471,6 +1472,7 @@ results matched fresh ones. With 16 and 24 workers, reusing them brought capture
 | `refracto open` | Review runs in the browser |
 | `refracto follow` | Save a run for the dashboard while another GitHub workflow captures it. Only that workflow needs it |
 | `refracto status` | Say how the latest run stands. `--json` prints it for scripts and agents, with the paths of the pictures |
+| `refracto fetch` | Get the newest run of a pull request from GitHub, through the GitHub CLI, and say how it stands. It stays out of the list of runs, so nobody approves another branch's pictures by mistake |
 | `refracto review` | Step through changes in the terminal and decide on each one |
 | `refracto ignore` | Ignore new accessibility issues without prompts, for named stories or `--all`. It needs a `--reason` |
 | `refracto accept` and `refracto reject` | Decide on images without prompts, for named stories or `--all`. `reject --issues` rejects new accessibility issues instead. `accept --failures` records what already fails on main. `accept --all` skips changed stories whose approved image isn't on this machine, new stories that are unstable and, after a browser upgrade, stories that look different |

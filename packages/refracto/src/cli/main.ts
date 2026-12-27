@@ -5,6 +5,7 @@ import { findClosestNames } from "../closestNames.ts"
 import type { RunPart } from "../engine/runParts.ts"
 import { accept, ignore, reject } from "./decide.ts"
 import { diff, type DiffFlags } from "./diff.ts"
+import { fetchRun } from "./fetchRun.ts"
 import { follow } from "./follow.ts"
 import { merge } from "./merge.ts"
 import { openApp, type OpenFlags } from "./openApp.ts"
@@ -84,6 +85,15 @@ program
   .option("--json", "print it for a script, with the paths of the pictures")
   .action(async (flags: StatusFlags) => {
     process.exitCode = await status(flags)
+  })
+
+program
+  .command("fetch")
+  .description("get the pictures of a pull request from GitHub, and say how its newest run stands")
+  .argument("<number>", "the pull request's number", parseCount)
+  .option("--json", "print it for a script, with the paths of the pictures")
+  .action(async (pullRequest: number, flags: StatusFlags) => {
+    process.exitCode = await fetchRun(pullRequest, flags)
   })
 
 program
