@@ -5,7 +5,10 @@ import { runTool, type ContainerTool, type RunTool } from "./containerTools.ts"
 
 const IMAGE_DIR = path.join(import.meta.dirname, "..", "image")
 
-/** The image's name on this computer. Any change to the files it is built from gives it another name. */
+/**
+ * The image's name on this computer. Any change to the files it is built from gives it another name. It says "linux",
+ * because every operating system draws in its own way and would need an image of its own.
+ */
 export async function captureImageName(): Promise<string> {
   const hash = createHash("sha256")
 
@@ -15,7 +18,7 @@ export async function captureImageName(): Promise<string> {
     hash.update(`${file}\n${content}\n`)
   }
 
-  return `refracto-capture:${hash.digest("hex").slice(0, 16)}`
+  return `refracto-capture-linux:${hash.digest("hex").slice(0, 16)}`
 }
 
 export async function hasImage(tool: ContainerTool, image: string, run: RunTool = runTool): Promise<boolean> {
