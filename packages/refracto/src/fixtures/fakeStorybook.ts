@@ -21,7 +21,9 @@ const freezeAnimations = () => {
   document.body.clientHeight
   off.remove()
 }
-const show = (run) => Promise.resolve(emit("storyPrepared")).then(run).then(() => {
+const enterPhase = (newPhase) => emit("storyRenderPhaseChanged", { newPhase, storyId: id })
+const show = (run) => Promise.resolve(emit("storyPrepared")).then(() => enterPhase("rendering")).then(run).then(() => {
+  enterPhase("completing")
   if (navigator.userAgent.includes("StorybookTestRunner")) { freezeAnimations() }
   emit("storyFinished", { status: "success", reporters: [] })
 })`

@@ -49,7 +49,7 @@ describe("repeatable pages", () => {
           return [first.toISOString(), new Date().toISOString(), new Date(0).getTime(), first instanceof Date, Date().slice(0, 15)]`,
         ["2026-01-01T12:00:00.000Z", "2026-01-01T12:00:00.000Z", 0, true, "Thu Jan 01 2026"]
       ),
-      // Popular debounce helpers call Date.now() to see how much time has passed.
+      // Popular debounce helpers call Date.now() to see how much time has passed. This one runs before the story is drawn.
       debounce: expectInPage(
         `
           const start = Date.now()
@@ -57,9 +57,10 @@ describe("repeatable pages", () => {
           return "called"`,
         "called"
       ),
-      // ECharts measures its animations this way.
+      // ECharts measures its animations this way, once the story is drawn.
       "measured-date": expectInPage(
         `
+          enterPhase("playing")
           const start = new Date()
           await pause(30)
           const later = new Date()

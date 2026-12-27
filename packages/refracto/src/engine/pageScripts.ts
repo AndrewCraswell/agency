@@ -71,6 +71,8 @@ declare global {
     | {
         /** Resolves once the story's code is there, with how long that took. */
         started: Promise<number>
+        /** Resolves once the story was drawn for the first time, and before its play function runs. */
+        drawn: Promise<void>
         finished: Promise<StoryFailure | null>
         /** What went wrong so far. A story can still break after it finished. */
         failure: StoryFailure | null
@@ -102,8 +104,20 @@ export function preparePage() {
 
   const { promise: finished, resolve: finish } = Promise.withResolvers<StoryFailure | null>()
   const { promise: started, resolve: start } = Promise.withResolvers<number>()
-  const refracto: NonNullable<typeof globalThis.__REFRACTO__> = { started, finished, failure: null, url: location.href }
+  const { promise: drawn, resolve: finishDrawing } = Promise.withResolvers<void>()
+  const phasesUntilDrawn = new Set(["preparing", "loading", "beforeEach", "rendering"])
+
+  const refracto: NonNullable<typeof globalThis.__REFRACTO__> = {
+    started,
+    drawn,
+    finished,
+    failure: null,
+    url: location.href
+  }
+
   globalThis.__REFRACTO__ = refracto
+  // A story that breaks early never gets to the phase after it was drawn.
+  void finished.then(() => finishDrawing())
 
   const describe = (error: { message?: string; name?: string } | undefined) =>
     error?.message ?? error?.name ?? "The story gave no details."
@@ -115,6 +129,11 @@ export function preparePage() {
     }
 
     channel.on("storyPrepared", () => start(globalThis.__REFRACTO_CLOCK__.now()))
+    channel.on("storyRenderPhaseChanged", ({ newPhase }: { newPhase: string }) => {
+      if (!phasesUntilDrawn.has(newPhase)) {
+        finishDrawing()
+      }
+    })
     channel.on("storyMissing", () => {
       const details = document.querySelector("#error-message")?.textContent?.trim()
       fail("missing", details || "Storybook couldn't find this story.")
