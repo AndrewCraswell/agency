@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth"
-import { SIGN_IN_PAGE, type SignIn } from "./signIn.ts"
+import type { SignIn } from "./signIn.ts"
 import { findPage, signInProblem } from "./signInProblem.ts"
 
 /** GitHub's tokens stop working after eight hours, so people sign in again before that. GitHub rarely asks anything. */
@@ -50,16 +50,12 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
   }
 
   return {
-    usesApp: false,
     ways: ["github"],
     async start({ headers, url }) {
-      const { pathname, search, searchParams } = new URL(url)
+      const { pathname, search } = new URL(url)
 
       // With the dashboard's address, because a browser takes a path that starts with two slashes for another website.
-      return leave(
-        headers,
-        pathname === SIGN_IN_PAGE ? findPage(searchParams.get("page"), address) : `${address}${pathname}${search}`
-      )
+      return leave(headers, `${address}${pathname}${search}`)
     },
     async finish(request) {
       const url = new URL(request.url)

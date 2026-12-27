@@ -10,7 +10,6 @@ import type {
   Shot,
   StoryOutline
 } from "../src/review/model.ts"
-import { notImplemented } from "../src/review/notImplemented.ts"
 import { ReplacedRunError } from "../src/review/replacedRunError.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { countScreenshots, isOpenIssue, isShotWaiting, NO_DECISIONS } from "../src/review/verdicts.ts"
@@ -35,6 +34,9 @@ const RUN_IN_PROGRESS = "1044"
 
 /** The end of the ID of every mode with a desktop's width, which is where the parts were measured. */
 const DESKTOP = "-d"
+
+/** How many people the demo suggests to someone who can only look. */
+const APPROVERS = 3
 
 export interface DemoOptions {
   /** Adds a run with many changes, many reviews at once, and a full inbox. */
@@ -333,6 +335,13 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
         minutesPerReview,
         components: components.filter(({ id }) => owned.includes(id))
       })),
+    listApprovers: async () =>
+      toNow(
+        data.team
+          .filter(({ person }) => person.id !== project.me.id)
+          .slice(0, APPROVERS)
+          .map(({ person }, index) => ({ person, approvedAt: data.runs[index + APPROVERS]?.startedAt ?? null }))
+      ),
     readPicture: async () => null,
     readPreview: async () => null,
     async submitReview(runId, submission) {
@@ -395,8 +404,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     async updateReviewSettings(change) {
       await teamSettings.actions.updateReviewSettings(change)
       runs.forEach(({ id }) => judgeWaiting(id))
-    },
-    signIn: async () => notImplemented("signIn")
+    }
   }
 }
 

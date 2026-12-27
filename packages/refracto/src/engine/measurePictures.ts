@@ -1,24 +1,34 @@
-import { isString } from "es-toolkit"
+import { isString, limitAsync } from "es-toolkit"
 import type { BlobStore } from "../contracts/blobStore.ts"
-import type { PictureSizes, StoryResult } from "../contracts/runRecord.ts"
+import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { PNG_HEADER_BYTES, readPngSize } from "../pngSize.ts"
 
+/** A computer can only have so many files open. */
+const READS_AT_ONCE = 64
+
 /**
- * Reads the size of every picture that a review of these results shows. Whoever saves them with the run spares the review
- * from reading the start of each picture, which takes seconds when they are in the cloud.
+ * Reads the size of every picture that a review of these results shows, and says which ones are missing. Whoever saves both
+ * with the run spares the review from looking at each picture, which takes seconds when they are in the cloud.
  */
-export async function measurePictures(results: readonly StoryResult[], blobs: BlobStore): Promise<PictureSizes> {
-  const hashes = new Set(results.flatMap(listPictures))
+export async function measurePictures(
+  results: readonly StoryResult[],
+  blobs: BlobStore
+): Promise<Required<Pick<RunRecord, "missingPictures" | "pictureSizes">>> {
+  const hashes = [...new Set(results.flatMap(listPictures))]
 
-  const sizes = await Promise.all(
-    [...hashes].map(async (hash) => {
-      const size = readPngSize(await blobs.read(hash, PNG_HEADER_BYTES))
-
-      return size && ([hash, [size.width, size.height]] as const)
-    })
+  const measure = limitAsync(
+    async (hash: string) => readPngSize(await blobs.read(hash, PNG_HEADER_BYTES)),
+    READS_AT_ONCE
   )
 
-  return Object.fromEntries(sizes.filter((size) => size !== null))
+  const measured = await Promise.all(hashes.map(async (hash) => ({ hash, size: await measure(hash) })))
+
+  return {
+    pictureSizes: Object.fromEntries(
+      measured.flatMap(({ hash, size }) => (size ? [[hash, [size.width, size.height] as const]] : []))
+    ),
+    missingPictures: measured.flatMap(({ hash, size }) => (size ? [] : [hash]))
+  }
 }
 
 function listPictures({ baseline, outcome }: StoryResult): string[] {

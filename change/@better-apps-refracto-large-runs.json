@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Open runs with many changes quickly in the hosted dashboard, also after `refracto run` and when approved pictures are missing.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

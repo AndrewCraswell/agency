@@ -7,6 +7,7 @@ CREATE TABLE `guests` (
 	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
+CREATE INDEX `guests_email` ON `guests` (`email`);--> statement-breakpoint
 CREATE TABLE `organizations` (
 	`id` text PRIMARY KEY NOT NULL,
 	`workos_id` text NOT NULL,
@@ -40,6 +41,12 @@ CREATE TABLE `removed_people` (
 );
 --> statement-breakpoint
 CREATE INDEX `removed_people_email` ON `removed_people` (`organization_id`,`email`);--> statement-breakpoint
+CREATE TABLE `renewals` (
+	`id` text PRIMARY KEY NOT NULL,
+	`result` text,
+	`ends_at` integer NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE `team_people` (
 	`team_id` text NOT NULL,
 	`user_id` text NOT NULL,

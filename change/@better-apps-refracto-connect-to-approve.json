@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Offer to connect GitHub when a review needs it, and send the review by itself afterwards.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

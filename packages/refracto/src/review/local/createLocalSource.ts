@@ -227,6 +227,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return describeAccessibility(await loadApprovedState(), new Date(), findPicture)
     },
     listTeam: async () => notImplemented("team"),
+    listApprovers: async () => notImplemented("approvers"),
     async listConversations(runId) {
       const run = await findRun(runId)
 
@@ -295,8 +296,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     updateReviewSettings: async () => notImplemented("reviewRules"),
     addReviewRule: async () => notImplemented("reviewRules"),
     updateReviewRule: async () => notImplemented("reviewRules"),
-    removeReviewRule: async () => notImplemented("reviewRules"),
-    signIn: async () => notImplemented("signIn")
+    removeReviewRule: async () => notImplemented("reviewRules")
   }
 }
 

@@ -16,6 +16,7 @@ import { openFarmCrew, type SentToFarm } from "./farmCrew.ts"
 import { fingerprintStories } from "./finishedFiles/fingerprintStories.ts"
 import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
 import { openLocalCrew } from "./localCrew.ts"
+import { measurePictures } from "./measurePictures.ts"
 import { leaveOutDetails, listPassedRules } from "./reviewDetails.ts"
 import { createRunId, takePart, type RunPart } from "./runParts.ts"
 import { readSiteFile } from "./siteServer.ts"
@@ -207,7 +208,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     }
 
     if (!part) {
-      await records.saveRun(run)
+      await records.saveRun({ ...run, ...(await measurePictures(allResults, options.blobs)) })
     }
 
     const captures =

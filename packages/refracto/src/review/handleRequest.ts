@@ -2,6 +2,7 @@ import { match, P } from "ts-pattern"
 import { z } from "zod"
 import { NotImplementedError } from "./notImplemented.ts"
 import { ReplacedRunError } from "./replacedRunError.ts"
+import { ReviewRefusedError } from "./reviewRefused.ts"
 import {
   conversationChangeSchema,
   conversationSchema,
@@ -109,15 +110,11 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["GET", "people", P.string], async ([, , id]) => jsonOrMissing(await source.loadPerson(id)))
       .with(["GET", "groups", P.string], async ([, , id]) => jsonOrMissing(await source.loadGroup(id)))
       .with(["GET", "team"], async () => Response.json(await source.listTeam()))
+      .with(["GET", "approvers"], async () => Response.json(await source.listApprovers()))
       .with(["POST", "invitations"], async () => {
         const { email } = await readBody(z.object({ email: z.email() }))
 
         return done(source.invite(email))
-      })
-      .with(["POST", "sign-in"], async () => {
-        const { provider } = await readBody(z.object({ provider: z.enum(["github", "microsoft"]) }))
-
-        return done(source.signIn(provider))
       })
       .with(["GET", "pictures", P.string], async ([, , id]) => sendPicture(await source.readPicture(id)))
       .with(["GET", "previews", P.string], async ([, , id]) => {
@@ -130,6 +127,10 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
   } catch (error) {
     if (error instanceof NotImplementedError) {
       return Response.json({ message: error.message, feature: error.feature }, { status: 501 })
+    }
+
+    if (error instanceof ReviewRefusedError) {
+      return Response.json({ message: error.message, reason: error.reason }, { status: 403 })
     }
 
     if (error instanceof z.ZodError) {

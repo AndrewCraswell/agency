@@ -1,4 +1,5 @@
 import type {
+  Approver,
   AccessibilityOverview,
   CommentPlace,
   CompanyProjects,
@@ -75,8 +76,6 @@ export interface NewReviewRule {
   isOptional: boolean
 }
 
-export type SignInProvider = "github" | "microsoft"
-
 /** Everything that people can search. Only what the person who is looking can open is in it. */
 export interface Searchable {
   /** What needs someone comes first. */
@@ -107,6 +106,8 @@ export interface ReviewSource {
   loadComponent(id: string): Promise<ComponentDetails | null>
   loadAccessibility(): Promise<AccessibilityOverview>
   listTeam(): Promise<readonly TeamMember[]>
+  /** The few people who are the best to ask, for someone who can only look. */
+  listApprovers(): Promise<readonly Approver[]>
   readPicture(id: string): Promise<Uint8Array | null>
   /** Returns null when the picture has no small copy. */
   readPreview(id: string): Promise<Uint8Array | null>
@@ -151,6 +152,4 @@ export interface ReviewSource {
   addReviewRule(rule: NewReviewRule): Promise<void>
   updateReviewRule(id: string, change: Partial<NewReviewRule>): Promise<void>
   removeReviewRule(id: string): Promise<void>
-
-  signIn(provider: SignInProvider): Promise<void>
 }

@@ -80,36 +80,80 @@ export function findLoadedIds(code: string): string[] {
   return [...code.matchAll(LOADED_ID)].map(([, id]) => readFileId(id!))
 }
 
+/** What ends a text in quotes, or could hide its end. */
+const QUOTE_ENDS = new Map(QUOTES.map((quote) => [quote, new RegExp(String.raw`[${quote}\\\n]`, "g")]))
+
+const LINE_END = /[\n\r\u2028\u2029]/
+
+/**
+ * Visits everything between two quotes of a kind on one line. That includes text between two strings, which is never a
+ * module's name. Goes through the text only once: when a line ends before the quote closes, no other quote before that place
+ * closes either. A data file can be a single line with millions of quotes.
+ */
+function visitQuoted(
+  text: string,
+  quote: string,
+  longest: number,
+  visit: (content: string, start: number, end: number) => void
+): void {
+  const ends = QUOTE_ENDS.get(quote)!
+  let start = text.indexOf(quote)
+
+  while (start !== -1) {
+    let hasEscapes = false
+    ends.lastIndex = start + 1
+    let end = ends.exec(text)
+
+    while (end?.[0] === "\\" && !LINE_END.test(text[end.index + 1] ?? "\n")) {
+      hasEscapes = true
+      ends.lastIndex = end.index + 2
+      end = ends.exec(text)
+    }
+
+    if (!end) {
+      return
+    }
+
+    if (end[0] !== quote) {
+      start = text.indexOf(quote, end.index)
+      continue
+    }
+
+    const length = end.index - start - 1
+
+    if (length > 0 && length <= longest) {
+      const content = text.slice(start + 1, end.index)
+      visit(hasEscapes ? removeEscapes(content) : content, start, end.index)
+    }
+
+    start = end.index
+  }
+}
+
 /** Finds the modules that a text mentions, in the order it does. A list that the text can use many times counts twice. */
 export function createModuleFinder(codeById: ReadonlyMap<string, unknown>): (text: string) => string[] {
   // The name of a module can be a whole image, and a letter in it can take six characters, as in `\u00fc`. Without any limit,
   // a data file with one long text would take too much memory.
-  const longest = [...codeById.keys()].reduce((length, id) => Math.max(length, id.length * 6), 5000)
-
-  // Finds everything between two quotes of a kind. That includes text between two strings, which is never a module's name.
-  const quoted = QUOTES.map(
-    (quote) => new RegExp(String.raw`${quote}((?:[^${quote}\\\n]|\\.){1,${longest}})(?=${quote})`, "g")
-  )
+  const lengths = new Set([...codeById.keys()].map((id) => id.length))
+  const longest = Math.max(5000, ...[...lengths].map((length) => length * 6))
 
   return (text) => {
     const found: [index: number, name: string][] = []
 
-    for (const pattern of quoted) {
-      // One by one, because a module can be a data file with millions of quoted words.
-      for (const { 0: whole, 1: content, index } of text.matchAll(pattern)) {
-        const id = removeEscapes(content!)
-
-        if (!codeById.has(id)) {
-          continue
+    for (const quote of QUOTES) {
+      visitQuoted(text, quote, longest, (content, index, end) => {
+        // Most texts have another length than any name, which is faster to see.
+        if (!lengths.has(content.length) || !codeById.has(content)) {
+          return
         }
 
-        found.push([index, nameModule(id)])
-        CALLED_AT_ONCE.lastIndex = index + whole.length
+        found.push([index, nameModule(content)])
+        CALLED_AT_ONCE.lastIndex = end
 
-        if (isList(id) && !CALLED_AT_ONCE.test(text)) {
-          found.push([index, nameModule(id)])
+        if (isList(content) && !CALLED_AT_ONCE.test(text)) {
+          found.push([index, nameModule(content)])
         }
-      }
+      })
     }
 
     return found.toSorted(([a], [b]) => a - b).map(([, name]) => name)
