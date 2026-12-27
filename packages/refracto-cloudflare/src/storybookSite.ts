@@ -56,7 +56,10 @@ const KEEPS_OTHERS_OUT = {
 export interface StorybookSiteOptions {
   /** The files of all projects. */
   objects: ObjectStore
-  /** Finds the project with this ID. */
+  /**
+   * Finds the project with this ID. No two companies may have projects with the same ID, because the addresses of Storybooks
+   * and the passes for them don't name the company.
+   */
   findProject(this: void, id: string): Promise<ProjectPlace | null>
   /** The dashboard's address, which signs people in. */
   dashboardUrl: string

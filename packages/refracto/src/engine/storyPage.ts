@@ -1,6 +1,7 @@
 import type { Browser, Page, Request } from "playwright"
 import type { CaptureMode } from "../contracts/captureMode.ts"
 import type { Box, StoryIdentity } from "../contracts/runRecord.ts"
+import { keepBrowserClock } from "./browserClock.ts"
 import { createAnswerReader, type ExternalAnswer } from "./externalFiles.ts"
 import { captureWithoutIgnored, type IgnoredCapture } from "./ignoredElements.ts"
 import { measureContent } from "./measureContent.ts"
@@ -103,6 +104,7 @@ export async function openStoryPage(
   let currentMode: CaptureMode | undefined
   let isFirst = true
 
+  await page.addInitScript(keepBrowserClock)
   await page.addInitScript(preparePage)
   await page.addInitScript(stabilizers.script)
   await page.addInitScript(recordTest)
