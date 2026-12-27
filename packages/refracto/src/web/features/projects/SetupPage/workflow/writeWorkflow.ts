@@ -38,8 +38,8 @@ export function writeWorkflow(options: WorkflowOptions): WorkflowLine[] {
   const end = lines.findLastIndex((line, index) => (next === -1 || index < next) && /^\s+[^\s#]/.test(line)) + 1
   const jobs = lines.slice(start + 1, end)
   const indent = jobs.map((line) => /^(\s+)[^\s#]/.exec(line)?.[1]).find(Boolean) ?? USUAL_INDENT
-  const isJob = new RegExp(`^${indent}([\\w-]+):`)
-  const names = jobs.flatMap((line) => isJob.exec(line)?.[1] ?? [])
+  const isJob = new RegExp(`^${indent}(["']?)([\\w-]+)\\1\\s*:`)
+  const names = jobs.flatMap((line) => isJob.exec(line)?.[2] ?? [])
   const job = writeJob(options, nameJob(options.folder, names), indent)
 
   return [

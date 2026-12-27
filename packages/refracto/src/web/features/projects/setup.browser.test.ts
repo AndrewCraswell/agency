@@ -121,6 +121,9 @@ it("deletes the project, and goes back to the others", async () => {
   await expect.poll(pathOf(page)).toBe("/projects")
   await expect.poll(isShown(page.getByRole("group", { name: "Contoso Air booking" }))).toBe(true)
   expect(await page.getByRole("group", { name: "Contoso Air check-in" }).count()).toBe(0)
+
+  await page.goBack()
+  await expect.poll(isShown(page.getByText("This project doesn’t exist"))).toBe(true)
 })
 
 describe("someone who can't set up the project", () => {
