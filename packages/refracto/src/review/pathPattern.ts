@@ -23,31 +23,71 @@ type Part =
   | { kind: "folders"; next: Part }
   /** Each choice goes on with what follows the brackets. */
   | { kind: "choices"; choices: readonly Part[] }
-  | { kind: "not"; choices: readonly Part[]; next: Part }
+  /** Anything that doesn't start with one of these texts. */
+  | { kind: "not"; texts: readonly string[]; next: Part }
   /** One or more of these texts, one after the other. */
   | { kind: "repeat"; texts: readonly string[]; next: Part }
 
 const END: Part = { kind: "end" }
 
-const PLAIN_TEXT = /^[^*?[\](){}\\]+$/
+const PLAIN_TEXT = /^[^*?[\]()\\]+$/
+
+/** Braces with no others in them. */
+const BRACES = /^(.*?)\{([^{}]*)\}(.*)$/s
+
+/** Two stars at the end find everything in a folder, and next to brackets they are hardly on purpose. */
+const UNCLEAR_STARS = /\*\*(?:[@+]\(|$)|\)\*\*/
 
 /** Longer than any path that Git can check out on every computer. */
 const LONGEST_PATTERN = 1000
 
+/** Real projects need fewer than ten. */
+const MOST_PATTERNS = 100
+
 /**
- * Reads a pattern for paths, such as `src/**\/*.stories.@(ts|tsx)`. Returns null for a pattern that this can't read.
+ * Reads a pattern for paths, such as `src/**\/*.stories.@(ts|tsx)`, with the same result as Storybook. Returns null for a
+ * pattern that this can't read.
  *
  * The patterns come from other people's repositories, so this isn't a regular expression: six stars in a row would keep one
  * busy for half a minute. Here, each part looks at each place in a path only once.
  */
 export function pathPattern(pattern: string): PathMatcher | null {
-  if (pattern.length > LONGEST_PATTERN) {
+  // What is left of a `..` leads out of the repository, or is in braces.
+  if (pattern.length > LONGEST_PATTERN || pattern.includes("..")) {
     return null
   }
 
-  const start = readPattern(pattern, true, END)
+  const starts = writeOutBraces(pattern)?.map((written) =>
+    UNCLEAR_STARS.test(written) ? null : readPattern(written, true, END)
+  )
 
-  return start && ((path, work) => matches(start, path, work))
+  return starts?.every((start) => start !== null)
+    ? (path, work) => starts.some((start) => matches(start, path, work))
+    : null
+}
+
+/** Returns `a/b` and `a/c` for `a/{b,c}`. Returns null when there are too many, and for braces without a choice. */
+function writeOutBraces(pattern: string): string[] | null {
+  const open = [pattern]
+  const written: string[] = []
+
+  for (let next = open.pop(); next !== undefined; next = open.pop()) {
+    const [, before = "", choices = "", after = ""] = BRACES.exec(next) ?? []
+
+    if (choices.includes(",")) {
+      open.push(...choices.split(",").map((choice) => `${before}${choice}${after}`))
+    } else if (/[{}]/.test(next)) {
+      return null
+    } else {
+      written.push(next)
+    }
+
+    if (open.length + written.length > MOST_PATTERNS) {
+      return null
+    }
+  }
+
+  return written
 }
 
 /** Reads from the end to the start, so that every part knows the one after it. Returns null for what it can't read. */
@@ -62,10 +102,8 @@ function readPattern(pattern: string, isNameStart: boolean, end: Part): Part | n
     return next && { kind: "folders", next }
   }
 
-  const [opening] = /^(?:[@!+?*]\(|\{)/.exec(pattern) ?? []
-
-  if (opening) {
-    return readBrackets(pattern, opening, isNameStart, end)
+  if (/^[@!+?*]\(/.test(pattern)) {
+    return readBrackets(pattern, isNameStart, end)
   }
 
   const symbol = pattern.charAt(0)
@@ -82,30 +120,36 @@ function readPattern(pattern: string, isNameStart: boolean, end: Part): Part | n
   return symbol === "?" ? { kind: "any", isNameStart, next } : { kind: "symbol", symbol, next }
 }
 
-function readBrackets(pattern: string, opening: string, isNameStart: boolean, end: Part): Part | null {
-  const brackets = splitChoices(pattern, opening)
+/** Reads what starts with `@(ts|tsx)`, `+(ts|tsx)`, or `!(test)`. The other brackets are too rare. */
+function readBrackets(pattern: string, isNameStart: boolean, end: Part): Part | null {
+  const brackets = splitChoices(pattern)
   const next = brackets && readPattern(brackets.rest, false, end)
 
-  // The last two are too rare to read.
-  if (!next || opening === "?(" || opening === "*(") {
+  // What follows such a choice could be the start of a name for this choice only.
+  if (!next || brackets.choices.some((choice) => choice === "" || choice.endsWith("/") || choice.includes("**"))) {
     return null
   }
 
-  if (opening === "+(") {
-    const texts = brackets.choices
+  if (pattern.startsWith("@")) {
+    const choices = brackets.choices.flatMap((choice) => readPattern(choice, isNameStart, next) ?? [])
 
-    return texts.every((text) => PLAIN_TEXT.test(text)) ? { kind: "repeat", texts, next } : null
+    return choices.length === brackets.choices.length ? { kind: "choices", choices } : null
   }
 
-  const choices = brackets.choices.flatMap((choice) => readPattern(choice, isNameStart, next) ?? [])
+  const texts = brackets.choices
 
-  if (choices.length < brackets.choices.length) {
+  if (!texts.every((text) => PLAIN_TEXT.test(text))) {
     return null
   }
 
-  return opening === "!("
-    ? { kind: "not", choices, next: { kind: "rest", isNameStart, next } }
-    : { kind: "choices", choices }
+  if (pattern.startsWith("+")) {
+    return { kind: "repeat", texts, next }
+  }
+
+  // Storybook reads `!(test).ts` like this, too: it also leaves out `tests.ts`. It's only different at the end of a pattern.
+  return pattern.startsWith("!") && brackets.rest !== "" && !texts.some((text) => text.includes("/"))
+    ? { kind: "not", texts, next: { kind: "rest", isNameStart: false, next } }
+    : null
 }
 
 interface Brackets {
@@ -114,26 +158,25 @@ interface Brackets {
   rest: string
 }
 
-/** Splits `@(ts|tsx).snap` or `{ts,tsx}.snap` into its choices and what follows them. Returns null when it never closes. */
-function splitChoices(pattern: string, opening: string): Brackets | null {
-  const separator = opening === "{" ? "," : "|"
+/** Splits `@(ts|tsx).snap` into its choices and what follows them. Returns null when it never closes. */
+function splitChoices(pattern: string): Brackets | null {
   const choices = [""]
   let depth = 0
 
-  for (let index = opening.length; index < pattern.length; index += 1) {
+  for (let index = 2; index < pattern.length; index += 1) {
     const symbol = pattern.charAt(index)
 
-    if (depth === 0 && (symbol === ")" || symbol === "}")) {
+    if (depth === 0 && symbol === ")") {
       return { choices, rest: pattern.slice(index + 1) }
     }
 
-    if (symbol === "(" || symbol === "{") {
+    if (symbol === "(") {
       depth += 1
-    } else if (symbol === ")" || symbol === "}") {
+    } else if (symbol === ")") {
       depth -= 1
     }
 
-    if (depth === 0 && symbol === separator) {
+    if (depth === 0 && symbol === "|") {
       choices.push("")
     } else {
       choices[choices.length - 1] += symbol
@@ -178,20 +221,19 @@ function matches(start: Part, path: string, work: Work): boolean {
       return isInName(path, index) && !(part.isNameStart && isHidden(path, index)) && matchesFrom(part.next, index + 1)
     }
 
+    if (part.kind === "not") {
+      return !part.texts.some((text) => path.startsWith(text, index)) && matchesFrom(part.next, index)
+    }
+
     const known = readAnswers(part)
 
     const answer =
-      known.get(index) ?? (part.kind === "repeat" ? matchesRepeat(part, index) : matchesChoice(part, index))
+      known.get(index) ??
+      (part.kind === "repeat" ? matchesRepeat(part, index) : part.choices.some((choice) => matchesFrom(choice, index)))
 
     known.set(index, answer)
 
     return answer
-  }
-
-  function matchesChoice(part: Extract<Part, { kind: "choices" | "not" }>, index: number): boolean {
-    const isChosen = part.choices.some((choice) => matchesFrom(choice, index))
-
-    return part.kind === "choices" ? isChosen : !isChosen && matchesFrom(part.next, index)
   }
 
   function matchesRepeat(part: Extract<Part, { kind: "repeat" }>, index: number): boolean {
