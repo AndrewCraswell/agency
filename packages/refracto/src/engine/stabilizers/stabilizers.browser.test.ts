@@ -200,6 +200,74 @@ describe("the built-in stabilizers", () => {
   })
 })
 
+describe("the clock", () => {
+  it("stands still until the story's code is there, because made-up data can start from it", async () => {
+    const { page, capture } = await openStories(
+      { story: `await pause(50); globalThis.seen.push(Date.now() - globalThis.seen[0] >= 40)` },
+      {
+        startMs: 300,
+        stabilizers: {
+          loadingCode: {
+            beforePage() {
+              const times: Observation[] = []
+              const look = () => times.push(new Date().getTime())
+              globalThis.seen = times
+              look()
+              setTimeout(look, 100)
+            }
+          }
+        }
+      }
+    )
+
+    expect(await capture("story")).toMatchObject({ status: "captured" })
+    const noon = Date.UTC(2026, 0, 1, 12)
+    expect(await page.evaluate(() => globalThis.seen)).toEqual([noon + 1, noon + 1, true])
+  })
+
+  /** Waits for the time to pass the way a script does that has nothing else to do. */
+  function waitInLoop() {
+    const end = Date.now() + 50
+
+    while (Date.now() < end) {
+      // Nothing else to do.
+    }
+
+    globalThis.seen = "went on"
+  }
+
+  /** Looks at the clock now and then, in a page that has been loading for almost ten seconds. */
+  function waitWithPauses() {
+    const measure = performance.now.bind(performance)
+    performance.now = () => measure() + 9900
+    const end = Date.now() + 50
+
+    const look = () => {
+      if (Date.now() < end) {
+        setTimeout(look, 10)
+      } else {
+        globalThis.seen = "went on"
+      }
+    }
+
+    look()
+  }
+
+  it.each([
+    ["in a loop", waitInLoop],
+    ["with pauses", waitWithPauses]
+  ])("starts early for code that waits %s for the time to pass", async (_name, beforePage) => {
+    const { page, capture } = await openStories(
+      // By now, the clock runs anyway.
+      { story: `globalThis.seen = [globalThis.seen ?? "still waits"]` },
+      { startMs: 1500, stabilizers: { loadingCode: { beforePage } } }
+    )
+
+    expect(await capture("story")).toMatchObject({ status: "captured" })
+    expect(await page.evaluate(() => globalThis.seen)).toEqual(["went on"])
+  })
+})
+
 describe("a project's own stabilizer", () => {
   it("runs in the moments it has, after the built-in ones, with its own changes in the picture", async () => {
     const { page, capture } = await openStories(
