@@ -38,9 +38,9 @@ const LEFT_ORGANIZATION = new Set(["organization_membership_not_found", "organiz
 
 const TIMEOUT_MS = 10_000
 
-/** What the page has to do next: 400 is another try, 410 is a new code, and 401 is signing in from the start. */
+/** What comes next: 400 is another try, 410 a new code, 401 signing in from the start, and with 403 no code will help. */
 interface Problem {
-  status: 400 | 401 | 410
+  status: 400 | 401 | 403 | 410
   message: string
 }
 
@@ -55,7 +55,9 @@ const CODE_PROBLEMS = new Map<string, Problem>([
   [
     "one_time_code_too_many_attempts",
     { status: 410, message: "That was the wrong code too many times. Get a new one." }
-  ]
+  ],
+  // The code was right, but the company's address only works with the company's own sign-in.
+  ["sso_required", { status: 403, message: "Your company has its own sign-in, and Refracto can’t open it yet." }]
 ])
 
 export interface WorkosSignInOptions {
