@@ -235,7 +235,6 @@ export function withConnectedAccounts({ signIn, address, services, secret }: Con
   }
 
   return {
-    usesApp: signIn.usesApp,
     ways: signIn.ways,
     start: (request) => signIn.start(request),
     async finish(request) {

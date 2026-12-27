@@ -10,7 +10,6 @@ import { NO_PROJECT, NOT_ANSWERING } from "./projectAccess.ts"
 import { STORYBOOKS, type ProjectPages } from "./projectPages.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
 import { NOT_WORKING, SIGN_IN_PAGE, SIGN_IN_WAYS, SIGNED_OUT, type Reviewer, type SignIn } from "./signIn.ts"
-import { findPage } from "./signInProblem.ts"
 
 /** The images in Refracto's comments on pull requests. GitHub loads them without signing in. */
 const COMMENT_IMAGES = "/comment/"
@@ -90,15 +89,6 @@ export function createDashboard({ assets, signIn, findProject }: DashboardOption
     return project ? project.answer(request, reviewer) : turnAway(pathname, 404, NO_PROJECT)
   }
 
-  async function showPage(request: Request): Promise<Response> {
-    const { pathname, searchParams, origin } = new URL(request.url)
-
-    // Where the app has no page for signing in, this address only leads on.
-    return pathname === SIGN_IN_PAGE
-      ? Response.redirect(findPage(searchParams.get("page"), origin), 302)
-      : openPage(await assets.fetch(request))
-  }
-
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
     const [, projectId = null, path = url.pathname] = IN_PROJECT.exec(url.pathname) ?? []
@@ -123,7 +113,7 @@ export function createDashboard({ assets, signIn, findProject }: DashboardOption
 
     const isForSigningIn = path === SIGN_IN_PAGE || path.startsWith(APP_CODE)
 
-    if (path.startsWith(COMMENT_IMAGES) || (signIn.usesApp && isForSigningIn)) {
+    if (path.startsWith(COMMENT_IMAGES) || isForSigningIn) {
       return openPage(await assets.fetch(new Request(inProject, request)))
     }
 
@@ -141,7 +131,7 @@ export function createDashboard({ assets, signIn, findProject }: DashboardOption
     }
 
     const answer = isPage
-      ? await showPage(request)
+      ? openPage(await assets.fetch(request))
       : await answerProject(projectId, new Request(inProject, request), session.reviewer)
 
     const cookies = session.readCookies()
