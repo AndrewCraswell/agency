@@ -75,7 +75,6 @@ const openAccounts = (secret = "a-long-secret-that-only-this-test-knows") =>
       ["anvil.example", forge.accounts]
     ]),
     signIn: {
-      usesApp: true,
       ways: ["github", "email"],
       start: async ({ url }) => new Response(null, { status: 302, headers: { location: `/sign-in?page=${url}` } }),
       finish: async () => new Response("another address"),

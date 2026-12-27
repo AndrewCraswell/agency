@@ -990,8 +990,13 @@ to connect to it.
   two. The session is an encrypted cookie here too. It holds a pass that works for 5 minutes, which the Worker checks by itself,
   and a key to get the next one from WorkOS. So a session that ends at WorkOS ends here within 5 minutes, and most requests
   don't have to ask. When WorkOS doesn't answer, nobody is signed out. They see no data until it does.
-- **The page for signing in belongs to the app**, so with WorkOS that page and the app's code open for everyone. They contain
-  nothing about a project.
+- **The page for signing in belongs to the app**, so that page and the app's code open for everyone. They contain nothing
+  about a project. With GitHub alone, every other page leads straight to GitHub, which rarely asks anything. So only people
+  who signed out see the page, and they stay signed out.
+- **The sign-in page asks the addresses under `/auth/`, not a `ReviewSource`.** A source knows about runs, and whoever signs in
+  has no project yet. `signInApi.ts` lists the addresses, and `withoutSignIn.ts` answers them on someone's own computer. The
+  status says what the page does next: 400 is another try, 410 a new code, 401 the start, and 429 a minute's wait. The page
+  it leads to afterwards comes from a link, so `findPage` only takes one of the same website.
 - **Who someone is and what they may do are two separate parts.** `SignIn` answers the first question and `ProjectAccess` the
   second, and the dashboard doesn't know how. Today the second one asks the repository: people who can see it can open the
   dashboard, and people who can push to it can review. A dashboard for several companies asks for the person's role instead, and

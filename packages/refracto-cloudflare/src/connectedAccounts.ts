@@ -244,7 +244,6 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
   }
 
   return {
-    usesApp: signIn.usesApp,
     ways: signIn.ways,
     start: (request) => signIn.start(request),
     async finish(request) {

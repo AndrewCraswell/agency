@@ -1,14 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { handleReviewRequest } from "./handleRequest.ts"
 import { MOST_PICTURE_CHARACTERS } from "./schemas.ts"
-import { MOST_PICTURES, type ReviewSource } from "./source.ts"
+import { MOST_PICTURES } from "./source.ts"
 
 /** The app sends nothing larger than a comment with all its pictures. The rest is for the words around them. */
 const MOST_BYTES = MOST_PICTURES * MOST_PICTURE_CHARACTERS + 1_000_000
 
 /** Answers the app's own requests, and refuses any that another website could have sent. */
-export async function answerReviewRequest(
-  source: ReviewSource,
+export async function answerRequest(
+  handle: (request: Request) => Promise<Response>,
   incoming: IncomingMessage,
   outgoing: ServerResponse
 ): Promise<void> {
@@ -30,7 +29,7 @@ export async function answerReviewRequest(
   }
 
   const request = new Request(`http://${headers.host}${url}`, { method, body })
-  const response = await handleReviewRequest(source, request)
+  const response = await handle(request)
   outgoing.writeHead(response.status, Object.fromEntries(response.headers))
   outgoing.end(new Uint8Array(await response.arrayBuffer()))
 }

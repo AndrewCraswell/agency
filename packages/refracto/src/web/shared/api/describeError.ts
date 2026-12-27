@@ -6,6 +6,8 @@ const answerSchema = z.object({
 })
 
 export interface RequestProblem {
+  /** Missing when the server didn't answer. */
+  status?: number
   message: string
   /** Refracto can't do this yet, which docs/remaining-work.md lists. */
   isNotImplemented: boolean
@@ -19,6 +21,7 @@ export function describeError<Input>(error: Input): RequestProblem {
   const { data: answer } = answerSchema.safeParse(error)
 
   return {
+    status: answer?.status,
     message: answer?.data.message ?? "Refracto isn’t answering.",
     isNotImplemented: answer?.data.feature !== undefined,
     isMissing: answer?.status === 404,

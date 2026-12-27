@@ -147,7 +147,6 @@ function openDashboard() {
   return createDashboard({
     assets: { fetch: async ({ url }) => new Response(`the file ${new URL(url).pathname}`) },
     signIn: {
-      usesApp: false,
       ways: ["github"],
       start: async () => new Response("sign in", { status: 401 }),
       finish: async () => new Response("signed in"),

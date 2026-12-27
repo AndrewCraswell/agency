@@ -338,7 +338,6 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
   }
 
   return {
-    usesApp: true,
     ways: ["github", "google", "email"],
     async start({ url }) {
       return redirect(signInPage(url))

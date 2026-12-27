@@ -2,8 +2,10 @@ import { readFile } from "node:fs/promises"
 import { createServer, type ServerResponse } from "node:http"
 import path from "node:path"
 import { contentTypeOf } from "../engine/contentTypes.ts"
-import { answerReviewRequest, isLocalHost } from "./nodeListener.ts"
+import { handleReviewRequest } from "./handleRequest.ts"
+import { answerRequest, isLocalHost } from "./nodeListener.ts"
 import type { ReviewSource } from "./source.ts"
+import { withoutSignIn, type SignInAnswers } from "./withoutSignIn.ts"
 
 export interface ReviewServer {
   url: string
@@ -17,14 +19,19 @@ export async function serveReview(options: {
   appDir: string
   /** The app keeps unfinished reviews in the browser by address, so the port has to stay the same. 0 picks a free one. */
   port: number
+  signIn?: SignInAnswers
 }): Promise<ReviewServer> {
-  const { source, appDir, port } = options
+  const { source, appDir, port, signIn = withoutSignIn } = options
+
+  const readSource = (request: Request) => handleReviewRequest(source, request)
 
   const server = createServer((request, response) => {
     const pathname = readPathname(request.url)
 
     if (pathname?.startsWith("/api/")) {
-      void answerReviewRequest(source, request, response).catch(() => response.destroy())
+      void answerRequest(readSource, request, response).catch(() => response.destroy())
+    } else if (pathname?.startsWith("/auth/")) {
+      void answerRequest(signIn, request, response).catch(() => response.destroy())
     } else if (pathname && isLocalHost(request.headers.host)) {
       void sendAppFile(appDir, pathname, response)
     } else {
