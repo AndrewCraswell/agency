@@ -42,6 +42,12 @@ const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,
 
 const LOGO = `<svg width="36" height="36" viewBox="1 1 24 24"><rect x="2" y="2" width="15" height="15" rx="4" fill="url(#blue)" /><rect x="9" y="9" width="15" height="15" rx="4" fill="url(#purple)" /><path d="M9 13a4 4 0 0 1 4-4h4v4a4 4 0 0 1-4 4H9z" fill="#fff" fill-opacity=".92" /></svg>`
 
+/**
+ * Two images often meet in the middle of a pixel, and the page then shows through as a thin line. Each layer covers more of
+ * it. The image with the Storybook has the same layers on its left.
+ */
+const SEAM = `<svg x="100%" overflow="visible">${'<rect x="-2" y="2" width="9" height="100" class="seam" />'.repeat(4)}</svg>`
+
 const BADGES = {
   capturing: `<circle r="13" class="ring" /><circle r="8.5" class="track" /><path d="M0-8.5A8.5 8.5 0 0 1 8.5 0" class="spinner" />`,
   passed: `<circle r="13" class="ring" /><circle r="10" class="good" /><path d="m-4.4.3 3 3 5.8-6.2" class="mark" />`,
@@ -106,14 +112,15 @@ export async function drawCommentCard(
   <defs>
     <linearGradient id="blue" x2="1" y2="1"><stop stop-color="#2899f5" /><stop offset="1" stop-color="#0f6cbd" /></linearGradient>
     <linearGradient id="purple" x2="1" y2="1"><stop stop-color="#8a6fe8" /><stop offset="1" stop-color="#c239b3" /></linearGradient>
-    <linearGradient id="soft"><stop class="start" stop-color="#a9d3f2" stop-opacity=".5" /><stop class="middle" offset=".6" stop-color="#d2ccf8" stop-opacity=".5" /><stop class="end" offset="1" stop-color="#eca5d1" stop-opacity=".4" /></linearGradient>
-    <linearGradient id="strong"><stop stop-color="#0a4a82" /><stop offset=".38" stop-color="#0f6cbd" /><stop offset=".72" stop-color="#4f52b2" /><stop offset="1" stop-color="#7a3f9e" /></linearGradient>
+    <linearGradient id="soft"><stop class="start" stop-color="#a9d3f2" stop-opacity=".5" /><stop class="middle" offset=".6" stop-color="#d2ccf8" stop-opacity=".5" /><stop class="end" offset=".92" stop-color="#eca5d1" stop-opacity=".4" /></linearGradient>
+    <linearGradient id="strong"><stop stop-color="#0a4a82" /><stop offset=".38" stop-color="#0f6cbd" /><stop offset=".72" stop-color="#4f52b2" /><stop offset=".92" stop-color="#7a3f9e" /></linearGradient>
     <radialGradient id="light" cx=".12" cy="0" r=".7"><stop stop-color="#fff" stop-opacity="${isReview ? ".14" : ".75"}" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></radialGradient>
     <filter id="lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dy="3" stdDeviation="4" flood-color="#1b2a4a" flood-opacity=".2" /></filter>
   </defs>
   <rect x=".5" y=".5" height="103" rx="12" class="base" />
   <rect x=".5" y=".5" height="103" rx="12" class="surface" />
   <rect x=".5" y=".5" height="103" rx="12" class="light" />
+  ${card.hasStorybook ? SEAM : ""}
   ${hasButton ? drawButton(CARD_ACTIONS[state], isReview ? 134 : 116) : await drawFan(state, readSample)}
   <g class="logo" transform="translate(24 34)">
     ${isReview ? '<rect x="-4" y="-4" width="44" height="44" rx="11" fill="#fff" />' : ""}${LOGO}
@@ -137,6 +144,7 @@ function styleCard({ state, hasStorybook }: CommentCard): string {
     .base { fill: #fff }
     .surface { fill: url(#${isReview ? "strong" : "soft"}); stroke: ${isReview ? "none" : "#00000014"} }
     .light { fill: url(#light) }
+    .seam { fill: ${isReview ? "#7a3f9e" : "#f7dbed"} }
     .title { font-size: 20px; font-weight: 600; fill: ${isReview ? "#fff" : "#1f2328"} }
     .detail { font-size: 13px; fill: ${isReview ? "#ffffffd9" : "#424242"} }
     .action { font-size: 14px; font-weight: 600; fill: #0f5ea8 }
@@ -151,12 +159,14 @@ function styleCard({ state, hasStorybook }: CommentCard): string {
     @keyframes spin { to { transform: rotate(360deg) } }
     @keyframes fade { to { opacity: .55 } }
     @media (max-width: 559px) {
-      .title { font-size: 18px }
+      .title { font-size: 16px }
+      .detail { font-size: 12px }
       .wide, .side { display: none }
       .medium { display: block }
-      .fan { transform: translate(-78px, 0) }
+      .fan { transform: translate(-70px, 0) }
+      .button { translate: 8px }
     }
-    @media (max-width: 439px) {
+    @media (max-width: 399px) {
       .title { font-size: 15px }
       .medium, .detail, .fan, .button { display: none }
       .narrow { display: block }
@@ -165,7 +175,7 @@ function styleCard({ state, hasStorybook }: CommentCard): string {
     @media (prefers-color-scheme: dark) {
       .base { fill: #1f1f1f }
       .light { opacity: .12 }
-      ${isReview ? "" : ".surface { stroke: #ffffff1f } .title { fill: #fff } .detail { fill: #d6d6d6 }"}
+      ${isReview ? "" : ".surface { stroke: #ffffff1f } .seam { fill: #3d132d } .title { fill: #fff } .detail { fill: #d6d6d6 }"}
       .start { stop-color: #004377 }
       .middle { stop-color: #3f3682 }
       .end { stop-color: #6b0043 }
