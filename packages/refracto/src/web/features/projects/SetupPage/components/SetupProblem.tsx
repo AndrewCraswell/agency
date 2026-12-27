@@ -7,11 +7,13 @@ import { ConnectionPicture } from "../../../../shared/components/ConnectionPictu
 import { LoadError, type LoadErrorProps } from "../../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 import { useConnectionProblem } from "../../useConnectionProblem.ts"
+import { useSetupProblemStyles } from "./SetupProblem.styles.ts"
 
 export type SetupProblemProps = Pick<LoadErrorProps, "error" | "isRetrying" | "onRetry">
 
 /** Says why someone can't set up this project, and what helps. */
 export function SetupProblem({ error, isRetrying, onRetry }: SetupProblemProps) {
+  const classes = useSetupProblemStyles()
   const navigate = useNavigate()
   const connectionProblem = useConnectionProblem()
   const { isMissing, isNotImplemented, message, reason } = describeError(error)
@@ -24,7 +26,11 @@ export function SetupProblem({ error, isRetrying, onRetry }: SetupProblemProps) 
   if (reason === "notConnected" || reason === "connectionExpired") {
     return (
       <Placeholder
-        picture={<ConnectionPicture isConnected={false} />}
+        picture={
+          <div className={classes.picture}>
+            <ConnectionPicture />
+          </div>
+        }
         title={reason === "notConnected" ? "Connect GitHub to set up this project" : "Connect GitHub again"}
         actions={
           <Button as="a" appearance="primary" href={connectUrl(location.pathname)}>
