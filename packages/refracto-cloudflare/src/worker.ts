@@ -8,7 +8,7 @@ import { connectWorkos } from "./connectWorkos.ts"
 import { createDashboard, type DashboardOptions } from "./dashboard.ts"
 import { githubSignIn } from "./githubSignIn.ts"
 import { hostedProjects } from "./hostedProjects.ts"
-import { projectLists } from "./projectLists.ts"
+import { projectLists, type DoLater } from "./projectLists.ts"
 import { openProject } from "./projectPages.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
 import { sharedRenewals } from "./sharedRenewals.ts"
@@ -73,16 +73,24 @@ const ONE_PROJECT_SETTINGS = ["ORGANIZATION", "PROJECT_ID", "PROJECT", "REPOSITO
 
 const COMPANIES_SETTINGS = ["DATABASE", "WORKOS_CLIENT_ID", "WORKOS_API_KEY"] as const
 
-type Answer = (request: Request) => Promise<Response>
+type Answer = (request: Request, doLater: DoLater) => Promise<Response>
+
+/** The part of what Cloudflare tells about a request that Refracto uses. */
+interface RequestContext {
+  /** Cloudflare stops everything else after the answer. */
+  waitUntil(work: Promise<void>): void
+}
 
 let answer: Answer | undefined
 
 /** The hosted dashboard, as a Cloudflare Worker. */
 export default {
-  async fetch(request: Request, environment: Environment): Promise<Response> {
+  async fetch(request: Request, environment: Environment, context: RequestContext): Promise<Response> {
     answer ??= connect(environment) ?? undefined
 
-    return answer ? answer(request) : new Response(listMissing(environment), { status: 503 })
+    return answer
+      ? answer(request, (work) => context.waitUntil(work))
+      : new Response(listMissing(environment), { status: 503 })
   }
 }
 
@@ -178,7 +186,7 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
         ]
       ])
     }),
-    lists: projectLists({ members, records }),
+    lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site) }),
     async findProject(asked) {
       const id = asked ?? firstProject
 
@@ -201,5 +209,5 @@ function openSite(environment: Settings, findProject: StorybookSiteOptions["find
 
 const answerBoth =
   (site: StorybookSite, dashboard: Answer): Answer =>
-  (request) =>
-    site.isAt(new URL(request.url)) ? site.answer(request) : dashboard(request)
+  (request, doLater) =>
+    site.isAt(new URL(request.url)) ? site.answer(request) : dashboard(request, doLater)

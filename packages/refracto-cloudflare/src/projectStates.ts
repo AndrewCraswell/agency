@@ -1,5 +1,5 @@
+import type { ObjectVersion } from "@better-apps/refracto/contracts/objectStore"
 import type { RunStore } from "@better-apps/refracto/contracts/recordStore"
-import type { RunSummary } from "@better-apps/refracto/review/model"
 import { attempted } from "./attempted.ts"
 import type { SavedState } from "./database/schema.ts"
 
@@ -26,11 +26,11 @@ export async function correctState(states: StateStore, readFiles: () => Promise<
 }
 
 /**
- * Changes with every run that comes, goes, ends, or gets a decision. Everything in the state only changes together with one
- * of these, and would take much longer to read.
+ * Changes with every run that comes, goes, or gets a decision. Everything in the state comes from the runs, and reading them
+ * would take much longer.
  */
-export async function fingerprintRuns(runs: readonly RunSummary[]): Promise<string> {
-  const text = JSON.stringify(runs.map(({ id, outcome, counts }) => [id, outcome, counts]))
+export async function fingerprint(runs: readonly ObjectVersion[]): Promise<string> {
+  const text = JSON.stringify(runs.map(({ key, version }) => [key, version]))
 
   return Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).toString("base64url")
 }

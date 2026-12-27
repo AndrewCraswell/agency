@@ -1014,8 +1014,12 @@ to connect to it.
 - **The database also knows how each project is doing**: its newest run, what waits for a review, how many stories it has, and
   its pictures. The files of its runs decide, and the database only keeps the result, because nobody can read the files of
   hundreds of projects for one page. After every change, `correctState` works it out again. It looks once more after saving,
-  so two reviews at the same time can't leave the older result behind. If saving fails, the review still counts, and the next
-  person who opens the project's runs corrects it.
+  so two reviews at the same time can't leave the older result behind. If saving fails, the review still counts.
+- **The Projects page finds new runs by itself.** CI saves a run straight into the storage and can't reach the database. So the
+  page answers with what the database has, and then the server lists the runs of the projects that this person can open. A list
+  has each run's version, so this takes one request for each project and reads no run. Only a project with other versions than
+  last time is worked out again. One look checks up to 200 projects, those that wait the longest first, and each one once a
+  minute at most. A check that fails is repeated later.
 - **The Projects page takes one trip to the database**, about 50 ms for a company with 1,000 projects and 40 teams on a laptop.
   Only the first three projects of each team go to the browser.
 - **Every address names its project**, as in `/projects/<id>/runs/<run>`. The dashboard finds the project first, then asks what the

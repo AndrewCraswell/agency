@@ -44,7 +44,9 @@ export const projects = sqliteTable(
     folder: text().notNull(),
     /** Whether everyone in the company can open it, or only its teams. */
     isOpenToEveryone: integer({ mode: "boolean" }).notNull().default(true),
-    createdAt: createdAt()
+    createdAt: createdAt(),
+    /** When the server last looked for new runs. CI saves them without telling it. */
+    checkedAt: integer({ mode: "timestamp_ms" })
   },
   (table) => [
     // A run only says which folder it is from, so that has to lead to one project.

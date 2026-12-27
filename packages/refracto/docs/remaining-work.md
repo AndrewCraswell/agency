@@ -65,6 +65,7 @@ A dashboard with one project shows one card. The server of a dashboard for sever
 | The menu while no project is open | "Runs", "Library", and the other pages of a project say that they can't load, and the button for your own account is empty | A menu with only what works without a project, and an address that says who is signed in |
 | Names of people in a team who have never signed in | Left out of the team's block | Ask WorkOS for the name when an admin adds someone to a team |
 | Forgetting the name of someone who left | An admin who removes them from the company deletes it. Someone who deletes their account at WorkOS keeps it | WorkOS has to tell the server, through a webhook |
+| A new run from CI | The Projects page shows it the second time that someone opens it, because the first time only starts the check. With more than 200 projects, it can take more than two | Let the page ask again after a moment, or let CI tell the dashboard that a run is ready |
 | A project whose runs can't finish anymore | Its badge stays as it was after the last results | Save such a run with its error |
 
 ## Sign in, comments, and approvals

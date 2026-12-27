@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm"
+import { and, eq, exists, inArray, isNull, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
 import {
@@ -31,12 +31,12 @@ export interface D1Database {
   batch(statements: readonly D1Statement[]): Promise<readonly { results: readonly object[] }[]>
 }
 
-export type Project = Omit<typeof projects.$inferSelect, "createdAt"> & {
+export type Project = Omit<typeof projects.$inferSelect, "checkedAt" | "createdAt"> & {
   /** The company's ID at WorkOS, which knows who works there. */
   workosOrganizationId: string
 }
 
-type NewProject = Omit<typeof projects.$inferInsert, "id" | "createdAt">
+type NewProject = Omit<typeof projects.$inferInsert, "id" | "checkedAt" | "createdAt">
 
 export interface Person {
   id: string
@@ -70,6 +70,18 @@ export function createId(): string {
 /** A query can only have 100 values, so a list goes in as one. */
 const isOneOf = (column: AnySQLiteColumn, values: readonly string[]) =>
   sql`${column} in (select value from json_each(${JSON.stringify(values)}))`
+
+const PROJECT = {
+  id: projects.id,
+  organizationId: projects.organizationId,
+  workosOrganizationId: organizations.workosId,
+  name: projects.name,
+  host: projects.host,
+  repositoryId: projects.repositoryId,
+  repository: projects.repository,
+  folder: projects.folder,
+  isOpenToEveryone: projects.isOpenToEveryone
+}
 
 const byName = (column: AnySQLiteColumn) => sql`${column} collate nocase`
 
@@ -142,23 +154,41 @@ export function companyRecords(database: D1Database) {
 
     async findProject(id: string): Promise<Project | null> {
       const found = await orm
-        .select({
-          id: projects.id,
-          organizationId: projects.organizationId,
-          workosOrganizationId: organizations.workosId,
-          name: projects.name,
-          host: projects.host,
-          repositoryId: projects.repositoryId,
-          repository: projects.repository,
-          folder: projects.folder,
-          isOpenToEveryone: projects.isOpenToEveryone
-        })
+        .select(PROJECT)
         .from(projects)
         .innerJoin(organizations, eq(organizations.id, projects.organizationId))
         .where(eq(projects.id, id))
         .get()
 
       return found ?? null
+    },
+
+    /**
+     * Picks the projects whose runs nobody has checked since then, those that wait the longest first. Each one goes to only
+     * one of the people who look at the same moment. `runs` is the fingerprint from the saved state.
+     */
+    async takeUnchecked(ids: readonly string[], { since, most }: { since: Date; most: number }) {
+      const waiting = orm
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(isOneOf(projects.id, ids), or(isNull(projects.checkedAt), lte(projects.checkedAt, since))))
+        .orderBy(projects.checkedAt)
+        .limit(most)
+
+      const taken = await orm
+        .update(projects)
+        .set({ checkedAt: new Date() })
+        .where(inArray(projects.id, waiting))
+        .returning({ id: projects.id })
+
+      const takenIds = taken.map(({ id }) => id)
+
+      return orm
+        .select({ project: PROJECT, runs: projectStates.runs })
+        .from(projects)
+        .innerJoin(organizations, eq(organizations.id, projects.organizationId))
+        .leftJoin(projectStates, eq(projectStates.projectId, projects.id))
+        .where(isOneOf(projects.id, takenIds))
     },
 
     /** Does nothing for a project that is gone. */

@@ -6,6 +6,7 @@ import {
   type Team,
   type TeamOptions
 } from "@better-apps/refracto/review/projects"
+import { attempted } from "./attempted.ts"
 import type { Person } from "./companyRecords.ts"
 import type { ProjectState } from "./database/schema.ts"
 import {
@@ -20,10 +21,25 @@ const UNKNOWN: ProjectState = { newestRun: null, waiting: null, storyCount: null
 
 /** Answers the pages with someone's projects. Only what they can open is in there, and counts. */
 export interface ProjectLists {
-  /** With a text, only what matches it. `openId` is the project that the rest of the app shows. */
-  list(person: Person, text: string, openId: string | null): Promise<readonly CompanyProjects[]>
+  /** With a text, only what matches it. */
+  list(look: Look, text: string): Promise<readonly CompanyProjects[]>
   /** One team with all its projects. Returns null for a team that they don't see. */
-  loadTeam(person: Person, teamId: string, openId: string | null): Promise<TeamDetails | null>
+  loadTeam(look: Look, teamId: string): Promise<TeamDetails | null>
+}
+
+/** Keeps the server awake for work that nobody waits for. The work never rejects. */
+export type DoLater = (work: Promise<void>) => void
+
+export interface Look {
+  person: Person
+  /** The project that the rest of the app shows. */
+  openId: string | null
+  doLater: DoLater
+}
+
+export interface ProjectListsOptions extends Omit<ListCompaniesOptions, "person"> {
+  /** Looks for runs that the saved states don't have yet. */
+  checkRuns(this: void, projectIds: readonly string[]): Promise<void>
 }
 
 interface TeamWithProjects {
@@ -31,10 +47,27 @@ interface TeamWithProjects {
   projects: readonly CompanyProject[]
 }
 
-export function projectLists(options: Omit<ListCompaniesOptions, "person">): ProjectLists {
+export function projectLists(options: ProjectListsOptions): ProjectLists {
+  /** The answer has the saved states, so it doesn't wait for the storage of every project. The next one has the new states. */
+  async function findCompanies({ person, doLater }: Look) {
+    const companies = await listCompanies({ ...options, person })
+    doLater(checkAll(companies.flatMap(({ projects }) => projects.map(({ id }) => id))))
+
+    return companies
+  }
+
+  async function checkAll(projectIds: readonly string[]) {
+    const result = await attempted(options.checkRuns(projectIds))
+
+    if (result instanceof Error) {
+      console.error("The list of projects can miss new runs.", result)
+    }
+  }
+
   return {
-    async list(person, text, openId) {
-      const companies = await listCompanies({ ...options, person })
+    async list(look, text) {
+      const { openId } = look
+      const companies = await findCompanies(look)
 
       return companies.map((company) => {
         const { id, name, projects } = company
@@ -50,8 +83,9 @@ export function projectLists(options: Omit<ListCompaniesOptions, "person">): Pro
         }
       })
     },
-    async loadTeam(person, teamId, openId) {
-      const companies = await listCompanies({ ...options, person })
+    async loadTeam(look, teamId) {
+      const { openId } = look
+      const companies = await findCompanies(look)
 
       const [found] = companies.flatMap((company) =>
         listTeams(company)

@@ -8,19 +8,18 @@ import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
-import type { RunStorybook, RunSummary } from "@better-apps/refracto/review/model"
-import type { ReviewSource } from "@better-apps/refracto/review/source"
+import type { RunStorybook } from "@better-apps/refracto/review/model"
 import { attempted } from "./attempted.ts"
 import type { SavedState } from "./database/schema.ts"
 import type { ProjectAccess } from "./projectAccess.ts"
-import { correctState, fingerprintRuns, watchRuns, type StateStore } from "./projectStates.ts"
+import { correctState, fingerprint, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
 
 /** Enough for a few weeks, and few enough for the memory and the time that a Worker has. */
-const MOST_RUNS = 30
+export const MOST_RUNS = 30
 
 /** The dashboard's addresses that lead to Storybooks. */
 export const STORYBOOKS = "/storybooks/"
@@ -51,6 +50,8 @@ export interface ProjectPages {
   answer(request: Request, reviewer: Reviewer): Promise<Response>
   /** Needs no sign-in. Returns null when there is no such picture. */
   drawCommentPicture(url: URL): Promise<string | null>
+  /** Reads the runs, and saves how the project is doing. */
+  updateState(this: void): Promise<void>
 }
 
 /** What it remembers is about this project alone. */
@@ -92,13 +93,12 @@ export function openProject(options: ProjectOptions): ProjectPages {
 
   async function readState(): Promise<SavedState> {
     const nobody = { id: "", name: "", email: "", accounts: new Map() }
-    const source = openSource(nobody)
-    // The runs first. When one changes in between, the state counts as old, and someone works it out again.
-    const fingerprint = await fingerprintRuns(await source.listRuns())
-    const [company] = await source.listProjects("")
+    // The versions first. When a run changes in between, the state counts as old, and someone works it out again.
+    const versions = await fingerprint(await runs.listVersions(MOST_RUNS))
+    const [company] = await openSource(nobody).listProjects("")
     const { newestRun, pictures, storyCount, waiting } = company!.projects[0]!
 
-    return { newestRun, pictures, storyCount, waiting, runs: fingerprint }
+    return { newestRun, pictures, storyCount, waiting, runs: versions }
   }
 
   async function updateState() {
@@ -128,20 +128,29 @@ export function openProject(options: ProjectOptions): ProjectPages {
 
     const source = openSource(reviewer)
 
-    return handleReviewRequest({ ...source, listRuns: () => listRuns(source) }, request)
+    const listRuns = async () => {
+      const [list] = await Promise.all([source.listRuns(), checkState()])
+
+      return list
+    }
+
+    return handleReviewRequest({ ...source, listRuns }, request)
   }
 
   /** The state can be old when the database didn't answer once, or when a run was saved past this server. */
-  async function listRuns(source: ReviewSource): Promise<readonly RunSummary[]> {
-    const [list, state] = await Promise.all([source.listRuns(), states && attempted(states.find())])
-
-    const isKnown = state && !(state instanceof Error) && state.runs === (await fingerprintRuns(list))
-
-    if (!isKnown) {
-      await updateState()
+  async function checkState() {
+    if (!states) {
+      return
     }
 
-    return list
+    const [versions, state] = await Promise.all([
+      attempted(runs.listVersions(MOST_RUNS).then(fingerprint)),
+      attempted(states.find())
+    ])
+
+    if (state instanceof Error || state?.runs !== versions) {
+      await updateState()
+    }
   }
 
   return {
@@ -169,7 +178,8 @@ export function openProject(options: ProjectOptions): ProjectPages {
       const png = picture && (await blobs.read(picture.hash))
 
       return png ? drawCommentPicture(png, picture.areas) : null
-    }
+    },
+    updateState
   }
 }
 

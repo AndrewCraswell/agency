@@ -48,6 +48,9 @@ let bucket: ReturnType<typeof memoryBucket>
 let dashboard: ReturnType<typeof createDashboard>
 let commits: string[]
 
+/** What goes on after the answers. */
+let later: Promise<void>[]
+
 /** What someone may do in a repository, such as "bob at git/shop". Null means that the service isn't answering. */
 let rights: Map<string, RepositoryAccess | "expired" | null>
 
@@ -158,7 +161,11 @@ function openDashboard() {
       }
     },
     findProject: async (id) => projects.findPages(id ?? shop, site),
-    lists: projectLists({ members: workosMembers(workos), records })
+    lists: projectLists({
+      members: workosMembers(workos),
+      records,
+      checkRuns: (ids) => projects.checkRuns(ids, site)
+    })
   })
 }
 
@@ -166,7 +173,7 @@ function ask(name: string, path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers)
   headers.set("x-person", name)
 
-  return dashboard(new Request(`${ORIGIN}${path}`, { ...init, headers }))
+  return dashboard(new Request(`${ORIGIN}${path}`, { ...init, headers }), (work) => later.push(work))
 }
 
 const send = (name: string, path: string, method: string, body = {}) =>
@@ -211,6 +218,7 @@ beforeEach(async () => {
   isForgeGone = false
   bucket = memoryBucket()
   commits = []
+  later = []
   rights = new Map(
     [
       "ada at git/shop",
@@ -741,6 +749,94 @@ describe("how a project is doing", () => {
       newestRun: before!.newestRun,
       waiting: before!.waiting,
       storyCount: 3
+    })
+  })
+
+  describe("when CI saves a run past the dashboard", () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }))
+
+    const storageOf = (project: string) => projectObjects(r2Binding(bucket), { organization: contoso, project })
+
+    /** Opens only the list, and waits for what goes on after the answer. */
+    async function look(name: string) {
+      const list = await (await ask(name, "/api/projects")).text()
+      await Promise.all(later.splice(0))
+
+      return list
+    }
+
+    it("is known to the next one who opens the list", async () => {
+      await look("cleo")
+      expect(await stateOf(shop)).toBe("review")
+
+      const isFine = { image: "accepted" as const, violations: null }
+      const startedAt = "2026-02-01T00:00:00.000Z"
+      const results = run.results.map((result) => ({ ...result, decisions: isFine }))
+      await runsIn(storageOf(shop)).saveRun({ ...run, id: startedAt, startedAt, results })
+      vi.advanceTimersByTime(60_000)
+
+      expect(await look("cleo")).not.toContain(startedAt)
+      expect(await look("cleo")).toContain(startedAt)
+      expect(await stateOf(shop)).toBe("approved")
+    })
+
+    it("is looked for once a minute at most, and reads no runs that it knows", async () => {
+      await look("cleo")
+      const list = vi.spyOn(bucket, "list")
+      const get = vi.spyOn(bucket, "get")
+      await look("cleo")
+
+      expect(list).not.toHaveBeenCalled()
+
+      vi.advanceTimersByTime(60_000)
+      await Promise.all([look("cleo"), look("bob")])
+      const listed = list.mock.calls.filter(([{ prefix }]) => prefix.includes(shop))
+
+      expect(listed).toHaveLength(1)
+      expect(get).not.toHaveBeenCalled()
+    })
+
+    it("is only looked for in projects that the person can open", async () => {
+      await look("eve")
+
+      expect(await stateOf(rival)).toBe("review")
+      expect(await stateOf(shop)).toBeUndefined()
+    })
+
+    it("is found later when the storage wasn't answering, and other projects don't wait for it", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined)
+      const { list } = { ...bucket }
+
+      const away = vi.spyOn(bucket, "list").mockImplementation(async (options) => {
+        if (options.prefix.includes(shop)) {
+          throw new Error("The storage is away.")
+        }
+
+        return list(options)
+      })
+
+      await look("ada")
+      expect([await stateOf(shop), await stateOf(plans)]).toEqual([undefined, "review"])
+
+      away.mockRestore()
+      vi.advanceTimersByTime(60_000)
+      await look("ada")
+      expect(await stateOf(shop)).toBe("review")
+    })
+
+    it("takes the projects that wait the longest first", async () => {
+      const take = async (most: number) => {
+        const taken = await records.takeUnchecked([shop, plans, rival], { since: new Date(), most })
+        vi.advanceTimersByTime(1000)
+
+        return taken.map(({ project }) => project.id)
+      }
+
+      const first = await take(1)
+      const others = await take(2)
+
+      expect([...first, ...others].toSorted()).toEqual([shop, plans, rival].toSorted())
+      expect(await take(1)).toEqual(first)
     })
   })
 
