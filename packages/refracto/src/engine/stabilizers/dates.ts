@@ -10,10 +10,11 @@ export const dates: Stabilizer = {
     const RealDate = Date
     const { value: getTime } = Object.getOwnPropertyDescriptor(RealDate.prototype, "getTime") ?? {}
 
-    // Libraries that make up names and numbers often start from the time at which their code loads. So the clock stands
-    // still until all of the story's code is there. An iframe doesn't say when that is, so its clock runs from the start.
-    const started = globalThis.__REFRACTO__?.started
-    let startedAt = started ? null : 0
+    // Libraries that make up names and numbers often start from the time at which their code loads, and components from the
+    // time at which they are drawn. So the clock stands still until the story is there. An iframe doesn't say when that is,
+    // so its clock runs from the start.
+    const refracto = globalThis.__REFRACTO__
+    let startedAt = refracto ? null : 0
 
     // Code that waits for the time to pass while it loads would wait forever. Large Storybooks look at the clock about a
     // thousand times while they load, and a loop does so far more often. One that pauses in between needs longer.
@@ -25,7 +26,10 @@ export const dates: Stabilizer = {
       startedAt ??= performance.now()
     }
 
-    void started?.then(startClock)
+    // A story can load something before it is drawn, and wait for the time to pass meanwhile, as debounce helpers do.
+    const mostMsUntilDrawn = 1000
+    void refracto?.drawn.then(startClock)
+    void refracto?.started.then(() => globalThis.__REFRACTO_CLOCK__.wait(mostMsUntilDrawn)).then(startClock)
 
     function measureTime(): number {
       looks += 1

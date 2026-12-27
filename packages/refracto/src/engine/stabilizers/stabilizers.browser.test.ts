@@ -201,9 +201,13 @@ describe("the built-in stabilizers", () => {
 })
 
 describe("the clock", () => {
-  it("stands still until the story's code is there, because made-up data can start from it", async () => {
+  it("stands still until the story is drawn, because made-up data can start from it", async () => {
     const { page, capture } = await openStories(
-      { story: `await pause(50); globalThis.seen.push(Date.now() - globalThis.seen[0] >= 40)` },
+      {
+        story: `await pause(50)
+globalThis.seen.push(new Date().getTime())
+setTimeout(() => globalThis.seen.push(Date.now() - globalThis.seen[0] >= 40), 200)`
+      },
       {
         startMs: 300,
         stabilizers: {
@@ -222,7 +226,7 @@ describe("the clock", () => {
 
     expect(await capture("story")).toMatchObject({ status: "captured" })
     const noon = Date.UTC(2026, 0, 1, 12)
-    expect(await page.evaluate(() => globalThis.seen)).toEqual([noon + 1, noon + 1, true])
+    expect(await page.evaluate(() => globalThis.seen)).toEqual([noon + 1, noon + 1, noon + 1, true])
   })
 
   /** Waits for the time to pass the way a script does that has nothing else to do. */
