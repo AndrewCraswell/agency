@@ -406,6 +406,21 @@ describe("a flaky story", () => {
   })
 })
 
+it("lists its own project, with the runs that wait for a review", async () => {
+  const { source } = await openRun(createRun([createChange("card--default")]))
+
+  expect(await source.listProjects("")).toMatchObject([
+    {
+      name: null,
+      teams: [],
+      projects: [{ name: "shop", isOpen: true, storyCount: 1, newestRun: { outcome: "review" }, waiting: { count: 1 } }]
+    }
+  ])
+  expect(await source.listProjects("sho")).toMatchObject([{ projects: [{ name: "shop" }] }])
+  expect(await source.listProjects("nowhere")).toMatchObject([{ projects: [] }])
+  expect(await source.loadTeamProjects("none")).toBeNull()
+})
+
 it("finds the Storybook of each run, and of the one that the library shows", async () => {
   const { source, records } = await openRun(createRun([createResult()]))
   await records.saveRun({ ...createRun([createResult()]), id: "run-2", branch: "cards" })

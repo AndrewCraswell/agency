@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test"
-import { formatAge, formatDay, formatDuration, formatMode, formatPercent, formatSeconds } from "./format.ts"
+import { afterVerb, formatAge, formatDay, formatDuration, formatMode, formatPercent, formatSeconds } from "./format.ts"
 
 describe("how much changed", () => {
   it("never rounds a real change down to nothing", () => {
@@ -43,4 +43,13 @@ describe("how long ago", () => {
   ])("shows %s as %s", (time, expected) => {
     expect(formatAge(new Date(time).toISOString(), now)).toBe(expected)
   })
+})
+
+it.each([
+  ["Just now", "just now"],
+  ["8 min ago", "8 min ago"],
+  ["Yesterday", "yesterday"],
+  ["9 Mar", "on 9 Mar"]
+])("puts “%s” after a verb as “%s”", (age, expected) => {
+  expect(afterVerb(age)).toBe(expected)
 })

@@ -6,7 +6,7 @@ import { projectAddress } from "../../../shared/projectAddress.ts"
 import { useNavigationRailStyles } from "./NavigationRail.styles.ts"
 
 export interface RailItemProps {
-  to: "/accessibility" | "/inbox" | "/library" | "/runs" | "/settings" | "/team"
+  to: "/accessibility" | "/inbox" | "/library" | "/projects" | "/runs" | "/settings" | "/team"
   /** The page that is open. */
   page: string
   icon: ReactElement
