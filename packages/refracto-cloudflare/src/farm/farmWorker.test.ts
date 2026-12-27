@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import type { Container, DurableObjectState } from "cloudflare:workers"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { CAPTURE_SERVICE } from "../captureService.ts"
 import { memoryBucket } from "../fixtures/memoryBucket.ts"
 import type { R2Bucket } from "../r2Binding.ts"
 import farm, { FarmLink, FarmMachine, FarmRun } from "./farmWorker.ts"
@@ -216,5 +217,20 @@ describe("two companies on one farm", () => {
     expect((await farm.fetch(new Request("https://farm.example.com/"), { ...environment, PROJECTS: "" })).status).toBe(
       503
     )
+  })
+
+  it("says what it is to everyone, so that a dashboard can find it", async () => {
+    const { environment } = openFarm()
+
+    const answers = await Promise.all(
+      [environment, { ...environment, PROJECTS: "" }].map((settings) =>
+        farm.fetch(new Request("https://farm.example.com"), settings)
+      )
+    )
+
+    expect(answers.map(({ headers }) => Object.fromEntries(headers))).toEqual([
+      expect.objectContaining(CAPTURE_SERVICE),
+      expect.objectContaining(CAPTURE_SERVICE)
+    ])
   })
 })

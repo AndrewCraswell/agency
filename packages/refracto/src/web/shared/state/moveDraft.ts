@@ -62,11 +62,18 @@ function isSame({ change, shot }: Screenshot, other: Screenshot): boolean {
     other.change.size === null &&
     !shot.hasFailed &&
     !other.shot.hasFailed &&
+    !lacksPicture(shot) &&
+    !lacksPicture(other.shot) &&
     shot.toDecide === other.shot.toDecide &&
     isSamePicture(shot.before, other.shot.before) &&
     isSamePicture(shot.after, other.shot.after) &&
     isEqual(listNewIssues(change, shot), listNewIssues(other.change, other.shot))
   )
+}
+
+/** A new or removed story has only one picture. When another one is gone, nothing says what was on it. */
+function lacksPicture({ after, isBeforeMissing = false, isRemoved = false }: Shot): boolean {
+  return isBeforeMissing || (after === null && !isRemoved)
 }
 
 /** The address of a picture comes from what is on it. */

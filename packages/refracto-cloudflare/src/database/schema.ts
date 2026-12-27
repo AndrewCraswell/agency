@@ -56,7 +56,7 @@ export const projects = sqliteTable(
 )
 
 /** What the list of projects shows of one, besides its name and place. */
-export type ProjectState = Pick<ProjectSummary, "newestRun" | "pictures" | "storyCount" | "waiting">
+export type ProjectState = Pick<ProjectSummary, "isSettingUp" | "newestRun" | "pictures" | "storyCount" | "waiting">
 
 /** With a fingerprint of the runs that it is from. */
 export type SavedState = ProjectState & { runs: string }

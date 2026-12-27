@@ -120,8 +120,20 @@ function describe({ team, projects }: TeamWithProjects, openId: string | null, o
   )
 }
 
-function summarize({ id, name, repository, folder, state }: CompanyProject, openId: string | null): ProjectSummary {
-  return { id, name, repository, folder: folder || null, ...(state ?? UNKNOWN), isOpen: id === openId }
+function summarize(
+  { id, name, repository, folder, canSetUp, state }: CompanyProject,
+  openId: string | null
+): ProjectSummary {
+  return {
+    id,
+    name,
+    repository,
+    folder: folder || null,
+    ...(state ?? UNKNOWN),
+    isOpen: id === openId,
+    // For everyone else, the page with the runs says that there are none yet.
+    isSettingUp: state?.isSettingUp === true && canSetUp
+  }
 }
 
 /** Guests only have a role in single projects. */

@@ -1,7 +1,7 @@
 import type { CompanyRecords, Person } from "./companyRecords.ts"
 import type { ProjectState } from "./database/schema.ts"
 import type { Members } from "./members.ts"
-import { decideRole, type Role } from "./role.ts"
+import { decideRole, decideSetupRole, type Role } from "./role.ts"
 
 export interface CompanyProject {
   id: string
@@ -10,6 +10,7 @@ export interface CompanyProject {
   repository: string
   folder: string
   role: Role
+  canSetUp: boolean
   /** Null before anyone has counted its runs. */
   state: ProjectState | null
   /** Only teams that the company's list has. */
@@ -68,10 +69,12 @@ export async function listCompanies(options: ListCompaniesOptions): Promise<read
       }
 
       const { repository, folder, state } = project
+      const setupRole = decideSetupRole(role, project)
+      const canSetUp = setupRole === "admin" || setupRole === "reviewer"
       const itsTeams = new Set((teamIdsOf.get(project.id) ?? []).map(({ teamId }) => teamId))
       const teamIds = teams.map((team) => team.id).filter((team) => itsTeams.has(team))
 
-      return [{ id: project.id, name: project.name, repository, folder, role: projectRole, state, teamIds }]
+      return [{ id: project.id, name: project.name, repository, folder, role: projectRole, canSetUp, state, teamIds }]
     })
 
     const shown = new Set(projects.flatMap(({ teamIds }) => teamIds))

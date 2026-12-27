@@ -25,7 +25,9 @@ export const NOT_ANSWERING = "Refracto isn’t working right now. Try again in a
 
 export const notAnswering = (service: string) => `${service} isn’t answering right now. Try again in a minute.`
 
-const deny = (reason: Reason, message: string): Permission => ({ isGranted: false, status: 403, message, reason })
+export type Refusal = Exclude<Permission, { isGranted: true }>
+
+const deny = (reason: Reason, message: string): Refusal => ({ isGranted: false, status: 403, message, reason })
 
 /** Decides whether someone's own account at the repository's host may change the repository. An approval is a commit. */
 export async function canCommit(
@@ -33,23 +35,35 @@ export async function canCommit(
   host: Pick<RepositoryHost, "address" | "name" | "readAccess">,
   repository: NamedRepository
 ): Promise<Permission> {
+  const access = await needRepositoryAccess(reviewer, host, repository, "to review changes")
+
+  if ("isGranted" in access) {
+    return access
+  }
+
+  return access.canPush
+    ? { isGranted: true }
+    : deny("cannotPush", `Only people who can push to ${repository.path} can review its changes.`)
+}
+
+/** Reads what someone may do in the repository, or says why nobody can tell. The purpose is the end of a sentence. */
+export async function needRepositoryAccess(
+  reviewer: Reviewer,
+  host: Pick<RepositoryHost, "address" | "name" | "readAccess">,
+  repository: NamedRepository,
+  purpose: string
+): Promise<RepositoryAccess | Refusal> {
   const access = await readRepositoryAccess(reviewer, host, repository)
 
   if (access === "none") {
-    return deny("notConnected", `Connect your ${host.name} account to review changes.`)
+    return deny("notConnected", `Connect your ${host.name} account ${purpose}.`)
   }
 
   if (access === "expired") {
     return deny("connectionExpired", `Your ${host.name} account isn’t connected any more. Connect it again.`)
   }
 
-  if (access === "silent") {
-    return { isGranted: false, status: 503, message: notAnswering(host.name) }
-  }
-
-  return access.canPush
-    ? { isGranted: true }
-    : deny("cannotPush", `Only people who can push to ${repository.path} can review its changes.`)
+  return access === "silent" ? { isGranted: false, status: 503, message: notAnswering(host.name) } : access
 }
 
 /**

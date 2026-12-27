@@ -63,6 +63,24 @@ it("makes an ID that fits into the name of a host, and never the same twice", ()
   expect(ids.every((id) => /^[a-z\d]{20}$/.test(id))).toBe(true)
 })
 
+it("deletes a project with everything about it, and nothing else", async () => {
+  const [id, other] = [await addShop({ isOpenToEveryone: false }), await addShop({ folder: "apps/other" })]
+  const team = { organizationId: "contoso", name: "Shop", people: [ADA.id], projects: [id, other] }
+  await records.addTeam(team)
+  await records.inviteGuest(id, "guest@example.com", "viewer")
+  await records.saveState(id, { newestRun: null, waiting: null, storyCount: null, pictures: [], runs: "" })
+  await records.deleteProject(id)
+
+  expect(await records.findProject(id)).toBeNull()
+  expect(await records.findState(id)).toBeNull()
+  expect(await records.findProject(other)).toMatchObject({ id: other })
+  expect((await records.findCompanies(ADA, ["org_contoso"])).teamProjects).toMatchObject([{ projectId: other }])
+  // Someone can start again with the same folder, and the old invitation doesn't count there.
+  const again = await addShop({ isOpenToEveryone: false })
+
+  expect(await records.findGrants(again, { id: "user_guest", email: "guest@example.com" })).toEqual(NOBODY)
+})
+
 describe("teams", () => {
   it("open a project that isn't open to everyone", async () => {
     const [id, other] = [await addShop({ isOpenToEveryone: false }), await addShop({ folder: "apps/other" })]

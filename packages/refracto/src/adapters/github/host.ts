@@ -3,6 +3,7 @@ import type { RepositoryHost } from "../../contracts/repositoryHost.ts"
 import { githubApi } from "./api.ts"
 import { githubBranchFiles } from "./branchFiles.ts"
 import { checkGithubProof } from "./proof.ts"
+import { githubRepositories } from "./repositories.ts"
 
 const NOT_SIGNED_IN = 401
 const TOO_MANY_REQUESTS = 429
@@ -41,6 +42,7 @@ export function githubHost({ apiUrl }: { apiUrl?: string } = {}): RepositoryHost
       }
     },
     checkProof: checkGithubProof,
-    files: (token, repository) => githubBranchFiles({ repository, readToken: async () => token, apiUrl })
+    files: (token, repository) => githubBranchFiles({ repository, readToken: async () => token, apiUrl }),
+    repositories: (token) => githubRepositories({ readToken: async () => token, apiUrl })
   }
 }

@@ -94,11 +94,13 @@ export function openProject(options: ProjectOptions): ProjectPages {
   async function readState(): Promise<SavedState> {
     const nobody = { id: "", name: "", email: "", accounts: new Map() }
     // The versions first. When a run changes in between, the state counts as old, and someone works it out again.
-    const versions = await fingerprint(await runs.listVersions(MOST_RUNS))
+    const versions = await runs.listVersions(MOST_RUNS)
     const [company] = await openSource(nobody).listProjects("")
     const { newestRun, pictures, storyCount, waiting } = company!.projects[0]!
 
-    return { newestRun, pictures, storyCount, waiting, runs: versions }
+    const isSettingUp = versions.length === 0
+
+    return { newestRun, pictures, storyCount, waiting, isSettingUp, runs: await fingerprint(versions) }
   }
 
   async function updateState() {

@@ -77,6 +77,21 @@ it("tells whether a run changed without reading it", async () => {
   expect(read).not.toHaveBeenCalled()
 })
 
+it("tells that the first run has started, until there are results", async () => {
+  const runs = runsIn(memoryObjects())
+  const run = createRun([])
+
+  expect(await runs.listVersions(5)).toEqual([])
+
+  await runs.started.save({ ...run, isUploadingStorybook: false, hasStopped: false })
+  const started = await runs.listVersions(5)
+  await runs.saveRun(run)
+
+  expect(started).toHaveLength(1)
+  expect(await runs.listVersions(5)).toHaveLength(1)
+  expect(await runs.listVersions(5)).not.toEqual(started)
+})
+
 it("keeps runs that have started apart from the finished ones", async () => {
   const objects = memoryObjects()
   const shop = runsIn(objects)

@@ -6,6 +6,13 @@ export interface RepositoryList {
   listRepositories(accountId: string): Promise<ListedRepository[]>
   /** Opens the main branch of a repository, such as `ada/shop`. */
   openFiles(repository: string): RepositoryFiles
+  /** Says where a repository is, and what its main branch is called. */
+  findPlace(repository: string): Promise<RepositoryPlace>
+  /**
+   * Counts how often something reached one of the repository's branches in the last month. That is also a merge, or a new
+   * branch. Rejects when there are too many to count.
+   */
+  countPushes(repository: string): Promise<number>
 }
 
 export interface RepositoryAccount {
@@ -26,6 +33,12 @@ export interface ListedRepository {
   /** Null when nobody has pushed anything yet. */
   changedAt: string | null
   canPush: boolean
+}
+
+export interface RepositoryPlace {
+  /** Its page at the service. */
+  url: string
+  mainBranch: string
 }
 
 /** The files on a repository's main branch. */

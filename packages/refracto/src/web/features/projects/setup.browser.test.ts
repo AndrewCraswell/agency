@@ -1,7 +1,8 @@
 import type { Page } from "playwright"
-import { expect, it } from "vite-plus/test"
+import { describe, expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import type { ProjectSetup } from "../../../review/model.ts"
+import { ReviewRefusedError, type RefusalReason } from "../../../review/reviewRefused.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
 
 const PAGE = "/projects/setup/checkin"
@@ -123,4 +124,34 @@ it("deletes the project, and goes back to the others", async () => {
 
   await page.goBack()
   await expect.poll(isShown(page.getByText("This project doesn’t exist"))).toBe(true)
+})
+
+describe("someone who can't set up the project", () => {
+  const refuse = (reason: RefusalReason, message: string) => ({
+    loadProjectSetup: () => Promise.reject(new ReviewRefusedError(reason, message))
+  })
+
+  it("can connect GitHub, and comes back to the same project", async () => {
+    const { page } = await openApp(`${PAGE}?connection=declined`, {
+      source: refuse("notConnected", "Connect your account.")
+    })
+
+    const connect = page.getByRole("link", { name: "Connect GitHub" })
+
+    await expect.poll(isShown(page.getByText("Connect GitHub to set up this project"))).toBe(true)
+    await expect.poll(isShown(page.getByText("GitHub didn’t connect. Try again."))).toBe(true)
+    expect(await connect.getAttribute("href")).toBe(
+      `/auth/connections/github.com?${new URLSearchParams({ page: PAGE }).toString()}`
+    )
+  })
+
+  it("reads why, and gets back to the projects", async () => {
+    const { page } = await openApp(PAGE, {
+      source: refuse("viewer", "You can look at this project, but not set it up.")
+    })
+
+    await expect.poll(isShown(page.getByText("You can look at this project, but not set it up."))).toBe(true)
+    await button(page, "All projects").click()
+    await expect.poll(pathOf(page)).toBe("/projects")
+  })
 })

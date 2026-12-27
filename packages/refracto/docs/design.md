@@ -1106,6 +1106,24 @@ about 20 seconds.
 Where Refracto finds no Storybook, someone can point at its folder. `listFolders` makes the folders from the same list of
 files, one level at a time.
 
+## Setting up a project
+
+A project without any run leads to `/projects/setup/<id>`, where someone gets its workflow.
+[`projectSetups.ts`](../../refracto-cloudflare/src/projectSetups.ts) answers that page.
+
+- **Whoever can create projects in the company can set one up**, if they can open it. Viewers, guests, and people who only
+  come through the repository can't. For them, the card opens the empty list of runs.
+- **Everything from the repository is read with the person's own account.** Nobody sees more of it in Refracto than there. The
+  permission to read contents is enough for all of it.
+- **The number of runs is a guess from last month's activity**: pushes, merges, and new branches. GitHub doesn't say which
+  branches had a pull request without another permission, so it can be too high. Each page of that list leads to the
+  next, so counting takes a while where a lot happens: Storybook's own repository had 2,511 in a month, on 27 pages. After
+  50 pages, Refracto gives no number.
+- **A project can only be deleted before its first run starts.** After that, its runs and pictures would stay in the storage
+  without a project.
+- **A farm tells everyone what it is**, with a header on the answer that turns strangers away. That is how the page
+  finds out whether an address leads to one. The dashboard only passes on yes or no, because anyone can type any address.
+
 ## Keeping the review app fast
 
 Lists show screenshots at the size of a stamp, but a page's PNG is often more than 100 KB. So the browser that captures a

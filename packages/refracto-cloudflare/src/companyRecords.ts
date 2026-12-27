@@ -163,6 +163,11 @@ export function companyRecords(database: D1Database) {
       return found ?? null
     },
 
+    /** Also deletes how it is doing, its place in teams, and its invitations. */
+    async deleteProject(id: string) {
+      await orm.delete(projects).where(eq(projects.id, id))
+    },
+
     /**
      * Picks the projects whose runs nobody has checked since then, those that wait the longest first. Each one goes to only
      * one of the people who look at the same moment. `runs` is the fingerprint from the saved state.

@@ -9,6 +9,12 @@ const EMPTY_REPOSITORY = 409
 /** One list can have 16 MB, and a Cloudflare Worker has 128 MB for everything. */
 const LISTS_AT_ONCE = 4
 
+/** Each page waits for the one before it, so this many can take a quarter of a minute. */
+const MOST_ACTIVITY_PAGES = 50
+
+/** While pull requests wait in a merge queue, GitHub tries them on branches of its own. */
+const QUEUE_BRANCHES = "refs/heads/gh-readonly-queue/"
+
 const countSchema = z.object({ total_count: z.number() })
 
 const installationsSchema = z.object({
@@ -35,6 +41,10 @@ const repositoriesSchema = z.object({
     })
   )
 })
+
+const placeSchema = z.object({ html_url: z.string(), default_branch: z.string() })
+
+const activitySchema = z.array(z.object({ activity_type: z.string(), ref: z.string() }))
 
 const treeSchema = z.object({
   truncated: z.boolean(),
@@ -92,8 +102,50 @@ export function githubRepositories(access: GithubAccess): RepositoryList {
         }))
         .toSorted((left, right) => (right.changedAt ?? "").localeCompare(left.changedAt ?? ""))
     },
-    openFiles: (repository) => openFiles(repository, access)
+    openFiles: (repository) => openFiles(repository, access),
+    async findPlace(repository) {
+      const response = await githubApi({ ...access, repository })()
+      await checkAnswer(response)
+      const { html_url: url, default_branch: mainBranch } = placeSchema.parse(await response.json())
+
+      return { url, mainBranch }
+    },
+    async countPushes(repository) {
+      const ask = githubApi({ ...access, repository })
+      let count = 0
+      let after: string | null = ""
+
+      for (let page = 0; after !== null; page += 1) {
+        if (page === MOST_ACTIVITY_PAGES) {
+          throw new Error(`Too much happened in ${repository} to count its pushes.`)
+        }
+
+        const query = new URLSearchParams({
+          time_period: "month",
+          per_page: String(PAGE_SIZE),
+          ...(after && { after })
+        })
+
+        const response = await ask(`activity?${query}`)
+        await checkAnswer(response)
+        count += activitySchema.parse(await response.json()).filter(isPush).length
+
+        after = findNextPage(response)
+      }
+
+      return count
+    }
   }
+}
+
+const isPush = ({ activity_type: type, ref }: z.infer<typeof activitySchema>[number]) =>
+  type !== "branch_deletion" && ref.startsWith("refs/heads/") && !ref.startsWith(QUEUE_BRANCHES)
+
+/** GitHub only says where the next page starts in the address of that page. */
+function findNextPage({ headers }: Response): string | null {
+  const address = /<([^<>]+)>; rel="next"/.exec(headers.get("link") ?? "")?.[1]
+
+  return address === undefined ? null : new URL(address).searchParams.get("after")
 }
 
 function openFiles(repository: string, access: GithubAccess): RepositoryFiles {

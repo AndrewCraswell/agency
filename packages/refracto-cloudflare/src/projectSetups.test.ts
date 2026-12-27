@@ -1,0 +1,245 @@
+import { runsIn } from "@better-apps/refracto/adapters/objectStorage"
+import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
+import type { RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
+import type { RepositoryList } from "@better-apps/refracto/contracts/repositoryList"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { companyRecords, type CompanyRecords } from "./companyRecords.ts"
+import { accountAt } from "./fixtures/accounts.ts"
+import { memoryBucket } from "./fixtures/memoryBucket.ts"
+import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
+import { repositoriesWith } from "./fixtures/repositories.ts"
+import { run } from "./fixtures/shopRun.ts"
+import { projectSetups, type ProjectSetups } from "./projectSetups.ts"
+import { r2Binding } from "./r2Binding.ts"
+import type { Role } from "./role.ts"
+
+const ADDRESS = "https://refracto.example.com"
+const WORKFLOW = "name: Refracto\n"
+
+const FILES = {
+  ".github/workflows/refracto.yml": WORKFLOW,
+  "apps/shop/.storybook/main.ts": 'export default { stories: ["../src/**/*.stories.tsx"] }',
+  "apps/shop/src/Button.stories.tsx": "",
+  "apps/shop/src/Card.stories.tsx": "",
+  "apps/blog/src/Post.stories.tsx": ""
+}
+
+const NO_PROJECT = { message: "There is no such project, or you can’t open it." }
+
+let records: CompanyRecords
+let roles: Map<string, Role | "inactive">
+let access: RepositoryAccess | "expired" | null
+let repositories: RepositoryList
+let objects: ReturnType<typeof r2Binding>
+let setups: ProjectSetups
+let shop: string
+
+/** Everyone's token is their name. */
+let tokens: string[]
+
+beforeEach(async () => {
+  records = companyRecords(await memoryDatabase())
+  roles = new Map([
+    ["ada", "admin"],
+    ["bob", "reviewer"],
+    ["cleo", "viewer"],
+    ["dan", "inactive"]
+  ])
+  access = { canRead: true, canPush: true, isPrivate: true }
+  repositories = repositoriesWith(FILES)
+  objects = r2Binding(memoryBucket())
+  tokens = []
+
+  const forge: RepositoryHost = {
+    name: "Forge",
+    address: "forge.example",
+    readAccess: async () => access,
+    checkProof: async () => null,
+    files: () => {
+      throw new Error("Nothing here changes a repository.")
+    },
+    repositories(token) {
+      tokens.push(token)
+
+      return repositories
+    }
+  }
+
+  setups = projectSetups({
+    address: ADDRESS,
+    objects,
+    records,
+    members: { findRole: async (id) => roles.get(id) ?? null },
+    hosts: new Map([[forge.address, forge]])
+  })
+
+  await records.addOrganization({ id: "contoso", workosId: "org_contoso", name: "Contoso" })
+  shop = await addProject("Shop", "apps/shop")
+})
+
+afterEach(() => void vi.restoreAllMocks())
+
+async function addProject(name: string, folder: string, isOpenToEveryone = true) {
+  const place = { host: "forge.example", repositoryId: "1", repository: "contoso/shop", folder }
+
+  return (await records.addProject({ organizationId: "contoso", name, ...place, isOpenToEveryone }))!
+}
+
+const filesOf = (project: string) => runsIn(projectObjects(objects, { organization: "contoso", project }))
+
+async function ask(name: string, path: string, { method = "GET", isConnected = true } = {}) {
+  const accounts = isConnected ? accountAt("forge.example", `@${name}`, name) : new Map()
+  const reviewer = { id: name, name, email: `${name}@example.com`, accounts }
+  const answer = await setups.answer(new Request(`${ADDRESS}/api/${path}`, { method }), reviewer)
+
+  return answer && { status: answer.status, body: answer.status === 204 ? null : await answer.json() }
+}
+
+describe("the setup", () => {
+  it("says where the repository is, and has its workflow", async () => {
+    expect(await ask("bob", `projects/${shop}/setup`)).toEqual({
+      status: 200,
+      body: {
+        id: shop,
+        name: "Shop",
+        repository: "contoso/shop",
+        repositoryUrl: "https://forge.example/contoso/shop",
+        folder: "apps/shop",
+        mainBranch: "trunk",
+        dashboardUrl: `${ADDRESS}/projects/${shop}`,
+        workflowFile: WORKFLOW
+      }
+    })
+    // Nobody sees more of the repository here than with their own account.
+    expect(tokens).toEqual(["bob"])
+  })
+
+  it("has no workflow before the repository has one", async () => {
+    repositories = repositoriesWith()
+
+    expect(await ask("ada", `projects/${shop}/setup`)).toMatchObject({ status: 200, body: { workflowFile: null } })
+  })
+})
+
+describe("the usage", () => {
+  it("has last month's pushes, and the story files of this project alone", async () => {
+    expect(await ask("bob", `projects/${shop}/usage`)).toEqual({
+      status: 200,
+      body: { pushes: 40, storyFiles: 2, isPublic: false }
+    })
+  })
+
+  it("doesn't guess the story files when nobody can count them", async () => {
+    const blog = await addProject("Blog", "apps/blog")
+    access = { canRead: true, canPush: false, isPrivate: false }
+
+    expect(await ask("bob", `projects/${blog}/usage`)).toMatchObject({ body: { storyFiles: null, isPublic: true } })
+  })
+
+  it("says so when the service doesn't answer", async () => {
+    const report = vi.spyOn(console, "error").mockReturnValue()
+    repositories = repositoriesWith(FILES, { countPushes: () => Promise.reject(new Error("down")) })
+
+    expect(await ask("bob", `projects/${shop}/usage`)).toEqual({
+      status: 503,
+      body: { message: "Forge isn’t answering right now. Try again in a minute." }
+    })
+    expect(report).toHaveBeenCalled()
+  })
+})
+
+describe("who can set up a project", () => {
+  const PARTS = [
+    { method: "GET", part: "/setup" },
+    { method: "GET", part: "/usage" },
+    { method: "DELETE", part: "" }
+  ]
+
+  it.each(PARTS)("isn't a viewer, a guest, or a stranger ($method $part)", async ({ method, part }) => {
+    await records.inviteGuest(shop, "gus@example.com", "reviewer")
+
+    expect(await ask("cleo", `projects/${shop}${part}`, { method })).toEqual({
+      status: 403,
+      body: { message: "You can look at this project, but not set it up.", reason: "viewer" }
+    })
+
+    for (const name of ["dan", "gus", "eve"]) {
+      expect(await ask(name, `projects/${shop}${part}`, { method })).toEqual({ status: 404, body: NO_PROJECT })
+    }
+
+    expect(await records.findProject(shop)).not.toBeNull()
+    expect(tokens).toEqual([])
+  })
+
+  it.each(PARTS)("only sees the projects that are open to them ($method $part)", async ({ method, part }) => {
+    const plans = await addProject("Plans", "apps/plans", false)
+
+    expect(await ask("bob", `projects/${plans}${part}`, { method })).toEqual({ status: 404, body: NO_PROJECT })
+    expect(await ask("bob", `projects/nowhere${part}`, { method })).toEqual({ status: 404, body: NO_PROJECT })
+    expect((await ask("ada", `projects/${plans}${part}`, { method }))?.status).toBeLessThan(300)
+  })
+
+  it("needs a connected account that can open the repository", async () => {
+    const path = `projects/${shop}/setup`
+
+    expect(await ask("bob", path, { isConnected: false })).toEqual({
+      status: 403,
+      body: { message: "Connect your Forge account to set up this project.", reason: "notConnected" }
+    })
+
+    access = "expired"
+    expect(await ask("bob", path)).toMatchObject({ status: 403, body: { reason: "connectionExpired" } })
+
+    access = { canRead: false, canPush: false, isPrivate: false }
+    expect(await ask("bob", path)).toEqual({
+      status: 403,
+      body: { message: "Your Forge account can’t open contoso/shop." }
+    })
+
+    access = null
+    expect(await ask("bob", path)).toMatchObject({ status: 503 })
+    expect(tokens).toEqual([])
+  })
+})
+
+describe("deleting a project", () => {
+  it("works before its first run, without a connected account", async () => {
+    expect(await ask("bob", `projects/${shop}`, { method: "DELETE", isConnected: false })).toEqual({
+      status: 204,
+      body: null
+    })
+    expect(await records.findProject(shop)).toBeNull()
+  })
+
+  it.each(["started", "finished"])("doesn't work any more once a run has %s", async (state) => {
+    const runs = filesOf(shop)
+    await (state === "started"
+      ? runs.started.save({ ...run, isUploadingStorybook: false, hasStopped: false })
+      : runs.saveRun(run))
+
+    expect(await ask("ada", `projects/${shop}`, { method: "DELETE" })).toEqual({
+      status: 409,
+      body: { message: "This project has runs now, so it can’t be deleted here." }
+    })
+    expect(await records.findProject(shop)).not.toBeNull()
+  })
+})
+
+it("says so while the database isn't answering", async () => {
+  const report = vi.spyOn(console, "error").mockReturnValue()
+  vi.spyOn(records, "findProject").mockRejectedValue(new Error("down"))
+
+  expect(await ask("bob", `projects/${shop}/setup`)).toMatchObject({ status: 503 })
+  expect(report).toHaveBeenCalled()
+})
+
+it("tells whether a capture service answers", async () => {
+  expect(await ask("bob", "capture-service?address=nowhere")).toEqual({ status: 200, body: { answers: false } })
+})
+
+it("leaves every other address to the rest of the dashboard", async () => {
+  expect(await ask("bob", "projects")).toBeNull()
+  expect(await ask("bob", `projects/${shop}`)).toBeNull()
+  expect(await ask("bob", `projects/${shop}/setup`, { method: "PUT" })).toBeNull()
+  expect(await ask("bob", "runs")).toBeNull()
+})

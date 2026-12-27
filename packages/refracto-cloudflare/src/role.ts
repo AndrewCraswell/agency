@@ -33,6 +33,14 @@ export function decideRole(
 }
 
 /**
+ * Decides whether someone can set up a project. That takes a role in the company, so it leaves out guests, and people who only
+ * come through the repository.
+ */
+export function decideSetupRole(companyRole: Role | null, grants: ProjectGrants): Role | null {
+  return decideRole(companyRole, { ...grants, guestRole: null })
+}
+
+/**
  * Whoever works in the repository gets into its project without an invitation. This counts for people without another role, and
  * only while the project is open to everyone. Reading a public repository says nothing, because everyone can.
  */

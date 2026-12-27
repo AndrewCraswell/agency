@@ -20,8 +20,9 @@ import { useClipboard } from "@mantine/hooks"
 import { useState } from "react"
 import type { ProjectSetup } from "../../../../../review/model.ts"
 import { remainingFeatures } from "../../../../../review/notImplemented.ts"
+import { WORKFLOW_PATH } from "../../../../../review/workflowPath.ts"
 import { useNotify } from "../../../../shared/hooks/useNotify.tsx"
-import { joinLines, WORKFLOW_PATH, type WorkflowLine } from "../workflow/writeWorkflow.ts"
+import { joinLines, type WorkflowLine } from "../workflow/writeWorkflow.ts"
 import { DeleteProjectDialog } from "./DeleteProjectDialog.tsx"
 
 export interface SetupMenuProps {

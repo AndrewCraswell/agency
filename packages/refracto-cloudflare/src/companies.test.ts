@@ -12,10 +12,12 @@ import { createDashboard } from "./dashboard.ts"
 import { accountAt } from "./fixtures/accounts.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
+import { repositoriesWith } from "./fixtures/repositories.ts"
 import { image, picture, run } from "./fixtures/shopRun.ts"
 import { hostedProjects } from "./hostedProjects.ts"
 import { listCompanies } from "./listCompanies.ts"
 import { projectLists } from "./projectLists.ts"
+import { projectSetups } from "./projectSetups.ts"
 import { r2Binding } from "./r2Binding.ts"
 import type { Role } from "./role.ts"
 import { storybookSite, storybookFolder, START_PAGE } from "./storybookSite.ts"
@@ -122,19 +124,17 @@ const forge: RepositoryHost = {
 
       return { isSaved: true }
     }
-  })
+  }),
+  repositories: () => repositoriesWith()
 }
 
 /** Each has its own memory, as each of the computers that the Worker runs on. */
 function openDashboard() {
   const objects = r2Binding(bucket)
 
-  const projects = hostedProjects({
-    objects,
-    records,
-    members: workosMembers(workos),
-    hosts: new Map([[forge.address, forge]])
-  })
+  const members = workosMembers(workos)
+  const hosts = new Map([[forge.address, forge]])
+  const projects = hostedProjects({ objects, records, members, hosts })
 
   const site = storybookSite({
     objects,
@@ -160,11 +160,8 @@ function openDashboard() {
       }
     },
     findProject: async (id) => projects.findPages(id ?? shop, site),
-    lists: projectLists({
-      members: workosMembers(workos),
-      records,
-      checkRuns: (ids) => projects.checkRuns(ids, site)
-    })
+    lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site) }),
+    setups: projectSetups({ address: ORIGIN, objects, records, members, hosts })
   })
 }
 
@@ -868,6 +865,52 @@ it("shows the pictures and signs of a pull request's comment under the project's
   expect(
     (await dashboard(new Request(`${ORIGIN}/projects/${shop}/comment/cards/97b93b9/passed-0-329.svg`))).status
   ).toBe(200)
+})
+
+describe("a project without runs", () => {
+  let kite: string
+
+  /** Opens the list, and then looks again once the server has counted the runs. */
+  async function findInList(name: string): Promise<ProjectSummary | undefined> {
+    await ask(name, "/api/projects")
+    await Promise.all(later.splice(0))
+    const companies: CompanyProjects[] = await (await ask(name, "/api/projects")).json()
+
+    return companies.flatMap(({ projects }) => projects).find(({ id }) => id === kite)
+  }
+
+  beforeEach(async () => {
+    const place = { host: "forge.example", repositoryId: "kite", repository: "git/kite", folder: "apps/kite" }
+    kite = (await records.addProject({ organizationId: contoso, name: "kite", ...place }))!
+    rights.set("bob at git/kite", CAN_PUSH)
+  })
+
+  it("leads from the list to its setup, until its first run starts", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+
+    expect(await findInList("bob")).toMatchObject({ isSettingUp: true })
+    expect(await findInList("cleo")).toMatchObject({ isSettingUp: false })
+    expect(await (await ask("bob", `/api/projects/${kite}/setup`)).json()).toMatchObject({
+      name: "kite",
+      dashboardUrl: `${ORIGIN}/projects/${kite}`
+    })
+
+    const files = projectObjects(r2Binding(bucket), { organization: contoso, project: kite })
+    await runsIn(files).started.save({ ...run, isUploadingStorybook: false, hasStopped: false })
+    vi.advanceTimersByTime(60_000)
+
+    expect(await findInList("bob")).toMatchObject({ isSettingUp: false, newestRun: null })
+  })
+
+  it("can be deleted from the dashboard, but not from another website", async () => {
+    const foreign = { origin: "https://evil.example", "content-type": "application/json" }
+    const attack = await ask("bob", `/api/projects/${kite}`, { method: "DELETE", headers: foreign, body: "{}" })
+
+    expect(attack.status).toBe(403)
+    expect(await findInList("bob")).toBeDefined()
+    expect((await send("bob", `/api/projects/${kite}`, "DELETE")).status).toBe(204)
+    expect(await findInList("bob")).toBeUndefined()
+  })
 })
 
 describe("setting up a company", () => {
