@@ -5,8 +5,8 @@ export const useProjectsPageStyles = makeStyles({
   content: {
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr)",
-    gap: "24px",
+    gap: "16px",
     padding: "0 32px 48px",
-    [PHONE]: { gap: "16px", padding: "0 16px 32px" }
+    [PHONE]: { padding: "0 16px 32px" }
   }
 })

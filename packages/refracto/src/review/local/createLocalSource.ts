@@ -7,6 +7,7 @@ import { readBlob } from "../../engine/blobs.ts"
 import { saveFlakyMark, saveReview, withoutHeldApprovals, type Checkout } from "../../engine/decisions.ts"
 import type { Person, RunDetails, RunStorybook } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
+import { findProjects } from "../projects.ts"
 import type { ReviewSource } from "../source.ts"
 import { describeAccessibility } from "./describeAccessibility.ts"
 import { describeComponent, listComponents } from "./describeComponents.ts"
@@ -118,14 +119,19 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   }
 
   return {
-    async listProjects() {
-      const [runs, components] = await Promise.all([
+    async listProjects(text) {
+      const [runs, components, storyCount] = await Promise.all([
         listRuns(),
-        loadApprovedState().then((approved) => listComponents(approved, findPicture))
+        loadApprovedState().then((approved) => listComponents(approved, findPicture)),
+        loadRuns().then((records) => countStories(findMainRun(records)))
       ])
 
-      return [{ id: "local", name: null, canCreate: true, projects: [describeOwnProject(project, runs, components)] }]
+      const own = describeOwnProject({ name: project, storyCount, runs, components })
+
+      return [{ id: "local", name: null, canCreate: true, teams: [], projects: findProjects([own], text) }]
     },
+    // There are no teams on someone's own computer.
+    loadTeamProjects: async () => null,
     async loadProject() {
       const run = findMainRun(await loadRuns())
       const results = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []
@@ -133,7 +139,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return {
         name: project,
         me,
-        storyCount: new Set(results.map(({ storyId }) => storyId)).size,
+        storyCount: countStories(run),
         screenshotCount: results.length,
         componentCount: new Set(results.map((result) => describeStory(result).id)).size,
         modes: run ? await describeProjectModes(run, findPicture) : [],
@@ -233,4 +239,10 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     removeReviewRule: async () => notImplemented("reviewRules"),
     signIn: async () => notImplemented("signIn")
   }
+}
+
+function countStories(run: RunRecord | undefined): number {
+  const present = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []
+
+  return new Set(present.map(({ storyId }) => storyId)).size
 }

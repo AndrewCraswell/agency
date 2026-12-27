@@ -62,7 +62,8 @@ A dashboard shows one project, and nothing stores more of them yet. So the Proje
 | Opening another project | A message says that it isn't available. Only the demo has others | An address for each project, and pages that load by project |
 | Companies | The page has no company. The demo shows the pages of someone in one company, and its stories those of someone in two | Companies with members, from WorkOS. Then the page also needs the invitation to a second company, and the sign-in of a company that has its own |
 | Letting everyone from a company in | Left out of the page without projects | Proof that a domain belongs to the company |
-| Why the last run of a project couldn't finish | The card only says "Couldn't finish" | Save the run with its error |
+| Teams and their projects | Only the demo has teams. A company without any shows its projects in one list | The teams from the store of companies, with the names of up to three people, and what each project's newest runs need |
+| A project whose runs can't finish anymore | Its badge stays as it was after the last results | Save such a run with its error |
 
 ## Sign in, comments, and approvals
 

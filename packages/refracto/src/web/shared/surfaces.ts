@@ -30,7 +30,9 @@ export const CHANGE_COLOR = tokens.colorPaletteMagentaBorderActive
 /** The stripes over what a comparison leaves out. They lie on pictures of any color, so they don't follow the app's theme. */
 export const IGNORED_COLOR = "rgb(196, 43, 28)"
 
-const TINTS: readonly (readonly [from: string, to: string])[] = [
+type Tint = readonly [from: string, to: string]
+
+const TINTS: readonly Tint[] = [
   [tokens.colorPaletteBlueBackground2, tokens.colorPaletteLavenderBackground2],
   [tokens.colorPaletteTealBackground2, tokens.colorPaletteBlueBackground2],
   [tokens.colorPaletteLavenderBackground2, tokens.colorPaletteBlueBackground2],
@@ -49,8 +51,25 @@ export function tintOf(kind: string): string {
   const position =
     known === -1 ? Array.from(name).reduce((sum, letter) => sum + (letter.codePointAt(0) ?? 0), 0) : known
 
-  const [from, to] = TINTS[position % TINTS.length] ?? TINTS[0]!
+  return blend(TINTS[position % TINTS.length] ?? TINTS[0]!)
+}
 
+/** Neighbors differ, also when some teams are left out. */
+const TEAM_TINTS: readonly Tint[] = [
+  [tokens.colorPaletteBlueBackground2, tokens.colorPaletteLavenderBackground2],
+  [tokens.colorPaletteLavenderBackground2, tokens.colorPaletteSeafoamBackground2],
+  [tokens.colorPaletteLilacBackground2, tokens.colorPaletteMagentaBackground2],
+  [tokens.colorPaletteSeafoamBackground2, tokens.colorPaletteTealBackground2],
+  [tokens.colorPaletteTealBackground2, tokens.colorPaletteBlueBackground2],
+  [tokens.colorPalettePeachBackground2, tokens.colorPaletteMagentaBackground2]
+]
+
+/** Each team has its own color, the same everywhere it appears. With more teams than colors, they repeat. */
+export function teamTint(position: number): string {
+  return blend(TEAM_TINTS[position % TEAM_TINTS.length] ?? TEAM_TINTS[0]!)
+}
+
+function blend([from, to]: Tint): string {
   return `linear-gradient(135deg, ${fade(from, 46)}, ${fade(to, 34)}), ${tokens.colorNeutralBackground1}`
 }
 

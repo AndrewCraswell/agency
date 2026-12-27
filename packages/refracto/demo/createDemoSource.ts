@@ -10,7 +10,7 @@ import data from "./data.ts"
 import { createDemoClock } from "./demoClock.ts"
 import { createDemoConversations } from "./demoConversations.ts"
 import { createDemoPeople } from "./demoPeople.ts"
-import { listDemoProjects } from "./demoProjects.ts"
+import { createDemoProjects } from "./demoProjects.ts"
 import { createDemoReviewers } from "./demoReviewers.ts"
 import { createDemoSettings } from "./demoSettings.ts"
 import type { DemoChange, DemoShot, DemoIssue, DemoRun, DemoComponent, DemoNotice } from "./fixtures.ts"
@@ -183,12 +183,18 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     }
   }
 
-  return {
-    listProjects: async () => {
-      const summaries = runs.map(describe)
+  const describeProjects = () =>
+    createDemoProjects({
+      name: project.name,
+      storyCount: project.storyCount,
+      runs: runs.map(describe),
+      components: components.map(summarizeComponent),
+      isCrowded
+    })
 
-      return toNow(listDemoProjects(project.name, summaries, components.map(summarizeComponent), isCrowded))
-    },
+  return {
+    listProjects: async (text) => toNow(describeProjects().list(text)),
+    loadTeamProjects: async (id) => toNow(describeProjects().loadTeam(id)),
     loadProject: async () => ({ ...project, settings }),
     listRuns: async () =>
       toNow(

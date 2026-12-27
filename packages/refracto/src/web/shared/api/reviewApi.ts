@@ -18,6 +18,7 @@ import type {
   RunSummary,
   SearchResults,
   SomeoneDetails,
+  TeamDetails,
   TeamMember
 } from "../../../review/model.ts"
 import type {
@@ -51,7 +52,14 @@ export const reviewApi = createApi({
   ],
   refetchOnFocus: true,
   endpoints: (build) => ({
-    getProjects: build.query<readonly CompanyProjects[], void>({ query: () => "/projects", providesTags: ["Runs"] }),
+    getProjects: build.query<readonly CompanyProjects[], string>({
+      query: (text) => ({ url: "/projects", params: text ? { text } : undefined }),
+      providesTags: ["Runs"]
+    }),
+    getTeamProjects: build.query<TeamDetails, string>({
+      query: (id) => `/projects/teams/${encodeURIComponent(id)}`,
+      providesTags: ["Runs"]
+    }),
     getProject: build.query<Project, void>({ query: () => "/project", providesTags: ["Project"] }),
     getRuns: build.query<readonly RunSummary[], void>({ query: () => "/runs", providesTags: ["Runs"] }),
     getRun: build.query<RunDetails, string>({
@@ -257,6 +265,7 @@ export const {
   useGetPersonQuery,
   useGetProjectQuery,
   useGetProjectsQuery,
+  useGetTeamProjectsQuery,
   useGetReviewSettingsQuery,
   useGetRunQuery,
   useGetRunsQuery,
