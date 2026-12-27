@@ -2,6 +2,7 @@ import { Body1, Button, Subtitle1 } from "@fluentui/react-components"
 import { PeopleTeam48Regular } from "@fluentui/react-icons"
 import { useDocumentTitle } from "@mantine/hooks"
 import { useNavigate, useParams } from "@tanstack/react-router"
+import { omit } from "es-toolkit"
 import { plural } from "../../../../plural.ts"
 import { findProjects } from "../../../../review/projects.ts"
 import { describeError } from "../../../shared/api/describeError.ts"
@@ -11,6 +12,7 @@ import { DetailHeader } from "../../../shared/components/DetailHeader/DetailHead
 import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../shared/components/Placeholder/Placeholder.tsx"
 import { CardsSkeleton } from "../../../shared/components/skeletons/CardsSkeleton.tsx"
+import { useRecordOpened } from "../../../shared/hooks/useRecordOpened.ts"
 import { NewProjectButton } from "../components/NewProjectButton.tsx"
 import { NothingFound } from "../components/NothingFound.tsx"
 import { CARD_WIDTH, ProjectGrid } from "../components/ProjectGrid.tsx"
@@ -29,6 +31,9 @@ export function TeamProjectsPage() {
   const { currentData: team, error, isFetching, refetch } = useGetTeamProjectsQuery(teamId)
   const { filter, onFilterChange } = useProjectFilter()
   const look = team && describeTeamLook(team)
+  useRecordOpened(
+    team?.name ? { kind: "teams", team: { ...omit(team, ["canCreate", "projects"]), company: null } } : null
+  )
   useDocumentTitle(look ? `${look.label} - Refracto` : "Refracto")
 
   if (error && !team) {

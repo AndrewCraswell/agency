@@ -4,6 +4,7 @@ import { createDemoSource } from "../demo/createDemoSource.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { useDrafts } from "../src/web/shared/state/drafts.ts"
 import { preferences } from "../src/web/shared/state/preferences.ts"
+import { useRecentlyOpened } from "../src/web/shared/state/recentlyOpened.ts"
 import { StoryApp } from "../src/web/testing/StoryApp.tsx"
 import { network, serve } from "./network.ts"
 
@@ -43,6 +44,7 @@ export default definePreview({
     const change: ((demo: ReviewSource) => Partial<ReviewSource>) | undefined = parameters.source
     serve({ ...demo, ...change?.(demo) })
     useDrafts.setState({ drafts: {} })
+    useRecentlyOpened.setState({ opened: [] })
     preferences.resetAll()
     preferences.set("theme", globals.theme === "dark" ? "dark" : "light")
   },

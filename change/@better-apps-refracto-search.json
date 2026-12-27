@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Search for projects, teams, pull requests, commits, components, and stories, and find what you opened recently.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

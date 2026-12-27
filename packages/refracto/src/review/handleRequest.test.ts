@@ -105,13 +105,18 @@ describe("answering the review app", () => {
     expect([await source.loadEmailSettings(), await source.loadReviewSettings()]).toEqual(before)
   })
 
-  it("finds runs, stories to review, and components by any part of their name", async () => {
+  it("searches for every kind, or for the one that someone chose", async () => {
     expect(await ask("/api/search?text=TABS")).toMatchObject({
       status: 200,
       body: {
-        changes: [{ runId: "1042", changeId: "tabs--vertical", name: "Tabs vertical" }],
-        components: [{ name: "Tabs" }]
+        counts: { components: 1, stories: 1 },
+        results: [{ component: { name: "Tabs" } }, { story: { id: "tabs--vertical" } }]
       }
     })
+    expect(await ask("/api/search?text=tabs&kind=stories")).toMatchObject({
+      status: 200,
+      body: { results: [{ kind: "stories" }] }
+    })
+    expect(await ask("/api/search?text=tabs&kind=gossip")).toMatchObject({ status: 400 })
   })
 })

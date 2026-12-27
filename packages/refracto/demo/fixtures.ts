@@ -22,6 +22,7 @@ export type DemoRun = Omit<
   | "browser"
   | "canChangeReview"
   | "changes"
+  | "commit"
   | "comparedWith"
   | "counts"
   | "isOnMain"

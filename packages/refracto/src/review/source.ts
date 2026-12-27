@@ -6,6 +6,8 @@ import type {
   ComponentSummary,
   Conversation,
   EmailSettings,
+  FoundProject,
+  FoundTeam,
   Mention,
   Notice,
   PeopleGroupDetails,
@@ -19,6 +21,7 @@ import type {
   RunDetails,
   RunSummary,
   SomeoneDetails,
+  StoryOutline,
   TeamDetails,
   TeamMember
 } from "./model.ts"
@@ -74,6 +77,20 @@ export interface NewReviewRule {
 
 export type SignInProvider = "github" | "microsoft"
 
+/** Everything that people can search. Only what the person who is looking can open is in it. */
+export interface Searchable {
+  /** What needs someone comes first. */
+  projects: readonly FoundProject[]
+  /** The person's own teams come first. */
+  teams: readonly FoundTeam[]
+  /** The newest first. */
+  runs: readonly RunSummary[]
+  components: readonly ComponentSummary[]
+  stories: readonly StoryOutline[]
+  /** Finds what one of the stories looks like. */
+  findStoryPicture: (storyId: string) => Promise<Picture | null>
+}
+
 /** Everything the review app reads and does. The app's server is the same for every source. */
 export interface ReviewSource {
   /** The projects that the person can open, by company and team. With a text, only those that match it. */
@@ -81,6 +98,8 @@ export interface ReviewSource {
   /** One team with every project that the person can open. */
   loadTeamProjects(id: string): Promise<TeamDetails | null>
   loadProject(): Promise<Project>
+  /** Reads everything at once, because people search while they type. */
+  loadSearchable(): Promise<Searchable>
   /** The newest first. */
   listRuns(): Promise<readonly RunSummary[]>
   loadRun(id: string): Promise<RunDetails | null>

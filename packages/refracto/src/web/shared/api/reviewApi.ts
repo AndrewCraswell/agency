@@ -16,6 +16,7 @@ import type {
   ReviewSubmission,
   RunDetails,
   RunSummary,
+  SearchQuery,
   SearchResults,
   SomeoneDetails,
   TeamDetails,
@@ -94,7 +95,10 @@ export const reviewApi = createApi({
     findPeople: build.query<PeopleSearch, string>({ query: (text) => ({ url: "/people", params: { text } }) }),
     getPerson: build.query<SomeoneDetails, string>({ query: (id) => `/people/${encodeURIComponent(id)}` }),
     getGroup: build.query<PeopleGroupDetails, string>({ query: (id) => `/groups/${encodeURIComponent(id)}` }),
-    search: build.query<SearchResults, string>({ query: (text) => ({ url: "/search", params: { text } }) }),
+    search: build.query<SearchResults, SearchQuery>({
+      query: ({ text, kind }) => ({ url: "/search", params: { text, ...(kind && { kind }) } }),
+      providesTags: ["Components", "Runs"]
+    }),
 
     submitReview: build.mutation<void, { runId: string; submission: ReviewSubmission }>({
       query: ({ runId, submission }) => ({ url: `/runs/${runId}/review`, method: "POST", body: submission }),
@@ -270,6 +274,7 @@ export const {
   useGetRunsQuery,
   useGetTeamQuery,
   useInviteMutation,
+  useLazySearchQuery,
   useRemindReviewerMutation,
   useRemoveReviewerMutation,
   useRemoveReviewRuleMutation,
