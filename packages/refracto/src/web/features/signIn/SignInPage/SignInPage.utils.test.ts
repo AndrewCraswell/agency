@@ -5,8 +5,18 @@ const ORIGIN = "https://refracto.example.com"
 
 describe("findPage", () => {
   it("keeps a page of this website with everything behind it", () => {
-    expect(findPage("/projects/a1/runs/1042?comments=open#t3", ORIGIN)).toBe("/projects/a1/runs/1042?comments=open#t3")
+    const page = "/projects/a1/runs/1042?comments=open#t3"
+
+    expect(findPage(page, ORIGIN)).toBe(ORIGIN + page)
   })
+
+  it.each([`${ORIGIN}//evil.example.com`, "/.//evil.example.com", String.raw`${ORIGIN}/\evil.example.com`])(
+    "stays on this website with %s",
+    (page) => {
+      // What the browser makes of it, when it opens it from any page.
+      expect(new URL(findPage(page, ORIGIN), `${ORIGIN}/sign-in`).origin).toBe(ORIGIN)
+    }
+  )
 
   it.each([
     "https://evil.example.com/runs",
@@ -15,7 +25,7 @@ describe("findPage", () => {
     "javascript:alert(1)",
     "https://"
   ])("doesn’t lead to %s", (page) => {
-    expect(findPage(page, ORIGIN)).toBe("/")
+    expect(findPage(page, ORIGIN)).toBe(`${ORIGIN}/`)
   })
 })
 

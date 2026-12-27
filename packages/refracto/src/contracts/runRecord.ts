@@ -200,8 +200,10 @@ export interface RunRecord {
   /** The ones among them that a file didn't load from, or not in time, so some stories may be missing a font or an image. */
   unreachableHosts: readonly string[]
   results: readonly StoryResult[]
-  /** Only in runs that were joined from parts. A review reads the size from the picture itself when it isn't here. */
+  /** Older runs don't have it. A review reads the size from the picture itself when it isn't here. */
   pictureSizes?: PictureSizes
+  /** The pictures that weren't in the blob store when the run was saved, so a review doesn't look for them. */
+  missingPictures?: readonly string[]
   /** The rules that stories in this run pass. A rule that a story brings itself isn't here. */
   passedRules?: Readonly<Record<string, RuleDetails>>
   /** Null until someone submits a review. */

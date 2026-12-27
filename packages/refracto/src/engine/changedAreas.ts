@@ -13,6 +13,16 @@ interface Bounds {
   bottom: number
 }
 
+/** The squares that hold a different pixel, by their number. They are counted row by row. */
+interface ChangedCells {
+  columns: number
+  rows: number
+  /** In the order of their first different pixel. */
+  found: readonly number[]
+  /** The exact bounds of the different pixels in each square. */
+  bounds: ReadonlyMap<number, Bounds>
+}
+
 /** Draws boxes around the pixels that differ. Changes that are close together share a box. */
 export function findChangedAreas(before: Uint8Array, after: Uint8Array, width: number, height: number): Box[] {
   const cells = findChangedCells(before, after, width, height)
@@ -29,72 +39,86 @@ export function findChangedAreas(before: Uint8Array, after: Uint8Array, width: n
     .map(({ left, top, right, bottom }) => [left, top, right - left + 1, bottom - top + 1])
 }
 
-/** Finds the exact bounds of the different pixels in each square, by the square's column and row. */
-function findChangedCells(before: Uint8Array, after: Uint8Array, width: number, height: number): Map<string, Bounds> {
-  const cells = new Map<string, Bounds>()
+function findChangedCells(before: Uint8Array, after: Uint8Array, width: number, height: number): ChangedCells {
+  const columns = Math.ceil(width / CELL)
+  const bounds = new Map<number, Bounds>()
+  const [pixelsBefore, pixelsAfter] = [readPixels(before), readPixels(after)]
 
   for (let y = 0; y < height; y += 1) {
+    const row = y * width
+    const cellRow = Math.floor(y / CELL) * columns
+
     for (let x = 0; x < width; x += 1) {
-      const start = (y * width + x) * 4
+      if (pixelsBefore[row + x] === pixelsAfter[row + x]) {
+        continue
+      }
 
-      const isSame =
-        before[start] === after[start] &&
-        before[start + 1] === after[start + 1] &&
-        before[start + 2] === after[start + 2] &&
-        before[start + 3] === after[start + 3]
+      const cell = cellRow + Math.floor(x / CELL)
+      const known = bounds.get(cell)
 
-      if (!isSame) {
-        const key = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`
-        const pixel = { left: x, top: y, right: x, bottom: y }
-        cells.set(key, join(cells.get(key) ?? pixel, pixel))
+      if (known) {
+        known.left = Math.min(known.left, x)
+        known.right = Math.max(known.right, x)
+        known.bottom = y
+      } else {
+        bounds.set(cell, { left: x, top: y, right: x, bottom: y })
       }
     }
   }
 
-  return cells
+  return { columns, rows: Math.ceil(height / CELL), found: [...bounds.keys()], bounds }
+}
+
+/** Reads each pixel as one number, which is faster to compare than four. */
+function readPixels(data: Uint8Array): Uint32Array {
+  // A number can only start at every fourth byte of the memory.
+  const aligned = data.byteOffset % 4 === 0 ? data : data.slice()
+
+  return new Uint32Array(aligned.buffer, aligned.byteOffset, aligned.byteLength / 4)
 }
 
 /** Joins squares that are at most `distance` squares apart. */
-function groupCells(cells: ReadonlyMap<string, Bounds>, distance: number): Bounds[] {
-  const waiting = new Map(cells)
+function groupCells({ columns, rows, found, bounds }: ChangedCells, distance: number): Bounds[] {
+  const isWaiting = new Uint8Array(columns * rows)
   const groups: Bounds[] = []
 
-  for (const [first] of cells) {
-    let bounds = waiting.get(first)
+  for (const cell of found) {
+    isWaiting[cell] = 1
+  }
 
-    if (!bounds) {
+  for (const first of found) {
+    if (isWaiting[first] === 0) {
       continue
     }
 
-    waiting.delete(first)
+    isWaiting[first] = 0
     const queue = [first]
+    let group = bounds.get(first)!
 
-    for (const key of queue) {
-      for (const neighbor of listNeighbors(key, distance)) {
-        const found = waiting.get(neighbor)
+    // The list grows while this goes through it.
+    for (const cell of queue) {
+      const column = cell % columns
+      const row = Math.floor(cell / columns)
+      const lastColumn = Math.min(column + distance, columns - 1)
+      const lastRow = Math.min(row + distance, rows - 1)
 
-        if (found) {
-          waiting.delete(neighbor)
-          queue.push(neighbor)
-          bounds = join(bounds, found)
+      for (let y = Math.max(row - distance, 0); y <= lastRow; y += 1) {
+        for (let x = Math.max(column - distance, 0); x <= lastColumn; x += 1) {
+          const neighbor = y * columns + x
+
+          if (isWaiting[neighbor] === 1) {
+            isWaiting[neighbor] = 0
+            queue.push(neighbor)
+            group = join(group, bounds.get(neighbor)!)
+          }
         }
       }
     }
 
-    groups.push(bounds)
+    groups.push(group)
   }
 
   return groups
-}
-
-function* listNeighbors(key: string, distance: number): Generator<string> {
-  const [column = 0, row = 0] = key.split(",").map(Number)
-
-  for (let y = row - distance; y <= row + distance; y += 1) {
-    for (let x = column - distance; x <= column + distance; x += 1) {
-      yield `${x},${y}`
-    }
-  }
 }
 
 function join(a: Bounds, b: Bounds): Bounds {

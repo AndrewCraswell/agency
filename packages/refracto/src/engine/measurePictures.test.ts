@@ -19,7 +19,7 @@ const captured = (visual: VisualResult, ignored?: IgnoredElements): StoryOutcome
   content: null
 })
 
-it("measures every picture that a review shows, and leaves out the ones that are gone", async () => {
+it("measures every picture that a review shows, and names the ones that are gone", async () => {
   const blobs = imagesIn(memoryObjects())
 
   const saved = [
@@ -39,7 +39,7 @@ it("measures every picture that a review shows, and leaves out the ones that are
     saved.map((hash, index) => blobs.write(hash, PNG.sync.write(new PNG({ width: 10 + index, height: 8 }))))
   )
 
-  const sizes = await measurePictures(
+  const measured = await measurePictures(
     [
       createResult({ baseline: null, outcome: captured({ status: "unchanged", image: "same", unstable: false }) }),
       createResult({
@@ -66,5 +66,8 @@ it("measures every picture that a review shows, and leaves out the ones that are
     blobs
   )
 
-  expect(sizes).toEqual(Object.fromEntries(saved.map((hash, index) => [hash, [10 + index, 8]])))
+  expect(measured).toEqual({
+    pictureSizes: Object.fromEntries(saved.map((hash, index) => [hash, [10 + index, 8]])),
+    missingPictures: ["gone"]
+  })
 })

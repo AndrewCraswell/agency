@@ -29,6 +29,21 @@ const SPACE = /\s+/y
 const FLAGS = /[a-z]*/y
 const MARK = /=>|\+\+|--|\.\.\.|\?\?|\?\.(?!\d)|[^]/uy
 
+/** What each of the first 128 characters starts, apart from those that depend on what is around them. */
+const STARTS = Array.from({ length: 128 }, (_, code): PartKind | null => {
+  const character = String.fromCharCode(code)
+
+  if ("/`}\"'.".includes(character)) {
+    return null
+  }
+
+  if (/\s/.test(character)) {
+    return "space"
+  }
+
+  return /[\w$]/.test(character) ? "word" : "mark"
+})
+
 const BEFORE_CONDITION = new Set(["if", "while", "for", "with"])
 
 /** Words with a value after them. A slash then starts a regular expression, and a brace an object. */
@@ -126,6 +141,13 @@ function isComment(text: string, index: number): boolean {
 }
 
 function nameKind(text: string, index: number, { open, last, closed }: Reader): PartKind {
+  // Almost every part starts with one of these, and a script has millions of parts.
+  const start = STARTS[text.charCodeAt(index)]
+
+  if (start) {
+    return start
+  }
+
   const character = text[index]!
 
   if (isComment(text, index)) {
@@ -163,10 +185,11 @@ function findEndOfPart(text: string, start: number, kind: PartKind): number | nu
       return findEndOfString(text, start)
     case "template":
       return findEndOfTemplateText(text, start + 1)
+    case "word":
+      return findEndOfWord(text, start)
     case "mark":
-    case "space":
-    case "word": {
-      const pattern = { mark: MARK, space: SPACE, word: WORD }[kind]
+    case "space": {
+      const pattern = kind === "mark" ? MARK : SPACE
       pattern.lastIndex = start
       pattern.test(text)
 
@@ -277,6 +300,24 @@ function isValueNext(last: string, closed: Bracket): boolean {
 
 function isWord(part: string): boolean {
   return /^[\p{ID_Continue}$.]*[\p{ID_Continue}$]/u.test(part)
+}
+
+function findEndOfWord(text: string, start: number): number {
+  let end = start
+
+  while (STARTS[text.charCodeAt(end)] === "word") {
+    end += 1
+  }
+
+  // A number can have dots, and other languages have more letters.
+  if (end > start && text.charCodeAt(end) < STARTS.length && !/\d/.test(text[start]!)) {
+    return end
+  }
+
+  WORD.lastIndex = start
+  WORD.test(text)
+
+  return WORD.lastIndex
 }
 
 function findEndOfComment(text: string, start: number): number | null {

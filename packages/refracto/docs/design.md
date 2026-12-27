@@ -252,8 +252,10 @@ the contract is wrong and changes first.
 - Adding an adapter to an existing area needs no engine change. The container and R2 were the test. The container needed none.
   R2 split `RecordStore` in two, because runs live in the bucket and baselines in git, and gave `read` an optional length, so
   that the dashboard can learn a picture's size without downloading it.
-- Even that took about 7 seconds for the 190 pictures of a run with 93 changed stories. So `refracto merge` saves the sizes
-  with the run, and the dashboard only reads the pictures of older runs.
+- Even that took about 7 seconds for the 190 pictures of a run with 93 changed stories. A Worker waits for six files at a time,
+  and Cloudflare runs several copies of it, which don't share what they remember. So a run is saved with the sizes of its
+  pictures, and with the names of those that are missing. The dashboard then reads two files, however many stories changed. It
+  only looks at the pictures of older runs.
 - Built-in adapters use only the public contracts, enforced by lint.
 - Nothing is built for a hypothetical adapter. Known strains are written down below instead.
 
@@ -1447,6 +1449,11 @@ The diff library, worker count, web server, and terminal review can all change w
 Already approved or in the stack guide: `commander`, `lilconfig`, `axe-core`, `zod`, `@clack/prompts`, `picocolors`, Playwright,
 `pixelmatch` and `pngjs` with `@types/pngjs` for comparing images, and `@aws-sdk/client-s3` and `better-auth` in the
 Cloudflare package only.
+
+Refracto reads Chromium's own screenshots and writes the pictures of differences itself, in `pngFiles.ts`, because that takes
+about a third of the time. `pngjs` reads every other PNG file. `sharp` and `odiff` may be faster still, but each needs a
+program built for every system.
+
 The review app uses Fluent UI v9. Its libraries are development dependencies, because the package ships the built app.
 
 These need approval before the adapters that use them are built:

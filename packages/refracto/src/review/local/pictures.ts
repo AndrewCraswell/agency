@@ -9,37 +9,69 @@ export type FindPicture = (hash: string, background: string) => Promise<Picture 
 
 export interface PictureFinder {
   find: FindPicture
-  /** Saves reading the pictures that the run already has the sizes of. */
+  /** Saves looking at the pictures that the run already knows about. */
   learnSizes(this: void, run: RunRecord): void
 }
 
+type Size = Pick<Picture, "height" | "width">
+
 /** The addresses of the pictures start with `address`. */
 export function createPictureFinder(blobs: BlobStore, address = ""): PictureFinder {
-  const sizes = new Map<string, { width: number; height: number }>()
+  /** Null for a picture that a run says is missing. */
+  const sizes = new Map<string, Size | null>()
+  /** A review asks for some pictures more than once at the same time. */
+  const reading = new Map<string, Promise<Size | null>>()
 
-  const find: FindPicture = async (hash, background) => {
-    const size = sizes.get(hash) ?? readPngSize(await blobs.read(hash, PNG_HEADER_BYTES))
+  async function readSize(hash: string): Promise<Size | null> {
+    try {
+      const size = readPngSize(await blobs.read(hash, PNG_HEADER_BYTES))
 
-    if (!size) {
-      return null
-    }
+      if (size) {
+        sizes.set(hash, size)
+      }
 
-    sizes.set(hash, size)
-
-    return {
-      url: `${address}/api/pictures/${hash}`,
-      ...(blobs.previews && size.width > PREVIEW_WIDTH && { previewUrl: `${address}${PREVIEWS}${hash}` }),
-      ...size,
-      scale: 1,
-      background
+      return size
+    } finally {
+      // A missing picture can come back while the app is open, so the next one to ask looks again.
+      reading.delete(hash)
     }
   }
 
+  async function findSize(hash: string): Promise<Size | null> {
+    const known = sizes.get(hash)
+
+    if (known !== undefined) {
+      return known
+    }
+
+    const size = reading.get(hash) ?? readSize(hash)
+    reading.set(hash, size)
+
+    return size
+  }
+
   return {
-    find,
-    learnSizes({ pictureSizes = {} }) {
+    async find(hash, background) {
+      const size = await findSize(hash)
+
+      return (
+        size && {
+          url: `${address}/api/pictures/${hash}`,
+          ...(blobs.previews && size.width > PREVIEW_WIDTH && { previewUrl: `${address}${PREVIEWS}${hash}` }),
+          ...size,
+          scale: 1,
+          background
+        }
+      )
+    },
+    learnSizes({ missingPictures = [], pictureSizes = {} }) {
       for (const [hash, [width, height]] of Object.entries(pictureSizes)) {
         sizes.set(hash, { width, height })
+      }
+
+      // Another run can have found the picture.
+      for (const hash of missingPictures.filter((missing) => !sizes.has(missing))) {
+        sizes.set(hash, null)
       }
     }
   }

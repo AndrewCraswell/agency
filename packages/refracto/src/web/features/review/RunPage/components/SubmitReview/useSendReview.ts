@@ -10,6 +10,7 @@ import { EMPTY_COMMENT } from "../../../../../shared/components/CommentBox/comme
 import { useInviteGuests } from "../../../../../shared/components/CommentBox/useInviteGuests.ts"
 import { useMe } from "../../../../../shared/hooks/useMe.ts"
 import { useNotify } from "../../../../../shared/hooks/useNotify.tsx"
+import { projectAddress } from "../../../../../shared/projectAddress.ts"
 import { useDrafts } from "../../../../../shared/state/drafts.ts"
 import type { Review } from "../../../useReview.ts"
 import { keepReview, takeReview } from "./pendingReview.ts"
@@ -40,7 +41,7 @@ export function useSendReview(run: RunDetails, review: Review) {
   const [result, setResult] = useQueryState("connection", parseAsStringLiteral(RESULTS))
   /** How connecting went, until someone closes the message about it. */
   const [returnedWith, setReturnedWith] = useState(result)
-  const owner = me && { runId: run.id, personId: me.id }
+  const owner = me && { project: projectAddress, runId: run.id, personId: me.id }
   const problem = error ? describeError(error) : null
 
   const obstacle = findObstacle({

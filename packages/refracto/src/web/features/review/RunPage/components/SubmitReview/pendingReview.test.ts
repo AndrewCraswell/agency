@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { keepReview, takeReview } from "./pendingReview.ts"
 
-const OWNER = { runId: "1042", personId: "ada" }
+const OWNER = { project: "/projects/shop", runId: "1042", personId: "ada" }
 const SUBMISSION = { verdicts: { "button--primary": { light: "approved" as const } }, acceptedIssues: {}, note: "" }
 const NOW = 1_800_000_000_000
 const MINUTE = 60_000
@@ -25,7 +25,8 @@ describe("takeReview", () => {
 
   it.each([
     { name: "another person", owner: { ...OWNER, personId: "bob" } },
-    { name: "another run", owner: { ...OWNER, runId: "1041" } }
+    { name: "another run", owner: { ...OWNER, runId: "1041" } },
+    { name: "a run with the same ID in another project", owner: { ...OWNER, project: "/projects/bank" } }
   ])("keeps it from $name", ({ owner }) => {
     keepReview(OWNER, SUBMISSION, NOW)
 

@@ -221,7 +221,8 @@ const part = z.object({
     externalHosts: z.array(z.string()),
     unreachableHosts: z.array(z.string()),
     results: z.array(result),
-    pictureSizes: z.never("Only a joined run has the sizes of its pictures.").optional(),
+    pictureSizes: z.never("Only a whole run has the sizes of its pictures.").optional(),
+    missingPictures: z.never("Only a whole run knows which pictures are missing.").optional(),
     passedRules: passedRules.optional(),
     review: z.null()
   }),
