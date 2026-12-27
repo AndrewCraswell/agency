@@ -6,8 +6,8 @@ import type { RunFlags } from "./runCommand.ts"
 /** Asks the farm for machines, so that they can start while the Storybook is built. */
 export async function startFarm(
   farm: CaptureFarm,
-  { machines, project, targetMs }: Pick<ResolvedConfig, "machines" | "project" | "targetMs">,
+  { machines, targetMs }: Pick<ResolvedConfig, "machines" | "targetMs">,
   { onlyChanged = false }: Pick<RunFlags, "onlyChanged">
 ): Promise<FarmSession> {
-  return farm.open({ project, machines, targetMs, isPartial: onlyChanged, program: await readMachineProgram() })
+  return farm.open({ machines, targetMs, isPartial: onlyChanged, program: await readMachineProgram() })
 }

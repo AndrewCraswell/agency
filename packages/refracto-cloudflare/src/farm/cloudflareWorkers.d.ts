@@ -49,6 +49,7 @@ declare module "cloudflare:workers" {
   }
 
   export abstract class WorkerEntrypoint<Environment, Props> {
+    constructor(context: { readonly props: Props }, environment: Environment)
     protected readonly ctx: { readonly props: Props }
     protected readonly env: Environment
   }

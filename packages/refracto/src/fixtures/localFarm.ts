@@ -6,6 +6,7 @@ import { onTestFinished } from "vite-plus/test"
 import { answerObject } from "../farm/answerObject.ts"
 import { createCoordinator, type Coordinator, type LastRun, type RunPlan } from "../farm/coordinator.ts"
 import { farmAt } from "../farm/farmAt.ts"
+import { readProjectPath } from "../farm/projectPath.ts"
 import { waitForObject } from "../farm/waitForObject.ts"
 import { memoryObjects } from "./memoryObjects.ts"
 
@@ -83,7 +84,9 @@ export async function startLocalFarm({
     machines.push(machine)
   }
 
-  const address = await serve(async (request) => {
+  const address = await serve(async (incoming) => {
+    const { request } = readProjectPath(incoming)!
+
     if (request.headers.get("authorization") !== `Bearer ${LOCAL_FARM_KEY}`) {
       return new Response("Wrong key", { status: 401 })
     }
@@ -128,7 +131,7 @@ export async function startLocalFarm({
   onTestFinished(() => machines.forEach((machine) => machine.kill()))
 
   return {
-    ...farmAt({ address, key: LOCAL_FARM_KEY }),
+    ...farmAt({ address, key: LOCAL_FARM_KEY, organization: "contoso", project: "fake" }),
     objects,
     /** Why machines broke. The farm puts others in their place, so the results don't show it. */
     problems

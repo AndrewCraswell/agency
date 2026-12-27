@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Show content that the browser leaves out until someone scrolls to it (`content-visibility: auto`). Pages with a lot of it are also captured much faster.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

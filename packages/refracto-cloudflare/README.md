@@ -10,21 +10,24 @@ also [capture on many machines at once](#capture-on-a-farm).
 import { defineConfig } from "@better-apps/refracto"
 import { localFiles } from "@better-apps/refracto/adapters/localFiles"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
+import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import { r2 } from "@repo/refracto-cloudflare/r2"
 import { storybooksIn } from "@repo/refracto-cloudflare/storybooksIn"
 
-const objects = r2({ accountId, bucket, accessKeyId, secretAccessKey })
+const bucket = r2({ accountId, bucket: "refracto", accessKeyId, secretAccessKey })
+const objects = projectObjects(bucket, { organization: "acme", project: "shop" })
 
 export default defineConfig({
   blobs: imagesIn(objects),
-  records: { ...localFiles(), ...runsIn(objects, "shop") },
-  storybooks: storybooksIn(objects, "shop")
+  records: { ...localFiles(), ...runsIn(objects) },
+  storybooks: storybooksIn(objects)
 })
 ```
 
 The approved baselines stay in git. The keys come from an R2 API token that can read and write objects in this one
-bucket. Everything a team saves is in three folders: `images/` and `previews/`, which all projects share, and
-`projects/<project>/`.
+bucket. Everything of a project is in one folder, `<organization>/<project>/`, and nothing that Refracto does for this
+project can reach outside of it. Both are IDs that you choose once: up to 20 small letters and digits. They can't change
+later, because the files don't move along.
 
 ## Host the dashboard
 
@@ -36,13 +39,14 @@ bucket. Everything a team saves is in three folders: `images/` and `previews/`, 
 | `ASSETS`                                      | The built review app, from `packages/refracto/dist/web`. Send every address to the Worker first, because one Worker answers for two sites. Answer unknown addresses with `index.html`                                                                            |
 | `ADDRESS`                                     | The dashboard's own address, such as `https://refracto.example.com`                                                                                                                                                                                              |
 | `STORYBOOK_ADDRESS`                           | Another address of the same Worker, which shows the Storybooks. Use the Worker's own `workers.dev` address here and your own domain for the dashboard, so that browsers treat them as separate sites. With a star, [each run gets its own](#storybooks-of-forks) |
+| `ORGANIZATION` and `PROJECT_ID`               | The two IDs from the config above                                                                                                                                                                                                                                |
 | `PROJECT`                                     | The project's name in its Refracto config, or in its `package.json`                                                                                                                                                                                              |
 | `REPOSITORY`                                  | The owner and the name on GitHub, such as `ada/shop`                                                                                                                                                                                                             |
 | `FOLDER`                                      | The project's folder in the repository                                                                                                                                                                                                                           |
 | `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` | From the GitHub App below. The second one is a secret                                                                                                                                                                                                            |
-| `SIGN_IN_SECRET`                              | A long random text that encrypts the cookies. A secret                                                                                                                                                                                                           |
+| `SIGN_IN_SECRET`                              | A random text with at least 32 characters that encrypts the cookies. A secret                                                                                                                                                                                    |
 
-Turn on the `nodejs_compat` setting. The Worker is about 480 KB compressed. If a setting is missing, the dashboard's
+Turn on the `nodejs_compat` setting. The Worker is about 650 KB compressed. If a setting is missing, the dashboard's
 page names it.
 
 These are the settings for Cloudflare's `cf` CLI, in a `cloudflare.config.ts`:
@@ -76,11 +80,72 @@ Virginia, all of them did.
 The GitHub App needs read and write access to **Contents**, and read access to **Email addresses**. Its callback address
 is `<ADDRESS>/auth/callback/github`. Install it on the repository.
 
+### Several companies in one dashboard
+
+This isn't finished. The server's part works, but the pages for signing in, connecting GitHub, and setting up a company
+are missing. Keep the dashboard of one project until then.
+
+With `SIGN_IN` set to `workos`, one dashboard serves many companies. People sign in through [WorkOS](https://workos.com)
+with GitHub, Google, or a code by email. The Worker finds each project in its own database, so it doesn't need
+`ORGANIZATION`, `PROJECT`, `REPOSITORY`, and `FOLDER`. It needs these instead:
+
+| Name               | What it is                                                                                         |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| `DATABASE`         | A D1 database, as in `DATABASE: bindings.d1({ name: "refracto" })`                                 |
+| `WORKOS_CLIENT_ID` | The client ID of the WorkOS environment                                                            |
+| `WORKOS_API_KEY`   | An API key of the same environment. It is a secret                                                 |
+| `PROJECT_ID`       | Only for a dashboard that had one project before. Links without a project keep leading to this one |
+
+Create the database near the Worker's `placement`. Then add its tables, and do it again before each new version of the
+Worker:
+
+```sh
+cf d1 migrations apply <database-id> --dir packages/refracto-cloudflare/migrations
+```
+
+Looking at runs takes no GitHub account. To approve changes, people connect theirs, because an approval is a commit in
+their name. The GitHub App for this needs read and write access to **Contents**, and nothing else. Its callback address
+is `<ADDRESS>/auth/connections/github.com/callback`. Each company installs it on its own repositories. A connected
+account stays in the person's browser, encrypted with `SIGN_IN_SECRET`, so a new secret disconnects everyone.
+
+In WorkOS:
+
+- Add `<ADDRESS>/auth/callback` as a redirect address.
+- Turn on GitHub, Google, and Magic Auth, and require people to confirm their email address. An invitation to a project
+  goes to an address, so nobody may sign in with one that isn't theirs.
+- Let access tokens last 5 minutes. Someone who loses their access keeps their pages for as long as that.
+- Add the roles `admin`, `reviewer`, and `viewer`. Someone with any other role can only look.
+
+Every address of a project starts with `/projects/<id>/`. To save a project's runs from GitHub, set `REFRACTO_ADDRESS`
+to `<ADDRESS>/projects/<id>`, so that the links in its pull requests lead there.
+
+To change the tables, edit `src/database/schema.ts` and run `pnpm db:generate --name <what changed>`.
+
 ## Who can do what
+
+In a dashboard of one project:
 
 - Whoever can see the repository on GitHub can open the dashboard and the Storybooks.
 - Whoever can push to the repository can review. An approval is a commit with the reviewer's own access, so GitHub
   checks it again, and the rules for protected branches apply.
+
+In a dashboard of several companies:
+
+- Admins can open and review every project of their company.
+- Reviewers can review, and viewers can only look. They see the projects that are open to everyone in the company, and
+  those of their teams. A team decides which projects someone sees, and not what they may do there.
+- A guest only has the projects that they were invited to, as a reviewer or a viewer.
+- People without any of these roles can still get in through the repository, once they have connected their account.
+  Whoever can push to it can review, and whoever can read a private repository can look. This only counts for projects
+  that are open to everyone in the company.
+- Nobody approves with their role alone. They also have to be able to push to the repository.
+- Someone whom an admin removes can't review from that moment, and can't look after at most 5 minutes. They stay out,
+  even with a new account for the same address, until an admin invites them again. Someone whom the company switches off
+  in WorkOS stays out in the same way. In both cases, being able to push doesn't let them back in.
+- A project that someone can't open looks as if it didn't exist.
+
+In both:
+
 - Nobody can approve changes on the main branch, or on a fork. For a fork, accept the changes on your computer.
 - Nobody can open the Storybook of a pull request from a fork, unless
   [each run has an address of its own](#storybooks-of-forks). Its pictures and results are in the dashboard.
@@ -105,11 +170,11 @@ repository on GitHub:
 `src/farm/farmWorker.ts` is a Worker that starts containers for each run and stops them when the last screenshot is
 done. It needs Cloudflare's Workers Paid plan. It has these connections and settings:
 
-| Name           | What it is                                                                                               |
-| -------------- | -------------------------------------------------------------------------------------------------------- |
-| `BUCKET`       | An R2 bucket for pictures and Storybooks. It can be the dashboard's                                      |
-| `KEY`          | A long random text that lets your own computer in. A secret. Leave it out if only GitHub uses the farm   |
-| `REPOSITORIES` | The repositories on GitHub whose workflows may use the farm, with a comma between them, as in `ada/shop` |
+| Name       | What it is                                                                                                                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BUCKET`   | An R2 bucket for pictures and Storybooks. It can be the dashboard's                                                                                                                                       |
+| `KEY`      | A long random text that lets your own computer in, for every project in the list. A secret. Leave it out if only GitHub uses the farm, or if several companies share it                                   |
+| `PROJECTS` | The projects that may use the farm, each with the repository on GitHub whose workflows may do so, as in `acme/shop=ada/shop, acme/blog=ada/shop`. Leave out the repository if a project only uses the key |
 
 First, put the image for the machines in Cloudflare's registry. It draws exactly like the
 [capture image](../refracto-container/README.md), because it is made from it:
@@ -139,7 +204,7 @@ export default defineConfig({
     env: {
       BUCKET: bindings.r2({ name: "refracto-farm" }),
       KEY: bindings.secret(),
-      REPOSITORIES: bindings.text("ada/shop")
+      PROJECTS: bindings.text("acme/shop=ada/shop")
     },
     exports: {
       FarmMachine: exports.durableObject({ storage: "sqlite", container: farm }),
@@ -153,7 +218,8 @@ export default defineConfig({
 Then name the farm in the project's [Refracto config](../refracto/README.md#capture-on-a-farm). A new version of
 Refracto works with the same image. Build a new one only when the capture image changes.
 
-The farm keeps each Storybook that it gets in `files/`. Let the bucket delete what is in there after 30 days with an
+The farm keeps each Storybook that it gets in the project's folder, such as `acme/shop/files/`. Let the bucket delete
+what is in there after 30 days with an
 [object lifecycle rule](https://developers.cloudflare.com/r2/buckets/object-lifecycles/). A run brings along what it
 needs, so it works without the older files. Leave `images/` alone, because the approved screenshots are in there.
 

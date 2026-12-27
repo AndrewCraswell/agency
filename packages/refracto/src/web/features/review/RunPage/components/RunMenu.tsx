@@ -46,8 +46,8 @@ export function RunMenu({ run }: RunMenuProps) {
   }
 
   function handleCopyLink() {
-    const { href } = router.buildLocation({ to: "/runs/$runId", params: { runId: id } })
-    void copy("link", new URL(href, window.location.origin).href)
+    const { publicHref } = router.buildLocation({ to: "/runs/$runId", params: { runId: id } })
+    void copy("link", new URL(publicHref, window.location.origin).href)
   }
 
   return (

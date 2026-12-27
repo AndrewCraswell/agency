@@ -5,6 +5,7 @@ import { useState } from "react"
 import { GlobalSearch } from "../../../features/search/GlobalSearch.tsx"
 import { Hint } from "../../../shared/components/Hint/Hint.tsx"
 import { Logo } from "../../../shared/components/Logo/Logo.tsx"
+import { projectAddress } from "../../../shared/projectAddress.ts"
 import { AccountMenu } from "./AccountMenu.tsx"
 import { useTopBarStyles } from "./TopBar.styles.ts"
 
@@ -21,7 +22,7 @@ export function TopBar({ onShowShortcuts }: TopBarProps) {
     <header data-part="top-bar" className={mergeClasses(classes.bar, isSearching && classes.searching)}>
       <Link
         appearance="subtle"
-        href="/runs"
+        href={`${projectAddress}/runs`}
         aria-label="Refracto"
         className={mergeClasses(classes.home, isSearching && classes.aside)}
         onClick={(event) => {

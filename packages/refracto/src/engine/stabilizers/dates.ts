@@ -10,11 +10,38 @@ export const dates: Stabilizer = {
     const RealDate = Date
     const { value: getTime } = Object.getOwnPropertyDescriptor(RealDate.prototype, "getTime") ?? {}
 
+    // Libraries that make up names and numbers often start from the time at which their code loads. So the clock stands
+    // still until all of the story's code is there. An iframe doesn't say when that is, so its clock runs from the start.
+    const started = globalThis.__REFRACTO__?.started
+    let startedAt = started ? null : 0
+
+    // Code that waits for the time to pass while it loads would wait forever. Large Storybooks look at the clock about a
+    // thousand times while they load, and a loop does so far more often. One that pauses in between needs longer.
+    const mostLooks = 10_000
+    const mostMs = 10_000
+    let looks = 0
+
+    function startClock() {
+      startedAt ??= performance.now()
+    }
+
+    void started?.then(startClock)
+
+    function measureTime(): number {
+      looks += 1
+
+      if (looks > mostLooks || performance.now() > mostMs) {
+        startClock()
+      }
+
+      return startedAt === null ? 0 : Math.floor(performance.now() - startedAt)
+    }
+
     /** Every number the page got from this clock. */
     const readings = new Set<number>()
 
     function now(): number {
-      const time = startTime + Math.floor(performance.now())
+      const time = startTime + measureTime()
       // Dates that a story supplies itself are nearly always whole seconds, so the clock never shows one.
       const reading = time % 1000 === 0 ? time + 1 : time
       readings.add(reading)
