@@ -125,6 +125,7 @@ export function companyRecords(database: D1Database) {
       const found = await orm
         .select({
           isRemoved: isTrue(exists(removal)),
+          isOpenToEveryone: projects.isOpenToEveryone,
           isInAudience: isTrue(sql`${projects.isOpenToEveryone} or ${exists(team)}`),
           guestRole: guests.role
         })

@@ -54,10 +54,16 @@ it("sends people to GitHub, and remembers them when they come back", async () =>
   const back = keepCookies(await signIn.finish(toRequest(`/auth/callback/github?code=one-time&state=${state}`)))
 
   expect(new URL(back.headers.get("location")!, ADDRESS).pathname).toBe("/runs/7")
-  expect(await signIn.findSession(toRequest("/runs/7"))).toEqual({
-    reviewer: { id: expect.any(String), name: "Ada Kowalski", email: "ada@example.com", token: "token-of-ada" },
-    renewedCookie: null
-  })
+
+  const session = await signIn.findSession(toRequest("/runs/7"))
+
+  if (!session || session === "unknown") {
+    throw new Error("Expected someone who is signed in.")
+  }
+
+  expect(session.reviewer).toMatchObject({ id: expect.any(String), name: "Ada Kowalski", email: "ada@example.com" })
+  expect(await session.reviewer.accounts.get("github.com")?.findToken()).toBe("token-of-ada")
+  expect(session.readCookies()).toEqual([])
 })
 
 it("doesn't sign anyone in who didn't start here", async () => {

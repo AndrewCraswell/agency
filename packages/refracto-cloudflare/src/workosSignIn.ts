@@ -375,7 +375,10 @@ export function workosSignIn({ address, workos, secret }: WorkosSignInOptions): 
       const { user, renewedCookie } = open
       const name = user.name || [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email
 
-      return { reviewer: { id: user.id, name, email: user.email, token: null }, renewedCookie }
+      return {
+        reviewer: { id: user.id, name, email: user.email, accounts: new Map() },
+        readCookies: () => (renewedCookie ? [renewedCookie] : [])
+      }
     }
   }
 }

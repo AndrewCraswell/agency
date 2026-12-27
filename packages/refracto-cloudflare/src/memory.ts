@@ -26,6 +26,9 @@ export function createMemory<Value>({ lifeMs, most = 500 }: MemoryOptions) {
       known.set(key, { value, endsAt: Date.now() + lifeMs })
 
       return value
+    },
+    forget(key: string) {
+      known.delete(key)
     }
   }
 }

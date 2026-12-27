@@ -73,6 +73,16 @@ async function comeBack(browser: Browser, page = "/runs/7?view=split&zoom=2", pr
   return { address, back: browser.keepCookies(back) }
 }
 
+async function readSession(request: Request, from = signIn) {
+  const session = await from.findSession(request)
+
+  if (!session || session === "unknown") {
+    throw new Error("Expected someone who is signed in.")
+  }
+
+  return session
+}
+
 const readLocation = (response: Response) => response.headers.get("location")
 const readMessage = async (response: Response) => (await response.json()).message
 
@@ -101,10 +111,15 @@ it.each([
   expect(address.searchParams.get("provider")).toBe(provider)
   expect(address.searchParams.get("code_challenge_method")).toBe("S256")
   expect(readLocation(back)).toBe(`${ADDRESS}/runs/7?view=split&zoom=2`)
-  expect(await signIn.findSession(browser.toRequest("/runs/7"))).toEqual({
-    reviewer: { id: expect.stringMatching(/^user_/), name: "Ada Kowalski", email: ADA.email, token: null },
-    renewedCookie: null
+  const session = await readSession(browser.toRequest("/runs/7"))
+
+  expect(session.reviewer).toEqual({
+    id: expect.stringMatching(/^user_/),
+    name: "Ada Kowalski",
+    email: ADA.email,
+    accounts: new Map()
   })
+  expect(session.readCookies()).toEqual([])
 })
 
 it("asks people to sign in on the app's page", async () => {
@@ -265,14 +280,6 @@ it("signs in someone who is in several organizations", async () => {
   expect(await signIn.findSession(browser.toRequest("/runs"))).toMatchObject({ reviewer: { email: ADA.email } })
 })
 
-function readRenewal(session: Awaited<ReturnType<typeof signIn.findSession>>): string {
-  if (!session || session === "unknown" || !session.renewedCookie) {
-    throw new Error("Expected a renewed session.")
-  }
-
-  return session.renewedCookie
-}
-
 /** WorkOS's pass works for five minutes. */
 function waitForPassToEnd() {
   vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 6 * 60_000 })
@@ -283,16 +290,17 @@ it("renews a session, also for requests that left with the old cookie", async ()
   await comeBack(browser)
   const old = browser.toRequest("/runs")
   waitForPassToEnd()
-  const answers = await Promise.all([1, 2, 3].map(() => signIn.findSession(old.clone())))
-  const later = await signIn.findSession(old.clone())
+  const answers = await Promise.all([1, 2, 3].map(() => readSession(old.clone())))
+  const later = await readSession(old.clone())
 
-  for (const answer of [...answers, later]) {
-    expect(answer).toMatchObject({ reviewer: { email: ADA.email }, renewedCookie: expect.stringContaining("HttpOnly") })
+  for (const { reviewer, readCookies } of [...answers, later]) {
+    expect(reviewer.email).toBe(ADA.email)
+    expect(readCookies()).toEqual([expect.stringContaining("HttpOnly")])
   }
 
-  browser.keepCookies(new Response(null, { headers: { "set-cookie": readRenewal(await signIn.findSession(old)) } }))
+  browser.keepCookies(new Response(null, { headers: { "set-cookie": later.readCookies()[0]! } }))
 
-  expect(await openSignIn().findSession(browser.toRequest("/runs"))).toMatchObject({ renewedCookie: null })
+  expect((await readSession(browser.toRequest("/runs"), openSignIn())).readCookies()).toEqual([])
 })
 
 it("asks people to sign in again when they have left the organization that they came in with", async () => {

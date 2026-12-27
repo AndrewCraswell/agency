@@ -82,12 +82,12 @@ is `<ADDRESS>/auth/callback/github`. Install it on the repository.
 
 ### Several companies in one dashboard
 
-This isn't finished. People can sign in, and the dashboard knows which projects are theirs, but it can't show them the
-runs yet. Keep the dashboard of one project until then.
+This isn't finished. The server's part works, but the pages for signing in, connecting GitHub, and setting up a company
+are missing. Keep the dashboard of one project until then.
 
 With `SIGN_IN` set to `workos`, one dashboard serves many companies. People sign in through [WorkOS](https://workos.com)
 with GitHub, Google, or a code by email. The Worker finds each project in its own database, so it doesn't need
-`ORGANIZATION`, `PROJECT`, `REPOSITORY`, `FOLDER`, and GitHub's settings. It needs these instead:
+`ORGANIZATION`, `PROJECT`, `REPOSITORY`, and `FOLDER`. It needs these instead:
 
 | Name               | What it is                                                                                         |
 | ------------------ | -------------------------------------------------------------------------------------------------- |
@@ -102,6 +102,11 @@ Worker:
 ```sh
 cf d1 migrations apply <database-id> --dir packages/refracto-cloudflare/migrations
 ```
+
+Looking at runs takes no GitHub account. To approve changes, people connect theirs, because an approval is a commit in
+their name. The GitHub App for this needs read and write access to **Contents**, and nothing else. Its callback address
+is `<ADDRESS>/auth/connections/github.com/callback`. Each company installs it on its own repositories. A connected
+account stays in the person's browser, encrypted with `SIGN_IN_SECRET`, so a new secret disconnects everyone.
 
 In WorkOS:
 
@@ -130,8 +135,13 @@ In a dashboard of several companies:
 - Reviewers can review, and viewers can only look. They see the projects that are open to everyone in the company, and
   those of their teams. A team decides which projects someone sees, and not what they may do there.
 - A guest only has the projects that they were invited to, as a reviewer or a viewer.
+- People without any of these roles can still get in through the repository, once they have connected their account.
+  Whoever can push to it can review, and whoever can read a private repository can look. This only counts for projects
+  that are open to everyone in the company.
+- Nobody approves with their role alone. They also have to be able to push to the repository.
 - Someone whom an admin removes can't review from that moment, and can't look after at most 5 minutes. They stay out,
-  even with a new account for the same address, until an admin invites them again.
+  even with a new account for the same address, until an admin invites them again. Someone whom the company switches off
+  in WorkOS stays out in the same way. In both cases, being able to push doesn't let them back in.
 - A project that someone can't open looks as if it didn't exist.
 
 In both:

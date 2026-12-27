@@ -7,6 +7,7 @@ import type { RunStorybook } from "@better-apps/refracto/review/model"
 import { describe, expect, it, onTestFinished } from "vite-plus/test"
 import { accessByRepository } from "./accessByRepository.ts"
 import { createDashboard } from "./dashboard.ts"
+import { accountAt } from "./fixtures/accounts.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { image, picture, run } from "./fixtures/shopRun.ts"
 import { openProject } from "./projectPages.ts"
@@ -125,8 +126,13 @@ async function openDashboardOf(
 
         return name
           ? {
-              reviewer: { id: name, name, email: `${name}@example.com`, token: `token-of-${name}` },
-              renewedCookie: null
+              reviewer: {
+                id: name,
+                name,
+                email: `${name}@example.com`,
+                accounts: accountAt("github.com", name, `token-of-${name}`)
+              },
+              readCookies: () => []
             }
           : null
       },
@@ -447,13 +453,14 @@ describe("signing in on a page of the app", () => {
   })
 
   it("sends a renewed session along, and lets no cache keep it", async () => {
-    const reviewer = { id: "ada", name: "ada", email: "ada@example.com", token: "token-of-ada" }
-    const findSession = async () => ({ reviewer, renewedCookie: "session=new; HttpOnly" })
+    const accounts = accountAt("github.com", "ada", "token-of-ada")
+    const reviewer = { id: "ada", name: "ada", email: "ada@example.com", accounts }
+    const findSession = async () => ({ reviewer, readCookies: () => ["session=new; HttpOnly", "account=new"] })
     const { send } = await openDashboard({ signIn: { findSession } })
     const answer = await send(`/api/pictures/${image}`)
 
     expect(answer.status).toBe(200)
-    expect(answer.headers.getSetCookie()).toEqual(["session=new; HttpOnly"])
+    expect(answer.headers.getSetCookie()).toEqual(["session=new; HttpOnly", "account=new"])
     expect(answer.headers.get("cache-control")).toBe("no-store")
   })
 
@@ -463,16 +470,5 @@ describe("signing in on a page of the app", () => {
     expect((await send("/runs")).status).toBe(200)
     expect((await send(`/api/runs/${run.id}`)).status).toBe(503)
     expect((await send(`/storybooks/${run.id}/`)).status).toBe(503)
-  })
-
-  it("explains why someone without a key to the repository can't open the project", async () => {
-    const reviewer = { id: "bo", name: "bo", email: "bo@example.com", token: null }
-    const { send } = await openDashboard({ signIn: { findSession: async () => ({ reviewer, renewedCookie: null }) } })
-    const answer = await send(`/api/runs/${run.id}`)
-
-    expect(answer.status).toBe(403)
-    expect(await answer.json()).toEqual({
-      message: "You signed in without GitHub, so you can’t open the reviews of ada/shop yet."
-    })
   })
 })

@@ -80,8 +80,13 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
       const { accessToken } = await auth.api.getAccessToken({ body: { useAccountCookie: true }, headers })
 
       return {
-        reviewer: { id: session.user.id, name: session.user.name, email: session.user.email, token: accessToken },
-        renewedCookie: null
+        reviewer: {
+          id: session.user.id,
+          name: session.user.name,
+          email: session.user.email,
+          accounts: new Map([["github.com", { name: session.user.name, findToken: async () => accessToken }]])
+        },
+        readCookies: () => []
       }
     }
   }

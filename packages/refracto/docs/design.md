@@ -985,7 +985,15 @@ to connect to it.
   nothing about a project.
 - **Who someone is and what they may do are two separate parts.** `SignIn` answers the first question and `ProjectAccess` the
   second, and the dashboard doesn't know how. Today the second one asks the repository: people who can see it can open the
-  dashboard, and people who can push to it can review. A dashboard for several companies asks for the person's role instead.
+  dashboard, and people who can push to it can review. A dashboard for several companies asks for the person's role instead, and
+  asks the repository only for people without one.
+- **Signing in and connecting an account are two separate things.** `withConnectedAccounts` adds accounts at GitHub, and later at
+  other services, to any `SignIn`. So someone who signs in with their company's own sign-in can still approve in their own name.
+  A project knows the address of its service, such as `github.com`, and only that account counts. Looking at a run needs none,
+  because each run names its approved pictures.
+- **A connected account stays in the browser**, in an encrypted cookie that only works for the person who connected it. So a
+  stolen database holds no key to anybody's code. The price is that people connect once in each browser. A token is renewed only
+  when an approval needs it. When GitHub isn't answering, nobody loses their connection.
 - **Its database has only what WorkOS doesn't know**: projects, teams, guests, and who was removed. Who works at a company, and
   as what, stays in WorkOS, so there is one place to change it. One function, `decideRole`, turns both into a role. The pages,
   the pictures, and the Storybooks all ask it.

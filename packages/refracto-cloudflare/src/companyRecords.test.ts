@@ -3,9 +3,10 @@ import { companyRecords, createId, type CompanyRecords, type D1Database } from "
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 
 const ADA = { id: "user_ada", email: "ada@contoso.example" }
-const PLACE = { host: "github", repositoryId: "1", repository: "contoso/shop", folder: "apps/shop" }
-const EVERYONE = { isRemoved: false, isInAudience: true, guestRole: null }
-const NOBODY = { isRemoved: false, isInAudience: false, guestRole: null }
+const PLACE = { host: "github.com", repositoryId: "1", repository: "contoso/shop", folder: "apps/shop" }
+const NOBODY = { isRemoved: false, isOpenToEveryone: false, isInAudience: false, guestRole: null }
+const THEIR_TEAM = { ...NOBODY, isInAudience: true }
+const EVERYONE = { ...THEIR_TEAM, isOpenToEveryone: true }
 
 let database: D1Database
 let records: CompanyRecords
@@ -74,12 +75,12 @@ describe("teams", () => {
 
     const team = await records.addTeam({ organizationId: "contoso", name: "Shop", people: [ADA.id], projects: [id] })
 
-    expect(await records.findGrants(id, ADA)).toEqual(EVERYONE)
+    expect(await records.findGrants(id, ADA)).toEqual(THEIR_TEAM)
     expect(await records.findGrants(id, { ...ADA, id: "user_bob" })).toEqual(NOBODY)
 
     await records.deleteTeam("fabrikam", team)
 
-    expect(await records.findGrants(id, ADA)).toEqual(EVERYONE)
+    expect(await records.findGrants(id, ADA)).toEqual(THEIR_TEAM)
 
     await records.deleteTeam("contoso", team)
 
@@ -91,7 +92,7 @@ describe("teams", () => {
     const id = await addShop({ isOpenToEveryone: false })
     const theirs = await addShop({ organizationId: "fabrikam", folder: "", isOpenToEveryone: false })
 
-    expect(await records.findGrants(id, ADA)).toEqual(EVERYONE)
+    expect(await records.findGrants(id, ADA)).toEqual(THEIR_TEAM)
     expect(await records.findGrants(theirs, ADA)).toEqual(NOBODY)
   })
 
@@ -133,7 +134,7 @@ describe("someone who was removed", () => {
     await records.removePerson("contoso", ADA)
 
     expect(await records.findGrants(id, ADA)).toEqual({ ...NOBODY, isRemoved: true })
-    expect(await records.findGrants(theirs, ADA)).toEqual({ ...EVERYONE, guestRole: "viewer" })
+    expect(await records.findGrants(theirs, ADA)).toEqual({ ...THEIR_TEAM, guestRole: "viewer" })
   })
 
   it("stays out with a new account or a new address, until someone invites them again", async () => {

@@ -1,3 +1,14 @@
+/** Someone's account at a service that keeps repositories, such as GitHub. */
+export interface ConnectedAccount {
+  /** What it is called there. */
+  name: string
+  /**
+   * Their own key to their repositories. It says what they may do there, and their approvals are committed with it. Returns
+   * null when they have to connect the account again, and rejects when the service isn't answering.
+   */
+  findToken(this: void): Promise<string | null>
+}
+
 /** Someone who signed in. */
 export interface Reviewer {
   /** Stays the same when their name or their address changes. */
@@ -5,17 +16,14 @@ export interface Reviewer {
   name: string
   /** Theirs for sure. Nobody can sign in with an address that they haven't confirmed. */
   email: string
-  /**
-   * Their own key to the repository. It says what they may do there, and their approvals are committed with it. Null when
-   * they signed in without the repository's host, such as with a code by email.
-   */
-  token: string | null
+  /** By the service's address, such as `github.com`. Someone who signed in with a code by email may have none. */
+  accounts: ReadonlyMap<string, ConnectedAccount>
 }
 
 export interface Session {
   reviewer: Reviewer
-  /** Goes back to the browser with the answer, because the old one has run out. */
-  renewedCookie: string | null
+  /** What has to go back to the browser with the answer, because the old ones have run out. Ask for them last. */
+  readCookies(this: void): readonly string[]
 }
 
 /** How someone can sign in: with an account of these services, or with a code by email. */
@@ -40,5 +48,7 @@ export const SIGN_IN_PAGE = "/sign-in"
 
 /** Tells that page which ways there are. */
 export const SIGN_IN_WAYS = "/auth/ways"
+
+export const SIGNED_OUT = "You’re signed out. Reload the page to sign in."
 
 export const NOT_WORKING = "Sign-in isn’t working right now. Try again in a minute."

@@ -10,6 +10,7 @@ import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
 import type { RunStorybook } from "@better-apps/refracto/review/model"
 import type { Permission, ProjectAccess } from "./projectAccess.ts"
+import { openRepositoryFiles } from "./repositoryFiles.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
@@ -63,12 +64,10 @@ export function openProject(options: ProjectOptions): ProjectPages {
     return isReady ? { state: "ready", url: `${address}${STORYBOOKS}${run.id}` } : { state: "missing" }
   }
 
-  function openSource({ name, email, token }: Reviewer) {
-    if (token === null) {
-      throw new Error("Reading and approving takes the reviewer's own key to the repository.")
-    }
-
-    const baselines = gitBaselines(host.files(token, repository), { folder: `${folder}/.refracto/baselines` })
+  function openSource(reviewer: Reviewer) {
+    const { name, email } = reviewer
+    const files = openRepositoryFiles(reviewer, host, repository)
+    const baselines = gitBaselines(files, { folder: `${folder}/.refracto/baselines` })
 
     return createLocalSource({
       project,
@@ -108,7 +107,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
   function answerIf(permission: Permission, request: Request, reviewer: Reviewer): Promise<Response> | Response {
     return permission.isGranted
       ? handleReviewRequest(openSource(reviewer), request)
-      : refuse(permission.status, permission.message)
+      : refuse(permission.status, permission.message, permission.reason)
   }
 
   return {
