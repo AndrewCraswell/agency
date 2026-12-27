@@ -1087,6 +1087,28 @@ project. For the benchmark, the rules were switched off one at a time, and the b
 rule that leaves something out of the comparison could also hide a change, so it stays only if it saves captures, or if the
 check below needs it. A rule that only one project needs doesn't belong here. That project captures more stories instead.
 
+**Adding a format.** A tool that writes its files like Vite or webpack needs nothing new. For any other one, Refracto
+captures every story until somebody adds a reader for its format:
+
+1. Write a function of the type `BuildReader`, which is in `buildReader.ts`. It gets the files of a build and returns its
+   pieces, with what the page and each story file start from. It returns null for a build in another format, and a reason
+   when something isn't certain.
+2. Add it to `BUILD_READERS` in `takeApart.ts`. The order doesn't matter, because no two readers can read the same build.
+3. Add a sample build to `takeApart.test.ts`. The tests there run for every format: which stories a change reaches, that a
+   second build changes nothing, and that no other reader can read it. Tests for what is special about the format go next to
+   its reader.
+
+To remove a format, delete its reader, its line in that list, and its sample. Nothing else knows about it. Following the
+pieces and comparing stories is the same for all formats.
+
+A reader keeps two things apart. For webpack and Rspack, `modulesInFiles/` has four files that know how the bundlers write
+their code: `moduleFiles.ts`, `moduleCode.ts`, `startScript.ts`, and `names.ts`. A new version of a bundler usually needs a
+change in one of those. The others decide what counts as a change to a story, and need one only when a build works in
+another way.
+
+Readers aren't plugins. One that overlooks something leaves out a story that did change, and nobody would notice. So each one
+is a part of Refracto, with the same tests and [the same benchmark](benchmark.md#every-kind-of-storybook) as the others.
+
 **When it isn't certain**, there is no fingerprint, and every story is captured. The run says why in one line. This happens
 when a story file isn't in the build, the modules have numbers instead of names, the code is in strings as in a development
 build, something that all stories load can show other stories, a script can't be read to its end, or reading fails for any

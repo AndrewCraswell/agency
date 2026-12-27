@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "Give the readers of finished files one interface, one list, and the same tests.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "none"
+}

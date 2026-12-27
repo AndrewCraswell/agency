@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { hashBytes } from "../../hash.ts"
-import { readNames, type FinishedStorybook, type Piece } from "./pieces.ts"
+import type { FinishedFiles, FinishedStorybook } from "./buildReader.ts"
+import { readNames, type Piece } from "./pieces.ts"
 import { findEndOfValue, findNextCode } from "./scriptText.ts"
 
 /*
@@ -18,24 +19,17 @@ const HAS_PARAMETERS = /^(?:\(\s*)?(?:async\b\s*)?(?:[\w$]+\s*=>|(?:function\b\s
 const PRELOAD_LIST = /__vite__mapDeps\(\[([\d,]*)\]\)/g
 
 /** Takes apart a build that has a file for each story file. Returns null when it doesn't look as expected. */
-export async function readFileForEachStory(options: {
-  page: string
-  files: readonly string[]
-  /** The scripts and styles, by path. */
-  texts: ReadonlyMap<string, string>
-  storyFiles: ReadonlySet<string>
-  hashFiles(this: void, files: readonly string[]): Promise<ReadonlyMap<string, string>>
-}): Promise<FinishedStorybook | null> {
-  const assets = options.files.filter((file) => file.startsWith(ASSETS_DIR))
-  const texts = nameAllPreloads(assets, options.texts)
-  const list = texts && takeStoryList(texts, options.storyFiles)
+export async function readFileForEachStory(build: FinishedFiles): Promise<FinishedStorybook | null> {
+  const assets = build.files.filter((file) => file.startsWith(ASSETS_DIR))
+  const texts = nameAllPreloads(assets, build.texts)
+  const list = texts && takeStoryList(texts, build.storyFiles)
 
   if (!list) {
     return null
   }
 
   const read = readNames(assets)
-  const otherFiles = await options.hashFiles(assets.filter((file) => !list.texts.has(file)))
+  const otherFiles = await build.hashFiles(assets.filter((file) => !list.texts.has(file)))
 
   const readPiece = (text: string): Piece => {
     const { content, files } = read(text)
@@ -44,15 +38,12 @@ export async function readFileForEachStory(options: {
   }
 
   return {
-    page: readPiece(options.page),
+    page: readPiece(build.page),
     storyFiles: new Map([...list.lines].map(([storyFile, line]) => [storyFile, readPiece(line)])),
-    storyLists: new Map(),
     pieces: new Map([
       ...[...list.texts].map(([file, text]) => [file, readPiece(text)] as const),
       ...[...otherFiles].map(([file, hash]) => [file, { hash, uses: [] }] as const)
     ]),
-    modulesByFile: new Map(),
-    otherStarts: [],
     // Nobody knows who loads such a file.
     judgeUnused: (names) => ({ everyStory: names })
   }
