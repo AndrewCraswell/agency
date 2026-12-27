@@ -224,6 +224,7 @@ it("draws the card of the pull request comment without a sign-in", async () => {
 
   expect(drawing).toContain("Checked 329 stories at 97b93b9")
   expect(drawing).toContain(Buffer.from(picture).toString("base64"))
+  expect(await (await send("/comment/cards/review-button-storybook.svg")).text()).toContain("Open the review")
   expect((await send("/comment/cards/97b93b9/anything.svg")).status).toBe(404)
 })
 

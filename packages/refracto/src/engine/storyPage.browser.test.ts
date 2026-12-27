@@ -446,6 +446,28 @@ describe("repeatable pages", () => {
     )
   })
 
+  it("fails a story that breaks after it has finished", async () => {
+    const project = await createProject()
+
+    const breakAfter = (ms: number) => `
+      root.innerHTML = "<h1>Loading</h1>"
+      setTimeout(() => {
+        root.innerHTML = "<h1>The player is missing.</h1>"
+        emit("storyThrewException", new Error("The player is missing."))
+      }, ${ms})`
+
+    const run = await project.run({
+      soon: breakAfter(0),
+      later: breakAfter(400),
+      works: "root.innerHTML = '<h1>Works</h1>'"
+    })
+
+    const outcomes = Object.fromEntries(run.results.map(({ storyId, outcome }) => [storyId, outcome]))
+
+    const failure = { status: "failed", reason: "render", message: "The player is missing.", image: expect.any(String) }
+    expect(outcomes).toMatchObject({ soon: failure, later: failure, works: { status: "captured" } })
+  })
+
   it("captures a page that never stops changing", async () => {
     const project = await createProject()
 
