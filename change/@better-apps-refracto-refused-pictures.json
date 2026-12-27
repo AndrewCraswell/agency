@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Give Chromium up to three seconds to recover when it refuses a picture on a busy machine.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
