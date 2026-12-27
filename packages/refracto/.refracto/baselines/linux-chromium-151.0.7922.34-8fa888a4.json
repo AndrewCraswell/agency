@@ -81,6 +81,7 @@
     "pages-new-project--no-repositories-yet/default": {"image":"13db20254c3e9cdd15642c0acb2b6f72a2bf4ebc693a2c34c3ba977b3b76d5b6","violations":{}},
     "pages-new-project--no-storybook/default": {"image":"21b0d154e302b4c0f8c41eba32e325735e59c7e1b7fa1ed096d02df58d31ef64","violations":{}},
     "pages-new-project--no-such-repository/default": {"image":"29ff7378fee39876c881b7550ec1f3098183317d4fd3a146eb23d7723ef78b4d","violations":{}},
+    "pages-new-project--no-write-access/default": {"image":"11e30ec06b29a2922959033795c170721bf32186fe487c85cc3ee9e4c6053a1b","violations":{}},
     "pages-new-project--not-built-yet/default": {"image":"5ba8108534e350044e4d953e3d5f346b5d6e10a31928552f47a50191688403ea","violations":{}},
     "pages-new-project--not-connected/default": {"image":"440eabc4f5e7b0407db2c9453163d13f2c61de2f43206278b26063ce15af356e","violations":{}},
     "pages-new-project--several-companies/default": {"image":"9e67ff77f1b485a7c6401644c5204821c0178e452366a76b586cb14aaa3ab1aa","violations":{}},
