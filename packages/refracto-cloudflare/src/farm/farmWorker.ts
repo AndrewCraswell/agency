@@ -5,6 +5,7 @@ import { createCoordinator, type Coordinator, type LastRun, type RunPlan } from 
 import { projectPath, readProjectPath } from "@better-apps/refracto/farm/projectPath"
 import { waitForObject } from "@better-apps/refracto/farm/waitForObject"
 import { DurableObject, exports as own, WorkerEntrypoint, type EntrypointStub } from "cloudflare:workers"
+import { CAPTURE_SERVICE } from "../captureService.ts"
 import { r2Binding, type R2Bucket } from "../r2Binding.ts"
 import { createAccessCheck, readProjects } from "./accessCheck.ts"
 import { farmObjects } from "./farmObjects.ts"
@@ -303,7 +304,10 @@ export default {
     const projects = readProjects(environment.PROJECTS ?? "")
 
     if (!projects) {
-      return new Response("This farm isn't set up yet. PROJECTS has to look like acme/shop=ada/shop.", { status: 503 })
+      return new Response("This farm isn't set up yet. PROJECTS has to look like acme/shop=ada/shop.", {
+        status: 503,
+        headers: CAPTURE_SERVICE
+      })
     }
 
     const { origin } = new URL(incoming.url)
@@ -311,7 +315,10 @@ export default {
     const asked = readProjectPath(incoming)
 
     if (!asked || !(await mayEnter(incoming.headers.get("authorization"), asked.place))) {
-      return new Response("This farm doesn't know you. Check its key, or its list of projects.", { status: 401 })
+      return new Response("This farm doesn't know you. Check its key, or its list of projects.", {
+        status: 401,
+        headers: CAPTURE_SERVICE
+      })
     }
 
     const { place, request } = asked

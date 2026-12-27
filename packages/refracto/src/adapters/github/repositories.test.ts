@@ -1,4 +1,4 @@
-import { expect, it } from "vite-plus/test"
+import { describe, expect, it } from "vite-plus/test"
 import { startHost } from "../../fixtures/startHost.ts"
 import { githubRepositories } from "./repositories.ts"
 
@@ -158,4 +158,58 @@ it("says why GitHub refused", async () => {
 
   await expect(files.list()).rejects.toThrow("GitHub answered with 404 (Not Found).")
   await expect(files.read(["a.ts"])).rejects.toThrow("GitHub didn't send the files of contoso/shop.")
+})
+
+it("says where a repository is, and what its main branch is called", async () => {
+  const github = await openGithub({
+    "/repos/contoso/shop": JSON.stringify({ html_url: "https://github.example/contoso/shop", default_branch: "trunk" })
+  })
+
+  expect(await github.findPlace("contoso/shop")).toEqual({
+    url: "https://github.example/contoso/shop",
+    mainBranch: "trunk"
+  })
+})
+
+describe("last month's pushes", () => {
+  const change = (activityType: string, branch = "refs/heads/main") => ({ activity_type: activityType, ref: branch })
+
+  /** Each page has the same changes, and leads to the next one. */
+  async function openPages(pages: number, changes: ReturnType<typeof change>[]) {
+    const apiUrl = await startHost(({ url = "", headers }) => {
+      const { pathname, searchParams } = new URL(url, `http://${headers.host}`)
+      const page = Number(searchParams.get("after") ?? "1")
+      const isRight = pathname === "/repos/contoso/shop/activity" && searchParams.get("time_period") === "month"
+      const next = `<http://${headers.host}${pathname}?time_period=month&after=${page + 1}>; rel="next"`
+
+      return {
+        status: isRight ? 200 : 404,
+        headers: page < pages ? { link: next } : {},
+        body: JSON.stringify(changes)
+      }
+    })
+
+    return githubRepositories({ readToken: async () => "token-of-ada", apiUrl: apiUrl.replace(/\/$/, "") })
+  }
+
+  it("are counted on every page, with merges and new branches", async () => {
+    const github = await openPages(3, [
+      change("push"),
+      change("force_push", "refs/heads/feature"),
+      change("branch_creation", "refs/heads/feature"),
+      change("pr_merge"),
+      // None of these can start a run.
+      change("branch_deletion", "refs/heads/feature"),
+      change("push", "refs/tags/v1"),
+      change("push", "refs/heads/gh-readonly-queue/main/pr-1")
+    ])
+
+    expect(await github.countPushes("contoso/shop")).toBe(12)
+  })
+
+  it("aren't counted when there are too many", async () => {
+    const github = await openPages(Number.POSITIVE_INFINITY, [change("push")])
+
+    await expect(github.countPushes("contoso/shop")).rejects.toThrow("Too much happened in contoso/shop")
+  })
 })

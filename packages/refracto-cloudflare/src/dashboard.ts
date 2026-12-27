@@ -9,6 +9,7 @@ import { attempted } from "./attempted.ts"
 import { NO_PROJECT, NOT_ANSWERING } from "./projectAccess.ts"
 import type { DoLater, Look, ProjectLists } from "./projectLists.ts"
 import { STORYBOOKS, type ProjectPages } from "./projectPages.ts"
+import type { ProjectSetups } from "./projectSetups.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
 import { NOT_WORKING, SIGN_IN_PAGE, SIGN_IN_WAYS, SIGNED_OUT, type Reviewer, type SignIn } from "./signIn.ts"
 
@@ -41,10 +42,12 @@ export interface DashboardOptions {
   findProject(this: void, id: string | null): Promise<ProjectPages | null>
   /** Only a dashboard with several projects has this. Otherwise, the one project answers for itself. */
   lists?: ProjectLists
+  /** Only a dashboard with several projects can get another one. */
+  setups?: ProjectSetups
 }
 
 /** Answers every request to the dashboard. Who someone is comes first, then the project, then what they may do there. */
-export function createDashboard({ assets, signIn, findProject, lists }: DashboardOptions) {
+export function createDashboard({ assets, signIn, findProject, lists, setups }: DashboardOptions) {
   async function tryToFind(projectId: string | null): Promise<ProjectPages | "unknown" | null> {
     const project = await attempted(findProject(projectId))
 
@@ -85,10 +88,6 @@ export function createDashboard({ assets, signIn, findProject, lists }: Dashboar
 
   /** A project that someone can't open and one that doesn't exist look the same. */
   async function answerProject(projectId: string | null, request: Request, reviewer: Reviewer): Promise<Response> {
-    if (request.method !== "GET" && !isSameSite(request)) {
-      return refuse(403, "This request came from another website.")
-    }
-
     const { pathname } = new URL(request.url)
     const project = await tryToFind(projectId)
 
@@ -119,6 +118,19 @@ export function createDashboard({ assets, signIn, findProject, lists }: Dashboar
     }
 
     return answer ? Response.json(answer) : refuse(404, NO_TEAM)
+  }
+
+  /** Everything that isn't a page. What belongs to no open project comes first. */
+  async function answerData(look: Look, request: Request, reviewer: Reviewer): Promise<Response> {
+    if (request.method !== "GET" && !isSameSite(request)) {
+      return refuse(403, "This request came from another website.")
+    }
+
+    return (
+      (await answerList(look, request)) ??
+      (await setups?.answer(request, reviewer)) ??
+      (await answerProject(look.openId, request, reviewer))
+    )
   }
 
   async function showPage(request: Request): Promise<Response> {
@@ -177,8 +189,7 @@ export function createDashboard({ assets, signIn, findProject, lists }: Dashboar
 
     const answer = isPage
       ? await showPage(request)
-      : ((await answerList({ person: reviewer, openId: projectId, doLater }, data)) ??
-        (await answerProject(projectId, data, reviewer)))
+      : await answerData({ person: reviewer, openId: projectId, doLater }, data, reviewer)
 
     const cookies = session.readCookies()
 

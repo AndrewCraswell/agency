@@ -1,5 +1,6 @@
 import type { BranchFiles } from "./branchFiles.ts"
 import type { Repository } from "./repository.ts"
+import type { RepositoryList } from "./repositoryList.ts"
 
 /** Which repository someone means. */
 export interface NamedRepository {
@@ -30,6 +31,8 @@ export interface RepositoryHost {
   checkProof(proof: string, audience: string): Promise<Repository | null>
   /** Opens a repository's files. The service checks what the token's owner may do, and names them in each commit. */
   files(token: string, repository: string): BranchFiles
+  /** Finds and reads what the token's owner can see. */
+  repositories(token: string): RepositoryList
 }
 
 export interface RepositoryAccess {

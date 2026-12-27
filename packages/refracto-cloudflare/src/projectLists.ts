@@ -71,8 +71,8 @@ export function projectLists(options: ProjectListsOptions): ProjectLists {
 
       return companies.map((company) => {
         const { id, name, projects } = company
-        const teams = listTeams(company).map((one) => describe(one, openId, { text }))
-        const everything = projects.map((project) => summarize(project, openId))
+        const teams = listTeams(company).map((one) => describe(one, company, openId, { text }))
+        const everything = projects.map((project) => summarize(project, company, openId))
 
         return {
           id,
@@ -90,7 +90,7 @@ export function projectLists(options: ProjectListsOptions): ProjectLists {
       const [found] = companies.flatMap((company) =>
         listTeams(company)
           .filter(({ team }) => team.id === teamId)
-          .map((one) => ({ ...describe(one, openId, { showsAll: true }), canCreate: canCreateIn(company) }))
+          .map((one) => ({ ...describe(one, company, openId, { showsAll: true }), canCreate: canCreateIn(company) }))
       )
 
       return found ?? null
@@ -112,16 +112,34 @@ function listTeams({ id, teams, projects }: CompanyWithProjects): readonly TeamW
   ]
 }
 
-function describe({ team, projects }: TeamWithProjects, openId: string | null, options: TeamOptions) {
+function describe(
+  { team, projects }: TeamWithProjects,
+  company: CompanyWithProjects,
+  openId: string | null,
+  options: TeamOptions
+) {
   return describeTeam(
     team,
-    projects.map((project) => summarize(project, openId)),
+    projects.map((project) => summarize(project, company, openId)),
     options
   )
 }
 
-function summarize({ id, name, repository, folder, state }: CompanyProject, openId: string | null): ProjectSummary {
-  return { id, name, repository, folder: folder || null, ...(state ?? UNKNOWN), isOpen: id === openId }
+function summarize(
+  { id, name, repository, folder, state }: CompanyProject,
+  company: CompanyWithProjects,
+  openId: string | null
+): ProjectSummary {
+  return {
+    id,
+    name,
+    repository,
+    folder: folder || null,
+    ...(state ?? UNKNOWN),
+    isOpen: id === openId,
+    // For everyone else, the page with the runs says that there are none yet.
+    isSettingUp: state?.isSettingUp === true && canCreateIn(company)
+  }
 }
 
 /** Guests only have a role in single projects. */

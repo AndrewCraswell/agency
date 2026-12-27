@@ -10,6 +10,7 @@ import { githubSignIn } from "./githubSignIn.ts"
 import { hostedProjects } from "./hostedProjects.ts"
 import { projectLists, type DoLater } from "./projectLists.ts"
 import { openProject } from "./projectPages.ts"
+import { projectSetups } from "./projectSetups.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
 import { sharedRenewals } from "./sharedRenewals.ts"
 import { storybookSite, type StorybookSite, type StorybookSiteOptions } from "./storybookSite.ts"
@@ -160,12 +161,10 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
   const records = companyRecords(environment.DATABASE)
   const members = workosMembers(workos)
 
-  const projects = hostedProjects({
-    objects: r2Binding(environment.BUCKET),
-    records,
-    members,
-    hosts: new Map([github].map((host) => [host.address, host]))
-  })
+  const objects = r2Binding(environment.BUCKET)
+  const hosts = new Map([github].map((host) => [host.address, host]))
+
+  const projects = hostedProjects({ objects, records, members, hosts })
 
   const site = openSite(environment, projects.findPlace)
 
@@ -187,6 +186,7 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
       ])
     }),
     lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site) }),
+    setups: projectSetups({ address, objects, records, members, hosts }),
     async findProject(asked) {
       const id = asked ?? firstProject
 

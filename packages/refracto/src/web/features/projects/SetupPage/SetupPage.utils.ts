@@ -1,6 +1,7 @@
 import type { ProjectSetup } from "../../../../review/model.ts"
+import { WORKFLOW_PATH } from "../../../../review/workflowPath.ts"
 import type { useSetupChoice } from "./useSetupChoice.ts"
-import { joinLines, WORKFLOW_PATH, writeWorkflow, type WorkflowLine } from "./workflow/writeWorkflow.ts"
+import { joinLines, writeWorkflow, type WorkflowLine } from "./workflow/writeWorkflow.ts"
 
 /** Shows what an address looks like, until someone gives theirs. */
 export const EXAMPLE_ADDRESS = "https://capture.example.com"

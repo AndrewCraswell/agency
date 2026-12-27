@@ -1,5 +1,3 @@
-export const WORKFLOW_PATH = ".github/workflows/refracto.yml"
-
 const ACTION = "betterapps-hq/refracto-action/.github/workflows/review.yml@v0"
 const USUAL_INDENT = "  "
 const PLAIN_VALUE = /^[A-Za-z0-9_.][\w./@-]*$/

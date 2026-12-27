@@ -196,7 +196,7 @@ export interface ProjectSetup {
 
 /** How much a project would capture. */
 export interface ProjectUsage {
-  /** Those to pull requests and to the main branch in the last month. */
+  /** Those to any branch in the last month, because not every service says which of them had a pull request. */
   pushes: number
   /** Null when only a build can count them. */
   storyFiles: number | null

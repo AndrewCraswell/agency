@@ -8,6 +8,7 @@ import type { Role } from "./role.ts"
 
 const ADA = { id: "user_ada", email: "ada@contoso.example" }
 const LOOK: Look = { person: ADA, openId: null, doLater: () => undefined }
+const NO_RUNS = { newestRun: null, waiting: null, storyCount: null, pictures: [], runs: "" }
 
 let records: CompanyRecords
 let roles: Map<string, Role>
@@ -24,7 +25,7 @@ beforeEach(async () => {
 async function addProject(name: string, state: Partial<ProjectState> = {}, organizationId = "contoso") {
   const place = { host: "github.com", repositoryId: name, repository: `${organizationId}/${name}`, folder: "" }
   const id = (await records.addProject({ organizationId, name, ...place, isOpenToEveryone: true }))!
-  await records.saveState(id, { newestRun: null, waiting: null, storyCount: null, pictures: [], runs: "", ...state })
+  await records.saveState(id, { ...NO_RUNS, ...state })
 
   return id
 }
@@ -103,4 +104,20 @@ it("searches in the names of projects, repositories, and teams", async () => {
   expect(await find("contoso/sea")).toEqual([["Checkout", 1, ["search"]]])
   expect(await find("check")).toEqual([["Checkout", 2, ["cart", "search"]]])
   expect(await find("nothing like this")).toEqual([["Checkout", 0, []]])
+})
+
+it("leads whoever can create projects to the setup of one that nobody has run", async () => {
+  const isSettingUp = async () => (await lists.list(LOOK, ""))[0]!.projects.map((project) => project.isSettingUp)
+  const id = await addProject("counted", { isSettingUp: true })
+
+  expect(await isSettingUp()).toEqual([true])
+
+  roles.set("org_contoso", "viewer")
+
+  expect(await isSettingUp()).toEqual([false])
+
+  roles.set("org_contoso", "admin")
+  await records.saveState(id, { ...NO_RUNS, isSettingUp: false, runs: "started" })
+
+  expect(await isSettingUp()).toEqual([false])
 })

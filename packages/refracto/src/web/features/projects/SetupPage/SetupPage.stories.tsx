@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { userEvent } from "storybook/test"
 import type { ProjectUsage } from "../../../../review/model.ts"
 import { notImplemented } from "../../../../review/notImplemented.ts"
+import { ReviewRefusedError } from "../../../../review/reviewRefused.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
 import { failsToAnswer, neverAnswers } from "../../../testing/sources.ts"
 import { SetupPage } from "./SetupPage.tsx"
@@ -82,6 +83,15 @@ export const NoAnswerFromGitHub: Story = {
 export const Loading: Story = { parameters: { source: () => ({ loadProjectSetup: neverAnswers }) } }
 
 export const Failed: Story = { parameters: { source: () => ({ loadProjectSetup: failsToAnswer }) } }
+
+export const NotConnected: Story = {
+  parameters: {
+    source: () => ({
+      loadProjectSetup: () =>
+        Promise.reject(new ReviewRefusedError("notConnected", "Connect your GitHub account to set up this project."))
+    })
+  }
+}
 
 export const NoSuchProject: Story = { parameters: { url: "/projects/setup/nobody" } }
 

@@ -39,7 +39,10 @@ function filesIn(
 
 export interface StoredRuns extends RunStore {
   started: StartedRunStore
-  /** Tells whether any of the newest runs has changed, without reading one. */
+  /**
+   * Tells whether any of the newest runs has changed, without reading one. Before the first run has results, these are the
+   * runs that have started. So without any, nobody has ever started one.
+   */
   listVersions(this: void, limit: number): Promise<readonly ObjectVersion[]>
 }
 
@@ -117,7 +120,11 @@ export function runsIn(objects: ObjectStore): StoredRuns {
 
       return newest ? readRun(RUNS + newest.key.slice(folder.length)) : null
     },
-    listVersions: async (limit) => objects.list(RUNS, limit),
+    async listVersions(limit) {
+      const versions = await objects.list(RUNS, limit)
+
+      return versions.length > 0 ? versions : objects.list(STARTED, limit)
+    },
     started: startedRunsIn(objects)
   }
 }

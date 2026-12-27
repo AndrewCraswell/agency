@@ -61,7 +61,7 @@ A dashboard with one project shows one card. The server of a dashboard for sever
 | Creating a project | The page says that it isn't available. The demo has all of it | An address that saves the project, and a source that uses `RepositoryList` and `findStorybooks`, which [exist already](design.md#finding-the-storybooks-in-a-repository). The database for projects, their teams, and who can open them is there |
 | Waiting for an owner on GitHub | Only in the demo | GitHub has to tell Refracto when an owner still has to agree |
 | Connecting Azure DevOps | Its button says that it isn't available | An adapter for `RepositoryList`, and one for its pull requests |
-| Setting up a project | Only in the demo | Addresses under `/api/projects/<id>/` for the setup, the usage, and deleting it. They need the workflow file and the visibility of its repository, and permission for the GitHub App to count last month's pushes. Once they exist, the server has to send `isSettingUp`, so that the card opens this page |
+| Deleting a project that has runs | Only a project without any can be deleted, while someone sets it up | Its settings, and something that deletes its files. An `ObjectStore` can't delete yet |
 | The workflow that the app writes | The page shows it, but the action doesn't take it yet | `refracto-action` needs the inputs `folder`, `dashboard`, and `capture-on`, and has to do both of its workflows in one |
 | `refracto init` | The page names the command, but it doesn't exist yet | A command that writes the same file. `writeWorkflow` has no other dependencies, so both can use it |
 | The first run of a project | The page waits with the workflow | A page that follows the first run, and shows its pictures as they arrive |
