@@ -4,8 +4,8 @@ name: Refracto copy files
 # change that looks there is merged, and once after. It never deletes a file, and never replaces one that is newer in the new
 # folder, so it is safe to run again. Delete this workflow after the dashboard is updated.
 #
-# Until that change is merged, only this workflow writes into the new folder. So "Newer in the new folder" has to be 0 in
-# the last round before that. Anything else is a copy that was interrupted while its original changed.
+# Until that change is merged, only this workflow writes into the new folder. So a file that is newer there is a copy that was
+# interrupted while its original changed, and the workflow fails. After the merge, such files are normal, and stay.
 #
 # Anyone can read the logs, so it only prints numbers.
 on:
@@ -16,6 +16,11 @@ on:
         type: choice
         options: [look, copy]
         default: look
+      stage:
+        description: Whether the change that looks in the new folder is merged.
+        type: choice
+        options: [before-merge, after-merge]
+        default: before-merge
 
 permissions:
   contents: read
@@ -47,8 +52,9 @@ jobs:
       - name: Look or copy
         env:
           MODE: ${{ inputs.mode }}
+          STAGE: ${{ inputs.stage }}
           BUCKET: ${{ vars.REFRACTO_R2_BUCKET }}
           AWS_ENDPOINT_URL_S3: https://${{ secrets.REFRACTO_R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
           AWS_ACCESS_KEY_ID: ${{ secrets.REFRACTO_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.REFRACTO_R2_SECRET_ACCESS_KEY }}
-        run: node packages/refracto-cloudflare/src/copyIntoProject.ts "$MODE"
+        run: node packages/refracto-cloudflare/src/copyIntoProject.ts "$MODE" "$STAGE"

@@ -171,13 +171,19 @@ export interface CopyOptions {
   bucket: string
   /** Without this, it only says what it would do. */
   copies: boolean
+  /**
+   * Whether the change that looks in the new folder is merged. Until then, nobody else writes there, so a file that is newer
+   * there is a copy that was interrupted while its original changed.
+   */
+  isMerged: boolean
   /** Anyone can read the log on GitHub, so it only gets numbers. */
   log: (line: string) => void
 }
 
-/** Returns how many files are still to be copied. */
-export async function copyIntoProject({ client, bucket, copies, log }: CopyOptions): Promise<number> {
+/** Returns false when something needs another look. */
+export async function copyIntoProject({ client, bucket, copies, isMerged, log }: CopyOptions): Promise<boolean> {
   let left = 0
+  let newer = 0
 
   for (const folder of FOLDERS) {
     const ownCopies = new Map<string, string>()
@@ -197,24 +203,30 @@ export async function copyIntoProject({ client, bucket, copies, log }: CopyOptio
     }
 
     left += countWaiting(found)
+    newer += found.newer
   }
 
   log(copies ? `Still to copy: ${left}` : `To copy: ${left}. Nothing was changed.`)
 
-  return left
+  if (!isMerged && newer > 0) {
+    log(`Old copies that look newer than their originals: ${newer}. Don't merge the change before they are right.`)
+  }
+
+  return (!copies || left === 0) && (isMerged || newer === 0)
 }
 
 if (import.meta.main) {
   try {
-    const left = await copyIntoProject({
+    const isRight = await copyIntoProject({
       // The address and the keys come from the environment.
       client: new S3Client({ region: "auto", forcePathStyle: true }),
       bucket: process.env.BUCKET ?? "",
       copies: process.argv[2] === "copy",
+      isMerged: process.argv[3] === "after-merge",
       log: (line) => process.stdout.write(`${line}\n`)
     })
 
-    process.exitCode = process.argv[2] === "copy" && left > 0 ? 1 : 0
+    process.exitCode = isRight ? 0 : 1
   } catch (error) {
     // The whole error could contain the bucket's address.
     console.error(
