@@ -359,14 +359,17 @@ environment.
   another font. So Refracto starts Chromium with a
   setting that draws the whole page anyway, and takes the picture without Playwright. Both ways give the same file for a
   story that doesn't react.
-- **Time and randomness:** `new Date()` always returns noon UTC on January 1, 2026. `Math.random` and `crypto` give the same
-  numbers and IDs in the same order every time.
-  `Date.now()` starts at that moment and counts up, because popular debounce helpers use it to measure time and would never
-  fire if it stood still. Timers stay real, because play functions and axe need them. Refracto doesn't use Playwright's fake
-  clock: it replaces timers, and made each axe run about 500 ms slower.
+- **Time and randomness:** a date that is shown always says noon UTC on January 1, 2026. A date that a story supplies
+  itself stays as it is. A time that is measured starts at that moment and counts up, both with `Date.now()` and with
+  the number of a `new Date()`. Debounce helpers and charts measure time, and would wait forever if it stood still.
+  `Math.random` and `crypto` give the same numbers and IDs in the same order every time. Timers stay real, because
+  play functions and axe need them. Refracto doesn't use Playwright's fake clock: it replaces timers, and made each
+  axe run about 500 ms slower.
 - **Place:** the language is `en-US` and the time zone is UTC, whatever the machine uses.
-- **Motion:** reduced motion is on. CSS animations are finished before the screenshot, and endless ones are taken off. An
-  animation that changes nothing is a timer, so Refracto stops it instead. Fluent uses one to close a message after a while.
+- **Motion:** reduced motion is on. CSS animations are finished before the screenshot, and endless ones are taken off.
+  One that its story holds at a moment of its choice, such as a spinner halfway through its turn, stays there. An
+  animation that changes nothing is a timer, so Refracto stops it instead. Fluent uses one to close a message after a
+  while. A GIF, or another image that moves, shows its first frame.
 - **Videos:** a video keeps its size and place, and shows its poster. Without one, it shows its first frame. If it can't be
   played, it is a gray area with a play icon. See [Videos](#videos).
 - **Readiness:** wait for Storybook's `storyFinished` event, then for fonts, images, and any request that is still running, and
@@ -374,6 +377,10 @@ environment.
   page for half a second before any of it shows up. What shows up then still has to go through the stabilizers, so a page
   only counts as still once they have run without anything new appearing. If the page changes while it is drawn, Refracto
   waits and draws it again.
+  The page can't show that a chart is still building up on a canvas, or that a timer is about to change something. So Refracto
+  also waits until nothing has been drawn on a canvas for 100 ms, and until no timer of 1 second or less is running. It stops
+  waiting after 3 seconds and 2 seconds, because some pages never rest. For the same reason, a page that changes all the
+  time, such as a number that counts up, gets about 3 seconds to come to an end.
   Storybook also waits a fixed 100 ms per story unless the browser's name includes `StorybookTestRunner`. Refracto adds that
   name inside the page, so Storybook pauses animations instead. That cut each capture by about a third. It also plays them
   backwards, so once finished, they would show their first frame. Refracto gives them their own direction back first.
@@ -384,7 +391,7 @@ environment.
   seconds.
 
 Refracto captures a story a second time when it is new, or when it differs from its baseline. The first capture can come too
-early: a story whose search box waits 300 ms before it opens a list has already finished, as far as Storybook can tell. So
+early: a story that shows what a worker found out has already finished, as far as Storybook can tell. So
 the second capture also waits until the page hasn't changed and hasn't asked for a file for 500 ms. After 3 seconds it stops
 waiting, because some pages never rest. An unchanged story whose first capture matches never waits for this.
 
@@ -424,6 +431,7 @@ These made Chromium draw the same page in slightly different ways, and the rende
 | Parts that were drawn while the page changed were a step of color off | Draw the whole page again once it is still |
 | A picture that is shown in two sizes was shrunk from its other size | Hide pictures until all of them can be drawn in the page's order, on one thread |
 | Drawing code that suits each processor rounds colors differently | Turn that code off |
+| Fluent's focus helper moves a hidden element 130 ms after a story has finished. Chromium then draws the page in other pieces, and the edge of a piece changes how slanted lines are smoothed | Wait for short timers |
 | With reduced motion, Fluent's panels still start 10 pixels away for one frame. A menu that opened in that frame stayed 10 pixels too high | An animation that is over by the next frame shows its end from the start. This covers the ones that a script starts with `element.animate()`, not those in a stylesheet |
 
 A screenshot always covers the whole page, so that nothing outside the component goes unnoticed. For a small component most
@@ -464,8 +472,9 @@ take the picture
 check accessibility                 beforeAccessibilityCheck
 ```
 
-- **Order:** in each moment they run in the order of the list, and each one waits for the one before it. Animations come
-  before fonts, images, and videos, because a component can show more of those once an animation has ended. The redraw comes
+- **Order:** in each moment they run in the order of the list, and each one waits for the one before it. Timers come
+  before animations, and animations before fonts, images, and videos, because a component can show more of those once an
+  earlier one has ended. Canvases come after them, because a chart can wait for its data or its font. The redraw comes
   last, because it draws what all the others have changed.
 - **A project's own** go into the `stabilizers` setting under a new name, and `false` turns a built-in one off. They come after
   the fixed date, numbers, and IDs, and before the redraw. What they change before the picture doesn't count as a change of

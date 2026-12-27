@@ -60,6 +60,27 @@ const checks = new Map(
       look: readSeen,
       expected: "0021c175-8838-4cad-adef-6284d4080d87"
     },
+    timers: {
+      story: `setTimeout(() => { document.body.style.background = "lime" }, 300)`,
+      look: colorAt(20, 20),
+      expected: lime
+    },
+    canvases: {
+      story: `
+      document.body.style.margin = 0
+      root.innerHTML = "<canvas width='100' height='100'></canvas>"
+      const context = root.firstChild.getContext("2d")
+      const start = performance.now()
+      const draw = () => {
+        const isOver = performance.now() - start > 500
+        context.fillStyle = isOver ? "lime" : "red"
+        context.fillRect(0, 0, 100, 100)
+        if (!isOver) requestAnimationFrame(draw)
+      }
+      draw()`,
+      look: colorAt(20, 20),
+      expected: lime
+    },
     animations: {
       story: `
       document.body.style.margin = 0

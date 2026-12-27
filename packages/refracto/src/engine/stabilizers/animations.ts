@@ -46,23 +46,59 @@ export const animations: BuiltInStabilizer = {
     }
   },
   whenFinished() {
-    /**
-     * For test runners, Storybook plays every animation backwards and pauses it, which shows its last frame. It gets
-     * finished right before the screenshot, and would then show its first frame instead. So this gives every animation its
-     * own direction back. They stay paused, because finishing them any earlier can change a pixel.
-     */
-    function restoreDirections() {
-      for (const { sheet } of document.head.querySelectorAll("style")) {
+    /** For test runners, Storybook plays every animation backwards and pauses it, which shows its last frame. */
+    function findPauseRules(): CSSStyleRule[] {
+      return [...document.head.querySelectorAll("style")].flatMap(({ sheet }) => {
         const rule = sheet?.cssRules[0]
 
-        if (
+        const isPauseRule =
           rule instanceof CSSStyleRule &&
           rule.selectorText.startsWith("*") &&
-          rule.style.animationDirection === "reverse" &&
-          rule.style.animationPlayState === "paused"
-        ) {
-          rule.style.removeProperty("animation-direction")
-        }
+          rule.style.animationPlayState === "paused" &&
+          rule.style.animationDelay === "0s"
+
+        return isPauseRule ? [rule] : []
+      })
+    }
+
+    /**
+     * An animation gets finished right before the screenshot. One that plays backwards would then show its first frame. So
+     * this gives every animation its own direction back. They stay paused, because finishing them any earlier can change a
+     * pixel.
+     */
+    function restoreDirections(pauseRules: CSSStyleRule[]) {
+      for (const { style } of pauseRules) {
+        style.removeProperty("animation-direction")
+      }
+    }
+
+    /**
+     * Some stories hold an endless animation at a moment of their choice, such as a spinner halfway through its turn. It
+     * stays there. Storybook has paused all the others, too, so this looks without its rule.
+     */
+    function keepHeldAnimations(pauseRules: CSSStyleRule[]) {
+      const endless = document
+        .getAnimations()
+        .filter(({ effect, playbackRate }) => playbackRate !== 0 && effect?.getComputedTiming().endTime === Infinity)
+
+      if (endless.length === 0) {
+        return
+      }
+
+      for (const { style } of pauseRules) {
+        style.removeProperty("animation-play-state")
+      }
+
+      // One that has moved before it was paused could be anywhere.
+      for (const animation of endless.filter(
+        ({ currentTime, playState }) => playState === "paused" && currentTime === 0
+      )) {
+        // Neither this nor the screenshot changes an animation at this speed.
+        animation.playbackRate = 0
+      }
+
+      for (const { style } of pauseRules) {
+        style.setProperty("animation-play-state", "paused", "important")
       }
     }
 
@@ -95,7 +131,9 @@ export const animations: BuiltInStabilizer = {
       }
     }
 
-    restoreDirections()
+    const pauseRules = findPauseRules()
+    restoreDirections(pauseRules)
+    keepHeldAnimations(pauseRules)
     finishAnimations()
   }
 }

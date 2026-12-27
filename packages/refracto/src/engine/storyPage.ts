@@ -36,8 +36,8 @@ const NETWORK_LIMIT_MS = 3000
 /** Requests that nothing on the page waits for, or that stay open on purpose. A story without its video fails anyway. */
 const NEVER_LATE = new Set(["eventsource", "media", "ping"])
 
-/** How long a page has to stay the same before its picture is taken. One that never does is captured after about a second. */
-const STILL: Stillness = { quietMs: 50, mostLooks: 12 }
+/** How long a page has to stay the same before its picture is taken. One that never does is captured after about 3 seconds. */
+const STILL: Stillness = { quietMs: 50, mostLooks: 36 }
 
 /** The same for a page that has to settle, for up to 3 seconds. Longer than the usual delay before a search starts. */
 const SETTLED: Stillness = { quietMs: 500, mostLooks: 6 }
