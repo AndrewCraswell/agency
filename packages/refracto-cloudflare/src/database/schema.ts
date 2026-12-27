@@ -144,3 +144,15 @@ export const removedPeople = sqliteTable(
     index("removed_people_email").on(table.organizationId, table.email)
   ]
 )
+
+/**
+ * Connections to someone's account at another service that were renewed a moment ago. Nobody can use them with the database
+ * alone, because each is encrypted with the key that it replaces, and only the person's cookie has that.
+ */
+export const renewals = sqliteTable("renewals", {
+  /** A fingerprint of the key that was used up. */
+  id: text().primaryKey(),
+  /** Empty while someone is still renewing it. */
+  result: text(),
+  endsAt: integer({ mode: "timestamp_ms" }).notNull()
+})

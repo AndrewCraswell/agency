@@ -1000,8 +1000,10 @@ to connect to it.
   because each run names its approved pictures.
 - **A connected account stays in the browser**, in an encrypted cookie that only works for the person who connected it. So a
   stolen database holds no key to anybody's code. The price is that people connect once in each browser. A token is renewed only
-  when an approval needs it. When GitHub isn't answering, nobody loses their connection.
-- **Its database has only what WorkOS doesn't know**: projects, teams, guests, and who was removed. Who works at a company, and
+  when an approval needs it. When GitHub isn't answering, nobody loses their connection. The key for that works once, and a
+  Worker runs on many computers. So the database lets one of them renew it, and hands the result to the others for ten minutes.
+  The result is encrypted with the old key, which only the cookie has.
+- **Its database has only what WorkOS doesn't know about companies**: projects, teams, guests, and who was removed. Who works at a company, and
   as what, stays in WorkOS, so there is one place to change it. One function, `decideRole`, turns both into a role. The pages,
   the pictures, and the Storybooks all ask it.
 - **The names of people are the one thing that it copies from WorkOS.** The Projects page shows the first three people of each team, and asking WorkOS for

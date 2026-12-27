@@ -11,6 +11,7 @@ import { hostedProjects } from "./hostedProjects.ts"
 import { projectLists } from "./projectLists.ts"
 import { openProject } from "./projectPages.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
+import { sharedRenewals } from "./sharedRenewals.ts"
 import { storybookSite, type StorybookSite, type StorybookSiteOptions } from "./storybookSite.ts"
 import { workosMembers } from "./workosMembers.ts"
 import { workosSignIn } from "./workosSignIn.ts"
@@ -46,7 +47,7 @@ interface OneProjectSettings {
 
 /** For the dashboard of many companies, where people sign in with WorkOS. */
 interface CompaniesSettings {
-  /** Knows the companies and their projects. */
+  /** Knows the companies and their projects, and which connections were just renewed. */
   DATABASE: D1Database
   WORKOS_CLIENT_ID: string
   /** It is a secret. */
@@ -166,6 +167,7 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
       address,
       secret,
       signIn: workosSignIn({ address, secret, workos, onSignIn: (person) => records.savePerson(person) }),
+      renewOnce: sharedRenewals(environment.DATABASE),
       services: new Map([
         [
           github.address,
