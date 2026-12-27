@@ -463,16 +463,21 @@ stories, so it adds none of Refracto's other code to your Storybook. It also has
 Each adapter must pass the shared tests for its contract in `src/contract-tests/`.
 
 Every new Refracto package, such as an adapter for another cloud, needs a folder name that starts with `refracto`, a
-copy of [LICENSE](LICENSE), and `"license": "FSL-1.1-MIT"` in its `package.json`.
+copy of [LICENSE](LICENSE), and `"license": "FSL-1.1-MIT"` in its `package.json`. Paid features go into
+`packages/refracto-enterprise` instead, which has its own license.
 
 ## License
 
-Refracto is fair source. All of its packages use the [Functional Source License](LICENSE) (FSL-1.1-MIT):
+Refracto is fair source. Its packages use the [Functional Source License](LICENSE) (FSL-1.1-MIT):
 
 - **Free to use:** individuals and companies of any size can use Refracto, change it, and host it themselves.
 - **One limit:** you can't offer Refracto, or something much like it, to others as a commercial product or service.
 - **MIT after two years:** each version also becomes available under the MIT license two years after its release.
 
-This is a summary. The license text is what counts.
+Paid features for companies, such as single sign-on, are the exception. Their code will be public, too, in
+`packages/refracto-enterprise`. But using them in production needs a paid plan, and they don't become MIT. Their license
+is the [Refracto Enterprise License](../refracto-enterprise/LICENSE).
+
+This is a summary. Only the license texts count.
 
 Paid plans for companies that want hosting or help [are planned](docs/pricing.md).
