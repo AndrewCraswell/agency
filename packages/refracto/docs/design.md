@@ -1387,6 +1387,11 @@ The diff library, worker count, web server, and terminal review can all change w
 Already approved or in the stack guide: `commander`, `lilconfig`, `axe-core`, `zod`, `@clack/prompts`, `picocolors`, Playwright,
 `pixelmatch` and `pngjs` with `@types/pngjs` for comparing images, and `@aws-sdk/client-s3` and `better-auth` in the
 Cloudflare package only.
+
+Refracto reads Chromium's own screenshots and writes the pictures of differences itself, in `pngFiles.ts`, because that takes
+about a third of the time. `pngjs` reads every other PNG file. `sharp` and `odiff` may be faster still, but each needs a
+program built for every system.
+
 The review app uses Fluent UI v9. Its libraries are development dependencies, because the package ships the built app.
 
 These need approval before the adapters that use them are built:
