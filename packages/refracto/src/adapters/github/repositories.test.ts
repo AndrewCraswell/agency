@@ -54,6 +54,7 @@ it("lists every repository of an account, with the newest changes first", async 
   const repository = (id: number, more: RepositoryChanges = {}) => ({
     id,
     full_name: `contoso/repository-${id}`,
+    html_url: `https://github.example/contoso/repository-${id}`,
     pushed_at: `2026-01-01T00:00:${String(id % 60).padStart(2, "0")}Z`,
     archived: false,
     permissions: { push: false },
@@ -84,8 +85,20 @@ it("lists every repository of an account, with the newest changes first", async 
 
   expect(repositories).toHaveLength(101)
   expect(repositories.slice(0, 2)).toEqual([
-    { id: "101", path: "contoso/repository-101", changedAt: "2026-05-01T00:00:00Z", canPush: true },
-    { id: "102", path: "contoso/repository-102", changedAt: "2026-04-01T00:00:00Z", canPush: false }
+    {
+      id: "101",
+      path: "contoso/repository-101",
+      url: "https://github.example/contoso/repository-101",
+      changedAt: "2026-05-01T00:00:00Z",
+      canPush: true
+    },
+    {
+      id: "102",
+      path: "contoso/repository-102",
+      url: "https://github.example/contoso/repository-102",
+      changedAt: "2026-04-01T00:00:00Z",
+      canPush: false
+    }
   ])
   expect(repositories.at(-1)).toMatchObject({ id: "1", changedAt: null })
 })

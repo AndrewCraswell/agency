@@ -1,3 +1,5 @@
+import type { ListedRepository } from "../contracts/repositoryList.ts"
+import type { RepositoryFolder } from "./listFolders.ts"
 import type {
   Approver,
   AccessibilityOverview,
@@ -10,12 +12,14 @@ import type {
   FoundProject,
   FoundTeam,
   Mention,
+  NewProjectOptions,
   Notice,
   PeopleGroupDetails,
   PeopleSearch,
   Picture,
   Project,
   ProjectSettings,
+  ProjectStorybook,
   ReviewSettings,
   ReviewSubmission,
   RuleCondition,
@@ -90,12 +94,34 @@ export interface Searchable {
   findStoryPicture: (storyId: string) => Promise<Picture | null>
 }
 
+export interface NewProject {
+  companyId: string
+  /** Such as `ada/shop`. */
+  repository: string
+  /** Empty for the top of the repository. */
+  folder: string
+  name: string
+  /** The teams that it belongs to. */
+  teamIds: readonly string[]
+  /** Whether everyone in the company can open it, or only its teams. */
+  isOpenToEveryone: boolean
+}
+
 /** Everything the review app reads and does. The app's server is the same for every source. */
 export interface ReviewSource {
   /** The projects that the person can open, by company and team. With a text, only those that match it. */
   listProjects(text: string): Promise<readonly CompanyProjects[]>
   /** One team with every project that the person can open. */
   loadTeamProjects(id: string): Promise<TeamDetails | null>
+  loadNewProjectOptions(): Promise<NewProjectOptions>
+  /** The repositories of an account that the person can see, with the newest changes first. */
+  listRepositories(accountId: string): Promise<readonly ListedRepository[]>
+  /** Finds the Storybooks in a repository, such as `ada/shop`. */
+  findStorybooks(repository: string): Promise<readonly ProjectStorybook[]>
+  /** The folders right inside another one. An empty parent is the top of the repository. */
+  listFolders(repository: string, parent: string): Promise<readonly RepositoryFolder[]>
+  /** Throws a `ProjectTakenError` when another company has the project. */
+  createProject(project: NewProject): Promise<{ projectId: string }>
   loadProject(): Promise<Project>
   /** Reads everything at once, because people search while they type. */
   loadSearchable(): Promise<Searchable>

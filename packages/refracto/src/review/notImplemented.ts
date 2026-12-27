@@ -1,6 +1,7 @@
 /** What the review app offers but Refracto can't do yet. docs/remaining-work.md says what each one needs. */
 export const remainingFeatures = {
   approvers: "Finding people who can approve isn’t available yet",
+  azureDevOps: "Azure DevOps isn’t available yet",
   changedReviews: "Changing a review isn’t available yet",
   comments: "Comments aren’t available yet",
   editorOnTheWeb: "VS Code for the web isn’t available yet",

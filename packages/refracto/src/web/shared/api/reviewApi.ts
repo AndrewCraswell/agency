@@ -1,4 +1,5 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react"
+import type { RepositoryFolder } from "../../../review/listFolders.ts"
 import type {
   AccessibilityOverview,
   Approver,
@@ -7,11 +8,13 @@ import type {
   ComponentSummary,
   Conversation,
   EmailSettings,
+  NewProjectOptions,
   Notice,
   PeopleGroupDetails,
   PeopleSearch,
   Project,
   ProjectSettings,
+  ProjectStorybook,
   ReviewRule,
   ReviewSettings,
   ReviewSubmission,
@@ -21,13 +24,15 @@ import type {
   SearchResults,
   SomeoneDetails,
   TeamDetails,
-  TeamMember
+  TeamMember,
+  ListedRepository
 } from "../../../review/model.ts"
 import type {
   ConversationChange,
   MessageChange,
   NewConversation,
   NewMessage,
+  NewProject,
   NewReviewRule,
   ReviewerChoice,
   ReviewSettingsChange
@@ -45,6 +50,7 @@ export const reviewApi = createApi({
     "Components",
     "Conversations",
     "EmailSettings",
+    "NewProject",
     "Notices",
     "Project",
     "ReviewSettings",
@@ -60,6 +66,27 @@ export const reviewApi = createApi({
     getTeamProjects: build.query<TeamDetails, string>({
       query: (id) => `/projects/teams/${encodeURIComponent(id)}`,
       providesTags: ["Runs"]
+    }),
+    createProject: build.mutation<{ projectId: string }, NewProject>({
+      query: (body) => ({ url: "/projects", method: "POST", body }),
+      invalidatesTags: ["Runs", "NewProject"]
+    }),
+    getNewProjectOptions: build.query<NewProjectOptions, void>({
+      query: () => "/new-project",
+      providesTags: ["NewProject"]
+    }),
+    getRepositories: build.query<readonly ListedRepository[], string>({
+      query: (accountId) => `/accounts/${encodeURIComponent(accountId)}/repositories`
+    }),
+    findStorybooks: build.query<readonly ProjectStorybook[], string>({
+      query: (repository) => `/repositories/${encodeURIComponent(repository)}/storybooks`,
+      providesTags: ["NewProject"]
+    }),
+    getFolders: build.query<readonly RepositoryFolder[], { repository: string; parent: string }>({
+      query: ({ repository, parent }) => ({
+        url: `/repositories/${encodeURIComponent(repository)}/folders`,
+        params: { parent }
+      })
     }),
     getProject: build.query<Project, void>({ query: () => "/project", providesTags: ["Project"] }),
     getRuns: build.query<readonly RunSummary[], void>({ query: () => "/runs", providesTags: ["Runs"] }),
@@ -255,18 +282,23 @@ export const reviewApi = createApi({
 export const {
   useAddMessageMutation,
   useAddReviewRuleMutation,
+  useCreateProjectMutation,
   useFindPeopleQuery,
+  useFindStorybooksQuery,
   useGetAccessibilityQuery,
   useGetApproversQuery,
   useGetComponentQuery,
   useGetComponentsQuery,
   useGetConversationsQuery,
   useGetEmailSettingsQuery,
+  useGetFoldersQuery,
   useGetGroupQuery,
+  useGetNewProjectOptionsQuery,
   useGetNoticesQuery,
   useGetPersonQuery,
   useGetProjectQuery,
   useGetProjectsQuery,
+  useGetRepositoriesQuery,
   useGetTeamProjectsQuery,
   useGetReviewSettingsQuery,
   useGetRunQuery,

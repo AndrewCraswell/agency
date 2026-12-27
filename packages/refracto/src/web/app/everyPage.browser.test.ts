@@ -11,6 +11,8 @@ const PAGES = [
   "/projects",
   "/projects?teams=all",
   "/projects/teams/design-systems",
+  "/projects/new",
+  "/projects/new?repository=contoso/booking-api",
   "/runs",
   "/runs/1042",
   "/runs/1042/button--primary",

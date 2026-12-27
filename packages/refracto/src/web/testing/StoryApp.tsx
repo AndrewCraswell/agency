@@ -14,6 +14,7 @@ const PATHS = [
   "/",
   "/projects",
   "/projects/teams/$teamId",
+  "/projects/new",
   "/runs",
   "/runs/$runId",
   "/runs/$runId/$changeId",

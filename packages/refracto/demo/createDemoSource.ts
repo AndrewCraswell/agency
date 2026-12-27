@@ -19,6 +19,7 @@ import data from "./data.ts"
 import { createDemoClock } from "./demoClock.ts"
 import { describeDemoCommit } from "./demoCommits.ts"
 import { createDemoConversations } from "./demoConversations.ts"
+import { createDemoNewProjects } from "./demoNewProjects.ts"
 import { createDemoPeople } from "./demoPeople.ts"
 import { createDemoProjects } from "./demoProjects.ts"
 import { createDemoReviewers } from "./demoReviewers.ts"
@@ -87,6 +88,14 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   const evidence: Readonly<Record<string, string>> = data.flakyEvidence
   const flaky = new Set(Object.keys(evidence))
   let settings = project.settings
+
+  const newProjects = createDemoNewProjects({
+    isCrowded,
+    listProjects: () =>
+      describeProjects()
+        .search()
+        .projects.map(({ project }) => project)
+  })
 
   const myReviewOf = (runId: string) => reviewers.of(runId).find(({ person }) => person.id === project.me.id)
 
@@ -219,7 +228,8 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       storyCount: project.storyCount,
       runs: runs.map(describe),
       components: components.map(summarizeComponent),
-      isCrowded
+      isCrowded,
+      created: newProjects.listCreated()
     })
 
   const listRuns = () =>
@@ -271,6 +281,9 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     },
     listProjects: async (text) => toNow(describeProjects().list(text)),
     loadTeamProjects: async (id) => toNow(describeProjects().loadTeam(id)),
+    ...newProjects.actions,
+    listRepositories: async (accountId) => toNow(await newProjects.actions.listRepositories(accountId)),
+    findStorybooks: async (repository) => toNow(await newProjects.actions.findStorybooks(repository)),
     loadProject: async () => ({ ...project, settings }),
     listRuns: async () => toNow(listRuns()),
     async loadRun(id) {

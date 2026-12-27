@@ -21,6 +21,8 @@ export interface ListedRepository {
   id: string
   /** The owner and the name, such as `ada/shop`. */
   path: string
+  /** Its page at the service. */
+  url: string
   /** Null when nobody has pushed anything yet. */
   changedAt: string | null
   canPush: boolean

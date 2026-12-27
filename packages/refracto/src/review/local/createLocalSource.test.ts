@@ -1084,6 +1084,7 @@ describe("what a saved run can’t do yet", () => {
     const { source } = await openRun(createRun([createResult()]))
 
     await expect(source.listTeam()).rejects.toThrow(NotImplementedError)
+    await expect(source.loadNewProjectOptions()).rejects.toThrow(NotImplementedError)
     await expect(source.loadEmailSettings()).rejects.toThrow(NotImplementedError)
     await expect(source.loadReviewSettings()).rejects.toThrow(NotImplementedError)
   })
