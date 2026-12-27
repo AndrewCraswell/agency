@@ -5,6 +5,9 @@ import { withManyWaiting } from "../../testing/sources.ts"
 
 const openApp = prepareApp()
 
+/** In the order in which they need someone. */
+const RESULTS = ["Needs review", "Changes requested", "Couldn’t finish", "Capturing", "Approved", "No changes"]
+
 it("shows three reviews first, and every other one after a click", async () => {
   const { page } = await openApp("/runs", { source: withManyWaiting(createDemoSource()) })
   const waiting = page.getByRole("region", { name: "Waiting for you" })
@@ -38,4 +41,35 @@ it("doesn’t offer to show more when three reviews are all there are", async ()
 
   await expect.poll(() => waiting.getByRole("heading", { level: 3 }).count()).toBe(3)
   expect(await waiting.getByRole("button", { name: /See all/ }).count()).toBe(0)
+})
+
+it("says in one column how each run went", async () => {
+  const { page } = await openApp("/runs")
+
+  const describeResult = async (title: string) =>
+    page.getByRole("row").filter({ hasText: title }).getByRole("gridcell").nth(1).innerText()
+
+  await expect.poll(async () => describeResult("Darker body text")).toMatch(/^Needs review\s+9 screenshots$/)
+  expect(await describeResult("Refresh dialog and buttons")).toMatch(/^Needs review\s+19 of 46 reviewed$/)
+  expect(await describeResult("Rounder menus and pickers")).toMatch(/^Changes requested\s+5 of 12 rejected$/)
+  expect(await describeResult("Split theme file")).toMatch(/^Couldn’t finish\s+Storybook didn’t build$/)
+  expect(await describeResult("Bigger toast text")).toMatch(/^Approved\s+2 screenshots$/)
+  expect(await describeResult("Bump Storybook")).toBe("No changes")
+  expect(await describeResult("Update icon package")).toBe("Capturing")
+})
+
+it("puts the runs that need someone first when it’s sorted by result", async () => {
+  const { page } = await openApp("/runs")
+
+  const listResults = async () => {
+    const rows = await page
+      .getByRole("row")
+      .filter({ has: page.getByRole("gridcell") })
+      .allInnerTexts()
+
+    return rows.map((row) => RESULTS.find((result) => row.includes(result)))
+  }
+
+  await page.getByRole("columnheader", { name: "Result" }).getByRole("button").click()
+  await expect.poll(async () => [...new Set(await listResults())]).toEqual(RESULTS)
 })
