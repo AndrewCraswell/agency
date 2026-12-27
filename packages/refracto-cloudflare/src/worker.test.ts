@@ -1,5 +1,6 @@
-import { expect, it, vi } from "vite-plus/test"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
+import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import worker from "./worker.ts"
 
 const settings = {
@@ -43,6 +44,33 @@ it("can show each run's Storybook on an address of its own", async () => {
   })
 
   expect(answer.headers.get("location")).toBe(
-    "https://refracto.example.com/storybooks/shop/2026-01-07T12-00-00-000Z/?a=1"
+    "https://refracto.example.com/projects/shop/storybooks/2026-01-07T12-00-00-000Z/?a=1"
   )
+})
+
+describe("signing in with WorkOS", () => {
+  const withWorkos = { ...settings, SIGN_IN: "workos" }
+
+  it("needs its own settings, and none about one project", async () => {
+    vi.resetModules()
+    const { default: newWorker } = await import("./worker.ts")
+    const request = new Request("https://refracto.example.com/runs")
+
+    expect(await (await newWorker.fetch(request, withWorkos)).text()).toContain(
+      "still needs: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, DATABASE, WORKOS_CLIENT_ID, WORKOS_API_KEY."
+    )
+
+    const complete = {
+      ...withWorkos,
+      DATABASE: await memoryDatabase(),
+      WORKOS_CLIENT_ID: "client",
+      WORKOS_API_KEY: "key",
+      GITHUB_CLIENT_ID: "client",
+      GITHUB_CLIENT_SECRET: "secret"
+    }
+
+    expect((await newWorker.fetch(request, complete)).headers.get("location")).toBe(
+      "https://refracto.example.com/sign-in?page=%2Fruns"
+    )
+  })
 })

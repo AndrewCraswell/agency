@@ -1,5 +1,6 @@
 import { mergeClasses, NavItem } from "@fluentui/react-components"
 import { isPlainClick } from "../../../../shared/isPlainClick.ts"
+import { projectAddress } from "../../../../shared/projectAddress.ts"
 import { settingsPages, type SettingsPageName } from "../settingsPages.tsx"
 import { useSettingsNavStyles } from "./SettingsNav.styles.ts"
 
@@ -16,7 +17,7 @@ export function SettingsNavItem({ name, isOpen, onOpen }: SettingsNavItemProps) 
   return (
     <NavItem
       value={name}
-      href={`/settings?tab=${name}`}
+      href={`${projectAddress}/settings?tab=${name}`}
       icon={icon}
       className={mergeClasses(classes.item, isOpen && classes.openItem)}
       onClick={(event) => {

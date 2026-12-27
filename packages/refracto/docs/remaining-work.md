@@ -44,20 +44,22 @@ The code is there. These need someone's approval, an account, or another compute
 | Build without a script on Windows with the first version of Yarn | `yarn exec` doesn't find any program there. Projects with a `build-storybook` script, which Storybook adds by itself, aren't affected |
 | Try the image with Apple's tool | It has only run with Docker and Podman on GitHub, and with WSL on Windows |
 | Hold still the videos that Refracto can't reach | Videos in an iframe, in a closed shadow root, or drawn on a canvas still give another picture each time. A live stream, such as a camera, stops at the frame that it happens to show |
-| Show several projects in one dashboard | One Worker shows one project. The files, the Storybooks, and their passes already belong to one project each. What is missing is a database of projects, and a dashboard that finds the project in the address. Pull requests already link to `/runs/<run>` and `/comment/pictures/<hash>.svg` without a project. Those must keep leading to the first project, and never to another one |
+| Show pages with all of someone's projects | Every page belongs to one project. `/runs`, `/inbox`, and the others without a project in the address show the project from before addresses had one |
 | Copy today's files before the dashboard is updated | They are in `images/`, `previews/`, and `projects/<name>/`, and have to be copied into `<organization>/<project>/`. Copy them instead of moving them, so that the version before still works |
 | Recognize a farm's repositories by their ID | The setting `PROJECTS` only has their names. After a repository gets another name, someone else can take the old one and use the farm for that project. GitHub's proof already carries the ID |
+| Keep companies apart on a farm that they share | The farm's key works for every project on the farm's list. That is right for a farm of your own, where one person has the key | On a farm for many companies, nobody outside Refracto may get that key. Someone who captures from their own computer needs a key for their project alone |
 | Delete a farm's old Storybooks for many projects | They are in `files/` in each project's folder. A bucket rule can only name one folder, and a bucket has up to 1,000 rules. With more projects, a Worker has to delete them on a schedule |
 | Delete old files from R2, and limit new ones | Nothing limits how many pictures one run can add, and nothing deletes any. A bucket rule could delete Storybooks and runs by age, but images have no date of their last use |
 
 ## Projects
 
-A dashboard shows one project, and nothing stores more of them yet. So the Projects page has one card, except in the demo.
+The dashboard that we host can have several projects, each at its own address. The Projects page doesn't list them yet: it
+has one card, for the project that is open, except in the demo.
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Creating a project | A message says that it isn't available | The screens, and a store of projects. Refracto can already [list someone's repositories and find the Storybooks in one](design.md#finding-the-storybooks-in-a-repository) |
-| Opening another project | A message says that it isn't available. Only the demo has others | An address for each project, and pages that load by project |
+| Creating a project | A message says that it isn't available | The screens. The database that stores projects is there, and Refracto can already [list someone's repositories and find the Storybooks in one](design.md#finding-the-storybooks-in-a-repository) |
+| Opening another project | A message says that it isn't available. Only the demo has others | A list of the projects that someone can open. Each one already has its address, `/projects/<id>/runs` |
 | Companies | The page has no company. The demo shows the pages of someone in one company, and its stories those of someone in two | Companies with members, from WorkOS. Then the page also needs the invitation to a second company, and the sign-in of a company that has its own |
 | Letting everyone from a company in | Left out of the page without projects | Proof that a domain belongs to the company |
 | Teams and their projects | Only the demo has teams. A company without any shows its projects in one list | The teams from the store of companies, with the names of up to three people, and what each project's newest runs need |
@@ -71,7 +73,13 @@ arrive with the hosted record store.
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Sign in with GitHub, Google, or a code by email, and sign out | The buttons say that it isn't available. The reviewer's name comes from Git | A `SignIn` with WorkOS, next to the one with GitHub |
+| The page for signing in with GitHub, Google, or a code by email, and signing out | The buttons say that it isn't available. The reviewer's name comes from Git | The server's part is there: [`workosSignIn.ts`](../../refracto-cloudflare/src/workosSignIn.ts) answers everything under `/auth/`. The page has to use it. It also has to ask for a code when the address says `confirm=email`, and explain `problem=interrupted` and `problem=unavailable` |
+| Stay signed out where GitHub is the only way to sign in | Signing out works, but `/sign-in` leads straight to GitHub, which usually signs the person in again without a question | The page for signing in, with only the ways that this dashboard has. The server has to tell it which ones |
+| Connecting and disconnecting a GitHub account | A review is refused, and the message says to connect the account | The server's part is there: [`connectedAccounts.ts`](../../refracto-cloudflare/src/connectedAccounts.ts) answers `/auth/account` and `/auth/connections/github.com`. The pages have to offer it when a review is refused with `reason: "notConnected"` or `"connectionExpired"`, keep the unfinished review until the person is back, and explain what `connection=` in the address says |
+| Setting up a company, and its teams, guests, and roles | Not in the app | The server's part is there: [`createCompany.ts`](../../refracto-cloudflare/src/createCompany.ts) and [`companyRecords.ts`](../../refracto-cloudflare/src/companyRecords.ts). It needs addresses under `/api/` that only admins can use, and the screens |
+| The projects of a company, by team | Not in the app | The server's part is there: [`listCompanies.ts`](../../refracto-cloudflare/src/listCompanies.ts) finds someone's companies, the teams there, and the projects that they can open. The database doesn't know how a project is doing: its newest run, what waits for a review, and how many stories it has. Each run has to save that with its project, because reading the files of a hundred projects takes too long. It doesn't know the names of a team's people either, and leaves out projects that someone only gets into through the repository |
+| Access for everyone with the company's email address | Only people with a role, guests, and people who work in the repository can open a project | Let WorkOS add people by their address. Someone who was removed has to stay out |
+| Limit who can ask for codes by email | WorkOS allows three codes a minute for each address, but one computer can ask for many addresses | Turn on WorkOS Radar, or limit the requests of each computer in Cloudflare, before the dashboard is open to everyone |
 | Team page: people, what they look after, review times | An empty state | A list of members, and times measured from saved reviews |
 | Component owners | "No owner" everywhere | Read them from `CODEOWNERS`, or let the team choose |
 

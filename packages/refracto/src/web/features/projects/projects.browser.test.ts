@@ -65,3 +65,38 @@ it("opens the runs of a project with the keyboard", async () => {
 
   await expect.poll(pathOf(page)).toBe("/runs")
 })
+
+it("stays in the open project on the pages with all projects", async () => {
+  const { page } = await openApp("/projects/shop/runs", { source: createDemoSource({ isCrowded: true }) })
+  const asked: string[] = []
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname))
+
+  await page.getByRole("navigation", { name: "Main" }).getByText("Projects").click()
+  await expect.poll(pathOf(page)).toBe("/projects/shop/projects")
+  await expect.poll(teamsOf(page)).toContain("Design systems")
+
+  await page
+    .getByRole("button", { name: /^Show all \d+ projects/ })
+    .first()
+    .click()
+  await expect.poll(pathOf(page)).toMatch(/^\/projects\/shop\/projects\/teams\/[^/]+$/)
+  await expect.poll(namesOf(page)).not.toHaveLength(0)
+
+  await page.reload()
+  await expect.poll(namesOf(page)).not.toHaveLength(0)
+
+  await page.getByRole("button", { name: "Back to projects" }).click()
+  await page.getByRole("button", { name: "Contoso design system", exact: true }).click()
+  await expect.poll(pathOf(page)).toBe("/projects/shop/runs")
+  expect(asked.filter((pathname) => pathname.startsWith("/api/"))).toEqual([])
+})
+
+it("asks for a team outside of any project, because “teams” isn’t one", async () => {
+  const { page } = await openApp("/projects/teams/design-systems")
+  await expect.poll(namesOf(page)).not.toHaveLength(0)
+
+  await page.getByRole("button", { name: "Back to projects" }).click()
+
+  await expect.poll(pathOf(page)).toBe("/projects")
+  await expect.poll(teamsOf(page)).toContain("Design systems")
+})

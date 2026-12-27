@@ -56,6 +56,15 @@ export function prepareApp() {
       const key = "refracto-preferences"
       localStorage.setItem(key, localStorage.getItem(key) ?? value)
     }, preferences)
+    // The hosted dashboard finds the project by its address. Here, every project is the same one.
+    await context.route(/\/projects\/[^/]+\/api\//, (route) =>
+      route.continue({
+        url: route
+          .request()
+          .url()
+          .replace(/\/projects\/[^/]+/, "")
+      })
+    )
     const page = await context.newPage()
     page.setDefaultTimeout(10_000)
     await page.goto(server.url + url)

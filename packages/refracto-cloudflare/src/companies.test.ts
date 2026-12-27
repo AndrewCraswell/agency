@@ -1,0 +1,616 @@
+import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
+import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
+import type { RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
+import type { WorkOS } from "@workos-inc/node"
+import { createEmulator, type Emulator } from "@workos/emulate"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { companyRecords, type CompanyRecords } from "./companyRecords.ts"
+import { connectWorkos } from "./connectWorkos.ts"
+import { createCompany } from "./createCompany.ts"
+import { createDashboard } from "./dashboard.ts"
+import { accountAt } from "./fixtures/accounts.ts"
+import { memoryBucket } from "./fixtures/memoryBucket.ts"
+import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
+import { image, picture, run } from "./fixtures/shopRun.ts"
+import { hostedProjects } from "./hostedProjects.ts"
+import { listCompanies } from "./listCompanies.ts"
+import { r2Binding } from "./r2Binding.ts"
+import type { Role } from "./role.ts"
+import { storybookSite, storybookFolder, START_PAGE } from "./storybookSite.ts"
+import { workosMembers } from "./workosMembers.ts"
+
+const ORIGIN = "https://refracto.example.com"
+const STORYBOOK_RUN = "2026-01-07T12-00-00-000Z"
+const FIVE_MINUTES = 5 * 60_000
+const NO_PROJECT = { message: "There is no such project, or you can’t open it." }
+
+let emulator: Emulator
+let workos: WorkOS
+let records: CompanyRecords
+let people: Map<string, string>
+
+/** Everyone who hasn't connected an account. */
+let unconnected: Set<string>
+
+/** The two companies, and their projects. Contoso's plans are only for its teams. */
+let contoso: string
+let fabrikam: string
+let shop: string
+let plans: string
+let rival: string
+
+let bucket: ReturnType<typeof memoryBucket>
+let dashboard: ReturnType<typeof createDashboard>
+let commits: string[]
+
+/** What someone may do in a repository, such as "bob at git/shop". Null means that the service isn't answering. */
+let rights: Map<string, RepositoryAccess | "expired" | null>
+
+/** Whether nobody can reach the service at all. */
+let isForgeGone: boolean
+
+/** Names that now belong to a repository of someone else. */
+let takenOver: Set<string>
+
+const emailOf = (name: string) => `${name}@example.com`
+
+async function addPerson(name: string): Promise<string> {
+  const { id } = await workos.userManagement.createUser({ email: emailOf(name), emailVerified: true })
+  people.set(name, id)
+
+  return id
+}
+
+async function hire(name: string, company: string, roleSlug: Role | "member") {
+  const { data } = await workos.organizations.listOrganizations()
+  const organizationId = data.find(({ externalId }) => externalId === company)!.id
+  await workos.userManagement.createOrganizationMembership({ organizationId, userId: await addPerson(name), roleSlug })
+}
+
+/** Both companies have a run of the same ID, because whoever uploads a run chooses its ID. */
+async function addProject(organizationId: string, name: string, isOpenToEveryone = true): Promise<string> {
+  const place = { host: "forge.example", repositoryId: name, repository: `git/${name}`, folder: "" }
+  const id = await records.addProject({ organizationId, name, ...place, isOpenToEveryone })
+  const objects = projectObjects(r2Binding(bucket), { organization: organizationId, project: id! })
+  await runsIn(objects).saveRun({ ...run, title: `A run of ${name}` })
+  await runsIn(objects).saveRun({ ...run, id: STORYBOOK_RUN, title: `A run of ${name}` })
+  await imagesIn(objects).write(image, picture)
+  await objects.write(`${storybookFolder(STORYBOOK_RUN)}${START_PAGE}`, new TextEncoder().encode(name), {
+    contentType: "text/html"
+  })
+
+  return id!
+}
+
+const NO_ACCESS: RepositoryAccess = { canRead: false, canPush: false, isPrivate: false }
+const CAN_PUSH: RepositoryAccess = { canRead: true, canPush: true, isPrivate: true }
+
+/** Stands in for the service with the repositories. A person's token is their name, and it takes every commit. */
+const forge: RepositoryHost = {
+  name: "Forge",
+  address: "forge.example",
+  async readAccess(name, { path, id }) {
+    if (isForgeGone) {
+      throw new TypeError("fetch failed")
+    }
+
+    const answer = rights.get(`${name} at ${path}`)
+    const isTheSame = !takenOver.has(path) && path === `git/${id}`
+
+    return answer === undefined || !isTheSame ? NO_ACCESS : answer
+  },
+  checkProof: async () => null,
+  files: (_token, repository) => ({
+    list: async () => [],
+    read: async () => "",
+    async commit() {
+      commits.push(repository)
+
+      return { isSaved: true }
+    }
+  })
+}
+
+/** Each has its own memory, as each of the computers that the Worker runs on. */
+function openDashboard() {
+  const objects = r2Binding(bucket)
+
+  const projects = hostedProjects({
+    objects,
+    records,
+    members: workosMembers(workos),
+    hosts: new Map([[forge.address, forge]])
+  })
+
+  const site = storybookSite({
+    objects,
+    findProject: projects.findPlace,
+    dashboardUrl: ORIGIN,
+    siteUrl: "https://*.storybooks.example",
+    secret: "a-long-random-text-that-is-only-for-this-test"
+  })
+
+  return createDashboard({
+    assets: { fetch: async ({ url }) => new Response(`the file ${new URL(url).pathname}`) },
+    signIn: {
+      usesApp: false,
+      ways: ["github"],
+      start: async () => new Response("sign in", { status: 401 }),
+      finish: async () => new Response("signed in"),
+      async findSession({ headers }) {
+        const name = headers.get("x-person")
+        const accounts = unconnected.has(name ?? "") ? new Map() : accountAt("forge.example", `@${name}`, name)
+
+        return name
+          ? { reviewer: { id: people.get(name)!, name, email: emailOf(name), accounts }, readCookies: () => [] }
+          : null
+      }
+    },
+    findProject: async (id) => projects.findPages(id ?? shop, site)
+  })
+}
+
+function ask(name: string, path: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers)
+  headers.set("x-person", name)
+
+  return dashboard(new Request(`${ORIGIN}${path}`, { ...init, headers }))
+}
+
+const send = (name: string, path: string, method: string, body = {}) =>
+  ask(name, path, {
+    method,
+    headers: { origin: ORIGIN, "content-type": "application/json" },
+    body: JSON.stringify(body)
+  })
+
+const open = async (name: string, project: string) =>
+  (await ask(name, `/projects/${project}/api/runs/${run.id}`)).status
+
+async function approve(name: string, project: string): Promise<number> {
+  const verdicts = { "button--primary": { default: "approved" } }
+  const path = `/projects/${project}/api/runs/${run.id}/review`
+
+  return (await send(name, path, "POST", { verdicts, acceptedIssues: {}, note: "" })).status
+}
+
+/** Sends a review that approves nothing, and returns why it was refused. */
+async function askWhyNot(name: string, project: string) {
+  const answer = await send(name, `/projects/${project}/api/runs/${run.id}/review`, "POST", {
+    verdicts: {},
+    acceptedIssues: {}
+  })
+
+  return { status: answer.status, ...(await answer.json()) }
+}
+
+beforeEach(async () => {
+  const roles = ["admin", "reviewer", "viewer", "member"].map((slug) => ({ slug, name: slug }))
+  emulator = await createEmulator({ port: 0, seed: { roles } })
+  workos = connectWorkos({
+    clientId: "client",
+    apiKey: emulator.apiKey,
+    server: { apiHostname: "localhost", port: Number(new URL(emulator.url).port), https: false }
+  })
+  records = companyRecords(await memoryDatabase())
+  people = new Map()
+  unconnected = new Set()
+  takenOver = new Set()
+  isForgeGone = false
+  bucket = memoryBucket()
+  commits = []
+  rights = new Map(
+    [
+      "ada at git/shop",
+      "ada at git/plans",
+      "bob at git/shop",
+      "bob at git/plans",
+      "cleo at git/shop",
+      "eve at git/rival"
+    ].map((who) => [who, CAN_PUSH])
+  )
+
+  contoso = await createCompany({ workos, records, name: "Contoso", founderId: await addPerson("ada") })
+  fabrikam = await createCompany({ workos, records, name: "Fabrikam", founderId: await addPerson("eve") })
+  await hire("bob", contoso, "reviewer")
+  await hire("cleo", contoso, "viewer")
+  await addPerson("kim")
+
+  shop = await addProject(contoso, "shop")
+  plans = await addProject(contoso, "plans", false)
+  rival = await addProject(fabrikam, "rival")
+  dashboard = openDashboard()
+})
+
+afterEach(async () => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  await emulator.close()
+})
+
+describe("in their own company", () => {
+  it("opens the projects that are open to everyone, and lets reviewers and admins approve", async () => {
+    expect(await Promise.all(["ada", "bob", "cleo"].map((name) => open(name, shop)))).toEqual([200, 200, 200])
+    expect(await approve("cleo", shop)).toBe(403)
+    expect(commits).toEqual([])
+    expect(await approve("bob", shop)).toBe(200)
+    expect(commits).toEqual(["git/shop"])
+  })
+
+  it("shows a project of some teams only to them and to admins", async () => {
+    expect(await Promise.all(["ada", "bob", "cleo"].map((name) => open(name, plans)))).toEqual([200, 404, 404])
+
+    await records.addTeam({
+      organizationId: contoso,
+      name: "Plans",
+      people: [people.get("bob")!, people.get("cleo")!],
+      projects: [plans]
+    })
+    dashboard = openDashboard()
+
+    expect(await Promise.all(["ada", "bob", "cleo"].map((name) => open(name, plans)))).toEqual([200, 200, 200])
+    // A team decides who sees a project, and not what they may do there.
+    expect(await approve("cleo", plans)).toBe(403)
+    expect(await approve("bob", plans)).toBe(200)
+  })
+
+  it("shows everything to someone without a connected account, and asks for it when they approve", async () => {
+    unconnected.add("bob")
+
+    const answers = await Promise.all(
+      ["project", "runs", `runs/${run.id}`, `pictures/${image}`, "components", "accessibility"].map((page) =>
+        ask("bob", `/projects/${shop}/api/${page}`)
+      )
+    )
+
+    expect(answers.map(({ status }) => status)).toEqual(answers.map(() => 200))
+    expect(await askWhyNot("bob", shop)).toEqual({
+      status: 403,
+      message: "Connect your Forge account to review changes.",
+      reason: "notConnected"
+    })
+
+    unconnected.delete("bob")
+    expect(await approve("bob", shop)).toBe(200)
+  })
+
+  it("says what is in the way of an approval", async () => {
+    expect(await askWhyNot("cleo", shop)).toMatchObject({ status: 403, reason: "viewer" })
+
+    rights.set("bob at git/shop", { ...CAN_PUSH, canPush: false })
+    expect(await askWhyNot("bob", shop)).toMatchObject({ status: 403, reason: "cannotPush" })
+
+    rights.set("bob at git/shop", "expired")
+    expect(await askWhyNot("bob", shop)).toMatchObject({ status: 403, reason: "connectionExpired" })
+
+    rights.set("bob at git/shop", null)
+    expect(await askWhyNot("bob", shop)).toEqual({
+      status: 503,
+      message: "Forge isn’t answering right now. Try again in a minute."
+    })
+
+    rights.set("bob at git/shop", CAN_PUSH)
+    isForgeGone = true
+    expect(await askWhyNot("bob", shop)).toEqual({
+      status: 503,
+      message: "Forge isn’t answering right now. Try again in a minute."
+    })
+    // Looking doesn't need the service.
+    expect(await open("bob", shop)).toBe(200)
+    expect(commits).toEqual([])
+  })
+})
+
+it.each([
+  { name: "ada", visible: ["plans", "shop"] },
+  { name: "bob", visible: ["shop"] },
+  { name: "cleo", visible: ["plans", "shop"] },
+  { name: "eve", visible: ["plans", "rival"] },
+  { name: "kim", visible: ["rival"] }
+])("lists exactly the projects that open for $name", async ({ name, visible }) => {
+  await records.addTeam({ organizationId: contoso, name: "Planning", people: [people.get("cleo")!], projects: [plans] })
+  await records.inviteGuest(rival, emailOf("kim"), "viewer")
+  await records.inviteGuest(plans, emailOf("eve"), "reviewer")
+  // Without an account, nobody comes in through the repository.
+  unconnected.add(name)
+
+  const listed = await listCompanies({
+    person: { id: people.get(name)!, email: emailOf(name) },
+    members: workosMembers(workos),
+    records
+  })
+
+  const answers = await Promise.all(
+    Object.entries({ plans, rival, shop }).map(async ([project, id]) => ({ project, status: await open(name, id) }))
+  )
+
+  const opened = answers.filter(({ status }) => status === 200).map(({ project }) => project)
+
+  expect(opened).toEqual(visible)
+  expect(listed.flatMap(({ projects }) => projects.map((project) => project.name)).toSorted()).toEqual(visible)
+})
+
+it("knows people by the same ID after they connect their account", async () => {
+  const readMe = async () => (await (await ask("bob", `/projects/${shop}/api/project`)).json()).me
+
+  unconnected.add("bob")
+  const before = await readMe()
+  unconnected.delete("bob")
+
+  expect(before).toMatchObject({ id: emailOf("bob") })
+  expect(await readMe()).toEqual(before)
+})
+
+describe("in another company", () => {
+  /** Everything that Eve can ask for in a project, as an admin of her own company. */
+  const askForEverything = (project: string) =>
+    Promise.all([
+      ask("eve", `/projects/${project}/api/project`),
+      ask("eve", `/projects/${project}/api/runs`),
+      ask("eve", `/projects/${project}/api/runs/${run.id}`),
+      ask("eve", `/projects/${project}/api/pictures/${image}`),
+      ask("eve", `/projects/${project}/api/previews/${image}`),
+      ask("eve", `/projects/${project}/api/components`),
+      ask("eve", `/projects/${project}/api/accessibility`),
+      ask("eve", `/projects/${project}/api/search?q=button`),
+      ask("eve", `/projects/${project}/api/nothing`),
+      send("eve", `/projects/${project}/api/runs/${run.id}/review`, "POST", { verdicts: {}, acceptedIssues: {} }),
+      send("eve", `/projects/${project}/api/runs/${run.id}/review`, "DELETE"),
+      send("eve", `/projects/${project}/api/runs/${run.id}/conversations`, "POST", { text: "Not yours" }),
+      send("eve", `/projects/${project}/api/runs/${run.id}/flaky-stories`, "PUT", { storyIds: [], isFlaky: true })
+    ])
+
+  it.each(["shop", "plans", "nowhere"])("answers as if there was no such project: %s", async (name) => {
+    const ids = new Map([
+      ["shop", shop],
+      ["plans", plans]
+    ])
+
+    const project = ids.get(name) ?? "nowhere"
+    const answers = await askForEverything(project)
+
+    expect(new Set(answers.map(({ status }) => status))).toEqual(new Set([404]))
+    expect(await Promise.all(answers.map((answer) => answer.json()))).toEqual(answers.map(() => NO_PROJECT))
+
+    const storybook = await ask("eve", `/projects/${project}/storybooks/${STORYBOOK_RUN}/`)
+    expect(storybook.status).toBe(404)
+    expect(await storybook.text()).toBe(NO_PROJECT.message)
+    expect(commits).toEqual([])
+  })
+
+  it("still has everything in its own project", async () => {
+    const [project, runs, detail] = await askForEverything(rival)
+
+    expect([project?.status, runs?.status]).toEqual([200, 200])
+    expect(await detail?.json()).toMatchObject({ title: "A run of rival" })
+    expect(await approve("eve", rival)).toBe(200)
+    expect(commits).toEqual(["git/rival"])
+  })
+
+  it.each([
+    (own: string, other: string) => `/projects/${own}/../${other}/api/runs/${run.id}`,
+    (own: string, other: string) => `/projects/${own}/api/../../${other}/api/runs/${run.id}`,
+    (own: string, other: string) => `/projects/${own}/api/runs/..%2F..%2F..%2F${other}%2Fruns%2F${run.id}`,
+    (own: string, other: string) => `/projects/${own}%2F..%2F${other}/api/runs/${run.id}`,
+    (own: string, other: string) => `/projects/${own}/projects/${other}/api/runs/${run.id}`,
+    (_own: string, other: string) => `//projects/${other}/api/runs/${run.id}`,
+    (_own: string, other: string) => `/projects/${other.toUpperCase()}/api/runs/${run.id}`
+  ])("gets nothing by a detour through its own project", async (toPath) => {
+    const answer = await ask("eve", toPath(rival, shop))
+
+    expect(await answer.text()).not.toContain("A run of shop")
+  })
+
+  it("can't open the project of old addresses either", async () => {
+    expect((await ask("bob", `/api/runs/${run.id}`)).status).toBe(200)
+    expect((await ask("eve", `/api/runs/${run.id}`)).status).toBe(404)
+    expect((await ask("eve", `/storybooks/${STORYBOOK_RUN}/`)).status).toBe(404)
+  })
+})
+
+describe("guests", () => {
+  it("open the project that they were invited to, and nothing else", async () => {
+    await records.inviteGuest(plans, emailOf("kim"), "viewer")
+
+    expect(await open("kim", plans)).toBe(200)
+    expect(await approve("kim", plans)).toBe(403)
+    expect([await open("kim", shop), await open("kim", rival)]).toEqual([404, 404])
+
+    await records.inviteGuest(plans, emailOf("kim"), "reviewer")
+    expect(await askWhyNot("kim", plans)).toMatchObject({ reason: "cannotPush" })
+    rights.set("kim at git/plans", CAN_PUSH)
+    expect(await approve("kim", plans)).toBe(200)
+  })
+})
+
+describe("someone from outside who works in the repository", () => {
+  it("gets into its project, as a reviewer when they can push and as a viewer when they can only read", async () => {
+    expect(await open("kim", shop)).toBe(404)
+
+    rights.set("kim at git/shop", { canRead: true, canPush: false, isPrivate: true })
+    dashboard = openDashboard()
+    expect(await open("kim", shop)).toBe(200)
+    expect(await askWhyNot("kim", shop)).toMatchObject({ status: 403, reason: "viewer" })
+
+    rights.set("kim at git/shop", CAN_PUSH)
+    expect(await approve("kim", shop)).toBe(200)
+    expect([await open("kim", plans), await open("kim", rival)]).toEqual([404, 404])
+  })
+
+  it("doesn't get in for reading a public repository, because everyone can", async () => {
+    rights.set("kim at git/shop", { canRead: true, canPush: false, isPrivate: false })
+    expect(await open("kim", shop)).toBe(404)
+
+    rights.set("kim at git/shop", { ...CAN_PUSH, isPrivate: false })
+    dashboard = openDashboard()
+    expect(await open("kim", shop)).toBe(200)
+  })
+
+  it("gets in as soon as they connect their account", async () => {
+    rights.set("kim at git/shop", CAN_PUSH)
+    unconnected.add("kim")
+    expect(await open("kim", shop)).toBe(404)
+
+    unconnected.delete("kim")
+    expect(await open("kim", shop)).toBe(200)
+  })
+
+  it("gets in as soon as they connect the same account again", async () => {
+    rights.set("kim at git/shop", "expired")
+    expect(await open("kim", shop)).toBe(404)
+
+    rights.set("kim at git/shop", CAN_PUSH)
+    expect(await open("kim", shop)).toBe(200)
+  })
+
+  it("doesn't get in with a repository of their own that has taken over the old name", async () => {
+    rights.set("kim at git/shop", CAN_PUSH)
+    takenOver.add("git/shop")
+
+    expect(await open("kim", shop)).toBe(404)
+    expect(await approve("kim", shop)).toBe(404)
+    // Even a reviewer can't commit an approval there.
+    expect(await askWhyNot("bob", shop)).toMatchObject({ reason: "cannotPush" })
+    expect(commits).toEqual([])
+  })
+
+  it("doesn't get into a project that is only for some teams", async () => {
+    rights.set("kim at git/plans", CAN_PUSH)
+
+    expect(await open("kim", plans)).toBe(404)
+    expect(await approve("kim", plans)).toBe(404)
+  })
+
+  it("stays out after an admin has removed them", async () => {
+    await records.removePerson(contoso, { id: people.get("bob")!, email: emailOf("bob") })
+    await records.removePerson(contoso, { id: people.get("kim")!, email: emailOf("kim") })
+    rights.set("kim at git/shop", CAN_PUSH)
+
+    expect(await Promise.all(["bob", "kim"].map((name) => open(name, shop)))).toEqual([404, 404])
+    expect(await Promise.all(["bob", "kim"].map((name) => approve(name, shop)))).toEqual([404, 404])
+  })
+
+  it("gets no more than their role in the company", async () => {
+    // Cleo can push, but an admin made them a viewer.
+    expect(await askWhyNot("cleo", shop)).toMatchObject({ reason: "viewer" })
+  })
+
+  it("isn't told that the project doesn't exist while the service isn't answering", async () => {
+    rights.set("kim at git/shop", null)
+    expect(await open("kim", shop)).toBe(503)
+
+    rights.set("kim at git/shop", CAN_PUSH)
+    expect(await open("kim", shop)).toBe(200)
+  })
+
+  it("loses the project with the repository: at once for approving, and after five minutes for looking", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    rights.set("kim at git/shop", CAN_PUSH)
+    expect(await open("kim", shop)).toBe(200)
+
+    rights.delete("kim at git/shop")
+    vi.advanceTimersByTime(FIVE_MINUTES - 1000)
+    expect(await open("kim", shop)).toBe(200)
+    expect(await approve("kim", shop)).toBe(404)
+    expect(await open("kim", shop)).toBe(404)
+  })
+})
+
+describe("someone who loses their access", () => {
+  it("can't approve from the first moment, and can't look after five minutes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    expect(await open("bob", shop)).toBe(200)
+    expect(await open("cleo", shop)).toBe(200)
+
+    await records.removePerson(contoso, { id: people.get("bob")!, email: emailOf("bob") })
+    await records.removePerson(contoso, { id: people.get("cleo")!, email: emailOf("cleo") })
+
+    expect(await approve("bob", shop)).toBe(404)
+    // Someone who was just told no doesn't see more until the time is over.
+    expect(await open("bob", shop)).toBe(404)
+
+    vi.advanceTimersByTime(FIVE_MINUTES - 1000)
+    expect(await open("cleo", shop)).toBe(200)
+    vi.advanceTimersByTime(1000)
+    expect(await open("cleo", shop)).toBe(404)
+  })
+
+  it("is out when their company switches them off at WorkOS, even if they can still push", async () => {
+    const { data } = await workos.userManagement.listOrganizationMemberships({ userId: people.get("bob")! })
+    await workos.userManagement.deactivateOrganizationMembership(data[0]!.id)
+
+    expect(await open("bob", shop)).toBe(404)
+    expect(await approve("bob", shop)).toBe(404)
+  })
+
+  it("only has what the repository gives them after leaving their company", async () => {
+    const { data } = await workos.userManagement.listOrganizationMemberships({ userId: people.get("ada")! })
+    await workos.userManagement.deleteOrganizationMembership(data[0]!.id)
+
+    expect([await open("ada", shop), await open("ada", plans)]).toEqual([200, 404])
+
+    rights.delete("ada at git/shop")
+    dashboard = openDashboard()
+    expect(await open("ada", shop)).toBe(404)
+  })
+})
+
+it("shows nothing while WorkOS isn't answering, and works again after that", async () => {
+  const report = vi.spyOn(console, "error").mockReturnValue()
+  const silence = vi.spyOn(workos.userManagement, "listOrganizationMemberships").mockRejectedValue(new Error("down"))
+
+  expect(await open("bob", shop)).toBe(503)
+  expect(await approve("bob", shop)).toBe(503)
+  expect(report).toHaveBeenCalled()
+
+  silence.mockRestore()
+  expect(await open("bob", shop)).toBe(200)
+})
+
+it("shows nothing while the database isn't answering", async () => {
+  vi.spyOn(console, "error").mockReturnValue()
+  vi.spyOn(records, "findProject").mockRejectedValue(new Error("down"))
+  const storybook = await ask("bob", `/projects/${shop}/storybooks/${STORYBOOK_RUN}/`)
+  const drawing = await dashboard(new Request(`${ORIGIN}/projects/${shop}/comment/pictures/${image}.svg`))
+
+  expect(await open("bob", shop)).toBe(503)
+  expect(drawing.status).toBe(503)
+  expect(storybook.status).toBe(503)
+  expect(await storybook.text()).toBe("Refracto isn’t working right now. Try again in a minute.")
+})
+
+it("lets people with a role that Refracto doesn't know only look", async () => {
+  await hire("dan", contoso, "member")
+
+  expect(await open("dan", shop)).toBe(200)
+  expect(await approve("dan", shop)).toBe(403)
+})
+
+it("shows the pictures and signs of a pull request's comment under the project's address", async () => {
+  const sign = await dashboard(new Request(`${ORIGIN}/projects/${shop}/comment/logo.svg`))
+  const drawing = await dashboard(new Request(`${ORIGIN}/projects/${shop}/comment/pictures/${"0".repeat(64)}.svg`))
+
+  expect(await sign.text()).toBe("the file /comment/logo.svg")
+  expect(drawing.status).toBe(404)
+  expect(
+    (await dashboard(new Request(`${ORIGIN}/projects/${shop}/comment/cards/97b93b9/passed-0-329.svg`))).status
+  ).toBe(200)
+})
+
+describe("setting up a company", () => {
+  it("makes the founder its first admin", async () => {
+    const id = await createCompany({ workos, records, name: "Tailwind", founderId: people.get("kim")! })
+    const kite = await addProject(id, "kite", false)
+
+    expect(await open("kim", kite)).toBe(200)
+    expect(await open("ada", kite)).toBe(404)
+  })
+
+  it("leaves nothing behind when it fails", async () => {
+    vi.spyOn(records, "addOrganization").mockRejectedValue(new Error("The database isn't answering"))
+    const founderId = people.get("kim")!
+
+    await expect(createCompany({ workos, records, name: "Tailwind", founderId })).rejects.toThrow("isn't answering")
+    expect((await workos.organizations.listOrganizations()).data.map(({ name }) => name)).not.toContain("Tailwind")
+  })
+})
