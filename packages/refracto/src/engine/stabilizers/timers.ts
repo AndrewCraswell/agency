@@ -1,4 +1,5 @@
 import type { Stabilizer } from "../../contracts/stabilizer.ts"
+import type { BrowserClock } from "../browserClock.ts"
 
 declare global {
   /** The short timers that haven't ended yet, and how long Refracto has waited for some. */
@@ -46,6 +47,7 @@ export const timers: Stabilizer = {
   },
   async whenFinished() {
     const timers = globalThis.__REFRACTO_TIMERS__
+    const clock: BrowserClock = globalThis.__REFRACTO_CLOCK__
 
     if (!timers) {
       return
@@ -53,11 +55,11 @@ export const timers: Stabilizer = {
 
     // For all rounds together, because some pages start the next timer whenever one ends.
     const limitMs = 2000
-    const startedAt = performance.now() - timers.waitedMs
+    const startedAt = clock.now() - timers.waitedMs
 
     while (timers.running.size > 0 && timers.waitedMs < limitMs) {
-      await new Promise((resolve) => requestAnimationFrame(resolve))
-      timers.waitedMs = performance.now() - startedAt
+      await clock.nextFrame()
+      timers.waitedMs = clock.now() - startedAt
     }
   }
 }
