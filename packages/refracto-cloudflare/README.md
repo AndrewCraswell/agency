@@ -82,8 +82,8 @@ is `<ADDRESS>/auth/callback/github`. Install it on the repository.
 
 ### Several companies in one dashboard
 
-This isn't finished. The server's part works, but creating projects, inviting people, and following a project's first
-run are missing. Keep the dashboard of one project until then.
+This isn't finished. Creating projects and inviting people are missing, and the page that follows a project's first run
+can't say yet why a run failed. Keep the dashboard of one project until then.
 
 With `SIGN_IN` set to `workos`, one dashboard serves many companies. People sign in through [WorkOS](https://workos.com)
 with GitHub, Google, or a code by email. The Worker finds each project in its own database, so it doesn't need

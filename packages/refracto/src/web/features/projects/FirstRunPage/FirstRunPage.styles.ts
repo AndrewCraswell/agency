@@ -2,7 +2,7 @@ import { makeStyles } from "@fluentui/react-components"
 import { PHONE } from "../../../shared/media.ts"
 
 /** Below this, the pictures go under the steps. */
-const STACKED = "@media (max-width: 1000px)"
+export const STACKED = "@media (max-width: 1000px)"
 
 export const useFirstRunPageStyles = makeStyles({
   page: {
