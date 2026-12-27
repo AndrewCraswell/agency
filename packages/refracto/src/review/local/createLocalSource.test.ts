@@ -451,6 +451,7 @@ describe("a run whose branch has a newer one", () => {
 
     return {
       source,
+      records,
       addNewer: () =>
         records.saveRun({
           ...older,
@@ -475,6 +476,18 @@ describe("a run whose branch has a newer one", () => {
       ["main", "unchanged"]
     ])
     expect(await source.listProjects("")).toMatchObject([{ projects: [{ waiting: { count: 1 } }] }])
+  })
+
+  it("takes no decisions anymore, not even from a page that was open before", async () => {
+    const { source, records, addNewer } = await openTwoRuns()
+    await addNewer()
+    const before = await records.loadRun("run-1")
+    const approve = { verdicts: { "card--default": { default: "approved" as const } }, acceptedIssues: {}, note: "" }
+
+    await expect(source.submitReview("run-1", approve)).rejects.toThrow(/newer run replaced this one: “Bigger buttons”/)
+    await expect(source.setFlaky("run-1", ["card--default"], true)).rejects.toThrow(/newer run replaced this one/)
+
+    expect(await records.loadRun("run-1")).toEqual(before)
   })
 
   it("isn’t what the library and the accessibility page call open", async () => {

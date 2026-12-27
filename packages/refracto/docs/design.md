@@ -330,8 +330,9 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **A newer run replaces the one before it.** Once a run has results, nobody has to review the older ones of its branch that
   still wait. They say "Replaced", and open the newest run instead of asking for a decision. People can still look at them
   and comment. A run that was approved or rejected keeps its result, and while the newer run takes pictures or couldn't
-  finish, the older one keeps waiting. Nothing about this is saved: it is worked out from the list of runs. Decisions that
-  someone hasn't sent yet move to the newest run, for every picture that is exactly the same there.
+  finish, the older one keeps waiting. Nothing about this is saved: it is worked out from the list of runs. The server
+  takes no more decisions on a replaced run, not even from a page that was open before. Decisions that someone hasn't sent
+  yet move to the newest run, for every picture that is exactly the same there.
 - **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
 
 ## Baseline identity

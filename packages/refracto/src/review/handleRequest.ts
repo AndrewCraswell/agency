@@ -1,6 +1,7 @@
 import { match, P } from "ts-pattern"
 import { z } from "zod"
 import { NotImplementedError } from "./notImplemented.ts"
+import { ReplacedRunError } from "./replacedRunError.ts"
 import {
   conversationChangeSchema,
   conversationSchema,
@@ -133,6 +134,10 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 
     if (error instanceof z.ZodError) {
       return sendProblem(400, z.prettifyError(error))
+    }
+
+    if (error instanceof ReplacedRunError) {
+      return sendProblem(409, error.message)
     }
 
     return sendProblem(500, error instanceof Error ? error.message : String(error))

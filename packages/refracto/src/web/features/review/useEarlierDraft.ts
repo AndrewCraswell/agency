@@ -18,8 +18,13 @@ export function useEarlierDraft(run: RunDetails | undefined): boolean {
   const isWaiting = run?.outcome === "review"
   const hasOthers = Object.keys(drafts).some((id) => id !== run?.id)
 
-  const earlier = isWaiting
-    ? runs?.find(({ id, branch, outcome }) => outcome === "replaced" && branch === run.branch && drafts[id])
+  // The list can know sooner than the run itself that a newer one replaced it. Then the decisions belong there.
+  const isNewest = isWaiting && !runs?.some(({ id, outcome }) => id === run.id && outcome === "replaced")
+
+  const earlier = isNewest
+    ? runs?.find(
+        ({ id, branch, outcome }) => id !== run.id && outcome === "replaced" && branch === run.branch && drafts[id]
+      )
     : undefined
 
   const { currentData: replaced, isError: isGone } = useGetRunQuery(earlier?.id ?? skipToken)

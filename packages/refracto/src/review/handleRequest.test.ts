@@ -70,6 +70,15 @@ describe("answering the review app", () => {
     expect(submitReview).not.toHaveBeenCalled()
   })
 
+  it("refuses decisions on a run that a newer one replaced", async () => {
+    const review = { verdicts: {}, acceptedIssues: {}, note: "" }
+    const flaky = { storyIds: ["button--primary"], isFlaky: true }
+    const refusal = { status: 409, body: { message: expect.stringContaining("A newer run replaced this one") } }
+
+    expect(await ask("/api/runs/1041b/review", { method: "POST", body: review })).toMatchObject(refusal)
+    expect(await ask("/api/runs/1041b/flaky-stories", { method: "PUT", body: flaky })).toMatchObject(refusal)
+  })
+
   it("changes, adds, and removes review rules", async () => {
     const source = createDemoSource()
     const reviewer = { kind: "person", id: "kat" }
