@@ -8,6 +8,13 @@
       "when": 1798331350675,
       "tag": "0000_companies",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798341227845,
+      "tag": "0001_guests_by_email",
+      "breakpoints": true
     }
   ]
 }

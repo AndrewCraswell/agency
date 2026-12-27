@@ -1,5 +1,6 @@
 import { and, eq, exists, inArray, or, sql, type SQL } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
 import { guests, organizations, projects, removedPeople, teamPeople, teamProjects, teams } from "./database/schema.ts"
 import type { ProjectGrants } from "./role.ts"
 
@@ -52,11 +53,58 @@ export function createId(): string {
   return Array.from(numbers, (number) => LETTERS[number % LETTERS.length]).join("")
 }
 
+/** A query can only have 100 values, so a list goes in as one. */
+const isOneOf = (column: AnySQLiteColumn, values: readonly string[]) =>
+  sql`${column} in (select value from json_each(${JSON.stringify(values)}))`
+
+const byName = (column: AnySQLiteColumn) => sql`${column} collate nocase`
 const isTrue = (condition: SQL) => sql<boolean>`${condition}`.mapWith(Boolean)
 const inSmallLetters = (email: string) => email.trim().toLowerCase()
 
 export function companyRecords(database: D1Database) {
   const orm = drizzle(database, { casing: "snake_case" })
+
+  /** Whether an admin removed them from this company. */
+  const isRemovedFrom = (organizationId: AnySQLiteColumn, { id, email }: Person) =>
+    isTrue(
+      exists(
+        orm
+          .select({ id: removedPeople.userId })
+          .from(removedPeople)
+          .where(
+            and(
+              eq(removedPeople.organizationId, organizationId),
+              or(eq(removedPeople.userId, id), eq(removedPeople.email, inSmallLetters(email)))
+            )
+          )
+      )
+    )
+
+  const isInvitationOf = ({ email }: Person) =>
+    and(eq(guests.projectId, projects.id), eq(guests.email, inSmallLetters(email)))
+
+  /** What decides someone's role in each project of a query, which has to join their invitations. */
+  function grantsOf(person: Person) {
+    const team = orm
+      .select({ id: teams.id })
+      .from(teamPeople)
+      .innerJoin(teams, eq(teams.id, teamPeople.teamId))
+      .leftJoin(teamProjects, and(eq(teamProjects.teamId, teams.id), eq(teamProjects.projectId, projects.id)))
+      .where(
+        and(
+          eq(teamPeople.userId, person.id),
+          eq(teams.organizationId, projects.organizationId),
+          or(eq(teams.hasAllProjects, true), eq(teamProjects.projectId, projects.id))
+        )
+      )
+
+    return {
+      isRemoved: isRemovedFrom(projects.organizationId, person),
+      isOpenToEveryone: projects.isOpenToEveryone,
+      isInAudience: isTrue(sql`${projects.isOpenToEveryone} or ${exists(team)}`),
+      guestRole: guests.role
+    }
+  }
 
   return {
     async addOrganization(organization: { id: string; workosId: string; name: string }) {
@@ -97,44 +145,78 @@ export function companyRecords(database: D1Database) {
 
     /** Returns null when there is no such project any more. */
     async findGrants(projectId: string, person: Person): Promise<ProjectGrants | null> {
-      const email = inSmallLetters(person.email)
-
-      const removal = orm
-        .select({ id: removedPeople.userId })
-        .from(removedPeople)
-        .where(
-          and(
-            eq(removedPeople.organizationId, projects.organizationId),
-            or(eq(removedPeople.userId, person.id), eq(removedPeople.email, email))
-          )
-        )
-
-      const team = orm
-        .select({ id: teams.id })
-        .from(teamPeople)
-        .innerJoin(teams, eq(teams.id, teamPeople.teamId))
-        .leftJoin(teamProjects, and(eq(teamProjects.teamId, teams.id), eq(teamProjects.projectId, projects.id)))
-        .where(
-          and(
-            eq(teamPeople.userId, person.id),
-            eq(teams.organizationId, projects.organizationId),
-            or(eq(teams.hasAllProjects, true), eq(teamProjects.projectId, projects.id))
-          )
-        )
-
       const found = await orm
-        .select({
-          isRemoved: isTrue(exists(removal)),
-          isOpenToEveryone: projects.isOpenToEveryone,
-          isInAudience: isTrue(sql`${projects.isOpenToEveryone} or ${exists(team)}`),
-          guestRole: guests.role
-        })
+        .select(grantsOf(person))
         .from(projects)
-        .leftJoin(guests, and(eq(guests.projectId, projects.id), eq(guests.email, email)))
+        .leftJoin(guests, isInvitationOf(person))
         .where(eq(projects.id, projectId))
         .get()
 
       return found ?? null
+    },
+
+    /**
+     * Reads the companies with these IDs at WorkOS, and the ones where this person is a guest. It also returns projects that
+     * they can't open, with what decides their role there. Everything comes from one trip to the database.
+     */
+    async findCompanies(person: Person, workosIds: readonly string[]) {
+      const invitations = orm
+        .select({ id: guests.projectId })
+        .from(guests)
+        .where(eq(guests.email, inSmallLetters(person.email)))
+
+      const employers = orm
+        .select({ id: organizations.id })
+        .from(organizations)
+        .where(isOneOf(organizations.workosId, workosIds))
+
+      const inviting = orm
+        .select({ id: projects.organizationId })
+        .from(projects)
+        .where(inArray(projects.id, invitations))
+
+      const [companies, itsProjects, itsTeams] = await orm.batch([
+        orm
+          .select({
+            id: organizations.id,
+            workosId: organizations.workosId,
+            name: organizations.name,
+            isRemoved: isRemovedFrom(organizations.id, person)
+          })
+          .from(organizations)
+          .where(or(inArray(organizations.id, employers), inArray(organizations.id, inviting)))
+          .orderBy(byName(organizations.name), organizations.id),
+        orm
+          .select({
+            id: projects.id,
+            organizationId: projects.organizationId,
+            name: projects.name,
+            host: projects.host,
+            repositoryId: projects.repositoryId,
+            repository: projects.repository,
+            folder: projects.folder,
+            ...grantsOf(person)
+          })
+          .from(projects)
+          .leftJoin(guests, isInvitationOf(person))
+          .where(or(inArray(projects.organizationId, employers), inArray(projects.id, invitations)))
+          .orderBy(byName(projects.name), projects.id),
+        // One line for each project of a team. Someone who can open every project doesn't work on all of them.
+        orm
+          .select({
+            projectId: teamProjects.projectId,
+            id: teams.id,
+            name: teams.name,
+            isMine: isTrue(sql`${teamPeople.userId} is not null`)
+          })
+          .from(teamProjects)
+          .innerJoin(teams, eq(teams.id, teamProjects.teamId))
+          .leftJoin(teamPeople, and(eq(teamPeople.teamId, teams.id), eq(teamPeople.userId, person.id)))
+          .where(and(inArray(teamProjects.organizationId, employers), eq(teams.hasAllProjects, false)))
+          .orderBy(byName(teams.name))
+      ])
+
+      return { companies, projects: itsProjects, teams: itsTeams }
     },
 
     async addTeam({ organizationId, name, hasAllProjects, people = [], projects: chosen = [] }: NewTeam) {
