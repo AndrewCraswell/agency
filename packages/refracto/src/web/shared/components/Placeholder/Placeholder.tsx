@@ -37,11 +37,11 @@ export function Placeholder(props: PlaceholderProps) {
       )}
       <div className={classes.words}>
         {isSmall ? (
-          <Body1Strong as="h2" className={classes.title}>
+          <Body1Strong as="h2" align="center" className={classes.title}>
             {title}
           </Body1Strong>
         ) : (
-          <Subtitle1 as={isPageTitle ? "h1" : "h2"} className={classes.title}>
+          <Subtitle1 as={isPageTitle ? "h1" : "h2"} align="center" className={classes.title}>
             {title}
           </Subtitle1>
         )}
