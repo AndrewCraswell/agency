@@ -396,6 +396,8 @@ environment.
   `Math.random` and `crypto` give the same numbers and IDs in the same order every time. Timers stay real, because
   play functions and axe need them. Refracto doesn't use Playwright's fake clock: it replaces timers, and made each
   axe run about 500 ms slower.
+- **Fake clocks:** a story can replace the page's timers, for example with Sinon, and leave them like that at the end. Refracto
+  keeps the browser's own from before any script runs, and waits only with those. The accessibility check gets them, too.
 - **Place:** the language is `en-US` and the time zone is UTC, whatever the machine uses.
 - **Motion:** reduced motion is on. CSS animations are finished before the screenshot, and endless ones are taken off.
   One that its story holds at a moment of its choice, such as a spinner halfway through its turn, stays there. An

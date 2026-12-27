@@ -27,8 +27,6 @@ export const contentVisibility: Stabilizer = {
     globalThis.__REFRACTO_DRAWN__ = { elements, style }
 
     const skipped = new Set<Element>()
-    // The browser's own. A story can replace it with a fake clock, and that may never get to the next frame.
-    const waitForFrame = window.requestAnimationFrame.bind(window)
 
     /** Reads all of them before it changes any, or the browser would work out the styles again for each one. */
     function drawSkipped() {
@@ -63,7 +61,7 @@ export const contentVisibility: Stabilizer = {
       }
 
       if (skipped.size === 0) {
-        waitForFrame(drawSkipped)
+        void globalThis.__REFRACTO_CLOCK__.nextFrame().then(drawSkipped)
       }
 
       skipped.add(event.target)
