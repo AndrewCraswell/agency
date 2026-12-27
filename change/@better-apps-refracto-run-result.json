@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Say how a run went in one column of the list of runs, instead of two that said nearly the same.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
