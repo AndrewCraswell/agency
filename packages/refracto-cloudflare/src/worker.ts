@@ -1,4 +1,5 @@
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
+import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import { accessByRepository } from "./accessByRepository.ts"
 import { createDashboard, type DashboardOptions } from "./dashboard.ts"
 import { githubSignIn } from "./githubSignIn.ts"
@@ -13,6 +14,9 @@ interface Environment {
   ADDRESS: string
   /** Another address of this Worker, which shows the Storybooks. With `*.` in front, each run gets its own. */
   STORYBOOK_ADDRESS: string
+  /** The ID of the company or team that the project belongs to. */
+  ORGANIZATION: string
+  PROJECT_ID: string
   /** The project's name in its Refracto config, or in its `package.json`. */
   PROJECT: string
   /** The owner and the name on GitHub, such as `ada/shop`. */
@@ -29,6 +33,8 @@ const SETTINGS = [
   "BUCKET",
   "ADDRESS",
   "STORYBOOK_ADDRESS",
+  "ORGANIZATION",
+  "PROJECT_ID",
   "PROJECT",
   "REPOSITORY",
   "FOLDER",
@@ -60,14 +66,22 @@ function isComplete(environment: Partial<Environment>): environment is Environme
 
 function connect(environment: Environment): (request: Request) => Promise<Response> {
   const { ADDRESS: address, STORYBOOK_ADDRESS: siteUrl, SIGN_IN_SECRET: secret } = environment
-  const { PROJECT: project, REPOSITORY: repository } = environment
+  const { ORGANIZATION: organization, PROJECT_ID: projectId, REPOSITORY: repository } = environment
+  const place = { organization, project: projectId }
   const host = githubHost()
   const objects = r2Binding(environment.BUCKET)
-  const storybooks = storybookSite({ objects, project, dashboardUrl: address, siteUrl, secret })
+
+  const site = storybookSite({
+    objects,
+    findProject: async (id) => (id === projectId ? place : null),
+    dashboardUrl: address,
+    siteUrl,
+    secret
+  })
 
   const dashboard = createDashboard({
     assets: environment.ASSETS,
-    objects,
+    objects: projectObjects(objects, place),
     signIn: githubSignIn({
       address,
       clientId: environment.GITHUB_CLIENT_ID,
@@ -75,12 +89,13 @@ function connect(environment: Environment): (request: Request) => Promise<Respon
       secret
     }),
     access: accessByRepository({ host, repository }),
-    storybooks,
-    project,
+    storybooks: site.forProject(place),
+    projectId,
+    project: environment.PROJECT,
     host,
     repository,
     folder: environment.FOLDER
   })
 
-  return (request) => (storybooks.isAt(new URL(request.url)) ? storybooks.answer(request) : dashboard(request))
+  return (request) => (site.isAt(new URL(request.url)) ? site.answer(request) : dashboard(request))
 }

@@ -1,10 +1,15 @@
+import { createHash } from "node:crypto"
 import type { Container, DurableObjectState } from "cloudflare:workers"
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { memoryBucket } from "../fixtures/memoryBucket.ts"
 import type { R2Bucket } from "../r2Binding.ts"
-import { FarmMachine, FarmRun } from "./farmWorker.ts"
+import farm, { FarmLink, FarmMachine, FarmRun } from "./farmWorker.ts"
 
-/** Cloudflare gives a Worker its own objects by name. Here, they are in this list. */
-const { machines } = vi.hoisted(() => ({ machines: new Map<string, FarmMachine>() }))
+/** Cloudflare gives a Worker its own objects by name. Here, they are in these lists. */
+const { machines, runs } = vi.hoisted(() => ({
+  machines: new Map<string, FarmMachine>(),
+  runs: new Map<string, FarmRun>()
+}))
 
 vi.mock("cloudflare:workers", () => {
   class CloudObject<State, Environment> {
@@ -22,7 +27,7 @@ vi.mock("cloudflare:workers", () => {
     WorkerEntrypoint: CloudObject,
     exports: {
       FarmMachine: { getByName: (name: string) => machines.get(name) ?? createMachine(name) },
-      FarmRun: { getByName: () => ({ lose: () => Promise.resolve() }) },
+      FarmRun: { getByName: (name: string) => runs.get(name) ?? createRun(name) },
       FarmLink: () => ({})
     }
   }
@@ -35,6 +40,7 @@ beforeEach(() => void vi.useFakeTimers())
 afterEach(() => {
   vi.useRealTimers()
   machines.clear()
+  runs.clear()
   running.clear()
 })
 
@@ -80,17 +86,26 @@ function createMachine(name: string): FarmMachine {
 
 /** Has the program of every run, and nothing else. */
 const bucket: R2Bucket = {
-  head: async (key) => (key.startsWith("files/") ? {} : null),
+  head: async (key) => (key.startsWith("contoso/shop/files/") ? {} : null),
   get: () => Promise.resolve(null),
   put: () => Promise.resolve(null),
   list: () => Promise.resolve({ objects: [], truncated: false })
+}
+
+const SHOP = { organization: "contoso", project: "shop" }
+
+function createRun(name: string): FarmRun {
+  const run = new FarmRun(createState(), { BUCKET: bucket })
+  runs.set(name, run)
+
+  return run
 }
 
 async function openRun() {
   const state = createState()
   const run = new FarmRun(state, { BUCKET: bucket })
   const plan = { machines: 10, targetMs: 30_000, isPartial: false }
-  await run.start("1", { ...plan, project: "shop", program: "a".repeat(64) })
+  await run.start("1", SHOP, { ...plan, program: "a".repeat(64) })
 
   return { run, state }
 }
@@ -145,4 +160,61 @@ it("stops the machines of a run that it has forgotten", async () => {
   await new FarmRun(state, { BUCKET: bucket }).alarm()
 
   expect(running.size).toBe(0)
+})
+
+describe("two companies on one farm", () => {
+  const hash = createHash("sha256").update("a picture").digest("hex")
+
+  /** Both have the farm's key here, so only the project in the address tells them apart. */
+  function openFarm() {
+    const environment = { BUCKET: memoryBucket(), KEY: "secret", PROJECTS: "contoso/shop, fabrikam/rival" }
+
+    const ask = (path: string, init: RequestInit = {}) =>
+      farm.fetch(
+        new Request(`https://farm.example.com${path}`, { ...init, headers: { authorization: "Bearer secret" } }),
+        environment
+      )
+
+    return { ask, environment }
+  }
+
+  it("keeps the files of each apart, also from the machines", async () => {
+    const { ask, environment } = openFarm()
+    const file = `/objects/images/${hash}.png`
+
+    expect((await ask(`/contoso/shop${file}`, { method: "PUT", body: "a picture" })).status).toBe(204)
+    expect((await ask(`/contoso/shop${file}`)).status).toBe(200)
+    expect((await ask(`/fabrikam/rival${file}`)).status).toBe(404)
+
+    const askAsMachine = (place: typeof SHOP) =>
+      new FarmLink({ props: { run: "1", index: 0, place } }, environment).fetch(
+        new Request(`http://farm.refracto${file}`)
+      )
+
+    expect((await askAsMachine(SHOP)).status).toBe(200)
+    expect((await askAsMachine({ organization: "fabrikam", project: "rival" })).status).toBe(404)
+  })
+
+  it("finds a run only in its own project", async () => {
+    const { ask } = openFarm()
+    const plan = { machines: 1, targetMs: 30_000, isPartial: false, program: "a".repeat(64) }
+
+    const { id }: { id: string } = await (
+      await ask("/contoso/shop/runs", { method: "POST", body: JSON.stringify(plan) })
+    ).json()
+
+    expect((await ask(`/contoso/shop/runs/${id}/alive`, { method: "POST" })).ok).toBe(true)
+    expect((await ask(`/fabrikam/rival/runs/${id}/alive`, { method: "POST" })).status).toBe(410)
+    await ask(`/contoso/shop/runs/${id}/close`, { method: "POST" })
+  })
+
+  it("answers nobody for a project that isn't in its list", async () => {
+    const { ask, environment } = openFarm()
+
+    expect((await ask(`/fabrikam/shop/objects/images/${hash}.png`)).status).toBe(401)
+    expect((await ask(`/objects/images/${hash}.png`)).status).toBe(401)
+    expect((await farm.fetch(new Request("https://farm.example.com/"), { ...environment, PROJECTS: "" })).status).toBe(
+      503
+    )
+  })
 })

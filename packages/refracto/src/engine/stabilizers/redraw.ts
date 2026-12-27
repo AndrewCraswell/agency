@@ -8,7 +8,7 @@ export const redraw: Stabilizer = {
   async beforePicture() {
     async function nextFrames() {
       for (let frame = 0; frame < 2; frame += 1) {
-        await new Promise((resolve) => requestAnimationFrame(resolve))
+        await globalThis.__REFRACTO_CLOCK__.nextFrame()
       }
     }
 

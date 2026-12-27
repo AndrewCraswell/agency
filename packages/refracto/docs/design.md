@@ -37,12 +37,13 @@ export default defineConfig({
 })
 
 // The same project, captured in the image that the whole team shares, with images and runs in Cloudflare R2
-const objects = r2({ accountId, bucket, accessKeyId, secretAccessKey })
+const bucket = r2({ accountId, bucket: "refracto", accessKeyId, secretAccessKey })
+const objects = projectObjects(bucket, { organization: "acme", project: "shop" })
 
 export default defineConfig({
   runner: containerRunner(),
   blobs: imagesIn(objects),
-  records: { ...localFiles(), ...runsIn(objects, "shop") } // baselines stay in git
+  records: { ...localFiles(), ...runsIn(objects) } // baselines stay in git
 })
 ```
 
@@ -375,7 +376,16 @@ Upgrading the browser in its own pull request keeps upgrade differences apart fr
 | Images, named by the SHA-256 of the PNG file | `.refracto/images/`, or `images/` in R2 | No, unless a team commits its local folder |
 | Small copies of images wider than 640 pixels, as WebP | Beside the images, or `previews/` in R2 | No |
 | Baseline manifest: one sorted line per story and mode, with its image hash, its ignored accessibility issues, and how it fails on main | `.refracto/baselines/<environment>.json` | Yes |
-| Run records and review decisions | `.refracto/runs/`, or `projects/<project>/runs/` in R2 | No |
+| Run records and review decisions | `.refracto/runs/`, or `runs/` in R2 | No |
+
+In R2, each project has a folder of its own, `<organization>/<project>/`, and the names above are inside it. `projectObjects`
+limits a store to that folder. The code that reads runs, images, and Storybooks only gets the limited store and never learns
+where it is, so it can't mix up two companies. Two projects with the same picture each keep their own copy. Sharing it would
+cost less, but then anyone who knows a picture's hash could open it from another company.
+
+A farm works the same way. The address of every request names the project, and the farm compares that with its own list of
+projects and with the repository that GitHub signed for. Its machines only reach the folder of their own project, and a run
+can only be found in the project that started it.
 
 Keeping the small manifest in git gives each branch its own baselines, and merging a branch merges its approvals. Two
 branches conflict only when they change the same story or neighboring lines.
@@ -395,14 +405,23 @@ environment.
 - **Time and randomness:** a date that is shown always says noon UTC on January 1, 2026. A date that a story supplies
   itself stays as it is. A time that is measured starts at that moment and counts up, both with `Date.now()` and with
   the number of a `new Date()`. Debounce helpers and charts measure time, and would wait forever if it stood still.
+  The clock only starts once the story's code is there: libraries that make up names and numbers often start from the time
+  at which they load, and would give every picture other ones. Code that is loaded later, such as a lazy component, sees a
+  clock that already runs. Code that waits for the time to pass would wait forever, so the clock also starts after 10,000
+  looks at it, or 10 seconds. The most looks in six real Storybooks were 929. Only the date stands still:
+  `performance.now()` and the times that the browser gives to animation frames and events keep running together.
   `Math.random` and `crypto` give the same numbers and IDs in the same order every time. Timers stay real, because
   play functions and axe need them. Refracto doesn't use Playwright's fake clock: it replaces timers, and made each
   axe run about 500 ms slower.
+- **Fake clocks:** a story can replace the page's timers, for example with Sinon, and leave them like that at the end. Refracto
+  keeps the browser's own from before any script runs, and waits only with those. The accessibility check gets them, too.
 - **Place:** the language is `en-US` and the time zone is UTC, whatever the machine uses.
 - **Motion:** reduced motion is on. CSS animations are finished before the screenshot, and endless ones are taken off.
   One that its story holds at a moment of its choice, such as a spinner halfway through its turn, stays there. An
   animation that changes nothing is a timer, so Refracto stops it instead. Fluent uses one to close a message after a
   while. A GIF, or another image that moves, shows its first frame.
+- **Content below the window:** with `content-visibility: auto`, the browser leaves out what nobody has scrolled to yet. The
+  picture shows the whole page, so Refracto draws all of it. What sticks out of such an element stays cut off.
 - **Videos:** a video keeps its size and place, and shows its poster. Without one, it shows its first frame. If it can't be
   played, it is a gray area with a play icon. See [Videos](#videos).
 - **Readiness:** wait for Storybook's `storyFinished` event, then for fonts, images, and any request that is still running, and
@@ -673,7 +692,10 @@ is no second product to set up, no other tool in CI, and the same people get in.
   whether a run comes from a fork, and nothing in the run itself can change that.
   [An address for each run](#storybooks-of-forks) lifts this limit.
 - **The dashboard decides who gets in.** Its link carries a signed pass for one run, which moves into a cookie right away and
-  lasts 7.5 hours.
+  lasts 7.5 hours. The pass also names the project. Whoever uploads a run chooses its ID, so someone could otherwise copy the
+  ID of another company's run and open its Storybook with their own pass.
+- **Strangers learn nothing about projects.** Without a pass, the site sends everyone to the dashboard to sign in, whether
+  there is such a project or not.
 - **Files at the root of the site work too.** A story that asks for `/logo.png` gets the one from its own Storybook, although
   the Storybook is in a folder.
 - **Half an upload is no Storybook.** The start page is saved last, and the dashboard only links to a Storybook that has it.
@@ -684,8 +706,8 @@ is no second product to set up, no other tool in CI, and the same people get in.
 ### Storybooks of forks
 
 With a star in its address, such as `https://*.storybooks.example`, the Worker gives each run a host of its own, named after
-the run's ID. Browsers then keep the runs apart, so a fork's Storybook can be opened too. This is off until someone sets it
-up, because it needs [changes on Cloudflare](../../refracto-cloudflare/README.md#storybooks-of-forks).
+the IDs of the project and the run. Browsers then keep the runs apart, so a fork's Storybook can be opened too. This is off
+until someone sets it up, because it needs [changes on Cloudflare](../../refracto-cloudflare/README.md#storybooks-of-forks).
 
 - **Two settings have to agree.** The Worker's address says how Storybooks are shown, and `takesForks` in the project's config
   says which ones are saved. If only one of them is on, nobody can open a fork's Storybook.

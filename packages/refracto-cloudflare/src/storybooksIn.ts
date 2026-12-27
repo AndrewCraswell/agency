@@ -15,19 +15,18 @@ const MOST_BYTES = 500_000_000
 const MOST_FILES = 20_000
 
 /**
- * Keeps the Storybooks of one project in an object store, where `storybookSite` finds them. The dashboard opens a Storybook
- * once its start page is there, so that page comes last. When an upload fails halfway, the run has no Storybook.
+ * Keeps a project's Storybooks in an object store, where `storybookSite` finds them. The dashboard opens a Storybook once its
+ * start page is there, so that page comes last. When an upload fails halfway, the run has no Storybook.
  */
 export function storybooksIn(
   objects: ObjectStore,
-  project: string,
   { takesForks = false }: Pick<StorybookStore, "takesForks"> = {}
 ): StorybookStore {
   return {
     name: objects.name,
     takesForks,
     async save(runId, buildDir) {
-      const folder = storybookFolder(project, runId)
+      const folder = storybookFolder(runId)
       const startPage = path.join(buildDir, START_PAGE)
       const files = (await listFiles(buildDir)).filter((file) => file !== path.join(buildDir, STATS_FILE))
       const waiting = files.filter((file) => file !== startPage).values()
@@ -64,7 +63,7 @@ export function storybooksIn(
       await Promise.all(Array.from({ length: UPLOADS_AT_ONCE }, uploadNext))
       await upload(startPage)
     },
-    has: (runId) => objects.has(storybookFolder(project, runId) + START_PAGE)
+    has: (runId) => objects.has(storybookFolder(runId) + START_PAGE)
   }
 }
 

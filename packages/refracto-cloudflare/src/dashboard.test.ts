@@ -3,13 +3,14 @@ import { createServer } from "node:http"
 import { json } from "node:stream/consumers"
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
+import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
 import type { RunStorybook } from "@better-apps/refracto/review/model"
-import { expect, it, onTestFinished } from "vite-plus/test"
+import { describe, expect, it, onTestFinished } from "vite-plus/test"
 import { accessByRepository } from "./accessByRepository.ts"
 import { createDashboard } from "./dashboard.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
-import { r2Binding } from "./r2Binding.ts"
+import { r2Binding, type R2Bucket } from "./r2Binding.ts"
 import type { Reviewer } from "./signIn.ts"
 
 const ORIGIN = "https://refracto.example.com"
@@ -55,7 +56,7 @@ const run: RunRecord = {
   review: null
 }
 
-/** Stands in for GitHub. Ada can push to the repository, Bob can only see it, and Eve can't see it. */
+/** Stands in for GitHub. Ada can push to the shop's repository, Bob can only see it, and Eve only has one of her own. */
 async function startFakeGithub() {
   const commits: { branch: string; author: string; content: string }[] = []
   const trouble = { status: 0 }
@@ -64,7 +65,9 @@ async function startFakeGithub() {
     const person = request.headers.authorization?.replace("Bearer token-of-", "") ?? ""
     const send = <Body>(status: number, body: Body) => response.writeHead(status).end(JSON.stringify(body))
 
-    if (person === "eve") {
+    if (request.url === "/repos/eve/rival") {
+      send(person === "eve" ? 200 : 404, { permissions: { push: true } })
+    } else if (person === "eve") {
       send(404, { message: "Not Found" })
     } else if (request.method === "PUT") {
       const body = await json(request)
@@ -103,13 +106,24 @@ async function startFakeGithub() {
   return { commits, trouble, url: `http://127.0.0.1:${address.port}` }
 }
 
+const SHOP = { organization: "contoso", project: "shop", repository: "ada/shop" }
+const RIVAL = { organization: "fabrikam", project: "rival", repository: "eve/rival" }
+
 /** Opens a dashboard with one run, and signs people in by the name in a header. */
-async function openDashboard({ isolatesRuns = false } = {}) {
+async function openDashboard(options: { isolatesRuns?: boolean } = {}) {
+  const bucket = memoryBucket()
+  const objects = projectObjects(r2Binding(bucket), SHOP)
+  await imagesIn(objects).write(image, picture)
+  await imagesIn(objects).previews.write(image, picture)
+  await runsIn(objects).saveRun(run)
+
+  return openDashboardOf(SHOP, bucket, options)
+}
+
+async function openDashboardOf(company: typeof SHOP, bucket: R2Bucket, { isolatesRuns = false } = {}) {
   const github = await startFakeGithub()
   const host = githubHost({ apiUrl: github.url })
-  const objects = r2Binding(memoryBucket())
-  await imagesIn(objects).write(image, picture)
-  await runsIn(objects, "shop").saveRun(run)
+  const objects = projectObjects(r2Binding(bucket), company)
 
   const answer = createDashboard({
     assets: {
@@ -128,15 +142,16 @@ async function openDashboard({ isolatesRuns = false } = {}) {
         return name ? { name, email: `${name}@example.com`, token: `token-of-${name}` } : null
       }
     },
-    access: accessByRepository({ host, repository: "ada/shop" }),
+    access: accessByRepository({ host, repository: company.repository }),
     storybooks: {
       isolatesRuns,
       has: async (runId) => runId !== run.id,
       letIn: async (runId, page) => `https://storybooks.example.com/${runId}/${page}`
     },
-    project: "shop",
+    projectId: company.project,
+    project: "@contoso/shop",
     host,
-    repository: "ada/shop",
+    repository: company.repository,
     folder: "apps/shop"
   })
 
@@ -166,10 +181,11 @@ async function openDashboard({ isolatesRuns = false } = {}) {
     })
   }
 
-  const { loadRun, saveRun, started } = runsIn(objects, "shop")
+  const { loadRun, saveRun, started } = runsIn(objects)
 
   return {
     approve,
+    bucket,
     commits: github.commits,
     trouble: github.trouble,
     send,
@@ -342,4 +358,79 @@ it("takes no review from someone who can't push, or from another website", async
   expect((await approve("ada", { origin: "https://evil.example.com" })).status).toBe(403)
   expect(commits).toEqual([])
   expect((await loadRun())?.review).toBeNull()
+})
+
+it("opens a Storybook at an address with the project's ID, but not one of another project", async () => {
+  const { saveRun, send } = await openDashboard()
+  const id = "2026-01-07T12-00-00-000Z"
+  await saveRun({ ...run, id })
+
+  expect((await send(`/storybooks/shop/${id}/`, "bob")).headers.get("location")).toContain(id)
+  expect((await send(`/storybooks/rival/${id}/`, "bob")).status).toBe(404)
+})
+
+describe("another company in the same bucket", () => {
+  /** Eve can do everything in the dashboard of her own company. */
+  async function openRival() {
+    const shop = await openDashboard()
+    const rival = await openDashboardOf(RIVAL, shop.bucket)
+
+    const send = (path: string, method = "GET", body = {}) =>
+      rival.send(path, "eve", {
+        method,
+        ...(method !== "GET" && {
+          headers: { "content-type": "application/json", origin: ORIGIN },
+          body: JSON.stringify(body)
+        })
+      })
+
+    return { shop, send }
+  }
+
+  it("sees none of the runs and pictures", async () => {
+    const { shop, send } = await openRival()
+
+    expect(await (await send("/api/runs")).json()).toEqual([])
+    expect((await send(`/api/runs/${run.id}`)).status).toBe(404)
+    expect((await send(`/api/pictures/${image}`)).status).toBe(404)
+    expect((await send(`/api/previews/${image}`)).status).toBe(404)
+    expect((await send(`/comment/pictures/${image}.svg`)).status).toBe(404)
+    // The same addresses work in the company that has them.
+    expect((await shop.send(`/api/runs/${run.id}`, "bob")).status).toBe(200)
+    expect((await shop.send(`/api/previews/${image}`, "bob")).status).toBe(200)
+    expect((await shop.send(`/comment/pictures/${image}.svg`)).status).toBe(200)
+  })
+
+  it.each(["../../contoso/shop/runs/", "..%2F..%2Fcontoso%2Fshop%2Fruns%2F"])(
+    "gets nothing by leaving its folder with %s",
+    async (way) => {
+      const { send } = await openRival()
+
+      expect(await (await send(`/api/runs/${way}${run.id}`)).text()).not.toContain(run.title)
+    }
+  )
+
+  it("changes nothing", async () => {
+    const { shop, send } = await openRival()
+    const before = await shop.loadRun()
+
+    const answers = await Promise.all([
+      send(`/api/runs/${run.id}/review`, "POST", { verdicts: {}, acceptedIssues: {}, note: "Not yours" }),
+      send(`/api/runs/${run.id}/review`, "DELETE"),
+      send(`/api/runs/${run.id}/conversations`, "POST", { text: "Not yours" }),
+      send(`/api/runs/${run.id}/flaky-stories`, "PUT", { storyIds: ["button--primary"], isFlaky: true })
+    ])
+
+    expect(answers.map(({ ok }) => ok)).toEqual([false, false, false, false])
+    expect(await shop.loadRun()).toEqual(before)
+  })
+
+  it("can have a run of the same ID without touching the other", async () => {
+    const { shop, send } = await openRival()
+    const objects = projectObjects(r2Binding(shop.bucket), RIVAL)
+    await runsIn(objects).saveRun({ ...run, title: "The rival's run" })
+
+    expect(await (await send(`/api/runs/${run.id}`)).json()).toMatchObject({ title: "The rival's run" })
+    expect((await shop.loadRun())?.title).toBe(run.title)
+  })
 })
