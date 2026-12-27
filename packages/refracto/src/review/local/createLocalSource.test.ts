@@ -524,6 +524,20 @@ describe("a run whose branch has a newer one", () => {
     await expect(source.submitReview("run-1", approve)).rejects.toThrow(/newer run replaced this one/)
   })
 
+  it("has nothing to do with a run of a few named stories, whichever is newer", async () => {
+    const { source, records, addNewer } = await openTwoRuns()
+    const full = (await records.loadRun("run-1"))!
+    const approve = { verdicts: { "card--default": { default: "approved" as const } }, acceptedIssues: {}, note: "" }
+    await records.saveRun({ ...full, id: "named", startedAt: "2026-07-01T11:00:00.000Z", onlyStories: ["card"] })
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "review", replacedBy: null })
+
+    await addNewer()
+
+    expect(await source.loadRun("named")).toMatchObject({ outcome: "review", replacedBy: null })
+    await expect(source.submitReview("named", approve)).resolves.toBeUndefined()
+  })
+
   it("isn’t what the library and the accessibility page call open", async () => {
     const { source, addNewer } = await openTwoRuns()
     expect(await source.loadComponent("button")).toMatchObject({ isInReview: true, openChange: { runId: "run-1" } })
