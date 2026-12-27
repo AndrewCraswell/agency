@@ -33,6 +33,7 @@ export function describeStartedRun(run: StartedRun): Omit<RunDetails, "storybook
     comparedWith: null,
     counts: { changed: 0, approved: 0, rejected: 0, open: 0 },
     preview: [],
+    replacedBy: null,
     changes: [],
     rules: {},
     notCaptured: null,

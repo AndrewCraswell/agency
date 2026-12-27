@@ -12,8 +12,19 @@ const run = (id: string, outcome: RunOutcome, startedAt: string, branch = "cards
 it("finds a run whose branch has a newer one, in any order", () => {
   const runs = [run("old", "review", "2026-01-01"), run("new", "review", "2026-01-02")]
 
-  expect([...findReplacedRuns(runs)]).toEqual(["old"])
-  expect([...findReplacedRuns(runs.toReversed())]).toEqual(["old"])
+  expect([...findReplacedRuns(runs)]).toEqual([["old", "new"]])
+  expect([...findReplacedRuns(runs.toReversed())]).toEqual([["old", "new"]])
+})
+
+it("says which run is the newest, also when there are several newer ones", () => {
+  const runs = [
+    run("oldest", "review", "2026-01-01"),
+    run("older", "review", "2026-01-02"),
+    run("newest", "approved", "2026-01-03"),
+    run("capturing", "capturing", "2026-01-04")
+  ]
+
+  expect(Object.fromEntries(findReplacedRuns(runs))).toEqual({ oldest: "newest", older: "newest" })
 })
 
 it.each(["approved", "rejected", "unchanged"] as const)("finds it when the newer one is %s", (outcome) => {

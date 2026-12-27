@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Stop asking for a review of a run once a newer run of its branch has results, and keep the decisions that weren't sent yet.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

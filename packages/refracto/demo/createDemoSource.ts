@@ -1,6 +1,8 @@
 import { mapValues, omit, orderBy, partition, pick, uniqBy } from "es-toolkit"
 import { plural } from "../src/plural.ts"
+import { findReplacedRuns } from "../src/review/local/findReplacedRuns.ts"
 import type { Issue, Notice, ReviewSubmission, RunDetails, RunSummary, Shot } from "../src/review/model.ts"
+import { ReplacedRunError } from "../src/review/replacedRunError.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { countScreenshots, isOpenIssue, isShotWaiting, NO_DECISIONS } from "../src/review/verdicts.ts"
 import collaboration from "./collaboration.ts"
@@ -13,6 +15,7 @@ import { createDemoProjects } from "./demoProjects.ts"
 import { createDemoReviewers } from "./demoReviewers.ts"
 import { createDemoSettings } from "./demoSettings.ts"
 import type { DemoChange, DemoShot, DemoIssue, DemoRun, DemoComponent, DemoNotice } from "./fixtures.ts"
+import { createReplacedRun, replacedRunConversation } from "./replacedRun.ts"
 
 const PREVIEW_SIZE = 4
 const MAIN_BRANCH = "main"
@@ -40,7 +43,11 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   const now = () => toDemoTime(new Date())
   const project = structuredClone(data.project)
 
-  const runs = structuredClone(isCrowded ? orderBy([...crowd.runs, ...data.runs], ["startedAt"], ["desc"]) : data.runs)
+  const replacedRun = createReplacedRun(data.runs.find(({ id }) => id === RUN_IN_REVIEW)!)
+
+  const runs = structuredClone(
+    orderBy([...(isCrowded ? crowd.runs : []), ...data.runs, replacedRun], ["startedAt"], ["desc"])
+  )
 
   const components = data.components
 
@@ -59,7 +66,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   )
 
   const conversations = createDemoConversations(
-    [...collaboration.conversations, ...(isCrowded ? crowd.conversations : [])],
+    [...collaboration.conversations, replacedRunConversation, ...(isCrowded ? crowd.conversations : [])],
     project.me,
     now
   )
@@ -114,6 +121,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
     const hasAnswered = (myReviewOf(run.id)?.state ?? "waiting") !== "waiting"
     const isOnMain = run.branch === MAIN_BRANCH
+    const replacedBy = findReplacedRuns(runs).get(run.id) ?? null
 
     const [waiting, others] = partition(changes, (change) =>
       change.shots.some((shot) => isShotWaiting({ change, shot }, NO_DECISIONS))
@@ -121,6 +129,8 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
     return {
       ...run,
+      outcome: replacedBy ? "replaced" : run.outcome,
+      replacedBy,
       changes,
       rules: data.rules,
       notCaptured: null,
@@ -157,6 +167,14 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
         text: said?.text ?? title
       }
     ]
+  }
+
+  function refuseReplaced(id: string) {
+    const newest = findReplacedRuns(runs).get(id)
+
+    if (newest) {
+      throw new ReplacedRunError(findRun(newest).title)
+    }
   }
 
   function findRun(id: string): DemoRun {
@@ -201,7 +219,15 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     listRuns: async () =>
       toNow(
         runs.map((run): RunSummary =>
-          omit(describe(run), ["changes", "notCaptured", "progress", "failure", "storybook", "canChangeReview"])
+          omit(describe(run), [
+            "canChangeReview",
+            "changes",
+            "failure",
+            "notCaptured",
+            "progress",
+            "replacedBy",
+            "storybook"
+          ])
         )
       ),
     async loadRun(id) {
@@ -277,6 +303,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     readPreview: async () => null,
     async submitReview(runId, submission) {
       const run = findRun(runId)
+      refuseReplaced(runId)
       run.changes = applySubmission(run.changes, submission)
       const hasRejected = run.changes.some(({ shots }) => shots.some(({ verdict }) => verdict === "rejected"))
       const verdict = hasRejected ? "rejected" : "approved"
@@ -315,7 +342,9 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     async setNoticesUnread(ids, isUnread) {
       notices = notices.map((notice) => (ids.includes(notice.id) ? { ...notice, isUnread } : notice))
     },
-    async setFlaky(_runId, storyIds, isFlaky) {
+    async setFlaky(runId, storyIds, isFlaky) {
+      refuseReplaced(runId)
+
       for (const id of storyIds) {
         if (isFlaky) {
           flaky.add(id)

@@ -147,6 +147,7 @@ interface RunStore {
   updateRun(id: string, change: (run: RunRecord) => Promise<RunRecord>): Promise<RunRecord> // starts from the latest save
   loadRun(id?: string): Promise<RunRecord | null> // no ID means the latest run
   listRuns(limit: number): Promise<readonly RunRecord[]> // newest first
+  findNewestRun(branch: string): Promise<RunRecord | null>
 }
 interface BaselineStore {
   loadBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
@@ -236,6 +237,7 @@ the contract is wrong and changes first.
 | Change | Why |
 |---|---|
 | `RecordStore` gained `findPreviousBaselines`, which returns every other environment's baselines, newest first. `BaselineManifest` stores its environment and when it was created | The review after a browser upgrade needs the earlier baselines, and only the store knows what it holds. It returns all of them because a review can be half finished when the next upgrade arrives |
+| `RunStore` gained `findNewestRun` | The dashboard only reads the newest 200 runs, and an older one can still be opened from a link. Without this, a replaced run could be approved again once its replacement was that old, too |
 | `RecordStore` gained `updateRun`, and `updateBaselines` no longer loses anything when two updates overlap | Someone can review in the terminal and in the app at the same time, and each save used to replace the other one |
 | `BaselineScope` carries the whole environment, not only its ID | A store has to match the system and browser without taking an ID apart |
 | Each result holds the environment it was compared with and the violations accepted before the run, instead of the run holding one previous environment | Stories in the same run can have their newest approved image in different environments |
@@ -330,6 +332,13 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   first results, and "Up to date". That is also the order of the projects. A run that is still going, or that couldn't
   finish, doesn't change the badge. The server looks for projects and leaves out the rest of each team, because a team can
   have hundreds.
+- **A newer run replaces the one before it.** Once a run has results, nobody has to review the older ones of its branch that
+  still wait. They say "Replaced", and open the newest run instead of asking for a decision. People can still look at them
+  and comment. A run that was approved or rejected keeps its result, and while the newer run takes pictures or couldn't
+  finish, the older one keeps waiting. Nothing about this is saved: it is worked out from the branch's runs. The bucket has
+  an empty object for each run in `branches/<branch>/`, so that takes one request, however many runs other branches had since. The server
+  takes no more decisions on a replaced run, not even from a page that was open before. Decisions that someone hasn't sent
+  yet move to the newest run, for every picture that is exactly the same there.
 - **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
 
 ## Baseline identity

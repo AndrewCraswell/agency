@@ -14,10 +14,13 @@ import { projectAddress } from "../../../../../shared/projectAddress.ts"
 import { useDrafts } from "../../../../../shared/state/drafts.ts"
 import type { Review } from "../../../useReview.ts"
 import { keepReview, takeReview } from "./pendingReview.ts"
-import { describeResult, describeSubmitProblem, findStanding } from "./SubmitReview.utils.ts"
+import { describeResult, describeSubmitProblem, findStanding, NOT_SENT } from "./SubmitReview.utils.ts"
 
 /** How the server says that someone came back from connecting their account. */
 const RESULTS = ["connected", "declined", "interrupted", "unavailable"] as const
+
+/** The status of an answer about a run that a newer one replaced. */
+const REPLACED = 409
 
 type ConnectionResult = (typeof RESULTS)[number]
 
@@ -47,11 +50,21 @@ export function useSendReview(run: RunDetails, review: Review) {
     problem
   })
 
-  async function send(submission: ReviewSubmission, body?: string) {
+  /** Returns whether there is nothing left to send. */
+  async function send(submission: ReviewSubmission, body?: string): Promise<boolean> {
     const { error: refusal } = await submitReview({ runId: run.id, submission })
 
     if (refusal) {
-      return
+      const { status, message } = describeError(refusal)
+      const isTooLate = status === REPLACED
+
+      if (isTooLate) {
+        // The page now shows the run without anything to decide, so no dialog is left to say it.
+        reset()
+        notify({ title: NOT_SENT, body: message, intent: "error" })
+      }
+
+      return isTooLate
     }
 
     const isRejecting = Object.values(submission.verdicts).some((shots) => Object.values(shots).includes("rejected"))
@@ -60,6 +73,8 @@ export function useSendReview(run: RunDetails, review: Review) {
     notify(body ? { ...answer, body } : answer)
     inviteGuests({ ...EMPTY_COMMENT, text: review.note, mentions: review.mentions, guests: review.guests })
     await navigate({ to: "/runs" })
+
+    return true
   }
 
   /** Sends a review now that the account is connected. */

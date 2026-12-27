@@ -5,19 +5,21 @@ import type { Author, RunRecord } from "../../contracts/runRecord.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
 import { readBlob } from "../../engine/blobs.ts"
 import { saveFlakyMark, saveReview, withoutHeldApprovals, type Checkout } from "../../engine/decisions.ts"
-import type { Person, RunDetails, RunStorybook } from "../model.ts"
+import type { Person, RunDetails, RunOutcome, RunStorybook, RunSummary } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
 import { findProjects } from "../projects.ts"
+import { ReplacedRunError } from "../replacedRunError.ts"
 import type { ReviewSource } from "../source.ts"
 import { describeAccessibility } from "./describeAccessibility.ts"
 import { describeComponent, listComponents } from "./describeComponents.ts"
 import { describeOwnProject } from "./describeOwnProject.ts"
 import { describeProjectModes } from "./describeProjectModes.ts"
 import { describeReviewNote } from "./describeReviewNote.ts"
-import { describePerson, describeRun, summarizeForReview } from "./describeRun.ts"
+import { describePerson, describeRun, summarizeForReview, titleOf } from "./describeRun.ts"
 import { describeStartedRun, isCapturing, isRecent } from "./describeStartedRun.ts"
 import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
+import { findReplacedRuns } from "./findReplacedRuns.ts"
 import { listFullRuns } from "./listFullRuns.ts"
 import { createPictureFinder } from "./pictures.ts"
 import { toDecisions } from "./toDecisions.ts"
@@ -113,10 +115,44 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     const finished = new Set(runs.map(({ id }) => id))
     const capturing = started.filter((run) => !finished.has(run.id) && isCapturing(run))
 
-    return [
+    const summaries: RunSummary[] = [
       ...capturing.map(describeStartedRun),
       ...(await Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture))))
     ]
+
+    const replaced = findReplacedRuns(summaries)
+
+    return summaries.map((run) => (replaced.has(run.id) ? { ...run, outcome: "replaced" as const } : run))
+  }
+
+  /** The newest run of the same branch, when it replaced this one. A run of named stories is only about those, so it stays. */
+  async function findReplacement(run: RunRecord, outcome: RunOutcome): Promise<string | null> {
+    if (outcome !== "review" || run.onlyStories) {
+      return null
+    }
+
+    const listed = await loadRuns()
+    // Every run that is newer than a listed one is in the list, too.
+    const newest = listed.some(({ id }) => id === run.id) ? null : await records.findNewestRun(run.branch)
+
+    const others = [...listed, ...(newest ? [newest] : [])].map(({ id, branch, startedAt }) => ({
+      id,
+      branch,
+      startedAt,
+      outcome: "unchanged" as const
+    }))
+
+    return findReplacedRuns([{ ...run, outcome }, ...others]).get(run.id) ?? null
+  }
+
+  /** A page can be older than the newest run, so it can still offer decisions that are too late. */
+  async function refuseReplaced(run: RunRecord, outcome: RunOutcome) {
+    const id = await findReplacement(run, outcome)
+    const newest = id && (await findRun(id))
+
+    if (newest) {
+      throw new ReplacedRunError(titleOf(newest))
+    }
   }
 
   return {
@@ -160,8 +196,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       }
 
       const [details, storybook] = await Promise.all([describeRun(run, me, findPicture), describeStorybook(run)])
+      const replacedBy = await findReplacement(run, details.outcome)
 
-      return { ...details, storybook }
+      return { ...details, ...(replacedBy && { outcome: "replaced" }), replacedBy, storybook }
     },
     async listComponents() {
       return listComponents(await loadApprovedState(), findPicture)
@@ -203,6 +240,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     },
     async submitReview(runId, submission) {
       const run = await findRunToChange(runId)
+      const { outcome } = await summarizeForReview(run, me, findPicture)
+      // Someone else can have answered since the page opened, and a second answer would be just as outdated.
+      await refuseReplaced(run, outcome === "unchanged" ? outcome : "review")
 
       const review = {
         reviewer: options.me,
@@ -222,6 +262,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     remindReviewer: async () => notImplemented("reviewers"),
     async setFlaky(runId, storyIds, isFlaky) {
       const run = await findRunToChange(runId)
+      const { outcome } = await summarizeForReview(run, me, findPicture)
+      await refuseReplaced(run, outcome)
       const unknown = storyIds.find((id) => !run.results.some(({ storyId }) => storyId === id))
 
       if (unknown !== undefined) {

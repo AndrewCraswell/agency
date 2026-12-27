@@ -60,7 +60,8 @@ export function MentionMenu({ id, menu }: MentionMenuProps) {
 
   return (
     <>
-      <Listbox id={id} aria-label="People to mention" className={classes.list}>
+      {/* The box says who is active. The list would keep pointing at whoever came first when it opened. */}
+      <Listbox disableAutoFocus id={id} aria-label="People to mention" className={classes.list}>
         {menu.groups.map(({ label, candidates }) => (
           <OptionGroup key={label} label={label}>
             {candidates.map((candidate) => (

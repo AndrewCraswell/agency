@@ -44,8 +44,8 @@ it("counts the runs that wait for a review, and says when the newest of them sta
   expect(storyCount).toBe(12)
 })
 
-it("doesn’t wait for a run whose branch has a newer one", () => {
-  const runs = [run("rejected", "2026-05-02", "cards"), run("review", "2026-05-01", "cards")]
+it("doesn’t wait for a run that a newer one replaced", () => {
+  const runs = [run("rejected", "2026-05-02", "cards"), run("replaced", "2026-05-01", "cards")]
 
   expect(describe({ runs })).toMatchObject({ newestRun: { outcome: "rejected" }, waiting: null })
 })

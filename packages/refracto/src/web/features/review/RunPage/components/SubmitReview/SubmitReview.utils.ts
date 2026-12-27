@@ -2,6 +2,8 @@ import type { Reviewer, RunSummary } from "../../../../../../review/model.ts"
 import type { RequestProblem } from "../../../../../shared/api/describeError.ts"
 import { firstNameOf, joinNames } from "../../../../../shared/names.ts"
 
+export const NOT_SENT = "Your review wasn’t sent."
+
 type ReviewedRun = Pick<RunSummary, "author" | "neededApprovals" | "pullRequest" | "reviewers">
 
 /** What everyone else said so far. Only required people can hold up a run, but every approval counts. */

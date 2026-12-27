@@ -28,6 +28,7 @@ export type DemoRun = Omit<
   | "neededApprovals"
   | "notCaptured"
   | "preview"
+  | "replacedBy"
   | "reviewers"
   | "rules"
   | "storybook"

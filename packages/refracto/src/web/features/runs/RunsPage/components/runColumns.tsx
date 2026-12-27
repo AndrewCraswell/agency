@@ -8,7 +8,15 @@ import { RunReviewers } from "./RunReviewers.tsx"
 import { RunTitle } from "./RunTitle.tsx"
 
 /** What needs someone comes first. */
-const URGENCY: readonly RunOutcome[] = ["review", "rejected", "failed", "capturing", "approved", "unchanged"]
+const URGENCY: readonly RunOutcome[] = [
+  "review",
+  "rejected",
+  "failed",
+  "capturing",
+  "approved",
+  "unchanged",
+  "replaced"
+]
 
 export const runColumns: readonly DataTableColumn<RunSummary>[] = [
   {

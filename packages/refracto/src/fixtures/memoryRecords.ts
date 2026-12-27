@@ -43,6 +43,7 @@ export function memoryRecords(
     },
     loadRun: async (id) => (id === undefined ? listRuns()[0] : savedRuns.get(id)) ?? null,
     listRuns: async (limit) => listRuns().slice(0, limit),
+    findNewestRun: async (branch) => listRuns().find((run) => run.branch === branch && !run.onlyStories) ?? null,
     loadBaselines: async ({ environment }) => savedManifests.get(environment.id) ?? null,
     findPreviousBaselines: async ({ environment: { id, os, browser } }) =>
       [...savedManifests.values()]
