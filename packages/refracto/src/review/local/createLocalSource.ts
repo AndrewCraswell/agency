@@ -20,6 +20,7 @@ import { describeStartedRun, isCapturing, isRecent } from "./describeStartedRun.
 import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
 import { findReplacedRuns } from "./findReplacedRuns.ts"
+import { listFullRuns } from "./listFullRuns.ts"
 import { createPictureFinder } from "./pictures.ts"
 import { toDecisions } from "./toDecisions.ts"
 
@@ -56,7 +57,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const { find: findPicture, learnSizes } = createPictureFinder(blobs, address)
 
   const loadRuns = async () => {
-    const runs = await records.listRuns(mostRuns)
+    const runs = await listFullRuns(records, mostRuns)
     runs.forEach(learnSizes)
 
     return runs
