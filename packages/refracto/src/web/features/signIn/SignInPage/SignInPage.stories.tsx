@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { spyOn } from "storybook/test"
 import { DEMO_CODE, demoSignIn, refuse } from "../../../../../demo/demoSignIn.ts"
 import type { SignInAnswers } from "../../../../review/withoutSignIn.ts"
 import { neverAnswers } from "../../../testing/sources.ts"
@@ -37,6 +38,14 @@ const enterCode =
     await waitForCode(context)
     await context.userEvent.keyboard(code)
   }
+
+/** The countdown would show another second in every picture, so its first one lasts an hour. */
+const stopCountdown = () => {
+  const start = globalThis.setInterval
+  spyOn(globalThis, "setInterval").mockImplementation((callback, delayMs, ...args) =>
+    start(callback, delayMs === 1000 ? 3_600_000 : delayMs, ...args)
+  )
+}
 
 const byEmail = { url: "/sign-in?by=email" }
 
@@ -125,6 +134,7 @@ export const OldCode: Story = {
 }
 
 export const NewCodeSent: Story = {
+  beforeEach: stopCountdown,
   parameters: byEmail,
   play: async (context) => {
     await waitForCode(context)
@@ -134,6 +144,7 @@ export const NewCodeSent: Story = {
 }
 
 export const TooManyTries: Story = {
+  beforeEach: stopCountdown,
   parameters: { ...byEmail, signIn: answering("/auth/session", () => refuse(429, "Wait a minute, then try again.")) },
   play: async (context) => {
     await enterCode(DEMO_CODE)(context)
