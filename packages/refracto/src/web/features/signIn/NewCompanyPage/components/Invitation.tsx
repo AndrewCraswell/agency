@@ -28,14 +28,14 @@ export function Invitation({ invitation, email }: InvitationProps) {
   useDocumentTitle("Invitation - Refracto")
 
   return (
-    <div className={classes.page} style={{ background: CANVAS }}>
+    <main className={classes.page} style={{ background: CANVAS }}>
       <Brand />
       {match(invitation)
         .with({ state: "open" }, (open) => <OpenInvitation {...open} />)
         .with({ state: "forSomeoneElse" }, ({ company }) => <WrongAccount company={company} email={email} />)
         .with({ state: "expired" }, () => <ExpiredInvitation />)
         .exhaustive()}
-    </div>
+    </main>
   )
 }
 
