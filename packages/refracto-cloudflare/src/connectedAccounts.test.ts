@@ -1,7 +1,9 @@
 import type { HostAccount, HostAccounts } from "@better-apps/refracto/contracts/hostAccounts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { withConnectedAccounts } from "./connectedAccounts.ts"
+import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import { openBrowser as openBrowserAt } from "./fixtures/openBrowser.ts"
+import { sharedRenewals } from "./sharedRenewals.ts"
 import type { Session, SignIn } from "./signIn.ts"
 
 const ADDRESS = "https://refracto.example.com"
@@ -11,6 +13,7 @@ const ADA = { id: "user_ada", name: "Ada", email: "ada@example.com" }
 
 let forge: ReturnType<typeof openForge>
 let signIn: SignIn
+let database: Awaited<ReturnType<typeof memoryDatabase>>
 
 /** Who is signed in, or why nobody is. */
 let person: typeof ADA | "unknown" | null
@@ -66,12 +69,12 @@ const openAccounts = (secret = "a-long-secret-that-only-this-test-knows") =>
   withConnectedAccounts({
     address: ADDRESS,
     secret,
+    renewOnce: sharedRenewals(database),
     services: new Map([
       ["forge.example", forge.accounts],
       ["anvil.example", forge.accounts]
     ]),
     signIn: {
-      usesApp: true,
       ways: ["github", "email"],
       start: async ({ url }) => new Response(null, { status: 302, headers: { location: `/sign-in?page=${url}` } }),
       finish: async () => new Response("another address"),
@@ -118,7 +121,8 @@ const readAccount = async (browser: Browser) => (await signIn.finish(browser.toR
 
 const readLocation = (response: Response) => response.headers.get("location")
 
-beforeEach(() => {
+beforeEach(async () => {
+  database = await memoryDatabase()
   forge = openForge()
   person = ADA
   sessionCookies = []
@@ -264,6 +268,83 @@ describe("a token that has ended", () => {
     expect(await (await findAccount(browser, openAccounts()))!.findToken()).toBe("token-2")
     vi.advanceTimersByTime(9 * HOUR)
     expect(await (await findAccount(browser, openAccounts()))!.findToken()).toBe("token-3")
+  })
+
+  it("is renewed once when requests reach several computers at the same time", async () => {
+    const browser = openBrowser()
+    await connect(browser)
+    vi.advanceTimersByTime(9 * HOUR)
+    const accounts = await Promise.all([1, 2, 3].map(() => findAccount(browser, openAccounts())))
+
+    expect(await Promise.all(accounts.map((account) => account!.findToken()))).toEqual([
+      "token-2",
+      "token-2",
+      "token-2"
+    ])
+    expect(forge.renewals()).toBe(1)
+  })
+
+  it("reaches everyone when the service needs a while to answer", async () => {
+    const browser = openBrowser()
+    await connect(browser)
+    const waitForReal = setTimeout
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"] })
+    vi.advanceTimersByTime(9 * HOUR)
+    const quickForge = { ...forge.accounts }
+
+    vi.spyOn(forge.accounts, "renew").mockImplementation(async (account) => {
+      await new Promise((resolve) => setTimeout(resolve, 8000))
+
+      return quickForge.renew(account)
+    })
+
+    const accounts = await Promise.all([1, 2].map(() => findAccount(browser, openAccounts())))
+    let isWaiting = true
+
+    const answers = Promise.allSettled(accounts.map((account) => account!.findToken())).finally(() => {
+      isWaiting = false
+    })
+
+    while (isWaiting) {
+      await vi.advanceTimersByTimeAsync(500)
+      // Encrypting takes a moment of real time.
+      await new Promise((resolve) => waitForReal(resolve, 5))
+    }
+
+    expect(await answers).toEqual([
+      { status: "fulfilled", value: "token-2" },
+      { status: "fulfilled", value: "token-2" }
+    ])
+    expect(forge.renewals()).toBe(1)
+  })
+
+  it("is in the database only for a moment, and nobody can read it there", async () => {
+    const browser = openBrowser()
+    await connect(browser)
+    vi.advanceTimersByTime(9 * HOUR)
+    await (await findAccount(browser))!.findToken()
+    const readRows = async () => (await database.prepare("select * from renewals").all()).results
+    const [row] = await readRows()
+
+    expect(row).toMatchObject({ id: expect.any(String), result: expect.any(String) })
+    expect(JSON.stringify(row)).not.toMatch(/token-|next-|ada/)
+
+    vi.advanceTimersByTime(9 * HOUR)
+    await (await findAccount(browser))!.findToken()
+
+    expect(await readRows()).toHaveLength(1)
+  })
+
+  it("can be renewed again when the computer that began it is gone", async () => {
+    const browser = openBrowser()
+    await connect(browser)
+    vi.advanceTimersByTime(9 * HOUR)
+    const renew = vi.spyOn(forge.accounts, "renew").mockReturnValueOnce(new Promise(() => undefined))
+    void (await findAccount(browser, openAccounts()))!.findToken()
+    await vi.waitFor(() => expect(renew).toHaveBeenCalledOnce())
+    vi.advanceTimersByTime(16_000)
+
+    expect(await (await findAccount(browser, openAccounts()))!.findToken()).toBe("token-2")
   })
 
   it("asks for a new connection when the service gives no other token", async () => {

@@ -5,6 +5,7 @@ import { createMemory } from "./memory.ts"
 import { notAnswering } from "./projectAccess.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
 import { sealWith } from "./sealed.ts"
+import type { RenewOnce } from "./sharedRenewals.ts"
 import { NOT_WORKING, SIGNED_OUT, type ConnectedAccount, type Reviewer, type Session, type SignIn } from "./signIn.ts"
 import { findPage } from "./signInProblem.ts"
 
@@ -42,6 +43,7 @@ export interface ConnectedAccountsOptions {
   address: string
   /** The services where people can connect an account, by their address, such as `github.com`. */
   services: ReadonlyMap<string, HostAccounts>
+  renewOnce: RenewOnce
   /** Any random text with at least 32 characters. It encrypts the cookies. */
   secret: string
 }
@@ -50,7 +52,8 @@ export interface ConnectedAccountsOptions {
  * Adds people's accounts at other services to their sign-in. An account stays in this browser, in an encrypted cookie that
  * only works together with the session of the same person.
  */
-export function withConnectedAccounts({ signIn, address, services, secret }: ConnectedAccountsOptions): SignIn {
+export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn {
+  const { signIn, address, services, renewOnce, secret } = options
   const box = sealWith(secret, "connected accounts")
   const renewals = createMemory<Promise<HostAccount | null>>({ lifeMs: RENEWAL_LIFE_MS })
 
@@ -69,7 +72,13 @@ export function withConnectedAccounts({ signIn, address, services, secret }: Con
   }
 
   function renew(service: HostAccounts, account: HostAccount, key: string): Promise<HostAccount | null> {
-    const next = renewals.read(key) ?? renewals.keep(key, service.renew(account))
+    const next =
+      renewals.read(key) ??
+      renewals.keep(
+        key,
+        renewOnce(key, () => service.renew(account))
+      )
+
     // The key still works when the service wasn't answering.
     next.catch(() => renewals.forget(key))
 
@@ -235,7 +244,6 @@ export function withConnectedAccounts({ signIn, address, services, secret }: Con
   }
 
   return {
-    usesApp: signIn.usesApp,
     ways: signIn.ways,
     start: (request) => signIn.start(request),
     async finish(request) {

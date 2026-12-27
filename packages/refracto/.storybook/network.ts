@@ -4,6 +4,7 @@ import { http } from "msw"
 import { defineNetwork, InterceptorSource } from "msw/experimental"
 import { handleReviewRequest } from "../src/review/handleRequest.ts"
 import type { ReviewSource } from "../src/review/source.ts"
+import type { SignInAnswers } from "../src/review/withoutSignIn.ts"
 
 export const network = defineNetwork({
   // @ts-expect-error MSW's experimental constructor uses an invariant HTTP/WebSocket event union for HTTP interceptors.
@@ -12,6 +13,9 @@ export const network = defineNetwork({
 })
 
 /** Answers the app's requests the way its server does, from the given project. */
-export function serve(source: ReviewSource) {
-  network.resetHandlers(http.all("*/api/*", ({ request }) => handleReviewRequest(source, request)))
+export function serve(source: ReviewSource, signIn: SignInAnswers) {
+  network.resetHandlers(
+    http.all("*/api/*", ({ request }) => handleReviewRequest(source, request)),
+    http.all("*/auth/*", ({ request }) => signIn(request))
+  )
 }

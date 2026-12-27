@@ -2,7 +2,6 @@ import { mapValues, omit, orderBy, partition, pick, uniqBy } from "es-toolkit"
 import { plural } from "../src/plural.ts"
 import { findReplacedRuns } from "../src/review/local/findReplacedRuns.ts"
 import type { Issue, Notice, ReviewSubmission, RunDetails, RunSummary, Shot } from "../src/review/model.ts"
-import { notImplemented } from "../src/review/notImplemented.ts"
 import { ReplacedRunError } from "../src/review/replacedRunError.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { countScreenshots, isOpenIssue, isShotWaiting, NO_DECISIONS } from "../src/review/verdicts.ts"
@@ -352,8 +351,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     async updateReviewSettings(change) {
       await teamSettings.actions.updateReviewSettings(change)
       runs.forEach(({ id }) => judgeWaiting(id))
-    },
-    signIn: async () => notImplemented("signIn")
+    }
   }
 }
 

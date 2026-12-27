@@ -1,0 +1,46 @@
+import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react"
+
+/** The ways to sign in that lead to another website and back. */
+export type SignInProvider = "github" | "google"
+
+export type SignInWay = SignInProvider | "email"
+
+/** Everything the app asks the server about signing in. It isn't about one project, so it has addresses of its own. */
+export const signInApi = createApi({
+  reducerPath: "signIn",
+  baseQuery: fetchBaseQuery({ baseUrl: "/auth" }),
+  endpoints: (build) => ({
+    /** The ways that this dashboard offers, in their order. */
+    getSignInWays: build.query<SignInWay[], void>({ query: () => "/ways" }),
+    sendCode: build.mutation<void, { email: string }>({
+      query: (body) => ({ url: "/code", method: "POST", body })
+    }),
+    signInWithCode: build.mutation<void, { email: string; code: string }>({
+      query: (body) => ({ url: "/session", method: "POST", body })
+    }),
+    /** The address of someone who comes from GitHub or Google and still has to confirm it. */
+    getUnconfirmedEmail: build.query<{ email: string }, void>({ query: () => "/email", keepUnusedDataFor: 0 }),
+    confirmEmail: build.mutation<void, { code: string }>({
+      query: (body) => ({ url: "/email", method: "POST", body })
+    }),
+    sendConfirmation: build.mutation<void, void>({
+      query: () => ({ url: "/email/code", method: "POST", body: {} })
+    }),
+    signOut: build.mutation<void, void>({ query: () => ({ url: "/sign-out", method: "POST", body: {} }) })
+  })
+})
+
+export const {
+  useConfirmEmailMutation,
+  useGetSignInWaysQuery,
+  useGetUnconfirmedEmailQuery,
+  useSendCodeMutation,
+  useSendConfirmationMutation,
+  useSignInWithCodeMutation,
+  useSignOutMutation
+} = signInApi
+
+/** Leads to the provider, and back to a page of the app. */
+export function signInUrl(provider: SignInProvider, page: string): string {
+  return `/auth/${provider}?${new URLSearchParams({ page }).toString()}`
+}

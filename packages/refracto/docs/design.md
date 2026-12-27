@@ -254,8 +254,10 @@ the contract is wrong and changes first.
 - Adding an adapter to an existing area needs no engine change. The container and R2 were the test. The container needed none.
   R2 split `RecordStore` in two, because runs live in the bucket and baselines in git, and gave `read` an optional length, so
   that the dashboard can learn a picture's size without downloading it.
-- Even that took about 7 seconds for the 190 pictures of a run with 93 changed stories. So `refracto merge` saves the sizes
-  with the run, and the dashboard only reads the pictures of older runs.
+- Even that took about 7 seconds for the 190 pictures of a run with 93 changed stories. A Worker waits for six files at a time,
+  and Cloudflare runs several copies of it, which don't share what they remember. So a run is saved with the sizes of its
+  pictures, and with the names of those that are missing. The dashboard then reads two files, however many stories changed. It
+  only looks at the pictures of older runs.
 - Built-in adapters use only the public contracts, enforced by lint.
 - Nothing is built for a hypothetical adapter. Known strains are written down below instead.
 
@@ -997,8 +999,13 @@ to connect to it.
   two. The session is an encrypted cookie here too. It holds a pass that works for 5 minutes, which the Worker checks by itself,
   and a key to get the next one from WorkOS. So a session that ends at WorkOS ends here within 5 minutes, and most requests
   don't have to ask. When WorkOS doesn't answer, nobody is signed out. They see no data until it does.
-- **The page for signing in belongs to the app**, so with WorkOS that page and the app's code open for everyone. They contain
-  nothing about a project.
+- **The page for signing in belongs to the app**, so that page and the app's code open for everyone. They contain nothing
+  about a project. With GitHub alone, every other page leads straight to GitHub, which rarely asks anything. So only people
+  who signed out see the page, and they stay signed out.
+- **The sign-in page asks the addresses under `/auth/`, not a `ReviewSource`.** A source knows about runs, and whoever signs in
+  has no project yet. `signInApi.ts` lists the addresses, and `withoutSignIn.ts` answers them on someone's own computer. The
+  status says what the page does next: 400 is another try, 410 a new code, 401 the start, and 429 a minute's wait. The page
+  it leads to afterwards comes from a link, so `findPage` only takes one of the same website.
 - **Who someone is and what they may do are two separate parts.** `SignIn` answers the first question and `ProjectAccess` the
   second, and the dashboard doesn't know how. Today the second one asks the repository: people who can see it can open the
   dashboard, and people who can push to it can review. A dashboard for several companies asks for the person's role instead, and
@@ -1009,8 +1016,10 @@ to connect to it.
   because each run names its approved pictures.
 - **A connected account stays in the browser**, in an encrypted cookie that only works for the person who connected it. So a
   stolen database holds no key to anybody's code. The price is that people connect once in each browser. A token is renewed only
-  when an approval needs it. When GitHub isn't answering, nobody loses their connection.
-- **Its database has only what WorkOS doesn't know**: projects, teams, guests, and who was removed. Who works at a company, and
+  when an approval needs it. When GitHub isn't answering, nobody loses their connection. The key for that works once, and a
+  Worker runs on many computers. So the database lets one of them renew it, and hands the result to the others for ten minutes.
+  The result is encrypted with the old key, which only the cookie has.
+- **Its database has only what WorkOS doesn't know about companies**: projects, teams, guests, and who was removed. Who works at a company, and
   as what, stays in WorkOS, so there is one place to change it. One function, `decideRole`, turns both into a role. The pages,
   the pictures, and the Storybooks all ask it.
 - **Every address names its project**, as in `/projects/<id>/runs/<run>`. The dashboard finds the project first, then asks what the
@@ -1429,6 +1438,11 @@ The diff library, worker count, web server, and terminal review can all change w
 Already approved or in the stack guide: `commander`, `lilconfig`, `axe-core`, `zod`, `@clack/prompts`, `picocolors`, Playwright,
 `pixelmatch` and `pngjs` with `@types/pngjs` for comparing images, and `@aws-sdk/client-s3` and `better-auth` in the
 Cloudflare package only.
+
+Refracto reads Chromium's own screenshots and writes the pictures of differences itself, in `pngFiles.ts`, because that takes
+about a third of the time. `pngjs` reads every other PNG file. `sharp` and `odiff` may be faster still, but each needs a
+program built for every system.
+
 The review app uses Fluent UI v9. Its libraries are development dependencies, because the package ships the built app.
 
 These need approval before the adapters that use them are built:

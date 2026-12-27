@@ -28,8 +28,7 @@ import type {
   NewMessage,
   NewReviewRule,
   ReviewerChoice,
-  ReviewSettingsChange,
-  SignInProvider
+  ReviewSettingsChange
 } from "../../../review/source.ts"
 import { projectAddress } from "../projectAddress.ts"
 
@@ -243,10 +242,6 @@ export const reviewApi = createApi({
 
         queryFulfilled.catch(change.undo)
       }
-    }),
-    signIn: build.mutation<void, { provider: SignInProvider }>({
-      query: (body) => ({ url: "/sign-in", method: "POST", body }),
-      invalidatesTags: ["Project"]
     })
   })
 })
@@ -281,7 +276,6 @@ export const {
   useSetFlakyMutation,
   useSetNoticesUnreadMutation,
   useSetReviewerMutation,
-  useSignInMutation,
   useStartConversationMutation,
   useStartRunMutation,
   useSubmitReviewMutation,

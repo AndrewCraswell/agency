@@ -277,8 +277,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     updateReviewSettings: async () => notImplemented("reviewRules"),
     addReviewRule: async () => notImplemented("reviewRules"),
     updateReviewRule: async () => notImplemented("reviewRules"),
-    removeReviewRule: async () => notImplemented("reviewRules"),
-    signIn: async () => notImplemented("signIn")
+    removeReviewRule: async () => notImplemented("reviewRules")
   }
 }
 

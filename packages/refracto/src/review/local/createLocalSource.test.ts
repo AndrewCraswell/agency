@@ -1,9 +1,14 @@
 import path from "node:path"
-import { describe, expect, it } from "vite-plus/test"
+import { PNG } from "pngjs"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { localFiles } from "../../adapters/localFiles.ts"
 import { localFolder } from "../../adapters/localFolder.ts"
+import { imagesIn, runsIn } from "../../adapters/objectStorage.ts"
 import type { ImageComparison, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import { saveDecisions, type Checkout } from "../../engine/decisions.ts"
+import { measurePictures } from "../../engine/measurePictures.ts"
+import { memoryObjects } from "../../fixtures/memoryObjects.ts"
+import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { capturedOutcome, contrast, createResult, createRun } from "../../fixtures/results.ts"
 import { createTemporaryFolder } from "../../fixtures/temporaryFolder.ts"
 import { NotImplementedError } from "../notImplemented.ts"
@@ -801,6 +806,74 @@ describe("submitting a review", () => {
     expect(await readBaselines()).toEqual({
       "card--new/default": { image: "new", violations: { "color-contrast": 2 } }
     })
+  })
+})
+
+describe("opening a run from the cloud", () => {
+  /** Counts the files that the review reads. Every second story has lost its approved picture. */
+  async function countReads(changeCount: number, { isMeasured }: { isMeasured: boolean }) {
+    const objects = memoryObjects()
+    const blobs = imagesIn(objects)
+    const picture = PNG.sync.write(new PNG({ width: 1280, height: 8 }))
+
+    const results = Array.from({ length: changeCount }, (_value, index) =>
+      createChange(`card--${index}`, {
+        baseline: { image: `before-${index}`, violations: {} },
+        outcome: {
+          ...newOutcome,
+          visual: {
+            status: "changed",
+            image: `after-${index}`,
+            baseline: `before-${index}`,
+            comparison: uncompared,
+            unstable: false
+          }
+        }
+      })
+    )
+
+    await Promise.all(
+      results.flatMap((_result, index) => [
+        blobs.write(`after-${index}`, picture),
+        ...(index % 2 === 0 ? [blobs.write(`before-${index}`, picture)] : [])
+      ])
+    )
+
+    const run = createRun(results)
+    const runs = runsIn(objects)
+    await runs.saveRun({ ...run, ...(isMeasured && (await measurePictures(results, blobs))) })
+    const read = vi.spyOn(objects, "read")
+
+    const source = createLocalSource({
+      project: "shop",
+      projectDir: ".",
+      configFile: null,
+      blobs,
+      records: { ...memoryRecords(), ...runs },
+      readCheckout: async () => run,
+      me: null,
+      findStorybook: async () => ({ state: "ready", url: "/storybooks/run-1" })
+    })
+
+    const details = await source.loadRun(run.id)
+    const shots = details?.changes.flatMap((change) => change.shots) ?? []
+
+    expect(shots).toHaveLength(changeCount)
+    expect(shots.filter(({ isBeforeMissing }) => isBeforeMissing)).toHaveLength(changeCount / 2)
+
+    return read.mock.calls.length
+  }
+
+  it("reads as many files for a run with many changes as for a small one", async () => {
+    const reads = await countReads(4, { isMeasured: true })
+
+    expect(await countReads(400, { isMeasured: true })).toBe(reads)
+  })
+
+  it("reads each picture of an older run once", async () => {
+    const theRunItself = 1
+
+    expect(await countReads(40, { isMeasured: false })).toBe(theRunItself + 80)
   })
 })
 
