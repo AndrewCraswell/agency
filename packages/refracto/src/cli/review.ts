@@ -8,7 +8,7 @@ import { plural } from "../plural.ts"
 import { IGNORE_REASONS } from "../review/ignoreReasons.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { loadLatestRun } from "./decide.ts"
-import { exportPicture } from "./exportPicture.ts"
+import { exportPicture, pictureFolder } from "./exportPicture.ts"
 import { ignoreNewIssues, listNewIssues, rejectNewIssues } from "./issues.ts"
 import { openExternally } from "./openExternally.ts"
 import { describeComparison, describeNamedRun, describeViolation, storyLabel } from "./output.ts"
@@ -278,8 +278,10 @@ async function exportImages(config: ResolvedConfig, run: RunRecord, result: Stor
     ["difference", comparison?.status === "different" ? comparison.diffImage : undefined]
   ] as const
 
+  const places = { blobs: config.blobs, folder: pictureFolder(run.id) }
+
   const files = await Promise.all(
-    hashes.flatMap(([name, hash]) => (hash ? [exportPicture(config.blobs, run, result, name, hash)] : []))
+    hashes.flatMap(([name, hash]) => (hash ? [exportPicture(places, result, name, hash)] : []))
   )
 
   return files.filter((file) => file !== null).map((file) => path.resolve(file))

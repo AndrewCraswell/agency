@@ -10,15 +10,30 @@ import { collectParts, deleteParts, startPart } from "./partFiles.ts"
 
 const bytes = (text: string) => new TextEncoder().encode(text)
 
-it("carries the results and only the new images to the machine that joins the parts", async () => {
+it("carries the results, the new images, and the approved ones to compare them with", async () => {
   const dataDir = await createTemporaryFolder()
   const machine = localFolder(path.join(dataDir, "images"))
   const approved = await writeBlob(machine, bytes("approved"))
+  const matching = await writeBlob(machine, bytes("matching"))
   const part = await startPart(dataDir, { index: 1, count: 2 }, machine)
   const drawn = await writeBlob(part.blobs, bytes("new"))
   await writeBlob(part.blobs, bytes("approved"))
   const outcome = { status: "failed", reason: "play", message: "No button", image: drawn, content: null } as const
-  const run = createRun([createResult({ baseline: { image: approved, violations: {} }, outcome })])
+
+  const run = createRun([
+    createResult({ baseline: { image: approved, violations: {} }, outcome }),
+    createResult({
+      key: "card--default/default",
+      storyId: "card--default",
+      baseline: { image: matching, violations: {} },
+      outcome: {
+        status: "captured",
+        visual: { status: "unchanged", image: matching, unstable: false },
+        accessibility: { status: "off" },
+        content: null
+      }
+    })
+  ])
 
   const captures = {
     commit: "abc",
@@ -48,7 +63,9 @@ it("carries the results and only the new images to the machine that joins the pa
 
   expect(parts).toEqual([{ part: { index: 1, count: 2 }, plannedKeys: ["button--primary/default"], run, captures }])
   expect(await other.read(drawn)).toEqual(Buffer.from("new"))
-  expect(await other.read(approved)).toBeNull()
+  expect(await other.read(approved)).toEqual(Buffer.from("approved"))
+  // Nobody has to look at a story that matches.
+  expect(await other.read(matching)).toBeNull()
   // The machine that captured keeps its images too.
   expect(await machine.read(drawn)).not.toBeNull()
 

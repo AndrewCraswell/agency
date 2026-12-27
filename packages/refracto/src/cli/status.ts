@@ -8,9 +8,9 @@ import { findComparison, findVerdict, isChange, listChangedStories } from "../re
 import { findLooks } from "../review/local/findPictures.ts"
 import { runAddress, storyAddress } from "../reviewAddress.ts"
 import { colors } from "./colors.ts"
-import { loadConfig, type ResolvedConfig } from "./config.ts"
+import { loadConfig } from "./config.ts"
 import { loadLatestRun } from "./decide.ts"
-import { exportPicture } from "./exportPicture.ts"
+import { exportPicture, pictureFolder, type PicturePlaces } from "./exportPicture.ts"
 import { listBlockingIssues } from "./issues.ts"
 import { measureDifference, type MeasuredDifference } from "./measureDifference.ts"
 import { describeAccessibility, describeNamedRun, print, shortenList } from "./output.ts"
@@ -65,18 +65,44 @@ export async function status({ json = false }: StatusFlags): Promise<number> {
   const standing = findStanding(run)
 
   if (json) {
-    const { left } = standing
-    const { branch, commit, startedAt, unreachableHosts, onlyStories = null } = run
-    // A script that only reads `passed` must not take a few stories for the whole project.
-    const passed = onlyStories ? null : standing.passed
-    const stories = await describeStories(config, run, standing)
-    const report = { branch, commit, startedAt, onlyStories, passed, left, unreachableHosts, stories }
-    print(JSON.stringify(report, null, 2))
+    await printForScripts(run, standing, { blobs: config.blobs, folder: pictureFolder(run.id) })
   } else {
-    print(describeStatus(run, standing, new Date()))
+    print(describeStatus(run, standing, describeNextStep(run, standing)))
   }
 
   return standing.passed ? 0 : 1
+}
+
+/**
+ * Says how a run from somewhere else stands, and copies its pictures into the folder. Nobody can decide on such a run here,
+ * so this never suggests it. Returns the exit code.
+ */
+export async function reportFetchedRun(
+  run: RunRecord,
+  places: PicturePlaces,
+  { json = false }: StatusFlags
+): Promise<number> {
+  const standing = findStanding(run)
+
+  if (json) {
+    await printForScripts(run, standing, places)
+  } else {
+    const stories = await describeStories(run, standing, places)
+    const hasPictures = stories.some(({ before, after }) => before !== null || after !== null)
+    print(describeStatus(run, standing, hasPictures ? `The pictures are in ${colors.bold(places.folder)}.` : ""))
+  }
+
+  return standing.passed ? 0 : 1
+}
+
+async function printForScripts(run: RunRecord, standing: Standing, places: PicturePlaces): Promise<void> {
+  const { left } = standing
+  const { branch, commit, startedAt, unreachableHosts, onlyStories = null } = run
+  // A script that only reads `passed` must not take a few stories for the whole project.
+  const passed = onlyStories ? null : standing.passed
+  const stories = await describeStories(run, standing, places)
+  const report = { branch, commit, startedAt, onlyStories, passed, left, unreachableHosts, stories }
+  print(JSON.stringify(report, null, 2))
 }
 
 function findStanding(run: RunRecord): Standing {
@@ -103,9 +129,9 @@ function findStanding(run: RunRecord): Standing {
  * named stories also lists the ones that pass, because someone wants to know about each of them.
  */
 async function describeStories(
-  config: ResolvedConfig,
   run: RunRecord,
-  { open, stories }: Standing
+  { open, stories }: Standing,
+  places: PicturePlaces
 ): Promise<StoryStatus[]> {
   const listed = run.onlyStories ? [...new Set([...open, ...stories])] : open
   // Only the workflow that saves runs for the dashboard has this address.
@@ -123,7 +149,7 @@ async function describeStories(
     const diffImage = comparison?.status === "different" ? comparison.diffImage : null
 
     const copy = async (name: "before" | "after" | "difference", image: string | null = null) =>
-      image && exportPicture(config.blobs, run, result, name, image)
+      image && exportPicture(places, result, name, image)
 
     const [before, after, difference] = await Promise.all([
       copy("before", looks.before?.image),
@@ -180,7 +206,7 @@ function describeIssue({ rule, impact, help, helpUrl, elements }: Violation): Is
   }
 }
 
-function describeStatus(run: RunRecord, standing: Standing, now: Date): string {
+function describeStatus(run: RunRecord, standing: Standing, nextStep: string): string {
   const { stories, open } = standing
 
   const count = (heading: string, matches: (result: StoryResult) => boolean) => {
@@ -200,10 +226,10 @@ function describeStatus(run: RunRecord, standing: Standing, now: Date): string {
   ].join("\n")
 
   return [
-    `\n${colors.bold(run.branch)}  ${colors.dim(describeAge(run.startedAt, now))}`,
+    `\n${colors.bold(run.branch)}  ${colors.dim(describeAge(run.startedAt, new Date()))}`,
     sections,
     `${plural(stories.length, "story", "stories")}: ${describeOutcome(standing)}`,
-    describeNextStep(run, standing),
+    nextStep,
     describeNamedRun(run)
   ]
     .filter(Boolean)
@@ -250,14 +276,14 @@ function describeInModes(results: readonly StoryResult[], describe: (result: Sto
 }
 
 function nameStory({ title, name }: StoryResult): string {
-  return name ? `${title}/${name}` : title
+  return cleanText(name ? `${title}/${name}` : title)
 }
 
 function firstLine(text: string): string {
   return cleanText(text).split("\n")[0]!.trim()
 }
 
-/** Error messages from tests often have colors of their own. */
+/** Error messages from tests often have colors of their own, and a run from a fork could use such codes to mislead. */
 function cleanText(text: string): string {
   return stripVTControlCharacters(text).trim()
 }
