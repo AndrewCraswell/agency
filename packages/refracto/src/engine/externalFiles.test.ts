@@ -20,18 +20,19 @@ const answerWith = (changes: Partial<ExternalAnswer> = {}): ExternalAnswer => ({
 })
 
 describe("createAnswerReader", () => {
+  const FOR_TEXT = new Set(["font"])
   const COMPLETE = { accept: "*/*", "user-agent": "Chrome" }
   const WITH_ORIGIN = { accept: "*/*", origin: "http://page.test" }
   /** All that Chromium says about a request for a file that it has in its cache. */
   const FROM_CACHE = { referer: "http://page.test/" }
 
   /** A request that got this file, or that Chromium answered from its memory without showing the file. */
-  const requestFor = (file: string | null, headers: Record<string, string> = COMPLETE) => ({
+  const requestFor = (file: string | null, headers: Record<string, string> = COMPLETE, fromServiceWorker = false) => ({
     url: () => FONT,
     method: () => "GET",
-    resourceType: () => "font",
     allHeaders: async () => headers,
     response: async () => ({
+      fromServiceWorker: () => fromServiceWorker,
       status: () => 200,
       headers: () => ({}),
       async body() {
@@ -47,19 +48,19 @@ describe("createAnswerReader", () => {
   type MadeUpRequest = ReturnType<typeof requestFor>
 
   /** What a story keeps for its request, after other stories made theirs. */
-  async function keepAfter(others: readonly MadeUpRequest[], own: MadeUpRequest) {
+  async function keepAfter(others: readonly MadeUpRequest[], own: MadeUpRequest, types = FOR_TEXT) {
     const read = createAnswerReader()
 
     for (const request of others) {
-      await read(request)
+      await read(request, FOR_TEXT)
     }
 
     const log = createExternalFileLog()
     const report = log.addRequest("button")
-    const answer = await read(own)
+    const answers = await read(own, types)
 
-    if (answer) {
-      report(answer)
+    if (answers) {
+      report(answers)
     }
 
     return log.answersTo("button")
@@ -114,6 +115,14 @@ describe("createAnswerReader", () => {
 
     expect(listRequests(await keepAfter(others, requestFor(null)))).toEqual([COMPLETE])
   })
+
+  it("keeps nothing for a request that a service worker answered, because the worker's own requests count", async () => {
+    expect(await keepAfter([], requestFor("font", FROM_CACHE, true))).toEqual({})
+  })
+
+  it("is uncertain about a file that a script reads, too", async () => {
+    expect(await keepAfter([], requestFor("font"), new Set(["font", "fetch"]))).toBeNull()
+  })
 })
 
 describe("createExternalFileLog", () => {
@@ -124,7 +133,7 @@ describe("createExternalFileLog", () => {
       const report = log.addRequest("button")
 
       if (answer) {
-        report(answer)
+        report([answer])
       }
     })
 
@@ -149,7 +158,7 @@ describe("createExternalFileLog", () => {
     const log = createExternalFileLog()
     const report = log.addRequest("button")
     log.addRequest("card")
-    report(answerWith())
+    report([answerWith()])
 
     expect(Object.values(log.answersTo("button") ?? {})).toEqual([answerWith()])
     expect(log.answersTo("card")).toBeNull()

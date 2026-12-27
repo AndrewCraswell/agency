@@ -52,16 +52,14 @@ export interface ExternalAnswer {
 }
 
 /**
- * An answer, and all others that it could be. When the browser has a file already, nothing tells which one of its earlier
- * requests brought it.
+ * Everything from other hosts that a request can have brought. That is more than one answer when the browser had the file
+ * already, because nothing tells which of its earlier requests brought it. It is none when a service worker answered.
  */
-interface ReceivedAnswer extends ExternalAnswer {
-  others?: readonly ExternalAnswer[]
-}
+export type ReceivedAnswers = readonly ExternalAnswer[]
 
 /** What is needed of the browser's request. */
-interface AnsweredRequest extends Pick<Request, "allHeaders" | "method" | "resourceType" | "url"> {
-  response(): Promise<Pick<Response, "body" | "headers" | "status"> | null>
+interface AnsweredRequest extends Pick<Request, "allHeaders" | "method" | "url"> {
+  response(): Promise<Pick<Response, "body" | "fromServiceWorker" | "headers" | "status"> | null>
 }
 
 /** Every different answer, by a name that stands for the address, the request, and what came back. */
@@ -96,11 +94,21 @@ const UNKNOWN_FILE = "unknown"
 export function createAnswerReader() {
   const received = new Map<string, Received>()
 
-  /** Returns null when there is no file, or when asking for it again could do or get something else. */
-  return async (request: AnsweredRequest): Promise<ReceivedAnswer | null> => {
+  /**
+   * `types` is everything that the page wanted the file for. Returns null when there is no file, or when asking for it
+   * again could do or get something else.
+   */
+  return async (request: AnsweredRequest, types: ReadonlySet<string>): Promise<ReceivedAnswers | null> => {
     const response = await request.response().catch(() => null)
 
-    if (response?.status() !== 200 || request.method() !== "GET" || !COMPARABLE_TYPES.has(request.resourceType())) {
+    // The worker makes up its answer from the Storybook's own files, or asks for it with a request that counts by itself.
+    if (response?.fromServiceWorker()) {
+      return []
+    }
+
+    const isComparable = [...types].every((type) => COMPARABLE_TYPES.has(type))
+
+    if (response?.status() !== 200 || request.method() !== "GET" || !isComparable) {
       return null
     }
 
@@ -134,20 +142,20 @@ export function createAnswerReader() {
       // Browsers always send what they accept. Without it, these are only the headers that Chromium knew before it found
       // the file in its cache. No host ever got such a request, and it can answer with another file.
       if (body === "from memory" || sent.accept === undefined) {
-        const [first, ...others] = known.values()
+        const answers = [...known.values()]
 
         const isSameFile =
           body === "from memory"
             ? files.size === 1
-            : [...known.values()].every(({ request: earlier, hash }) => hash === hashAnswer(body, headers, earlier))
+            : answers.every(({ request: earlier, hash }) => hash === hashAnswer(body, headers, earlier))
 
-        return first && isSameFile ? { ...first, others } : null
+        return answers.length > 0 && isSameFile ? answers : null
       }
 
       const answer = { url, request: sent, hash: hashAnswer(body, headers, sent) }
       known.set(nameAnswer(answer), answer)
 
-      return answer
+      return [answer]
     } catch {
       files.add(UNKNOWN_FILE)
 
@@ -173,34 +181,33 @@ function hashAnswer(body: Uint8Array, headers: Headers, { origin }: ExternalRequ
 
 /** Keeps track of what each story loads from other hosts, where it can change at any time. */
 export function createExternalFileLog() {
-  const requests = new Map<string, { answer: ExternalAnswer | null }[]>()
+  type LoggedRequest = { answers: ReceivedAnswers | null }
+
+  const requests = new Map<string, LoggedRequest[]>()
 
   return {
-    /** Notes that a story asks for something. An answer belongs to this request, even if it comes during another story. */
-    addRequest(key: string): (answer: ReceivedAnswer) => void {
-      type PendingRequest = { answer: ReceivedAnswer | null }
-
-      const request: PendingRequest = { answer: null }
+    /** Notes that a story asks for something. Answers belong to this request, even if they come during another story. */
+    addRequest(key: string): (answers: ReceivedAnswers) => void {
+      const request: LoggedRequest = { answers: null }
       requests.set(key, [...(requests.get(key) ?? []), request])
 
-      return (answer) => void (request.answer = answer)
+      return (answers) => void (request.answers = answers)
     },
-    /** Returns a story's answers. Null when a request had none to compare with, or when one address gave two files. */
+    /**
+     * Returns a story's answers. It counts as unchanged only if all of them are still the same. Null when a request had none
+     * to compare with, or when one address gave two files.
+     */
     answersTo(key: string): ExternalAnswers | null {
-      const answers = (requests.get(key) ?? []).map(({ answer }) => answer)
-      const received = answers.flatMap((answer) => (answer ? listAnswers(answer) : []))
+      const logged = requests.get(key) ?? []
+      const received = logged.flatMap(({ answers }) => answers ?? [])
       const files = new Map(received.map(({ url, hash }) => [url, hash]))
 
-      return answers.every((answer) => answer !== null) && received.every(({ url, hash }) => files.get(url) === hash)
+      return logged.every(({ answers }) => answers !== null) &&
+        received.every(({ url, hash }) => files.get(url) === hash)
         ? Object.fromEntries(received.map((answer) => [nameAnswer(answer), answer]))
         : null
     }
   }
-}
-
-/** The story counts as unchanged only if all of them are still the same. */
-function listAnswers({ others = [], ...answer }: ReceivedAnswer): ExternalAnswer[] {
-  return [answer, ...others]
 }
 
 /** Asks other hosts for these files again, and returns the names of the answers that are still the same. */
