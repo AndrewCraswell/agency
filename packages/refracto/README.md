@@ -162,7 +162,7 @@ many modes it has, while the review app counts every screenshot. Decisions in th
 | `status`            | What keeps the story from passing, the most urgent first: `failed`, `changed`, `accessibility`, `new`, or `removed`. Accepted and ignored ones are left out |
 | `rejected`          | The ones in `status` that someone rejected. Empty when nobody rejected any                                                                                  |
 | `capturesDisagreed` | Whether Refracto got two different pictures of the story, in this run or an earlier one. The picture can then differ without a real change                  |
-| `markedFlaky`       | Whether a person marked the story as [flaky](#flaky-stories). A change to its picture then doesn't need a review                                            |
+| `markedFlaky`       | Whether the story is marked as [flaky](#flaky-stories). A change to its picture then doesn't need a review                                                  |
 | `error`             | Why the story failed, or why its accessibility check didn't finish. `null` when neither happened                                                            |
 | `issues`            | The accessibility issues behind `accessibility` in `status`. [Their fields](#fields-of-an-accessibility-issue) say what to fix, and where                   |
 | `share`             | How much of the picture differs from the approved one, from 0 to 1. `null` when they weren't compared                                                       |
