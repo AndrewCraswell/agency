@@ -71,7 +71,7 @@ export const NotSent: Story = {
 export const CannotPush: Story = {
   args: { obstacle: CANNOT_PUSH },
   play: async () => {
-    await screen.findByText("Approved here", { exact: false })
+    await screen.findAllByText(/^Approved here/)
   }
 }
 
