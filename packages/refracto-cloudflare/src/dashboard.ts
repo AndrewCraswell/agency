@@ -24,6 +24,8 @@ const DATA = "/api/"
 /** The lists of someone's projects, which belong to no single project. */
 const PROJECT_LISTS = /^\/api\/projects(?:\/teams\/([\w-]+))?$/
 
+const PROJECTS_PAGE = "/projects"
+
 const NO_TEAM = "There is no such team, or none of its projects is open to you."
 
 /** What the server answers for one project. The app shows every other page of it. */
@@ -127,6 +129,11 @@ export function createDashboard({ assets, signIn, findProject, lists }: Dashboar
 
   async function showPage(request: Request): Promise<Response> {
     const { pathname, searchParams, origin } = new URL(request.url)
+
+    // The app starts with the runs, and those belong to a project that nobody has chosen yet.
+    if (lists && pathname === "/") {
+      return Response.redirect(`${origin}${PROJECTS_PAGE}`, 302)
+    }
 
     // Where the app has no page for signing in, this address only leads on.
     return pathname === SIGN_IN_PAGE

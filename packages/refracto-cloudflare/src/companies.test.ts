@@ -575,6 +575,16 @@ it("lets people with a role that Refracto doesn't know only look", async () => {
   expect(await approve("dan", shop)).toBe(403)
 })
 
+it("starts with the projects, because every other page belongs to one of them", async () => {
+  const open = async (path: string) => (await ask("ada", path)).headers.get("location")
+
+  expect(await open("/")).toBe(`${ORIGIN}/projects`)
+  expect(await open("/projects")).toBeNull()
+  expect(await open(`/projects/${shop}/runs`)).toBeNull()
+  // Links in pull requests from before addresses had the project.
+  expect(await open("/runs/run-1")).toBeNull()
+})
+
 describe("the list of projects", () => {
   const read = async (name: string, path: string) => (await ask(name, path)).json()
 
