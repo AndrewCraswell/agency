@@ -26,11 +26,15 @@ const sendCode: Play = async ({ canvas, userEvent }) => {
   await userEvent.type(await canvas.findByLabelText("Email address"), "alex@contoso.com{Enter}")
 }
 
+const waitForCode: Play = async (context) => {
+  await sendCode(context)
+  await context.canvas.findByRole("heading", { name: "Check your email" })
+}
+
 const enterCode =
   (code: string): Play =>
   async (context) => {
-    await sendCode(context)
-    await context.canvas.findByRole("heading", { name: "Check your email" })
+    await waitForCode(context)
     await context.userEvent.keyboard(code)
   }
 
@@ -123,7 +127,7 @@ export const OldCode: Story = {
 export const NewCodeSent: Story = {
   parameters: byEmail,
   play: async (context) => {
-    await enterCode("")(context)
+    await waitForCode(context)
     await context.userEvent.click(context.canvas.getByRole("button", { name: "Send a new code" }))
     await context.canvas.findByText("New code sent.")
   }
