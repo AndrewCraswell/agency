@@ -7,6 +7,13 @@ export const COMMENT_CARDS = "/comment/cards/"
 
 export const CARD_HEIGHT = 104
 
+/** How much of the comment's width the card has when the Storybook follows. */
+export const CARD_SHARE = 0.74
+
+/** From these widths of the comment on, the card has space for more. */
+const MEDIUM = 540
+const WIDE = 756
+
 export type CardState = ReviewComment["state"]
 
 /** Says how a run is going. A second image can follow on its right, which leads to the Storybook. */
@@ -137,6 +144,8 @@ export async function drawCommentCard(
 /** With a Storybook, the right side goes on in the next image, so its corners are outside this one. */
 function styleCard({ state, hasStorybook }: CommentCard): string {
   const isReview = state === "review"
+  // The card only knows its own width. All cards in comments of one width have to look the same, with a Storybook or not.
+  const below = (width: number) => `(max-width: ${Math.ceil(width * (hasStorybook ? CARD_SHARE : 1)) - 1}px)`
 
   return `
     text { font-family: ${FONT} }
@@ -158,7 +167,7 @@ function styleCard({ state, hasStorybook }: CommentCard): string {
     .medium, .narrow { display: none }
     @keyframes spin { to { transform: rotate(360deg) } }
     @keyframes fade { to { opacity: .55 } }
-    @media (max-width: 559px) {
+    @media ${below(WIDE)} {
       .title { font-size: 16px }
       .detail { font-size: 12px }
       .wide, .side { display: none }
@@ -166,7 +175,7 @@ function styleCard({ state, hasStorybook }: CommentCard): string {
       .fan { transform: translate(-70px, 0) }
       .button { translate: 8px }
     }
-    @media (max-width: 399px) {
+    @media ${below(MEDIUM)} {
       .title { font-size: 15px }
       .medium, .detail, .fan, .button { display: none }
       .narrow { display: block }

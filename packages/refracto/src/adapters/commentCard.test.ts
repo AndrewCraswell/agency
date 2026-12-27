@@ -66,6 +66,16 @@ it("shows the sample pictures only when nothing needs a review", async () => {
   expect(await drawCommentCard(review, readSample)).not.toContain("<image")
 })
 
+it("changes its layout at the same width of the comment, with a Storybook or without", async () => {
+  const readLimits = async (card: CommentCard) =>
+    [...(await drawCommentCard(card, readSample)).matchAll(/max-width: (\d+)px/g)].map(([, width]) => Number(width))
+
+  const whole = await readLimits({ ...passed, hasStorybook: false })
+
+  expect(whole).toEqual([755, 539])
+  expect(await readLimits(passed)).toEqual(whole.map((width) => Math.ceil((width + 1) * 0.74) - 1))
+})
+
 it("closes the card on the right when no Storybook follows", async () => {
   expect(await drawCommentCard(review, readSample)).toContain("calc(100% + 20px)")
   expect(await drawCommentCard({ ...review, hasStorybook: false }, readSample)).toContain("calc(100% - 1px)")
