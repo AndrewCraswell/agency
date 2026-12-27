@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
+import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import worker from "./worker.ts"
 
 const settings = {
@@ -43,7 +44,7 @@ it("can show each run's Storybook on an address of its own", async () => {
   })
 
   expect(answer.headers.get("location")).toBe(
-    "https://refracto.example.com/storybooks/shop/2026-01-07T12-00-00-000Z/?a=1"
+    "https://refracto.example.com/projects/shop/storybooks/2026-01-07T12-00-00-000Z/?a=1"
   )
 })
 
@@ -56,10 +57,15 @@ describe("signing in with WorkOS", () => {
     const request = new Request("https://refracto.example.com/runs")
 
     expect(await (await newWorker.fetch(request, withWorkos)).text()).toContain(
-      "still needs: WORKOS_CLIENT_ID, WORKOS_API_KEY."
+      "still needs: DATABASE, WORKOS_CLIENT_ID, WORKOS_API_KEY."
     )
 
-    const complete = { ...withWorkos, WORKOS_CLIENT_ID: "client", WORKOS_API_KEY: "key" }
+    const complete = {
+      ...withWorkos,
+      DATABASE: await memoryDatabase(),
+      WORKOS_CLIENT_ID: "client",
+      WORKOS_API_KEY: "key"
+    }
 
     expect((await newWorker.fetch(request, complete)).headers.get("location")).toBe(
       "https://refracto.example.com/sign-in?page=%2Fruns"

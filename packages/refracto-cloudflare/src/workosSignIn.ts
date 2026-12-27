@@ -5,11 +5,11 @@ import {
   OauthException,
   RateLimitExceededException,
   UnprocessableEntityException,
-  WorkOS,
+  type WorkOS,
   type AuthenticationResponse,
-  type User,
-  type WorkOSOptions
+  type User
 } from "@workos-inc/node"
+import { attempted } from "./attempted.ts"
 import { readCookie, writeCookie } from "./cookies.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
 import { NOT_WORKING, SIGN_IN_PAGE, type SignIn } from "./signIn.ts"
@@ -36,8 +36,6 @@ const MOST_RENEWALS = 500
 
 const LEFT_ORGANIZATION = new Set(["organization_membership_not_found", "organization_not_found"])
 
-const TIMEOUT_MS = 10_000
-
 /** What comes next: 400 is another try, 410 a new code, 401 signing in from the start, and with 403 no code will help. */
 interface Problem {
   status: 400 | 401 | 403 | 410
@@ -63,12 +61,9 @@ const CODE_PROBLEMS = new Map<string, Problem>([
 export interface WorkosSignInOptions {
   /** The dashboard's own address, such as `https://refracto.example.com`. */
   address: string
-  clientId: string
-  apiKey: string
+  workos: Pick<WorkOS, "userManagement">
   /** Any random text with at least 32 characters. It encrypts the cookies. */
   secret: string
-  /** Another place that answers like WorkOS, for tests. */
-  server?: Pick<WorkOSOptions, "apiHostname" | "https" | "port">
 }
 
 interface OpenSession {
@@ -81,9 +76,8 @@ interface OpenSession {
  * Signs people in with GitHub, Google, or a code by email. WorkOS knows the people, and the app shows the pages. The session
  * is an encrypted cookie. It holds a pass that works for a few minutes, and a key to ask WorkOS for the next one.
  */
-export function workosSignIn({ address, clientId, apiKey, secret, server }: WorkosSignInOptions): SignIn {
-  // Its own retries can wait for a minute, which is too long for someone who looks at an empty page.
-  const { userManagement: users } = new WorkOS({ ...server, apiKey, clientId, timeout: TIMEOUT_MS, maxRetries: 0 })
+export function workosSignIn({ address, workos, secret }: WorkosSignInOptions): SignIn {
+  const { userManagement: users } = workos
   const session = { sealSession: true, cookiePassword: secret }
   /** Requests that left with the old cookie can use what an earlier one got. */
   const renewals = new Map<string, string>()
@@ -150,7 +144,7 @@ export function workosSignIn({ address, clientId, apiKey, secret, server }: Work
     const answer = await attempted(authenticate())
 
     if (!(answer instanceof Error)) {
-      return answer
+      return checkEmail(answer)
     }
 
     const { organizations, pendingToken } =
@@ -162,11 +156,13 @@ export function workosSignIn({ address, clientId, apiKey, secret, server }: Work
       throw answer
     }
 
-    return users.authenticateWithOrganizationSelection({
-      session,
-      organizationId: organizations[0].id,
-      pendingAuthenticationToken: pendingToken
-    })
+    return checkEmail(
+      await users.authenticateWithOrganizationSelection({
+        session,
+        organizationId: organizations[0].id,
+        pendingAuthenticationToken: pendingToken
+      })
+    )
   }
 
   async function sendCode(request: Request): Promise<Response> {
@@ -372,7 +368,7 @@ export function workosSignIn({ address, clientId, apiKey, secret, server }: Work
       const { user, renewedCookie } = open
       const name = user.name || [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email
 
-      return { reviewer: { name, email: user.email, token: null }, renewedCookie }
+      return { reviewer: { id: user.id, name, email: user.email, token: null }, renewedCookie }
     }
   }
 }
@@ -381,8 +377,14 @@ const writeSession = (value: string) => writeCookie(SESSION, value, { seconds: S
 const keepSession = ({ sealedSession }: AuthenticationResponse) => writeSession(sealedSession!)
 const forget = (name: string) => writeCookie(name, "", { seconds: 0 })
 
-/** WorkOS says no by throwing, and which no it was decides what comes next. */
-const attempted = <Answer>(answer: Promise<Answer>) => answer.catch((error: Error) => error)
+/** An address can open a project, so nobody may get in with one that isn't theirs. */
+function checkEmail(answer: AuthenticationResponse): AuthenticationResponse {
+  if (!answer.user.emailVerified) {
+    throw new Error("Nobody has confirmed this person’s email address. Turn on email verification in WorkOS.")
+  }
+
+  return answer
+}
 
 /** What has to survive the way to GitHub or Google and back. */
 const writeAttempt = (attempt: Readonly<Record<string, string>>) =>

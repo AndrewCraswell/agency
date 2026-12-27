@@ -4,29 +4,13 @@ import {
   parseCommentCard,
   type CardSample
 } from "@better-apps/refracto/adapters/commentCard"
-import {
-  COMMENT_PICTURES,
-  drawCommentPicture,
-  parseCommentPicture
-} from "@better-apps/refracto/adapters/commentPicture"
-import { gitBaselines } from "@better-apps/refracto/adapters/gitBaselines"
-import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
-import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
-import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
-import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
-import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
-import { isForkBranch } from "@better-apps/refracto/forkBranch"
-import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
-import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
-import type { RunStorybook } from "@better-apps/refracto/review/model"
-import type { Permission, ProjectAccess } from "./projectAccess.ts"
+import { COMMENT_PICTURES } from "@better-apps/refracto/adapters/commentPicture"
+import { attempted } from "./attempted.ts"
+import { NO_PROJECT, NOT_ANSWERING } from "./projectAccess.ts"
+import { STORYBOOKS, type ProjectPages } from "./projectPages.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
 import { NOT_WORKING, SIGN_IN_PAGE, SIGN_IN_WAYS, type Reviewer, type SignIn } from "./signIn.ts"
 import { findPage } from "./signInProblem.ts"
-import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
-
-/** Enough for a few weeks, and few enough for the memory and the time that a Worker has. */
-const MOST_RUNS = 30
 
 /** The images in Refracto's comments on pull requests. GitHub loads them without signing in. */
 const COMMENT_IMAGES = "/comment/"
@@ -34,87 +18,45 @@ const COMMENT_IMAGES = "/comment/"
 /** The app's own code. Its page for signing in needs it, too. */
 const APP_CODE = "/assets/"
 
-/** The dashboard's addresses that lead to Storybooks. */
-const STORYBOOKS = "/storybooks"
+const DATA = "/api/"
 
-const NO_RUN = "There is no run at this address."
+/** What the server answers for one project. The app shows every other page of it. */
+const IN_PROJECT = /^\/projects\/([a-z\d]{1,20})(\/(?:api|comment|storybooks)\/.*)$/
 
 export interface DashboardOptions {
   /** The built review app. */
   assets: { fetch(request: Request): Promise<Response> }
-  /** The files of this project only, from `projectObjects`. */
-  objects: ObjectStore
   signIn: SignIn
-  access: ProjectAccess
-  storybooks: ProjectStorybooks
-  projectId: string
-  /** The project's name in its Refracto config, or in its `package.json`. */
-  project: string
-  /** Where the repository is. */
-  host: RepositoryHost
-  /** Its name there, such as `ada/shop`. */
-  repository: string
-  /** The project's folder in the repository. */
-  folder: string
+  /**
+   * Finds a project by its ID. Without an ID, it's the one project from before addresses had them, because links to it are
+   * in pull requests.
+   */
+  findProject(this: void, id: string | null): Promise<ProjectPages | null>
 }
 
-/** Answers every request to the dashboard of one project. What it remembers is about this project alone. */
-export function createDashboard(options: DashboardOptions): (request: Request) => Promise<Response> {
-  const { assets, objects, signIn, access, storybooks, projectId, project, host, repository, folder } = options
-  // Cloudflare keeps a Worker running between requests, so these save reading the same files again.
-  const blobs = rememberStarts(imagesIn(objects))
-  const runs = runsIn(objects)
+/** Answers every request to the dashboard. Who someone is comes first, then the project, then what they may do there. */
+export function createDashboard({ assets, signIn, findProject }: DashboardOptions) {
+  async function tryToFind(projectId: string | null): Promise<ProjectPages | "unknown" | null> {
+    const project = await attempted(findProject(projectId))
 
-  /** Where all Storybooks share one address, code in one can read the others. So a fork's Storybook doesn't open there. */
-  const canOpenStorybook = (branch: string) => storybooks.isolatesRuns || !isForkBranch(branch)
+    if (project instanceof Error) {
+      console.error("Nobody could tell which project this is.", project)
 
-  async function findStorybook({ id, branch }: Pick<RunRecord, "id" | "branch">): Promise<RunStorybook> {
-    const isReady = canOpenStorybook(branch) && (await storybooks.has(id))
-
-    return isReady ? { state: "ready", url: `${STORYBOOKS}/${id}` } : { state: "missing" }
-  }
-
-  function openSource({ name, email, token }: Reviewer) {
-    if (token === null) {
-      throw new Error("Reading and approving takes the reviewer's own key to the repository.")
+      return "unknown"
     }
 
-    const baselines = gitBaselines(host.files(token, repository), { folder: `${folder}/.refracto/baselines` })
-
-    return createLocalSource({
-      project,
-      projectDir: folder,
-      configFile: null,
-      blobs,
-      records: { ...baselines, ...runs },
-      mostRuns: MOST_RUNS,
-      // An approval goes to the branch that the run is from.
-      readCheckout: async ({ branch, commit }) => ({ branch, commit }),
-      me: { name, email },
-      findStorybook
-    })
+    return project
   }
 
-  async function openStorybook(runId: string, page: string): Promise<Response> {
-    const run = (await runs.loadRun(runId)) ?? (await runs.started.load(runId))
+  /** Answers without a sign-in, because GitHub loads the images of a comment that way. */
+  async function openCommentPicture(projectId: string | null, url: URL): Promise<Response> {
+    const project = await tryToFind(projectId)
 
-    if (!run) {
-      return new Response(NO_RUN, { status: 404 })
+    if (project === "unknown") {
+      return new Response(NOT_ANSWERING, { status: 503 })
     }
 
-    return canOpenStorybook(run.branch)
-      ? Response.redirect(await storybooks.letIn(runId, page), 302)
-      : new Response("This run comes from a fork, so you can’t open its Storybook here.", { status: 403 })
-  }
-
-  /**
-   * Answers without a sign-in, because GitHub loads the images of a comment that way. Opening a picture takes its hash,
-   * which is only in the repository, its pull requests, and its runs.
-   */
-  async function openCommentPicture(url: URL): Promise<Response> {
-    const picture = parseCommentPicture(url)
-    const png = picture && (await blobs.read(picture.hash))
-    const drawing = png && drawCommentPicture(png, picture.areas)
+    const drawing = project && (await project.drawCommentPicture(url))
 
     return showDrawing(drawing)
   }
@@ -132,78 +74,61 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
     return showDrawing(card && (await drawCommentCard(card, readSample)))
   }
 
-  async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
-    if (request.method === "GET") {
-      return answerIf(await access.canOpen(reviewer), request, reviewer)
-    }
-
-    if (!isSameSite(request)) {
+  /** A project that someone can't open and one that doesn't exist look the same. */
+  async function answerProject(projectId: string | null, request: Request, reviewer: Reviewer): Promise<Response> {
+    if (request.method !== "GET" && !isSameSite(request)) {
       return refuse(403, "This request came from another website.")
     }
 
-    return answerIf(await access.canReview(reviewer), request, reviewer)
+    const { pathname } = new URL(request.url)
+    const project = await tryToFind(projectId)
+
+    if (project === "unknown") {
+      return turnAway(pathname, 503, NOT_ANSWERING)
+    }
+
+    return project ? project.answer(request, reviewer) : turnAway(pathname, 404, NO_PROJECT)
   }
 
-  function answerIf(permission: Permission, request: Request, reviewer: Reviewer): Promise<Response> | Response {
-    return permission.isGranted
-      ? handleReviewRequest(openSource(reviewer), request)
-      : refuse(permission.status, permission.message)
-  }
-
-  async function answerReviewer(request: Request, reviewer: Reviewer): Promise<Response> {
-    const { pathname, search, searchParams, origin } = new URL(request.url)
+  async function showPage(request: Request): Promise<Response> {
+    const { pathname, searchParams, origin } = new URL(request.url)
 
     // Where the app has no page for signing in, this address only leads on.
-    if (pathname === SIGN_IN_PAGE) {
-      return Response.redirect(findPage(searchParams.get("page"), origin), 302)
-    }
-
-    const storybook = pathname.startsWith(STORYBOOKS) ? parseStorybookPath(pathname.slice(STORYBOOKS.length)) : null
-
-    if (!storybook) {
-      return pathname.startsWith("/api/") ? answerData(request, reviewer) : openPage(await assets.fetch(request))
-    }
-
-    const permission = await access.canOpen(reviewer)
-
-    if (!permission.isGranted) {
-      return new Response(permission.message, { status: permission.status })
-    }
-
-    return storybook.project === null || storybook.project === projectId
-      ? openStorybook(storybook.runId, `${storybook.file}${search}`)
-      : new Response(NO_RUN, { status: 404 })
+    return pathname === SIGN_IN_PAGE
+      ? Response.redirect(findPage(searchParams.get("page"), origin), 302)
+      : openPage(await assets.fetch(request))
   }
 
-  return async (request) => {
+  return async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
-    const { pathname } = url
+    const [, projectId = null, path = url.pathname] = IN_PROJECT.exec(url.pathname) ?? []
+    const inProject = new URL(url)
+    inProject.pathname = path
 
-    if (pathname === SIGN_IN_WAYS) {
+    if (path === SIGN_IN_WAYS) {
       return Response.json(signIn.ways)
     }
 
-    if (pathname.startsWith("/auth/")) {
+    if (path.startsWith("/auth/")) {
       return signIn.finish(request)
     }
 
-    if (pathname.startsWith(COMMENT_PICTURES)) {
-      return openCommentPicture(url)
+    if (path.startsWith(COMMENT_PICTURES)) {
+      return openCommentPicture(projectId, inProject)
     }
 
-    if (pathname.startsWith(COMMENT_CARDS)) {
-      return openCommentCard(url)
+    if (path.startsWith(COMMENT_CARDS)) {
+      return openCommentCard(inProject)
     }
 
-    if (pathname.startsWith(COMMENT_IMAGES)) {
-      return openPage(await assets.fetch(request))
+    const isForSigningIn = path === SIGN_IN_PAGE || path.startsWith(APP_CODE)
+
+    if (path.startsWith(COMMENT_IMAGES) || (signIn.usesApp && isForSigningIn)) {
+      return openPage(await assets.fetch(new Request(inProject, request)))
     }
 
-    if (signIn.usesApp && (pathname === SIGN_IN_PAGE || pathname.startsWith(APP_CODE))) {
-      return openPage(await assets.fetch(request))
-    }
-
-    const isData = pathname.startsWith("/api/")
+    const isData = path.startsWith(DATA)
+    const isPage = !isData && !path.startsWith(STORYBOOKS)
     const session = await signIn.findSession(request)
 
     if (!session) {
@@ -212,12 +137,12 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
 
     if (session === "unknown") {
       // The app has nothing of the project in itself. It asks for the data next, and says why there is none.
-      return isData || pathname.startsWith(STORYBOOKS)
-        ? refuse(503, NOT_WORKING)
-        : openPage(await assets.fetch(request))
+      return isPage ? openPage(await assets.fetch(request)) : turnAway(path, 503, NOT_WORKING)
     }
 
-    const answer = await answerReviewer(request, session.reviewer)
+    const answer = isPage
+      ? await showPage(request)
+      : await answerProject(projectId, new Request(inProject, request), session.reviewer)
 
     return session.renewedCookie ? renewSession(answer, session.renewedCookie) : answer
   }
@@ -237,6 +162,11 @@ function showDrawing(drawing: string | null): Response {
       })
 }
 
+/** The app reads its messages from the data. A Storybook opens in a tab, where people read the message themselves. */
+function turnAway(path: string, status: number, message: string): Response {
+  return path.startsWith(STORYBOOKS) ? new Response(message, { status }) : refuse(status, message)
+}
+
 /** Keeps another website from showing the app inside its own page, where a click could approve something. */
 function openPage(page: Response): Response {
   const headers = new Headers(page.headers)
@@ -253,23 +183,4 @@ function renewSession(answer: Response, cookie: string): Response {
   headers.append("set-cookie", cookie)
 
   return new Response(answer.body, { status: answer.status, headers })
-}
-
-/** Remembers the first bytes of each image. The app needs its size on every page, and an image never changes. */
-function rememberStarts(blobs: BlobStore): BlobStore {
-  const starts = new Map<string, Uint8Array>()
-
-  return {
-    ...blobs,
-    async read(hash, length) {
-      const known = length === undefined ? undefined : starts.get(hash)
-      const bytes = known ?? (await blobs.read(hash, length))
-
-      if (bytes && length !== undefined) {
-        starts.set(hash, bytes.slice(0, length))
-      }
-
-      return bytes
-    }
-  }
 }

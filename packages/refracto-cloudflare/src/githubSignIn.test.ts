@@ -55,7 +55,7 @@ it("sends people to GitHub, and remembers them when they come back", async () =>
 
   expect(new URL(back.headers.get("location")!, ADDRESS).pathname).toBe("/runs/7")
   expect(await signIn.findSession(toRequest("/runs/7"))).toEqual({
-    reviewer: { name: "Ada Kowalski", email: "ada@example.com", token: "token-of-ada" },
+    reviewer: { id: expect.any(String), name: "Ada Kowalski", email: "ada@example.com", token: "token-of-ada" },
     renewedCookie: null
   })
 })

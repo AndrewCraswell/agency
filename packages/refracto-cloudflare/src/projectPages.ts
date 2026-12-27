@@ -1,0 +1,160 @@
+import { drawCommentPicture, parseCommentPicture } from "@better-apps/refracto/adapters/commentPicture"
+import { gitBaselines } from "@better-apps/refracto/adapters/gitBaselines"
+import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
+import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
+import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
+import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
+import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
+import { isForkBranch } from "@better-apps/refracto/forkBranch"
+import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
+import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
+import type { RunStorybook } from "@better-apps/refracto/review/model"
+import type { Permission, ProjectAccess } from "./projectAccess.ts"
+import { refuse } from "./sameSite.ts"
+import type { Reviewer } from "./signIn.ts"
+import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
+
+/** Enough for a few weeks, and few enough for the memory and the time that a Worker has. */
+const MOST_RUNS = 30
+
+/** The dashboard's addresses that lead to Storybooks. */
+export const STORYBOOKS = "/storybooks/"
+
+const NO_RUN = "There is no run at this address."
+
+export interface ProjectOptions {
+  id: string
+  /** The project's name in its Refracto config, or in its `package.json`. */
+  name: string
+  /** The files of this project only, from `projectObjects`. */
+  objects: ObjectStore
+  access: ProjectAccess
+  storybooks: ProjectStorybooks
+  /** Where the repository is. */
+  host: RepositoryHost
+  /** Its name there, such as `ada/shop`. */
+  repository: string
+  /** The project's folder in the repository. */
+  folder: string
+}
+
+/** Answers for one project. The addresses that it gets are without the project's own part. */
+export interface ProjectPages {
+  /** The data of the review app, and the way into the Storybooks. */
+  answer(request: Request, reviewer: Reviewer): Promise<Response>
+  /** Needs no sign-in. Returns null when there is no such picture. */
+  drawCommentPicture(url: URL): Promise<string | null>
+}
+
+/** What it remembers is about this project alone. */
+export function openProject(options: ProjectOptions): ProjectPages {
+  const { id, name: project, objects, access, storybooks, host, repository, folder } = options
+  // Cloudflare keeps a Worker running between requests, so these save reading the same files again.
+  const blobs = rememberStarts(imagesIn(objects))
+  const address = `/projects/${id}`
+  const runs = runsIn(objects)
+
+  /** Where all Storybooks share one address, code in one can read the others. So a fork's Storybook doesn't open there. */
+  const canOpenStorybook = (branch: string) => storybooks.isolatesRuns || !isForkBranch(branch)
+
+  async function findStorybook(run: Pick<RunRecord, "id" | "branch">): Promise<RunStorybook> {
+    const isReady = canOpenStorybook(run.branch) && (await storybooks.has(run.id))
+
+    return isReady ? { state: "ready", url: `${address}${STORYBOOKS}${run.id}` } : { state: "missing" }
+  }
+
+  function openSource({ name, email, token }: Reviewer) {
+    if (token === null) {
+      throw new Error("Reading and approving takes the reviewer's own key to the repository.")
+    }
+
+    const baselines = gitBaselines(host.files(token, repository), { folder: `${folder}/.refracto/baselines` })
+
+    return createLocalSource({
+      project,
+      address,
+      projectDir: folder,
+      configFile: null,
+      blobs,
+      records: { ...baselines, ...runs },
+      mostRuns: MOST_RUNS,
+      // An approval goes to the branch that the run is from.
+      readCheckout: async ({ branch, commit }) => ({ branch, commit }),
+      me: { name, email },
+      findStorybook
+    })
+  }
+
+  async function openStorybook(runId: string, page: string): Promise<Response> {
+    const run = (await runs.loadRun(runId)) ?? (await runs.started.load(runId))
+
+    if (!run) {
+      return new Response(NO_RUN, { status: 404 })
+    }
+
+    return canOpenStorybook(run.branch)
+      ? Response.redirect(await storybooks.letIn(runId, page), 302)
+      : new Response("This run comes from a fork, so you can’t open its Storybook here.", { status: 403 })
+  }
+
+  async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
+    if (request.method === "GET") {
+      return answerIf(await access.canOpen(reviewer), request, reviewer)
+    }
+
+    return answerIf(await access.canReview(reviewer), request, reviewer)
+  }
+
+  function answerIf(permission: Permission, request: Request, reviewer: Reviewer): Promise<Response> | Response {
+    return permission.isGranted
+      ? handleReviewRequest(openSource(reviewer), request)
+      : refuse(permission.status, permission.message)
+  }
+
+  return {
+    async answer(request, reviewer) {
+      const { pathname, search } = new URL(request.url)
+
+      if (!pathname.startsWith(STORYBOOKS)) {
+        return answerData(request, reviewer)
+      }
+
+      const storybook = parseStorybookPath(pathname.slice(STORYBOOKS.length - 1))
+      const permission = await access.canOpen(reviewer)
+
+      if (!permission.isGranted) {
+        return new Response(permission.message, { status: permission.status })
+      }
+
+      return storybook
+        ? openStorybook(storybook.runId, `${storybook.file}${search}`)
+        : new Response(NO_RUN, { status: 404 })
+    },
+    /** Opening a picture takes its hash, which is only in the repository, its pull requests, and its runs. */
+    async drawCommentPicture(url) {
+      const picture = parseCommentPicture(url)
+      const png = picture && (await blobs.read(picture.hash))
+
+      return png ? drawCommentPicture(png, picture.areas) : null
+    }
+  }
+}
+
+/** Remembers the first bytes of each image. The app needs its size on every page, and an image never changes. */
+function rememberStarts(blobs: BlobStore): BlobStore {
+  const starts = new Map<string, Uint8Array>()
+
+  return {
+    ...blobs,
+    async read(hash, length) {
+      const known = length === undefined ? undefined : starts.get(hash)
+      const bytes = known ?? (await blobs.read(hash, length))
+
+      if (bytes && length !== undefined) {
+        starts.set(hash, bytes.slice(0, length))
+      }
+
+      return bytes
+    }
+  }
+}
