@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from "node:util"
 import { limitAsync } from "es-toolkit"
 import type { ReviewReason } from "../contracts/reporter.ts"
-import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import type { Box, RunRecord, StoryResult, Violation } from "../contracts/runRecord.ts"
 import { listReasons, needsReview, summarizeRun } from "../engine/gate.ts"
 import { plural } from "../plural.ts"
 import { findComparison, findVerdict, isChange, listChangedStories } from "../review/local/describeChanges.ts"
@@ -11,6 +11,8 @@ import { colors } from "./colors.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { loadLatestRun } from "./decide.ts"
 import { exportPicture } from "./exportPicture.ts"
+import { listBlockingIssues } from "./issues.ts"
+import { measureDifference, type MeasuredDifference } from "./measureDifference.ts"
 import { describeAccessibility, print, shortenList } from "./output.ts"
 import { listSteps } from "./review.ts"
 
@@ -25,15 +27,22 @@ export interface StatusFlags {
 }
 
 /** What `--json` prints for a story in one mode. The README explains every field. */
-interface StoryStatus {
+interface StoryStatus extends MeasuredDifference {
   id: string
   mode: string
+  file: string | null
   status: readonly ReviewReason[]
   rejected: readonly ReviewReason[]
-  share: number | null
+  error: string | null
+  issues: readonly IssueStatus[]
   review: string | null
   before: string | null
   after: string | null
+  difference: string | null
+}
+
+type IssueStatus = Pick<Violation, "rule" | "impact" | "help" | "helpUrl"> & {
+  elements: readonly { target: string; html: string; message: string; area: Box | null }[]
 }
 
 interface Standing {
@@ -96,24 +105,31 @@ async function describeStories(config: ResolvedConfig, run: RunRecord, { open }:
     }
 
     const looks = findLooks(result)
+    const comparison = findComparison(result)
+    const diffImage = comparison?.status === "different" ? comparison.diffImage : null
 
-    const find = async (name: "before" | "after") => {
-      const look = looks[name]
+    const copy = async (name: "before" | "after" | "difference", image: string | null = null) =>
+      image && exportPicture(config.blobs, run, result, name, image)
 
-      return look && exportPicture(config.blobs, run, result, name, look.image)
-    }
-
-    const [before, after] = await Promise.all([find("before"), find("after")])
+    const [before, after, difference] = await Promise.all([
+      copy("before", looks.before?.image),
+      copy("after", looks.after?.image),
+      copy("difference", diffImage)
+    ])
 
     return {
       id: result.storyId,
       mode: result.mode,
+      file: result.file,
       status,
       rejected: status.filter((reason) => isRejected(result, reason)),
-      share: measureShare(result),
+      error: findError(result),
+      issues: status.includes("accessibility") ? listBlockingIssues(result).map(describeIssue) : [],
+      ...measureDifference(comparison),
       review: dashboardUrl ? storyAddress(runAddress(dashboardUrl, run.id), result.storyId) : null,
       before,
-      after
+      after,
+      difference
     }
   }, STORIES_AT_ONCE)
 
@@ -127,15 +143,25 @@ function isRejected({ decisions }: StoryResult, reason: ReviewReason): boolean {
   return decisions[reason === "accessibility" ? "violations" : "image"] === "rejected"
 }
 
-/** How much of the picture differs, from 0 to 1. Three digits are enough, and a tiny difference never becomes 0. */
-function measureShare(result: StoryResult): number | null {
-  const comparison = findComparison(result)
-
-  if (!comparison || comparison.status === "unavailable") {
-    return null
+/** Says why the story failed, or why its accessibility check didn't finish. */
+function findError({ outcome }: StoryResult): string | null {
+  if (outcome.status === "failed") {
+    return cleanText(outcome.message)
   }
 
-  return comparison.status === "same" ? 0 : Number((comparison.differentPixels / comparison.totalPixels).toPrecision(3))
+  return outcome.status === "captured" && outcome.accessibility.status === "failed"
+    ? cleanText(outcome.accessibility.message)
+    : null
+}
+
+function describeIssue({ rule, impact, help, helpUrl, elements }: Violation): IssueStatus {
+  return {
+    rule,
+    impact,
+    help,
+    helpUrl,
+    elements: elements.map(({ target, html, message, box }) => ({ target, html, message, area: box }))
+  }
 }
 
 function describeStatus(run: RunRecord, standing: Standing, now: Date): string {
@@ -210,9 +236,13 @@ function nameStory({ title, name }: StoryResult): string {
   return name ? `${title}/${name}` : title
 }
 
-/** Error messages from tests often have colors of their own. */
 function firstLine(text: string): string {
-  return stripVTControlCharacters(text).trim().split("\n")[0]!.trim()
+  return cleanText(text).split("\n")[0]!.trim()
+}
+
+/** Error messages from tests often have colors of their own. */
+function cleanText(text: string): string {
+  return stripVTControlCharacters(text).trim()
 }
 
 function describeOutcome({ left, rejected }: Standing): string {
