@@ -12,7 +12,7 @@ import { fileKey } from "./farmAt.ts"
 import { readMachineProgram } from "./machineProgram.ts"
 
 /** So little time that a run gets all of its machines. */
-const HURRY = { project: "fake", targetMs: 1, isPartial: false }
+const HURRY = { targetMs: 1, isPartial: false }
 
 it("captures the same on two machines of a farm as in this computer's own browser", async () => {
   const farm = await startLocalFarm()

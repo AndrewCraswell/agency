@@ -29,8 +29,8 @@ import { readMachineProgram } from "../src/farm/machineProgram.ts"
  * counts 5% of the stories as changed.
  */
 
-/** The project whose approved pictures are in this repository. */
-const OWN = "@better-apps/refracto"
+/** The ID of the project whose approved pictures are in this repository. */
+const OWN = "refracto"
 
 const { values } = parseArgs({
   options: {
@@ -47,7 +47,13 @@ const { values } = parseArgs({
   allowNegative: true
 })
 
-const farm = farmAt({ address: process.env.REFRACTO_FARM ?? "", key: process.env.REFRACTO_FARM_KEY })
+const farm = farmAt({
+  address: process.env.REFRACTO_FARM ?? "",
+  key: process.env.REFRACTO_FARM_KEY,
+  organization: "betterapps",
+  project: values.project
+})
+
 const program = await readMachineProgram()
 
 // Opens the connection, so that the first request isn't slower than in a run that has one already.
@@ -59,7 +65,6 @@ const marks: Record<string, number> = {}
 
 const session = watch(
   await farm.open({
-    project: values.project,
     machines: Number(values.machines),
     targetMs: Number(values.seconds) * 1000,
     isPartial: values.changed !== undefined,

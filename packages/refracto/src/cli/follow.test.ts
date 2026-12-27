@@ -73,7 +73,7 @@ async function startFollowing({
   onTestFinished(() => void vi.restoreAllMocks())
 
   const github = await startFakeGithub(branch.includes(":") ? branch : `shop:${branch}`, comments)
-  const runs = runsIn(memoryObjects(), "shop")
+  const runs = runsIn(memoryObjects())
 
   if (savedRun) {
     await runs.saveRun(savedRun)

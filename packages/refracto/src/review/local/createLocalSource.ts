@@ -32,6 +32,8 @@ const MOST_STARTED_RUNS = 20
 
 export interface LocalSourceOptions {
   project: string
+  /** What the project's addresses start with, such as `/projects/shop`. Leave it out when the server has only one project. */
+  address?: string
   projectDir: string
   /** Relative to the folder, or null when the project has none. */
   configFile: string | null
@@ -49,9 +51,9 @@ export interface LocalSourceOptions {
 
 /** Shows and reviews saved runs. */
 export function createLocalSource(options: LocalSourceOptions): ReviewSource {
-  const { project, projectDir, blobs, records, mostRuns = MANY_RUNS, readCheckout, findStorybook } = options
+  const { project, address, projectDir, blobs, records, mostRuns = MANY_RUNS, readCheckout, findStorybook } = options
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
-  const { find: findPicture, learnSizes } = createPictureFinder(blobs)
+  const { find: findPicture, learnSizes } = createPictureFinder(blobs, address)
 
   const loadRuns = async () => {
     const runs = await records.listRuns(mostRuns)
@@ -235,7 +237,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       }
 
       // Looks for each approved picture itself, because one that a run has the size of can be gone by now.
-      const decisions = await toDecisions(run, submission, createPictureFinder(blobs).find)
+      const decisions = await toDecisions(run, submission, createPictureFinder(blobs, address).find)
       await saveReview(records, run, decisions, review, await readCheckout(run))
     },
     withdrawReview: async () => notImplemented("changedReviews"),

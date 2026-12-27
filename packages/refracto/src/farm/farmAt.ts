@@ -1,10 +1,12 @@
 import { imagesIn } from "../adapters/objectStorage.ts"
+import type { ProjectPlace } from "../adapters/projectObjects.ts"
 import type { CaptureFarm, FarmSession } from "../contracts/captureFarm.ts"
 import { hashBytes } from "../hash.ts"
 import { compressText, decompressText } from "./compressedText.ts"
 import { NEWS_LIMIT_MS, SIGN_OF_LIFE_MS, type AnswerLine, type Arrival, type TaskBatch } from "./coordinator.ts"
 import { httpObjects, type FarmObjects, type Send } from "./httpObjects.ts"
 import { ownConnection } from "./ownConnection.ts"
+import { projectPath } from "./projectPath.ts"
 import { proveRun } from "./proveRun.ts"
 
 const BINARY = "application/octet-stream"
@@ -16,7 +18,8 @@ const PAUSE_MS = 250
 /** When the farm is silent for longer than it ever should be, the answer is stuck on its way. */
 const SILENT_MS = NEWS_LIMIT_MS + 2000
 
-export interface FarmOptions {
+/** Which farm, and for which project. The farm keeps the files of each project apart. */
+export interface FarmOptions extends ProjectPlace {
   /** Where the farm is, such as `https://farm.example.com`. */
   address: string
   /** The farm's key. A workflow on GitHub doesn't need one, because GitHub itself says which repository it belongs to. */
@@ -27,9 +30,10 @@ export interface FarmOptions {
 export const fileKey = (hash: string) => `files/${hash}`
 
 /** Uses the farm at this address. It works the same for every cloud, because each one's farm answers the same questions. */
-export function farmAt({ address: writtenAddress, key }: FarmOptions): CaptureFarm {
+export function farmAt({ address: writtenAddress, key, ...place }: FarmOptions): CaptureFarm {
   // The farm compares this with its own address, which has no slash at the end.
   const address = new URL(writtenAddress).origin
+  const projectAddress = address + projectPath(place)
   const prove = key ? async () => key : proveRun(address)
   const authorize = async () => `Bearer ${await prove()}`
 
@@ -37,7 +41,7 @@ export function farmAt({ address: writtenAddress, key }: FarmOptions): CaptureFa
     const headers = new Headers(request.headers)
     headers.set("authorization", await authorize())
 
-    return fetch(new URL(path, address), { ...request, headers })
+    return fetch(projectAddress + path, { ...request, headers })
   }
 
   const askAlone = ownConnection(address)
@@ -60,7 +64,7 @@ export function farmAt({ address: writtenAddress, key }: FarmOptions): CaptureFa
       const ask: Send = (path, request) => send(`/runs/${id}${path}`, request)
 
       const askForNews = retrying(async (path, _request, attempt) =>
-        askAlone(new URL(`/runs/${id}${path}`, address), {
+        askAlone(new URL(`${projectAddress}/runs/${id}${path}`), {
           headers: new Headers({ authorization: await authorize() }),
           // Each time, it waits longer, in case that the connection is only slow.
           silentMs: SILENT_MS * 2 ** (attempt - 1)

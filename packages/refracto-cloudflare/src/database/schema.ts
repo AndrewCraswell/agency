@@ -1,0 +1,128 @@
+import {
+  foreignKey,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  unique,
+  type AnySQLiteColumn
+} from "drizzle-orm/sqlite-core"
+
+/** Everything about a company goes when the company goes. */
+const GOES_ALONG = { onDelete: "cascade" } as const
+
+const createdAt = () =>
+  integer({ mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date())
+
+const partOf = (column: () => AnySQLiteColumn) => text().notNull().references(column, GOES_ALONG)
+
+/** A company, or a team of one. WorkOS knows its people and their roles. */
+export const organizations = sqliteTable("organizations", {
+  id: text().primaryKey(),
+  workosId: text().notNull().unique("organizations_workos_id"),
+  name: text().notNull(),
+  createdAt: createdAt()
+})
+
+/** One folder in one repository. */
+export const projects = sqliteTable(
+  "projects",
+  {
+    id: text().primaryKey(),
+    organizationId: partOf(() => organizations.id),
+    name: text().notNull(),
+    /** The service that keeps the repository, such as `github`. */
+    host: text().notNull(),
+    /** The service's own ID. The repository keeps it when its name changes. */
+    repositoryId: text().notNull(),
+    /** Such as `ada/shop`. */
+    repository: text().notNull(),
+    folder: text().notNull(),
+    /** Whether everyone in the company can open it, or only its teams. */
+    isOpenToEveryone: integer({ mode: "boolean" }).notNull().default(true),
+    createdAt: createdAt()
+  },
+  (table) => [
+    // A run only says which folder it is from, so that has to lead to one project.
+    unique("projects_place").on(table.host, table.repositoryId, table.folder),
+    unique("projects_of_organization").on(table.organizationId, table.id)
+  ]
+)
+
+/** Decides who sees a project. It doesn't change what someone may do there. */
+export const teams = sqliteTable(
+  "teams",
+  {
+    id: text().primaryKey(),
+    organizationId: partOf(() => organizations.id),
+    name: text().notNull(),
+    /** Later projects too. */
+    hasAllProjects: integer({ mode: "boolean" }).notNull().default(false),
+    createdAt: createdAt()
+  },
+  (table) => [
+    unique("teams_name").on(table.organizationId, table.name),
+    unique("teams_of_organization").on(table.organizationId, table.id)
+  ]
+)
+
+export const teamPeople = sqliteTable(
+  "team_people",
+  { teamId: partOf(() => teams.id), userId: text().notNull() },
+  (table) => [primaryKey({ columns: [table.userId, table.teamId] }), index("team_people_team").on(table.teamId)]
+)
+
+/** Both have to be of the same company, so a team can never open the project of another one. */
+export const teamProjects = sqliteTable(
+  "team_projects",
+  { organizationId: text().notNull(), teamId: text().notNull(), projectId: text().notNull() },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.teamId] }),
+    index("team_projects_team").on(table.organizationId, table.teamId),
+    foreignKey({
+      name: "team_projects_of_team",
+      columns: [table.organizationId, table.teamId],
+      foreignColumns: [teams.organizationId, teams.id]
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "team_projects_of_project",
+      columns: [table.organizationId, table.projectId],
+      foreignColumns: [projects.organizationId, projects.id]
+    }).onDelete("cascade")
+  ]
+)
+
+/** Someone from outside, who sees this one project. They may not have an account yet, so their address stands for them. */
+export const guests = sqliteTable(
+  "guests",
+  {
+    projectId: partOf(() => projects.id),
+    /** In small letters. */
+    email: text().notNull(),
+    role: text({ enum: ["reviewer", "viewer"] }).notNull(),
+    createdAt: createdAt()
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.email] }), index("guests_email").on(table.email)]
+)
+
+/**
+ * People whom an admin removed. Someone with the company's own address could join again by themselves, so this keeps them out
+ * until an admin invites them.
+ */
+export const removedPeople = sqliteTable(
+  "removed_people",
+  {
+    organizationId: partOf(() => organizations.id),
+    userId: text().notNull(),
+    /** In small letters. It also keeps them out with a new account. */
+    email: text().notNull(),
+    createdAt: createdAt()
+  },
+  (table) => [
+    primaryKey({ columns: [table.organizationId, table.userId] }),
+    index("removed_people_email").on(table.organizationId, table.email)
+  ]
+)

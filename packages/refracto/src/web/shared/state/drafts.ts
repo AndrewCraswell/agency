@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware"
 import type { Mention, RunSummary } from "../../../review/model.ts"
 import { NO_DECISIONS, type Decisions } from "../../../review/verdicts.ts"
 import type { Guest } from "../components/CommentBox/commentDraft.ts"
+import { projectAddress } from "../projectAddress.ts"
 
 export interface Draft extends Decisions {
   note: string
@@ -33,7 +34,8 @@ export const useDrafts = create<DraftStore>()(
         set(({ drafts }) => ({ drafts: Object.fromEntries(Object.entries(drafts).filter(([id]) => id !== runId)) }))
     }),
     {
-      name: "refracto-drafts",
+      // Runs of two projects can have the same ID, and approvals for one must not end up in the other.
+      name: `refracto-drafts${projectAddress}`,
       partialize: ({ drafts }) => ({ drafts }),
       version: 1,
       // Drops drafts from before the last change to their shape.

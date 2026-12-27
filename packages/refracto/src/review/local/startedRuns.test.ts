@@ -25,7 +25,7 @@ const capturing = (changes: Partial<StartedRun> = {}): StartedRun => ({
 /** Opens a project whose runs are captured on other machines. */
 function openProject(storybook: RunStorybook = { state: "missing" }) {
   const objects = memoryObjects()
-  const runs = runsIn(objects, "shop")
+  const runs = runsIn(objects)
 
   const source = createLocalSource({
     project: "shop",

@@ -240,7 +240,13 @@ import { defineConfig } from "@better-apps/refracto"
 import { farmAt } from "@better-apps/refracto/farm/farmAt"
 
 export default defineConfig({
-  farm: farmAt({ address: "https://refracto-farm.example.com", key: process.env.REFRACTO_FARM_KEY })
+  farm: farmAt({
+    address: "https://refracto-farm.example.com",
+    key: process.env.REFRACTO_FARM_KEY,
+    // As in the farm's list of projects
+    organization: "acme",
+    project: "shop"
+  })
 })
 ```
 
@@ -256,7 +262,7 @@ that, and adds some when a run falls behind. To pay less, give it more time:
 
 ```ts
 export default defineConfig({
-  farm: farmAt({ address: "https://refracto-farm.example.com" }),
+  farm: farmAt({ address: "https://refracto-farm.example.com", organization: "acme", project: "shop" }),
   targetMs: 60_000
 })
 ```
@@ -392,19 +398,20 @@ belongs to.
 
 Refracto uses a list of stabilizers. Each one takes away one reason why a picture could change:
 
-| Name         | What it does                                                                              |
-| ------------ | ----------------------------------------------------------------------------------------- |
-| `dates`      | Shows every story the same date: noon UTC on January 1, 2026                              |
-| `randomness` | Gives `Math.random` the same numbers in the same order                                    |
-| `ids`        | Does the same for IDs and numbers from `crypto`                                           |
-| `timers`     | Waits for timers of up to one second, such as the delay before a tooltip opens            |
-| `animations` | Shows every animation at its end                                                          |
-| `fonts`      | Waits until the page's fonts are ready                                                    |
-| `images`     | Waits for every image, then draws them all at once                                        |
-| `videos`     | Holds every video at its poster or first frame                                            |
-| `canvases`   | Waits until a chart or another drawing on a canvas is complete                            |
-| `textCursor` | Hides the blinking cursor in text fields                                                  |
-| `redraw`     | Draws the whole page again once it is still, because colors can be off by one step before |
+| Name                | What it does                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| `dates`             | Shows every story the same date: noon UTC on January 1, 2026                              |
+| `randomness`        | Gives `Math.random` the same numbers in the same order                                    |
+| `ids`               | Does the same for IDs and numbers from `crypto`                                           |
+| `contentVisibility` | Draws content that the browser leaves out until someone scrolls to it                     |
+| `timers`            | Waits for timers of up to one second, such as the delay before a tooltip opens            |
+| `animations`        | Shows every animation at its end                                                          |
+| `fonts`             | Waits until the page's fonts are ready                                                    |
+| `images`            | Waits for every image, then draws them all at once                                        |
+| `videos`            | Holds every video at its poster or first frame                                            |
+| `canvases`          | Waits until a chart or another drawing on a canvas is complete                            |
+| `textCursor`        | Hides the blinking cursor in text fields                                                  |
+| `redraw`            | Draws the whole page again once it is still, because colors can be off by one step before |
 
 Turn one off with `false`, or add your own under a new name:
 
