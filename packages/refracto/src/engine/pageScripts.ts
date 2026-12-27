@@ -72,6 +72,8 @@ declare global {
         /** Resolves once the story's code is there, with how long that took. */
         started: Promise<number>
         finished: Promise<StoryFailure | null>
+        /** What went wrong so far. A story can still break after it finished. */
+        failure: StoryFailure | null
         url: string
       }
     | undefined
@@ -100,13 +102,17 @@ export function preparePage() {
 
   const { promise: finished, resolve: finish } = Promise.withResolvers<StoryFailure | null>()
   const { promise: started, resolve: start } = Promise.withResolvers<number>()
-  globalThis.__REFRACTO__ = { started, finished, url: location.href }
+  const refracto: NonNullable<typeof globalThis.__REFRACTO__> = { started, finished, failure: null, url: location.href }
+  globalThis.__REFRACTO__ = refracto
 
   const describe = (error: { message?: string; name?: string } | undefined) =>
     error?.message ?? error?.name ?? "The story gave no details."
 
   function listen(channel: StorybookChannel) {
-    const fail = (reason: FailureReason, message: string) => finish({ status: "failed", reason, message })
+    const fail = (reason: FailureReason, message: string) => {
+      refracto.failure ??= { status: "failed", reason, message }
+      finish(refracto.failure)
+    }
 
     channel.on("storyPrepared", () => start(globalThis.__REFRACTO_CLOCK__.now()))
     channel.on("storyMissing", () => {
@@ -208,6 +214,12 @@ export async function waitForStory({
     startedMs
   }
 }
+
+/**
+ * Returns why the story broke, or null. Storybook can say that a story finished while a part of it still loads. If that part
+ * then breaks, Storybook shows its error in place of the story.
+ */
+export const readFailure = (): StoryFailure | null => globalThis.__REFRACTO__?.failure ?? null
 
 /** When a page counts as still. */
 export interface Stillness {

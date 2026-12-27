@@ -87,6 +87,17 @@ it("keeps the repository in the address, and suggests the name of its Storybook"
   await expect.poll(() => name.inputValue()).toBe("travel-guides")
 })
 
+it("takes the top of the repository, which is open when nobody picks a folder", async () => {
+  const createProject = vi.fn<ReviewSource["createProject"]>(async () => ({ projectId: "one" }))
+  const { page } = await openApp(PAGE, { source: { createProject, findStorybooks: async () => [] } })
+
+  await button(page, "Choose a folder").click()
+  await button(page, "Choose").click()
+  await button(page, "Create project").click()
+
+  await expect.poll(() => createProject.mock.calls).toMatchObject([[{ folder: "" }]])
+})
+
 it("takes a folder where it found no Storybook", async () => {
   const { source, createProject } = watchCreated()
   const { page } = await openApp(`${PAGE}?repository=contoso/booking-api`, { source })
