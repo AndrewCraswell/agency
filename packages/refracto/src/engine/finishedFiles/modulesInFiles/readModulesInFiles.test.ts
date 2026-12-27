@@ -511,6 +511,18 @@ describe("a build with many modules in one file", () => {
 
       expect(findSame(await readFingerprints(withType(7)), await readFingerprints(withType(9)))).toEqual([])
     })
+
+    it("changes every story when it loads the same files in another order", async () => {
+      const files = { "theme.11111111.css": "a{color:red}", "theme.22222222.css": "a{color:blue}" }
+
+      const withOrder = (...names: string[]) =>
+        build({}, { files, modules: { "./src/lost.js": `module.exports=${JSON.stringify(names)}` } })
+
+      const before = await readFingerprints(withOrder("theme.11111111.css", "theme.22222222.css"))
+      const after = await readFingerprints(withOrder("theme.22222222.css", "theme.11111111.css"))
+
+      expect(findSame(before, after)).toEqual([])
+    })
   })
 
   describe("with a module that something names in an unknown way", () => {

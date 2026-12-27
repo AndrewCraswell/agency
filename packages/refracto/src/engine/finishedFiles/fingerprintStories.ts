@@ -82,15 +82,21 @@ async function fingerprintPage(buildDir: string, page: string): Promise<Fingerpr
   }
 
   // The path counts too, because a story that puts the address together itself gets something else when two of these files
-  // change places.
-  const contents = unexplained.everyStory.toSorted().map((name) => [name, loadForStory(name).hash])
-  const everyStory = hashBytes(JSON.stringify([ownCode, shared.hash, contents]))
+  // change places. What only a story leads to counts for that story, and not here.
+  const names = unexplained.everyStory.toSorted()
+  const forEveryStory = new Set(names)
+
+  const { hash } = followPieces([{ hash: JSON.stringify(names), uses: names }], (name) =>
+    forEveryStory.has(name) ? loadForStory(name) : { hash: "", uses: [] }
+  )
+
+  const everyStory = hashBytes(JSON.stringify([ownCode, shared.hash, hash]))
 
   const covered = new Set([
     "iframe.html",
     "index.json",
     ...reached,
-    ...unexplained.everyStory,
+    ...names,
     ...(modules?.byFile.keys() ?? []),
     ...(modules?.otherStarts ?? [])
   ])
