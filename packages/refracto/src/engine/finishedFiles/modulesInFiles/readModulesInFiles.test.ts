@@ -354,6 +354,21 @@ describe("a build with many modules in one file", () => {
 
     const CANNOT_TELL = "Refracto can’t tell which stories use ./src/gone.js"
 
+    const CHANGED = { "gone.js": LEFTOVER["gone.js"].replace("Gone", "Still gone") }
+
+    /** Finds the stories that a change to the file doesn't count for, and those that may load it. */
+    const compareWith = async (buildWithFiles: (files: typeof LEFTOVER) => Promise<string>) => {
+      const before = await readFingerprints(buildWithFiles(LEFTOVER))
+      const after = await readFingerprints(buildWithFiles(CHANGED))
+
+      return {
+        same: findSame(before, after),
+        mayLoad: ["button", "card", "menu"].filter((story) => before.expects(story, "gone.js"))
+      }
+    }
+
+    const ONLY_FOR_BUTTON = { same: ["card", "menu"], mayLoad: ["button"] }
+
     it("reads the build when that file includes a smaller one", async () => {
       const files = { "gone.js": LEFTOVER["gone.js"].replace('[["gone"]', '[["gone","shared"]') }
 
@@ -362,10 +377,7 @@ describe("a build with many modules in one file", () => {
 
     it("reads the build, and a change to that file changes no story", async () => {
       const before = await readFingerprints(build({}, { files: LEFTOVER }))
-
-      const after = await readFingerprints(
-        build({}, { files: { "gone.js": LEFTOVER["gone.js"].replace("Gone", "Still gone") } })
-      )
+      const after = await readFingerprints(build({}, { files: CHANGED }))
 
       expect(findSame(before, after)).toEqual(["button", "card", "menu"])
       expect(before.expects("card", "gone.js")).toBe(false)
@@ -374,13 +386,18 @@ describe("a build with many modules in one file", () => {
     it.each<[string, string]>([
       ["loads it", `load.e("gone").then(draw)`],
       ["loads it, among others", `Promise.all([load.e("shared"),load.e("gone")]).then(draw)`],
-      ["gives its address to a web worker", `new Worker(new URL(load.p+load.u("gone"),load.b))`],
+      ["gives its address to a web worker", `new Worker(new URL(load.p+load.u("gone"),load.b))`]
+    ])("doesn't guess when a story %s", async (_name, button) => {
+      expect(await readReason(buildWith(button))).toBe(CANNOT_TELL)
+    })
+
+    it.each<[string, string]>([
       ["works out what to load", `load.e(draw.file).then(draw)`],
       ["works out what to load from a part of the ID", `load.e("go"+draw.ending).then(draw)`],
       ["loads all files of a list", `Promise.all(draw.files.map(load.e)).then(draw)`],
       ["works out the address of a file", `new Worker(load.u(draw.file))`]
-    ])("doesn't guess when a story %s", async (_name, button) => {
-      expect(await readReason(buildWith(button))).toBe(CANNOT_TELL)
+    ])("counts it for a story that %s", async (_name, button) => {
+      expect(await compareWith((files) => buildWith(button, files))).toEqual(ONLY_FOR_BUTTON)
     })
 
     it.each<[string, (start: string) => string, end?: string]>([
@@ -389,21 +406,28 @@ describe("a build with many modules in one file", () => {
       ["a function that something else changes first", (start) => `:draw(${start}=>{`, "})"],
       ["a function with a value for what is missing", () => ":(e,t,n=self.n)=>{"],
       ["a function that takes the loader apart", () => ":(e,t,{e:o,...n})=>{n.e=o;"]
-    ])("doesn't guess when a story works out what to load in %s", async (_name, write, end = "}") => {
-      const buildDir = await buildWith("load.e(draw.file).then(draw)")
+    ])("counts it for a story that works out what to load in %s", async (_name, write, end = "}") => {
+      const buildWithFiles = async (files: typeof LEFTOVER) =>
+        editFiles(await buildWith("load.e(draw.file).then(draw)", files), /^button/, (script) =>
+          script.replace("(e,t,n){", write("(e,t,n)")).replace(/\}\}\]\);$/, `${end}}]);`)
+        )
 
-      await editFiles(buildDir, /^button/, (script) =>
-        script.replace("(e,t,n){", write("(e,t,n)")).replace(/\}\}\]\);$/, `${end}}]);`)
-      )
-
-      expect(await readReason(buildDir)).toBe(CANNOT_TELL)
+      expect(await compareWith(buildWithFiles)).toEqual(ONLY_FOR_BUTTON)
     })
 
-    it("doesn't guess when a story works out what to load in a build that isn't minified", async () => {
+    it("counts it for a story that works out what to load in a build that isn't minified", async () => {
       const button = "load('./src/size.js');load.e(draw.file).then(draw)"
 
-      expect(await readReason(build({ button }, { files: LEFTOVER, isSpacedOut: true }))).toBe(CANNOT_TELL)
+      expect(await compareWith((files) => build({ button }, { files, isSpacedOut: true }))).toEqual(ONLY_FOR_BUTTON)
       expect(await readReason(build({}, { files: LEFTOVER, isSpacedOut: true }))).toBeNull()
+    })
+
+    it("doesn't guess when a story names it, even if another one works out what to load", async () => {
+      const files = editFiles(await buildWith("load.e(draw.file).then(draw)"), /^card/, (script) =>
+        script.replace("(e,t,n){", '(e,t,n){new Worker("gone.js");')
+      )
+
+      expect(await readReason(files)).toBe(CANNOT_TELL)
     })
 
     it.each<[string, string, (script: string) => string]>([
