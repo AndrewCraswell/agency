@@ -23,7 +23,7 @@ beforeEach(async () => {
 async function addProject(name: string, state: Partial<ProjectState> = {}, organizationId = "contoso") {
   const place = { host: "github.com", repositoryId: name, repository: `${organizationId}/${name}`, folder: "" }
   const id = (await records.addProject({ organizationId, name, ...place, isOpenToEveryone: true }))!
-  await records.saveState(id, { newestRun: null, waiting: null, storyCount: null, pictures: [], ...state })
+  await records.saveState(id, { newestRun: null, waiting: null, storyCount: null, pictures: [], runs: "", ...state })
 
   return id
 }

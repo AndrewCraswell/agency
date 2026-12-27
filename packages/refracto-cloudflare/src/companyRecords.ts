@@ -11,7 +11,7 @@ import {
   teamPeople,
   teamProjects,
   teams,
-  type ProjectState
+  type SavedState
 } from "./database/schema.ts"
 import type { ProjectGrants } from "./role.ts"
 
@@ -162,22 +162,26 @@ export function companyRecords(database: D1Database) {
     },
 
     /** Does nothing for a project that is gone. */
-    async saveState(projectId: string, state: ProjectState) {
+    async saveState(projectId: string, { runs, ...state }: SavedState) {
       const itsProject = orm
-        .select({ projectId: projects.id, state: sql`${JSON.stringify(state)}`.as("state") })
+        .select({
+          projectId: projects.id,
+          state: sql`${JSON.stringify(state)}`.as("state"),
+          runs: sql`${runs}`.as("runs")
+        })
         .from(projects)
         .where(eq(projects.id, projectId))
 
       await orm
         .insert(projectStates)
         .select(itsProject)
-        .onConflictDoUpdate({ target: projectStates.projectId, set: { state } })
+        .onConflictDoUpdate({ target: projectStates.projectId, set: { state, runs } })
     },
 
-    async findState(projectId: string): Promise<ProjectState | null> {
+    async findState(projectId: string): Promise<SavedState | null> {
       const found = await orm.select().from(projectStates).where(eq(projectStates.projectId, projectId)).get()
 
-      return found?.state ?? null
+      return found ? { ...found.state, runs: found.runs } : null
     },
 
     /** Returns null when there is no such project any more. */

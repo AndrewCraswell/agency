@@ -24,6 +24,7 @@ CREATE TABLE `people` (
 CREATE TABLE `project_states` (
 	`project_id` text PRIMARY KEY NOT NULL,
 	`state` text NOT NULL,
+	`runs` text NOT NULL,
 	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a35ba9f5-f0dd-4738-993b-2efccbfe53d1",
+  "id": "6c4c53f5-cf2e-4905-884e-d314d08f939f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "guests": {
@@ -143,6 +143,13 @@
         },
         "state": {
           "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "runs": {
+          "name": "runs",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

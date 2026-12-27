@@ -11,9 +11,9 @@ import { createLocalSource } from "@better-apps/refracto/review/local/createLoca
 import type { RunStorybook, RunSummary } from "@better-apps/refracto/review/model"
 import type { ReviewSource } from "@better-apps/refracto/review/source"
 import { attempted } from "./attempted.ts"
-import type { ProjectState } from "./database/schema.ts"
+import type { SavedState } from "./database/schema.ts"
 import type { ProjectAccess } from "./projectAccess.ts"
-import { correctState, fitsRuns, watchRuns, type StateStore } from "./projectStates.ts"
+import { correctState, fingerprintRuns, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
@@ -90,12 +90,15 @@ export function openProject(options: ProjectOptions): ProjectPages {
     })
   }
 
-  async function readState(): Promise<ProjectState> {
+  async function readState(): Promise<SavedState> {
     const nobody = { id: "", name: "", email: "", accounts: new Map() }
-    const [company] = await openSource(nobody).listProjects("")
+    const source = openSource(nobody)
+    // The runs first. When one changes in between, the state counts as old, and someone works it out again.
+    const fingerprint = await fingerprintRuns(await source.listRuns())
+    const [company] = await source.listProjects("")
     const { newestRun, pictures, storyCount, waiting } = company!.projects[0]!
 
-    return { newestRun, pictures, storyCount, waiting }
+    return { newestRun, pictures, storyCount, waiting, runs: fingerprint }
   }
 
   async function updateState() {
@@ -132,7 +135,9 @@ export function openProject(options: ProjectOptions): ProjectPages {
   async function listRuns(source: ReviewSource): Promise<readonly RunSummary[]> {
     const [list, state] = await Promise.all([source.listRuns(), states && attempted(states.find())])
 
-    if (state === undefined || state instanceof Error || !fitsRuns(state, list)) {
+    const isKnown = state && !(state instanceof Error) && state.runs === (await fingerprintRuns(list))
+
+    if (!isKnown) {
       await updateState()
     }
 

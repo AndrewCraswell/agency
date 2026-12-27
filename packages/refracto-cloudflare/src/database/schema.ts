@@ -56,6 +56,9 @@ export const projects = sqliteTable(
 /** What the list of projects shows of one, besides its name and place. */
 export type ProjectState = Pick<ProjectSummary, "newestRun" | "pictures" | "storyCount" | "waiting">
 
+/** With a fingerprint of the runs that it is from. */
+export type SavedState = ProjectState & { runs: string }
+
 /**
  * How each project is doing. The runs in its files decide that, and this only saves reading the files of every project at
  * once. A project whose runs nobody has counted yet isn't here.
@@ -64,7 +67,9 @@ export const projectStates = sqliteTable("project_states", {
   projectId: text()
     .primaryKey()
     .references(() => projects.id, GOES_ALONG),
-  state: text({ mode: "json" }).$type<ProjectState>().notNull()
+  state: text({ mode: "json" }).$type<ProjectState>().notNull(),
+  /** A fingerprint of the runs that the state is from. With other runs, the state is old. */
+  runs: text().notNull()
 })
 
 /** Decides who sees a project. It doesn't change what someone may do there. */

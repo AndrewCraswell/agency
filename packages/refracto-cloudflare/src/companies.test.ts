@@ -715,6 +715,35 @@ describe("how a project is doing", () => {
     expect((await records.findState(shop))?.newestRun?.startedAt).toBe("2026-02-01T00:00:00.000Z")
   })
 
+  it("has the stories of a run on the main branch that ends after a newer one", async () => {
+    await ask("cleo", `/projects/${shop}/api/runs`)
+    const before = await records.findState(shop)
+    const [story] = run.results
+
+    const older = {
+      ...run,
+      id: "slow-run",
+      branch: "main",
+      startedAt: "2025-12-01T00:00:00.000Z",
+      results: ["one", "two", "three"].map((storyId) => ({
+        ...story!,
+        storyId,
+        key: `${storyId}/default`,
+        decisions: { image: "accepted" as const, violations: null }
+      }))
+    }
+
+    await runsIn(projectObjects(r2Binding(bucket), { organization: contoso, project: shop })).saveRun(older)
+    await ask("cleo", `/projects/${shop}/api/runs`)
+
+    expect(before).toMatchObject({ storyCount: 1 })
+    expect(await records.findState(shop)).toMatchObject({
+      newestRun: before!.newestRun,
+      waiting: before!.waiting,
+      storyCount: 3
+    })
+  })
+
   it("isn't corrected for someone who can't open the project", async () => {
     await ask("eve", `/projects/${shop}/api/runs`)
 

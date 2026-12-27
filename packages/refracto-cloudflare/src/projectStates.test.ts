@@ -1,19 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
-import type { ProjectState } from "./database/schema.ts"
+import type { SavedState } from "./database/schema.ts"
 import { correctState, type StateStore } from "./projectStates.ts"
 
-const stateAt = (startedAt: string): ProjectState => ({
+const stateAt = (startedAt: string): SavedState => ({
   newestRun: { outcome: "approved", startedAt },
   pictures: [],
   storyCount: 1,
-  waiting: null
+  waiting: null,
+  runs: startedAt
 })
 
 /** Lets every promise that is ready go on. */
 const settle = () => new Promise((resolve) => setTimeout(resolve))
 
-let files: ProjectState
-let saved: ProjectState | null
+let files: SavedState
+let saved: SavedState | null
 let states: StateStore
 
 beforeEach(() => {
