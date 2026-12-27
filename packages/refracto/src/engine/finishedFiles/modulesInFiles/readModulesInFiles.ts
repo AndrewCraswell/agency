@@ -3,8 +3,8 @@ import type { FinishedFiles, FinishedStorybook, StoryList } from "../buildReader
 import { readNames, type Piece } from "../pieces.ts"
 import { findNextCode } from "../scriptText.ts"
 import { findEffects } from "./fileEffects.ts"
-import { judgeUnused } from "./leftovers.ts"
-import { createModuleFinder, findLoadedIds, isList, takeListLines } from "./moduleCode.ts"
+import { findLeftovers, judgeUnused } from "./leftovers.ts"
+import { createModuleFinder, findLoadedIds, isList, takeListLines, worksOutFileId } from "./moduleCode.ts"
 import { findBundle, findDoubt, type Bundle } from "./moduleFiles.ts"
 import { nameModule } from "./names.ts"
 import { findStyles, hasOnlyKnownLoaders, takeFileTables, type StartScript } from "./startScript.ts"
@@ -123,6 +123,23 @@ export async function readModulesInFiles(build: FinishedFiles): Promise<Finished
     [pagePiece, ...pieces.values(), ...[...linesByStoryFile.values()].flat()].flatMap(({ uses }) => uses)
   )
 
+  const leftovers = findLeftovers(bundle, usedNames, [
+    page,
+    ...bundle.toRun.values(),
+    ...starts.map(({ text }) => text),
+    ...otherStarts.map((file) => texts.get(file)!)
+  ])
+
+  if (leftovers.size > 0) {
+    // Such a module could load any of these files. Then what is in them counts for the stories that use it.
+    for (const [id, codes] of codeById) {
+      if (!isList(id) && [...codes].some(worksOutFileId)) {
+        const { hash, uses } = pieces.get(nameModule(id))!
+        pieces.set(nameModule(id), { hash, uses: [...uses, ...leftovers] })
+      }
+    }
+  }
+
   const otherFiles = await build.hashFiles([...usedNames].filter((name) => !pieces.has(name)))
 
   return {
@@ -134,13 +151,7 @@ export async function readModulesInFiles(build: FinishedFiles): Promise<Finished
       ])
     ),
     pieces: new Map([...pieces, ...[...otherFiles].map(([file, hash]) => [file, { hash, uses: [] }] as const)]),
-    judgeUnused: (names) =>
-      judgeUnused(bundle, names, [
-        page,
-        ...bundle.toRun.values(),
-        ...starts.map(({ text }) => text),
-        ...otherStarts.map((file) => texts.get(file)!)
-      ]),
+    judgeUnused: (names) => judgeUnused(bundle, names, leftovers),
     storyLists,
     modules: { byFile: modulesByFile, otherStarts }
   }

@@ -1270,8 +1270,9 @@ Everywhere else, an ID counts like all other text, because an app can have a met
 webpack also leaves files behind that nothing loads. It makes one for every `import()` in the source code. When the minifier
 later removes the code around an `import()`, because it never runs, the file stays. Refracto ignores the modules in such a
 file, but only if nothing mentions its ID: no module that loads files, no line in a list, and neither the page nor its
-scripts, which also load files at the start or early. If any module works out an ID while the page runs, it could be the ID
-of any file, so Refracto captures every story.
+scripts, which also load files at the start or early. A module that works out an ID while the page runs could still load any
+of these files, so what is in them counts for the stories that use such a module. Short names in minified code and texts can
+look like that, too. Then a few stories are captured that didn't need it.
 
 The same happens to a `require(name)` for which webpack finds no file. webpack writes a list without any files for it, and the
 list stays when the minifier removes the `require`. Storybook's own package for Next.js has such a list. An unused one doesn't

@@ -425,6 +425,10 @@ Some projects put something into every story that changes often. Refracto then c
   Most edits change it. To avoid that, give Refracto a Storybook without this file: add a second configuration whose
   preview doesn't call `setCompodocJson`, and name its script in [`buildScript`](#configure-it). Storybook also uses the
   file to fill in some inputs of a component, so a few pictures can change once.
+- **React with `react-docgen-typescript`.** Storybook then describes the props of each component in an order that can be
+  different in every build, even without a change. To avoid that, set
+  [`reactDocgen`](https://storybook.js.org/docs/api/main-config/main-config-typescript#reactdocgen) to `"react-docgen"`
+  in `.storybook/main.ts`, which is Storybook's default. The docs pages stay, with shorter descriptions of some types.
 - **Tailwind CSS.** All stories share one style sheet. A class that nobody used before adds a rule to it.
 
 The terminal, the reports, and the review app say which results come from the earlier run. They count as unchanged, and
