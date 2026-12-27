@@ -231,6 +231,9 @@ describe("for scripts", () => {
     diffImage: hashOf("difference")
   } as const
 
+  /** What says whether the result is still about the code as it is now. */
+  const origin = { branch: "main", commit: "abc", startedAt: "2026-01-01T00:00:00.000Z" }
+
   const notCompared = { share: null, sizeChanged: null, areas: null, difference: null }
 
   it("lists each mode that needs something, the most urgent first, with pictures that exist", async () => {
@@ -249,7 +252,7 @@ describe("for scripts", () => {
       after: `${folder}/${name}/after.png`
     })
 
-    const all = { file: "src/Button.stories.tsx", rejected: [], issues: [], review: null }
+    const all = { file: "src/Button.stories.tsx", rejected: [], unstable: false, issues: [], review: null }
 
     const wide = {
       ...all,
@@ -264,10 +267,11 @@ describe("for scripts", () => {
     const dialog = { ...all, ...notCompared, id: "dialog", mode: "light", status: ["failed"], error: "No button." }
 
     expect(report).toEqual({
-      branch: "main",
+      ...origin,
       onlyStories: null,
       passed: false,
       left: 2,
+      unreachableHosts: [],
       stories: [
         { ...dialog, ...pictures("dialog/light"), before: null },
         { ...wide, mode: "dark", share: 0.0643, ...pictures("wide/dark") },
@@ -405,8 +409,34 @@ describe("for scripts", () => {
   it("has no stories once everything is approved", async () => {
     const { code, report } = await readJson(createRun([story("wide", { ...changed(), decisions: accepted })]))
 
-    expect(report).toEqual({ branch: "main", onlyStories: null, passed: true, left: 0, stories: [] })
+    expect(report).toEqual({ ...origin, onlyStories: null, passed: true, left: 0, unreachableHosts: [], stories: [] })
     expect(code).toBe(0)
+  })
+
+  it("says when a difference may not come from a change", async () => {
+    const { image, baseline } = hashes
+    const looks = { status: "changed", image, baseline, comparison: different } as const
+
+    const run = createRun([
+      story("steady", captured({ ...looks, unstable: false })),
+      story("disagreed", captured({ ...looks, unstable: true })),
+      story("earlier", captured({ ...looks, unstable: true, unstableInRun: "run-0" })),
+      story("flaky", { ...captured({ ...looks, unstable: false }), isFlaky: true, decisions: rejected }),
+      story("broken", failed("No button."))
+    ])
+
+    const { report } = await readJson({ ...run, unreachableHosts: ["fonts.example.com"] })
+
+    expect(report).toMatchObject({
+      unreachableHosts: ["fonts.example.com"],
+      stories: expect.arrayContaining([
+        expect.objectContaining({ id: "steady", unstable: false }),
+        expect.objectContaining({ id: "disagreed", unstable: true }),
+        expect.objectContaining({ id: "earlier", unstable: true }),
+        expect.objectContaining({ id: "flaky", unstable: true }),
+        expect.objectContaining({ id: "broken", unstable: false })
+      ])
+    })
   })
 
   it("never says that the project passed after a run of named stories, and lists the ones that pass last", async () => {

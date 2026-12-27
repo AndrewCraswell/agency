@@ -102,9 +102,12 @@ many modes it has, while the review app counts every screenshot. Decisions in th
 ```json
 {
   "branch": "bigger-buttons",
+  "commit": "9b1f0c4e7a52d83f6e0b9c7d15a4f2836bd07e91",
+  "startedAt": "2026-12-24T04:19:49.793Z",
   "onlyStories": null,
   "passed": false,
   "left": 1,
+  "unreachableHosts": [],
   "stories": [
     {
       "id": "button--primary",
@@ -112,6 +115,7 @@ many modes it has, while the review app counts every screenshot. Decisions in th
       "file": "src/Button.stories.tsx",
       "status": ["changed", "accessibility"],
       "rejected": [],
+      "unstable": false,
       "error": null,
       "issues": [
         {
@@ -141,32 +145,42 @@ many modes it has, while the review app counts every screenshot. Decisions in th
 }
 ```
 
-| Field         | What it says                                                                                                                                                |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `branch`      | The branch of the run, or `unknown` when none was checked out                                                                                               |
-| `onlyStories` | The names in `refracto run <stories>`. `null` when the run was about every story                                                                            |
-| `passed`      | Whether nothing blocks the merge. `stories` is then empty. `null` after a run of named stories, because nobody knows about the others                       |
-| `left`        | How many stories still need a decision or a fix                                                                                                             |
-| `stories`     | What keeps the run from passing, the most urgent first. A story has one entry for each mode that needs something                                            |
-| `id`          | The story's ID, which `refracto accept`, `refracto ignore`, and `refracto reject` take                                                                      |
-| `mode`        | The mode, as named in the config                                                                                                                            |
-| `file`        | The file that defines the story, starting from the project's folder. `null` for a removed story, and when the Storybook doesn't say                         |
-| `status`      | What keeps the story from passing, the most urgent first: `failed`, `changed`, `accessibility`, `new`, or `removed`. Accepted and ignored ones are left out |
-| `rejected`    | The ones in `status` that someone rejected. Empty when nobody rejected any                                                                                  |
-| `error`       | Why the story failed, or why its accessibility check didn't finish. `null` when neither happened                                                            |
-| `issues`      | The accessibility issues behind `accessibility` in `status`. [Their fields](#fields-of-an-accessibility-issue) say what to fix, and where                   |
-| `share`       | How much of the picture differs from the approved one, from 0 to 1. `null` when they weren't compared                                                       |
-| `sizeChanged` | Whether the picture has another width or height than the approved one. `null` when they weren't compared                                                    |
-| `areas`       | Rectangles around everything that differs, as `[left, top, width, height]`. `null` when the pictures weren't compared                                       |
-| `review`      | The story's address in the hosted dashboard. `null` everywhere except in the workflow that saves runs for it                                                |
-| `before`      | The approved picture. For a new story after a browser upgrade, the one from the earlier browser. `null` when there isn't one                                |
-| `after`       | The picture from this run. For a failed story, what the page looked like then. `null` when there isn't one                                                  |
-| `difference`  | The picture with every different pixel in red, and the rest in light gray. `null` when nothing differs or there isn't one                                   |
+| Field              | What it says                                                                                                                                                |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branch`           | The branch of the run, or `unknown` when none was checked out                                                                                               |
+| `commit`           | The commit that was checked out when the run started, or `unknown` outside a git repository                                                                 |
+| `startedAt`        | When the run started, in UTC                                                                                                                                |
+| `onlyStories`      | The names in `refracto run <stories>`. `null` when the run was about every story                                                                            |
+| `passed`           | Whether nothing blocks the merge. `stories` is then empty. `null` after a run of named stories, because nobody knows about the others                       |
+| `left`             | How many stories still need a decision or a fix                                                                                                             |
+| `unreachableHosts` | The websites that a file, such as a font, didn't load from. Stories can then look different without a real change                                           |
+| `stories`          | What keeps the run from passing, the most urgent first. A story has one entry for each mode that needs something                                            |
+| `id`               | The story's ID, which `refracto accept`, `refracto ignore`, and `refracto reject` take                                                                      |
+| `mode`             | The mode, as named in the config                                                                                                                            |
+| `file`             | The file that defines the story, starting from the project's folder. `null` for a removed story, and when the Storybook doesn't say                         |
+| `status`           | What keeps the story from passing, the most urgent first: `failed`, `changed`, `accessibility`, `new`, or `removed`. Accepted and ignored ones are left out |
+| `rejected`         | The ones in `status` that someone rejected. Empty when nobody rejected any                                                                                  |
+| `unstable`         | Whether the picture can differ without a real change, because two captures disagreed or someone marked the story as [flaky](#flaky-stories)                 |
+| `error`            | Why the story failed, or why its accessibility check didn't finish. `null` when neither happened                                                            |
+| `issues`           | The accessibility issues behind `accessibility` in `status`. [Their fields](#fields-of-an-accessibility-issue) say what to fix, and where                   |
+| `share`            | How much of the picture differs from the approved one, from 0 to 1. `null` when they weren't compared                                                       |
+| `sizeChanged`      | Whether the picture has another width or height than the approved one. `null` when they weren't compared                                                    |
+| `areas`            | Rectangles around everything that differs, as `[left, top, width, height]`. `null` when the pictures weren't compared                                       |
+| `review`           | The story's address in the hosted dashboard. `null` everywhere except in the workflow that saves runs for it                                                |
+| `before`           | The approved picture. For a new story after a browser upgrade, the one from the earlier browser. `null` when there isn't one                                |
+| `after`            | The picture from this run. For a failed story, what the page looked like then. `null` when there isn't one                                                  |
+| `difference`       | The picture with every different pixel in red, and the rest in light gray. `null` when nothing differs or there isn't one                                   |
 
 What is in `rejected` needs a fix in the code. So does `failed`, and `accessibility` in a story that
 [fails on every issue](#accessibility). Anything else in `status` still needs a review. For example, when someone
 rejected the picture above but hasn't decided on its accessibility issues yet, `status` stays the same and `rejected` is
 `["changed"]`.
+
+The command reads the latest run and doesn't start one, so the result can be older than your code. Edits that you
+haven't committed don't change `commit`. If you changed something after `startedAt`, run Refracto again.
+
+When `unstable` is true or `unreachableHosts` isn't empty, a difference may not come from your change. Check the
+connection and run again before you change any code.
 
 `left` counts whole stories. A story with anything in `rejected` doesn't count, and once a review is submitted, neither
 does one that nobody can accept, such as a failed story.

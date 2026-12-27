@@ -139,6 +139,11 @@ export function hasPicture(result: StoryResult, status: VisualResult["status"]):
   return outcome.status === "captured" && outcome.visual.status === status && !isSetAside(result)
 }
 
+/** Whether the picture of a story can differ without a change, because two captures disagreed or someone said so. */
+export function canChangeByItself(result: StoryResult): boolean {
+  return result.isFlaky === true || isUnstable(result)
+}
+
 function isUnstable({ outcome }: StoryResult): boolean {
   return outcome.status === "captured" && outcome.visual.unstable === true
 }
@@ -159,7 +164,7 @@ function listStoriesToReview(results: readonly StoryResult[]): StoryToReview[] {
       name,
       reasons: REASONS.flatMap(([reason, applies]) => (modes.some(applies) ? [reason] : [])),
       difference: measureDifference(modes[0]!),
-      unstable: modes.some((result) => result.isFlaky || isUnstable(result)),
+      unstable: modes.some(canChangeByItself),
       pictures: modes.map(findPictures).find((pictures) => pictures !== null) ?? null
     }
   })
