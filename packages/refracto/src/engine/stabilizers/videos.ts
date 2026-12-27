@@ -46,6 +46,7 @@ function prepareVideos() {
 
   /** How long to wait for a video that neither loads nor fails. */
   const limitMs = 3000
+  const clock = globalThis.__REFRACTO_CLOCK__
 
   interface Poster {
     url: string
@@ -90,14 +91,14 @@ function prepareVideos() {
   }
 
   async function waitFor(isDone: () => boolean, deadline: number) {
-    while (!isDone() && performance.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 10))
+    while (!isDone() && clock.now() < deadline) {
+      await clock.wait(10)
     }
   }
 
   async function nextFrames() {
     for (let frame = 0; frame < 2; frame += 1) {
-      await new Promise((resolve) => requestAnimationFrame(resolve))
+      await clock.nextFrame()
     }
   }
 
@@ -111,7 +112,7 @@ function prepareVideos() {
     const state: HeldVideo = {
       id: String(held.size + 1),
       attributes: new Map(),
-      deadline: performance.now() + limitMs,
+      deadline: clock.now() + limitMs,
       rewoundFile: null,
       look: null
     }
@@ -130,7 +131,7 @@ function prepareVideos() {
       () => (isDecoded = true),
       () => (isDecoded = false)
     )
-    await waitFor(() => isDecoded !== null, performance.now() + limitMs)
+    await waitFor(() => isDecoded !== null, clock.now() + limitMs)
 
     return isDecoded ? { url, width: image.naturalWidth, height: image.naturalHeight } : null
   }
@@ -249,10 +250,7 @@ function prepareVideos() {
   async function rewind(video: HTMLVideoElement) {
     askForFrames(video)
     video.currentTime = 0
-    await waitFor(
-      () => !video.seeking && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA,
-      performance.now() + limitMs
-    )
+    await waitFor(() => !video.seeking && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA, clock.now() + limitMs)
   }
 
   async function hold(video: HTMLVideoElement) {

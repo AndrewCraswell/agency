@@ -151,7 +151,7 @@ export function recordTest() {
       return
     }
 
-    const now = performance.now()
+    const now = globalThis.__REFRACTO_CLOCK__.now()
     const startTime = startTimes.get(id) ?? now
     startTimes.set(id, startTime)
 
@@ -182,7 +182,7 @@ export function recordTest() {
     instrumenter.update = record
 
     instrumenter.invoke = (callback, object, call, options) => {
-      startTimes.set(call.id, performance.now())
+      startTimes.set(call.id, globalThis.__REFRACTO_CLOCK__.now())
 
       return invoke(callback, object, call, options)
     }
@@ -197,7 +197,7 @@ export function recordTest() {
   }
 
   function enterPhase(phase: string) {
-    const now = performance.now()
+    const now = globalThis.__REFRACTO_CLOCK__.now()
 
     if (phase === "rendering") {
       renderStart = now
@@ -256,7 +256,7 @@ export function recordTest() {
 
       return {
         renderMs,
-        durationMs: (end ?? performance.now()) - start,
+        durationMs: (end ?? globalThis.__REFRACTO_CLOCK__.now()) - start,
         hasEnded: end !== null,
         calls: [...calls.values()].map(({ exception: _exception, ...call }) => call),
         error: readError(),

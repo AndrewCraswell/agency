@@ -51,7 +51,7 @@ export const canvases: Stabilizer = {
 
         if (draw instanceof Function) {
           Reflect.set(prototype, name, function (this: DrawingContext, ...args: unknown[]) {
-            canvases.drawnAt = performance.now()
+            canvases.drawnAt = globalThis.__REFRACTO_CLOCK__.now()
 
             return draw.apply(this, args)
           })
@@ -61,6 +61,7 @@ export const canvases: Stabilizer = {
   },
   async whenFinished() {
     const canvases = globalThis.__REFRACTO_CANVASES__
+    const clock = globalThis.__REFRACTO_CLOCK__
 
     if (!canvases) {
       return
@@ -69,11 +70,11 @@ export const canvases: Stabilizer = {
     // For all rounds together, because some drawings never end.
     const limitMs = 3000
     const quietMs = 100
-    const startedAt = performance.now() - canvases.waitedMs
+    const startedAt = clock.now() - canvases.waitedMs
 
-    while (performance.now() - canvases.drawnAt < quietMs && canvases.waitedMs < limitMs) {
-      await new Promise((resolve) => setTimeout(resolve, 20))
-      canvases.waitedMs = performance.now() - startedAt
+    while (clock.now() - canvases.drawnAt < quietMs && canvases.waitedMs < limitMs) {
+      await clock.wait(20)
+      canvases.waitedMs = clock.now() - startedAt
     }
   }
 }
