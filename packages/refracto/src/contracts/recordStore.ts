@@ -18,6 +18,8 @@ export interface RunStore {
   loadRun(this: void, id?: string): Promise<RunRecord | null>
   /** Returns up to `limit` runs, the newest first. */
   listRuns(limit: number): Promise<readonly RunRecord[]>
+  /** Finds the newest run of a branch, even when other branches had many runs since. */
+  findNewestRun(branch: string): Promise<RunRecord | null>
   /** Only a store that several machines use has this. */
   started?: StartedRunStore
 }

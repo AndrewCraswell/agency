@@ -70,6 +70,23 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       expect((await store.listRuns(5)).map(({ title }) => title)).toEqual([null, "Reviewed", null])
     })
 
+    it("finds the newest run of a branch, whatever its name is", async () => {
+      const store = await createStore()
+
+      for (const [id, branch] of [
+        ["2026-01-02", "buttons"],
+        ["2026-01-03", "buttons/éclair #1%"],
+        ["2026-01-01", "buttons"],
+        ["2026-01-04", "main"]
+      ] as const) {
+        await store.saveRun({ ...createRun(id), branch })
+      }
+
+      expect((await store.findNewestRun("buttons"))?.id).toBe("2026-01-02")
+      expect((await store.findNewestRun("buttons/éclair #1%"))?.id).toBe("2026-01-03")
+      expect(await store.findNewestRun("button")).toBeNull()
+    })
+
     it("starts each change to a run from what the one before it saved", async () => {
       const store = await createStore()
       await store.saveRun({ ...createRun("2026-01-01"), title: "" })

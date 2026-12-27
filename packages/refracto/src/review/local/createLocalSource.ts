@@ -139,8 +139,20 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
   /** The newest run of the same branch, when it replaced this one. */
   async function findReplacement(run: RunSummary): Promise<string | null> {
-    const saved = run.outcome === "review" ? await loadRuns() : []
-    const others = saved.map(({ id, branch, startedAt }) => ({ id, branch, startedAt, outcome: "unchanged" as const }))
+    if (run.outcome !== "review") {
+      return null
+    }
+
+    const listed = await loadRuns()
+    // Every run that is newer than a listed one is in the list, too.
+    const newest = listed.some(({ id }) => id === run.id) ? null : await records.findNewestRun(run.branch)
+
+    const others = [...listed, ...(newest ? [newest] : [])].map(({ id, branch, startedAt }) => ({
+      id,
+      branch,
+      startedAt,
+      outcome: "unchanged" as const
+    }))
 
     return findReplacedRuns([run, ...others]).get(run.id) ?? null
   }

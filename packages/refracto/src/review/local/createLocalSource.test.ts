@@ -10,7 +10,7 @@ import { NotImplementedError } from "../notImplemented.ts"
 import { createLocalSource } from "./createLocalSource.ts"
 
 /** Opens a project with one saved run. Unless a test says otherwise, the run's own branch is checked out. */
-async function openRun(run: RunRecord, checkout: Checkout = run) {
+async function openRun(run: RunRecord, checkout: Checkout = run, mostRuns?: number) {
   const folder = await createTemporaryFolder()
   const records = localFiles({ baselines: path.join(folder, "baselines"), runs: path.join(folder, "runs") })
   const blobs = localFolder(path.join(folder, "images"))
@@ -22,6 +22,7 @@ async function openRun(run: RunRecord, checkout: Checkout = run) {
     configFile: null,
     blobs,
     records,
+    mostRuns,
     readCheckout: async () => checkout,
     me: { name: "Kat Larsson", email: "kat@example.com" },
     findStorybook: async ({ id }) => ({ state: "ready", url: `/storybooks/${id}` })
@@ -442,10 +443,16 @@ describe("a run whose branch has a newer one", () => {
   })
 
   /** The older run changes more than the newer one, which starts a day later. */
-  async function openTwoRuns() {
+  async function openTwoRuns(mostRuns?: number) {
     const older = { ...createRun([createChange("card--default"), issue]), branch: "cards" }
     const approved = { ...createRun([createResult({ title: "Button" })]), id: "main", branch: "main" }
-    const { source, records, blobs } = await openRun({ ...older, startedAt: "2026-07-01T10:00:00.000Z" })
+
+    const { source, records, blobs } = await openRun(
+      { ...older, startedAt: "2026-07-01T10:00:00.000Z" },
+      undefined,
+      mostRuns
+    )
+
     await records.saveRun({ ...approved, startedAt: "2026-06-01T10:00:00.000Z" })
     await blobs.write("new", new Uint8Array(24))
 
@@ -488,6 +495,18 @@ describe("a run whose branch has a newer one", () => {
     await expect(source.setFlaky("run-1", ["card--default"], true)).rejects.toThrow(/newer run replaced this one/)
 
     expect(await records.loadRun("run-1")).toEqual(before)
+  })
+
+  it("takes none either when the list of runs is too short to show them", async () => {
+    const { source, records, addNewer } = await openTwoRuns(1)
+    await addNewer()
+    await records.saveRun({ ...createRun([]), id: "run-3", branch: "other", startedAt: "2026-07-03T10:00:00.000Z" })
+    const approve = { verdicts: { "card--default": { default: "approved" as const } }, acceptedIssues: {}, note: "" }
+
+    expect((await source.listRuns()).map(({ id }) => id)).toEqual(["run-3"])
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "replaced", replacedBy: "run-2" })
+    expect(await source.loadRun("run-2")).toMatchObject({ outcome: "review", replacedBy: null })
+    await expect(source.submitReview("run-1", approve)).rejects.toThrow(/newer run replaced this one/)
   })
 
   it("isn’t what the library and the accessibility page call open", async () => {
