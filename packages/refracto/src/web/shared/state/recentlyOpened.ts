@@ -1,14 +1,14 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
-import type { SearchResult } from "../../../review/model.ts"
+import type { Project, SearchResult } from "../../../review/model.ts"
 
 /** What people come back to. Runs aren't in it, because those that matter wait for a review. */
 export type OpenedResult = Exclude<SearchResult, { kind: "commits" | "pullRequests" }>
 
 interface RecentlyOpenedStore {
-  /** The newest first. */
-  opened: readonly OpenedResult[]
-  add: (result: OpenedResult) => void
+  /** The newest first, for each project. Projects on someone's own computer often share an address, and so this list. */
+  opened: Readonly<Record<string, readonly OpenedResult[]>>
+  add: (projectKey: string, result: OpenedResult) => void
 }
 
 /** Someone who reviews many stories in a row still finds the project and the team that they opened before. */
@@ -18,27 +18,36 @@ const MOST_OF_ONE_KIND = 3
 export const useRecentlyOpened = create<RecentlyOpenedStore>()(
   persist(
     (set) => ({
-      opened: [],
-      add: (result) =>
+      opened: {},
+      add: (projectKey, result) =>
         set(({ opened }) => {
-          const next = [result, ...opened.filter((other) => identifyResult(other) !== identifyResult(result))]
+          const before = opened[projectKey] ?? []
+          const next = [result, ...before.filter((other) => identifyResult(other) !== identifyResult(result))]
 
-          return {
-            opened: next.filter(
-              ({ kind }, index) => next.slice(0, index).filter((other) => other.kind === kind).length < MOST_OF_ONE_KIND
-            )
-          }
+          const kept = next.filter(
+            ({ kind }, index) => next.slice(0, index).filter((other) => other.kind === kind).length < MOST_OF_ONE_KIND
+          )
+
+          return { opened: { ...opened, [projectKey]: kept } }
         })
     }),
     {
       name: "refracto-recently-opened",
       partialize: ({ opened }) => ({ opened }),
-      version: 1,
+      version: 2,
       // Drops what was saved before the last change to its shape.
-      migrate: () => ({ opened: [] })
+      migrate: () => ({ opened: {} })
     }
   )
 )
+
+/** The key of what someone opened on a page without a project. */
+export const NO_PROJECT = ""
+
+/** Two projects can have the same name, but not in the same folder. */
+export function projectKeyOf({ folder, name }: Pick<Project, "folder" | "name">): string {
+  return `${folder} ${name}`
+}
 
 /** Tells a result from every other one. */
 export function identifyResult(result: SearchResult): string {

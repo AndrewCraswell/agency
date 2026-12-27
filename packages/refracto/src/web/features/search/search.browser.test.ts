@@ -60,6 +60,40 @@ describe("searching", () => {
     await expect.poll(pathOf(page)).toBe("/projects/teams/storefront")
   })
 
+  it.each([
+    { what: "closes the search", key: "Escape" },
+    { what: "goes on typing", key: "s" }
+  ])("opens nothing when someone $what before the results are there", async ({ key }) => {
+    const demo = createDemoSource()
+    const answer = Promise.withResolvers<void>()
+
+    const { page } = await openApp("/library", {
+      source: {
+        loadSearchable: async () => {
+          await answer.promise
+
+          return demo.loadSearchable()
+        }
+      }
+    })
+
+    await page.getByRole("heading", { name: "Library" }).waitFor()
+    await boxOf(page).click()
+    await page.keyboard.type("storefront")
+    const asked = page.waitForRequest(/\/api\/search/)
+    await page.keyboard.press("Enter")
+    await asked
+    await page.keyboard.press(key)
+
+    const answered = page.waitForResponse(/\/api\/search\?.*storefront(&|$)/)
+    answer.resolve()
+    await answered
+    // Opening the best match would only take a moment from here.
+    await page.waitForTimeout(500)
+
+    expect(pathOf(page)()).toBe("/library")
+  })
+
   it("leaves the box after it opened a review, so that the shortcuts work there", async () => {
     const { page } = await openApp("/library")
     await boxOf(page).click()
@@ -202,6 +236,27 @@ describe("before someone types", () => {
 
     await expect.poll(pathOf(page)).toBe("/library/slider-default")
   })
+})
+
+it("doesn’t offer what someone opened in another project at the same address", async () => {
+  const demo = createDemoSource()
+  let folder = "C:/src/web-ui"
+
+  const { page, goTo } = await openApp("/library/dialog-default", {
+    source: { loadProject: async () => ({ ...(await demo.loadProject()), folder }) }
+  })
+
+  const opened = page.getByRole("group", { name: "Opened recently" })
+  await page.getByRole("heading", { name: "Dialog", level: 1 }).waitFor()
+  await boxOf(page).click()
+  await expect.poll(isShown(opened)).toBe(true)
+
+  folder = "C:/src/shop"
+  await goTo("/library")
+  await boxOf(page).click()
+  await page.getByRole("group", { name: "Waiting for you" }).waitFor()
+
+  expect(await opened.count()).toBe(0)
 })
 
 it("searches again after it failed", async () => {

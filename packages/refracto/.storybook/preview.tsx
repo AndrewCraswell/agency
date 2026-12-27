@@ -44,7 +44,7 @@ export default definePreview({
     const change: ((demo: ReviewSource) => Partial<ReviewSource>) | undefined = parameters.source
     serve({ ...demo, ...change?.(demo) })
     useDrafts.setState({ drafts: {} })
-    useRecentlyOpened.setState({ opened: [] })
+    useRecentlyOpened.setState({ opened: {} })
     preferences.resetAll()
     preferences.set("theme", globals.theme === "dark" ? "dark" : "light")
   },

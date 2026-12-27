@@ -1,9 +1,10 @@
 import { useDebouncedValue } from "@mantine/hooks"
-import { useState, type KeyboardEvent } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import type { SearchKind, SearchResult } from "../../../review/model.ts"
 import { useGetRunsQuery, useLazySearchQuery, useSearchQuery } from "../../shared/api/reviewApi.ts"
 import { useMe } from "../../shared/hooks/useMe.ts"
-import { useRecentlyOpened } from "../../shared/state/recentlyOpened.ts"
+import { useProjectKey } from "../../shared/hooks/useProjectKey.ts"
+import { NO_PROJECT, useRecentlyOpened, type OpenedResult } from "../../shared/state/recentlyOpened.ts"
 import { useOpenResult } from "./useOpenResult.ts"
 
 export interface GlobalSearchOptions {
@@ -16,6 +17,7 @@ export interface GlobalSearchOptions {
 /** Shorter than the time between two letters of someone who types slowly. */
 const TYPING_MS = 150
 
+const NOTHING_OPENED: readonly OpenedResult[] = []
 const MOST_WAITING = 3
 const MOST_OPENED = 5
 
@@ -34,7 +36,18 @@ export function useGlobalSearch({ isOpen, onOpenChange, onLeave }: GlobalSearchO
   const search = useSearchQuery({ text: settled, kind }, { skip: !isOpen || !isSearching })
   const runs = useGetRunsQuery(undefined, { skip: !isOpen || isSearching })
   const [searchNow] = useLazySearchQuery()
-  const opened = useRecentlyOpened((store) => store.opened)
+  const projectKey = useProjectKey() ?? NO_PROJECT
+  const opened = useRecentlyOpened((store) => store.opened[projectKey] ?? NOTHING_OPENED)
+  /** The search whose best match opens as soon as it is there. */
+  const awaited = useRef<symbol | null>(null)
+
+  // Whoever closes the search or looks for something else doesn't want to go there anymore.
+  useEffect(
+    () => () => {
+      awaited.current = null
+    },
+    [isOpen, text, kind]
+  )
 
   // While the next results load, the last ones stay, unless they are of another kind.
   const found = search.currentData ?? (search.data?.query.kind === kind ? search.data : undefined)
@@ -67,10 +80,12 @@ export function useGlobalSearch({ isOpen, onOpenChange, onLeave }: GlobalSearchO
 
   /** Enter can come before the results of the last letters. */
   async function openFirst() {
+    const request = Symbol(wanted)
+    awaited.current = request
     const { data } = await searchNow({ text: wanted, kind }, true)
     const [first] = data?.results ?? []
 
-    if (first) {
+    if (first && awaited.current === request) {
       open(first)
     }
   }

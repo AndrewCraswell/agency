@@ -3,7 +3,7 @@ import { screen } from "storybook/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import type { SearchKind } from "../../../review/model.ts"
 import { search } from "../../../review/search/search.ts"
-import { useRecentlyOpened, type OpenedResult } from "../../shared/state/recentlyOpened.ts"
+import { projectKeyOf, useRecentlyOpened, type OpenedResult } from "../../shared/state/recentlyOpened.ts"
 import { failsToAnswer, neverAnswers } from "../../testing/sources.ts"
 import { AppFrame } from "./AppFrame.tsx"
 
@@ -49,7 +49,8 @@ export const SearchOpen: Story = {
       findFirst("components", "dropdown")
     ])
 
-    useRecentlyOpened.setState({ opened })
+    const project = await createDemoSource().loadProject()
+    useRecentlyOpened.setState({ opened: { [projectKeyOf(project)]: opened } })
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("combobox", { name: "Search" }))
