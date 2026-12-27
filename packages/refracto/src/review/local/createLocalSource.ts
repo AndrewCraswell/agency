@@ -18,6 +18,7 @@ import { describePerson, describeRun, summarizeForReview } from "./describeRun.t
 import { describeStartedRun, isCapturing, isRecent } from "./describeStartedRun.ts"
 import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
+import { listFullRuns } from "./listFullRuns.ts"
 import { createPictureFinder } from "./pictures.ts"
 import { toDecisions } from "./toDecisions.ts"
 
@@ -54,8 +55,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const { find: findPicture, learnSizes } = createPictureFinder(blobs, address)
 
   const loadRuns = async () => {
-    // A run of a few named stories would look like the whole project here, and replace a run that a person has to review.
-    const runs = (await records.listRuns(mostRuns)).filter(({ onlyStories }) => !onlyStories)
+    const runs = await listFullRuns(records, mostRuns)
     runs.forEach(learnSizes)
 
     return runs
