@@ -1,0 +1,35 @@
+/** Finds the repositories that a person can use at one service, such as GitHub. */
+export interface RepositoryList {
+  /** The accounts that let Refracto in and that the person can see, such as their company's. */
+  listAccounts(): Promise<RepositoryAccount[]>
+  /** An account's repositories that the person can see, with the newest changes first. */
+  listRepositories(accountId: string): Promise<ListedRepository[]>
+  /** Opens the main branch of a repository, such as `ada/shop`. */
+  openFiles(repository: string): RepositoryFiles
+}
+
+export interface RepositoryAccount {
+  id: string
+  name: string
+  pictureUrl: string
+  /** Where someone lets Refracto into more of the account's repositories. */
+  settingsUrl: string
+}
+
+export interface ListedRepository {
+  /** Stays the same when the repository gets another name. */
+  id: string
+  /** The owner and the name, such as `ada/shop`. */
+  path: string
+  /** Null when nobody has pushed anything yet. */
+  changedAt: string | null
+  canPush: boolean
+}
+
+/** The files on a repository's main branch. */
+export interface RepositoryFiles {
+  /** The paths of all files, such as `apps/shop/package.json`. */
+  list(): Promise<string[]>
+  /** Returns each file's text in the same order, and null for a file that is missing or isn't text. */
+  read(paths: readonly string[]): Promise<(string | null)[]>
+}

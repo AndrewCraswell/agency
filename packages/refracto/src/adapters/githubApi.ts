@@ -1,25 +1,21 @@
 import { z } from "zod"
 
-export interface GithubApiOptions {
-  /** The owner and the name, such as `ada/shop`. */
-  repository: string
+export interface GithubAccess {
   readToken: () => Promise<string>
   apiUrl?: string | undefined
 }
 
-/**
- * Sends requests about one repository to GitHub. The path starts after the repository's name. Without a path, the request is
- * about the repository itself.
- */
-export function githubApi({ repository, readToken, apiUrl = "https://api.github.com" }: GithubApiOptions) {
-  return async (
-    path = "",
-    {
-      accept = "application/vnd.github+json",
-      ...init
-    }: Omit<RequestInit, "headers"> & { accept?: string; headers?: Record<string, string> } = {}
-  ): Promise<Response> =>
-    fetch(`${apiUrl}/repos/${repository}${path && `/${path}`}`, {
+export interface GithubApiOptions extends GithubAccess {
+  /** The owner and the name, such as `ada/shop`. */
+  repository: string
+}
+
+type GithubRequest = Omit<RequestInit, "headers"> & { accept?: string; headers?: Record<string, string> }
+
+/** Sends requests to GitHub. The path starts with a slash, such as `/user/installations`. */
+export function githubRequest({ readToken, apiUrl = "https://api.github.com" }: GithubAccess) {
+  return async (path: string, { accept = "application/vnd.github+json", ...init }: GithubRequest = {}) =>
+    fetch(`${apiUrl}${path}`, {
       ...init,
       headers: {
         ...init.headers,
@@ -29,6 +25,17 @@ export function githubApi({ repository, readToken, apiUrl = "https://api.github.
         "x-github-api-version": "2022-11-28"
       }
     })
+}
+
+/**
+ * Sends requests about one repository to GitHub. The path starts after the repository's name. Without a path, the request is
+ * about the repository itself.
+ */
+export function githubApi({ repository, ...access }: GithubApiOptions) {
+  const send = githubRequest(access)
+
+  return (path = "", request?: GithubRequest): Promise<Response> =>
+    send(`/repos/${repository}${path && `/${path}`}`, request)
 }
 
 export async function checkAnswer(response: Response): Promise<void> {

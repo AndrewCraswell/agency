@@ -45,6 +45,7 @@ The code is there. These need someone's approval, an account, or another compute
 | Try the image with Apple's tool | It has only run with Docker and Podman on GitHub, and with WSL on Windows |
 | Hold still the videos that Refracto can't reach | Videos in an iframe, in a closed shadow root, or drawn on a canvas still give another picture each time. A live stream, such as a camera, stops at the frame that it happens to show |
 | Show several projects in one dashboard | One Worker shows one project |
+| Create a project from a repository | Refracto can [list someone's repositories and find the Storybooks in one](design.md#finding-the-storybooks-in-a-repository). No screen or server uses it yet, and nothing stores projects |
 | Delete old files from R2, and limit new ones | Nothing limits how many pictures one run can add, and nothing deletes any. A bucket rule could delete Storybooks and runs by age, but images have no date of their last use |
 
 ## Sign in, comments, and approvals
