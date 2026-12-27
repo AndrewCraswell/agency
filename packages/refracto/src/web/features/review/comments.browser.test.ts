@@ -112,6 +112,19 @@ describe("commenting on a picture", () => {
       .toMatchObject({ messages: [{ text: "Too small, @Daisy Phillips", mentions: [{ id: "daisy" }] }] })
   })
 
+  it("never points a screen reader at someone who isn’t in the list anymore", async () => {
+    const { page } = await openApp(ON_A_CHECKBOX)
+    await pointAt(page, 0.55, 0.36)
+    await boxOf(page).pressSequentially("@")
+    await page.getByRole("option", { name: /Kat Larsson/ }).waitFor()
+    await boxOf(page).pressSequentially("dais")
+    const daisy = page.getByRole("option", { name: /Daisy Phillips/ })
+    await expect.poll(() => page.getByRole("option").count()).toBe(1)
+
+    expect(await page.getByRole("listbox").getAttribute("aria-activedescendant")).toBeNull()
+    expect(await boxOf(page).getAttribute("aria-activedescendant")).toBe(await daisy.getAttribute("id"))
+  })
+
   it("mentions the second of two people with the same name after the first was taken out", async () => {
     const { page, source } = await openApp(ON_A_CHECKBOX)
     await pointAt(page, 0.55, 0.36)
