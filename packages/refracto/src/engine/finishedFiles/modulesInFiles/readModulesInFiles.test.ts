@@ -598,6 +598,23 @@ describe("a build with many modules in one file", () => {
     expect(await readReason(build({}, { modules: { "./src/size.js": words } }))).toBeNull()
   })
 
+  it("finds a module after a long line of quotes that never close", async () => {
+    const story = (label: string) =>
+      build(
+        {},
+        {
+          modules: {
+            "./src/size.js": `module.exports=/'${"\\\\'".repeat(100_000)}/;\nn("./src/deep.js")`,
+            "./src/deep.js": `module.exports="${label}"`
+          }
+        }
+      )
+
+    const [before, after] = [await readFingerprints(await story("Old")), await readFingerprints(await story("New"))]
+
+    expect(findSame(before, after)).not.toEqual(findSame(before, before))
+  })
+
   it("reads a long table with a name that it doesn't expect", async () => {
     const styles = Object.fromEntries(Array.from({ length: 40 }, (_, index) => [String(index + 10), "h1{color:red}"]))
     const buildDir = await build({}, { styles: { ...styles, über: "h1{color:red}" } })

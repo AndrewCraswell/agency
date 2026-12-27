@@ -160,6 +160,25 @@ for that step.
 | A taller row in the settings | 20 | 1 | 10 s | 2 changed |
 | Rounder comment boxes | 122 | 3 | 39 s, or 53 s for all 311 | 61 changed. Capturing all 311 found the same 61 |
 
+### Comparing pictures, and reading a Storybook
+
+Refracto now reads Chromium's screenshots itself, and writes the picture of a difference with one byte for each pixel. It also
+goes through the finished files of a Storybook in fewer steps. Both were measured on December 27, 2026, against the version
+before, on the same computer while other programs used it. A change was only kept if every result stayed the same.
+
+| Median, for one changed picture | Before | After |
+|---|---|---|
+| An Angular project, with a small change | 197 ms | 57 ms |
+| A library of React components, with a small change | 142 ms | 43 ms |
+| The same library, with every line moved down | 164 ms | 52 ms |
+
+| Reading the finished files | Before | After |
+|---|---|---|
+| Six large projects with webpack or Rspack | 0.5 to 4.9 s | 0.3 to 2.5 s |
+
+The 143 comparisons found the same pixels and boxes, and drew the same pictures. Each project's files led to the same result.
+Unchanged pictures aren't part of this, because Refracto recognizes them by their hash.
+
 ### Every kind of Storybook
 
 Refracto [reads the finished files](design.md#capturing-only-what-can-have-changed) of Vite, webpack, and Rspack. This was
