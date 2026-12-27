@@ -1,18 +1,15 @@
 import { Button, Link, Spinner } from "@fluentui/react-components"
 import { Mail20Regular } from "@fluentui/react-icons"
-import { useMediaQuery, useWindowEvent } from "@mantine/hooks"
+import { useWindowEvent } from "@mantine/hooks"
 import { useState, type MouseEvent } from "react"
 import { signInUrl, type SignInProvider } from "../../../../shared/api/signInApi.ts"
 import { GitHubLogo } from "../../../../shared/components/GitHubLogo/GitHubLogo.tsx"
 import { InlineMessage } from "../../../../shared/components/InlineMessage/InlineMessage.tsx"
 import { isPlainClick } from "../../../../shared/isPlainClick.ts"
-import { NARROW_QUERY } from "../layout.ts"
 import { useSignInPageStyles } from "../SignInPage.styles.ts"
-import { ComparisonPreview } from "./ComparisonPreview.tsx"
+import { FirstScene } from "./FirstScene.tsx"
 import { GoogleLogo } from "./GoogleLogo.tsx"
-import { SceneBadge } from "./SceneBadge.tsx"
 import { SignInLayout } from "./SignInLayout.tsx"
-import { SignInScene } from "./SignInScene.tsx"
 
 export interface ChooseWayProps {
   /** Where people get to after signing in. */
@@ -31,7 +28,6 @@ const PROVIDERS = [
 
 export function ChooseWay({ page, wasInterrupted, onEmail }: ChooseWayProps) {
   const classes = useSignInPageStyles()
-  const isNarrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false })
   const [leavingFor, setLeavingFor] = useState<SignInProvider | null>(null)
 
   // Someone who comes back with the browser's button finds the page as they left it.
@@ -47,7 +43,7 @@ export function ChooseWay({ page, wasInterrupted, onEmail }: ChooseWayProps) {
     <SignInLayout
       title={wasInterrupted ? "Welcome to Refracto" : "See every visual change before it ships"}
       intro={wasInterrupted ? undefined : "Sign in to review and approve changes."}
-      scene={pickScene({ wasInterrupted, isNarrow })}
+      scene={<FirstScene />}
       footer={
         <>
           Refracto’s code is public.{" "}
@@ -80,16 +76,4 @@ export function ChooseWay({ page, wasInterrupted, onEmail }: ChooseWayProps) {
       </div>
     </SignInLayout>
   )
-}
-
-function pickScene({ wasInterrupted, isNarrow }: { wasInterrupted: boolean; isNarrow: boolean }) {
-  if (wasInterrupted) {
-    return (
-      <SignInScene>
-        <SceneBadge state="notSignedIn" />
-      </SignInScene>
-    )
-  }
-
-  return isNarrow ? <SignInScene /> : <ComparisonPreview />
 }

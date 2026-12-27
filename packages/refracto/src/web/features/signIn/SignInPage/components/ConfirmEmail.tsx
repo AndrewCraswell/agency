@@ -6,9 +6,9 @@ import {
   useGetUnconfirmedEmailQuery,
   useSendConfirmationMutation
 } from "../../../../shared/api/signInApi.ts"
+import { CodeLetter } from "./CodeLetter.tsx"
 import { EnterCode } from "./EnterCode.tsx"
 import { NotWorking } from "./NotWorking.tsx"
-import { SceneBadge } from "./SceneBadge.tsx"
 import { SignInLayout } from "./SignInLayout.tsx"
 import { SignInScene } from "./SignInScene.tsx"
 
@@ -37,7 +37,7 @@ export function ConfirmEmail({ onSignedIn, onBack, onTooLate, start }: ConfirmEm
         title="Confirm your email"
         scene={
           <SignInScene>
-            <SceneBadge state="mail" />
+            <CodeLetter />
           </SignInScene>
         }
       >

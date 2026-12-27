@@ -1,6 +1,6 @@
 import { Body1, Button, Field, Link, Spinner } from "@fluentui/react-components"
 import { Open20Regular } from "@fluentui/react-icons"
-import { useState, type FormEvent, type ReactNode } from "react"
+import { useState, type FormEvent } from "react"
 import { describeError, type RequestProblem } from "../../../../shared/api/describeError.ts"
 import { InlineMessage } from "../../../../shared/components/InlineMessage/InlineMessage.tsx"
 import { useCountdown } from "../../hooks/useCountdown.ts"
@@ -9,7 +9,6 @@ import { formatCountdown } from "../SignInPage.utils.ts"
 import { CodeInput } from "./CodeInput.tsx"
 import { CodeLetter } from "./CodeLetter.tsx"
 import { useEnterCodeStyles } from "./EnterCode.styles.ts"
-import { SceneBadge, type SceneState } from "./SceneBadge.tsx"
 import { SignInLayout } from "./SignInLayout.tsx"
 import { SignInScene } from "./SignInScene.tsx"
 
@@ -130,7 +129,11 @@ export function EnterCode(props: EnterCodeProps) {
           </Link>
         </>
       }
-      scene={<SignInScene>{pickScene(status, problem)}</SignInScene>}
+      scene={
+        <SignInScene>
+          <CodeLetter />
+        </SignInScene>
+      }
     >
       <form className={classes.form} onSubmit={handleSubmit}>
         {status === "sent" && !problem && <InlineMessage intent="success">New code sent.</InlineMessage>}
@@ -205,30 +208,4 @@ function describeAction({ label, busyLabel }: EnterCodeProps["action"], status: 
   }
 
   return status === "submitting" ? busyLabel : label
-}
-
-function pickScene(status: Status, problem: RequestProblem | null): ReactNode {
-  const state = findState(status, problem)
-
-  return state ? <SceneBadge state={state} /> : <CodeLetter />
-}
-
-function findState(status: Status, problem: RequestProblem | null): SceneState | null {
-  if (status === "submitting") {
-    return "working"
-  }
-
-  if (!problem) {
-    return status === "sent" ? "sent" : null
-  }
-
-  if (isWrongCode(problem)) {
-    return "wrong"
-  }
-
-  if (needsNewCode(problem)) {
-    return "expired"
-  }
-
-  return hasToWait(problem) ? "waiting" : "problem"
 }

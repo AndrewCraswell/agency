@@ -5,7 +5,7 @@ import { useSendCodeMutation, useSignInWithCodeMutation } from "../../../../shar
 import { InlineMessage } from "../../../../shared/components/InlineMessage/InlineMessage.tsx"
 import { useEnterCodeStyles } from "./EnterCode.styles.ts"
 import { EnterCode } from "./EnterCode.tsx"
-import { SceneBadge, type SceneState } from "./SceneBadge.tsx"
+import { MailBadge } from "./MailBadge.tsx"
 import { SignInLayout } from "./SignInLayout.tsx"
 import { SignInScene } from "./SignInScene.tsx"
 
@@ -64,7 +64,7 @@ export function EmailSignIn({ onSignedIn, onBack }: EmailSignInProps) {
       title="Sign in with email"
       scene={
         <SignInScene>
-          <SceneBadge state={findState(isLoading, problem)} />
+          <MailBadge />
         </SignInScene>
       }
     >
@@ -112,16 +112,4 @@ function describeAction(isLoading: boolean, hasFailed: boolean): string {
   }
 
   return hasFailed ? "Try again" : "Send code"
-}
-
-function findState(isLoading: boolean, problem: RequestProblem | null): SceneState {
-  if (isLoading) {
-    return "working"
-  }
-
-  if (!problem || problem.status === 400) {
-    return "mail"
-  }
-
-  return problem.status === 429 ? "waiting" : "problem"
 }

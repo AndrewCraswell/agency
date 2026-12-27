@@ -8,7 +8,7 @@ import { useSignInLayoutStyles } from "./SignInLayout.styles.ts"
 export interface SignInLayoutProps {
   title: string
   intro?: ReactNode
-  /** The picture beside the words. */
+  /** The picture beside the words. It never says how signing in goes, because the words already do. */
   scene: ReactNode
   footer?: ReactNode
   children: ReactNode
