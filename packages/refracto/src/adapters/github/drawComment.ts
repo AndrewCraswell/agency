@@ -1,6 +1,15 @@
 import type { CommentImage, CommentStory, PicturedStory, ReviewComment } from "../../contracts/pullRequests.ts"
 import { plural } from "../../plural.ts"
-import { CARD_HEIGHT, CARD_SHARE, describeCard, describeCommentCard } from "../commentCard.ts"
+import {
+  BUTTON_SHARE,
+  CARD_HEIGHT,
+  describeCard,
+  describeCardButton,
+  describeCommentCard,
+  hasButton,
+  shareOfCard,
+  STORYBOOK_SHARE
+} from "../commentCard.ts"
 
 /** Draws a comment with the HTML that GitHub allows. */
 export function drawComment(content: ReviewComment): string {
@@ -17,20 +26,29 @@ export function drawComment(content: ReviewComment): string {
 
 const percent = (share: number) => `${Math.round(share * 100)}%`
 
-/** Two images that touch, so that they look like one card with a link on each side. */
+/** Images that touch, so that they look like one card. Only its buttons are links, or all of it when it has none. */
 function drawCard({ dashboardUrl, state, title, commit, stories, link, storybookUrl }: ReviewComment): string {
   const hasStorybook = storybookUrl !== null
   const card = { state, commit, stories, hasStorybook }
 
-  const show = (url: string, source: string, width: string, label: string) =>
-    `<a href="${url}"><img src="${dashboardUrl}${source}" width="${width}" height="${CARD_HEIGHT}" align="top" alt="${label}"></a>`
+  const show = (source: string, share: number, label: string) =>
+    `<img src="${dashboardUrl}${source}" width="${percent(share)}" height="${CARD_HEIGHT}" align="top" alt="${label}">`
 
-  const label = `Refracto: ${title}. ${describeCard(card)}. ${link.label}.`
-  const main = show(link.url, describeCommentCard(card), hasStorybook ? percent(CARD_SHARE) : "100%", label)
+  const showLink = (url: string, source: string, share: number, label: string) =>
+    `<a href="${url}">${show(source, share, label)}</a>`
+
+  const words = `Refracto: ${title}. ${describeCard(card)}.`
+  const share = shareOfCard(hasStorybook)
+
+  // GitHub makes every other image a link to itself.
+  const main = hasButton(state)
+    ? `<picture>${show(describeCommentCard(card), share - BUTTON_SHARE, words)}</picture>${showLink(link.url, describeCardButton({ state, hasStorybook }), BUTTON_SHARE, link.label)}`
+    : showLink(link.url, describeCommentCard(card), share, `${words} ${link.label}.`)
+
   const storybook = state === "review" ? "card-storybook-review" : "card-storybook"
 
   return hasStorybook
-    ? `${main}${show(storybookUrl, `/comment/${storybook}.svg`, percent(1 - CARD_SHARE), "Open Storybook")}`
+    ? `${main}${showLink(storybookUrl, `/comment/${storybook}.svg`, STORYBOOK_SHARE, "Open Storybook")}`
     : main
 }
 
