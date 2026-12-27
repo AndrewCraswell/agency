@@ -67,7 +67,7 @@ export function ProjectForm({ repository, storybooks, firstChoice, companies, fo
       return
     }
 
-    const { error: problem } = await createProject({
+    const { data: created, error: problem } = await createProject({
       companyId: company.id,
       repository,
       folder: chosen.folder,
@@ -76,8 +76,8 @@ export function ProjectForm({ repository, storybooks, firstChoice, companies, fo
       isOpenToEveryone
     })
 
-    if (!problem) {
-      await navigate({ to: "/projects" })
+    if (created) {
+      await navigate({ to: "/projects/setup/$projectId", params: { projectId: created.projectId } })
     } else if (describeError(problem).status !== TAKEN) {
       await attempt(() => Promise.reject(problem))
     }

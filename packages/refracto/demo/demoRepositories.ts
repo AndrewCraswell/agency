@@ -36,6 +36,11 @@ const WEB_UI: readonly FoundStorybook[] = [
   { folder: "packages/illustrations", name: "Contoso illustrations", storyFiles: null }
 ]
 
+const AIR: readonly FoundStorybook[] = [
+  { folder: "apps/booking", name: "Contoso Air booking", storyFiles: 38 },
+  { folder: "apps/check-in", name: "Contoso Air check-in", storyFiles: 41 }
+]
+
 const OTHER_FOLDERS = [".github/workflows", "packages/eslint-config", "packages/tokens/src", "scripts"]
 
 export function listDemoRepositories(accountId: string, isCrowded: boolean): ListedRepository[] {
@@ -56,6 +61,10 @@ export function findDemoStorybooks(repository: string): readonly FoundStorybook[
 
   if (name === "web-ui") {
     return WEB_UI
+  }
+
+  if (name === "air") {
+    return AIR
   }
 
   return WITHOUT_STORYBOOK.has(name) ? [] : [{ folder: "", name, storyFiles: 18 }]

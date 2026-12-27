@@ -55,6 +55,8 @@ export interface DemoProjectsOptions {
   isCrowded: boolean
   /** What someone created in the demo. */
   created: readonly DemoProjectOutline[]
+  /** The IDs of what someone deleted in the demo. */
+  deleted: ReadonlySet<string>
 }
 
 const OWN_TEAM = "design-systems"
@@ -206,8 +208,8 @@ const OUTLINES: readonly DemoProjectOutline[] = [
 ]
 
 /** The demo's own project, and others that only have a card, in a company with teams. */
-export function createDemoProjects({ isCrowded, created, ...own }: DemoProjectsOptions): DemoProjects {
-  const outlines = [...created, ...OUTLINES, ...(isCrowded ? createCrowd() : [])]
+export function createDemoProjects({ isCrowded, created, deleted, ...own }: DemoProjectsOptions): DemoProjects {
+  const outlines = [...created, ...OUTLINES, ...(isCrowded ? createCrowd() : [])].filter(({ id }) => !deleted.has(id))
 
   const projects = [
     {
@@ -314,6 +316,7 @@ function describeOutline(outline: DemoProjectOutline, components: readonly Compo
     storyCount,
     newestRun: newestRun ? { outcome: newestRun.outcome, startedAt } : null,
     waiting: waitingCount > 0 ? { count: waitingCount, startedAt } : null,
-    isOpen: false
+    isOpen: false,
+    isSettingUp: !newestRun
   }
 }

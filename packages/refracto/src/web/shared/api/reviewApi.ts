@@ -14,7 +14,9 @@ import type {
   PeopleSearch,
   Project,
   ProjectSettings,
+  ProjectSetup,
   ProjectStorybook,
+  ProjectUsage,
   ReviewRule,
   ReviewSettings,
   ReviewSubmission,
@@ -70,6 +72,20 @@ export const reviewApi = createApi({
     createProject: build.mutation<{ projectId: string }, NewProject>({
       query: (body) => ({ url: "/projects", method: "POST", body }),
       invalidatesTags: ["Runs", "NewProject"]
+    }),
+    getProjectSetup: build.query<ProjectSetup, string>({
+      query: (id) => `/projects/${encodeURIComponent(id)}/setup`,
+      providesTags: ["NewProject"]
+    }),
+    getProjectUsage: build.query<ProjectUsage, string>({
+      query: (id) => `/projects/${encodeURIComponent(id)}/usage`
+    }),
+    deleteProject: build.mutation<void, string>({
+      query: (id) => ({ url: `/projects/${encodeURIComponent(id)}`, method: "DELETE", body: {} }),
+      invalidatesTags: (_, error) => (error ? [] : ["Runs"])
+    }),
+    checkCaptureService: build.query<{ answers: boolean }, string>({
+      query: (address) => ({ url: "/capture-service", params: { address } })
     }),
     getNewProjectOptions: build.query<NewProjectOptions, void>({
       query: () => "/new-project",
@@ -282,7 +298,9 @@ export const reviewApi = createApi({
 export const {
   useAddMessageMutation,
   useAddReviewRuleMutation,
+  useCheckCaptureServiceQuery,
   useCreateProjectMutation,
+  useDeleteProjectMutation,
   useFindPeopleQuery,
   useFindStorybooksQuery,
   useGetAccessibilityQuery,
@@ -297,7 +315,9 @@ export const {
   useGetNoticesQuery,
   useGetPersonQuery,
   useGetProjectQuery,
+  useGetProjectSetupQuery,
   useGetProjectsQuery,
+  useGetProjectUsageQuery,
   useGetRepositoriesQuery,
   useGetTeamProjectsQuery,
   useGetReviewSettingsQuery,

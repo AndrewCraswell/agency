@@ -1,7 +1,7 @@
 import { Button, type ButtonProps } from "@fluentui/react-components"
 import { useClipboard } from "@mantine/hooks"
 
-export interface CopyButtonProps extends Pick<ButtonProps, "appearance"> {
+export interface CopyButtonProps extends Pick<ButtonProps, "appearance" | "icon"> {
   label: string
   text: string
 }
@@ -9,11 +9,11 @@ export interface CopyButtonProps extends Pick<ButtonProps, "appearance"> {
 const CONFIRMS_FOR_MS = 2000
 
 /** Copies a text, and says so for a moment. */
-export function CopyButton({ label, text, appearance }: CopyButtonProps) {
+export function CopyButton({ label, text, ...look }: CopyButtonProps) {
   const clipboard = useClipboard({ timeout: CONFIRMS_FOR_MS })
 
   return (
-    <Button appearance={appearance} onClick={() => clipboard.copy(text)}>
+    <Button {...look} onClick={() => clipboard.copy(text)}>
       {clipboard.copied ? "Copied" : label}
     </Button>
   )

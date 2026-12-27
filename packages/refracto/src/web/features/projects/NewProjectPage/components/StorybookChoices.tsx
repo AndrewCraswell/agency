@@ -1,10 +1,12 @@
-import { Body1, Body1Strong, Button, mergeClasses, Radio, RadioGroup, SearchBox } from "@fluentui/react-components"
+import { Body1, Button, RadioGroup, SearchBox } from "@fluentui/react-components"
 import { useState } from "react"
 import { plural } from "../../../../../plural.ts"
 import type { ProjectStorybook } from "../../../../../review/model.ts"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { StorybookLogo } from "../../../../shared/components/StorybookLogo/StorybookLogo.tsx"
 import { useOpenProject } from "../../../../shared/hooks/useOpenProject.ts"
+import { ChoiceCard } from "../../components/ChoiceCard/ChoiceCard.tsx"
+import { ChoiceLabel } from "../../components/ChoiceCard/ChoiceLabel.tsx"
 import { describeFolder } from "../NewProjectPage.utils.ts"
 import { useStorybookChoicesStyles } from "./StorybookChoices.styles.ts"
 
@@ -44,49 +46,32 @@ export function StorybookChoices({ storybooks, chosen, onChoose }: StorybookChoi
           value={chosen ?? ""}
           onChange={(_, { value }) => onChoose(value)}
         >
-          {shown.map((storybook) =>
-            storybook.project ? null : (
-              <Radio
-                key={storybook.folder}
-                value={storybook.folder}
-                className={mergeClasses(classes.choice, storybook.folder === chosen && classes.chosen)}
-                label={{ className: classes.labelSlot, children: describe(storybook) }}
+          {shown.map(({ project, folder, name, storyFiles }) =>
+            project ? null : (
+              <ChoiceCard
+                key={folder}
+                value={folder}
+                isChosen={folder === chosen}
+                icon={<StorybookLogo size={LOGO_SIZE} />}
+                title={name}
+                text={describeFolder(folder)}
+                end={storyFiles !== null && <Body1 wrap={false}>{plural(storyFiles, "story file")}</Body1>}
               />
             )
           )}
         </RadioGroup>
-        {shown.map((storybook) => {
-          const { project, folder } = storybook
-
-          return (
+        {shown.map(
+          ({ project, folder, name }) =>
             project && (
               <div key={folder} className={classes.taken}>
-                {describe(storybook)}
+                <ChoiceLabel icon={<StorybookLogo size={LOGO_SIZE} />} title={name} text={describeFolder(folder)} />
                 <Button appearance="transparent" className={classes.open} onClick={() => openProject(project)}>
                   Open project
                 </Button>
               </div>
             )
-          )
-        })}
+        )}
       </div>
     </div>
   )
-
-  function describe({ name, folder, storyFiles, project }: ProjectStorybook) {
-    return (
-      <span className={classes.label}>
-        <StorybookLogo size={LOGO_SIZE} />
-        <span className={classes.words}>
-          <Body1Strong>{name}</Body1Strong>
-          <Quiet isTruncated>{describeFolder(folder)}</Quiet>
-        </span>
-        {!project && storyFiles !== null && (
-          <Body1 wrap={false} className={classes.storyFiles}>
-            {plural(storyFiles, "story file")}
-          </Body1>
-        )}
-      </span>
-    )
-  }
 }

@@ -1,0 +1,91 @@
+import { expect, it } from "vite-plus/test"
+import { joinLines, writeWorkflow, type WorkflowOptions } from "./writeWorkflow.ts"
+
+const OPTIONS: WorkflowOptions = {
+  folder: "packages/design-system",
+  mainBranch: "main",
+  dashboardUrl: "https://refracto.example",
+  captureOn: "refracto",
+  existing: null
+}
+
+const marked = (options: Partial<WorkflowOptions>) =>
+  writeWorkflow({ ...OPTIONS, ...options }).flatMap(({ text, isMarked }) => (isMarked ? [text] : []))
+
+const write = (options: Partial<WorkflowOptions> = {}) => joinLines(writeWorkflow({ ...OPTIONS, ...options }))
+
+it("writes the whole file, and marks the line that depends on the machines", () => {
+  expect(write()).toBe(`name: Refracto
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  design-system:
+    uses: betterapps-hq/refracto-action/.github/workflows/review.yml@v0
+    with:
+      folder: packages/design-system
+      dashboard: https://refracto.example
+      capture-on: refracto
+`)
+  expect(marked({})).toEqual(["      capture-on: refracto"])
+  expect(marked({ captureOn: null })).toEqual([])
+})
+
+it("leaves out the folder of a Storybook at the top, and calls its job after Refracto", () => {
+  const file = write({ folder: "" })
+
+  expect(file).toContain("\n  refracto:\n")
+  expect(file).not.toContain("folder:")
+})
+
+it.each([
+  ["packages/@contoso ui", "contoso-ui", 'folder: "packages/@contoso ui"'],
+  ["apps/2024-site", "site", "folder: apps/2024-site"],
+  ["apps/ünique", "nique", 'folder: "apps/ünique"']
+])("names the job of “%s” so that GitHub takes it, and quotes the folder where needed", (folder, job, line) => {
+  const file = write({ folder })
+
+  expect(file).toContain(`\n  ${job}:\n`)
+  expect(file).toContain(line)
+})
+
+it("quotes a main branch that YAML would read as something else", () => {
+  expect(write({ mainBranch: "#main" })).toContain('branches: ["#main"]')
+})
+
+it("adds a job after the last one, and gives it a name of its own", () => {
+  const existing = write({ folder: "old/design-system" })
+  const file = write({ existing })
+
+  expect(file.startsWith(existing)).toBe(true)
+  expect(file.slice(existing.length)).toMatch(/^\n {2}design-system-2:\n/)
+  expect(marked({ existing })).toHaveLength(6)
+})
+
+it("follows the indentation of the file, and stays in front of the section after the jobs", () => {
+  const existing =
+    "on: push\r\njobs:\r\n    web:\r\n        runs-on: ubuntu-latest\r\n\r\n# Shared\r\nenv:\r\n    CI: 1\r\n"
+
+  expect(write({ existing, folder: "apps/web", captureOn: null })).toBe(`on: push
+jobs:
+    web:
+        runs-on: ubuntu-latest
+
+    web-2:
+        uses: betterapps-hq/refracto-action/.github/workflows/review.yml@v0
+        with:
+            folder: apps/web
+            dashboard: https://refracto.example
+
+# Shared
+env:
+    CI: 1
+`)
+})

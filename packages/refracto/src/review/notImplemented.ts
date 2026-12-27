@@ -2,6 +2,8 @@
 export const remainingFeatures = {
   approvers: "Finding people who can approve isn’t available yet",
   azureDevOps: "Azure DevOps isn’t available yet",
+  captureOnAws: "Taking pictures in your own AWS isn’t available yet",
+  captureOnAzure: "Taking pictures in your own Azure isn’t available yet",
   changedReviews: "Changing a review isn’t available yet",
   comments: "Comments aren’t available yet",
   editorOnTheWeb: "VS Code for the web isn’t available yet",
@@ -10,6 +12,7 @@ export const remainingFeatures = {
   inbox: "The inbox isn’t available yet",
   invitations: "Inviting people isn’t available yet",
   newProjects: "Creating projects isn’t available yet",
+  nameAndFolder: "Changing the name and the folder isn’t available yet",
   people: "Finding people isn’t available yet",
   projectSettings: "Changing project settings here isn’t available yet",
   reviewRules: "Review rules aren’t available yet",

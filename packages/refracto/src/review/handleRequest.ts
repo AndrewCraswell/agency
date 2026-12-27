@@ -37,6 +37,16 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["POST", "projects"], async () =>
         Response.json(await source.createProject(await readBody(newProjectSchema)))
       )
+      .with(["GET", "projects", P.string, "setup"], async ([, , id]) =>
+        jsonOrMissing(await source.loadProjectSetup(id))
+      )
+      .with(["GET", "projects", P.string, "usage"], async ([, , id]) =>
+        Response.json(await source.loadProjectUsage(id))
+      )
+      .with(["DELETE", "projects", P.string], ([, , id]) => done(source.deleteProject(id)))
+      .with(["GET", "capture-service"], async () =>
+        Response.json(await source.checkCaptureService(searchParams.get("address") ?? ""))
+      )
       .with(["GET", "new-project"], async () => Response.json(await source.loadNewProjectOptions()))
       .with(["GET", "accounts", P.string, "repositories"], async ([, , id]) =>
         Response.json(await source.listRepositories(id))

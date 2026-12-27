@@ -13,6 +13,8 @@ const PAGES = [
   "/projects/teams/design-systems",
   "/projects/new",
   "/projects/new?repository=contoso/booking-api",
+  "/projects/setup/checkin",
+  "/projects/setup/checkin?on=own",
   "/runs",
   "/runs/1042",
   "/runs/1042/button--primary",

@@ -1,0 +1,110 @@
+export const WORKFLOW_PATH = ".github/workflows/refracto.yml"
+
+const ACTION = "betterapps-hq/refracto-action/.github/workflows/review.yml@v0"
+const USUAL_INDENT = "  "
+const PLAIN_VALUE = /^[A-Za-z0-9_.][\w./@-]*$/
+
+export interface WorkflowOptions {
+  /** Empty for the top of the repository. */
+  folder: string
+  mainBranch: string
+  dashboardUrl: string
+  /** "refracto" for Refracto's machines, or the address of someone's own. Null for those of GitHub. */
+  captureOn: string | null
+  /** The file as it is in the repository. Null when there is none. */
+  existing: string | null
+}
+
+export interface WorkflowLine {
+  text: string
+  /** What to look at: the line that depends on the machines, or a job that is new in an existing file. */
+  isMarked: boolean
+}
+
+/** Writes the whole workflow file, or adds a job to the one that another project has already. */
+export function writeWorkflow(options: WorkflowOptions): WorkflowLine[] {
+  const lines = options.existing?.trimEnd().split(/\r?\n/) ?? []
+  const start = lines.findIndex((line) => line.startsWith("jobs:"))
+
+  if (start === -1) {
+    return writeNewFile(options)
+  }
+
+  // Another section may follow the jobs, and the comments right above it belong to it.
+  const next = lines.findIndex((line, index) => index > start && /^[^\s#]/.test(line))
+  const end = lines.findLastIndex((line, index) => (next === -1 || index < next) && /^\s+[^\s#]/.test(line)) + 1
+  const jobs = lines.slice(start + 1, end)
+  const indent = jobs.map((line) => /^(\s+)[^\s#]/.exec(line)?.[1]).find(Boolean) ?? USUAL_INDENT
+  const isJob = new RegExp(`^${indent}([\\w-]+):`)
+  const names = jobs.flatMap((line) => isJob.exec(line)?.[1] ?? [])
+  const job = writeJob(options, nameJob(options.folder, names), indent)
+
+  return [
+    ...lines.slice(0, end).map(plain),
+    plain(""),
+    ...job.map(({ text }) => ({ text, isMarked: true })),
+    ...lines.slice(end).map(plain)
+  ]
+}
+
+export function joinLines(lines: readonly WorkflowLine[]): string {
+  return `${lines.map(({ text }) => text).join("\n")}\n`
+}
+
+function writeNewFile(options: WorkflowOptions): WorkflowLine[] {
+  const start = [
+    "name: Refracto",
+    "",
+    "on:",
+    "  pull_request:",
+    "  push:",
+    `    branches: [${quote(options.mainBranch)}]`,
+    "",
+    "permissions:",
+    "  contents: read",
+    "  id-token: write",
+    "",
+    "jobs:"
+  ]
+
+  return [...start.map(plain), ...writeJob(options, nameJob(options.folder, []), USUAL_INDENT)]
+}
+
+function writeJob({ folder, dashboardUrl, captureOn }: WorkflowOptions, name: string, indent: string): WorkflowLine[] {
+  return [
+    plain(`${indent}${name}:`),
+    plain(`${indent.repeat(2)}uses: ${ACTION}`),
+    plain(`${indent.repeat(2)}with:`),
+    ...(folder ? [plain(`${indent.repeat(3)}folder: ${quote(folder)}`)] : []),
+    plain(`${indent.repeat(3)}dashboard: ${dashboardUrl}`),
+    ...(captureOn ? [{ text: `${indent.repeat(3)}capture-on: ${captureOn}`, isMarked: true }] : [])
+  ]
+}
+
+/** Names a job after its folder. GitHub only takes letters, digits, "-", and "_", and no digit at the start. */
+function nameJob(folder: string, taken: readonly string[]): string {
+  const name =
+    folder
+      .split("/")
+      .at(-1)
+      ?.replaceAll(/[^\w-]+/g, "-")
+      .replace(/^[-\d]+/, "")
+      .replace(/-+$/, "") || "refracto"
+
+  let free = name
+
+  for (let count = 2; taken.includes(free); count++) {
+    free = `${name}-${count}`
+  }
+
+  return free
+}
+
+/** Puts a value in quotes where YAML could read it as something else. */
+function quote(value: string): string {
+  return PLAIN_VALUE.test(value) ? value : JSON.stringify(value)
+}
+
+function plain(text: string): WorkflowLine {
+  return { text, isMarked: false }
+}

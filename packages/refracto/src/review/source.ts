@@ -19,7 +19,9 @@ import type {
   Picture,
   Project,
   ProjectSettings,
+  ProjectSetup,
   ProjectStorybook,
+  ProjectUsage,
   ReviewSettings,
   ReviewSubmission,
   RuleCondition,
@@ -122,6 +124,13 @@ export interface ReviewSource {
   listFolders(repository: string, parent: string): Promise<readonly RepositoryFolder[]>
   /** Throws a `ProjectTakenError` when another company has the project. */
   createProject(project: NewProject): Promise<{ projectId: string }>
+  /** Null when there is no such project, or when the person can't open it. */
+  loadProjectSetup(id: string): Promise<ProjectSetup | null>
+  /** Asks the service that has the repository, which can fail on its own. */
+  loadProjectUsage(id: string): Promise<ProjectUsage>
+  deleteProject(id: string): Promise<void>
+  /** Says whether someone's own machines answer at this address. */
+  checkCaptureService(address: string): Promise<{ answers: boolean }>
   loadProject(): Promise<Project>
   /** Reads everything at once, because people search while they type. */
   loadSearchable(): Promise<Searchable>
