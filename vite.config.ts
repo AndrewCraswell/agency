@@ -196,6 +196,100 @@ export default defineConfig({
                 {
                   group: ["**/engine/**", "**/cli/**", "../config.ts"],
                   message: "Adapters depend on contracts only."
+                },
+                {
+                  group: ["**/adapters/github/**", "./github/**"],
+                  message: "Only GitHub's own folder knows GitHub. Ask a contract instead."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        files: ["packages/refracto/src/adapters/ciProviders.ts"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  regex:
+                    "(^|/)(stories|testing|__tests__|test-utils)(/|$)|[.](story|stories)([.][cm]?[jt]sx?)?$|TestUtils([.][cm]?[jt]sx?)?$|^@testing-library/",
+                  message: "Keep stories and test helpers outside the production import graph."
+                },
+                {
+                  group: ["**/engine/**", "**/cli/**", "../config.ts"],
+                  message: "Adapters depend on contracts only."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        files: ["packages/refracto/src/adapters/github/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  regex:
+                    "(^|/)(stories|testing|__tests__|test-utils)(/|$)|[.](story|stories)([.][cm]?[jt]sx?)?$|TestUtils([.][cm]?[jt]sx?)?$|^@testing-library/",
+                  message: "Keep stories and test helpers outside the production import graph."
+                },
+                {
+                  group: ["**/engine/**", "**/cli/**", "../../config.ts"],
+                  message: "Adapters depend on contracts only."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        files: ["packages/refracto/src/cli/**"],
+        excludeFiles: ["packages/refracto/src/cli/follow.ts"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  regex:
+                    "(^|/)(stories|testing|__tests__|test-utils)(/|$)|[.](story|stories)([.][cm]?[jt]sx?)?$|TestUtils([.][cm]?[jt]sx?)?$|^@testing-library/",
+                  message: "Keep stories and test helpers outside the production import graph."
+                },
+                {
+                  group: ["**/adapters/github/**", "./github/**"],
+                  message: "Only GitHub's own folder knows GitHub. Ask a contract instead."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        files: ["packages/refracto-cloudflare/src/**"],
+        excludeFiles: [
+          "packages/refracto-cloudflare/src/worker.ts",
+          "packages/refracto-cloudflare/src/farm/farmWorker.ts",
+          "**/*.test.ts"
+        ],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  regex:
+                    "(^|/)(stories|testing|__tests__|test-utils)(/|$)|[.](story|stories)([.][cm]?[jt]sx?)?$|TestUtils([.][cm]?[jt]sx?)?$|^@testing-library/",
+                  message: "Keep stories and test helpers outside the production import graph."
+                },
+                {
+                  group: ["**/adapters/github/**", "./github/**"],
+                  message: "Only GitHub's own folder knows GitHub. Ask a contract instead."
                 }
               ]
             }
@@ -217,6 +311,10 @@ export default defineConfig({
                 {
                   group: ["**/cli/**", "**/web/**", "**/review/**", "../config.ts"],
                   message: "A farm depends on contracts, the engine, and adapters only."
+                },
+                {
+                  group: ["**/adapters/github/**", "./github/**"],
+                  message: "Only GitHub's own folder knows GitHub. Ask a contract instead."
                 }
               ]
             }
