@@ -738,9 +738,11 @@ The publisher's `authorize` method leaves room for an answer without fixing one 
 5. **Save the run.** A second workflow runs at the same time. It puts the Storybook in R2 as soon as it is built, and the
    run and its images when they are done. It links to both from the pull request, with two statuses and one comment, which
    every later run updates. The comment first says "Taking pictures". Then it shows the stories to look at, the most urgent
-   first, and the first few with their pictures before and after. The images come from the dashboard, which opens them
-   without a sign-in, because GitHub loads them that way. Anyone who has a picture's address or hash can see it, so in a
-   public repository the approved pictures are public too.
+   first, and the first few with their pictures before and after. At its top is a card that says how the run is going,
+   and leads to the run and to its Storybook. All of these images come from the dashboard, which opens them without a
+   sign-in, because GitHub loads them that way. The card's address holds the run's state, its counts, and the commit,
+   and nothing else, so nobody can use it to show words of their own. Anyone who has a picture's address or hash can see
+   it, so in a public repository the approved pictures are public too.
 6. **Approve.** In the dashboard, or on a computer with `refracto run` and `refracto open`. Either way the approval becomes a
    commit with the new baselines, which starts the check again.
 
@@ -766,7 +768,7 @@ review is there sooner, because everything is installed by the time the pictures
 
 | What happens | What the pull request shows |
 |---|---|
-| The Storybook takes long to upload | The review doesn't wait for it. The button is added to the comment later |
+| The Storybook takes long to upload | The review doesn't wait for it. "Open Storybook" is added to the comment later |
 | The upload fails halfway | "Refracto Storybook" fails and links to the log. The run is reviewed without a Storybook |
 | The Storybook can't be built, or nothing that the stories load has changed | No comment and no status. An older comment says "This run didn't finish" or "Nothing to review" |
 | Someone pushes again | GitHub stops the first workflow. The old commit's status says that its run didn't finish, and only the newest commit writes the comment |

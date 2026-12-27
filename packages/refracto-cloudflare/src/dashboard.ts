@@ -1,4 +1,10 @@
 import {
+  COMMENT_CARDS,
+  drawCommentCard,
+  parseCommentCard,
+  type CardSample
+} from "@better-apps/refracto/adapters/commentCard"
+import {
   COMMENT_PICTURES,
   drawCommentPicture,
   parseCommentPicture
@@ -96,16 +102,20 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
     const png = picture && (await blobs.read(picture.hash))
     const drawing = png && drawCommentPicture(png, picture.areas)
 
-    return drawing
-      ? new Response(drawing, {
-          headers: {
-            "cache-control": "public, max-age=31536000, immutable",
-            "content-security-policy": "default-src 'none'; img-src data:",
-            "content-type": "image/svg+xml",
-            "x-content-type-options": "nosniff"
-          }
-        })
-      : new Response("There is no picture at this address.", { status: 404 })
+    return showDrawing(drawing)
+  }
+
+  /** Also answers without a sign-in. A card only says what its address says. */
+  async function openCommentCard(url: URL): Promise<Response> {
+    const card = parseCommentCard(url)
+
+    const readSample = async (name: CardSample) => {
+      const sample = await assets.fetch(new Request(new URL(`${COMMENT_IMAGES}samples/${name}.png`, url)))
+
+      return new Uint8Array(await sample.arrayBuffer())
+    }
+
+    return showDrawing(card && (await drawCommentCard(card, readSample)))
   }
 
   async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
@@ -138,6 +148,10 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
       return openCommentPicture(url)
     }
 
+    if (pathname.startsWith(COMMENT_CARDS)) {
+      return openCommentCard(url)
+    }
+
     if (pathname.startsWith(COMMENT_IMAGES)) {
       return openPage(await assets.fetch(request))
     }
@@ -160,6 +174,20 @@ export function createDashboard(options: DashboardOptions): (request: Request) =
 
     return isData ? answerData(request, reviewer) : openPage(await assets.fetch(request))
   }
+}
+
+/** An address always shows the same drawing, so GitHub can keep it. */
+function showDrawing(drawing: string | null): Response {
+  return drawing === null
+    ? new Response("There is no picture at this address.", { status: 404 })
+    : new Response(drawing, {
+        headers: {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-security-policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+          "content-type": "image/svg+xml",
+          "x-content-type-options": "nosniff"
+        }
+      })
 }
 
 /** Keeps another website from showing the app inside its own page, where a click could approve something. */

@@ -235,7 +235,7 @@ export async function followRun(options: FollowOptions): Promise<void> {
     // Either nothing that the stories load has changed, or the Storybook couldn't be built. The pull request already says
     // which, and only a comment about an earlier commit has to change.
     const subject = { id, branch, commit, dashboardUrl, hasStorybook }
-    const content = (await watcher.waitForEnd()) ? describeEnd(subject, false) : describeStopped(subject, run.url)
+    const content = (await watcher.waitForEnd()) ? describeEnd(subject, null) : describeStopped(subject, run.url)
     await pullRequests.comment(run, content, { isOnlyUpdate: true })
     print("There is nothing to save.")
 
@@ -309,7 +309,7 @@ function describeStage(stage: Stage, subject: CommentSubject): ReviewComment {
     return describeStopped(subject, stage.logUrl)
   }
 
-  return stage.summary.passed ? describeEnd(subject, true) : describeReview(subject, stage.run, stage.summary)
+  return stage.summary.passed ? describeEnd(subject, stage.run) : describeReview(subject, stage.run, stage.summary)
 }
 
 function describeStatus(stage: Stage, address: string): Omit<ReviewStatus, "name"> {

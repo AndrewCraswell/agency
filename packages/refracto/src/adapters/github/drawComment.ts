@@ -1,31 +1,41 @@
-import type { CommentStory, PicturedStory, ReviewComment } from "../../contracts/pullRequests.ts"
+import type { CommentImage, CommentStory, PicturedStory, ReviewComment } from "../../contracts/pullRequests.ts"
 import { plural } from "../../plural.ts"
+import { CARD_HEIGHT, describeCard, describeCommentCard } from "../commentCard.ts"
 
 /** Draws a comment with the HTML that GitHub allows. */
 export function drawComment(content: ReviewComment): string {
-  const { title, isApproved, pictured, listed, buttons, note, commit, link } = content
+  const { pictured, listed, note } = content
   const image = drawImages(content.dashboardUrl)
-  const footer = [`Commit ${commit}`, ...(link ? [`<a href="${link.url}">${link.label}</a>`] : [])].join(", ")
 
   return [
-    `<h3>${image("logo", "Refracto", 24)} ${title}${isApproved ? ` ${image("approved", "Approved", 20)}` : ""}</h3>`,
-    "",
-    ...(pictured.length > 0 ? [showPictures(pictured, image), ""] : []),
-    ...(listed.length > 0 ? [listStories(content, image), ""] : []),
-    ...(buttons.length > 0
-      ? [buttons.map(({ name, label, url }) => `<a href="${url}">${image(name, label, 32)}</a>`).join(" "), ""]
-      : []),
-    ...(note === null ? [] : [note, ""]),
-    `<sub>${footer}</sub>`
-  ].join("\n")
+    drawCard(content),
+    ...(pictured.length > 0 ? [showPictures(pictured, image)] : []),
+    ...(listed.length > 0 ? [listStories(content, image)] : []),
+    ...(note === null ? [] : [note])
+  ].join("\n\n")
+}
+
+/** Two images that touch, so that they look like one card with a link on each side. */
+function drawCard({ dashboardUrl, state, title, commit, stories, link, storybookUrl }: ReviewComment): string {
+  const hasStorybook = storybookUrl !== null
+  const card = { state, commit, stories, hasStorybook }
+
+  const show = (url: string, source: string, width: string, label: string) =>
+    `<a href="${url}"><img src="${dashboardUrl}${source}" width="${width}" height="${CARD_HEIGHT}" align="top" alt="${label}"></a>`
+
+  const label = `Refracto: ${title}. ${describeCard(card)}. ${link.label}.`
+  const main = show(link.url, describeCommentCard(card), hasStorybook ? "74%" : "100%", label)
+  const storybook = state === "review" ? "card-storybook-review" : "card-storybook"
+
+  return hasStorybook ? `${main}${show(storybookUrl, `/comment/${storybook}.svg`, "26%", "Open Storybook")}` : main
 }
 
 type DrawImage = ReturnType<typeof drawImages>
 
 /** The dashboard shows these images to everyone, because GitHub has no sign-in there. */
 function drawImages(dashboardUrl: string) {
-  return (name: string, label: string, height: number, align = "absmiddle"): string =>
-    `<img src="${dashboardUrl}/comment/${name}.svg" height="${height}" align="${align}" alt="${label}">`
+  return ({ name, label }: CommentImage): string =>
+    `<img src="${dashboardUrl}/comment/${name}.svg" height="20" align="right" alt="${label}">`
 }
 
 /** GitHub gives every second row a darker background, which here is the one with the story's name. */
@@ -34,7 +44,7 @@ function showPictures(stories: readonly PicturedStory[], image: DrawImage): stri
     const { url, before, after } = story
 
     const show = (source: string, label: string) =>
-      `<a href="${url}"><img src="${source}" width="360" alt="${label}"></a>`
+      `<a href="${url}"><img src="${source}" width="400" alt="${label}"></a>`
 
     return [
       drawStory(story, image),
@@ -71,7 +81,7 @@ function listStories({ pictured, listed, more, canFoldList }: ReviewComment, ima
 /** A row with the story's name, then how much it changed, and its tags on the right, where they line up. */
 function drawStory({ component, name, url, tags, difference }: CommentStory, image: DrawImage): string {
   // The first image is the furthest to the right.
-  const drawn = tags.map((tag) => image(tag.name, tag.label, 20, "right")).join("")
+  const drawn = tags.map(image).join("")
 
   return `<tr><td>${toText(component)} <a href="${url}"><b>${toText(name)}</b></a></td><td>${drawn}${difference ?? ""}</td></tr>`
 }

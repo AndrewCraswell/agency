@@ -14,16 +14,17 @@ const change = { branch: "buttons", commit: "new" }
 function createComment(content: Partial<ReviewComment> = {}): ReviewComment {
   return {
     dashboardUrl: "https://refracto.example.com",
+    state: "capturing",
     title: "Taking pictures",
-    isApproved: false,
+    commit: "new",
+    stories: null,
+    link: { label: "Open the run", url: "https://refracto.example.com/runs/1" },
+    storybookUrl: null,
     pictured: [],
     listed: [],
     more: null,
     canFoldList: true,
-    buttons: [],
     note: null,
-    commit: "new",
-    link: null,
     ...content
   }
 }
@@ -61,12 +62,15 @@ export function testPullRequests(name: string, open: (branch: string) => Promise
     it("says everything, with the names of stories as plain text", async () => {
       const { pullRequests, readComments } = await open(change.branch)
       const place = { url: "https://refracto.example.com/runs/1", difference: "25.00%" }
-      const link = { label: "open the run", url: "https://refracto.example.com/runs/2" }
 
       await pullRequests.comment(
         change,
         createComment({
+          state: "review",
           title: "2 of 5 stories to review",
+          stories: { toReview: 2, total: 5 },
+          link: { label: "Open the review", url: "https://refracto.example.com/runs/2" },
+          storybookUrl: "https://refracto.example.com/storybooks/4/",
           pictured: [
             {
               ...place,
@@ -79,9 +83,7 @@ export function testPullRequests(name: string, open: (branch: string) => Promise
           ],
           listed: [{ ...place, component: "@ada", name: "<img src=x> [a](http://b)", tags: [] }],
           more: { count: 7, url: "https://refracto.example.com/runs/3" },
-          buttons: [{ name: "review", label: "Open the review", url: "https://refracto.example.com/runs/4" }],
-          note: "This comes from a fork.",
-          link
+          note: "This comes from a fork."
         }),
         { isOnlyUpdate: false }
       )
@@ -92,7 +94,16 @@ export function testPullRequests(name: string, open: (branch: string) => Promise
         expect(text).toContain(part)
       }
 
-      for (const part of ["7 more", "runs/1", "runs/2", "runs/3", "runs/4", "Open the review", "a fork.", "new"]) {
+      for (const part of [
+        "7 more",
+        "runs/1",
+        "runs/2",
+        "runs/3",
+        "storybooks/4",
+        "Open the review",
+        "a fork.",
+        "new"
+      ]) {
         expect(text).toContain(part)
       }
 
