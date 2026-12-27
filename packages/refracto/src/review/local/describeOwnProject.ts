@@ -1,16 +1,18 @@
-import { uniqBy } from "es-toolkit"
+import { orderBy, uniqBy } from "es-toolkit"
 import type { ComponentSummary, Picture, ProjectSummary, RunSummary } from "../model.ts"
 
 const PICTURE_COUNT = 3
 
-/** Describes the project that this server shows. The runs have to start with the newest. */
+/** Describes the project that this server shows. */
 export function describeOwnProject(
   name: string,
   runs: readonly Pick<RunSummary, "outcome" | "startedAt">[],
   components: readonly ComponentSummary[]
 ): ProjectSummary {
-  const waiting = runs.filter(({ outcome }) => outcome === "review")
-  const [newest] = runs
+  // An older run can still take pictures when a newer one is done.
+  const newestFirst = orderBy(runs, ["startedAt"], ["desc"])
+  const waiting = newestFirst.filter(({ outcome }) => outcome === "review")
+  const [newest] = newestFirst
   const [newestWaiting] = waiting
 
   return {

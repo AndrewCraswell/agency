@@ -33,6 +33,19 @@ it("counts the runs that wait for a review, and says when the newest of them sta
   expect(waiting).toEqual({ count: 2, startedAt: "2026-05-03T10:00:00Z" })
 })
 
+it("finds the newest run, even when an older one still takes pictures", () => {
+  const { newestRun } = describeOwnProject(
+    "Shop",
+    [
+      { outcome: "capturing", startedAt: "2026-05-03T10:00:00Z" },
+      { outcome: "approved", startedAt: "2026-05-04T10:00:00Z" }
+    ],
+    []
+  )
+
+  expect(newestRun?.outcome).toBe("approved")
+})
+
 it("has no run, no review, and no picture before the first run", () => {
   expect(describeOwnProject("Shop", [], [])).toMatchObject({ newestRun: null, waiting: null, pictures: [] })
 })
