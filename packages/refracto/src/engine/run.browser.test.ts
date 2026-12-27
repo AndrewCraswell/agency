@@ -578,6 +578,36 @@ describe("stories that fail", () => {
     expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 1, unstable: 1, failed: 0 })
   })
 
+  it("never keeps a picture of a story that hangs after it was taken, and still captures the rest", async () => {
+    const project = await createProject()
+    const hang = "const hang = () => { for (;;) {} }"
+    const clock = `root.innerHTML = "<h1>Card</h1><time data-refracto-ignore>12:00</time>"`
+
+    const run = await project.run(
+      {
+        "while-measured": `${hang}; root.innerHTML = "<h1>Card</h1>"; document.createRange = hang`,
+        "while-hiding": `${hang}; ${clock}; Object.defineProperty(globalThis, "__REFRACTO_SHOW_IGNORED__", { set: hang })`,
+        "while-showing": `${hang}; ${clock}; Object.defineProperty(globalThis, "__REFRACTO_SHOW_IGNORED__", { set() {}, get: () => hang })`,
+        next: `root.innerHTML = "<h1>Next</h1>"`
+      },
+      { timeoutMs: 1500 }
+    )
+
+    expect(Object.fromEntries(run.results.map(({ key, outcome }) => [key, outcome]))).toMatchObject({
+      ...Object.fromEntries(
+        ["while-measured", "while-hiding", "while-showing"].map((id) => [
+          `${id}/default`,
+          { status: "failed", reason: "browser", message: "The story's page stopped responding.", image: null }
+        ])
+      ),
+      "next/default": { status: "captured" }
+    })
+    // The only picture is the one of the last story.
+    expect(
+      (await readdir(project.imagesDir, { recursive: true })).filter((file) => file.endsWith(".png"))
+    ).toHaveLength(1)
+  })
+
   it("reports each kind of failure and still captures the rest", async () => {
     const project = await createProject()
 
