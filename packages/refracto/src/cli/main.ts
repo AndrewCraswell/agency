@@ -3,6 +3,7 @@ import { Command, CommanderError, InvalidArgumentError } from "commander"
 import colors from "picocolors"
 import type { RunPart } from "../engine/runParts.ts"
 import { accept, ignore, reject } from "./decide.ts"
+import { diff, type DiffFlags } from "./diff.ts"
 import { follow } from "./follow.ts"
 import { merge } from "./merge.ts"
 import { openApp, type OpenFlags } from "./openApp.ts"
@@ -78,6 +79,17 @@ program
   .option("--json", "print it for a script, with the paths of the pictures")
   .action(async (flags: StatusFlags) => {
     process.exitCode = await status(flags)
+  })
+
+program
+  .command("diff")
+  .description("compare any two PNG files, and save a picture with the changes in red")
+  .argument("<before>", "the older picture")
+  .argument("<after>", "the newer picture")
+  .option("--output <file>", "where to save the difference (default: next to the newer picture)")
+  .option("--json", "print the result for a script")
+  .action(async (before: string, after: string, flags: DiffFlags) => {
+    process.exitCode = await diff(before, after, flags)
   })
 
 program

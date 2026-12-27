@@ -17,6 +17,17 @@ export function listNewIssues(results: readonly StoryResult[]): Violation[] {
   }))
 }
 
+/** Lists the issues that keep a story from passing: the new ones, or all of them in a story that allows none. */
+export function listBlockingIssues({ outcome }: StoryResult): Violation[] {
+  if (outcome.status !== "captured" || outcome.accessibility.status !== "checked") {
+    return []
+  }
+
+  const { strict, violations } = outcome.accessibility
+
+  return violations.filter(({ isNew }) => isNew || strict)
+}
+
 /** Counts the new issues of any number of stories, such as "2 issues in 1 story". */
 export function countNewIssues(results: readonly StoryResult[]): string {
   const stories = [...Map.groupBy(results, ({ storyId }) => storyId).values()]

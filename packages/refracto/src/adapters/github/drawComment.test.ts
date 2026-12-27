@@ -49,16 +49,18 @@ function readRows(comment: string): string[] {
     )
 }
 
-/** Where each part of the card leads, and what it says where images don't load. */
+/** Where each part of the card leads, or `picture` for one that isn't a link, and what it says where images don't load. */
 function readCard(comment: string): string[][] {
   const [card = ""] = comment.split("\n")
 
-  return [...card.matchAll(/<a href="([^"]+)"><img src="([^"]+)" width="([^"]+)"[^>]*? alt="([^"]+)"><\/a>/g)].map(
-    ([, ...parts]) => parts
-  )
+  return [
+    ...card.matchAll(
+      /<(?:a href="([^"]+)"|picture)><img src="([^"]+)" width="([^"]+)"[^>]*? alt="([^"]+)"><\/(?:a|picture)>/g
+    )
+  ].map(([, link = "picture", ...parts]) => [link, ...parts])
 }
 
-it("starts with a card that leads to the run and to its Storybook", () => {
+it("starts with a card that leads to the run and to its Storybook, only from its buttons when it has them", () => {
   const run = `${page}/runs/run-1`
   const storybook = [`${page}/storybooks/run-1/`, `${page}/comment/card-storybook.svg`, "26%", "Open Storybook"]
   const results = ["a", "a", "b"].map((storyId) => createResult({ storyId }))
@@ -83,11 +85,12 @@ it("starts with a card that leads to the run and to its Storybook", () => {
   ])
   expect(readCard(drawReview([story("Button", "Primary")], ["a", "b"]))).toEqual([
     [
-      run,
+      "picture",
       `${page}/comment/cards/97b93b9/review-1-2-storybook.svg`,
-      "74%",
-      "Refracto: 1 of 2 stories to review. Commit 97b93b9. Open the review."
+      "54%",
+      "Refracto: 1 of 2 stories to review. Commit 97b93b9."
     ],
+    [run, `${page}/comment/cards/review-button-storybook.svg`, "20%", "Open the review"],
     [storybook[0], `${page}/comment/card-storybook-review.svg`, "26%", "Open Storybook"]
   ])
 })
@@ -97,11 +100,12 @@ it("fills the width without a Storybook", () => {
 
   expect(readCard(drawComment(describeStopped(closed, "https://github.com/log")))).toEqual([
     [
-      "https://github.com/log",
+      "picture",
       `${page}/comment/cards/97b93b9/stopped.svg`,
-      "100%",
-      "Refracto: This run didn’t finish. Commit 97b93b9. Open the log."
-    ]
+      "80%",
+      "Refracto: This run didn’t finish. Commit 97b93b9."
+    ],
+    ["https://github.com/log", `${page}/comment/cards/stopped-button.svg`, "20%", "Open the log"]
   ])
   expect(readCard(drawComment(describeEnd(closed, null)))).toEqual([
     [
