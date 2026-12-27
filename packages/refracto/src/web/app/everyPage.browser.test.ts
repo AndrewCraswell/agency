@@ -29,6 +29,10 @@ const PAGES = [
   "/settings?tab=reviews",
   "/settings?tab=project",
   "/sign-in",
+  "/sign-in?by=email",
+  "/sign-in?confirm=email",
+  "/sign-in?problem=interrupted",
+  "/sign-in?problem=unavailable",
   "/nowhere"
 ]
 

@@ -104,11 +104,6 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 
         return done(source.invite(email))
       })
-      .with(["POST", "sign-in"], async () => {
-        const { provider } = await readBody(z.object({ provider: z.enum(["github", "microsoft"]) }))
-
-        return done(source.signIn(provider))
-      })
       .with(["GET", "pictures", P.string], async ([, , id]) => sendPicture(await source.readPicture(id)))
       .with(["GET", "previews", P.string], async ([, , id]) => {
         const preview = await source.readPreview(id)

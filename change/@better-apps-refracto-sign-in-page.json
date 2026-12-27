@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Show how to sign in with GitHub, Google, or a code by email, and say when signing out didn't work.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
