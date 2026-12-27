@@ -45,4 +45,5 @@ Vite+ runs workspace tasks and manages the hooks in `.vite-hooks/`.
 
 ## License
 
-Refracto's packages use the Functional Source License. Everything else uses the MIT license. See [LICENSE](LICENSE).
+Refracto's packages use the Functional Source License, except for its paid features for companies, which have a license
+of their own. Everything else uses the MIT license. See [LICENSE](LICENSE).

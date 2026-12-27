@@ -1,0 +1,50 @@
+Refracto Enterprise License
+
+Copyright (c) 2026 Andrew Craswell
+
+This license covers the software in the folder packages/refracto-enterprise ("the Software"). The rest of Refracto has
+another license, the Functional Source License in packages/refracto/LICENSE. "The Licensor" is the copyright holder
+named above, or whoever takes over these rights. "You" is the person or the company that uses the Software.
+
+1. With a paid plan
+
+You may use the Software in production while you have an agreement with the Licensor that includes it, such as a paid
+plan of Refracto, and within the limits of that agreement.
+
+When the agreement ends, you have 30 days to stop using the Software in production, unless the agreement says something
+else.
+
+2. Without a paid plan
+
+You may read, copy, and change the Software to develop it, to test it, and to find out whether you want to buy it. You
+may not use it in production.
+
+3. Your changes
+
+You may change the Software and share your changes as patches. Your changes may only be used together with the Software
+in the ways that this license allows.
+
+4. What isn't allowed
+
+- Selling, renting, or passing on the Software, or offering it to others as a service.
+- Removing or getting around a check for a paid plan.
+- Removing this license or a copyright notice.
+
+People who work for you may use the Software on your behalf. This license doesn't limit what the terms of a website such
+as GitHub allow its users, such as viewing and forking a public repository there.
+
+5. Software from others
+
+Parts that belong to someone else keep the license that their owner gave them.
+
+6. When this license ends
+
+If you break this license, your rights under it end. They come back if you stop within 30 days after you hear about it
+from the Licensor, and if it was the first time.
+
+7. No warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. AS FAR AS THE LAW ALLOWS, THE LICENSOR ISN'T
+LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY THAT ARISES FROM THE SOFTWARE OR ITS USE. A PAID AGREEMENT CAN SAY
+SOMETHING ELSE.
