@@ -102,4 +102,15 @@ connect to it. Refracto recognizes a build machine by the variable `CI` or `TF_B
 ## License
 
 This package has [the same license as Refracto](../refracto/README.md#license). It covers only Refracto's own files in
-the image. The browser, the fonts, and all other software in the image keep their own licenses.
+the image. The browser, Node.js, the fonts, and all other software in the image keep their own licenses.
+
+The image holds these texts:
+
+| File or folder                                       | What it says                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------------ |
+| `/usr/share/doc/refracto-capture/NOTICE.txt`         | What is in the image, under which license, and where its source is |
+| `/usr/share/doc/refracto-capture/debian-sources.txt` | The source code of every package from Debian                       |
+| `/usr/share/doc`                                     | The license of Node.js and of each package from Debian             |
+| `/usr/share/common-licenses`                         | The full text of common licenses, such as the GPL                  |
+
+The build adds them on its own, also after a change of versions. It stops if a library or font comes without a license.

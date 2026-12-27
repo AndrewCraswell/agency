@@ -24,6 +24,8 @@ COPY downloads.sha256 collect.sh /build/
 RUN sh /build/collect.sh fetch
 COPY --from=node /usr/local/bin/node /rootfs/usr/local/bin/node
 RUN sh /build/collect.sh libraries
+COPY --from=node /usr/local/LICENSE /rootfs/usr/share/doc/node/LICENSE
+RUN sh /build/collect.sh licenses
 COPY fonts.conf /rootfs/etc/fonts/fonts.conf
 COPY server.mjs /rootfs/app/server.mjs
 # Files from Windows arrive with other permissions than files from Linux. `COPY --chmod` would also close the new folder.

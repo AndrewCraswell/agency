@@ -36,11 +36,6 @@ fetch() {
   rm -rf "$root/app/node_modules/playwright-core/lib/vite"
 
   cp -r /usr/share/fonts/. "$root/usr/share/fonts/"
-  mkdir -p "$root/usr/share/doc"
-  for package in fonts-freefont-ttf fonts-liberation fonts-noto-color-emoji fonts-tlwg-loma-otf fonts-wqy-zenhei; do
-    mkdir -p "$root/usr/share/doc/$package"
-    cp "/usr/share/doc/$package/copyright" "$root/usr/share/doc/$package/"
-  done
 }
 
 libraries() {
@@ -72,6 +67,58 @@ libraries() {
       *) cp -L "$file" "$root$library_dir/" ;;
     esac
   done
+}
+
+# Everything in the image keeps its own license. This adds the texts, and says where the source code is.
+licenses() {
+  # Stops the build if a file belongs to no package, because its license would be missing.
+  (cd "$root" && find usr/lib usr/lib64 usr/share/fonts -type f) | sed 's|^|/|' > /build/packaged.txt
+  xargs -d '\n' dpkg -S < /build/packaged.txt > /build/owners.txt
+  cut -d : -f 1 /build/owners.txt | sort -u > /build/packages.txt
+
+  while read -r package; do
+    mkdir -p "$root/usr/share/doc/$package"
+    cp -L "/usr/share/doc/$package/copyright" "$root/usr/share/doc/$package/"
+  done < /build/packages.txt
+
+  # Debian's texts only name the common licenses, such as the GPL, and point to this folder.
+  cp -a /usr/share/common-licenses "$root/usr/share/"
+
+  about="$root/usr/share/doc/refracto-capture"
+  mkdir -p "$about"
+  xargs dpkg-query -W -f '${source:Package} ${source:Version}\n' < /build/packages.txt | sort -u |
+    while read -r source version; do
+      echo "https://snapshot.debian.org/package/$source/$version/"
+    done > "$about/debian-sources.txt"
+
+  node_version="$("$root/usr/local/bin/node" --version)"
+  cat > "$about/NOTICE.txt" <<NOTICE
+This image holds software from several owners. Each part keeps its own license.
+
+Refracto
+  Files:    /app/server.mjs, /etc/fonts/fonts.conf
+  License:  FSL-1.1-MIT, https://github.com/AndrewCraswell/agency/blob/main/packages/refracto/LICENSE
+
+System libraries and fonts from Debian
+  Files:    /usr/lib, /usr/lib64, /usr/share/fonts
+  Licenses: /usr/share/doc/<package>/copyright, /usr/share/common-licenses
+  Source:   /usr/share/doc/refracto-capture/debian-sources.txt
+
+Node.js ${node_version#v}
+  Files:    /usr/local/bin/node
+  License:  /usr/share/doc/node/LICENSE
+  Source:   https://nodejs.org/dist/$node_version/node-$node_version.tar.gz
+
+Playwright $PLAYWRIGHT_VERSION, without its trace viewer and dashboard
+  Files:    /app/node_modules/playwright-core
+  Licenses: LICENSE, NOTICE, ThirdPartyNotices.txt, and lib/*.LICENSE in the same folder
+  Source:   https://github.com/microsoft/playwright/tree/v$PLAYWRIGHT_VERSION
+
+Chrome for Testing $CHROMIUM_VERSION (headless shell), without the languages other than English
+  Files:    /opt/browsers
+  Licenses: ABOUT and LICENSE.headless_shell in the browser's folder
+  Source of Chromium: https://chromium.googlesource.com/chromium/src/+/refs/tags/$CHROMIUM_VERSION
+NOTICE
 }
 
 # Starts both programs with nothing but the collected files, so that a missing one fails the build. Then compares every
