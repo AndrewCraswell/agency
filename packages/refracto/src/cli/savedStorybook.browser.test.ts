@@ -20,7 +20,9 @@ it("remembers which run the saved Storybook is from", { timeout: 240_000 }, asyn
   await writeFile(inProject("build.mjs"), createBuild(storybook))
   await writeFile(inProject("refracto.config.mjs"), "export default { accessibility: false }")
 
-  await project.refracto("run")
+  // With `toEqual`, the log has the whole output if this ever ends without a run.
+  expect(await project.refracto("run")).toEqual({ code: 1, output: expect.stringContaining("1 result: 1 new.") })
+
   const built = await project.loadLatestRun()
 
   expect(await readSavedRun()).toBe(built?.id)
