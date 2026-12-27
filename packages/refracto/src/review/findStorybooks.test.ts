@@ -77,6 +77,20 @@ it.each([
   ["a list with more in it", `export default { stories: ["../a/*.stories.ts", ...others] }`],
   ["a list that grows later", `const main = { stories: ["../a/*.stories.ts"] }; main.stories.push(more())`],
   ["a path with a variable", "export default { stories: [`../${folder}/*.stories.ts`] }"],
+  ["settings that can replace the list", `export default { stories: ["../a/*.stories.ts"], ...shared }`],
+  ["an empty list that others can replace", `export default { stories: [], ...shared }`],
+  ["a list that code adds to", `export default { stories: ["../a/*.stories.ts"].concat(more) }`],
+  ["a function around the settings", `export default withShared({ stories: ["../a/*.stories.ts"] })`],
+  [
+    "settings that are part of others",
+    `const main = { stories: ["../a/*.stories.ts"] }; export default { ...main, ...shared }`
+  ],
+  [
+    "settings that code changes later",
+    `const main = { stories: ["../a/*.stories.ts"] }; Object.assign(main, shared); export default main`
+  ],
+  ["file names that need an addon", `export default { stories: ["../*/*.ts"] }`],
+  ["a reader for other files", `export default { stories: ["../a/*.stories.ts"], experimental_indexers: read }`],
   ["a pattern with rare symbols", `export default { stories: ["../[ab]/*.stories.ts"] }`],
   ["settings from a package", `export { default } from "@contoso/storybook-settings"`]
 ])("gives no number for %s, because it could be wrong", async (_, settings) => {
@@ -111,3 +125,47 @@ it("leaves out settings that other Storybooks build on", async () => {
 it("finds nothing in a repository without a Storybook", async () => {
   expect(await findIn({ "src/index.ts": "", "docs/storybook.md": "" })).toEqual([])
 })
+
+it.each([
+  [
+    "with a type",
+    `const main: StorybookConfig = { stories: ["../a/*.stories.ts"] as string[], core }; export default main`
+  ],
+  [
+    "with another variable of that name",
+    `const main = { stories: ["../a/*.stories.ts"], viteFinal: (main) => ({ ...main }) }; export default main`
+  ],
+  ["in brackets", `module.exports = /** @type {Config} */ ({ stories: ["../a/*.stories.ts"] })`],
+  ["in a function of Storybook", `export default defineMain({ stories: ["../a/*.stories.ts"] })`],
+  [
+    "after shared settings",
+    `module.exports = { ...shared, stories: ["../a/*.stories.ts"], viteFinal: (vite) => ({ ...vite }) }`
+  ]
+])("counts the files of a list %s", async (_, settings) => {
+  const [storybook] = await findIn({ ".storybook/main.ts": settings, "a/one.stories.ts": "", "b/two.stories.ts": "" })
+
+  expect(storybook?.storyFiles).toBe(1)
+})
+
+it.each([
+  ["a text", `"${String.raw`\"`.repeat(100_000)}`],
+  ["a template", `\`${"\\`".repeat(100_000)}`],
+  ["a comment", "/*".repeat(100_000)]
+])("reads a long file with %s that never ends", async (_, broken) => {
+  const start = performance.now()
+  const settings = `export default { stories: ["../*.stories.ts"] }\n${broken}`
+  const [storybook] = await findIn({ ".storybook/main.ts": settings, "a.stories.ts": "" })
+
+  expect(performance.now() - start).toBeLessThan(2000)
+  expect(storybook?.storyFiles).toBe(broken.startsWith("/*") ? 1 : null)
+})
+
+it("gives no number when the patterns take too long", async () => {
+  const files = Array.from({ length: 2000 }, (_, index) => [`${"a".repeat(200)}${index}.stories.ts`, ""])
+  const settings = `export default { stories: ["../${"*a".repeat(200)}*b"] }`
+
+  expect(await findIn({ ".storybook/main.ts": settings, ...Object.fromEntries(files) })).toEqual([
+    { folder: "", name: "Shop", storyFiles: null }
+  ])
+  // It goes on until the limit, which takes longer on a busy computer.
+}, 30_000)
