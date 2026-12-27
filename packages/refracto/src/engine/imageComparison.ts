@@ -14,6 +14,13 @@ export type ImageDifference =
       diffPng: Uint8Array
     }
 
+/**
+ * How far apart two colors can be without counting as a change, from 0 to 1 for black and white. This is about two of the 255
+ * steps of a color, and less near black. Neighboring grays of a design system can be only five steps apart, so much more
+ * would hide real changes.
+ */
+const TOLERANCE = 0.01
+
 const CHANGE_COLOR: [red: number, green: number, blue: number] = [255, 0, 0]
 
 interface ImageSize {
@@ -22,8 +29,8 @@ interface ImageSize {
 }
 
 /**
- * Compares two PNG files pixel by pixel. Any difference counts, however small, because an unchanged story draws the same
- * pixels every time in the same environment. Nothing counts inside the ignored areas, which are places in `after`.
+ * Compares two PNG files pixel by pixel. Differences in color that are too small to see don't count, and neither does
+ * anything inside the ignored areas, which are places in `after`.
  */
 export function compareImages(
   before: Uint8Array,
@@ -38,14 +45,11 @@ export function compareImages(
   const beforePixels = fitTo(beforeImage, width, height).data
   const afterPixels = fitTo(afterImage, width, height).data
 
-  for (const area of ignoredAreas) {
-    copyArea(beforePixels, afterPixels, area, { width, height })
-  }
-
   const differentPixels = pixelmatch(beforePixels, afterPixels, diff.data, width, height, {
     includeAA: true,
-    threshold: 0,
-    diffColor: CHANGE_COLOR
+    threshold: TOLERANCE,
+    diffColor: CHANGE_COLOR,
+    ...(ignoredAreas.length > 0 && { ignoreMask: createMask(ignoredAreas, { width, height }) })
   })
 
   const sizeChanged = beforeImage.width !== afterImage.width || beforeImage.height !== afterImage.height
@@ -60,7 +64,7 @@ export function compareImages(
     differentPixels,
     totalPixels: width * height,
     sizeChanged,
-    areas: findChangedAreas(beforePixels, afterPixels, width, height),
+    areas: findChangedAreas(diff, CHANGE_COLOR),
     diffPng: writeDifference(diff, CHANGE_COLOR)
   }
 }
@@ -93,14 +97,20 @@ export function isEmptyBeyond(picture: Uint8Array, size: ImageSize): boolean {
   return true
 }
 
-/** Copies the part of an area that is inside the image, one row at a time. */
-function copyArea(from: Buffer, to: Buffer, [left, top, areaWidth, areaHeight]: Box, image: ImageSize) {
-  const right = Math.min(left + areaWidth, image.width)
-  const bottom = Math.min(top + areaHeight, image.height)
+/** Has a one for each pixel inside an area, and a zero for each other one. Areas can reach past the edge. */
+function createMask(areas: readonly Box[], { width, height }: ImageSize): Uint8Array {
+  const mask = new Uint8Array(width * height)
 
-  for (let y = top; y < bottom && left < right; y += 1) {
-    from.copy(to, (y * image.width + left) * 4, (y * image.width + left) * 4, (y * image.width + right) * 4)
+  for (const [left, top, areaWidth, areaHeight] of areas) {
+    const right = Math.min(left + areaWidth, width)
+    const bottom = Math.min(top + areaHeight, height)
+
+    for (let y = top; y < bottom && left < right; y += 1) {
+      mask.fill(1, y * width + left, y * width + right)
+    }
   }
+
+  return mask
 }
 
 /** Extends an image with transparent pixels, which differ from everything a page can draw. */

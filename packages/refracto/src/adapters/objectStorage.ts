@@ -1,5 +1,5 @@
 import type { BlobStore } from "../contracts/blobStore.ts"
-import type { ObjectStore } from "../contracts/objectStore.ts"
+import type { ObjectStore, ObjectVersion } from "../contracts/objectStore.ts"
 import type { RunStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import type { StartedRun, StartedRunStore } from "../contracts/startedRun.ts"
@@ -37,11 +37,17 @@ function filesIn(
   }
 }
 
+export interface StoredRuns extends RunStore {
+  started: StartedRunStore
+  /** Tells whether any of the newest runs has changed, without reading one. */
+  listVersions(this: void, limit: number): Promise<readonly ObjectVersion[]>
+}
+
 /**
  * Keeps a project's runs in an object store. Its baselines stay where they are, so a config adds the two together:
  * `records: { ...localFiles(), ...runsIn(objects) }`.
  */
-export function runsIn(objects: ObjectStore): RunStore & { started: StartedRunStore } {
+export function runsIn(objects: ObjectStore): StoredRuns {
   const keyFor = (id: string) => RUNS + nameFor(id)
   const branchFolder = (branch: string) => `${BRANCHES}${encodeURIComponent(branch)}/`
   const parse = (bytes: Uint8Array): RunRecord => JSON.parse(new TextDecoder().decode(bytes))
@@ -111,6 +117,7 @@ export function runsIn(objects: ObjectStore): RunStore & { started: StartedRunSt
 
       return newest ? readRun(RUNS + newest.key.slice(folder.length)) : null
     },
+    listVersions: async (limit) => objects.list(RUNS, limit),
     started: startedRunsIn(objects)
   }
 }

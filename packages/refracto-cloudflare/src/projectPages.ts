@@ -9,14 +9,17 @@ import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
 import type { RunStorybook } from "@better-apps/refracto/review/model"
-import type { Permission, ProjectAccess } from "./projectAccess.ts"
+import { attempted } from "./attempted.ts"
+import type { SavedState } from "./database/schema.ts"
+import type { ProjectAccess } from "./projectAccess.ts"
+import { correctState, fingerprint, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
 
 /** Enough for a few weeks, and few enough for the memory and the time that a Worker has. */
-const MOST_RUNS = 30
+export const MOST_RUNS = 30
 
 /** The dashboard's addresses that lead to Storybooks. */
 export const STORYBOOKS = "/storybooks/"
@@ -37,6 +40,8 @@ export interface ProjectOptions {
   repository: string
   /** The project's folder in the repository. */
   folder: string
+  /** Where a list of several projects finds how this one is doing. */
+  states?: StateStore
 }
 
 /** Answers for one project. The addresses that it gets are without the project's own part. */
@@ -45,15 +50,17 @@ export interface ProjectPages {
   answer(request: Request, reviewer: Reviewer): Promise<Response>
   /** Needs no sign-in. Returns null when there is no such picture. */
   drawCommentPicture(url: URL): Promise<string | null>
+  /** Reads the runs, and saves how the project is doing. */
+  updateState(this: void): Promise<void>
 }
 
 /** What it remembers is about this project alone. */
 export function openProject(options: ProjectOptions): ProjectPages {
-  const { id, name: project, objects, access, storybooks, host, repository, folder } = options
+  const { id, name: project, objects, access, storybooks, host, repository, folder, states } = options
   // Cloudflare keeps a Worker running between requests, so these save reading the same files again.
   const blobs = rememberStarts(imagesIn(objects))
   const address = `/projects/${id}`
-  const runs = runsIn(objects)
+  const runs = watchRuns(runsIn(objects), updateState)
 
   /** Where all Storybooks share one address, code in one can read the others. So a fork's Storybook doesn't open there. */
   const canOpenStorybook = (branch: string) => storybooks.isolatesRuns || !isForkBranch(branch)
@@ -84,6 +91,22 @@ export function openProject(options: ProjectOptions): ProjectPages {
     })
   }
 
+  async function readState(): Promise<SavedState> {
+    const nobody = { id: "", name: "", email: "", accounts: new Map() }
+    // The versions first. When a run changes in between, the state counts as old, and someone works it out again.
+    const versions = await fingerprint(await runs.listVersions(MOST_RUNS))
+    const [company] = await openSource(nobody).listProjects("")
+    const { newestRun, pictures, storyCount, waiting } = company!.projects[0]!
+
+    return { newestRun, pictures, storyCount, waiting, runs: versions }
+  }
+
+  async function updateState() {
+    if (states) {
+      await correctState(states, readState)
+    }
+  }
+
   async function openStorybook(runId: string, page: string): Promise<Response> {
     const run = (await runs.loadRun(runId)) ?? (await runs.started.load(runId))
 
@@ -97,17 +120,37 @@ export function openProject(options: ProjectOptions): ProjectPages {
   }
 
   async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
-    if (request.method === "GET") {
-      return answerIf(await access.canOpen(reviewer), request, reviewer)
+    const permission = await (request.method === "GET" ? access.canOpen(reviewer) : access.canReview(reviewer))
+
+    if (!permission.isGranted) {
+      return refuse(permission.status, permission.message, permission.reason)
     }
 
-    return answerIf(await access.canReview(reviewer), request, reviewer)
+    const source = openSource(reviewer)
+
+    const listRuns = async () => {
+      const [list] = await Promise.all([source.listRuns(), checkState()])
+
+      return list
+    }
+
+    return handleReviewRequest({ ...source, listRuns }, request)
   }
 
-  function answerIf(permission: Permission, request: Request, reviewer: Reviewer): Promise<Response> | Response {
-    return permission.isGranted
-      ? handleReviewRequest(openSource(reviewer), request)
-      : refuse(permission.status, permission.message, permission.reason)
+  /** The state can be old when the database didn't answer once, or when a run was saved past this server. */
+  async function checkState() {
+    if (!states) {
+      return
+    }
+
+    const [versions, state] = await Promise.all([
+      attempted(runs.listVersions(MOST_RUNS).then(fingerprint)),
+      attempted(states.find())
+    ])
+
+    if (state instanceof Error || state?.runs !== versions) {
+      await updateState()
+    }
   }
 
   return {
@@ -135,7 +178,8 @@ export function openProject(options: ProjectOptions): ProjectPages {
       const png = picture && (await blobs.read(picture.hash))
 
       return png ? drawCommentPicture(png, picture.areas) : null
-    }
+    },
+    updateState
   }
 }
 

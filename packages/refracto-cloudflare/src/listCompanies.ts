@@ -1,4 +1,5 @@
 import type { CompanyRecords, Person } from "./companyRecords.ts"
+import type { ProjectState } from "./database/schema.ts"
 import type { Members } from "./members.ts"
 import { decideRole, type Role } from "./role.ts"
 
@@ -9,6 +10,8 @@ export interface CompanyProject {
   repository: string
   folder: string
   role: Role
+  /** Null before anyone has counted its runs. */
+  state: ProjectState | null
   /** Only teams that the company's list has. */
   teamIds: readonly string[]
 }
@@ -16,11 +19,12 @@ export interface CompanyProject {
 export interface CompanyTeam {
   id: string
   name: string
+  /** Its place among the company's teams. It is the same for everyone, so it can have gaps. */
+  position: number
   /** Whether the person who is looking is in it. */
   isMine: boolean
-  /** Both only count what this person can open. */
-  projectCount: number
-  repositoryCount: number
+  /** The first few by name, of those whose name is known. */
+  people: readonly { id: string; name: string }[]
 }
 
 export interface CompanyWithProjects {
@@ -48,43 +52,40 @@ export async function listCompanies(options: ListCompaniesOptions): Promise<read
   const found = await records.findCompanies(person, Array.from(roles.keys()))
 
   const projectsOf = Map.groupBy(found.projects, ({ organizationId }) => organizationId)
-  const teamsOf = Map.groupBy(found.teams, ({ projectId }) => projectId)
+  const teamsOf = Map.groupBy(found.teams, ({ organizationId }) => organizationId)
+  const teamIdsOf = Map.groupBy(found.teamProjects, ({ projectId }) => projectId)
+  const peopleOf = Map.groupBy(found.teamPeople, ({ teamId }) => teamId)
 
   return found.companies.flatMap(({ id, workosId, name, isRemoved }) => {
     const role = isRemoved ? null : (roles.get(workosId) ?? null)
+    const teams = role ? (teamsOf.get(id) ?? []) : []
 
-    const projects = (projectsOf.get(id) ?? []).flatMap((project) => {
+    const projects = (projectsOf.get(id) ?? []).flatMap((project): CompanyProject[] => {
       const projectRole = decideRole(role, project)
-      const teams = role ? (teamsOf.get(project.id) ?? []) : []
 
-      return projectRole ? [{ ...project, role: projectRole, teams }] : []
+      if (!projectRole) {
+        return []
+      }
+
+      const { repository, folder, state } = project
+      const itsTeams = new Set((teamIdsOf.get(project.id) ?? []).map(({ teamId }) => teamId))
+      const teamIds = teams.map((team) => team.id).filter((team) => itsTeams.has(team))
+
+      return [{ id: project.id, name: project.name, repository, folder, role: projectRole, state, teamIds }]
     })
 
-    return role || projects.length > 0
-      ? [{ id, name, role, teams: countByTeam(projects), projects: projects.map(describeProject) }]
-      : []
+    const shown = new Set(projects.flatMap(({ teamIds }) => teamIds))
+
+    const shownTeams = teams
+      .filter((team) => shown.has(team.id))
+      .map((team) => ({
+        id: team.id,
+        name: team.name,
+        position: team.position,
+        isMine: team.isMine,
+        people: (peopleOf.get(team.id) ?? []).map((person) => ({ id: person.id, name: person.name }))
+      }))
+
+    return role || projects.length > 0 ? [{ id, name, role, teams: shownTeams, projects }] : []
   })
-}
-
-type FoundProject = Awaited<ReturnType<CompanyRecords["findCompanies"]>>["projects"][number]
-
-type FoundTeam = Pick<CompanyTeam, "id" | "name" | "isMine">
-
-type OpenProject = FoundProject & { role: Role; teams: readonly FoundTeam[] }
-
-function describeProject({ id, name, repository, folder, role, teams }: OpenProject): CompanyProject {
-  return { id, name, repository, folder, role, teamIds: teams.map((team) => team.id) }
-}
-
-function countByTeam(projects: readonly OpenProject[]): readonly CompanyTeam[] {
-  const shares = projects.flatMap(({ teams, host, repositoryId }) =>
-    teams.map(({ id, name, isMine }) => ({ id, name, isMine, repository: JSON.stringify([host, repositoryId]) }))
-  )
-
-  return Array.from(Map.groupBy(shares, ({ id }) => id).values(), (theirs) => {
-    const { id, name, isMine } = theirs[0]!
-    const repositoryCount = new Set(theirs.map(({ repository }) => repository)).size
-
-    return { id, name, isMine, projectCount: theirs.length, repositoryCount }
-  }).toSorted((one, other) => one.name.localeCompare(other.name, "en"))
 }

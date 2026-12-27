@@ -119,6 +119,19 @@ describe("comparing with baselines", () => {
     expect(outcomeOf(run, "noise/default")).toMatchObject({ visual: { status: "changed", unstable: true } })
   })
 
+  it("passes when only the second capture is close enough to the approved image, even if both captures agree", async () => {
+    const project = await createProject()
+    const drawGray = (gray: number) => `<div style='height: 100px; background: rgb(${gray}, ${gray}, ${gray})'></div>`
+
+    await project.acceptEverything(await project.run({ noise: showInTurn(drawGray(250), drawGray(250)) }))
+
+    const fails = await project.run({ noise: showInTurn(drawGray(247), drawGray(247)) })
+    const passes = await project.run({ noise: showInTurn(drawGray(247), drawGray(249)) })
+
+    expect(outcomeOf(fails, "noise/default")).toMatchObject({ visual: { status: "changed", unstable: false } })
+    expect(outcomeOf(passes, "noise/default")).toMatchObject({ visual: { status: "unchanged", unstable: true } })
+  })
+
   it("marks a new story as unstable when two captures of it disagree", async () => {
     const project = await createProject()
     const flickers = await project.run({ input: showInTurn("No focus ring", "Focus ring") })

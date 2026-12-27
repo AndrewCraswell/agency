@@ -64,8 +64,8 @@ it("lists a company's projects with their teams, by name", async () => {
       name: "Contoso",
       role: "reviewer",
       teams: [
-        { id: payments, name: "Payments", isMine: false, projectCount: 2, repositoryCount: 1 },
-        { id: web, name: "Web", isMine: true, projectCount: 2, repositoryCount: 2 }
+        { id: payments, name: "Payments", position: expect.any(Number), isMine: false, people: [] },
+        { id: web, name: "Web", position: expect.any(Number), isMine: true, people: [] }
       ],
       projects: [
         {
@@ -74,6 +74,7 @@ it("lists a company's projects with their teams, by name", async () => {
           repository: "contoso/shop",
           folder: "apps/cart",
           role: "reviewer",
+          state: null,
           teamIds: [payments]
         },
         {
@@ -82,6 +83,7 @@ it("lists a company's projects with their teams, by name", async () => {
           repository: "contoso/shop",
           folder: "apps/Checkout",
           role: "reviewer",
+          state: null,
           teamIds: [payments, web]
         },
         {
@@ -90,11 +92,48 @@ it("lists a company's projects with their teams, by name", async () => {
           repository: "contoso/web",
           folder: "apps/website",
           role: "reviewer",
+          state: null,
           teamIds: [web]
         }
       ]
     }
   ])
+})
+
+it("shows the first three people of a team by name, and only those who have a name", async () => {
+  const team = await addTeam(
+    "Search",
+    [ids.cart],
+    ["zoe", "ian", "nameless", "Bea", "amy"].map((name) => `user_${name}`)
+  )
+
+  await Promise.all(
+    ["zoe", "ian", "Bea", "amy", "outsider"].map((name) => records.savePerson({ id: `user_${name}`, name }))
+  )
+
+  await records.savePerson({ id: "user_ian", name: "Aaron" })
+
+  const facesOf = async () =>
+    (await list(ADA, { org_contoso: "viewer" }))[0]!.teams.find(({ id }) => id === team)!.people.map(({ name }) => name)
+
+  expect(await facesOf()).toEqual(["Aaron", "amy", "Bea"])
+
+  await records.removePerson("contoso", { id: "user_amy", email: "amy@contoso.example" })
+  expect(await facesOf()).toEqual(["Aaron", "Bea", "zoe"])
+})
+
+it("keeps a team's position when another one is added or can't be seen", async () => {
+  await addTeam("Secret merger", [ids.plans])
+  const search = await addTeam("A new team", [ids.cart])
+
+  const positionsFor = async (role: Role) =>
+    Object.fromEntries((await list(ADA, { org_contoso: role }))[0]!.teams.map(({ id, position }) => [id, position]))
+
+  const ofAdmin = await positionsFor("admin")
+  const ofViewer = await positionsFor("viewer")
+
+  expect(new Set(Object.values(ofAdmin)).size).toBe(4)
+  expect(ofViewer).toEqual({ [payments]: ofAdmin[payments], [web]: ofAdmin[web], [search]: ofAdmin[search] })
 })
 
 it("needs one trip to the database, however many companies there are", async () => {
@@ -116,7 +155,7 @@ describe("a project that is only for some teams", () => {
 
     expect(ofBob!.projects.find(({ id }) => id === ids.plans)).toMatchObject({ role: "viewer", teamIds: [payments] })
     expect(ofAdmin!.projects.find(({ id }) => id === ids.plans)).toMatchObject({ role: "admin", teamIds: [payments] })
-    expect(ofBob!.teams[0]).toMatchObject({ name: "Payments", isMine: true, projectCount: 3, repositoryCount: 2 })
+    expect(ofBob!.teams[0]).toMatchObject({ name: "Payments", isMine: true })
   })
 
   it("doesn't show the name of its team to anyone else", async () => {
@@ -154,6 +193,7 @@ it("shows guests their projects only, and no teams", async () => {
           repository: "contoso/plans",
           folder: "apps/Plans",
           role: "reviewer",
+          state: null,
           teamIds: []
         }
       ]

@@ -16,6 +16,18 @@ CREATE TABLE `organizations` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `organizations_workos_id` ON `organizations` (`workos_id`);--> statement-breakpoint
+CREATE TABLE `people` (
+	`id` text PRIMARY KEY NOT NULL,
+	`name` text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `project_states` (
+	`project_id` text PRIMARY KEY NOT NULL,
+	`state` text NOT NULL,
+	`runs` text NOT NULL,
+	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
 CREATE TABLE `projects` (
 	`id` text PRIMARY KEY NOT NULL,
 	`organization_id` text NOT NULL,
@@ -26,6 +38,7 @@ CREATE TABLE `projects` (
 	`folder` text NOT NULL,
 	`is_open_to_everyone` integer DEFAULT true NOT NULL,
 	`created_at` integer NOT NULL,
+	`checked_at` integer,
 	FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint

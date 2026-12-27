@@ -1,4 +1,4 @@
-import { findLoadedIds, isList, worksOutFileId } from "./moduleCode.ts"
+import { findLoadedIds, isEmptyList, isList, worksOutFileId } from "./moduleCode.ts"
 import { findOwnIds, type Bundle } from "./moduleFiles.ts"
 import { nameModule, QUOTES, readFileId } from "./names.ts"
 
@@ -11,11 +11,16 @@ export function judgeUnused(
   scripts: readonly string[]
 ): { everyStory: readonly string[] } | { reason: string } {
   const unused = new Set(names)
-  const unusedIds = [...bundle.codeById.keys()].filter((id) => unused.has(nameModule(id)))
+
+  // An empty list stays when the code around the `require(name)` goes, because the minifier only does that afterwards.
+  const unusedIds = [...bundle.codeById].flatMap(([id, codes]) =>
+    unused.has(nameModule(id)) && ![...codes].every((code) => isEmptyList(id, code)) ? [id] : []
+  )
+
   const leftovers = unusedIds.length > 0 ? findLeftovers(bundle, unused, scripts) : new Set<string>()
   const id = unusedIds.find((name) => !leftovers.has(nameModule(name)))
 
-  // Apart from such files, bundlers leave out what nobody uses. So something uses this module in a way that isn't known here.
+  // Apart from those, bundlers leave out what nobody uses. So something uses this module in a way that isn't known here.
   // The same goes for styles. Any other file can be one that was only copied, and a run notices when a story asks for it.
   // That wouldn't be enough for a style sheet, because a new one can appear without a change to any script.
   return id === undefined

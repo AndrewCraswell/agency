@@ -452,6 +452,41 @@ describe("a build with many modules in one file", () => {
     })
   })
 
+  describe("with a list that nothing uses anymore", () => {
+    const LIST = "./src/themes sync recursive"
+
+    const writeList = (keys: string) =>
+      `function empty(r){var n=new Error("Cannot find module '"+r+"'");throw n.code="MODULE_NOT_FOUND",n}empty.keys=${keys},empty.resolve=empty,empty.id="${LIST}",e.exports=empty`
+
+    const buildWithList = (name: string, code: string) => build({}, { modules: { [name]: code } })
+
+    it.each(["()=>[]", "() => ([])", "function() { return []; }"])(
+      "reads the build when it is empty: %s",
+      async (keys) => {
+        const list = { [LIST]: writeList(keys) }
+        const before = await readFingerprints(build({}, { modules: list }))
+
+        const after = await readFingerprints(
+          build({}, { modules: { ...list, "./src/label.js": "module.exports='New card'" } })
+        )
+
+        expect(findSame(before, after)).toEqual(["button"])
+      }
+    )
+
+    it("doesn't guess when it has files", async () => {
+      expect(await readReason(buildWithList(LIST, writeList("()=>Object.keys(files)")))).toBe(
+        `Refracto can’t tell which stories use ${LIST}`
+      )
+    })
+
+    it("doesn't guess when it is a module of the app", async () => {
+      expect(await readReason(buildWithList("./src/themes.js", writeList("()=>[]")))).toBe(
+        "Refracto can’t tell which stories use ./src/themes.js"
+      )
+    })
+  })
+
   it("finds a module whose name is a whole picture", async () => {
     const picture = `data:image/svg+xml;base64,${"PHN2Zz4".repeat(2000)}`
     const button = `draw(load("${picture}"),load('./src/size.js'))`
