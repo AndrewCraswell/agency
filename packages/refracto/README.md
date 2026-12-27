@@ -60,17 +60,18 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 
 ## Commands
 
-| Command                     | What it does                                                                        |
-| --------------------------- | ----------------------------------------------------------------------------------- |
-| `refracto run`              | Builds the Storybook, captures every story, and compares it with its baseline       |
-| `refracto build`            | Only builds the Storybook, into `.refracto/storybook`                               |
-| `refracto open`             | Opens the review app in the browser                                                 |
-| `refracto follow`           | Saves a run for a hosted dashboard while a GitHub workflow captures it              |
-| `refracto status`           | Says how the latest run stands, for people or, with `--json`, for scripts           |
-| `refracto review`           | Goes through the latest run in the terminal                                         |
-| `refracto accept <stories>` | Accepts images without asking. Use story IDs, such as `button--primary`, or `--all` |
-| `refracto ignore <stories>` | Ignores new accessibility issues without asking. Needs a `--reason`                 |
-| `refracto reject <stories>` | Rejects images without asking                                                       |
+| Command                          | What it does                                                                        |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| `refracto run`                   | Builds the Storybook, captures every story, and compares it with its baseline       |
+| `refracto build`                 | Only builds the Storybook, into `.refracto/storybook`                               |
+| `refracto open`                  | Opens the review app in the browser                                                 |
+| `refracto follow`                | Saves a run for a hosted dashboard while a GitHub workflow captures it              |
+| `refracto status`                | Says how the latest run stands, for people or, with `--json`, for scripts           |
+| `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red             |
+| `refracto review`                | Goes through the latest run in the terminal                                         |
+| `refracto accept <stories>`      | Accepts images without asking. Use story IDs, such as `button--primary`, or `--all` |
+| `refracto ignore <stories>`      | Ignores new accessibility issues without asking. Needs a `--reason`                 |
+| `refracto reject <stories>`      | Rejects images without asking                                                       |
 
 - `run --build-dir <folder>` uses a Storybook that is already built.
 - `run --workers <count>` sets how many stories to capture at once.
@@ -188,6 +189,42 @@ nothing on standard output, and says why on standard error.
 | `html`     | The element's own HTML                                                                         |
 | `message`  | What is wrong with this element                                                                |
 | `area`     | Where the element is in `after`, as `[left, top, width, height]`. `null` when it isn't visible |
+
+## Compare any two pictures
+
+`refracto diff` compares two PNG files the way a run does. It needs no project, no Storybook, and no run:
+
+```sh
+pnpm exec refracto diff old.png new.png
+```
+
+```
+Different: 643 pixels differ (6.43%), and the size changed.
+Difference: new.difference.png
+```
+
+It saves the changes in red next to the second picture, or in the file that you name with `--output`. An earlier
+difference there is replaced. Pictures that are the same get none.
+
+It compares everything in the pictures, including the elements that a story
+[ignores](#ignore-content-that-changes-by-itself).
+
+`--json` describes the difference with the same fields as [`refracto status --json`](#see-how-the-latest-run-stands).
+Only `status` says something else here: `same` or `different`.
+
+```json
+{
+  "status": "different",
+  "share": 0.0643,
+  "sizeChanged": true,
+  "areas": [[0, 80, 100, 20]],
+  "difference": "new.difference.png"
+}
+```
+
+The command ends with 0 when the pictures are the same and 1 when they differ. When it can't compare them, for example
+because a file is missing or isn't a PNG, it ends with 2, prints nothing on standard output, and says why on standard
+error.
 
 ## Review in the browser
 
