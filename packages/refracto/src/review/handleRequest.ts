@@ -26,6 +26,10 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 
   try {
     return await match([request.method, ...path])
+      .with(["GET", "projects"], async () => Response.json(await source.listProjects(searchParams.get("text") ?? "")))
+      .with(["GET", "projects", "teams", P.string], async ([, , , id]) =>
+        jsonOrMissing(await source.loadTeamProjects(id))
+      )
       .with(["GET", "project"], async () => Response.json(await source.loadProject()))
       .with(["PUT", "settings"], async () => done(source.saveSettings(await readBody(settingsSchema))))
       .with(["GET", "settings", "email"], async () => Response.json(await source.loadEmailSettings()))

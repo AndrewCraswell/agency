@@ -3,13 +3,14 @@ import { tokens } from "@fluentui/react-components"
 const PINK = "#ff4785"
 
 export interface StorybookLogoProps {
+  size?: number
   /** Takes the color of the text, such as in a menu item that is turned off. */
   isMuted?: boolean
 }
 
-export function StorybookLogo({ isMuted = false }: StorybookLogoProps) {
+export function StorybookLogo({ size = 20, isMuted = false }: StorybookLogoProps) {
   return (
-    <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden>
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
       <path
         fill={isMuted ? "currentColor" : PINK}
         d="M3.195 29.552 2.201 3.08a1.61 1.61 0 0 1 1.51-1.67L26.229.003a1.61 1.61 0 0 1 1.713 1.61v28.846a1.61 1.61 0 0 1-1.685 1.61l-21.523-.966a1.61 1.61 0 0 1-1.539-1.55Z"

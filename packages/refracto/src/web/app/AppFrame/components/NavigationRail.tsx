@@ -3,6 +3,8 @@ import {
   Accessibility24Filled,
   Accessibility24Regular,
   bundleIcon,
+  Grid24Filled,
+  Grid24Regular,
   History24Filled,
   History24Regular,
   Library24Filled,
@@ -19,6 +21,7 @@ import { useGetNoticesQuery } from "../../../shared/api/reviewApi.ts"
 import { useNavigationRailStyles } from "./NavigationRail.styles.ts"
 import { RailItem } from "./RailItem.tsx"
 
+const ProjectsIcon = bundleIcon(Grid24Filled, Grid24Regular)
 const RunsIcon = bundleIcon(History24Filled, History24Regular)
 const InboxIcon = bundleIcon(MailInbox24Filled, MailInbox24Regular)
 const LibraryIcon = bundleIcon(Library24Filled, Library24Regular)
@@ -34,6 +37,9 @@ export function NavigationRail() {
   return (
     <nav aria-label="Main" className={classes.place}>
       <Nav data-part="rail" selectedValue={page} className={classes.rail}>
+        <RailItem to="/projects" page={page} icon={<ProjectsIcon />}>
+          Projects
+        </RailItem>
         <RailItem to="/runs" page={page} icon={<RunsIcon />}>
           Runs
         </RailItem>

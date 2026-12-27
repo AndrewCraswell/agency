@@ -1,1 +1,0 @@
-CREATE INDEX `guests_email` ON `guests` (`email`);

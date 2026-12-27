@@ -7,9 +7,11 @@ import { readBlob } from "../../engine/blobs.ts"
 import { saveFlakyMark, saveReview, withoutHeldApprovals, type Checkout } from "../../engine/decisions.ts"
 import type { Person, RunDetails, RunStorybook } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
+import { findProjects } from "../projects.ts"
 import type { ReviewSource } from "../source.ts"
 import { describeAccessibility } from "./describeAccessibility.ts"
 import { describeComponent, listComponents } from "./describeComponents.ts"
+import { describeOwnProject } from "./describeOwnProject.ts"
 import { describeProjectModes } from "./describeProjectModes.ts"
 import { describeReviewNote } from "./describeReviewNote.ts"
 import { describePerson, describeRun, summarizeForReview } from "./describeRun.ts"
@@ -105,7 +107,31 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return run ? { ...describeStartedRun(run), storybook: await describeStorybook(run, run) } : null
   }
 
+  async function listRuns() {
+    const [runs, started = []] = await Promise.all([loadRuns(), records.started?.list(MOST_STARTED_RUNS)])
+    const finished = new Set(runs.map(({ id }) => id))
+    const capturing = started.filter((run) => !finished.has(run.id) && isCapturing(run))
+
+    return [
+      ...capturing.map(describeStartedRun),
+      ...(await Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture))))
+    ]
+  }
+
   return {
+    async listProjects(text) {
+      const [runs, components, storyCount] = await Promise.all([
+        listRuns(),
+        loadApprovedState().then((approved) => listComponents(approved, findPicture)),
+        loadRuns().then((records) => countStories(findMainRun(records)))
+      ])
+
+      const own = describeOwnProject({ name: project, storyCount, runs, components })
+
+      return [{ id: "local", name: null, canCreate: true, teams: [], projects: findProjects([own], text) }]
+    },
+    // There are no teams on someone's own computer.
+    loadTeamProjects: async () => null,
     async loadProject() {
       const run = findMainRun(await loadRuns())
       const results = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []
@@ -113,7 +139,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return {
         name: project,
         me,
-        storyCount: new Set(results.map(({ storyId }) => storyId)).size,
+        storyCount: countStories(run),
         screenshotCount: results.length,
         componentCount: new Set(results.map((result) => describeStory(result).id)).size,
         modes: run ? await describeProjectModes(run, findPicture) : [],
@@ -124,16 +150,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         settings: { ignoreBelowPercent: 0, flakyAfterRuns: null, blocksNewIssues: true }
       }
     },
-    async listRuns() {
-      const [runs, started = []] = await Promise.all([loadRuns(), records.started?.list(MOST_STARTED_RUNS)])
-      const finished = new Set(runs.map(({ id }) => id))
-      const capturing = started.filter((run) => !finished.has(run.id) && isCapturing(run))
-
-      return [
-        ...capturing.map(describeStartedRun),
-        ...(await Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture))))
-      ]
-    },
+    listRuns,
     async loadRun(id) {
       const run = await findRun(id)
 
@@ -222,4 +239,10 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     updateReviewRule: async () => notImplemented("reviewRules"),
     removeReviewRule: async () => notImplemented("reviewRules")
   }
+}
+
+function countStories(run: RunRecord | undefined): number {
+  const present = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []
+
+  return new Set(present.map(({ storyId }) => storyId)).size
 }

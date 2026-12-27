@@ -116,6 +116,65 @@ export interface Project {
   settings: ProjectSettings
 }
 
+/** What people see of a project before they open it. */
+export interface ProjectSummary {
+  id: string
+  name: string
+  /** Such as `contoso/web-ui`. Null on your own computer. */
+  repository: string | null
+  /** The Storybook's folder in the repository. Null when it is at the top. */
+  folder: string | null
+  /** The clearest one first. Empty before the first run. */
+  pictures: readonly Picture[]
+  /** Null before the first run. */
+  storyCount: number | null
+  /** The newest run that has results. Null before the first one. */
+  newestRun: Pick<RunSummary, "outcome" | "startedAt"> | null
+  /** The runs that need a review, and when the newest of them started. Null when there are none. */
+  waiting: { count: number; startedAt: string } | null
+  /** Whether it is the one that the rest of the app shows. */
+  isOpen: boolean
+}
+
+/** A team and its projects. Only what the person who is looking can open is here, and counts. */
+export interface TeamProjects {
+  id: string
+  /** Null for everything that is in no team. */
+  name: string | null
+  /** Its position among the company's teams, which gives it its color. */
+  position: number
+  /** Whether the person who is looking is in it. */
+  isMine: boolean
+  /** The first few. */
+  people: readonly Pick<Person, "id" | "name">[]
+  repositoryCount: number
+  /** While someone searches, only those that match. */
+  projectCount: number
+  /** The first few, unless it is about one team. What needs someone comes first. */
+  projects: readonly ProjectSummary[]
+}
+
+/** One team with every project. */
+export interface TeamDetails extends TeamProjects {
+  /** Whether the person who is looking can add a project. */
+  canCreate: boolean
+}
+
+export interface CompanyProjects {
+  id: string
+  /** Null on your own computer. */
+  name: string | null
+  /** Whether the person who is looking can add a project. */
+  canCreate: boolean
+  /**
+   * The teams of the person who is looking come first, and what is in no team comes last. A team that has every project
+   * anyway isn't here. While someone searches, a team without a match has no projects.
+   */
+  teams: readonly TeamProjects[]
+  /** Everything, in a company without teams. Otherwise, the teams have all of it. */
+  projects: readonly ProjectSummary[]
+}
+
 export type Verdict = "approved" | "rejected"
 
 export type RunOutcome = "capturing" | "review" | "unchanged" | "rejected" | "approved" | "failed"

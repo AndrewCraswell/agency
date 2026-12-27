@@ -4,7 +4,7 @@ import { answerMarks } from "../MarkedAvatar/marks.tsx"
 import { useAvatarStackStyles } from "./AvatarStack.styles.ts"
 
 export interface AvatarStackProps {
-  people: readonly (Person & { mark?: Verdict })[]
+  people: readonly (Pick<Person, "id" | "name"> & { mark?: Verdict })[]
   size?: AvatarSize
   /** How many people to show before the rest becomes a number. */
   most?: number

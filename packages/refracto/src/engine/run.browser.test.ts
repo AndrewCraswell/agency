@@ -246,6 +246,19 @@ describe("comparing with baselines", () => {
   })
 })
 
+it("saves the sizes of its pictures, and which ones are missing", async () => {
+  const project = await createProject()
+  const first = await project.run({ card: `root.innerHTML = "<h1>Before</h1>"` })
+  await project.acceptEverything(first)
+  await rm(project.imagesDir, { recursive: true })
+  const second = await project.run({ card: `root.innerHTML = "<h1>After</h1>"` })
+
+  expect(await project.records.loadRun(second.id)).toMatchObject({
+    pictureSizes: { [imageOf(second, "card/default")!]: [400, 300] },
+    missingPictures: [imageOf(first, "card/default")]
+  })
+})
+
 it("captures a run in parts that join into the same result", async () => {
   const project = await createProject()
   const stories = { a: `root.innerHTML = "<h1>A</h1>"`, b: `root.innerHTML = "<h1>B</h1>"` }

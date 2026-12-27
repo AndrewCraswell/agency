@@ -179,6 +179,7 @@ it.each<[string, object, string]>([
   ["a review", { review: { reviewer: null, submittedAt: "", note: "" } }, "review"],
   ["an approval", { results: [{ ...unchanged, decisions: { image: "accepted", violations: null } }] }, "decisions"],
   ["sizes that nobody measured", { pictureSizes: { [image]: [1280, 800] } }, "pictureSizes"],
+  ["pictures that nobody looked for", { missingPictures: [image] }, "missingPictures"],
   [
     "a reason to ignore an issue",
     { results: [{ ...unchanged, ignoreReasons: { "color-contrast": "" } }] },

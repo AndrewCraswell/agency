@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { Hint } from "../Hint/Hint.tsx"
 
 export interface BackButtonProps {
-  to: "/accessibility" | "/inbox" | "/library" | "/runs"
+  to: "/accessibility" | "/inbox" | "/library" | "/projects" | "/runs"
   /** Goes back to what the page showed, such as its filter. */
   keepsSearch?: boolean
   /** Where it leads, such as "Back to runs". */

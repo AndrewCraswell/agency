@@ -252,8 +252,10 @@ the contract is wrong and changes first.
 - Adding an adapter to an existing area needs no engine change. The container and R2 were the test. The container needed none.
   R2 split `RecordStore` in two, because runs live in the bucket and baselines in git, and gave `read` an optional length, so
   that the dashboard can learn a picture's size without downloading it.
-- Even that took about 7 seconds for the 190 pictures of a run with 93 changed stories. So `refracto merge` saves the sizes
-  with the run, and the dashboard only reads the pictures of older runs.
+- Even that took about 7 seconds for the 190 pictures of a run with 93 changed stories. A Worker waits for six files at a time,
+  and Cloudflare runs several copies of it, which don't share what they remember. So a run is saved with the sizes of its
+  pictures, and with the names of those that are missing. The dashboard then reads two files, however many stories changed. It
+  only looks at the pictures of older runs.
 - Built-in adapters use only the public contracts, enforced by lint.
 - Nothing is built for a hypothetical adapter. Known strains are written down below instead.
 
@@ -321,6 +323,13 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **Nobody accepts an accessibility issue.** People can only ignore it, and they have to say why, in the app and in the
   terminal. The run keeps the reason with the result of each mode, until someone rejects the issue. The Accessibility tab
   shows it next to the issue, whoever gave it. Baselines only remember that the issue is ignored.
+- **The Projects page lists every project that someone can open, by team.** Each team is a block in its own color, with its
+  first three projects and a way to all of them. A project in several teams is in each of their blocks, and a team that has
+  every project anyway has none. A badge says what a project needs, always one of the same four: "Needs review" when the
+  newest run of a branch waits for one, then "Needs a fix" when the newest results were rejected, "Needs setup" before the
+  first results, and "Up to date". That is also the order of the projects. A run that is still going, or that couldn't
+  finish, doesn't change the badge. The server looks for projects and leaves out the rest of each team, because a team can
+  have hundreds.
 - **What isn't built says so.** A source throws `NotImplementedError`, the server answers 501, and the app shows a message.
 
 ## Baseline identity
@@ -1002,8 +1011,10 @@ to connect to it.
   because each run names its approved pictures.
 - **A connected account stays in the browser**, in an encrypted cookie that only works for the person who connected it. So a
   stolen database holds no key to anybody's code. The price is that people connect once in each browser. A token is renewed only
-  when an approval needs it. When GitHub isn't answering, nobody loses their connection.
-- **Its database has only what WorkOS doesn't know**: projects, teams, guests, and who was removed. Who works at a company, and
+  when an approval needs it. When GitHub isn't answering, nobody loses their connection. The key for that works once, and a
+  Worker runs on many computers. So the database lets one of them renew it, and hands the result to the others for ten minutes.
+  The result is encrypted with the old key, which only the cookie has.
+- **Its database has only what WorkOS doesn't know about companies**: projects, teams, guests, and who was removed. Who works at a company, and
   as what, stays in WorkOS, so there is one place to change it. One function, `decideRole`, turns both into a role. The pages,
   the pictures, and the Storybooks all ask it.
 - **Every address names its project**, as in `/projects/<id>/runs/<run>`. The dashboard finds the project first, then asks what the
@@ -1422,6 +1433,11 @@ The diff library, worker count, web server, and terminal review can all change w
 Already approved or in the stack guide: `commander`, `lilconfig`, `axe-core`, `zod`, `@clack/prompts`, `picocolors`, Playwright,
 `pixelmatch` and `pngjs` with `@types/pngjs` for comparing images, and `@aws-sdk/client-s3` and `better-auth` in the
 Cloudflare package only.
+
+Refracto reads Chromium's own screenshots and writes the pictures of differences itself, in `pngFiles.ts`, because that takes
+about a third of the time. `pngjs` reads every other PNG file. `sharp` and `odiff` may be faster still, but each needs a
+program built for every system.
+
 The review app uses Fluent UI v9. Its libraries are development dependencies, because the package ships the built app.
 
 These need approval before the adapters that use them are built:
