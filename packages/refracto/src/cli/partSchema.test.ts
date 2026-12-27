@@ -180,6 +180,7 @@ it.each<[string, object, string]>([
   ["an approval", { results: [{ ...unchanged, decisions: { image: "accepted", violations: null } }] }, "decisions"],
   ["sizes that nobody measured", { pictureSizes: { [image]: [1280, 800] } }, "pictureSizes"],
   ["pictures that nobody looked for", { missingPictures: [image] }, "missingPictures"],
+  ["a run of named stories", { onlyStories: ["button"] }, "named stories only"],
   [
     "a reason to ignore an issue",
     { results: [{ ...unchanged, ignoreReasons: { "color-contrast": "" } }] },

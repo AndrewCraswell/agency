@@ -85,6 +85,10 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       expect((await store.findNewestRun("buttons"))?.id).toBe("2026-01-02")
       expect((await store.findNewestRun("buttons/éclair #1%"))?.id).toBe("2026-01-03")
       expect(await store.findNewestRun("button")).toBeNull()
+
+      await store.saveRun({ ...createRun("2026-01-05"), branch: "buttons", onlyStories: ["button"] })
+
+      expect((await store.findNewestRun("buttons"))?.id).toBe("2026-01-02")
     })
 
     it("starts each change to a run from what the one before it saved", async () => {

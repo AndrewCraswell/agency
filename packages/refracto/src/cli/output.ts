@@ -206,11 +206,17 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
   }
 
   if (summary.passed) {
-    print(colors.green("\nNothing to review."))
+    print(colors.green(run.onlyStories ? "\nNothing to review in these stories." : "\nNothing to review."))
   } else if (summary.changed + summary.new + summary.removed + summary.accessibilityFailures > 0) {
     print(`\nRun ${colors.bold("refracto review")} to go through the results.`)
   } else {
     print("\nFix the stories that failed, then run Refracto again.")
+  }
+
+  const named = describeNamedRun(run)
+
+  if (named) {
+    print(named)
   }
 
   const outdated = isOnMain(run) ? run.results.filter(isRecordOutdated) : []
@@ -224,6 +230,13 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
       }`
     )
   }
+}
+
+/** Says that a run was only about named stories, and how to check the rest. Returns null for a run of every story. */
+export function describeNamedRun({ onlyStories }: RunRecord): string | null {
+  return onlyStories
+    ? `This run is only about the stories you named. Use ${colors.bold("refracto run")} to check every story.`
+    : null
 }
 
 /** Says what a flaky story did this time. */
