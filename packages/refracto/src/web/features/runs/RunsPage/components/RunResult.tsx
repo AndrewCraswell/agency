@@ -9,13 +9,15 @@ export interface RunResultProps {
   run: RunSummary
 }
 
+const QUIET_LABELS = { capturing: "Capturing", replaced: "Replaced", unchanged: "No changes" }
+
 /** How a run is going, and below it what that doesn't say yet. Only a run that someone reviews has a badge. */
 export function RunResult({ run }: RunResultProps) {
   const classes = useRunResultStyles()
   const draft = useDrafts(({ drafts }) => drafts[run.id] ?? EMPTY_DRAFT)
 
-  if (run.outcome === "unchanged" || run.outcome === "capturing") {
-    return <Quiet>{run.outcome === "capturing" ? "Capturing" : "No changes"}</Quiet>
+  if (run.outcome === "unchanged" || run.outcome === "capturing" || run.outcome === "replaced") {
+    return <Quiet>{QUIET_LABELS[run.outcome]}</Quiet>
   }
 
   const details = describeDetails(run, countWithDraft(run, draft))

@@ -5,7 +5,7 @@ import type { Author, RunRecord } from "../../contracts/runRecord.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
 import { readBlob } from "../../engine/blobs.ts"
 import { saveFlakyMark, saveReview, withoutHeldApprovals, type Checkout } from "../../engine/decisions.ts"
-import type { Person, RunDetails, RunStorybook } from "../model.ts"
+import type { Person, RunDetails, RunStorybook, RunSummary } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
 import { findProjects } from "../projects.ts"
 import type { ReviewSource } from "../source.ts"
@@ -18,6 +18,7 @@ import { describePerson, describeRun, summarizeForReview } from "./describeRun.t
 import { describeStartedRun, isCapturing, isRecent } from "./describeStartedRun.ts"
 import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
+import { findReplacedRuns } from "./findReplacedRuns.ts"
 import { createPictureFinder } from "./pictures.ts"
 import { toDecisions } from "./toDecisions.ts"
 
@@ -110,10 +111,22 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     const finished = new Set(runs.map(({ id }) => id))
     const capturing = started.filter((run) => !finished.has(run.id) && isCapturing(run))
 
-    return [
+    const summaries: RunSummary[] = [
       ...capturing.map(describeStartedRun),
       ...(await Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture))))
     ]
+
+    const replaced = findReplacedRuns(summaries)
+
+    return summaries.map((run) => (replaced.has(run.id) ? { ...run, outcome: "replaced" as const } : run))
+  }
+
+  /** The newest run of the same branch, when it replaced this one. */
+  async function findReplacement(run: RunSummary): Promise<string | null> {
+    const saved = run.outcome === "review" ? await loadRuns() : []
+    const others = saved.map(({ id, branch, startedAt }) => ({ id, branch, startedAt, outcome: "unchanged" as const }))
+
+    return findReplacedRuns([run, ...others]).get(run.id) ?? null
   }
 
   return {
@@ -157,8 +170,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       }
 
       const [details, storybook] = await Promise.all([describeRun(run, me, findPicture), describeStorybook(run)])
+      const replacedBy = await findReplacement(details)
 
-      return { ...details, storybook }
+      return { ...details, ...(replacedBy && { outcome: "replaced" }), replacedBy, storybook }
     },
     async listComponents() {
       return listComponents(await loadApprovedState(), findPicture)

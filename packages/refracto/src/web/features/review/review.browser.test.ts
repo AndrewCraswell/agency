@@ -1207,3 +1207,59 @@ async function countMarked(page: Page, firstRow = 0): Promise<number> {
       return count
     }, firstRow)
 }
+
+describe("a run that a newer one replaced", () => {
+  const replacedPage = "/runs/1041b/button--primary"
+
+  it("shows its pictures and comments, without anything to decide, and opens the newest run", async () => {
+    const { page } = await openApp(replacedPage)
+    await waitForPictures(page)
+
+    const names = await page.getByRole("main").getByRole("button").allInnerTexts()
+    expect(names.filter((name) => /Approve|Reject|Flaky|Submit|reviewers/i.test(name))).toEqual([])
+    expect(await page.getByRole("progressbar", { name: "Reviewed" }).count()).toBe(0)
+    expect(await page.getByRole("button", { name: /Reviewers|reviewers/ }).count()).toBe(0)
+    await page.keyboard.press("a")
+    expect(pathOf(page)()).toBe(replacedPage)
+
+    await page.getByRole("button", { name: "Open newest run" }).click()
+    await expect.poll(pathOf(page)).toMatch(/^\/runs\/1042\//)
+    await expect.poll(isShown(page.getByRole("button", { name: "Approve all" }))).toBe(true)
+  })
+
+  it("leaves decisions that weren’t sent to the newest run, where the pictures are the same", async () => {
+    const demo = createDemoSource()
+    let isReplaced = false
+
+    // Until the newer run has results, the older one waits.
+    const waiting = { outcome: "review", replacedBy: null } as const
+
+    const source: ReviewSource = {
+      ...demo,
+      listRuns: async () => {
+        const runs = await demo.listRuns()
+        const older = runs.filter(({ id }) => id !== "1042")
+
+        return isReplaced ? runs : older.map((run) => (run.id === "1041b" ? { ...run, outcome: waiting.outcome } : run))
+      },
+      loadRun: async (id) => {
+        const run = await demo.loadRun(id)
+
+        return run && id === "1041b" && !isReplaced ? { ...run, ...waiting } : run
+      }
+    }
+
+    const { page } = await openApp(replacedPage, { source })
+    await waitForPictures(page)
+    await approveOf(page).click()
+    await expect.poll(progressOf(page)).toMatch(/^1 of /)
+
+    isReplaced = true
+    await page.goto(new URL("/runs/1042", page.url()).href)
+    await expect.poll(progressOf(page)).toBe("20 of 46 reviewed")
+
+    const drafts = await page.evaluate(() => JSON.parse(localStorage.getItem("refracto-drafts") ?? "{}").state.drafts)
+    expect(Object.keys(drafts)).toEqual(["1042"])
+    expect(drafts["1042"].verdicts).toEqual({ "button--primary": { "light-d": "approved" } })
+  })
+})

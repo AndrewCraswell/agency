@@ -35,8 +35,11 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
   /** Which screenshot of the story it was, when there is more than one. */
   const mode = change.size === null && change.shots.length > 1 ? formatMode(shot.modeName, shot.modeSize) : undefined
   const isFlaky = change.flaky !== null
+
   // The last story of a review can be marked by mistake, so taking the mark away works after the review too.
-  const showsFlaky = change.size === null && (isFlaky || (review.isLive && change.needsDecision))
+  const showsFlaky =
+    run.outcome !== "replaced" && change.size === null && (isFlaky || (review.isLive && change.needsDecision))
+
   const flakyProblem = isFlaky ? null : describeFlakyProblem(change)
 
   /** Opens a story at the first screenshot that waits, or at a certain one. */

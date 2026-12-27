@@ -9,6 +9,7 @@ export interface OutcomeBadgeProps {
 const LOOKS: Record<RunOutcome, { label: string; color: BadgeProps["color"] }> = {
   capturing: { label: "Capturing", color: "informative" },
   review: { label: "Needs review", color: "brand" },
+  replaced: { label: "Replaced", color: "informative" },
   unchanged: { label: "No changes", color: "success" },
   rejected: { label: "Changes requested", color: "danger" },
   approved: { label: "Approved", color: "success" },

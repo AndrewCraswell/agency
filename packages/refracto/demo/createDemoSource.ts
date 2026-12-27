@@ -1,5 +1,6 @@
 import { mapValues, omit, orderBy, partition, pick, uniqBy } from "es-toolkit"
 import { plural } from "../src/plural.ts"
+import { findReplacedRuns } from "../src/review/local/findReplacedRuns.ts"
 import type { Issue, Notice, ReviewSubmission, RunDetails, RunSummary, Shot } from "../src/review/model.ts"
 import { notImplemented } from "../src/review/notImplemented.ts"
 import type { ReviewSource } from "../src/review/source.ts"
@@ -14,6 +15,7 @@ import { createDemoProjects } from "./demoProjects.ts"
 import { createDemoReviewers } from "./demoReviewers.ts"
 import { createDemoSettings } from "./demoSettings.ts"
 import type { DemoChange, DemoShot, DemoIssue, DemoRun, DemoComponent, DemoNotice } from "./fixtures.ts"
+import { createReplacedRun, replacedRunConversation } from "./replacedRun.ts"
 
 const PREVIEW_SIZE = 4
 const MAIN_BRANCH = "main"
@@ -38,7 +40,11 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   const now = () => toDemoTime(new Date())
   const project = structuredClone(data.project)
 
-  const runs = structuredClone(isCrowded ? orderBy([...crowd.runs, ...data.runs], ["startedAt"], ["desc"]) : data.runs)
+  const replacedRun = createReplacedRun(data.runs.find(({ id }) => id === RUN_IN_REVIEW)!)
+
+  const runs = structuredClone(
+    orderBy([...(isCrowded ? crowd.runs : []), ...data.runs, replacedRun], ["startedAt"], ["desc"])
+  )
 
   const components = data.components
 
@@ -57,7 +63,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   )
 
   const conversations = createDemoConversations(
-    [...collaboration.conversations, ...(isCrowded ? crowd.conversations : [])],
+    [...collaboration.conversations, replacedRunConversation, ...(isCrowded ? crowd.conversations : [])],
     project.me,
     now
   )
@@ -112,6 +118,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
     const hasAnswered = (myReviewOf(run.id)?.state ?? "waiting") !== "waiting"
     const isOnMain = run.branch === MAIN_BRANCH
+    const replacedBy = findReplacedRuns(runs).get(run.id) ?? null
 
     const [waiting, others] = partition(changes, (change) =>
       change.shots.some((shot) => isShotWaiting({ change, shot }, NO_DECISIONS))
@@ -119,6 +126,8 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
     return {
       ...run,
+      outcome: replacedBy ? "replaced" : run.outcome,
+      replacedBy,
       changes,
       rules: data.rules,
       notCaptured: null,
@@ -199,7 +208,15 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     listRuns: async () =>
       toNow(
         runs.map((run): RunSummary =>
-          omit(describe(run), ["changes", "notCaptured", "progress", "failure", "storybook", "canChangeReview"])
+          omit(describe(run), [
+            "canChangeReview",
+            "changes",
+            "failure",
+            "notCaptured",
+            "progress",
+            "replacedBy",
+            "storybook"
+          ])
         )
       ),
     async loadRun(id) {

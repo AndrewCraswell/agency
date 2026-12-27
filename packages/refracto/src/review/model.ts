@@ -177,7 +177,8 @@ export interface CompanyProjects {
 
 export type Verdict = "approved" | "rejected"
 
-export type RunOutcome = "capturing" | "review" | "unchanged" | "rejected" | "approved" | "failed"
+/** Nobody has to review a run anymore that is `replaced`, because a newer one of its branch has results. */
+export type RunOutcome = "capturing" | "review" | "replaced" | "unchanged" | "rejected" | "approved" | "failed"
 
 export interface StyleChange {
   property: string
@@ -494,6 +495,8 @@ export interface NotCaptured {
 }
 
 export interface RunDetails extends RunSummary {
+  /** The newest run of the branch, for a run that it replaced. */
+  replacedBy: string | null
   /** Every story to decide on, and those that already fail on the main branch, which the counts leave out. */
   changes: readonly Change[]
   /** What each accessibility rule in `passedRules` makes sure of. A story's own rules aren't in it. */

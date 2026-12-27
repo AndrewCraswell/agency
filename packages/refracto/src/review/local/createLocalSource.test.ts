@@ -429,6 +429,66 @@ it("finds the Storybook of each run, and of the one that the library shows", asy
   expect(await source.loadRun("run-2")).toMatchObject({ storybook: { url: "/storybooks/run-2" } })
 })
 
+describe("a run whose branch has a newer one", () => {
+  const issue = createResult({
+    key: "button--primary/default",
+    storyId: "button--primary",
+    title: "Button",
+    outcome: {
+      ...newOutcome,
+      accessibility: { status: "checked", reused: false, strict: false, violations: [{ ...contrast, isNew: true }] }
+    },
+    baseline: null
+  })
+
+  /** The older run changes more than the newer one, which starts a day later. */
+  async function openTwoRuns() {
+    const older = { ...createRun([createChange("card--default"), issue]), branch: "cards" }
+    const approved = { ...createRun([createResult({ title: "Button" })]), id: "main", branch: "main" }
+    const { source, records, blobs } = await openRun({ ...older, startedAt: "2026-07-01T10:00:00.000Z" })
+    await records.saveRun({ ...approved, startedAt: "2026-06-01T10:00:00.000Z" })
+    await blobs.write("new", new Uint8Array(24))
+
+    return {
+      source,
+      addNewer: () =>
+        records.saveRun({
+          ...older,
+          id: "run-2",
+          startedAt: "2026-07-02T10:00:00.000Z",
+          results: [createChange("card--default")]
+        })
+    }
+  }
+
+  it("doesn’t wait for a review anymore, and says which one replaced it", async () => {
+    const { source, addNewer } = await openTwoRuns()
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "review", replacedBy: null })
+
+    await addNewer()
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "replaced", replacedBy: "run-2" })
+    expect(await source.loadRun("run-2")).toMatchObject({ outcome: "review", replacedBy: null })
+    expect((await source.listRuns()).map(({ id, outcome }) => [id, outcome])).toEqual([
+      ["run-2", "review"],
+      ["run-1", "replaced"],
+      ["main", "unchanged"]
+    ])
+    expect(await source.listProjects("")).toMatchObject([{ projects: [{ waiting: { count: 1 } }] }])
+  })
+
+  it("isn’t what the library and the accessibility page call open", async () => {
+    const { source, addNewer } = await openTwoRuns()
+    expect(await source.loadComponent("button")).toMatchObject({ isInReview: true, openChange: { runId: "run-1" } })
+    expect(await source.loadAccessibility()).toMatchObject({ stopped: { runId: "run-1" } })
+
+    await addNewer()
+
+    expect(await source.loadComponent("button")).toMatchObject({ isInReview: false, openChange: null })
+    expect(await source.loadAccessibility()).toMatchObject({ stopped: null })
+  })
+})
+
 describe("submitting a review", () => {
   it("makes approved pictures the new baselines, and remembers who approved them", async () => {
     const { source, records, readBaselines } = await openRun(createRun([createChange("card--new")]))

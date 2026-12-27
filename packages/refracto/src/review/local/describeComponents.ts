@@ -6,6 +6,7 @@ import { backgroundOf, describeModes } from "./describeMode.ts"
 import { describePerson } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
 import { countOpenIssues, findMainRun } from "./findOpenViolations.ts"
+import { listNewestOfBranches } from "./findReplacedRuns.ts"
 import { framePicture } from "./frameContent.ts"
 import type { FindPicture } from "./pictures.ts"
 
@@ -58,7 +59,7 @@ export async function describeComponent(
     return null
   }
 
-  const openRun = runs.find((run) => findComponentsInReview([run]).has(id))
+  const openRun = listNewestOfBranches(runs).find((run) => findComponentsInReview([run]).has(id))
   const openChange = openRun && listChangedStories(openRun).find(([first]) => first && describeStory(first).id === id)
 
   const [summary, stories, versions] = await Promise.all([
@@ -204,7 +205,7 @@ export async function findApprovedPicture(
 }
 
 function findComponentsInReview(runs: readonly RunRecord[]): Set<string> {
-  const waiting = runs
+  const waiting = listNewestOfBranches(runs)
     .filter(({ review }) => !review)
     .flatMap((run) => listChangedStories(run).flat())
     .filter(({ decisions }) => decisions.image === null && decisions.violations === null)

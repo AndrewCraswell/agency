@@ -68,7 +68,7 @@ export async function describeRun(
   run: RunRecord,
   me: Person,
   findPicture: FindPicture
-): Promise<Omit<RunDetails, "storybook">> {
+): Promise<Omit<RunDetails, "replacedBy" | "storybook">> {
   const [summary, changes] = await Promise.all([
     summarizeForReview(run, me, findPicture),
     Promise.all(

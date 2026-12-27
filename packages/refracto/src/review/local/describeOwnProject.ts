@@ -1,6 +1,6 @@
 import { orderBy, uniqBy } from "es-toolkit"
 import type { ComponentSummary, Picture, ProjectSummary, RunSummary } from "../model.ts"
-import { findReplacedRuns, hasResults } from "./findReplacedRuns.ts"
+import { hasResults } from "./findReplacedRuns.ts"
 
 const PICTURE_COUNT = 3
 
@@ -13,9 +13,8 @@ export interface OwnProject {
 
 /** Describes the project that this server shows. */
 export function describeOwnProject({ name, storyCount, runs, components }: OwnProject): ProjectSummary {
-  const replaced = findReplacedRuns(runs)
   const newestFirst = orderBy(runs.filter(hasResults), ["startedAt"], ["desc"])
-  const waiting = newestFirst.filter(({ id, outcome }) => outcome === "review" && !replaced.has(id))
+  const waiting = newestFirst.filter(({ outcome }) => outcome === "review")
   const [newest] = newestFirst
   const [newestWaiting] = waiting
 

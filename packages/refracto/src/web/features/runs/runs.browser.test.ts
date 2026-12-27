@@ -6,7 +6,15 @@ import { withManyWaiting } from "../../testing/sources.ts"
 const openApp = prepareApp()
 
 /** In the order in which they need someone. */
-const RESULTS = ["Needs review", "Changes requested", "Couldn’t finish", "Capturing", "Approved", "No changes"]
+const RESULTS = [
+  "Needs review",
+  "Changes requested",
+  "Couldn’t finish",
+  "Capturing",
+  "Approved",
+  "No changes",
+  "Replaced"
+]
 
 it("shows three reviews first, and every other one after a click", async () => {
   const { page } = await openApp("/runs", { source: withManyWaiting(createDemoSource()) })
@@ -56,6 +64,21 @@ it("says in one column how each run went", async () => {
   expect(await describeResult("Bigger toast text")).toMatch(/^Approved\s+2 screenshots$/)
   expect(await describeResult("Bump Storybook")).toBe("No changes")
   expect(await describeResult("Update icon package")).toBe("Capturing")
+  expect(await describeResult("Try rounder dialog corners")).toBe("Replaced")
+})
+
+it("doesn’t ask anyone to review a run that a newer one replaced", async () => {
+  const { page } = await openApp("/runs")
+  const row = page.getByRole("row").filter({ hasText: "Try rounder dialog corners" })
+  await row.waitFor()
+
+  expect(await row.getByRole("gridcell").nth(3).innerText()).toBe("")
+  expect(await page.getByRole("region", { name: "Waiting for you" }).innerText()).not.toContain("rounder dialog")
+
+  await page.getByRole("tab", { name: "Needs review" }).click()
+  await expect.poll(() => row.count()).toBe(0)
+  await page.getByRole("tab", { name: "Finished" }).click()
+  await expect.poll(() => row.count()).toBe(1)
 })
 
 it("puts the runs that need someone first when it’s sorted by result", async () => {
