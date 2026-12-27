@@ -116,6 +116,9 @@
     },
     "packages/refracto-container": {
       "entry": ["image/server.mjs!"]
+    },
+    "packages/refracto-dashboard": {
+      "entry": ["cloudflare.config.ts!"]
     }
   }
 }
