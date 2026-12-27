@@ -9,7 +9,9 @@ import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
 import type { RunStorybook } from "@better-apps/refracto/review/model"
+import type { ProjectState } from "./database/schema.ts"
 import type { Permission, ProjectAccess } from "./projectAccess.ts"
+import { correctState, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
@@ -20,6 +22,9 @@ const MOST_RUNS = 30
 
 /** The dashboard's addresses that lead to Storybooks. */
 export const STORYBOOKS = "/storybooks/"
+
+/** The list of a project's runs. */
+const RUNS = "/api/runs"
 
 const NO_RUN = "There is no run at this address."
 
@@ -37,6 +42,8 @@ export interface ProjectOptions {
   repository: string
   /** The project's folder in the repository. */
   folder: string
+  /** Where a list of several projects finds how this one is doing. */
+  states?: StateStore
 }
 
 /** Answers for one project. The addresses that it gets are without the project's own part. */
@@ -49,11 +56,11 @@ export interface ProjectPages {
 
 /** What it remembers is about this project alone. */
 export function openProject(options: ProjectOptions): ProjectPages {
-  const { id, name: project, objects, access, storybooks, host, repository, folder } = options
+  const { id, name: project, objects, access, storybooks, host, repository, folder, states } = options
   // Cloudflare keeps a Worker running between requests, so these save reading the same files again.
   const blobs = rememberStarts(imagesIn(objects))
   const address = `/projects/${id}`
-  const runs = runsIn(objects)
+  const runs = watchRuns(runsIn(objects), updateState)
 
   /** Where all Storybooks share one address, code in one can read the others. So a fork's Storybook doesn't open there. */
   const canOpenStorybook = (branch: string) => storybooks.isolatesRuns || !isForkBranch(branch)
@@ -84,6 +91,19 @@ export function openProject(options: ProjectOptions): ProjectPages {
     })
   }
 
+  async function readState(): Promise<ProjectState> {
+    const nobody = { id: "", name: "", email: "", accounts: new Map() }
+    const { newestRun, pictures, waiting } = (await openSource(nobody).listProjects())[0]!.projects[0]!
+
+    return { newestRun, pictures, waiting }
+  }
+
+  async function updateState() {
+    if (states) {
+      await correctState(states, readState)
+    }
+  }
+
   async function openStorybook(runId: string, page: string): Promise<Response> {
     const run = (await runs.loadRun(runId)) ?? (await runs.started.load(runId))
 
@@ -98,7 +118,14 @@ export function openProject(options: ProjectOptions): ProjectPages {
 
   async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
     if (request.method === "GET") {
-      return answerIf(await access.canOpen(reviewer), request, reviewer)
+      const answer = await answerIf(await access.canOpen(reviewer), request, reviewer)
+
+      // The state can be old when the database didn't answer once, or when a run was saved past this server.
+      if (answer.ok && new URL(request.url).pathname === RUNS) {
+        await updateState()
+      }
+
+      return answer
     }
 
     return answerIf(await access.canReview(reviewer), request, reviewer)

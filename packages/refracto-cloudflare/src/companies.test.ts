@@ -21,6 +21,9 @@ import { workosMembers } from "./workosMembers.ts"
 
 const ORIGIN = "https://refracto.example.com"
 const STORYBOOK_RUN = "2026-01-07T12-00-00-000Z"
+
+/** When the project's other run started. */
+const EARLIER = "2025-12-31T00:00:00.000Z"
 const FIVE_MINUTES = 5 * 60_000
 const NO_PROJECT = { message: "There is no such project, or you can’t open it." }
 
@@ -70,7 +73,13 @@ async function addProject(organizationId: string, name: string, isOpenToEveryone
   const id = await records.addProject({ organizationId, name, ...place, isOpenToEveryone })
   const objects = projectObjects(r2Binding(bucket), { organization: organizationId, project: id! })
   await runsIn(objects).saveRun({ ...run, title: `A run of ${name}` })
-  await runsIn(objects).saveRun({ ...run, id: STORYBOOK_RUN, title: `A run of ${name}` })
+  await runsIn(objects).saveRun({
+    ...run,
+    id: STORYBOOK_RUN,
+    title: `A run of ${name}`,
+    branch: "another-branch",
+    startedAt: EARLIER
+  })
   await imagesIn(objects).write(image, picture)
   await objects.write(`${storybookFolder(STORYBOOK_RUN)}${START_PAGE}`, new TextEncoder().encode(name), {
     contentType: "text/html"
@@ -561,6 +570,55 @@ it("lets people with a role that Refracto doesn't know only look", async () => {
 
   expect(await open("dan", shop)).toBe(200)
   expect(await approve("dan", shop)).toBe(403)
+})
+
+describe("how a project is doing", () => {
+  const stateOf = async (project: string) => (await records.findState(project))?.newestRun?.outcome
+
+  it("is known after someone opens its runs, and changes with every review", async () => {
+    expect(await stateOf(shop)).toBeUndefined()
+
+    await ask("cleo", `/projects/${shop}/api/runs`)
+    expect(await records.findState(shop)).toMatchObject({
+      newestRun: { outcome: "review", startedAt: run.startedAt },
+      waiting: { count: 2, startedAt: run.startedAt }
+    })
+
+    expect(await approve("bob", shop)).toBe(200)
+    expect(await records.findState(shop)).toMatchObject({
+      newestRun: { outcome: "approved", startedAt: run.startedAt },
+      waiting: { count: 1, startedAt: EARLIER }
+    })
+    expect(await stateOf(rival)).toBeUndefined()
+  })
+
+  it("shows pictures at the project's own address", async () => {
+    await ask("ada", `/projects/${plans}/api/runs`)
+    const [picture] = (await records.findState(plans))!.pictures
+
+    expect(picture!.url).toMatch(`/projects/${plans}/api/pictures/`)
+    expect((await ask("ada", picture!.url)).status).toBe(200)
+    expect((await ask("cleo", picture!.url)).status).toBe(404)
+  })
+
+  it("isn't corrected for someone who can't open the project", async () => {
+    await ask("eve", `/projects/${shop}/api/runs`)
+
+    expect(await stateOf(shop)).toBeUndefined()
+  })
+
+  it("can be old for a while, but a review always counts", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    await ask("bob", `/projects/${shop}/api/runs`)
+    const away = vi.spyOn(records, "saveState").mockRejectedValue(new Error("The database is away."))
+
+    expect(await approve("bob", shop)).toBe(200)
+    expect(await stateOf(shop)).toBe("review")
+
+    away.mockRestore()
+    await ask("bob", `/projects/${shop}/api/runs`)
+    expect(await stateOf(shop)).toBe("approved")
+  })
 })
 
 it("shows the pictures and signs of a pull request's comment under the project's address", async () => {
