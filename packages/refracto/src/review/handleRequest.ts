@@ -16,7 +16,8 @@ import {
   settingsSchema,
   submissionSchema
 } from "./schemas.ts"
-import { search } from "./search.ts"
+import { SEARCH_KINDS } from "./search/kinds.ts"
+import { search } from "./search/search.ts"
 import type { ReviewSource } from "./source.ts"
 
 /** Answers one request from the review app. It works wherever `Request` and `Response` exist, so tests can call it too. */
@@ -48,7 +49,11 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
         done(source.updateReviewRule(id, await readBody(ruleSchema.partial())))
       )
       .with(["DELETE", "settings", "reviews", "rules", P.string], ([, , , , id]) => done(source.removeReviewRule(id)))
-      .with(["GET", "search"], async () => Response.json(await search(source, searchParams.get("text") ?? "")))
+      .with(["GET", "search"], async () => {
+        const kind = z.enum(SEARCH_KINDS).nullable().parse(searchParams.get("kind"))
+
+        return Response.json(await search(source, { text: searchParams.get("text") ?? "", kind }))
+      })
       .with(["GET", "runs"], async () => Response.json(await source.listRuns()))
       .with(["POST", "runs"], async () => {
         const { branch } = await readBody(z.object({ branch: z.string().min(1) }))

@@ -17,6 +17,7 @@ import { describeProjectModes } from "./describeProjectModes.ts"
 import { describeReviewNote } from "./describeReviewNote.ts"
 import { describePerson, describeRun, summarizeForReview, titleOf } from "./describeRun.ts"
 import { describeStartedRun, isCapturing, isRecent } from "./describeStartedRun.ts"
+import { describeStories } from "./describeStories.ts"
 import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
 import { findReplacedRuns } from "./findReplacedRuns.ts"
@@ -86,8 +87,10 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return run
   }
 
-  const loadApprovedState = async () =>
-    (await loadRuns()).map((run) => ({ ...run, results: run.results.map(withoutHeldApprovals) }))
+  const toApprovedState = (runs: readonly RunRecord[]) =>
+    runs.map((run) => ({ ...run, results: run.results.map(withoutHeldApprovals) }))
+
+  const loadApprovedState = async () => toApprovedState(await loadRuns())
 
   async function describeStorybook(
     run: Pick<RunRecord, "id" | "branch">,
@@ -110,8 +113,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return run ? { ...describeStartedRun(run), storybook: await describeStorybook(run, run) } : null
   }
 
-  async function listRuns() {
-    const [runs, started = []] = await Promise.all([loadRuns(), records.started?.list(MOST_STARTED_RUNS)])
+  async function describeRuns(runs: readonly RunRecord[]) {
+    const started = (await records.started?.list(MOST_STARTED_RUNS)) ?? []
     const finished = new Set(runs.map(({ id }) => id))
     const capturing = started.filter((run) => !finished.has(run.id) && isCapturing(run))
 
@@ -123,6 +126,16 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     const replaced = findReplacedRuns(summaries)
 
     return summaries.map((run) => (replaced.has(run.id) ? { ...run, outcome: "replaced" as const } : run))
+  }
+
+  /** Everything about the project that lists show. It reads the runs only once. */
+  async function describeProject() {
+    const saved = await loadRuns()
+    const approved = toApprovedState(saved)
+    const [runs, components] = await Promise.all([describeRuns(saved), listComponents(approved, findPicture)])
+    const storyCount = countStories(findMainRun(saved))
+
+    return { approved, runs, components, own: describeOwnProject({ name: project, storyCount, runs, components }) }
   }
 
   /** The newest run of the same branch, when it replaced this one. A run of named stories is only about those, so it stays. */
@@ -157,13 +170,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
   return {
     async listProjects(text) {
-      const [runs, components, storyCount] = await Promise.all([
-        listRuns(),
-        loadApprovedState().then((approved) => listComponents(approved, findPicture)),
-        loadRuns().then((records) => countStories(findMainRun(records)))
-      ])
-
-      const own = describeOwnProject({ name: project, storyCount, runs, components })
+      const { own } = await describeProject()
 
       return [{ id: "local", name: null, canCreate: true, teams: [], projects: findProjects([own], text) }]
     },
@@ -187,7 +194,18 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         settings: { ignoreBelowPercent: 0, flakyAfterRuns: null, blocksNewIssues: true }
       }
     },
-    listRuns,
+    async loadSearchable() {
+      const { approved, runs, components, own } = await describeProject()
+
+      return {
+        projects: [{ project: own, teams: [], company: null }],
+        teams: [],
+        runs,
+        components,
+        ...describeStories(approved, findPicture)
+      }
+    },
+    listRuns: async () => describeRuns(await loadRuns()),
     async loadRun(id) {
       const run = await findRun(id)
 

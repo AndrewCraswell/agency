@@ -39,6 +39,7 @@ export async function summarizeForReview(run: RunRecord, me: Person, findPicture
     branch: run.branch,
     isOnMain: isOnMain(run),
     pullRequest: null,
+    commit: describeCommit(run),
     author: run.author && describePerson(run.author),
     // Runs on this computer wait for the person who uses it, and for nobody else.
     reviewers: [describeReviewer(run, me, outcome)],
@@ -57,6 +58,11 @@ export async function summarizeForReview(run: RunRecord, me: Person, findPicture
     },
     preview: await Promise.all(preview.map((results) => describeChange(run, results, findPicture)))
   }
+}
+
+/** Outside a git repository, there is neither an ID nor a message. */
+export function describeCommit({ branch, commit, title }: Pick<RunRecord, "branch" | "commit" | "title">) {
+  return { id: /^[\da-f]{7,}$/.test(commit) ? commit : null, title: title ?? `Run on ${branch}` }
 }
 
 /** Leaves out the parts of the version that say nothing to people. */

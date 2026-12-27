@@ -1,7 +1,13 @@
 import { makeStyles } from "@fluentui/react-components"
 
+/** Here the search has too little space beside everything else. */
+const NARROW = "@media (max-width: 720px)"
+
 export const useTopBarStyles = makeStyles({
   bar: {
+    // What the search finds lies over the page.
+    position: "relative",
+    zIndex: 1,
     display: "grid",
     gridTemplateColumns: "minmax(180px, 1fr) minmax(200px, 480px) minmax(180px, 1fr)",
     alignItems: "center",
@@ -9,8 +15,14 @@ export const useTopBarStyles = makeStyles({
     height: "56px",
     padding: "0 20px 0 28px",
     flex: "none",
-    "@media (max-width: 720px)": { gridTemplateColumns: "auto minmax(0, 1fr) auto", padding: "0 12px" }
+    [NARROW]: { gridTemplateColumns: "auto minmax(0, 1fr) auto", padding: "0 12px" }
   },
+  // What it finds needs more space than the box alone.
+  searching: {
+    gridTemplateColumns: "minmax(auto, 1fr) minmax(200px, 760px) minmax(auto, 1fr)",
+    [NARROW]: { gridTemplateColumns: "minmax(0, 1fr)" }
+  },
+  aside: { [NARROW]: { display: "none" } },
   home: {
     display: "flex",
     alignItems: "center",
@@ -19,6 +31,6 @@ export const useTopBarStyles = makeStyles({
     textDecorationLine: "none",
     justifySelf: "start"
   },
-  name: { "@media (max-width: 720px)": { display: "none" } },
+  name: { [NARROW]: { display: "none" } },
   end: { display: "flex", alignItems: "center", gap: "4px", justifySelf: "end" }
 })

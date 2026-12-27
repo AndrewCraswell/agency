@@ -448,6 +448,8 @@ export interface RunSummary {
   branch: string
   isOnMain: boolean
   pullRequest: { number: number; url: string | null } | null
+  /** What it took pictures of. The ID is null outside a git repository. */
+  commit: { id: string | null; title: string }
   author: Person | null
   reviewers: readonly Reviewer[]
   /** How many approvals the pull request needs. */
@@ -696,10 +698,58 @@ export interface ReviewSettings {
   rules: readonly ReviewRule[]
 }
 
+/** A story without its pictures, because there can be thousands of them. */
+export interface StoryOutline {
+  id: string
+  name: string
+  component: Pick<ComponentReference, "id" | "kind" | "name">
+  /** Where it waits for a review. */
+  openChange: { runId: string; changeId: string } | null
+}
+
+export interface FoundProject {
+  project: ProjectSummary
+  /** Without those that have every project anyway. */
+  teams: readonly Pick<TeamProjects, "id" | "name" | "position">[]
+  /** Null for someone with only one. */
+  company: string | null
+}
+
+export type FoundTeam = Omit<TeamProjects, "projects"> & Pick<FoundProject, "company">
+
+/** What a search shows of a run. */
+export type FoundRun = Pick<
+  RunSummary,
+  "author" | "branch" | "commit" | "id" | "outcome" | "pullRequest" | "startedAt" | "title"
+>
+
+export type SearchResult =
+  | ({ kind: "projects" } & FoundProject)
+  | { kind: "teams"; team: FoundTeam }
+  | { kind: "pullRequests"; run: FoundRun }
+  | { kind: "commits"; run: FoundRun }
+  | { kind: "components"; component: Pick<ComponentSummary, "id" | "kind" | "name" | "picture" | "storyCount"> }
+  | { kind: "stories"; story: StoryOutline; picture: Picture | null }
+
+export type SearchKind = SearchResult["kind"]
+
+export interface SearchQuery {
+  text: string
+  /** The only kind to look for, or null for all of them. */
+  kind: SearchKind | null
+}
+
 export interface SearchResults {
-  runs: readonly { id: string; title: string }[]
-  changes: readonly { runId: string; changeId: string; name: string }[]
-  components: readonly { id: string; name: string }[]
+  /** What someone looked for. */
+  query: SearchQuery
+  /** How many there are of each kind. */
+  counts: Readonly<Record<SearchKind, number>>
+  /** The best ones first. */
+  results: readonly SearchResult[]
+  /** What the results are for, when nothing matches the text that someone typed. */
+  correctedText: string | null
+  /** The results are of other kinds, because nothing of the one that someone chose matches. */
+  isElsewhere: boolean
 }
 
 /** Everything a reviewer sends when they finish a run. */

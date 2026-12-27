@@ -1,7 +1,15 @@
 import { mapValues, omit, orderBy, partition, pick, uniqBy } from "es-toolkit"
 import { plural } from "../src/plural.ts"
 import { findReplacedRuns } from "../src/review/local/findReplacedRuns.ts"
-import type { Issue, Notice, ReviewSubmission, RunDetails, RunSummary, Shot } from "../src/review/model.ts"
+import type {
+  Issue,
+  Notice,
+  ReviewSubmission,
+  RunDetails,
+  RunSummary,
+  Shot,
+  StoryOutline
+} from "../src/review/model.ts"
 import { ReplacedRunError } from "../src/review/replacedRunError.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { countScreenshots, isOpenIssue, isShotWaiting, NO_DECISIONS } from "../src/review/verdicts.ts"
@@ -9,6 +17,7 @@ import collaboration from "./collaboration.ts"
 import crowd from "./crowd.ts"
 import data from "./data.ts"
 import { createDemoClock } from "./demoClock.ts"
+import { describeDemoCommit } from "./demoCommits.ts"
 import { createDemoConversations } from "./demoConversations.ts"
 import { createDemoPeople } from "./demoPeople.ts"
 import { createDemoProjects } from "./demoProjects.ts"
@@ -135,6 +144,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       rules: data.rules,
       notCaptured: null,
       storybook: project.storybook,
+      commit: describeDemoCommit(run),
       isOnMain,
       browser: BROWSER,
       comparedWith: isOnMain ? null : MAIN_BRANCH,
@@ -212,24 +222,57 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       isCrowded
     })
 
+  const listRuns = () =>
+    runs.map((run): RunSummary =>
+      omit(describe(run), [
+        "canChangeReview",
+        "changes",
+        "failure",
+        "notCaptured",
+        "progress",
+        "replacedBy",
+        "storybook"
+      ])
+    )
+
+  /** Stories have the names that runs show, such as "in a form". */
+  function describeStories(): StoryOutline[] {
+    const inReview = runs.filter(({ outcome }) => outcome === "review").toReversed()
+    const names = new Map(runs.flatMap(({ changes }) => changes.map(({ id, subtitle }) => [id, subtitle] as const)))
+    const open = new Map(inReview.flatMap((run) => run.changes.map(({ id }) => [id, run.id] as const)))
+
+    return components.flatMap(({ id, name, kind, stories }) =>
+      stories.map((story) => {
+        const runId = open.get(story.id)
+
+        return {
+          id: story.id,
+          name: names.get(story.id) ?? story.name.toLowerCase(),
+          component: { id, name, kind },
+          openChange: runId ? { runId, changeId: story.id } : null
+        }
+      })
+    )
+  }
+
   return {
+    async loadSearchable() {
+      const { projects, teams } = describeProjects().search()
+
+      return {
+        ...toNow({ projects, teams, runs: listRuns(), components: components.map(summarizeComponent) }),
+        stories: describeStories(),
+        findStoryPicture: async (storyId) => {
+          const story = components.flatMap(({ stories }) => stories).find(({ id }) => id === storyId)
+
+          return Object.values(story?.pictures ?? {})[0] ?? null
+        }
+      }
+    },
     listProjects: async (text) => toNow(describeProjects().list(text)),
     loadTeamProjects: async (id) => toNow(describeProjects().loadTeam(id)),
     loadProject: async () => ({ ...project, settings }),
-    listRuns: async () =>
-      toNow(
-        runs.map((run): RunSummary =>
-          omit(describe(run), [
-            "canChangeReview",
-            "changes",
-            "failure",
-            "notCaptured",
-            "progress",
-            "replacedBy",
-            "storybook"
-          ])
-        )
-      ),
+    listRuns: async () => toNow(listRuns()),
     async loadRun(id) {
       const run = runs.find((candidate) => candidate.id === id)
 

@@ -1,4 +1,4 @@
-import { range, sortBy } from "es-toolkit"
+import { omit, pick, range, sortBy } from "es-toolkit"
 import { describeOwnProject } from "../src/review/local/describeOwnProject.ts"
 import type {
   CompanyProjects,
@@ -8,7 +8,8 @@ import type {
   RunSummary,
   TeamDetails
 } from "../src/review/model.ts"
-import { describeTeam, type Team, type TeamOptions } from "../src/review/projects.ts"
+import { describeTeam, sortProjects, type Team, type TeamOptions } from "../src/review/projects.ts"
+import type { Searchable } from "../src/review/source.ts"
 import data from "./data.ts"
 import { findPerson } from "./demoPeople.ts"
 
@@ -42,6 +43,8 @@ interface DemoProjectOutline {
 export interface DemoProjects {
   list: (text: string) => readonly CompanyProjects[]
   loadTeam: (id: string) => TeamDetails | null
+  /** Everything that a search can find. */
+  search: () => Pick<Searchable, "projects" | "teams">
 }
 
 export interface DemoProjectsOptions {
@@ -235,13 +238,27 @@ export function createDemoProjects({ isCrowded, ...own }: DemoProjectsOptions): 
     )
   }
 
+  const ownFirst = sortBy(teams, [({ isMine }) => !isMine])
+
   return {
+    search: () => ({
+      projects: sortProjects(projects.map(({ project }) => project)).map((project) => {
+        const { teamIds = [] } = projects.find((candidate) => candidate.project === project) ?? {}
+
+        return {
+          project,
+          teams: teams.flatMap((team) => (teamIds.includes(team.id) ? [pick(team, ["id", "name", "position"])] : [])),
+          company: null
+        }
+      }),
+      teams: ownFirst.map((team) => ({ ...omit(describe(team, { showsAll: true }), ["projects"]), company: null }))
+    }),
     list: (text) => [
       {
         id: "contoso",
         name: "Contoso",
         canCreate: true,
-        teams: [...sortBy(teams, [({ isMine }) => !isMine]), NO_TEAM].map((team) => describe(team, { text })),
+        teams: [...ownFirst, NO_TEAM].map((team) => describe(team, { text })),
         projects: []
       }
     ],

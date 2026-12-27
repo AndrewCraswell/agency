@@ -550,6 +550,73 @@ describe("a run whose branch has a newer one", () => {
   })
 })
 
+describe("what a search can find", () => {
+  it("has every story of the main branch once, and says which run asks about it", async () => {
+    const dialog = createResult({ key: "dialog--open/default", storyId: "dialog--open", title: "Overlays/Dialog" })
+    const dark = { ...dialog, key: "dialog--open/dark" }
+
+    const main = {
+      ...createRun([dialog, dark]),
+      id: "run-1",
+      branch: "main",
+      startedAt: "2026-07-20T10:00:00.000Z"
+    }
+
+    const { source, records } = await openRun(main)
+    await records.saveRun({
+      ...createRun([dialog, createChange("tabs--new", { title: "Navigation/Tabs" })]),
+      id: "run-2",
+      branch: "ada/tabs",
+      startedAt: "2026-07-21T10:00:00.000Z"
+    })
+
+    const { projects, teams, stories, runs, components } = await source.loadSearchable()
+
+    expect(stories).toMatchObject([
+      { id: "dialog--open", component: { id: "dialog", name: "Dialog", kind: "Overlays" }, openChange: null },
+      { id: "tabs--new", openChange: { runId: "run-2", changeId: "tabs--new" } }
+    ])
+    expect(projects).toMatchObject([{ project: { name: "shop", isOpen: true }, teams: [] }])
+    expect(teams).toEqual([])
+    expect(runs.map(({ id }) => id)).toEqual(["run-2", "run-1"])
+    expect(components.map(({ name }) => name)).toContain("Dialog")
+  })
+
+  it.each([
+    ["the picture still waits", { image: null, violations: "accepted" }, "run-1"],
+    ["the issues still wait", { image: "accepted", violations: null }, "run-1"],
+    ["everything is accepted", { image: "accepted", violations: "accepted" }, null]
+  ] as const)("says whether a run asks about a story when %s", async (_case, decisions, runId) => {
+    const story = createChange("card--new", {
+      decisions,
+      outcome: {
+        ...newOutcome,
+        accessibility: { ...newOutcome.accessibility, violations: [{ ...contrast, isNew: true }] }
+      }
+    })
+
+    const { source } = await openRun(createRun([story]))
+    const { stories } = await source.loadSearchable()
+
+    expect(stories.find(({ id }) => id === "card--new")?.openChange?.runId ?? null).toBe(runId)
+  })
+
+  it("leaves out a commit’s ID when the project isn’t in a git repository", async () => {
+    const commit = "3f2a91c0d4e5b6a7f8091a2b3c4d5e6f70819203"
+    const withGit = await openRun({ ...createRun([]), branch: "main", commit, title: "Round the corners" })
+
+    const withoutGit = await openRun({
+      ...createRun([]),
+      branch: "unknown",
+      commit: "unknown",
+      title: null
+    })
+
+    expect(await withGit.source.listRuns()).toMatchObject([{ commit: { id: commit, title: "Round the corners" } }])
+    expect(await withoutGit.source.listRuns()).toMatchObject([{ commit: { id: null, title: "Run on unknown" } }])
+  })
+})
+
 describe("submitting a review", () => {
   it("makes approved pictures the new baselines, and remembers who approved them", async () => {
     const { source, records, readBaselines } = await openRun(createRun([createChange("card--new")]))

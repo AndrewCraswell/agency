@@ -61,6 +61,7 @@ A dashboard with one project shows one card. The server of a dashboard for sever
 | Creating a project | A message says that it isn't available | The screens, and an address that saves the project. The database for it is there. Refracto can already [list someone's repositories and find the Storybooks in one](design.md#finding-the-storybooks-in-a-repository) |
 | Opening another project | A message says that it isn't available | The server's part is there: every project has its own address, `/projects/<id>/runs`. The card has to load the app again at that address |
 | Companies | The page shows the companies of someone who has more than one | The invitation to a second company, and the sign-in of a company that has its own |
+| Searching in other projects | It finds their names, but only the pull requests, commits, components, and stories of the open one. What someone opened recently is also only from there | An index of every project that someone can open |
 | Letting everyone from a company in | Left out of the page without projects | Proof that a domain belongs to the company |
 | The menu while no project is open | "Runs", "Library", and the other pages of a project say that they can't load, and the button for your own account is empty | A menu with only what works without a project, and an address that says who is signed in |
 | Names of people in a team who have never signed in | Left out of the team's block | Ask WorkOS for the name when an admin adds someone to a team |

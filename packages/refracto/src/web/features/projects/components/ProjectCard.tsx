@@ -1,13 +1,11 @@
 import { Body1, Button, Card, CardFooter, Subtitle2, tokens } from "@fluentui/react-components"
 import { Clock20Regular, Image20Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import { plural } from "../../../../plural.ts"
 import type { ProjectSummary } from "../../../../review/model.ts"
-import { remainingFeatures } from "../../../../review/notImplemented.ts"
 import { Desk } from "../../../shared/components/Desk/Desk.tsx"
 import { ProjectBadge } from "../../../shared/components/ProjectBadge/ProjectBadge.tsx"
 import { useAge } from "../../../shared/hooks/useAge.ts"
-import { useNotify } from "../../../shared/hooks/useNotify.tsx"
+import { useOpenProject } from "../../../shared/hooks/useOpenProject.ts"
 import { useProjectCardStyles } from "./ProjectCard.styles.ts"
 import { ProjectPictures } from "./ProjectPictures.tsx"
 
@@ -24,18 +22,11 @@ const QUIET = { color: tokens.colorNeutralForeground2 }
 
 export function ProjectCard({ project, tint }: ProjectCardProps) {
   const classes = useProjectCardStyles()
-  const navigate = useNavigate()
-  const notify = useNotify()
+  const openProject = useOpenProject()
   const ageOf = useAge()
-  const { name, pictures, storyCount, newestRun, isOpen } = project
+  const { name, pictures, storyCount, newestRun } = project
 
-  function handleOpen() {
-    if (isOpen) {
-      void navigate({ to: "/runs" })
-    } else {
-      notify({ title: remainingFeatures.otherProjects, intent: "info" })
-    }
-  }
+  const handleOpen = () => openProject(project)
 
   return (
     <Card aria-label={name} focusMode="off" className={classes.card} onClick={handleOpen}>

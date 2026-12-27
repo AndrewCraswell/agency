@@ -1,7 +1,7 @@
 import { groupBy } from "es-toolkit"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { ComponentDetails, ComponentStory, ComponentSummary, ComponentVersion, Picture } from "../model.ts"
-import { describeChange, findChangedAreas, listChangedStories } from "./describeChanges.ts"
+import { describeChange, findChangedAreas, findVerdict, isChange, listChangedStories } from "./describeChanges.ts"
 import { backgroundOf, describeModes } from "./describeMode.ts"
 import { describePerson } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
@@ -205,10 +205,19 @@ export async function findApprovedPicture(
 }
 
 function findComponentsInReview(runs: readonly RunRecord[]): Set<string> {
-  const waiting = listNewestOfBranches(runs)
-    .filter(({ review }) => !review)
-    .flatMap((run) => listChangedStories(run).flat())
-    .filter(({ decisions }) => decisions.image === null && decisions.violations === null)
+  return new Set(listWaitingStories(runs).map(({ results }) => describeStory(results[0]!).id))
+}
 
-  return new Set(waiting.map((result) => describeStory(result).id))
+/** A story of one run, in every mode that it has. */
+export interface SavedStory {
+  run: RunRecord
+  results: readonly StoryResult[]
+}
+
+/** Lists the stories that someone still has to look at. The newest run comes first. */
+export function listWaitingStories(runs: readonly RunRecord[]): SavedStory[] {
+  return listNewestOfBranches(runs)
+    .filter(({ review }) => !review)
+    .flatMap((run) => listChangedStories(run).map((results) => ({ run, results })))
+    .filter(({ run, results }) => results.some((result) => isChange(result) && findVerdict(run, result) === null))
 }
