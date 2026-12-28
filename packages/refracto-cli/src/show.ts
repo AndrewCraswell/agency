@@ -87,12 +87,10 @@ function describeTest({ hasTest, outcome }: StoryResult): TestStatus | null {
     return { status: "failed", steps, failure }
   }
 
-  if (!steps) {
+  if (!outcome.test) {
     return null
   }
 
-  // The page can still fail after its test has passed. A test that ran out of time leaves a step that never passed.
-  const hasPassed = failure === null && steps.every(({ status }) => status === "passed")
-
-  return { status: hasPassed ? "passed" : "failed", steps, failure }
+  // The page can still fail after its test has passed.
+  return { status: failure || outcome.test.isUnfinished ? "failed" : "passed", steps, failure }
 }

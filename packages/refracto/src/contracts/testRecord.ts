@@ -21,6 +21,8 @@ export interface TestRecord {
   steps: readonly TestStep[]
   /** How many steps passed before the first one here, when there were too many to keep. */
   leftOut?: number
+  /** Set when the test was still running as the story failed. Its steps can all have passed. */
+  isUnfinished?: true
   /** Set when the test ended with an error. One that ran out of time has none. */
   failure?: TestFailure
 }
