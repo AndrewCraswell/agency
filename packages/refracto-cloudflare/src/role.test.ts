@@ -1,7 +1,13 @@
 import { expect, it } from "vite-plus/test"
 import { decideRepositoryRole, decideRole, type ProjectGrants, type Role } from "./role.ts"
 
-const NOTHING: ProjectGrants = { isRemoved: false, isOpenToEveryone: false, isInAudience: false, guestRole: null }
+const NOTHING: ProjectGrants = {
+  isRemoved: false,
+  isInvited: false,
+  isOpenToEveryone: false,
+  isInAudience: false,
+  guestRole: null
+}
 
 it.each<[string, Role | null, Partial<ProjectGrants>, Role | null]>([
   ["a stranger can't open an open project", null, { isInAudience: true }, null],
@@ -13,7 +19,15 @@ it.each<[string, Role | null, Partial<ProjectGrants>, Role | null]>([
   ["an invitation takes nothing away", "reviewer", { isInAudience: true, guestRole: "viewer" }, "reviewer"],
   ["someone removed stays out after joining again", "reviewer", { isRemoved: true, isInAudience: true }, null],
   ["a removed admin is no admin any more", "admin", { isRemoved: true, isInAudience: true }, null],
-  ["someone removed can be invited to one project", "reviewer", { isRemoved: true, guestRole: "viewer" }, "viewer"]
+  ["someone removed can be invited to one project", "reviewer", { isRemoved: true, guestRole: "viewer" }, "viewer"],
+  ["someone invited stays out until they join", "reviewer", { isInvited: true, isInAudience: true }, null],
+  ["an invited admin is no admin yet", "admin", { isInvited: true, isInAudience: true }, null],
+  [
+    "someone invited keeps the project that they are a guest of",
+    "admin",
+    { isInvited: true, guestRole: "viewer" },
+    "viewer"
+  ]
 ])("%s", (_, companyRole, grants, expected) => {
   expect(decideRole(companyRole, { ...NOTHING, ...grants })).toBe(expected)
 })

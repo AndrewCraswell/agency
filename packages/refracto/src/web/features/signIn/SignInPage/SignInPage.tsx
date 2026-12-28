@@ -38,7 +38,7 @@ export function SignInPage() {
   }
 
   if (by === "email") {
-    return <EmailSignIn onSignedIn={openApp} onBack={() => setParams({ by: null })} />
+    return <EmailSignIn page={page} onSignedIn={openApp} onBack={() => setParams({ by: null })} />
   }
 
   return <ChooseWay page={page} wasInterrupted={problem === "interrupted"} onEmail={openEmail} />

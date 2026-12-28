@@ -149,6 +149,28 @@ export const guests = sqliteTable(
 )
 
 /**
+ * People who were invited and haven't answered yet. WorkOS sends the emails and knows how long each one works. This keeps what
+ * else an admin chose, and says that the person isn't in the company yet.
+ */
+export const invitations = sqliteTable(
+  "invitations",
+  {
+    /** The same as at WorkOS. */
+    id: text().primaryKey(),
+    organizationId: partOf(() => organizations.id),
+    /** In small letters. */
+    email: text().notNull(),
+    role: text({ enum: ["admin", "reviewer", "viewer"] }).notNull(),
+    /** A team can be gone by the time that they answer. */
+    teamIds: text({ mode: "json" }).$type<readonly string[]>().notNull(),
+    /** The name of the person who invited them, as it was then. */
+    invitedBy: text().notNull(),
+    expiresAt: integer({ mode: "timestamp_ms" }).notNull()
+  },
+  (table) => [unique("invitations_email").on(table.organizationId, table.email)]
+)
+
+/**
  * People whom an admin removed. Someone with the company's own address could join again by themselves, so this keeps them out
  * until an admin invites them.
  */

@@ -116,9 +116,13 @@ In WorkOS:
   goes to an address, so nobody may sign in with one that isn't theirs.
 - Let access tokens last 5 minutes. Someone who loses their access keeps their pages for as long as that.
 - Add the roles `admin`, `reviewer`, and `viewer`. Someone with any other role can only look.
+- Set the address for invitations to `<ADDRESS>/invitation`. The emails lead there. Without it, people still get in, but
+  not into the teams that an admin chose, and the list keeps calling them invited.
 
 Every address of a project starts with `/projects/<id>/`. To save a project's runs from GitHub, set `REFRACTO_ADDRESS`
-to `<ADDRESS>/projects/<id>`, so that the links in its pull requests lead there.
+to `<ADDRESS>/projects/<id>`, so that the links in its pull requests lead there. A repository can have several projects.
+Each one that has its ID in this address gets a comment and statuses of its own on a pull request, named after its
+folder.
 
 To change the tables, edit `src/database/schema.ts` and run `pnpm db:generate --name <what changed>`.
 
