@@ -211,6 +211,11 @@ export interface RunRecord {
   missingPictures?: readonly string[]
   /** The rules that stories in this run pass. A rule that a story brings itself isn't here. */
   passedRules?: Readonly<Record<string, RuleDetails>>
+  /**
+   * Approvals of a project's first pictures that left something open, the oldest first. They aren't the review, which only
+   * comes once nothing is open.
+   */
+  earlyApprovals?: readonly RunReview[]
   /** Null until someone submits a review. */
   review: RunReview | null
 }
