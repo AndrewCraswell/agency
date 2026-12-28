@@ -1,9 +1,9 @@
 import { Body1Strong, Button, Card, Title3, tokens } from "@fluentui/react-components"
 import { ArrowLeft20Regular, Warning24Filled } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import type { Change, RunDetails } from "../../../../../review/model.ts"
 import { Hint } from "../../../../shared/components/Hint/Hint.tsx"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { describeCause, haveAllNotLoaded, nameOf } from "../FirstPicturesPage.utils.ts"
 import { useBrokenStoriesStyles } from "./BrokenStories.styles.ts"
 
@@ -16,7 +16,6 @@ export interface BrokenStoriesProps {
 /** The stories that have no picture to approve, and what went wrong in each. */
 export function BrokenStories({ run, broken, onBack }: BrokenStoriesProps) {
   const classes = useBrokenStoriesStyles()
-  const navigate = useNavigate()
 
   return (
     <>
@@ -41,19 +40,27 @@ export function BrokenStories({ run, broken, onBack }: BrokenStoriesProps) {
                 </Body1Strong>
                 <Quiet isTruncated>{describeCause(change)}</Quiet>
               </span>
-              <Button
-                aria-label={`Open story ${nameOf(change)}`}
-                className={classes.open}
-                onClick={() =>
-                  navigate({ to: "/runs/$runId/$changeId", params: { runId: run.id, changeId: change.id } })
-                }
-              >
-                Open story
-              </Button>
+              <OpenStoryButton runId={run.id} change={change} />
             </Card>
           </li>
         ))}
       </ul>
     </>
+  )
+}
+
+interface OpenStoryButtonProps {
+  runId: string
+  change: Change
+}
+
+function OpenStoryButton({ runId, change }: OpenStoryButtonProps) {
+  const classes = useBrokenStoriesStyles()
+  const link = usePageLink({ to: "/runs/$runId/$changeId", params: { runId, changeId: change.id } })
+
+  return (
+    <Button as="a" {...link} aria-label={`Open story ${nameOf(change)}`} className={classes.open}>
+      Open story
+    </Button>
   )
 }

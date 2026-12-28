@@ -20,6 +20,8 @@ const ORIGIN = "https://refracto.example.com"
 async function startFakeGithub() {
   const commits: { branch: string; author: string; content: string }[] = []
   const trouble = { status: 0 }
+  /** What GitHub knows about the branch of the run. */
+  const pullRequests: { state: string; closedAt: string | null }[] = []
 
   const server = createServer(async (request, response) => {
     const person = request.headers.authorization?.replace("Bearer token-of-", "") ?? ""
@@ -47,6 +49,14 @@ async function startFakeGithub() {
       send(200, {})
     } else if (trouble.status) {
       send(trouble.status, { message: "Try again later" })
+    } else if (request.url === "/graphql") {
+      const nodes = pullRequests.map((pullRequest) => ({
+        ...pullRequest,
+        headRefOid: "abc",
+        headRepositoryOwner: { login: "ada" }
+      }))
+
+      send(200, { data: { repository: { head0: { nodes } } } })
     } else if (request.url === "/repos/ada/shop") {
       send(200, { permissions: { push: person === "ada" } })
     } else {
@@ -63,7 +73,7 @@ async function startFakeGithub() {
     throw new Error("Expected a listening TCP server")
   }
 
-  return { commits, trouble, url: `http://127.0.0.1:${address.port}` }
+  return { commits, pullRequests, trouble, url: `http://127.0.0.1:${address.port}` }
 }
 
 const SHOP = { organization: "contoso", project: "shop", repository: "ada/shop" }
@@ -172,6 +182,7 @@ async function openDashboardOf(
     approve,
     bucket,
     commits: github.commits,
+    pullRequests: github.pullRequests,
     trouble: github.trouble,
     send,
     saveRun,
@@ -239,6 +250,66 @@ it("shows runs and pictures to people who can see the repository", async () => {
   expect((await send(`/api/runs/${run.id}/record`, "eve")).status).toBe(403)
   expect((await send(`/api/runs/${run.id}/record`, "bob")).status).toBe(200)
   expect((await send("/runs", "bob")).headers.get("content-security-policy")).toBe("frame-ancestors 'none'")
+})
+
+it("stops asking for a review once the pull request is merged, and takes no more decisions", async () => {
+  const { approve, commits, loadRun, pullRequests, send } = await openDashboard()
+
+  const readOutcomes = async (): Promise<string[]> => {
+    const runs: { outcome: string }[] = await (await send("/api/runs", "bob")).json()
+
+    return runs.map(({ outcome }) => outcome)
+  }
+
+  pullRequests.push({ state: "MERGED", closedAt: "2026-01-02T00:00:00Z" })
+
+  expect(await readOutcomes()).toEqual(["closed"])
+  expect(await loadRun()).toMatchObject({ isClosed: true })
+
+  const refused = await approve("ada")
+  expect(refused.status).toBe(409)
+  expect(await refused.json()).toMatchObject({ message: expect.stringContaining("merged or closed") })
+  expect(commits).toEqual([])
+})
+
+it("finds an older run whose pull request was merged, although nobody has listed it since", async () => {
+  const { loadRun, pullRequests, send } = await openDashboard()
+
+  const find = async (state: string): Promise<string[]> => {
+    const runs: { id: string }[] = await (await send(`/api/runs?state=${state}`, "bob")).json()
+
+    return runs.map(({ id }) => id)
+  }
+
+  pullRequests.push({ state: "MERGED", closedAt: "2026-01-02T00:00:00Z" })
+
+  expect(await find("review")).toEqual([])
+  expect(await find("closed")).toEqual([run.id])
+  expect(await loadRun()).toMatchObject({ isClosed: true })
+})
+
+it("says that a run is closed when a program reads it first", async () => {
+  const { pullRequests, send } = await openDashboard()
+  pullRequests.push({ state: "MERGED", closedAt: "2026-01-02T00:00:00Z" })
+
+  expect(await (await send(`/api/runs/${run.id}/record`, "bob")).json()).toMatchObject({
+    outcome: "closed",
+    run: { id: run.id, isClosed: true }
+  })
+})
+
+it("marks no story as flaky from a page that was open before the merge", async () => {
+  const { commits, pullRequests, send } = await openDashboard()
+  pullRequests.push({ state: "MERGED", closedAt: "2026-01-02T00:00:00Z" })
+
+  const refused = await send(`/api/runs/${run.id}/flaky-stories`, "ada", {
+    method: "PUT",
+    headers: { "content-type": "application/json", origin: ORIGIN },
+    body: JSON.stringify({ storyIds: ["button--primary"], isFlaky: true })
+  })
+
+  expect(refused.status).toBe(409)
+  expect(commits).toEqual([])
 })
 
 it.each([429, 502])("doesn't lock anyone out when GitHub answers with %i", async (status) => {

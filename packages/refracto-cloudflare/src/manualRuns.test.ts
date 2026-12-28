@@ -86,6 +86,7 @@ beforeEach(() => {
           return proposalResult
         }
       }),
+      findPullRequests: async () => new Map(),
       repositories: () =>
         repositoriesWith(
           { [WORKFLOW_PATH]: workflow },

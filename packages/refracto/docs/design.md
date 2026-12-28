@@ -348,6 +348,13 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   an empty object for each run in `branches/<branch>/`, so that takes one request, however many runs other branches had since. The server
   takes no more decisions on a replaced run, not even from a page that was open before. Decisions that someone hasn't sent
   yet move to the newest run, for every picture that is exactly the same there.
+- **A run stops waiting once its pull request is merged or closed.** It says "Closed", and takes no more decisions, just like a
+  replaced one. The server has no account to follow pull requests with. So it looks with the account of whoever opens the
+  runs, with one request for all branches that wait, at most once a minute. The run keeps the answer, so the Projects page
+  and the terminal don't have to ask. When someone opens the pull request again, the run waits again. A branch can go on
+  after its pull request, and what it changes then waits as usual. Without an answer, every run stays as it is.
+- **The list of runs leaves out replaced ones.** The newest run of the branch stands for them, and a link to an older one
+  still opens it.
 - **A new project starts with what someone worked on last.** The page chooses the newest repository that they can push to, and
   its first Storybook without a project. Everything that is missing before that is a page of its own: an organization to
   create it in, the connection to the code, and an account that lets Refracto in. What someone chose is in the address,
@@ -417,6 +424,7 @@ Upgrading the browser in its own pull request keeps upgrade differences apart fr
 | Images, named by the SHA-256 of the PNG file | `.refracto/images/`, or `images/` in R2 | No, unless a team commits its local folder |
 | Small copies of images wider than 640 pixels, as WebP | Beside the images, or `previews/` in R2 | No |
 | Baseline manifest: one sorted line per story and mode, with its image hash, its ignored accessibility issues, and how it fails on main | `.refracto/baselines/<environment>.json` | Yes |
+| [What runs let pass](#what-a-projects-runs-let-pass) | `.refracto/settings.json` | Yes |
 | Run records and review decisions | `.refracto/runs/`, or `runs/` in R2 | No |
 
 In R2, each project has a folder of its own, `<organization>/<project>/`, and the names above are inside it. `projectObjects`
@@ -730,7 +738,32 @@ approval.
   are skipped tests.
 
 "Unstable" is something else: Refracto itself saw two captures disagree. That is only a label, and the story still needs a
-review.
+review, unless [the project's settings](#what-a-projects-runs-let-pass) say otherwise.
+
+## What a project's runs let pass
+
+Three settings are in `.refracto/settings.json`, in the project's folder:
+
+| Setting | Without the file | What it does |
+|---|---|---|
+| `ignoreBelowPercent` | 0 | A change that covers a smaller share of the picture passes |
+| `flakyAfterRuns` | `null`, for never | A story that was unstable in this many of the last 50 runs counts as flaky |
+| `blocksNewIssues` | `true` | New accessibility issues need a decision |
+
+- **They are in git,** like approvals. So a change to them is reviewed, belongs to its branch, and can be reverted. The
+  dashboard opens a pull request with the person's own GitHub account. The project's folder already has `.refracto`, and
+  `refracto.config.ts` is code, which nothing should rewrite.
+- **A run applies them after it has compared everything** (`applyChecks.ts`). What it saves for `--only-changed` is from
+  before that, so a story that only passed because of a setting is captured again next time, and a stricter setting works at
+  once.
+- **A small change never moves the approved picture.** Every run compares with the same one, so small changes that add up
+  need a review once they are large enough together.
+- **Only a story with an approved picture becomes flaky by itself,** as when a person marks it. Nothing is written to the
+  baselines, so the story stops being flaky when it has behaved for long enough.
+- **The last 50 runs are those of the main branch,** and the one that is looking. On someone's own computer, they are the
+  runs there. `cache/unstable.json` has them, because CI keeps no run records. Runs of a few named stories don't count.
+- **Issues that don't block are still listed,** with those that the project had already. A story with `test: "error"` allows
+  none, whatever the settings say.
 
 ## Publishing the Storybook
 
@@ -902,7 +935,9 @@ Any repository calls the check with one `uses:` line. [Its README](../action/REA
 - **One machine does everything for up to 400 pictures.** Starting others takes up to 47 seconds, however many there are. So
   a larger run gets a machine for every 150 pictures, up to 16. `refracto ci parts` decides this.
 - **Nothing is stored outside of the CI service.** Its cache keeps the installed packages, the approved pictures, and the
-  main branch's results. The main branch never starts from the last two, so nothing outdated stays in them.
+  main branch's results. The main branch never starts from the results. It does start with the approved pictures, because
+  nothing draws one anymore when a small change to its story [passed](#what-a-projects-runs-let-pass). Before it saves them,
+  it deletes those that neither the baselines nor its own run name.
 - **A pull request captures only [what can have changed](#capturing-only-what-can-have-changed).** Only the main branch saves
   its results, so a pull request can't change what another one compares with. When several machines share a run, they all
   restore the results that the first one found.

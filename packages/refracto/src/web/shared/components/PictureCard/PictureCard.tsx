@@ -1,6 +1,9 @@
-import { Body1Strong, Button, Card, CardFooter } from "@fluentui/react-components"
+import { Body1Strong, Card, CardFooter, mergeClasses } from "@fluentui/react-components"
 import type { ReactNode } from "react"
 import type { Picture } from "../../../../review/model.ts"
+import type { PageAddress } from "../../hooks/usePageLink.ts"
+import { useCoverLinkStyles } from "../CoverLink/CoverLink.styles.ts"
+import { CoverLink } from "../CoverLink/CoverLink.tsx"
 import { Desk } from "../Desk/Desk.tsx"
 import { MissingPicture } from "../MissingPicture/MissingPicture.tsx"
 import { PictureSheet } from "../PictureSheet/PictureSheet.tsx"
@@ -15,17 +18,19 @@ export interface PictureCardProps {
   fact: string
   /** What stands beside the name. */
   children?: ReactNode
-  onOpen: () => void
+  /** Its page. */
+  address: PageAddress
 }
 
 const LARGEST_SCALE = 1.2
 
 /** A component as one large picture. */
-export function PictureCard({ name, kind, picture, fact, children, onOpen }: PictureCardProps) {
+export function PictureCard({ name, kind, picture, fact, children, address }: PictureCardProps) {
   const classes = usePictureCardStyles()
+  const cover = useCoverLinkStyles()
 
   return (
-    <Card aria-label={name} focusMode="off" className={classes.card} onClick={onOpen}>
+    <Card aria-label={name} focusMode="off" className={mergeClasses(cover.card, classes.card)}>
       <Desk kind={kind} height={164}>
         {picture ? (
           <PictureSheet picture={picture} width={200} height={128} maxScale={LARGEST_SCALE} />
@@ -35,18 +40,11 @@ export function PictureCard({ name, kind, picture, fact, children, onOpen }: Pic
       </Desk>
       <CardFooter className={classes.footer}>
         <span className={classes.words}>
-          <Button
-            appearance="transparent"
-            className={classes.title}
-            onClick={(event) => {
-              event.stopPropagation()
-              onOpen()
-            }}
-          >
-            <Body1Strong wrap={false} truncate>
+          <CoverLink address={address}>
+            <Body1Strong block wrap={false} truncate className={classes.title}>
               {name}
             </Body1Strong>
-          </Button>
+          </CoverLink>
           <Quiet>{fact}</Quiet>
         </span>
         {children}

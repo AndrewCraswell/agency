@@ -10,12 +10,12 @@ export const useFirstProblemStyles = makeStyles({
   card: {
     display: "block",
     position: "relative",
+    isolation: "isolate",
     height: "268px",
     padding: "0",
     background: BEAM,
     borderRadius: tokens.borderRadius2XLarge,
     boxShadow: "0 12px 32px rgba(15, 60, 130, .28)",
-    cursor: "pointer",
     ":hover": { background: BEAM },
     ":active": { background: BEAM },
     [PHONE]: { height: "auto" }
@@ -28,15 +28,15 @@ export const useFirstProblemStyles = makeStyles({
     height: "100%",
     padding: "28px 0 28px 32px",
     boxSizing: "border-box",
-    position: "relative",
-    zIndex: 5,
     [PHONE]: { width: "100%", height: "auto", padding: "208px 20px 20px" }
   },
   title: { margin: "0", textWrap: "balance", ...clampLines(2) },
   text: { textWrap: "pretty", ...clampLines(3) },
   space: { flex: "1" },
+  // Below the words, which can't have a position, because the link in them covers the whole card.
   pictures: {
     position: "absolute",
+    zIndex: "-1",
     inset: "0",
     overflow: "hidden",
     borderRadius: "inherit",

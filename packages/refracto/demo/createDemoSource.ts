@@ -4,6 +4,7 @@ import { findReplacedRuns } from "../src/review/local/findReplacedRuns.ts"
 import type {
   Issue,
   Notice,
+  ProjectChecks,
   ReviewSubmission,
   RunDetails,
   RunSummary,
@@ -39,6 +40,7 @@ const PREVIEW_SIZE = 4
 const MAIN_BRANCH = "main"
 const BROWSER = "Chromium 151"
 const RUN_IN_REVIEW = "1042"
+const SAMPLE_SIZE = 3
 const RUN_IN_PROGRESS = "1044"
 
 /** Higher than the number of any other run. */
@@ -101,7 +103,14 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   const problems = data.problems
   const evidence: Readonly<Record<string, string>> = data.flakyEvidence
   const flaky = new Set(Object.keys(evidence))
-  let settings = project.settings
+
+  let checks: ProjectChecks = {
+    settings: { ignoreBelowPercent: 0.1, flakyAfterRuns: 3, blocksNewIssues: true },
+    repository: "contoso/web-ui",
+    proposal: null,
+    refusal: null
+  }
+
   let details = createDemoDetails(project.name)
   const organization = createDemoOrganization()
   /** Who can open the projects that someone moved. The demo's own project has that in its details. */
@@ -179,16 +188,27 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
   const describeFlaky = (id: string) => (flaky.has(id) ? { evidence: evidence[id] ?? null } : null)
 
+  const describeChange = (change: DemoRun["changes"][number]) => ({
+    ...change,
+    issues: change.issues.map(describeIssue),
+    shots: change.shots.map((shot) => describeShot(shot, change)),
+    needsDecision: true,
+    failsOnMain: false,
+    failure: null,
+    flaky: describeFlaky(change.id)
+  })
+
+  /** A few stories for the runs that changed none. */
+  function describeSamples() {
+    const approved = runs.filter(({ outcome }) => outcome === "approved").flatMap(({ changes }) => changes)
+
+    return uniqBy(approved, ({ kind }) => kind)
+      .slice(0, SAMPLE_SIZE)
+      .map(describeChange)
+  }
+
   function describe(run: DemoRun): RunDetails {
-    const changes = run.changes.map((change) => ({
-      ...change,
-      issues: change.issues.map(describeIssue),
-      shots: change.shots.map((shot) => describeShot(shot, change)),
-      needsDecision: true,
-      failsOnMain: false,
-      failure: null,
-      flaky: describeFlaky(change.id)
-    }))
+    const changes = run.changes.map(describeChange)
 
     const hasAnswered = (myReviewOf(run.id)?.state ?? "waiting") !== "waiting"
     const isOnMain = run.branch === MAIN_BRANCH
@@ -215,7 +235,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       canChangeReview: hasAnswered && (run.outcome === "review" || submitted.has(run.id)),
       isFirst: false,
       counts: countScreenshots(changes, NO_DECISIONS),
-      preview: [...waiting, ...others].slice(0, PREVIEW_SIZE)
+      preview: run.outcome === "unchanged" ? describeSamples() : [...waiting, ...others].slice(0, PREVIEW_SIZE)
     }
   }
 
@@ -349,7 +369,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     ...newProjects.actions,
     listRepositories: async (accountId) => toNow(await newProjects.actions.listRepositories(accountId)),
     findStorybooks: async (repository) => toNow(await newProjects.actions.findStorybooks(repository)),
-    loadProject: async () => ({ ...project, name: details.name, settings }),
+    loadProject: async () => ({ ...project, name: details.name }),
     loadProjectDetails: async () => ({
       ...details,
       organization: { name: organization.readName(), teams: listTeams() }
@@ -530,8 +550,17 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       }
     },
     invite: async () => undefined,
-    async saveSettings(next) {
-      settings = next
+    loadChecks: async () => checks,
+    async openChecksPullRequest(settings) {
+      const pullRequest = {
+        title: `Change the Refracto settings of ${details.name}`,
+        number: 128_995,
+        url: "https://github.com/contoso/web-ui/pull/128995"
+      }
+
+      checks = { ...checks, proposal: { settings, pullRequest } }
+
+      return { kind: "opened", pullRequest }
     },
     ...teamSettings.actions,
     async updateReviewSettings(change) {

@@ -14,7 +14,7 @@ const items = reviewRun.changes.map((change, index): PictureListEntry => ({
   subtitle: change.subtitle,
   isCurrent: index === 1,
   status: index < 3 ? <StatusIcon status="warning" /> : undefined,
-  onOpen: fn()
+  address: { to: "/runs/$runId/$changeId", params: { runId: reviewRun.id, changeId: change.id } }
 }))
 
 const meta = {

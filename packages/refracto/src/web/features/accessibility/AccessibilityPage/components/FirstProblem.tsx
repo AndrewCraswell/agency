@@ -9,9 +9,11 @@ import {
   webLightTheme
 } from "@fluentui/react-components"
 import { ArrowRight20Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
+import { useId } from "react"
 import type { Problem } from "../../../../../review/model.ts"
+import { useCoverLinkStyles } from "../../../../shared/components/CoverLink/CoverLink.styles.ts"
 import { PictureSheet } from "../../../../shared/components/PictureSheet/PictureSheet.tsx"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { listComponents } from "../../describeIssues.ts"
 import { ColorSample } from "./ColorSample.tsx"
 import { useFirstProblemStyles } from "./FirstProblem.styles.ts"
@@ -35,31 +37,35 @@ const names = new Intl.ListFormat("en-GB", { type: "conjunction" })
 /** The change that clears the most, with where it shows up. */
 export function FirstProblem({ problem, featuredIssueIds }: FirstProblemProps) {
   const classes = useFirstProblemStyles()
-  const navigate = useNavigate()
+  const cover = useCoverLinkStyles()
+  const titleId = useId()
   const { id, title, colors, issues } = problem
   const pictures = featuredIssueIds.flatMap((issueId) => issues.filter((issue) => issue.id === issueId))
 
-  const handleOpen = () =>
-    navigate({ to: "/accessibility/$problemId", params: { problemId: id }, search: { issue: issues[0]?.id } })
+  const link = usePageLink({
+    to: "/accessibility/$problemId",
+    params: { problemId: id },
+    search: { issue: issues[0]?.id }
+  })
 
   return (
     <FluentProvider theme={webDarkTheme} className={classes.provider}>
-      <Card focusMode="off" aria-label={title} className={classes.card} onClick={handleOpen}>
+      <Card focusMode="off" aria-label={title} className={classes.card}>
         <div className={classes.words}>
-          <Title2 as="h3" className={classes.title}>
+          <Title2 as="h3" id={titleId} className={classes.title}>
             {title}
           </Title2>
           <Body1 className={classes.text}>{describeReach(problem)}</Body1>
           <span className={classes.space} />
           <FluentProvider theme={webLightTheme} className={classes.provider}>
             <Button
+              as="a"
+              {...link}
+              aria-describedby={titleId}
               size="large"
               icon={<ArrowRight20Regular />}
               iconPosition="after"
-              onClick={(event) => {
-                event.stopPropagation()
-                void handleOpen()
-              }}
+              className={cover.button}
             >
               {issues.some(({ fix }) => fix) ? "See the fix" : "See where it is"}
             </Button>

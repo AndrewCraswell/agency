@@ -1,7 +1,7 @@
 import { Body1, Button, Subtitle1 } from "@fluentui/react-components"
 import { PeopleTeam48Regular } from "@fluentui/react-icons"
 import { useDocumentTitle } from "@mantine/hooks"
-import { useNavigate, useParams } from "@tanstack/react-router"
+import { useParams } from "@tanstack/react-router"
 import { omit } from "es-toolkit"
 import { plural } from "../../../../plural.ts"
 import { findProjects } from "../../../../review/projects.ts"
@@ -13,6 +13,7 @@ import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
 import { NewProjectButton } from "../../../shared/components/NewProjectButton/NewProjectButton.tsx"
 import { Placeholder } from "../../../shared/components/Placeholder/Placeholder.tsx"
 import { CardsSkeleton } from "../../../shared/components/skeletons/CardsSkeleton.tsx"
+import { usePageLink } from "../../../shared/hooks/usePageLink.ts"
 import { useRecordOpened } from "../../../shared/hooks/useRecordOpened.ts"
 import { NothingFound } from "../components/NothingFound.tsx"
 import { CARD_WIDTH, ProjectGrid } from "../components/ProjectGrid.tsx"
@@ -27,7 +28,7 @@ const MOST_COLUMNS = 4
 export function TeamProjectsPage() {
   const classes = useTeamProjectsPageStyles()
   const { teamId = "" } = useParams({ strict: false })
-  const navigate = useNavigate()
+  const projectsLink = usePageLink({ to: "/projects" })
   const { currentData: team, error, isFetching, refetch } = useGetTeamProjectsQuery(teamId)
   const { filter, onFilterChange } = useProjectFilter()
   const look = team && describeTeamLook(team)
@@ -43,7 +44,7 @@ export function TeamProjectsPage() {
         icon={<PeopleTeam48Regular />}
         title="This team doesn’t exist"
         actions={
-          <Button appearance="primary" onClick={() => navigate({ to: "/projects" })}>
+          <Button as="a" appearance="primary" {...projectsLink}>
             Back to projects
           </Button>
         }

@@ -2,22 +2,27 @@ import type { Change } from "../../../../review/model.ts"
 import { leadShot } from "../../state/review.ts"
 import { tintOf } from "../../surfaces.ts"
 import { PictureSheet, sheetOf } from "../PictureSheet/PictureSheet.tsx"
+import { StatusIcon, type Status } from "../StatusIcon/StatusIcon.tsx"
 import { usePictureStackStyles } from "./PictureStack.styles.ts"
 
 export interface PictureStackProps {
   changes: readonly Change[]
+  /** An icon on the corner of the pictures. */
+  status?: Status | undefined
 }
 
 const MOST_PICTURES = 3
+const PRINT_WIDTH = 56
 const STEP = 14
 
 /** A few pictures from a run, stacked like prints. */
-export function PictureStack({ changes }: PictureStackProps) {
+export function PictureStack({ changes, status }: PictureStackProps) {
   const classes = usePictureStackStyles()
+  const shown = changes.slice(0, MOST_PICTURES)
 
   return (
     <span aria-hidden className={classes.stack}>
-      {changes.slice(0, MOST_PICTURES).map((change, index) => {
+      {shown.map((change, index) => {
         const { id, kind } = change
         const shot = leadShot(change)
         const sheet = shot && sheetOf(shot)
@@ -32,6 +37,11 @@ export function PictureStack({ changes }: PictureStackProps) {
           </span>
         )
       })}
+      {status && (
+        <span className={classes.status} style={{ left: PRINT_WIDTH + (shown.length - 1) * STEP }}>
+          <StatusIcon status={status} fontSize={16} />
+        </span>
+      )}
     </span>
   )
 }

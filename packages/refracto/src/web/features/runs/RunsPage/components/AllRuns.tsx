@@ -35,7 +35,11 @@ export function AllRuns({ runs }: AllRunsProps) {
   const [{ show, filter }, setParams] = useQueryStates(params)
   const tab = TABS.find(({ value }) => value === show)
   const text = filter.trim().toLowerCase()
-  const shown = runs.filter((run) => tab?.includes(run) && describeForFilter(run).includes(text))
+
+  // The newest run of the branch stands for the ones that it replaced.
+  const shown = runs.filter(
+    (run) => run.outcome !== "replaced" && tab?.includes(run) && describeForFilter(run).includes(text)
+  )
 
   return (
     <Section

@@ -38,7 +38,7 @@ The code is there. These need someone's approval, an account, or another compute
 | Capture without loading the Storybook again | Every screenshot loads the whole Storybook, which takes most of its processor time. Switching to the next story in the same page took 216 ms of it instead of 620, and 58 of 60 pictures were the same. The others would need a fresh page. Something left over from the story before could hide a change, so it needs a yes |
 | Farms on Azure and AWS | Each needs a way to start containers, a home for the coordinator, and an object store. The rest is shared |
 | Show the browser's small copy of a picture the same way each time | Chromium sometimes draws a thumbnail from another size of the same picture that it has in memory. In about 1 of 2,000 screenshots of the review app, 83 pixels then differ |
-| Use it on Azure Pipelines | On hold until GitHub has worked well for some time. A [template](../action/azure/README.md) is there, but it has never run |
+| Use it on Azure Pipelines | On hold until GitHub has worked well for some time. A [template](../action/azure/README.md) is there, but it has never run. Its main branch would also have to start with the approved pictures and with `cache/unstable.json`, as on GitHub, or [the project's settings](design.md#what-a-projects-runs-let-pass) don't work there |
 | Install with Yarn or Bun on GitHub by itself | The workflow builds with both, but it needs an `install` command to install the packages. It has never run with either of them |
 | Build without a script on Windows with the first version of Yarn | `yarn exec` doesn't find any program there. Projects with a `build-storybook` script, which Storybook adds by itself, aren't affected |
 | Try the image with Apple's tool | It has only run with Docker and Podman on GitHub, and with WSL on Windows |
@@ -171,6 +171,6 @@ isn't available.
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Changing the project's settings | The page shows the values that apply, and saving says that it isn't available | Write to `refracto.config.ts`, or keep them in the hosted store |
+| Changing the project's settings on your own computer | The page shows the values in `.refracto/settings.json`, and saving says that it isn't available. The dashboard opens a pull request | Write the file |
 | VS Code for the web | A message says that it isn't available. VS Code on this computer works | Open the story's file at the run's commit |
 | A smaller first download | One script of 1.6 MB (463 KB compressed), which is fine on one computer | Load each page's code when it opens, before hosting the app |

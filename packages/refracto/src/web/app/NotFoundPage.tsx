@@ -1,10 +1,10 @@
 import { Button } from "@fluentui/react-components"
 import { DocumentSearch32Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import { Placeholder } from "../shared/components/Placeholder/Placeholder.tsx"
+import { usePageLink } from "../shared/hooks/usePageLink.ts"
 
 export function NotFoundPage() {
-  const navigate = useNavigate()
+  const runsLink = usePageLink({ to: "/runs" })
 
   return (
     <Placeholder
@@ -12,7 +12,7 @@ export function NotFoundPage() {
       icon={<DocumentSearch32Regular />}
       title="This page doesn’t exist"
       actions={
-        <Button appearance="primary" onClick={() => navigate({ to: "/runs" })}>
+        <Button as="a" appearance="primary" {...runsLink}>
           Go to runs
         </Button>
       }

@@ -8,6 +8,7 @@ import { useCreateProjectMutation } from "../../../../shared/api/reviewApi.ts"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 import { TeamsField } from "../../../../shared/components/TeamsField/TeamsField.tsx"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { firstTeams } from "../NewProjectPage.utils.ts"
 import { AudienceField } from "./AudienceField.tsx"
 import { FormActions } from "./FormActions.tsx"
@@ -29,6 +30,7 @@ const TAKEN = 409
 export function ProjectForm({ repository, storybooks, firstChoice, organizations, folderDialog }: ProjectFormProps) {
   const classes = useProjectFormStyles()
   const navigate = useNavigate()
+  const projectsLink = usePageLink({ to: "/projects" })
   const attempt = useAttempt()
   const [createProject, { isLoading, error, reset }] = useCreateProjectMutation()
   const [folder, setFolder] = useState(firstChoice ?? storybooks.find(({ project }) => !project)?.folder)
@@ -135,7 +137,9 @@ export function ProjectForm({ repository, storybooks, firstChoice, organizations
             <Button type="submit" appearance="primary" disabledFocusable={!isReady || isLoading}>
               {isLoading ? "Creating" : "Create project"}
             </Button>
-            <Button onClick={() => navigate({ to: "/projects" })}>Cancel</Button>
+            <Button as="a" {...projectsLink}>
+              Cancel
+            </Button>
           </FormActions>
         </>
       )}

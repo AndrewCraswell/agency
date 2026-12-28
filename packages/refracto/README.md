@@ -425,18 +425,19 @@ pictures, then all others. A run without a pull request has the name of its bran
 refracto runs --author Lydia --state review
 ```
 
-| Option                | What it does                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------ |
-| `--branch <branch>`   | Only runs of this branch                                                                         |
-| `--author <name>`     | Only runs of this person, by a part of their name or their email address                         |
-| `--state <state>`     | Only runs that are `review`, `capturing`, `approved`, `rejected`, `unchanged`, or `replaced`     |
-| `--before <run>`      | Only runs that are older than this one                                                           |
-| `--limit <number>`    | How many to list, up to 200. Without it, 20                                                      |
-| `--project <project>` | Another project than the one of this folder, by its name or ID. `REFRACTO_PROJECT` does the same |
+| Option                | What it does                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `--branch <branch>`   | Only runs of this branch                                                                               |
+| `--author <name>`     | Only runs of this person, by a part of their name or their email address                               |
+| `--state <state>`     | Only runs that are `review`, `capturing`, `approved`, `rejected`, `unchanged`, `closed`, or `replaced` |
+| `--before <run>`      | Only runs that are older than this one                                                                 |
+| `--limit <number>`    | How many to list, up to 200. Without it, 20                                                            |
+| `--project <project>` | Another project than the one of this folder, by its name or ID. `REFRACTO_PROJECT` does the same       |
 
-A run is `replaced` when it needed a review, and its branch has a newer one with results. The list leaves these out
-unless you ask for them. With a filter, one command looks through a few hundred runs. When it stops before it has
-enough, it says so, and how to go on. With `--json`, `next` isn't `null` then.
+A run is `closed` when its pull request was merged or closed before anyone reviewed it. A run is `replaced` when it
+needed a review, and its branch has a newer one with results. The list leaves these out unless you ask for them. With a
+filter, one command looks through a few hundred runs. When it stops before it has enough, it says so, and how to go on.
+With `--json`, `next` isn't `null` then.
 
 ### See one run of the dashboard
 
@@ -708,6 +709,26 @@ the story or one of its modes. A story without an approved picture can't be flak
 
 The mark is saved with the baselines, so commit `.refracto/baselines` to share it. The hosted review app commits it to
 the pull request's branch. When the story is fixed, choose **Flaky** again to take the mark away.
+
+## Choose what runs let pass
+
+Three settings decide what needs a review. In the hosted review app, change them under **Settings**, **Project**, and
+Refracto opens a pull request for you. You can also write `.refracto/settings.json` yourself, and commit it:
+
+```json
+{
+  "ignoreBelowPercent": 0.1,
+  "flakyAfterRuns": 3,
+  "blocksNewIssues": true
+}
+```
+
+- `ignoreBelowPercent`: a change that covers less of the picture than this passes, in percent. Without it, every change
+  counts. The approved picture stays the same, so small changes can't add up unnoticed.
+- `flakyAfterRuns`: a story whose captures disagreed in this many of the last 50 runs counts as [flaky](#flaky-stories).
+  Without it, only people mark stories. In CI, the runs of your main branch count.
+- `blocksNewIssues`: with `false`, new accessibility issues are listed but don't block the merge. Stories with
+  `a11y: { test: "error" }` still block.
 
 ## Use it in CI
 

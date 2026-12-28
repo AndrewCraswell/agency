@@ -3,6 +3,11 @@ import { createCustomFocusIndicatorStyle, makeStyles, tokens } from "@fluentui/r
 const COVER = { content: '""', position: "absolute", inset: "0" } as const
 
 export const useCoverLinkStyles = makeStyles({
+  /** For the card around such a link. It shows that a click works, as Fluent's own cards do. */
+  card: {
+    ":hover": { background: tokens.colorNeutralBackground1Hover, boxShadow: tokens.shadow8 },
+    ":active": { background: tokens.colorNeutralBackground1Pressed }
+  },
   /** For a button that leads to the page of the card around it. */
   button: { "::after": COVER },
   link: {

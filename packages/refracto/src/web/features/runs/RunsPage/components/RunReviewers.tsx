@@ -1,3 +1,4 @@
+import { isOutdated } from "../../../../../review/isOutdated.ts"
 import type { RunSummary } from "../../../../../review/model.ts"
 import { Reviewers } from "../../../../shared/components/Reviewers/Reviewers.tsx"
 import { useRunReviewersStyles } from "./RunReviewers.styles.ts"
@@ -12,7 +13,7 @@ export function RunReviewers({ run }: RunReviewersProps) {
 
   return (
     run.counts.changed > 0 &&
-    run.outcome !== "replaced" && (
+    !isOutdated(run) && (
       <span className={classes.root}>
         <Reviewers run={run} />
       </span>

@@ -83,7 +83,7 @@ export function ConversationList({ run, conversations, changeId, onOpen }: Conve
             >
               {group.label}
             </Caption1Strong>
-            <List aria-labelledby={`${id}${group.id}`} navigationMode="items" className={classes.rows}>
+            <List aria-labelledby={`${id}${group.id}`} className={classes.rows}>
               {bundleComments(group.conversations).map(([first, ...others]) => {
                 if (!first) {
                   return null

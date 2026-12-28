@@ -1,8 +1,9 @@
-import { Body1, Button, Card, CardFooter, Subtitle2, tokens } from "@fluentui/react-components"
-import { useNavigate } from "@tanstack/react-router"
+import { Body1, Card, CardFooter, mergeClasses, Subtitle2 } from "@fluentui/react-components"
 import { plural } from "../../../../../plural.ts"
 import type { TeamSummary } from "../../../../../review/model.ts"
 import { AvatarStack } from "../../../../shared/components/AvatarStack/AvatarStack.tsx"
+import { useCoverLinkStyles } from "../../../../shared/components/CoverLink/CoverLink.styles.ts"
+import { CoverLink } from "../../../../shared/components/CoverLink/CoverLink.tsx"
 import { Desk } from "../../../../shared/components/Desk/Desk.tsx"
 import { teamTint } from "../../../../shared/surfaces.ts"
 import { useTeamCardStyles } from "./TeamCard.styles.ts"
@@ -14,40 +15,30 @@ export interface TeamCardProps {
 
 const DESK_HEIGHT = 128
 
-/** A card that people can click gives its text one color. Only an inline style wins over that. */
-const QUIET = { color: tokens.colorNeutralForeground2 }
-
 export function TeamCard({ team }: TeamCardProps) {
   const classes = useTeamCardStyles()
-  const navigate = useNavigate()
+  const cover = useCoverLinkStyles()
   const { id, name, position, people, peopleCount, projectCount, pictures } = team
 
-  const handleOpen = () => navigate({ to: "/team/$teamId", params: { teamId: id } })
-
   return (
-    <Card aria-label={name} focusMode="off" className={classes.card} onClick={handleOpen}>
+    <Card aria-label={name} focusMode="off" className={mergeClasses(cover.card, classes.card)}>
       <Desk kind={name} tint={teamTint(position)} height={DESK_HEIGHT}>
         <TeamPictures pictures={pictures} />
       </Desk>
       <CardFooter className={classes.footer}>
         <span className={classes.words}>
-          <Button
-            appearance="transparent"
-            className={classes.title}
-            onClick={(event) => {
-              event.stopPropagation()
-              void handleOpen()
-            }}
-          >
-            <Subtitle2 wrap={false} truncate>
+          <CoverLink address={{ to: "/team/$teamId", params: { teamId: id } }}>
+            <Subtitle2 block wrap={false} truncate className={classes.title}>
               {name}
             </Subtitle2>
-          </Button>
-          <Body1 style={QUIET}>{projectCount === null ? "Every project" : plural(projectCount, "project")}</Body1>
+          </CoverLink>
+          <Body1 className={classes.fact}>
+            {projectCount === null ? "Every project" : plural(projectCount, "project")}
+          </Body1>
         </span>
         <span className={classes.people}>
           <AvatarStack people={people} size={28} count={people.length} />
-          <Body1 style={QUIET}>{plural(peopleCount, "person", "people")}</Body1>
+          <Body1 className={classes.fact}>{plural(peopleCount, "person", "people")}</Body1>
         </span>
       </CardFooter>
     </Card>

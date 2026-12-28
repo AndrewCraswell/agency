@@ -2,6 +2,7 @@
  * What the review app shows. The review server builds these from saved runs, and the app never sees a run record. A field
  * that Refracto can't fill yet is null or empty, and docs/remaining-work.md says what it needs.
  */
+import type { Checks } from "../checks.ts"
 import type { PullRequestLink } from "../contracts/proposals.ts"
 import type { ListedRepository, RepositoryAccount } from "../contracts/repositoryList.ts"
 import type { Box } from "../contracts/runRecord.ts"
@@ -90,12 +91,16 @@ export interface ProjectMode extends Mode {
   picture: Picture | null
 }
 
-export interface ProjectSettings {
-  /** The smallest share of a picture that counts as a change, as a percentage. */
-  ignoreBelowPercent: number
-  /** How many of the last 50 runs a story has to change in on its own before it counts as flaky. */
-  flakyAfterRuns: number | null
-  blocksNewIssues: boolean
+/** What a project's runs let pass, and what they will once a pull request is merged. */
+export interface ProjectChecks {
+  /** What runs use now, from the main branch. */
+  settings: Checks
+  /** Null on your own computer. */
+  repository: string | null
+  /** The open pull request that changes them. */
+  proposal: { settings: Checks; pullRequest: PullRequestLink } | null
+  /** Why this person can't change them, or null when they can. */
+  refusal: string | null
 }
 
 /** Where a run's Storybook opens, or why it can't. On your own computer, a newer run replaces the Storybook of older ones. */
@@ -117,7 +122,6 @@ export interface Project {
   mainRunId: string | null
   /** The Storybook of that run. */
   storybook: RunStorybook
-  settings: ProjectSettings
 }
 
 /** Where a project's reviews go, and whether the person who is looking can send one. */
@@ -529,8 +533,19 @@ export interface ProjectStorybook extends FoundStorybook {
 
 export type Verdict = "approved" | "rejected"
 
-/** Nobody has to review a run anymore that is `replaced`, because a newer one of its branch has results. */
-export type RunOutcome = "capturing" | "review" | "replaced" | "unchanged" | "rejected" | "approved" | "failed"
+/**
+ * Nobody has to review a run anymore that is `replaced`, because a newer one of its branch has results, or `closed`, because its
+ * pull request was merged or closed.
+ */
+export type RunOutcome =
+  | "capturing"
+  | "review"
+  | "replaced"
+  | "closed"
+  | "unchanged"
+  | "rejected"
+  | "approved"
+  | "failed"
 
 export interface StyleChange {
   property: string
@@ -824,7 +839,10 @@ export interface RunSummary {
     rejected: number
     open: number
   }
-  /** The few changes that show best what the run is about, those that need a decision first. */
+  /**
+   * The few changes that show best what the run is about, those that need a decision first. A run without changes has a few of
+   * its other stories.
+   */
   preview: readonly Change[]
 }
 

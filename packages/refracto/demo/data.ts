@@ -118,11 +118,6 @@ const data: DemoProject = {
     storybook: {
       state: "ready",
       url: "https://example.com/storybook"
-    },
-    settings: {
-      ignoreBelowPercent: 0.1,
-      flakyAfterRuns: 3,
-      blocksNewIssues: true
     }
   },
   flakyEvidence: {

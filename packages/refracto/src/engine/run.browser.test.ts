@@ -2,6 +2,7 @@ import { readdir, readFile, rm } from "node:fs/promises"
 import { createServer, type RequestListener } from "node:http"
 import path from "node:path"
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
+import { DEFAULT_CHECKS } from "../checks.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import type { StabilizerSettings } from "../contracts/stabilizer.ts"
 import { BOX_FONT } from "../fixtures/boxFont.ts"
@@ -114,6 +115,26 @@ describe("comparing with baselines", () => {
       ["story/light", "captured"],
       ["story/night", "captured"]
     ])
+  })
+
+  it("passes a change that is too small for the project’s settings, and keeps comparing with the approved picture", async () => {
+    const project = await createProject()
+    const checks = { ...DEFAULT_CHECKS, ignoreBelowPercent: 1 }
+
+    const draw = (width: number) => ({
+      bar: `root.innerHTML = '<div style="width:${width}px;height:20px;background:#000"></div>'`
+    })
+
+    const first = await project.run(draw(100))
+    await project.acceptEverything(first)
+
+    const small = await project.run(draw(102), { checks })
+    expect(summarizeRun(small)).toMatchObject({ passed: true, unchanged: 1 })
+    expect(imageOf(small, "bar/default")).toBe(imageOf(first, "bar/default"))
+
+    // Only the settings let it pass, so it comes back without them.
+    expect(summarizeRun(await project.run(draw(102)))).toMatchObject({ passed: false, changed: 1 })
+    expect(summarizeRun(await project.run(draw(300), { checks }))).toMatchObject({ passed: false, changed: 1 })
   })
 
   it("passes when only a flaky story changed or failed, until someone takes the mark away", async () => {

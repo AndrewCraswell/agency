@@ -1,5 +1,6 @@
 import path from "node:path"
 import { filterAsync } from "es-toolkit"
+import { DEFAULT_CHECKS, type Checks } from "../../checks.ts"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author, RunRecord } from "../../contracts/runRecord.ts"
@@ -16,6 +17,7 @@ import {
 } from "../../engine/decisions.ts"
 import { isFirstRun } from "../../engine/firstRun.ts"
 import { passes } from "../../engine/gate.ts"
+import { ClosedRunError } from "../closedRunError.ts"
 import type { Approver, Person, ReviewSubmission, RunDetails, RunOutcome, RunStorybook, RunSummary } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
 import { findProjects } from "../projects.ts"
@@ -31,7 +33,7 @@ import { describeStartedRun, isCapturing, isRecent } from "./describeStartedRun.
 import { describeStories } from "./describeStories.ts"
 import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
-import { findReplacedRuns } from "./findReplacedRuns.ts"
+import { findReplacedRuns, isUnanswered } from "./findReplacedRuns.ts"
 import { findRuns, matches } from "./findRuns.ts"
 import { listFullRuns } from "./listFullRuns.ts"
 import { listPastApprovers } from "./listPastApprovers.ts"
@@ -61,17 +63,25 @@ export interface LocalSourceOptions {
   mostRuns?: number
   /** Reads what git has checked out now, because that can change while the app is open. */
   readCheckout: (run: RunRecord) => Promise<Checkout>
+  /** Reads what the project's runs let pass. Without this, it's what applies to every new project. */
+  readChecks?: () => Promise<Checks>
   /** The person who uses this computer, from git. */
   me: Author | null
   /** Looks each time, because a Storybook can come or go while the app is open. */
   findStorybook: (run: Pick<RunRecord, "id" | "branch">) => Promise<RunStorybook>
   /** Leaves out people who can't approve anymore. Without this, everyone who once approved something still counts. */
   keepApprovers?: (approvers: readonly Approver[]) => Promise<readonly Approver[]>
+  /**
+   * Saves which of these runs ended with their pull request, before a search says how they stand. Returns whether that
+   * changed any. Without this, the runs stay as they are saved.
+   */
+  correctRuns?: (runs: readonly RunSummary[]) => Promise<boolean>
 }
 
 /** Shows and reviews saved runs. */
 export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const { project, address, projectDir, blobs, records, mostRuns = MANY_RUNS, readCheckout, findStorybook } = options
+  const { correctRuns = async () => false } = options
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
   const { find: findPicture, learnSizes } = createPictureFinder(blobs, address)
 
@@ -158,7 +168,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
   /** The newest run of the same branch, when it replaced this one. A run of named stories is only about those, so it stays. */
   async function findReplacement(run: RunRecord, outcome: RunOutcome): Promise<string | null> {
-    if (outcome !== "review" || run.onlyStories) {
+    if (!isUnanswered({ outcome }) || run.onlyStories) {
       return null
     }
 
@@ -189,13 +199,17 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return { ...details, ...(replacedBy && { outcome: "replaced" }), replacedBy, storybook }
   }
 
-  /** A page can be older than the newest run, so it can still offer decisions that are too late. */
-  async function refuseReplaced(run: RunRecord, outcome: RunOutcome) {
+  /** A page can be older than the newest run, or than the end of the pull request, so it can still offer decisions. */
+  async function refuseOutdated(run: RunRecord, outcome: RunOutcome) {
     const id = await findReplacement(run, outcome)
     const newest = id && (await findRun(id))
 
     if (newest) {
       throw new ReplacedRunError(titleOf(newest))
+    }
+
+    if (run.isClosed) {
+      throw new ClosedRunError()
     }
   }
 
@@ -266,8 +280,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         folder: path.resolve(projectDir),
         configFile: options.configFile,
         mainRunId: run?.id ?? null,
-        storybook: run ? await describeStorybook(run) : { state: "missing" },
-        settings: { ignoreBelowPercent: 0, flakyAfterRuns: null, blocksNewIssues: true }
+        storybook: run ? await describeStorybook(run) : { state: "missing" }
       }
     },
     async loadSearchable() {
@@ -291,7 +304,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         learnSizes(run)
         const summary = await summarizeForReview(run, me, findPicture)
 
-        if (summary.outcome !== "review") {
+        if (!isUnanswered(summary)) {
           return summary
         }
 
@@ -312,7 +325,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
           return runs
         },
-        describe
+        describe,
+        correct: correctRuns
       })
 
       const isWanted = search.before === undefined && (search.states?.includes("capturing") ?? true)
@@ -386,7 +400,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const run = await findRunToChange(runId)
       const { outcome } = await summarizeForReview(run, me, findPicture)
       // Someone else can have answered since the page opened, and a second answer would be just as outdated.
-      await refuseReplaced(run, outcome === "unchanged" ? outcome : "review")
+      await refuseOutdated(run, outcome === "unchanged" ? outcome : "review")
 
       const review = {
         reviewer: options.me,
@@ -415,7 +429,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     async setFlaky(runId, storyIds, isFlaky) {
       const run = await findRunToChange(runId)
       const { outcome } = await summarizeForReview(run, me, findPicture)
-      await refuseReplaced(run, outcome)
+      await refuseOutdated(run, outcome)
       const unknown = storyIds.find((id) => !run.results.some(({ storyId }) => storyId === id))
 
       if (unknown !== undefined) {
@@ -425,7 +439,12 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       await saveFlakyMark(records, run, { storyIds, isFlaky }, await readCheckout(run))
     },
     invite: async () => notImplemented("invitations"),
-    saveSettings: async () => notImplemented("projectSettings"),
+    async loadChecks() {
+      const settings = await options.readChecks?.()
+
+      return { settings: settings ?? DEFAULT_CHECKS, repository: null, proposal: null, refusal: null }
+    },
+    openChecksPullRequest: async () => notImplemented("projectSettings"),
     loadEmailSettings: async () => notImplemented("emails"),
     saveEmailSettings: async () => notImplemented("emails"),
     loadReviewSettings: async () => notImplemented("reviewRules"),

@@ -43,7 +43,7 @@ export const runSearchSchema = z.strictObject({
     .regex(/^[\da-f]{4,64}$/, "Expected at least 4 characters of a commit’s ID.")
     .optional(),
   author: z.string().min(1).optional(),
-  state: z.array(z.enum(["capturing", "review", "replaced", "unchanged", "rejected", "approved", "failed"]))
+  state: z.array(z.enum(["capturing", "review", "replaced", "closed", "unchanged", "rejected", "approved", "failed"]))
 })
 
 export const submissionSchema = z.object({
@@ -127,12 +127,6 @@ export const projectChangeSchema = z
     isOpenToEveryone: z.boolean()
   })
   .partial()
-
-export const settingsSchema = z.object({
-  ignoreBelowPercent: z.number().min(0),
-  flakyAfterRuns: z.int().positive().nullable(),
-  blocksNewIssues: z.boolean()
-})
 
 export const messageSchema = z
   .object({

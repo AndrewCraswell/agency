@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vite-plus/test"
 import { localFiles } from "../../adapters/localFiles.ts"
 import { localFolder } from "../../adapters/localFolder.ts"
 import { imagesIn, runsIn } from "../../adapters/objectStorage.ts"
+import { DEFAULT_CHECKS } from "../../checks.ts"
 import type { ImageComparison, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import { saveDecisions, type Checkout } from "../../engine/decisions.ts"
 import { measurePictures } from "../../engine/measurePictures.ts"
@@ -135,6 +136,34 @@ describe("showing a saved run", () => {
     expect(await source.loadRun("run-1")).toMatchObject({ id: "run-1" })
     expect(await source.loadRun("../runs/run-1")).toBeNull()
     expect(await source.loadRun("run-2")).toBeNull()
+  })
+
+  it("previews a few of its stories when nothing changed, the largest of each kind", async () => {
+    const createStory = (id: string, title: string, width: number) =>
+      createResult({
+        key: `${id}/default`,
+        storyId: id,
+        title,
+        outcome: {
+          ...newOutcome,
+          visual: { status: "unchanged", image: id, unstable: false },
+          content: [0, 0, width, 9]
+        }
+      })
+
+    const { source } = await openRun(
+      createRun([
+        createStory("button--small", "Button", 20),
+        createStory("button--large", "Button", 90),
+        createStory("link--only", "Link", 50),
+        createStory("dialog--open", "Dialog", 40)
+      ])
+    )
+
+    const [run] = await source.listRuns()
+
+    expect(run?.preview.map(({ id }) => id).toSorted()).toEqual(["button--large", "dialog--open", "link--only"])
+    expect(run).toMatchObject({ outcome: "unchanged", counts: { changed: 0 } })
   })
 
   it("says that nothing changed when every story matches", async () => {
@@ -541,6 +570,34 @@ it("finds the Storybook of each run, and of the one that the library shows", asy
 
   expect(await source.loadProject()).toMatchObject({ mainRunId: "run-1", storybook: { url: "/storybooks/run-1" } })
   expect(await source.loadRun("run-2")).toMatchObject({ storybook: { url: "/storybooks/run-2" } })
+})
+
+describe("a run whose pull request is closed", () => {
+  const approve = { verdicts: { "card--default": { default: "approved" as const } }, acceptedIssues: {}, note: "" }
+  const run = { ...createRun([createChange("card--default")]), branch: "cards" }
+
+  it("doesn’t wait for a review anymore, and takes no decisions", async () => {
+    const { source, records } = await openRun({ ...run, isClosed: true })
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "closed", replacedBy: null })
+    expect(await source.listProjects("")).toMatchObject([{ projects: [{ waiting: null }] }])
+    await expect(source.submitReview("run-1", approve)).rejects.toThrow(/merged or closed/)
+    await expect(source.setFlaky("run-1", ["card--default"], true)).rejects.toThrow(/merged or closed/)
+    expect(await records.loadRun("run-1")).toEqual({ ...run, isClosed: true })
+  })
+
+  it("still counts as replaced once a newer run has results", async () => {
+    const { source, records } = await openRun({ ...run, isClosed: true })
+    await records.saveRun({ ...run, id: "run-2", startedAt: "2027-01-01T00:00:00.000Z" })
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "replaced", replacedBy: "run-2" })
+  })
+
+  it("keeps an answer that it got before", async () => {
+    const { source } = await openRun({ ...run, isClosed: true, results: [createResult()] })
+
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "unchanged" })
+  })
 })
 
 describe("a run whose branch has a newer one", () => {
@@ -1257,4 +1314,15 @@ describe("what a saved run can’t do yet", () => {
     expect(await source.readPicture("../runs/run-1")).toBeNull()
     expect(await source.readPreview("../runs/run-1")).toBeNull()
   })
+})
+
+it("shows the settings that the project’s runs follow", async () => {
+  const { source } = await openRun(createRun([]))
+  expect(await source.loadChecks()).toEqual({
+    settings: DEFAULT_CHECKS,
+    repository: null,
+    proposal: null,
+    refusal: null
+  })
+  await expect(source.openChecksPullRequest(DEFAULT_CHECKS)).rejects.toThrow("isn’t available yet")
 })

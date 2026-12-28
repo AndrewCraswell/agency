@@ -1,6 +1,7 @@
 import { Avatar, Skeleton, SkeletonItem } from "@fluentui/react-components"
 import { useMediaQuery } from "@mantine/hooks"
 import type { ReactNode } from "react"
+import { isOutdated } from "../../../../../review/isOutdated.ts"
 import type { RunDetails, RunSummary } from "../../../../../review/model.ts"
 import type { BackButtonProps } from "../../../../shared/components/BackButton/BackButton.tsx"
 import { DetailHeader } from "../../../../shared/components/DetailHeader/DetailHeader.tsx"
@@ -80,7 +81,7 @@ export function RunHeader({ run, isInReview = false, actions }: RunHeaderProps) 
         isInReview ? (
           <span className={classes.people}>
             <CommentsButton runId={run.id} />
-            {run.outcome !== "replaced" && <Reviewers run={run} most={isNarrow ? 2 : 3} />}
+            {!isOutdated(run) && <Reviewers run={run} most={isNarrow ? 2 : 3} />}
             {actions}
           </span>
         ) : (

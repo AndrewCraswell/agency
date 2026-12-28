@@ -38,7 +38,7 @@ describe("the first run", () => {
     await expect.poll(isShown(heading(page, "Waiting for GitHub"))).toBe(true)
     expect(await currentStep(page)).toBe("Open the pull request")
 
-    await page.getByRole("button", { name: "Back to the file" }).click()
+    await page.getByRole("link", { name: "Back to the file" }).click()
     await expect.poll(pathOf(page)).toBe(FILE)
     await expect.poll(() => page.getByRole("radio", { name: /GitHub’s machines/ }).isChecked()).toBe(true)
   })
@@ -67,7 +67,7 @@ describe("the first run", () => {
     const problem: FirstRunProblem = { kind: "serviceRefused", address: "capture.contoso.com" }
     const { page } = await openApp(`${PAGE}?on=own`, { source: answersWith({ ...BUILDING_STORYBOOK, problem }) })
 
-    await page.getByRole("button", { name: "Use Refracto’s machines" }).click()
+    await page.getByRole("link", { name: "Use Refracto’s machines" }).click()
 
     await expect.poll(isShown(heading(page, "Add this job to your file"))).toBe(true)
     await expect.poll(() => page.getByRole("radio", { name: /Refracto’s machines/ }).isChecked()).toBe(true)
@@ -93,7 +93,7 @@ describe("the first run", () => {
     await expect.poll(isShown(page.getByText("Push a fix to your branch."))).toBe(true)
     await expect.poll(isShown(page.getByRole("link", { name: "Open GitHub again" }))).toBe(true)
 
-    await page.getByRole("button", { name: "Back to the file" }).click()
+    await page.getByRole("link", { name: "Back to the file" }).click()
     await expect.poll(isShown(heading(page, "Add this job to your file"))).toBe(true)
     expect(pathOf(page)()).toBe(FILE)
   })

@@ -16,5 +16,5 @@ export const useSettingRowStyles = makeStyles({
   words: { display: "grid", minWidth: "0", [PHONE]: { flex: "1 1 160px" } },
   title: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "2px 10px", minWidth: "0" },
   name: { overflowWrap: "anywhere" },
-  control: { display: "flex", flex: "none", maxWidth: "100%" }
+  control: { display: "flex", alignItems: "center", flex: "none", gap: "12px", maxWidth: "100%" }
 })

@@ -135,6 +135,17 @@ it("points to the run that replaced this one", async () => {
   expect(text).toContain("refracto status --run run-150")
 })
 
+it("asks for no review once the pull request is merged or closed", async () => {
+  const { dashboard, read } = await prepare()
+  dashboard.answers.set(`${API}/runs/run-142/record`, { body: { run: saved, outcome: "closed", replacedBy: null } })
+  dashboard.lists.set(`${NEWEST}&branch=buttons`, [listed("run-142")])
+
+  const { text } = await read({ run: "buttons" })
+  expect(text).toContain("Its pull request was merged or closed, so nobody has to review it anymore.")
+  expect(text).toContain("See it in the dashboard: ")
+  expect(text).not.toContain("Review it")
+})
+
 it("says when there is nothing to show yet", async () => {
   const { dashboard, read } = await prepare()
   dashboard.lists.set(`${NEWEST}&branch=new`, [listed("run-151", "capturing")])

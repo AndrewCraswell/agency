@@ -5,7 +5,7 @@ import { memoryObjects } from "../../fixtures/memoryObjects.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
 import type { RunSearch } from "../source.ts"
-import { createLocalSource } from "./createLocalSource.ts"
+import { createLocalSource, type LocalSourceOptions } from "./createLocalSource.ts"
 
 const isNew = createResult({
   outcome: {
@@ -20,7 +20,7 @@ const dayOf = (day: number) => String(day).padStart(2, "0")
 const idOf = (day: number) => `2026-01-${dayOf(day)}`
 
 /** Opens a project in the cloud with one run a day, the oldest first. */
-async function openProject(runs: readonly Partial<RunRecord>[]) {
+async function openProject(runs: readonly Partial<RunRecord>[], options: Pick<LocalSourceOptions, "correctRuns"> = {}) {
   const objects = memoryObjects()
   const stored = runsIn(objects)
 
@@ -42,7 +42,8 @@ async function openProject(runs: readonly Partial<RunRecord>[]) {
     records: { ...memoryRecords(), ...stored },
     readCheckout: async () => ({ branch: "main", commit: "abc" }),
     me: null,
-    findStorybook: async () => ({ state: "missing" })
+    findStorybook: async () => ({ state: "missing" }),
+    ...options
   })
 
   const find = async (search: Partial<RunSearch> = {}) => {
@@ -165,4 +166,37 @@ it("hands out a run the way it was saved", async () => {
   expect(await source.loadSavedRun(idOf(3))).toEqual({ run: null, outcome: "capturing", replacedBy: null })
   expect(await source.loadSavedRun("nowhere")).toBeNull()
   expect(await source.loadSavedRun("../runs/1")).toBeNull()
+})
+
+it("says what became of a run after it was saved, and counts what it reads again", async () => {
+  const late = Array.from({ length: 31 }, (_, index) => ({ branch: `branch-${index}`, results: [isNew] }))
+
+  const project = await openProject(late, {
+    async correctRuns(runs) {
+      const waiting = runs.filter(({ outcome }) => outcome === "review")
+      await Promise.all(
+        waiting.map(({ id }) => project.stored.updateRun(id, async (run) => ({ ...run, isClosed: true })))
+      )
+
+      return waiting.length > 0
+    }
+  })
+
+  expect(await project.find({ states: ["review"] })).toEqual({ found: [], next: idOf(12) })
+  expect((await project.find({ states: ["closed"], limit: 2 })).found).toEqual([
+    [idOf(31), "closed"],
+    [idOf(30), "closed"]
+  ])
+})
+
+it("calls a closed run replaced when its branch has a newer one", async () => {
+  const { find } = await openProject([
+    { branch: "buttons", results: [isNew], isClosed: true },
+    { branch: "buttons", results: [isNew], isClosed: true }
+  ])
+
+  expect((await find()).found).toEqual([
+    [idOf(2), "closed"],
+    [idOf(1), "replaced"]
+  ])
 })

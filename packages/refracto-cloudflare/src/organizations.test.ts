@@ -132,6 +132,7 @@ const forge: RepositoryHost = {
       return { isSaved: true }
     }
   }),
+  findPullRequests: async () => new Map(),
   proposals: () => ({ find: async () => null, open: async () => ({ kind: "branchRefused" }) }),
   workflowRuns: () => {
     throw new Error("Nothing here starts a run.")

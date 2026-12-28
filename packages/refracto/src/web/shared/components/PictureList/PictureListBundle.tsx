@@ -33,6 +33,7 @@ export function PictureListBundle({ title, items }: PictureListBundleProps) {
     <>
       <ListItem
         {...itemProps}
+        tabIndex={0}
         aria-expanded={isOpen}
         className={mergeClasses(classes.heading, selectedClass)}
         onAction={() => setChoice(!isOpen)}

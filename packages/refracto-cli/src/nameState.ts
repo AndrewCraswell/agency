@@ -13,6 +13,7 @@ const STATES = new Map<string, NamedState>([
   ["approved", { label: "Approved", tone: "good", symbol: "done" }],
   ["rejected", { label: "Rejected", tone: "failed", symbol: "failed" }],
   ["unchanged", { label: "No changes", tone: "dim" }],
+  ["closed", { label: "Closed", tone: "dim" }],
   ["replaced", { label: "Replaced", tone: "dim" }],
   ["failed", { label: "Stopped", tone: "dim" }]
 ])

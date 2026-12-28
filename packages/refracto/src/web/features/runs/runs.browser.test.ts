@@ -1,17 +1,10 @@
-import type { Locator } from "playwright"
 import { expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import { clickAt, openInTab } from "../../testing/clickAt.ts"
 import { pathOf, prepareApp } from "../../testing/prepareApp.ts"
-import { withManyWaiting } from "../../testing/sources.ts"
+import { CLOSED_RUN, withClosedPullRequest, withManyWaiting } from "../../testing/sources.ts"
 
 const openApp = prepareApp()
-
-/** Clicks where someone sees it. A link lies above it, so Playwright's own click would wait for the link to go away. */
-async function clickAt(place: Locator, button?: "middle") {
-  await place.scrollIntoViewIfNeeded()
-  const { x, y, width, height } = (await place.boundingBox())!
-  await place.page().mouse.click(x + width / 2, y + height / 2, { button })
-}
 
 /** In the order in which they need someone. */
 const STATUSES = [
@@ -21,7 +14,7 @@ const STATUSES = [
   "Capturing",
   "Approved",
   "No changes",
-  "Replaced"
+  "Closed"
 ]
 
 it("shows three reviews first, and every other one after a click", async () => {
@@ -72,7 +65,6 @@ it("says in one column how each run went", async () => {
   expect(await describeStatus("Bigger toast text")).toBe("Approved")
   expect(await describeStatus("Bump Storybook")).toBe("No changes")
   expect(await describeStatus("Update icon package")).toBe("Capturing")
-  expect(await describeStatus("Try rounder dialog corners")).toBe("Replaced")
 })
 
 it("opens a run in a new tab with a middle click anywhere on its row or its card", async () => {
@@ -81,10 +73,7 @@ it("opens a run in a new tab with a middle click anywhere on its row or its card
   const card = page.getByRole("region", { name: "Waiting for you" }).locator(".fui-Card").last()
 
   for (const place of [row.getByRole("gridcell").nth(1), row.getByRole("gridcell").last(), card]) {
-    const [tab] = await Promise.all([page.context().waitForEvent("page"), clickAt(place, "middle")])
-    // On a busy computer, Playwright can keep saying "about:blank" for a tab that has loaded. The tab itself knows better.
-    await expect.poll(() => tab.evaluate(() => location.pathname)).toMatch(/^\/runs\/\d+/)
-    await tab.close()
+    expect(await openInTab(place)).toMatch(/^\/runs\/\d+/)
   }
 
   expect(pathOf(page)()).toBe("/runs")
@@ -110,13 +99,25 @@ it("opens a run with a click on its row, and with the keyboard", async () => {
   await expect.poll(pathOf(page)).toMatch(/^\/runs\/\d+/)
 })
 
-it("doesn’t ask anyone to review a run that a newer one replaced", async () => {
+it("leaves out the runs that a newer one replaced", async () => {
   const { page } = await openApp("/runs")
-  const row = page.getByRole("row").filter({ hasText: "Try rounder dialog corners" })
-  await row.waitFor()
+  await page.getByRole("row").filter({ hasText: "Bigger toast text" }).waitFor()
 
+  expect(await page.getByRole("main").innerText()).not.toMatch(/Try rounder dialog corners|Replaced/)
+  await page.getByRole("tab", { name: "Finished" }).click()
+  await page.getByRole("row").filter({ hasText: "Bump Storybook" }).waitFor()
+  expect(await page.getByRole("main").innerText()).not.toMatch(/Try rounder dialog corners|Replaced/)
+})
+
+it("doesn’t ask anyone to review a run whose pull request is closed", async () => {
+  const demo = createDemoSource()
+  const closed = await demo.loadRun(CLOSED_RUN)
+  const { page } = await openApp("/runs", { source: { ...demo, ...withClosedPullRequest(demo) } })
+  const row = page.getByRole("row").filter({ hasText: closed!.title })
+
+  await expect.poll(() => row.getByRole("gridcell").nth(1).innerText()).toBe("Closed")
   expect(await row.getByRole("gridcell").nth(3).innerText()).toBe("")
-  expect(await page.getByRole("region", { name: "Waiting for you" }).innerText()).not.toContain("rounder dialog")
+  expect(await page.getByRole("region", { name: "Waiting for you" }).innerText()).not.toContain(closed!.title)
 
   await page.getByRole("tab", { name: "Needs review" }).click()
   await expect.poll(() => row.count()).toBe(0)
@@ -125,7 +126,8 @@ it("doesn’t ask anyone to review a run that a newer one replaced", async () =>
 })
 
 it("puts the runs that need someone first when it’s sorted by status", async () => {
-  const { page } = await openApp("/runs")
+  const demo = createDemoSource()
+  const { page } = await openApp("/runs", { source: { ...demo, ...withClosedPullRequest(demo) } })
 
   const listStatuses = async () => {
     const rows = await page

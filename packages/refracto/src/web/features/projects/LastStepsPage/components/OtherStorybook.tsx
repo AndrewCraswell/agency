@@ -1,9 +1,9 @@
 import { Body1, Button, Card, Subtitle2 } from "@fluentui/react-components"
 import { Add20Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import { useFindStorybooksQuery } from "../../../../shared/api/reviewApi.ts"
 import { Desk } from "../../../../shared/components/Desk/Desk.tsx"
 import { StorybookLogo } from "../../../../shared/components/StorybookLogo/StorybookLogo.tsx"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { useOtherStorybookStyles } from "./OtherStorybook.styles.ts"
 
 export interface OtherStorybookProps {
@@ -13,7 +13,7 @@ export interface OtherStorybookProps {
 /** Offers the next Storybook in the same repository. It shows nothing until there is one, and when nobody can tell. */
 export function OtherStorybook({ repository }: OtherStorybookProps) {
   const classes = useOtherStorybookStyles()
-  const navigate = useNavigate()
+  const newProjectLink = usePageLink({ to: "/projects/new", search: { repository } })
   const { data: storybooks = [] } = useFindStorybooksQuery(repository)
   const next = storybooks.find(({ project }) => !project)
 
@@ -37,7 +37,7 @@ export function OtherStorybook({ repository }: OtherStorybookProps) {
           </Body1>
         </div>
         <div>
-          <Button icon={<Add20Regular />} onClick={() => navigate({ to: "/projects/new", search: { repository } })}>
+          <Button as="a" icon={<Add20Regular />} {...newProjectLink}>
             Add as a project
           </Button>
         </div>

@@ -11,7 +11,14 @@ import type { RunDetails, RunStorybook, RunSummary } from "../../../review/model
 import { ReplacedRunError } from "../../../review/replacedRunError.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
-import { withBlockedStories, withChange, withKnownFailure, withLongTestError } from "../../testing/sources.ts"
+import {
+  CLOSED_RUN,
+  withBlockedStories,
+  withChange,
+  withClosedPullRequest,
+  withKnownFailure,
+  withLongTestError
+} from "../../testing/sources.ts"
 
 const openApp = prepareApp()
 
@@ -632,7 +639,7 @@ describe("several selected stories", () => {
   it("are picked with the space bar, while Enter still opens a story", async () => {
     const { page } = await openApp("/runs/1041/dialog--focus")
     await waitForPictures(page)
-    const item = page.getByRole("listitem").filter({ hasText: "Popover" })
+    const item = page.getByRole("link", { name: "Popover" })
 
     await item.focus()
     await page.keyboard.press("Space")
@@ -1228,6 +1235,18 @@ async function countMarked(page: Page, firstRow = 0): Promise<number> {
     }, firstRow)
 }
 
+it("offers nothing to decide in a run whose pull request is closed", async () => {
+  const demo = createDemoSource()
+  const page = `/runs/${CLOSED_RUN}/button--primary`
+  const app = await openApp(page, { source: { ...demo, ...withClosedPullRequest(demo) } })
+  await waitForPictures(app.page)
+
+  const names = await app.page.getByRole("main").getByRole("button").allInnerTexts()
+  expect(names.filter((name) => /Approve|Reject|Flaky|Submit|reviewers|newest run/i.test(name))).toEqual([])
+  await app.page.keyboard.press("a")
+  expect(pathOf(app.page)()).toBe(page)
+})
+
 describe("a run that a newer one replaced", () => {
   const replacedPage = "/runs/1041b/button--primary"
 
@@ -1242,7 +1261,7 @@ describe("a run that a newer one replaced", () => {
     await page.keyboard.press("a")
     expect(pathOf(page)()).toBe(replacedPage)
 
-    await page.getByRole("button", { name: "Open newest run" }).click()
+    await page.getByRole("link", { name: "Open newest run" }).click()
     await expect.poll(pathOf(page)).toMatch(/^\/runs\/1042\//)
     await expect.poll(isShown(page.getByRole("button", { name: "Approve all" }))).toBe(true)
   })
@@ -1365,7 +1384,7 @@ describe("a run that a newer one replaced", () => {
     await page.getByRole("button", { name: "Approve run" }).click()
 
     await page.locator(".fui-Toast").getByText("A newer run replaced this one: “Use new avatars everywhere”").waitFor()
-    await expect.poll(isShown(page.getByRole("button", { name: "Open newest run" }))).toBe(true)
+    await expect.poll(isShown(page.getByRole("link", { name: "Open newest run" }))).toBe(true)
     await expect.poll(() => page.getByRole("dialog").count()).toBe(0)
     expect(await readDrafts(page)).toEqual({ "1041": draft })
   })

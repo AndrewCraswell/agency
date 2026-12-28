@@ -5,6 +5,7 @@ import { PNG } from "pngjs"
 import { describe, expect, it, vi } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import type { ReviewSource } from "../../../review/source.ts"
+import { clickAt } from "../../testing/clickAt.ts"
 import { isShown, prepareApp } from "../../testing/prepareApp.ts"
 import { failsToAnswer } from "../../testing/sources.ts"
 
@@ -354,7 +355,7 @@ describe("a conversation", () => {
     await expect.poll(() => conversationOf(page).count()).toBe(0)
 
     await page.getByRole("button", { name: "Comments, 5 open" }).click()
-    await page.getByRole("complementary", { name: "Comments" }).getByText("Corners match the new spec now.").click()
+    await clickAt(page.getByRole("complementary", { name: "Comments" }).getByText("Corners match the new spec now."))
     await expect.poll(isShown(words)).toBe(true)
     await close.click()
 
@@ -413,7 +414,7 @@ describe("a conversation", () => {
     })
 
     const { page } = await openApp("/runs/1041?comments=open", { source })
-    await page.getByText("Like this").click()
+    await clickAt(page.getByText("Like this"))
 
     await page.getByRole("button", { name: "More for your comment" }).click()
     await page.getByRole("menuitem", { name: "Edit" }).click()
@@ -461,7 +462,7 @@ describe("the comments beside a run", () => {
     const { page } = await openApp("/runs/1042")
 
     await page.getByRole("button", { name: "Comments, 5 open" }).click()
-    await page.getByRole("complementary", { name: "Comments" }).getByText("Corners match the new spec now.").click()
+    await clickAt(page.getByRole("complementary", { name: "Comments" }).getByText("Corners match the new spec now."))
 
     await expect.poll(() => new URL(page.url()).pathname).toBe("/runs/1042/button--primary")
     await expect
@@ -474,7 +475,8 @@ describe("the comments beside a run", () => {
     const findFocused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label"))
     await page.getByRole("button", { name: "Comments, 5 open" }).press("Enter")
 
-    await page.getByRole("listitem").filter({ hasText: "Corners match the new spec now." }).press("Enter")
+    const row = page.getByRole("listitem").filter({ hasText: "Corners match the new spec now." })
+    await row.getByRole("link").press("Enter")
     await expect.poll(findFocused).toBe("Conversation")
 
     await page.getByRole("button", { name: "All comments" }).press("Enter")

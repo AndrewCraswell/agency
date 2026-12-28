@@ -14,17 +14,17 @@ import { FactList } from "../../../../shared/components/FactList/FactList.tsx"
 import { Hint } from "../../../../shared/components/Hint/Hint.tsx"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { Thumbnail } from "../../../../shared/components/Thumbnail/Thumbnail.tsx"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { CodeFix } from "./CodeFix.tsx"
 import { useIssueDetailsStyles } from "./IssueDetails.styles.ts"
 
 export interface IssueDetailsProps {
   problem: Problem
   issue: OpenIssue
-  onOpen: (issue: OpenIssue) => void
 }
 
 /** Who it affects first, then the fix. The technical details are one click away. */
-export function IssueDetails({ problem, issue, onOpen }: IssueDetailsProps) {
+export function IssueDetails({ problem, issue }: IssueDetailsProps) {
   const classes = useIssueDetailsStyles()
   const { fix } = issue
   const others = problem.isShared ? problem.issues.filter((other) => other !== issue) : []
@@ -57,11 +57,7 @@ export function IssueDetails({ problem, issue, onOpen }: IssueDetailsProps) {
           </Body1Strong>
           <span className={classes.pictures}>
             {others.map((other) => (
-              <Hint key={other.id} label={`${other.component.name} ${other.story}`}>
-                <Button appearance="transparent" className={classes.picture} onClick={() => onOpen(other)}>
-                  <Thumbnail picture={other.picture} kind={other.component.kind} />
-                </Button>
-              </Hint>
+              <IssuePicture key={other.id} problemId={problem.id} issue={other} />
             ))}
           </span>
         </section>
@@ -91,5 +87,24 @@ export function IssueDetails({ problem, issue, onOpen }: IssueDetailsProps) {
         </AccordionItem>
       </Accordion>
     </div>
+  )
+}
+
+interface IssuePictureProps {
+  problemId: string
+  issue: OpenIssue
+}
+
+function IssuePicture({ problemId, issue }: IssuePictureProps) {
+  const classes = useIssueDetailsStyles()
+  const { id, component, story, picture } = issue
+  const link = usePageLink({ to: "/accessibility/$problemId", params: { problemId }, search: { issue: id } })
+
+  return (
+    <Hint label={`${component.name} ${story}`}>
+      <Button as="a" {...link} appearance="transparent" className={classes.picture}>
+        <Thumbnail picture={picture} kind={component.kind} />
+      </Button>
+    </Hint>
   )
 }

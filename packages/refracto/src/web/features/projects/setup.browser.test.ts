@@ -31,7 +31,7 @@ const readNewFile = (page: Page) => page.getByRole("region", { name: "Add this f
 it("opens from the card of a project that waits for its workflow", async () => {
   const { page } = await openApp("/projects")
 
-  await button(page, "Contoso Air check-in").click()
+  await page.getByRole("link", { name: "Contoso Air check-in" }).click()
 
   await expect.poll(pathOf(page)).toBe(PAGE)
   await expect.poll(isShown(page.getByRole("heading", { name: "Add this job to your file" }))).toBe(true)
@@ -254,7 +254,7 @@ describe("someone who can't set up the project", () => {
     })
 
     await expect.poll(isShown(page.getByText("You can look at this project, but not set it up."))).toBe(true)
-    await button(page, "All projects").click()
+    await page.getByRole("link", { name: "All projects" }).click()
     await expect.poll(pathOf(page)).toBe("/projects")
   })
 })
