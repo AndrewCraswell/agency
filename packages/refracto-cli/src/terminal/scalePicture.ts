@@ -15,6 +15,9 @@ export interface ScaledPicture {
 /** A picture that is higher than this many times its space would become too narrow to recognize. */
 const MOST_HEIGHT = 1.5
 
+/** With fewer rows, nobody can recognize a picture. */
+export const FEWEST_PICTURE_ROWS = 4
+
 /**
  * Makes a picture fit into a space without stretching it. A very high one loses its lower part, because the top of a page
  * says best what it is. The color of its corner fills what is left on the sides.
@@ -93,4 +96,15 @@ function findRange(index: number, count: number, total: number): [number, number
   const first = Math.floor((index * total) / count)
 
   return [first, Math.max(first + 1, Math.floor(((index + 1) * total) / count))]
+}
+
+/** How many rows a picture needs, when it isn't made larger. */
+export function countPictureRows(
+  picture: { width: number; height: number },
+  columns: number,
+  character: { width: number; height: number }
+): number {
+  const scale = Math.min(1, (columns * character.width) / picture.width)
+
+  return Math.max(FEWEST_PICTURE_ROWS, Math.ceil((picture.height * scale) / character.height))
 }

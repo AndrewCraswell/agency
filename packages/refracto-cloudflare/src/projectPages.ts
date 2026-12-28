@@ -42,7 +42,7 @@ export interface ProjectOptions {
   /** The project's folder in the repository. */
   folder: string
   /** Who can open it. Left out where everyone comes through the repository. */
-  audience?: ProjectAudience
+  audience?: () => Promise<ProjectAudience>
   /** Finds out which of these addresses belong to people whom the organization removed. */
   findRemoved?: (emails: readonly string[]) => Promise<ReadonlySet<string>>
   /** Where a list of several projects finds how this one is doing. */

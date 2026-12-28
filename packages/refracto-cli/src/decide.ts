@@ -1,3 +1,4 @@
+import { findClosestNames } from "@better-apps/refracto/closestNames"
 import { CommandError } from "@better-apps/refracto/commandError"
 import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
 import { findPreviousComparison, saveDecisions, type ReviewDecision } from "@better-apps/refracto/engine/decisions"
@@ -206,14 +207,19 @@ function isUnstableAndNew({ outcome }: StoryResult): boolean {
 }
 
 /** Finds results by story ID, which covers every mode, or by story ID and mode. */
-function findByName(results: readonly StoryResult[], names: readonly string[]): StoryResult[] {
+export function findByName(results: readonly StoryResult[], names: readonly string[]): StoryResult[] {
   const unknown = names.filter((name) => !results.some((result) => isNamed(result, [name])))
 
   if (unknown.length > 0) {
-    throw new CommandError(
-      `The newest run has no story named ${unknown.join(", ")}. Use a story ID, such as button--primary.`,
-      { code: "storyNotFound", next: "refracto status --json" }
-    )
+    // Someone who typed a mode wants a name with one.
+    const known = results.map(({ key, storyId }) => (unknown[0]!.includes("/") ? key : storyId))
+    const [closest] = unknown.length === 1 ? findClosestNames(unknown[0]!, known) : []
+    const hint = closest ? `Did you mean ${closest}?` : "Use a story ID, such as button--primary."
+
+    throw new CommandError(`The newest run has no story named ${unknown.join(", ")}. ${hint}`, {
+      code: "storyNotFound",
+      next: "refracto status --json"
+    })
   }
 
   return results.filter((result) => isNamed(result, names))

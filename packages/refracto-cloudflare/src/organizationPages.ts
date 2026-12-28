@@ -1,4 +1,4 @@
-import type { OrganizationDetails, ProjectChoice } from "@better-apps/refracto/review/model"
+import type { ProjectChoice } from "@better-apps/refracto/review/model"
 import { describeChoice } from "@better-apps/refracto/review/projects"
 import type { WorkOS } from "@workos-inc/node"
 import { attempted } from "./attempted.ts"
@@ -6,6 +6,7 @@ import type { Members } from "./members.ts"
 import { notBuilt } from "./notBuilt.ts"
 import { organizationPeople, type OrganizationPeopleOptions } from "./organizationPeople.ts"
 import type { OrganizationRecords } from "./organizationRecords.ts"
+import { organizationSettings, type OrganizationSettingsOptions } from "./organizationSettings.ts"
 import { organizationTeamPages, type OrganizationTeamPagesOptions } from "./organizationTeamPages.ts"
 import { readOrganizationTeams, type OrganizationLook, type VisibleTeams } from "./organizationTeams.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
@@ -24,13 +25,17 @@ const PEOPLE = /^\/api\/organization\/people(?:\/([^/]+)(\/invitation)?)?$/
 /** All teams, one team, and one of its people or projects. */
 const TEAMS = /^\/api\/teams(?:\/([^/]+)(?:\/(people|projects)(?:\/([^/]+))?)?)?$/
 
+/** All domains, one domain, and looking for its record again. */
+const DOMAINS = /^\/api\/organization\/domains(?:\/([^/]+)(\/check)?)?$/
+
 const NO_ORGANIZATION = "There is no such project, or you aren’t in its organization."
 const ONLY_ADMINS = "Only admins can do this."
 
 export interface OrganizationPagesOptions {
-  workos: Pick<WorkOS, "organizations" | "userManagement">
+  workos: Pick<WorkOS, "organizationDomains" | "organizations" | "userManagement">
   records: OrganizationPeopleOptions["records"] &
     OrganizationTeamPagesOptions["records"] &
+    OrganizationSettingsOptions["records"] &
     Pick<OrganizationRecords, "findGrants" | "findProject">
   members: Pick<Members, "findRole">
 }
@@ -44,6 +49,7 @@ export interface OrganizationPages {
 export function organizationPages({ workos, records, members }: OrganizationPagesOptions): OrganizationPages {
   const people = organizationPeople({ workos, records })
   const teams = organizationTeamPages({ workos, records })
+  const settings = organizationSettings({ workos, records })
 
   /** Guests, people who come through the repository, and people who haven't joined yet aren't in the organization. */
   async function findLook(projectId: string, person: Reviewer): Promise<OrganizationLook | null> {
@@ -63,21 +69,6 @@ export function organizationPages({ workos, records, members }: OrganizationPage
 
     // A project that someone can't open looks as if it didn't exist, also when they are in its organization.
     return role && decideRole(organizationRole, grants) ? { organization, person, role } : null
-  }
-
-  async function loadOrganization({ organization }: OrganizationLook): Promise<OrganizationDetails> {
-    const { domains } = await workos.organizations.getOrganization(organization.workosOrganizationId)
-
-    return {
-      id: organization.organizationId,
-      name: organization.organizationName,
-      domains: domains
-        .filter(({ state }) => state === "verified")
-        .map(({ domain }) => ({ name: domain, state: "verified", checkedAt: null, record: null, isShared: false })),
-      // People whom WorkOS adds by itself have no role that Refracto knows, so they can only look.
-      newPeopleRole: "viewer",
-      canChange: false
-    }
   }
 
   const listProjects = ({ projects }: VisibleTeams): readonly ProjectChoice[] => projects.map(describeChoice)
@@ -101,17 +92,43 @@ export function organizationPages({ workos, records, members }: OrganizationPage
       return id === null || item === null ? null : answerTeams(request, id, kind, item)
     }
 
+    const [isDomains, name, isCheck] = DOMAINS.exec(pathname) ?? []
+
+    if (isDomains) {
+      const domain = name && readPart(name)
+
+      return domain === null ? null : answerDomains(request, domain, Boolean(isCheck))
+    }
+
+    if (request.method === "PATCH" && pathname === ORGANIZATION) {
+      return forAdmins((look) => settings.change(look, request))
+    }
+
     if (request.method !== "GET") {
       return null
     }
 
     return (
       new Map<string, (look: OrganizationLook) => Promise<Response>>([
-        [ORGANIZATION, async (look) => Response.json(await loadOrganization(look))],
+        [ORGANIZATION, settings.show],
         [SEARCH, (look) => teams.search(look, searchParams.get("text") ?? "")],
         [PROJECTS, forAdmins(async (look) => Response.json(listProjects(await readOrganizationTeams(records, look))))]
       ]).get(pathname) ?? null
     )
+  }
+
+  function answerDomains(request: Request, name: string | undefined, isCheck: boolean) {
+    const { method } = request
+
+    if (!name) {
+      return method === "POST" ? forAdmins((look) => settings.addDomain(look, request)) : null
+    }
+
+    if (isCheck) {
+      return method === "POST" ? forAdmins((look) => settings.checkDomain(look, name)) : null
+    }
+
+    return method === "DELETE" ? forAdmins((look) => settings.removeDomain(look, name)) : null
   }
 
   function answerPeople(request: Request, id: string | undefined, isEmail: boolean) {
