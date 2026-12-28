@@ -82,7 +82,8 @@ it("opens a run in a new tab with a middle click anywhere on its row or its card
 
   for (const place of [row.getByRole("gridcell").nth(1), row.getByRole("gridcell").last(), card]) {
     const [tab] = await Promise.all([page.context().waitForEvent("page"), clickAt(place, "middle")])
-    await expect.poll(pathOf(tab)).toMatch(/^\/runs\/\d+/)
+    // On a busy computer, Playwright can keep saying "about:blank" for a tab that has loaded. The tab itself knows better.
+    await expect.poll(() => tab.evaluate(() => location.pathname)).toMatch(/^\/runs\/\d+/)
     await tab.close()
   }
 
