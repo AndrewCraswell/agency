@@ -9,8 +9,8 @@ export type Progress =
   | { type: "building"; command: string }
   | { type: "built"; ms: number }
   /**
-   * `total` is how many captures this machine takes of the run's stories and modes. `reason` says why it captures every story, when it
-   * could have been fewer.
+   * `total` is how many captures this machine takes of the run's stories and modes. `reason` says why it captures every
+   * story, when it could have been fewer.
    */
   | { type: "capturing"; total: number; workers: number; stories: number; modes: number; reason: string | null }
   /** The pictures of the result are in `blobs`. */
