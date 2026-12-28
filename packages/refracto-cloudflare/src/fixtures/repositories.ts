@@ -13,6 +13,8 @@ export function repositoriesWith(
       read: async (paths) => paths.map((path) => files[path] ?? null)
     }),
     findPlace: async (repository) => ({
+      id: repository.split("/")[1] ?? "",
+      path: repository,
       url: `https://forge.example/${repository}`,
       mainBranch: "trunk",
       canAdminister: false

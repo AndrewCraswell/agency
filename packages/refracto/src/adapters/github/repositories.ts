@@ -46,6 +46,8 @@ const repositoriesSchema = z.object({
 })
 
 const placeSchema = z.object({
+  id: z.number(),
+  full_name: z.string(),
   html_url: z.string(),
   default_branch: z.string(),
   permissions: z.object({ admin: z.boolean() }).optional()
@@ -127,9 +129,15 @@ export function githubRepositories(access: GithubAccess): RepositoryList {
     async findPlace(repository) {
       const response = await githubApi({ ...access, repository })()
       await checkAnswer(response)
-      const { html_url: url, default_branch: mainBranch, permissions } = placeSchema.parse(await response.json())
+      const place = placeSchema.parse(await response.json())
 
-      return { url, mainBranch, canAdminister: permissions?.admin === true }
+      return {
+        id: String(place.id),
+        path: place.full_name,
+        url: place.html_url,
+        mainBranch: place.default_branch,
+        canAdminister: place.permissions?.admin === true
+      }
     },
     async listRequiredChecks(repository, branch) {
       const ask = githubApi({ ...access, repository })

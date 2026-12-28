@@ -90,7 +90,13 @@ it("reads the workflow, the required checks, and who can change them", async () 
     runs: [laterRun, approvedRun],
     files: { [WORKFLOW]: "jobs:" },
     repositories: {
-      findPlace: async () => ({ url: "https://forge.example/ada/shop", mainBranch: "trunk", canAdminister: true }),
+      findPlace: async (path) => ({
+        id: "1",
+        path,
+        url: "https://forge.example/ada/shop",
+        mainBranch: "trunk",
+        canAdminister: true
+      }),
       listRequiredChecks: async (...place) => {
         asked.push(place)
 

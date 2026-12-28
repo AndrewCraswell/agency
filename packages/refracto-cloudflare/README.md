@@ -82,8 +82,8 @@ is `<ADDRESS>/auth/callback/github`. Install it on the repository.
 
 ### Several companies in one dashboard
 
-This isn't finished. Creating projects and inviting people are missing, and the page that follows a project's first run
-can't say yet why a run failed. Keep the dashboard of one project until then.
+This isn't finished. Inviting people is missing, and the page that follows a project's first run can't say yet why a run
+failed. Keep the dashboard of one project until then.
 
 With `SIGN_IN` set to `workos`, one dashboard serves many companies. People sign in through [WorkOS](https://workos.com)
 with GitHub, Google, or a code by email. The Worker finds each project in its own database, so it doesn't need
@@ -94,6 +94,7 @@ with GitHub, Google, or a code by email. The Worker finds each project in its ow
 | `DATABASE`         | A D1 database, as in `DATABASE: bindings.d1({ name: "refracto" })`                                 |
 | `WORKOS_CLIENT_ID` | The client ID of the WorkOS environment                                                            |
 | `WORKOS_API_KEY`   | An API key of the same environment. It is a secret                                                 |
+| `GITHUB_APP`       | The GitHub App's name in its address, such as `refracto` in `github.com/apps/refracto`             |
 | `PROJECT_ID`       | Only for a dashboard that had one project before. Links without a project keep leading to this one |
 
 Create the database near the Worker's `placement`. Then add its tables, and do it again before each new version of the

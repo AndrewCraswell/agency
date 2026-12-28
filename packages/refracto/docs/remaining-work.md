@@ -57,7 +57,6 @@ A dashboard with one project shows one card. The server of a dashboard for sever
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Creating a project | The page says that it isn't available. The demo has all of it | An address that saves the project, and a source that uses `RepositoryList` and `findStorybooks`, which [exist already](design.md#finding-the-storybooks-in-a-repository). The database for projects, their teams, and who can open them is there |
 | Waiting for an owner on GitHub | Only in the demo | GitHub has to tell Refracto when an owner still has to agree |
 | Connecting Azure DevOps | Its button says that it isn't available | An adapter for `RepositoryList`, and one for its pull requests |
 | Deleting a project's last files without a visitor | The server only goes on with it when someone opens a list of projects. Nobody sees these files, but they cost money until then | A schedule for the Worker, in its settings at Cloudflare |
@@ -67,9 +66,8 @@ A dashboard with one project shows one card. The server of a dashboard for sever
 | Why a first run doesn't go on | Only "This run didn’t finish". The demo's stories have a screen for each reason: Storybook didn't build, GitHub Actions is off, the folder has no Storybook, there are no stories, the repository is out of reach, a capture service turned the run away, no machine is free, or there is no news | The reasons come from the workflow's log and from GitHub. Reading them needs the permission "Actions: read" for the GitHub App |
 | What the last steps say about the pull request | The page names its branch and searches GitHub for it. Once it is merged, the page doesn't say by whom | `refracto ci follow` has to save the number and the title. Asking GitHub who merged it needs the permission "Pull requests: read" for the GitHub App |
 | Inviting the team from the last steps | A message says that it isn't available | The same invitations as on the team page |
-| Offering the next Storybook of a repository | Only in the demo | The dashboard has to answer `/api/repositories/<name>/storybooks`, as for creating a project |
 | Approving the first pictures of a run on main | The review says that it can't commit to that branch | Open a pull request with the approvals, or start the first run from a pull request, as the app's own setup does |
-| Changing the folder of a project | The settings show it. Choosing another one says that it isn't available. The name, and who can open the project, can change | The list of a repository's folders, as for creating a project. A new folder has to exist and be free, and the approved pictures stay in the old one until someone moves them |
+| Changing the folder of a project | The settings show it. Choosing another one says that it isn't available. The name, and who can open the project, can change | A new folder has to exist and be free, and the approved pictures stay in the old one until someone moves them |
 | Taking pictures in someone's own Azure or AWS | A message says that it isn't available | See the farms on Azure and AWS above |
 | Companies | The page shows the companies of someone who has more than one | The sign-in of a company that has its own |
 | Searching in other projects | It finds their names, but only the pull requests, commits, components, and stories of the open one. What someone opened recently is also only from there | An index of every project that someone can open |

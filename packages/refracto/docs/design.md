@@ -1131,7 +1131,17 @@ own, four at a time, because these answers would fill the memory of a Cloudflare
 about 20 seconds.
 
 Where Refracto finds no Storybook, someone can point at its folder. `listFolders` makes the folders from the same list of
-files, one level at a time.
+files, one level at a time. The server keeps that list for a minute, for the same person only, and still asks each time
+whether they can open the repository.
+
+[`newProjects.ts`](../../refracto-cloudflare/src/newProjects.ts) answers the page on a hosted dashboard, and saves the project:
+
+- **It takes a role in the company and write access to the repository.** Admins and reviewers can create projects. Without write
+  access, nobody could add the workflow.
+- **Only admins can choose teams that they aren't in.** Others don't see those, because a team's name can tell about a project
+  that they shouldn't know. An admin can add more teams later.
+- **A folder is one project, in one company.** The database holds the repository's own ID for that, so a new name for the repository
+  changes nothing. When the project is there but closed to someone, they get the same answer as for another company's.
 
 ## Setting up a project
 

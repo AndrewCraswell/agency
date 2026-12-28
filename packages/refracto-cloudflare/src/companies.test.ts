@@ -18,6 +18,7 @@ import { image, picture, run } from "./fixtures/shopRun.ts"
 import { hostedProjects } from "./hostedProjects.ts"
 import { listCompanies } from "./listCompanies.ts"
 import { newCompanies } from "./newCompanies.ts"
+import { newProjects } from "./newProjects.ts"
 import { projectDetails } from "./projectDetails.ts"
 import { projectLists } from "./projectLists.ts"
 import { projectSetups } from "./projectSetups.ts"
@@ -114,7 +115,7 @@ const forge: RepositoryHost = {
     }
 
     const answer = rights.get(`${name} at ${path}`)
-    const isTheSame = !takenOver.has(path) && path === `git/${id}`
+    const isTheSame = !takenOver.has(path) && (id === undefined || path === `git/${id}`)
 
     return answer === undefined || !isTheSame ? NO_ACCESS : answer
   },
@@ -165,6 +166,7 @@ function openDashboard() {
     },
     findProject: async (id) => projects.findPages(id ?? shop, site),
     lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site), cleanUp }),
+    newProjects: newProjects({ host: forge, addAccountUrl: "https://forge.example/new", members, records }),
     setups: projectSetups({
       address: ORIGIN,
       objects,
@@ -904,6 +906,29 @@ describe("the settings of a project", () => {
 
     expect(answer.status).toBe(403)
     expect(await readName()).toBe("shop")
+  })
+})
+
+describe("a new project", () => {
+  const NEW = { companyId: "", repository: "git/kite", folder: "", name: "Kite", teamIds: [], isOpenToEveryone: true }
+
+  it("is in the list of its company, and in no other one", async () => {
+    rights.set("bob at git/kite", CAN_PUSH)
+    const answer = await send("bob", "/api/projects", "POST", { ...NEW, companyId: contoso })
+    const { projectId } = await answer.json()
+
+    expect((await ask("bob", `/api/projects/${projectId}/setup`)).status).toBe(200)
+    expect(await (await ask("ada", "/api/projects?text=kite")).text()).toContain(projectId)
+    expect(await (await ask("eve", "/api/projects?text=kite")).text()).not.toContain(projectId)
+  })
+
+  it("can't be created in someone else's company, or from another website", async () => {
+    rights.set("bob at git/kite", CAN_PUSH)
+    const foreign = { method: "POST", body: JSON.stringify({ ...NEW, companyId: contoso }) }
+
+    expect((await send("bob", "/api/projects", "POST", { ...NEW, companyId: fabrikam })).status).toBe(403)
+    expect((await send("cleo", "/api/projects", "POST", { ...NEW, companyId: contoso })).status).toBe(403)
+    expect((await ask("bob", "/api/projects", foreign)).status).toBe(403)
   })
 })
 

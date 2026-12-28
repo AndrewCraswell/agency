@@ -46,6 +46,19 @@ it("lets a folder of a repository belong to one project only, whichever company 
   expect(await addShop({ organizationId: "fabrikam", folder: "apps/other" })).not.toBeNull()
 })
 
+it("adds a project with teams of its own company only", async () => {
+  const own = await records.addTeam({ organizationId: "contoso", name: "Shop", people: [ADA.id] })
+  const theirs = await records.addTeam({ organizationId: "fabrikam", name: "Shop", people: ["user_eve"] })
+  const project = { organizationId: "contoso", name: "Shop", ...PLACE, isOpenToEveryone: false }
+  const id = (await records.addProject(project, [own, theirs, "gone"]))!
+
+  expect(await records.findGrants(id, ADA)).toEqual(THEIR_TEAM)
+  expect(await records.findGrants(id, { id: "user_eve", email: "eve@example.com" })).toEqual(NOBODY)
+  // The project that is there already keeps its teams.
+  expect(await records.addProject(project, [])).toBeNull()
+  expect(await records.findGrants(id, ADA)).toEqual(THEIR_TEAM)
+})
+
 /** A Storybook's address only names the project, so two companies with the same ID could open each other's. */
 it("has every project's ID only once in all companies", async () => {
   const id = await addShop()

@@ -10,6 +10,7 @@ import { deletedFiles } from "./deletedFiles.ts"
 import { githubSignIn } from "./githubSignIn.ts"
 import { hostedProjects } from "./hostedProjects.ts"
 import { newCompanies } from "./newCompanies.ts"
+import { newProjects } from "./newProjects.ts"
 import { projectDetails } from "./projectDetails.ts"
 import { projectLists, type DoLater } from "./projectLists.ts"
 import { openProject } from "./projectPages.ts"
@@ -56,6 +57,8 @@ interface CompaniesSettings {
   WORKOS_CLIENT_ID: string
   /** It is a secret. */
   WORKOS_API_KEY: string
+  /** The name of the GitHub App in its address, such as `refracto` in `github.com/apps/refracto`. */
+  GITHUB_APP: string
 }
 
 interface Environment extends Partial<Settings & OneProjectSettings & CompaniesSettings> {
@@ -75,7 +78,7 @@ const SETTINGS = [
 
 const ONE_PROJECT_SETTINGS = ["ORGANIZATION", "PROJECT_ID", "PROJECT", "REPOSITORY", "FOLDER"] as const
 
-const COMPANIES_SETTINGS = ["DATABASE", "WORKOS_CLIENT_ID", "WORKOS_API_KEY"] as const
+const COMPANIES_SETTINGS = ["DATABASE", "WORKOS_CLIENT_ID", "WORKOS_API_KEY", "GITHUB_APP"] as const
 
 type Answer = (request: Request, doLater: DoLater) => Promise<Response>
 
@@ -190,6 +193,12 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
       ])
     }),
     lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site), cleanUp }),
+    newProjects: newProjects({
+      host: github,
+      addAccountUrl: `https://github.com/apps/${environment.GITHUB_APP}/installations/new`,
+      members,
+      records
+    }),
     setups: projectSetups({
       address,
       objects,
