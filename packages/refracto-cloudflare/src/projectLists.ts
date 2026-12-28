@@ -21,10 +21,23 @@ const UNKNOWN: ProjectState = { newestRun: null, waiting: null, storyCount: null
 
 /** Answers the pages with someone's projects. Only what they can open is in there, and counts. */
 export interface ProjectLists {
-  /** With a text, only what matches it. */
-  list(look: Look, text: string): Promise<readonly OrganizationProjects[]>
+  list(look: Look, filter?: ProjectFilter): Promise<readonly OrganizationProjects[]>
   /** One team with all its projects. Returns null for a team that they don't see. */
   loadTeam(look: Look, teamId: string): Promise<TeamDetails | null>
+}
+
+export interface ProjectFilter {
+  /** Only what has this text in its name. */
+  text?: string
+  /** Only the projects of this repository. Then a team has all of them, and not just the first few. */
+  repository?: RepositoryPlace | null
+}
+
+export interface RepositoryPlace {
+  /** Such as `github.com`. Null when someone's computer has its own name for it. */
+  host: string | null
+  /** Such as `contoso/shop`. */
+  path: string
 }
 
 /** Keeps the server awake for work that nobody waits for. The work never rejects. */
@@ -68,13 +81,18 @@ export function projectLists(options: ProjectListsOptions): ProjectLists {
   }
 
   return {
-    async list(look, text) {
+    async list(look, { text = "", repository = null } = {}) {
       const { openId } = look
       const organizations = await findOrganizations(look)
 
       return organizations.map((organization) => {
-        const { id, name, projects } = organization
-        const teams = listTeams(organization).map((one) => describe(one, openId, { text }))
+        const { id, name } = organization
+        const projects = organization.projects.filter((project) => repository === null || isIn(project, repository))
+
+        const teams = listTeams({ ...organization, projects }).map((one) =>
+          describe(one, openId, { text, showsAll: repository !== null })
+        )
+
         const everything = projects.map((project) => summarize(project, openId))
 
         return {
@@ -100,6 +118,10 @@ export function projectLists(options: ProjectListsOptions): ProjectLists {
     }
   }
 }
+
+/** The services that keep repositories don't care about the case of a name. */
+const isIn = (project: OrganizationProject, { host, path }: RepositoryPlace) =>
+  (host === null || project.host === host.toLowerCase()) && project.repository.toLowerCase() === path.toLowerCase()
 
 /** Someone's own teams come first, and everything that is in no team comes last. */
 function listTeams({ id, teams, projects }: OrganizationWithProjects): readonly TeamWithProjects[] {

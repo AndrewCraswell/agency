@@ -24,9 +24,11 @@ interface FakeDashboard {
   secondsLeft: number
   /** Another website that the link leads to. */
   linkTo: string
+  /** What the lists of projects and runs answer, by the address that asks. */
+  lists: Map<string, readonly object[]>
 }
 
-type Answer = Readonly<Record<string, number | string | readonly string[]>>
+type Answer = Readonly<Record<string, number | string | readonly string[]>> | readonly object[]
 
 /** Answers the way the dashboard does. A test says what happens in the browser. */
 export async function openDashboard() {
@@ -37,7 +39,8 @@ export async function openDashboard() {
     requests: [],
     isDown: false,
     secondsLeft: 60,
-    linkTo: ""
+    linkTo: "",
+    lists: new Map()
   }
 
   let made = 0
@@ -99,8 +102,11 @@ export async function openDashboard() {
         dashboard.tokens.clear()
 
         return send(204)
-      default:
-        return send(404, { message: "Nothing is here." })
+      default: {
+        const list = dashboard.tokens.has(token) && dashboard.lists.get(`${request.url}`)
+
+        return list ? send(200, list) : send(404, { message: "Nothing is here." })
+      }
     }
   }
 

@@ -63,7 +63,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 
 | Command                          | What it does                                                                           |
 | -------------------------------- | -------------------------------------------------------------------------------------- |
-| `refracto`                       | Lists every command                                                                    |
+| `refracto`                       | Lists every command, or [what waits in your project](#see-what-waits-in-your-project)  |
 | `refracto run`                   | Builds the Storybook, captures every story, and compares it with its baseline          |
 | `refracto run <stories>`         | Captures [only the stories you name](#capture-only-the-stories-you-name)               |
 | `refracto status`                | Says how the newest run stands                                                         |
@@ -327,7 +327,17 @@ Linux. A computer without any of these, such as a container, keeps it in a file 
 `refracto login` says so.
 
 You only need this for the dashboard. Everything that works on your own computer, such as `run` and `review`, never asks
-you to sign in. So far, no other command uses the dashboard. [The plan](docs/cli.md#order) says which ones come next.
+you to sign in. So far, only `refracto` itself uses the dashboard. [The plan](docs/cli.md#order) says which commands
+come next.
+
+### See what waits in your project
+
+Once you are signed in, `refracto` without a command shows which runs of your project need a review, and which are still
+taking pictures. It finds the project by the remotes of your git repository and by the folder you are in. At the top of
+a repository with several projects, it can't tell which one you mean, so go to the folder of one.
+
+It lists the commands instead when you aren't signed in, when there is no such project in the dashboard, and when the
+dashboard doesn't answer. `refracto --help` always lists them, and so does `refracto` for a script or an agent.
 
 ## Use it from a script
 
