@@ -42,15 +42,16 @@ export function IssueWorkspace({ problems, problem, issue }: IssueWorkspaceProps
   const canCompare = issue.fix?.isVisible ?? false
   const canCopyAll = problem.issues.length > 1 && !problem.isShared
 
-  const open = (problemId: string, issueId: string) =>
-    navigate({ to: "/accessibility/$problemId", params: { problemId }, search: { issue: issueId } })
-
   function move(step: number) {
     const position = places.findIndex((place) => place.issue === issue)
     const next = places[(position + step + places.length) % places.length]
 
     if (next) {
-      void open(next.problem.id, next.issue.id)
+      void navigate({
+        to: "/accessibility/$problemId",
+        params: { problemId: next.problem.id },
+        search: { issue: next.issue.id }
+      })
     }
   }
 
@@ -112,8 +113,8 @@ export function IssueWorkspace({ problems, problem, issue }: IssueWorkspaceProps
         title={issue.component.name}
         subtitle={issue.story}
         panel={panel}
-        list={<IssueList problems={problems} current={issue} onOpen={open} />}
-        details={<IssueDetails problem={problem} issue={issue} onOpen={(other) => open(problem.id, other.id)} />}
+        list={<IssueList problems={problems} current={issue} />}
+        details={<IssueDetails problem={problem} issue={issue} />}
         views={canCompare && <ViewSwitch view={view} onChange={setView} />}
         menu={<StoryMenu hasShortcuts story={issue} name={`${issue.component.name} ${issue.story}`} />}
       >

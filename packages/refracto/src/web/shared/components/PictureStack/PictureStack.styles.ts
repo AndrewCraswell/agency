@@ -1,7 +1,8 @@
 import { makeStyles, tokens } from "@fluentui/react-components"
 
 export const usePictureStackStyles = makeStyles({
-  stack: { position: "relative", width: "84px", height: "44px", flex: "none" },
+  // A link that covers the row lies above all of its pictures.
+  stack: { position: "relative", isolation: "isolate", width: "84px", height: "44px", flex: "none" },
   print: {
     position: "absolute",
     top: "0",

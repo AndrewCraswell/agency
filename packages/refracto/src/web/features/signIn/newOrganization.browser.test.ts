@@ -91,7 +91,7 @@ it("accepts an invitation only after a yes", async () => {
   const acceptInvitation = vi.fn<ReviewSource["acceptInvitation"]>(async () => undefined)
   const { page, goTo } = await openApp(`${PAGE}?invitation=contoso`, { source: { ...demo, acceptInvitation } })
 
-  await page.getByRole("button", { name: "Not now" }).click()
+  await page.getByRole("link", { name: "Not now" }).click()
   await expect.poll(pathOf(page)).toBe("/projects")
   expect(acceptInvitation).not.toHaveBeenCalled()
 

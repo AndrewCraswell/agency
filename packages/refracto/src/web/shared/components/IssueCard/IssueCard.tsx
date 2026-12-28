@@ -1,6 +1,7 @@
-import { Button, Card, CardFooter, Subtitle2 } from "@fluentui/react-components"
-import { useNavigate } from "@tanstack/react-router"
+import { Card, CardFooter, mergeClasses, Subtitle2 } from "@fluentui/react-components"
 import type { OpenIssue, Problem } from "../../../../review/model.ts"
+import { useCoverLinkStyles } from "../CoverLink/CoverLink.styles.ts"
+import { CoverLink } from "../CoverLink/CoverLink.tsx"
 import { IssueLevel } from "../IssueLevel/IssueLevel.tsx"
 import { Quiet } from "../Quiet/Quiet.tsx"
 import { useIssueCardStyles } from "./IssueCard.styles.ts"
@@ -16,31 +17,23 @@ export interface IssueCardProps {
 /** One thing that is wrong: seen close up, then named, then who has it. */
 export function IssueCard({ problem, issue, scope }: IssueCardProps) {
   const classes = useIssueCardStyles()
-  const navigate = useNavigate()
-
-  const handleOpen = () =>
-    navigate({
-      to: "/accessibility/$problemId",
-      params: { problemId: problem.id },
-      search: { issue: issue.id }
-    })
+  const cover = useCoverLinkStyles()
 
   return (
-    <Card focusMode="off" aria-label={problem.title} className={classes.card} onClick={handleOpen}>
+    <Card focusMode="off" aria-label={problem.title} className={mergeClasses(cover.card, classes.card)}>
       <IssueCloseup problem={problem} issue={issue} height={188} />
       <CardFooter className={classes.footer}>
-        <Button
-          appearance="transparent"
-          className={classes.title}
-          onClick={(event) => {
-            event.stopPropagation()
-            void handleOpen()
+        <CoverLink
+          address={{
+            to: "/accessibility/$problemId",
+            params: { problemId: problem.id },
+            search: { issue: issue.id }
           }}
         >
-          <Subtitle2 wrap={false} truncate>
+          <Subtitle2 block wrap={false} truncate className={classes.title}>
             {problem.title}
           </Subtitle2>
-        </Button>
+        </CoverLink>
         <span className={classes.facts}>
           <IssueLevel level={problem.level} />
           <Quiet isTruncated>{scope}</Quiet>

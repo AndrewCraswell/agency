@@ -87,9 +87,9 @@ describe("the first pictures of a project", () => {
     await page.getByRole("searchbox", { name: "Find a component" }).fill("avatar")
     await expect.poll(() => cards(page).count()).toBe(2)
 
-    await page.getByRole("button", { name: "Avatar", exact: true }).click()
+    await page.getByRole("link", { name: "Avatar", exact: true }).click()
     await expect.poll(pathOf(page)).toMatch(/^\/runs\/900\/avatar--/)
-    await page.getByRole("button", { name: "Back to the first pictures" }).click()
+    await page.getByRole("link", { name: "Back to the first pictures" }).click()
     await expect.poll(pathOf(page)).toBe(PAGE)
   })
 
@@ -103,7 +103,7 @@ describe("the first pictures of a project", () => {
     await expect.poll(() => cards(page).count()).toBe(COMPONENTS)
 
     await page.getByRole("button", { name: "Show them" }).click()
-    await page.getByRole("button", { name: "Open story Menu, Async items" }).click()
+    await page.getByRole("link", { name: "Open story Menu, Async items" }).click()
     await expect.poll(pathOf(page)).toMatch(/^\/runs\/900\/menu--/)
   })
 
@@ -187,14 +187,14 @@ describe("the first pictures of a project", () => {
 
   it("wait for the usual review once someone turned one down", async () => {
     const { page } = await openPictures()
-    await page.getByRole("button", { name: "Avatar", exact: true }).click()
+    await page.getByRole("link", { name: "Avatar", exact: true }).click()
     await page
       .getByRole("button", { name: /^Request changes|^Reject/ })
       .first()
       .click()
-    await page.getByRole("button", { name: "Back to the first pictures" }).click()
+    await page.getByRole("link", { name: "Back to the first pictures" }).click()
 
-    await expect.poll(isShown(page.getByRole("button", { name: "Continue review" }))).toBe(true)
+    await expect.poll(isShown(page.getByRole("link", { name: "Continue review" }))).toBe(true)
     expect(await page.getByRole("button", { name: "Approve all" }).isVisible()).toBe(false)
   })
 
@@ -227,17 +227,17 @@ describe("the first pictures of a project", () => {
       }
     })
 
-    await page.getByRole("button", { name: "Avatar", exact: true }).click()
+    await page.getByRole("link", { name: "Avatar", exact: true }).click()
     await page
       .getByRole("button", { name: /^Request changes|^Reject/ })
       .first()
       .click()
-    await page.getByRole("button", { name: "Back to the first pictures" }).click()
-    await expect.poll(isShown(page.getByRole("button", { name: "Continue review" }))).toBe(true)
+    await page.getByRole("link", { name: "Back to the first pictures" }).click()
+    await expect.poll(isShown(page.getByRole("link", { name: "Continue review" }))).toBe(true)
 
     hasNewer = true
     await page.goto(new URL("/runs/901/first-pictures", page.url()).href)
-    await expect.poll(isShown(page.getByRole("button", { name: "Continue review" }))).toBe(true)
+    await expect.poll(isShown(page.getByRole("link", { name: "Continue review" }))).toBe(true)
     expect(await page.getByRole("button", { name: "Approve all" }).isVisible()).toBe(false)
   })
 

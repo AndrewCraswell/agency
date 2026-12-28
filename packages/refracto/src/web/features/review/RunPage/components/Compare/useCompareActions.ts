@@ -42,14 +42,15 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
 
   const flakyProblem = isFlaky ? null : describeFlakyProblem(change)
 
-  /** Opens a story at the first screenshot that waits, or at a certain one. */
-  function open(story: Change, screenshot = review.firstShot(story)) {
-    void navigate({
+  /** Where a story is: at the first screenshot that waits, or at a certain one. */
+  const addressOf = (story: Change, screenshot = review.firstShot(story)) =>
+    ({
       to: "/runs/$runId/$changeId",
       params: { runId: run.id, changeId: story.id },
       search: { ...comments.search, ...(screenshot && { mode: screenshot.id }) }
-    })
-  }
+    }) as const
+
+  const open = (story: Change, screenshot?: Screenshot["shot"]) => void navigate(addressOf(story, screenshot))
 
   function move(step: number) {
     const position = ordered.findIndex(({ id }) => id === change.id)
@@ -179,5 +180,5 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
     }
   }
 
-  return { showsFlaky, flakyProblem, open, move, decide, decideAll, ignoreIssue, markFlaky, toggleFlaky }
+  return { showsFlaky, flakyProblem, addressOf, open, move, decide, decideAll, ignoreIssue, markFlaky, toggleFlaky }
 }

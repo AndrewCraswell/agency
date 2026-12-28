@@ -9,7 +9,6 @@ export const useNoticeItemStyles = makeStyles({
     padding: "12px 10px 12px 14px",
     position: "relative",
     borderRadius: tokens.borderRadiusLarge,
-    cursor: "pointer",
     ":hover": { background: tokens.colorNeutralBackground1Hover }
   },
   current: currentItem,
