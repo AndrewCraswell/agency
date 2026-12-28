@@ -1,6 +1,7 @@
 import {
   Body1Strong,
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogBody,
@@ -8,10 +9,10 @@ import {
   DialogSurface,
   DialogTitle,
   DialogTrigger,
-  List,
-  ListItem,
-  SearchBox
+  SearchBox,
+  useArrowNavigationGroup
 } from "@fluentui/react-components"
+import { xor } from "es-toolkit"
 import { useState, type ReactElement } from "react"
 import { LoadError } from "../../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
@@ -48,6 +49,7 @@ export function ChooseDialog(props: ChooseDialogProps) {
   const { title, searchLabel, action, text, choices, nothingLeft, problem, isSaving } = props
   const { onTextChange, onChoose, onClose } = props
   const classes = useChooseDialogStyles()
+  const arrowKeys = useArrowNavigationGroup({ axis: "vertical", memorizeCurrent: true })
   const [chosen, setChosen] = useState<readonly string[]>([])
 
   return (
@@ -69,31 +71,27 @@ export function ChooseDialog(props: ChooseDialogProps) {
               <Placeholder isSmall title={text.trim() ? `Nothing is called “${text.trim()}”` : nothingLeft} />
             )}
             {choices && choices.length > 0 && (
-              <List
-                aria-label={title}
-                selectionMode="multiselect"
-                selectedItems={[...chosen]}
-                className={classes.list}
-                onSelectionChange={(_, { selectedItems }) => setChosen(selectedItems.map(String))}
-              >
+              <ul aria-label={title} className={classes.list} {...arrowKeys}>
                 {choices.map(({ id, name, note, picture }) => (
-                  <ListItem
-                    key={id}
-                    value={id}
-                    aria-label={name}
-                    className={classes.item}
-                    checkmark={{ "aria-label": name }}
-                  >
-                    <span className={classes.choice}>
-                      {picture}
-                      <span className={classes.words}>
-                        <Body1Strong className={classes.name}>{name}</Body1Strong>
-                        {note && <Quiet isTruncated>{note}</Quiet>}
-                      </span>
-                    </span>
-                  </ListItem>
+                  <li key={id}>
+                    <Checkbox
+                      checked={chosen.includes(id)}
+                      className={classes.item}
+                      indicator={{ className: classes.box }}
+                      label={
+                        <span className={classes.choice}>
+                          {picture}
+                          <span className={classes.words}>
+                            <Body1Strong className={classes.name}>{name}</Body1Strong>
+                            {note && <Quiet isTruncated>{note}</Quiet>}
+                          </span>
+                        </span>
+                      }
+                      onChange={() => setChosen((ids) => xor(ids, [id]))}
+                    />
+                  </li>
                 ))}
-              </List>
+              </ul>
             )}
           </DialogContent>
           <DialogActions>

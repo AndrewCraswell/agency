@@ -30,7 +30,12 @@ export const JustYou: Story = {
 }
 
 export const NotAvailableYet: Story = {
-  parameters: { source: () => ({ listTeam: async () => notImplemented("team") }) }
+  parameters: {
+    source: () => ({
+      listTeam: async () => notImplemented("team"),
+      listCompanyTeams: async () => notImplemented("companyTeams")
+    })
+  }
 }
 
 export const Loading: Story = { parameters: { source: () => ({ listTeam: neverAnswers }) } }

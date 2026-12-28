@@ -63,14 +63,14 @@ export const NobodyCanApprove: Story = {
 export const AddingPeople: Story = {
   play: async (context) => {
     await press("Add people", "Add people to Booking")(context)
-    await context.userEvent.click(await screen.findByRole("checkbox", { name: "Mona Kane" }))
+    await context.userEvent.click(await screen.findByRole("checkbox", { name: /^Mona Kane/ }))
   }
 }
 
 export const AddingProjects: Story = {
   play: async (context) => {
     await press("Add project", "Add projects to Booking")(context)
-    await context.userEvent.click(await screen.findByRole("checkbox", { name: "Contoso miles" }))
+    await context.userEvent.click(await screen.findByRole("checkbox", { name: /^Contoso miles/ }))
   }
 }
 

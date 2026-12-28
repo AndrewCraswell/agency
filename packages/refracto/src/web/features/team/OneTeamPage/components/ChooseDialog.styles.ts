@@ -16,6 +16,8 @@ export const useChooseDialogStyles = makeStyles({
     gridAutoRows: "max-content",
     alignSelf: "start",
     maxHeight: "100%",
+    margin: "0",
+    listStyle: "none",
     padding: "0 12px",
     boxSizing: "border-box",
     border: `1px solid ${tokens.colorNeutralStroke2}`,
@@ -24,15 +26,10 @@ export const useChooseDialogStyles = makeStyles({
     scrollbarWidth: "thin",
     "& > * + *": { borderTop: `1px solid ${tokens.colorNeutralStroke2}` }
   },
-  item: {
-    alignItems: "center",
-    columnGap: "8px",
-    minHeight: "60px",
-    padding: "4px 8px 4px 0",
-    boxSizing: "border-box"
-  },
+  item: { display: "flex", alignItems: "center", minHeight: "60px", "& > label": { flex: "1", minWidth: "0" } },
+  box: { alignSelf: "center" },
   choice: { display: "flex", alignItems: "center", gap: "12px", flex: "1", minWidth: "0" },
   words: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", flex: "1", minWidth: "0" },
-  name: { overflowWrap: "anywhere" },
+  name: { overflowWrap: "anywhere", color: tokens.colorNeutralForeground1 },
   action: { whiteSpace: "nowrap" }
 })
