@@ -25,7 +25,9 @@ export const organizations = sqliteTable("organizations", {
   id: text().primaryKey(),
   workosId: text().notNull().unique("organizations_workos_id"),
   name: text().notNull(),
-  createdAt: createdAt()
+  createdAt: createdAt(),
+  /** While one request changes its people, so that someone always stays admin. */
+  busyUntil: integer({ mode: "timestamp_ms" })
 })
 
 /** One folder in one repository. */

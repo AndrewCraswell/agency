@@ -631,22 +631,27 @@ describe("changing people", () => {
     expect((await accept(zoe, zoeToken)).status).toBe(200)
   })
 
-  it("gives the role back when nobody can say who is still an admin", async () => {
-    const ada = await signInAs("ada")
-    const { id } = await findInvited(ada, "ada")
+  it("changes people one after the other, so nobody gives up a role that another admin is giving up", async () => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+    const [me, other] = [await findInvited(ada, "ada"), await findInvited(ada, "bob")]
+    await change(ada, other.id, { role: "admin" })
     const { userManagement: users } = workos
     const update = users.updateOrganizationMembership.bind(users)
-    vi.spyOn(console, "error").mockReturnValue()
+    const meanwhile: Response[] = []
 
     vi.spyOn(users, "updateOrganizationMembership").mockImplementationOnce(async (...options) => {
-      const updated = await update(...options)
-      vi.spyOn(users, "listUsers").mockRejectedValueOnce(new TypeError("fetch failed"))
+      meanwhile.push(await change(bob, other.id, { role: "viewer" }), await remove(bob, other.id))
 
-      return updated
+      return update(...options)
     })
 
-    expect((await change(ada, id, { role: "viewer" })).status).toBe(503)
-    expect(await findInvited(ada, "ada")).toMatchObject({ role: "admin" })
+    expect((await change(ada, me.id, { role: "viewer" })).status).toBe(200)
+    expect(meanwhile.map(({ status }) => status)).toEqual([409, 409])
+    expect(await meanwhile[0]!.json()).toEqual({
+      message: "Someone else is changing people right now. Try again in a moment."
+    })
+    const last = await change(bob, other.id, { role: "viewer" })
+    expect(await last.json()).toEqual({ message: "Make someone else an admin first." })
   })
 
   it("removes someone until they are invited again", async () => {

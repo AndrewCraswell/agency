@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "285e1528-159e-47ab-81f8-a9d1a2a74d28",
+  "id": "5f7b3a62-1781-44e3-8e64-816b89b41e8e",
   "prevId": "a238454e-4e8e-43de-8d02-4f0ac631cdcb",
   "tables": {
     "deleted_projects": {
@@ -211,6 +211,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "busy_until": {
+          "name": "busy_until",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         }
       },
