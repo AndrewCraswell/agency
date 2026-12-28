@@ -188,6 +188,52 @@ describe("the guests of a project", () => {
     await expect.poll(() => lee.count()).toBe(0)
   })
 
+  it("aren’t invited before the company’s domains are there", async () => {
+    const demo = createDemoSource()
+    const sent: string[] = []
+    let isBroken = true
+
+    const { page } = await openApp("/settings?tab=project", {
+      source: {
+        async loadCompany() {
+          if (isBroken) {
+            return failsToAnswer()
+          }
+
+          const company = await demo.loadCompany()
+
+          return {
+            ...company,
+            domains: ["contoso.com", "contoso.dev"].map((name) => ({
+              name,
+              state: "verified" as const,
+              checkedAt: null,
+              record: null,
+              isShared: false
+            }))
+          }
+        },
+        async invitePeople({ emails }) {
+          sent.push(...emails)
+        }
+      }
+    })
+
+    await page.getByRole("button", { name: "Invite guest" }).click()
+    const dialog = page.getByRole("dialog", { name: "Invite a guest to Contoso design system" })
+    await dialog.getByText("The company’s domains didn’t load").waitFor()
+    await dialog.getByRole("textbox", { name: "Email address" }).fill("lee@contoso.dev")
+    await page.keyboard.press("Enter")
+    expect(await dialog.getByRole("button", { name: "Invite" }).getAttribute("aria-disabled")).toBe("true")
+
+    isBroken = false
+    await dialog.getByRole("button", { name: "Try again" }).click()
+    await expect.poll(() => dialog.getByRole("button", { name: "Try again" }).count()).toBe(0)
+    await dialog.getByRole("button", { name: "Invite" }).click()
+    await expect.poll(isShown(dialog.getByText("People at Contoso can’t be guests."))).toBe(true)
+    expect(sent).toEqual([])
+  })
+
   it("leave the list when they are removed or become members", async () => {
     const { page } = await openApp("/settings?tab=project")
     const cecil = page.getByRole("listitem").filter({ hasText: "Cecil Folk" })

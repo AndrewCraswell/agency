@@ -290,6 +290,27 @@ export const InvitingSomeoneFromTheCompany: Story = {
   }
 }
 
+export const InvitingBeforeTheCompanyLoaded: Story = {
+  parameters: { ...projectPage, source: () => ({ loadCompany: neverAnswers }) },
+  play: openGuestDialog
+}
+
+export const InvitingWithoutTheCompany: Story = {
+  parameters: { ...projectPage, source: () => ({ loadCompany: failsToAnswer }) },
+  play: async (context) => {
+    await openGuestDialog(context)
+    await screen.findByText("The company’s domains didn’t load")
+  }
+}
+
+export const InvitingNotAvailableYet: Story = {
+  parameters: { ...projectPage, source: () => ({ loadCompany: async () => notImplemented("companySettings") }) },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Invite guest" }))
+    await screen.findByRole("dialog", { name: "Inviting people isn’t available yet" })
+  }
+}
+
 export const GuestNotInvited: Story = {
   parameters: { ...projectPage, source: () => ({ invitePeople: failsToAnswer }) },
   play: async (context) => {
