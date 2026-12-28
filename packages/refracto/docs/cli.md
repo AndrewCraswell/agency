@@ -57,7 +57,7 @@ project of the organization to find them.
 |---|---|---|---|---|
 | See the runs | `GET runs` | Works, with filters and pages | `runs`, with `--branch`, `--author`, `--state`, `--before`, `--limit` | The same |
 | See one run | `GET runs/:id/record` | Works | `status`, and `status --run 142` | The same |
-| Search | `GET search` | Works in one project | None | `search <text>` |
+| Search | `GET search` | Works in one project | `search <text>` | The same |
 | Start a run or run one again | `POST runs`, `POST runs/:id/again` | No server yet | None | `runs start`, `runs again` |
 | See one changed story | `GET runs/:id` | Works | `show <story>`, and `show <story> --run 142` | The same |
 | Get the pictures | `GET pictures/:hash` | Works | `show <story>`, `pictures [stories]` | The same |
@@ -92,9 +92,9 @@ project of the organization to find them.
 
 | Action | Address | Server | Today | Planned command |
 |---|---|---|---|---|
-| See components and their history | `GET components`, `GET components/:id` | Works | None | `components`, `components show <name>` |
-| See accessibility issues of the project | `GET accessibility` | Works | None | `accessibility` |
-| See the issues of one story in a run | `GET runs/:id` | Works | `status --json` | `accessibility <story>` |
+| See components and their history | `GET components`, `GET components/:id` | Works | `components`, `components show <name>` | The same |
+| See accessibility issues of the project | `GET accessibility` | Works | `accessibility` | The same |
+| See the issues of one story in a run | `GET runs/:id` | Works | `accessibility <story>`, also with `--run` | The same |
 | Change the project's settings, rules for reviews, or emails | `PUT settings`, `settings/reviews`, `settings/email` | Reading works, saving has no server yet | None | `settings`, `settings set`, `settings rules` |
 
 Theme and keyboard shortcuts belong to the web page and get no command. Ignoring an area of a picture stays in the code
@@ -389,7 +389,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built. In a project, `refracto` shows its runs, and comments follow with number 9 |
 | 4 | The server part of signing in from a terminal, and its pages | Built |
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built |
-| 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | The server's part, `runs`, `status`, `show`, and `pictures` are built. The others are next |
+| 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Built |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 6 |
 | 8 | `projects`, `organizations`, `teams`, and `people` | Waits for 6. The server parts for teams and people are built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |

@@ -1,7 +1,6 @@
-import { CommandError } from "@better-apps/refracto/commandError"
 import type { RunOutcome } from "@better-apps/refracto/review/model"
 import { z } from "zod"
-import type { DashboardProject } from "./openDashboard.ts"
+import { missingProject, type DashboardProject } from "./openDashboard.ts"
 
 /** The dashboard reads 30 runs for each question, so this goes back 300. */
 const MOST_QUESTIONS = 10
@@ -61,7 +60,7 @@ export async function searchRuns(dashboard: DashboardProject, question: RunQuest
     const response = await dashboard.ask(path)
 
     if (!response) {
-      throw new CommandError("You can't open this project anymore, or it's gone.", { code: "projectNotFound" })
+      throw missingProject()
     }
 
     runs.push(...(await dashboard.read(response, z.array(runSchema))))

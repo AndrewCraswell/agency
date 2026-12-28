@@ -71,6 +71,9 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | `refracto status --run <run>`    | Says how [a run in the dashboard](#see-one-run-of-the-dashboard) stands                 |
 | `refracto runs`                  | Lists [the runs in the dashboard](#see-the-runs-in-the-dashboard)                       |
 | `refracto show <story>`          | Shows [everything about one story](#see-one-story)                                      |
+| `refracto accessibility [story]` | Lists [accessibility issues](#see-accessibility-issues) of the project or a story       |
+| `refracto components`            | Lists the [components](#see-the-components), or shows one                               |
+| `refracto search <text>`         | [Finds](#search) runs, components, stories, projects, and teams                         |
 | `refracto pictures [stories]`    | Saves [the pictures of a run](#save-the-pictures-of-a-run) as files                     |
 | `refracto review`                | Goes through the newest run in the terminal                                             |
 | `refracto approve <stories>`     | Approves images without asking. Use story IDs, such as `button--primary`, or `--all`    |
@@ -289,6 +292,41 @@ the pictures are, and `pictures` has one entry for each story and mode, with its
 
 The folder is inside `.refracto/cache`, which Git ignores.
 
+## See accessibility issues
+
+`refracto accessibility` lists the issues that are open on the main branch of the project in the dashboard, the worst
+first, with the stories that have them. `--rule color-contrast` shows every place of one rule. It also says when new
+issues wait for a review.
+
+Name a story to see each of its elements, what is wrong with it, and what passes. That is about the newest run on this
+computer, or with `--run 142` about a run in the dashboard:
+
+```sh
+refracto accessibility button--primary --run 142
+```
+
+With `--json`, the project has `problems`, each with its `rule`, its `level`, and its `places`. In `waiting` is the
+story of a run with new issues. A story has `issues`, and the `state` of each one is `new`, `known` when it was there
+before, or `ignored`, with the `reason`. In `problem` is why the check didn't finish. For a story, the command ends with
+1 when something is new or wasn't checked. For the project it ends with 0.
+
+## See the components
+
+`refracto components` lists the components on the main branch, in the groups of the Storybook, and says which ones wait
+for a review, have accessibility issues, or are flaky. `--find button` lists only some of them.
+
+`refracto components show button` shows how a component looks, its stories, and the newest approved changes. It takes
+the name or the ID, which scripts get from `refracto components --json`.
+
+## Search
+
+`refracto search button` looks for pull requests, commits, components, stories, projects, and teams with this in their
+name. When there is none, it looks for a similar name and says so. `--kind stories` finds only one kind, and more of it.
+
+With `--json`, `counts` says how many there are of each kind, and each entry of `results` has a `kind`, with the names
+that `--kind` takes. When the results are for a similar name, that is in `correctedText`. When they are of other kinds
+than the one that you asked for, `otherKinds` is `true`.
+
 ## Fields of an accessibility issue
 
 | Field      | What it says                                                                                   |
@@ -481,6 +519,7 @@ When a command can't do what you asked, the document only has an `error`:
 | `noRun`                               | There is no such run                                                                                   |
 | `storyNotFound`                       | The run has no story with this name. Nothing was saved                                                 |
 | `runNotFinished`                      | The run is still going. Try again later                                                                |
+| `componentNotFound`                   | The project has no component with this name or ID, or several with this name                           |
 | `projectNotFound`                     | The dashboard has no such project, or this person can't open it. Name one with `--project`             |
 | `notAllowed`                          | This person may not do that. The message says why                                                      |
 | `signInNeeded`                        | Nobody is signed in, or the sign-in has ended                                                          |

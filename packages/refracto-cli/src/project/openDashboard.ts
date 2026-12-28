@@ -62,6 +62,24 @@ export async function openDashboard(
   }
 }
 
+/** Asks for something that every project has. */
+export async function askProject<Answer>(
+  { ask, read }: DashboardProject,
+  path: string,
+  schema: z.ZodType<Answer>
+): Promise<Answer> {
+  const response = await ask(path)
+
+  if (!response) {
+    throw missingProject()
+  }
+
+  return read(response, schema)
+}
+
+export const missingProject = () =>
+  new CommandError("You can't open this project anymore, or it's gone.", { code: "projectNotFound" })
+
 /** Reads pictures from the dashboard, each one when someone needs it. */
 export function picturesIn({ ask }: DashboardProject): BlobStore {
   return {

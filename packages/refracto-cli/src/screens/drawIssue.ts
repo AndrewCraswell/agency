@@ -24,14 +24,14 @@ export interface IssueOnScreen {
 
 type Impact = "critical" | "moderate" | "serious"
 
-const IMPACTS: Readonly<Record<Impact, { label: string; tone: Tone; color: [number, number, number] }>> = {
+export const IMPACTS: Readonly<Record<Impact, { label: string; tone: Tone; color: [number, number, number] }>> = {
   critical: { label: "Critical", tone: "failed", color: [226, 44, 70] },
   serious: { label: "Serious", tone: "changed", color: [214, 140, 0] },
   moderate: { label: "Moderate", tone: "new", color: [17, 140, 220] }
 }
 
 /** The columns of the impact, in front of an issue. */
-const IMPACT_COLUMNS = 12
+export const IMPACT_COLUMNS = 12
 
 /** What is at the left and at the right end of a line. */
 export type IssueLine = [left: string, right?: string]
@@ -106,6 +106,6 @@ export function listIssueLines(
 }
 
 /** Axe also has minor issues. They look like moderate ones. */
-function toImpact(impact: string): Impact {
+export function toImpact(impact: string): Impact {
   return impact === "critical" || impact === "serious" ? impact : "moderate"
 }

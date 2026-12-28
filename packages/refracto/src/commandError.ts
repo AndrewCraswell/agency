@@ -13,6 +13,7 @@ export type ErrorCode =
   | "noRun"
   | "projectNeeded"
   | "projectNotFound"
+  | "componentNotFound"
   | "reasonNeeded"
   | "repositoryNeeded"
   | "runNotFinished"
