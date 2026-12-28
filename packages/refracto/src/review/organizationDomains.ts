@@ -26,6 +26,9 @@ const PUBLIC_DOMAINS: ReadonlySet<string> = new Set([
   "zoho.com"
 ])
 
+/** Those that have an ending for each country, such as `yahoo.co.uk`. */
+const PUBLIC_IN_COUNTRIES = /^(?:gmx|hotmail|live|outlook|yahoo|yandex)\.(?:com?\.)?[a-z]{2}$/
+
 const DOMAIN = /^(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+[a-z\d-]{2,}$/
 
 export type TypedDomain = { domain: string; problem: null } | { domain: null; problem: string }
@@ -38,7 +41,7 @@ export function readDomain(text: string): TypedDomain {
     return { domain: null, problem: "Enter a domain, such as contoso.com." }
   }
 
-  return PUBLIC_DOMAINS.has(domain)
+  return PUBLIC_DOMAINS.has(domain) || PUBLIC_IN_COUNTRIES.test(domain)
     ? { domain: null, problem: `Anyone can have a ${domain} address. Use your organization’s own.` }
     : { domain, problem: null }
 }

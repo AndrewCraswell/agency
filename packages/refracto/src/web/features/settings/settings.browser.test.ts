@@ -2,6 +2,7 @@ import type { Page } from "playwright"
 import { describe, expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import { demoSignIn, refuse } from "../../../../demo/demoSignIn.ts"
+import type { OrganizationDomain } from "../../../review/model.ts"
 import { notImplemented } from "../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { withoutSignIn, type SignInAnswers } from "../../../review/withoutSignIn.ts"
@@ -387,6 +388,25 @@ describe("the organization", () => {
 
     await source.checkDomain("contoso-travel.com")
     await expect.poll(isShown(page.getByText("contoso-travel.com is verified")), { timeout: 10_000 }).toBe(true)
+  })
+
+  it("shows the new record when someone looks for it again", async () => {
+    const demo = createDemoSource()
+    const [verified, waiting] = (await demo.loadOrganization()).domains
+    const { name, value } = waiting!.record!
+    const old: OrganizationDomain = { ...waiting!, state: "notFound", record: { name, value: "the-old-value" } }
+
+    const { page } = await openApp("/settings?tab=organization", {
+      source: {
+        loadOrganization: async () => ({ ...(await demo.loadOrganization()), domains: [verified!, old] }),
+        checkDomain: async () => waiting!
+      }
+    })
+
+    await page.getByRole("button", { name: "Check contoso-air.com again" }).click()
+    const dialog = page.getByRole("dialog", { name: "Add this record to contoso-air.com" })
+    await expect.poll(isShown(dialog.getByText(value))).toBe(true)
+    expect(await dialog.getByText("the-old-value").count()).toBe(0)
   })
 
   it("can’t have a domain twice, or one where anyone can get an address", async () => {

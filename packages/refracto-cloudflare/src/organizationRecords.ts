@@ -1,3 +1,4 @@
+import type { OrganizationChange } from "@better-apps/refracto/review/model"
 import {
   and,
   eq,
@@ -78,7 +79,7 @@ export type Invited = NewInvitation & {
   projectName: string | null
 }
 
-interface NewTeam {
+export interface NewTeam {
   organizationId: string
   name: string
   hasAllProjects?: boolean
@@ -604,6 +605,54 @@ export function organizationRecords(database: D1Database) {
         teamProjects: shares,
         teamPeople: faces
       }
+    },
+
+    /** Returns null when it is gone. */
+    async findOrganization(id: string) {
+      const found = await orm
+        .select({ name: organizations.name, newPeopleRole: organizations.newPeopleRole })
+        .from(organizations)
+        .where(eq(organizations.id, id))
+        .get()
+
+      return found ?? null
+    },
+
+    async updateOrganization(id: string, { name, newPeopleRole }: OrganizationChange) {
+      await orm.update(organizations).set({ name, newPeopleRole }).where(eq(organizations.id, id))
+    },
+
+    /** Reads the organizations with these IDs at WorkOS, by name, and whether this person can join each by themselves. */
+    async findDoors(person: Person, workosIds: readonly string[]) {
+      const isGuest = isTrue(
+        exists(
+          orm
+            .select({ id: guests.projectId })
+            .from(guests)
+            .innerJoin(projects, eq(projects.id, guests.projectId))
+            .where(and(eq(projects.organizationId, organizations.id), eq(guests.email, inSmallLetters(person.email))))
+        )
+      )
+
+      const found = await orm
+        .select({
+          id: organizations.id,
+          workosId: organizations.workosId,
+          name: organizations.name,
+          newPeopleRole: organizations.newPeopleRole,
+          isRemoved: isRemovedFrom(organizations.id, person),
+          isInvited: isInvitedTo(organizations.id, person),
+          isGuest
+        })
+        .from(organizations)
+        .where(isOneOf(organizations.workosId, workosIds))
+        .orderBy(byName(organizations.name), organizations.id)
+
+      // An admin decided about all of these people, and joining would give them more than that.
+      return found.map(({ isRemoved, isInvited, isGuest: isVisiting, ...organization }) => ({
+        ...organization,
+        isOpen: !isRemoved && !isInvited && !isVisiting
+      }))
     },
 
     async addTeam({ organizationId, name, hasAllProjects, people: userIds = [], projects: chosen = [] }: NewTeam) {

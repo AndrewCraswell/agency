@@ -162,7 +162,8 @@ export interface ReviewSource {
   updateOrganization(change: OrganizationChange): Promise<void>
   /** Starts to look for the record of a domain, such as `contoso.com`. */
   addDomain(name: string): Promise<OrganizationDomain>
-  checkDomain(name: string): Promise<void>
+  /** Starts to look for the record again, which can be another one than before. */
+  checkDomain(name: string): Promise<OrganizationDomain>
   removeDomain(name: string): Promise<void>
   /** Every project of the organization, for people who choose what a team can open. */
   listOrganizationProjects(): Promise<readonly ProjectChoice[]>

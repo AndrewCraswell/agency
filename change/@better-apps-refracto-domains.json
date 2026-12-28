@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Let an organization prove its email domains, and let everyone with an address there join.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

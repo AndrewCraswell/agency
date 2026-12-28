@@ -1,0 +1,1 @@
+ALTER TABLE `organizations` ADD `new_people_role` text DEFAULT 'reviewer' NOT NULL;
