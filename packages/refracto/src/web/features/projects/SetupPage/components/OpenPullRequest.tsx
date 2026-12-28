@@ -136,7 +136,7 @@ export function OpenPullRequest({ setup, lines, text }: OpenPullRequestProps) {
     <div className={classes.actions}>
       <Button
         appearance="primary"
-        icon={isLoading ? <Spinner size="tiny" /> : <BranchRequest20Regular />}
+        icon={isLoading ? <Spinner size="tiny" aria-hidden /> : <BranchRequest20Regular />}
         disabled={isDisabled}
         disabledFocusable={isLoading}
         onClick={handleOpen}
