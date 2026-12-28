@@ -139,13 +139,15 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
   }
 
   async function leave(host: string, service: HostAccounts, request: Request, reviewer: Reviewer): Promise<Response> {
-    const page = findPage(new URL(request.url).searchParams.get("page") ?? "/", address)
+    const { searchParams } = new URL(request.url)
+    const page = findPage(searchParams.get("page") ?? "/", address)
+    const choosesAccount = searchParams.has("choose")
     const attempt = { host, page, state: createSecret(), codeVerifier: createSecret() }
     const sealed = await box.seal(JSON.stringify(attempt), reviewer.id)
 
-    return redirect(await service.findStartPage({ ...attempt, returnAddress: toReturnAddress(host) }), [
-      writeCookie(ATTEMPT, sealed, { seconds: ATTEMPT_SECONDS })
-    ])
+    const startPage = await service.findStartPage({ ...attempt, choosesAccount, returnAddress: toReturnAddress(host) })
+
+    return redirect(startPage, [writeCookie(ATTEMPT, sealed, { seconds: ATTEMPT_SECONDS })])
   }
 
   async function comeBack(host: string, service: HostAccounts, request: Request, reviewer: Reviewer) {

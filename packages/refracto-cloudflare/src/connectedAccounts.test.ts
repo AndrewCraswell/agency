@@ -48,8 +48,8 @@ function openForge() {
 
   const accounts: HostAccounts = {
     name: "Forge",
-    findStartPage: async ({ returnAddress, state }) =>
-      `https://forge.example/agree?back=${returnAddress}&state=${state}`,
+    findStartPage: async ({ returnAddress, state, choosesAccount }) =>
+      `https://forge.example/${choosesAccount ? "choose" : "agree"}?back=${returnAddress}&state=${state}`,
     connect: (code) => takeOnce(code, "ada-on-forge"),
     renew: ({ name, renewalKey }) => takeOnce(renewalKey!, name),
     async disconnect(token) {
@@ -148,6 +148,14 @@ it("connects an account, and leads back to the same page", async () => {
     ...ADA,
     connections: [{ host: "forge.example", account: "ada-on-forge", state: "connected" }]
   })
+})
+
+it("asks which account to use only when someone wants another one", async () => {
+  const browser = openBrowser()
+  const leave = async (query: string) => readLocation(await signIn.finish(browser.toRequest(`${CONNECT}?${query}`)))
+
+  expect(await leave("page=/settings")).toContain("https://forge.example/agree?")
+  expect(await leave("page=/settings&choose=account")).toContain("https://forge.example/choose?")
 })
 
 it("keeps the account where only the server can read it", async () => {

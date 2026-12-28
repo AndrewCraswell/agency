@@ -136,6 +136,10 @@ export const reviewApi = createApi({
       // Someone who comes back can have another role by then, or an account that is connected.
       keepUnusedDataFor: 0
     }),
+    getAccessTo: build.query<ReviewAccess, string>({
+      query: (projectId) => `/projects/${encodeURIComponent(projectId)}/review-access`,
+      keepUnusedDataFor: 0
+    }),
     getLastSteps: build.query<LastSteps | null, void>({ query: () => "/last-steps", providesTags: ["Runs"] }),
     getRuns: build.query<readonly RunSummary[], void>({ query: () => "/runs", providesTags: ["Runs"] }),
     getRun: build.query<RunDetails, string>({
@@ -338,6 +342,7 @@ export const {
   useFindPeopleQuery,
   useFindStorybooksQuery,
   useGetAccessibilityQuery,
+  useGetAccessToQuery,
   useGetApproversQuery,
   useGetComponentQuery,
   useGetComponentsQuery,

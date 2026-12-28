@@ -39,6 +39,9 @@ const RUN_IN_PROGRESS = "1044"
 /** The end of the ID of every mode with a desktop's width, which is where the parts were measured. */
 const DESKTOP = "-d"
 
+/** The projects whose repository the person can't push to. */
+const ONLY_TO_LOOK_AT = new Set(["booking", "brand", "emails", "storefront"])
+
 /** How many people the demo suggests to someone who can only look. */
 const APPROVERS = 3
 
@@ -296,6 +299,13 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     loadProject: async () => ({ ...project, settings }),
     listRuns: async () => toNow(listRuns()),
     loadReviewAccess: firstPictures.loadReviewAccess,
+    async loadAccessTo(id) {
+      const access = await firstPictures.loadReviewAccess()
+
+      return ONLY_TO_LOOK_AT.has(id)
+        ? { ...access, refusal: { reason: "cannotPush", message: "Only people who can push there can review." } }
+        : access
+    },
     loadLastSteps: firstPictures.loadLastSteps,
     async loadRun(id) {
       if (id === FIRST_RUN) {

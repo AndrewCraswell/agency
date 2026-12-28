@@ -127,6 +127,8 @@ export interface ReviewAccess {
   folder: string | null
   /** Null for someone who can review, and while nobody can tell. */
   refusal: { reason: RefusalReason; message: string } | null
+  /** The service that has the repository isn't answering, so nobody can tell. */
+  isUnknown?: boolean
 }
 
 /** What people see of a project before they open it. */

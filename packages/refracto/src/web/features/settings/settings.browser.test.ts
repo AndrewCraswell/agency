@@ -1,9 +1,11 @@
 import type { Page } from "playwright"
 import { describe, expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import { demoSignIn, refuse } from "../../../../demo/demoSignIn.ts"
 import { notImplemented } from "../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../review/source.ts"
-import { isShown, prepareApp } from "../../testing/prepareApp.ts"
+import { withoutSignIn, type SignInAnswers } from "../../../review/withoutSignIn.ts"
+import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
 import { failsToAnswer, neverAnswers } from "../../testing/sources.ts"
 
 const openApp = prepareApp()
@@ -73,6 +75,61 @@ describe("someone’s own preferences", () => {
 
     await choose(page, "Open code in", "VS Code for the web")
     await expect.poll(() => folder.count()).toBe(0)
+  })
+})
+
+describe("connected accounts", () => {
+  it("say where the account can approve", async () => {
+    const { page } = await openApp("/settings?tab=accounts")
+    const card = (name: string) => page.getByRole("group", { name })
+    await expect.poll(isShown(card("Contoso forms").getByText("Can approve"))).toBe(true)
+    await expect.poll(isShown(card("Contoso Air booking").getByText("Can look"))).toBe(true)
+
+    await page.getByRole("link", { name: "See all" }).click()
+    await expect.poll(pathOf(page)).toBe("/projects")
+  })
+
+  it("can be disconnected, and connected again from the same page", async () => {
+    const { page } = await openApp("/settings?tab=accounts")
+    await page.getByRole("button", { name: "More for GitHub" }).click()
+    await page.getByRole("menuitem", { name: "Disconnect" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click()
+
+    await expect.poll(isShown(page.getByText("GitHub is disconnected"))).toBe(true)
+    await expect.poll(() => page.getByRole("dialog").count()).toBe(0)
+
+    await page.getByRole("link", { name: "Connect GitHub" }).click()
+    await expect.poll(isShown(page.getByText("Connected", { exact: true }))).toBe(true)
+    expect(new URL(page.url()).searchParams.get("tab")).toBe("accounts")
+  })
+
+  it("stay connected while GitHub isn’t answering", async () => {
+    const signIn: SignInAnswers = async (request) =>
+      request.method === "DELETE" ? refuse(503, "GitHub isn’t answering right now.") : demoSignIn(request)
+
+    const { page } = await openApp("/settings?tab=accounts", { signIn })
+    await page.getByRole("button", { name: "More for GitHub" }).click()
+    await page.getByRole("menuitem", { name: "Disconnect" }).click()
+    const dialog = page.getByRole("dialog")
+    await dialog.getByRole("button", { name: "Disconnect" }).click()
+    await expect.poll(isShown(dialog.getByText("GitHub isn’t answering right now."))).toBe(true)
+
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+    await expect.poll(isShown(page.getByText("Connected", { exact: true }))).toBe(true)
+  })
+
+  it("let someone choose which GitHub account to use", async () => {
+    const { page } = await openApp("/settings?tab=accounts")
+    await page.getByRole("button", { name: "More for GitHub" }).click()
+    const href = await page.getByRole("menuitem", { name: "Use another account" }).getAttribute("href")
+
+    expect(href).toBe("/auth/connections/github.com?page=%2Fsettings%3Ftab%3Daccounts&choose=account")
+  })
+
+  it("aren’t needed on someone’s own computer", async () => {
+    const { page } = await openApp("/settings?tab=accounts", { signIn: withoutSignIn })
+
+    await expect.poll(isShown(page.getByText("You don’t need an account here"))).toBe(true)
   })
 })
 

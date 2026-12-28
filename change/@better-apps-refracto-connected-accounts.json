@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Show the connected GitHub account in the settings, where people can change or disconnect it.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

@@ -6,11 +6,35 @@ export const DEMO_CODE = "418203"
 const DEMO_EMAIL = "alex@contoso.com"
 const HAS_NAME_AND_HOST = /^[^@\s]+@[^@\s]+$/
 
-const DEMO_ACCOUNT = {
-  id: "alex",
-  name: "Alex Kim",
-  email: DEMO_EMAIL,
-  connections: [{ host: "github.com", account: "alexkim", state: "connected" }]
+const CONNECTION = { host: "github.com", account: "alexkim", state: "connected" }
+
+export const DEMO_ACCOUNT = { id: "alex", name: "Alex Kim", email: DEMO_EMAIL, connections: [CONNECTION] }
+
+/** The person who has the demo's project open. */
+export const ADA_ACCOUNT = {
+  id: "ada",
+  name: "Ada Kowalski",
+  email: "ada@contoso.com",
+  connections: [{ ...CONNECTION, account: "adakowalski" }]
+}
+
+/** Remembers whether GitHub is connected, for as long as the demo is open. */
+export function createDemoSignIn(account = DEMO_ACCOUNT): SignInAnswers {
+  let isConnected = true
+
+  return async (request) => {
+    const { pathname } = new URL(request.url)
+
+    if (pathname === "/auth/account") {
+      return Response.json({ ...account, connections: isConnected ? account.connections : [] })
+    }
+
+    if (pathname.startsWith("/auth/connections/")) {
+      isConnected = request.method !== "DELETE"
+    }
+
+    return demoSignIn(request)
+  }
 }
 
 /** Signs in anyone who knows the demo's code. Nobody gets an email. */

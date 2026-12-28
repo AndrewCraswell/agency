@@ -17,6 +17,8 @@ export interface ConnectionAttempt {
   state: string
   /** Proves that whoever swaps the code is the one who asked for it. */
   codeVerifier: string
+  /** Whether the service asks which account to use, also when someone is signed in there. */
+  choosesAccount: boolean
 }
 
 /** Connects people's accounts at one service, such as GitHub. Everything rejects when the service isn't answering. */
@@ -26,7 +28,7 @@ export interface HostAccounts {
   /** The service's own page, where someone lets Refracto use their account. */
   findStartPage(attempt: ConnectionAttempt): Promise<string>
   /** Swaps the code that came back. Returns null when it is too old, or someone used it before. */
-  connect(code: string, attempt: Omit<ConnectionAttempt, "state">): Promise<HostAccount | null>
+  connect(code: string, attempt: Pick<ConnectionAttempt, "codeVerifier" | "returnAddress">): Promise<HostAccount | null>
   /** Returns null when the person has to connect the account again. */
   renew(account: HostAccount): Promise<HostAccount | null>
   /** Takes back what the person allowed, on all of their devices. */

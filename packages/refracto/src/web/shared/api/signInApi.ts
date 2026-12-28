@@ -17,10 +17,15 @@ export interface Account {
 export const signInApi = createApi({
   reducerPath: "signIn",
   baseQuery: fetchBaseQuery({ baseUrl: "/auth" }),
+  tagTypes: ["Account"],
   endpoints: (build) => ({
     /** The ways that this dashboard offers, in their order. */
     getSignInWays: build.query<SignInWay[], void>({ query: () => "/ways" }),
-    getAccount: build.query<Account, void>({ query: () => "/account" }),
+    getAccount: build.query<Account, void>({ query: () => "/account", providesTags: ["Account"] }),
+    disconnect: build.mutation<void, string>({
+      query: (host) => ({ url: `/connections/${host}`, method: "DELETE", body: {} }),
+      invalidatesTags: (_, error) => (error ? [] : ["Account"])
+    }),
     sendCode: build.mutation<void, { email: string }>({
       query: (body) => ({ url: "/code", method: "POST", body })
     }),
@@ -41,6 +46,7 @@ export const signInApi = createApi({
 
 export const {
   useConfirmEmailMutation,
+  useDisconnectMutation,
   useGetAccountQuery,
   useGetSignInWaysQuery,
   useGetUnconfirmedEmailQuery,
@@ -56,7 +62,16 @@ export function signInUrl(provider: SignInProvider, page: string): string {
   return `/auth/${provider}?${new URLSearchParams({ page }).toString()}`
 }
 
+export const GITHUB = "github.com"
+
+export interface ConnectOptions {
+  /** Whether GitHub asks which account to use. Without it, GitHub takes the one that is signed in there. */
+  choosesAccount?: boolean
+}
+
 /** Leads to GitHub to connect someone's account, and back to a page of the app. */
-export function connectUrl(page: string): string {
-  return `/auth/connections/github.com?${new URLSearchParams({ page }).toString()}`
+export function connectUrl(page: string, { choosesAccount = false }: ConnectOptions = {}): string {
+  const params = new URLSearchParams({ page, ...(choosesAccount && { choose: "account" }) })
+
+  return `/auth/connections/${GITHUB}?${params.toString()}`
 }

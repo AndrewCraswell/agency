@@ -3,7 +3,7 @@ import { handleReviewRequest } from "../src/review/handleRequest.ts"
 import { answerRequest } from "../src/review/nodeListener.ts"
 import { readProjectAddress } from "../src/web/shared/projectAddress.ts"
 import { createDemoSource } from "./createDemoSource.ts"
-import { demoSignIn } from "./demoSignIn.ts"
+import { ADA_ACCOUNT, createDemoSignIn } from "./demoSignIn.ts"
 
 /** Answers the review app's requests with the demo project while someone works on the app. */
 export function serveDemo(): Plugin {
@@ -11,6 +11,7 @@ export function serveDemo(): Plugin {
     name: "refracto-demo",
     configureServer(server) {
       const source = createDemoSource()
+      const signIn = createDemoSignIn(ADA_ACCOUNT)
       const readSource = (request: Request) => handleReviewRequest(source, request)
       server.middlewares.use((request, response, next) => {
         const { url = "/" } = request
@@ -21,7 +22,7 @@ export function serveDemo(): Plugin {
           request.url = path
           void answerRequest(readSource, request, response).catch(() => response.destroy())
         } else if (url.startsWith("/auth/")) {
-          void answerRequest(demoSignIn, request, response).catch(() => response.destroy())
+          void answerRequest(signIn, request, response).catch(() => response.destroy())
         } else {
           next()
         }

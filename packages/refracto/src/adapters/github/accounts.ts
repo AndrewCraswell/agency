@@ -81,7 +81,7 @@ export function githubAccounts({
 
   return {
     name: "GitHub",
-    async findStartPage({ returnAddress, state, codeVerifier }) {
+    async findStartPage({ returnAddress, state, codeVerifier, choosesAccount }) {
       const page = new URL(`${url}/login/oauth/authorize`)
 
       page.search = new URLSearchParams({
@@ -89,7 +89,8 @@ export function githubAccounts({
         redirect_uri: returnAddress,
         state,
         code_challenge: await hash(codeVerifier),
-        code_challenge_method: "S256"
+        code_challenge_method: "S256",
+        ...(choosesAccount && { prompt: "select_account" })
       }).toString()
 
       return page.href

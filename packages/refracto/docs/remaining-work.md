@@ -90,7 +90,6 @@ arrive with the hosted record store.
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Seeing and disconnecting a connected GitHub account | A refused review offers to connect one. Nothing shows which one is connected | The server's part is there: [`connectedAccounts.ts`](../../refracto-cloudflare/src/connectedAccounts.ts) answers `/auth/account`, and removes a connection. The settings have to show it |
 | Joining a company | The page for it is there, and only the demo has something to join. On the server, a link with an invitation says that joining isn't available | Send invitations through WorkOS, find one by the ID in its link, and compare its address with the person's own. To offer companies without an invitation, a company first has to prove that an email domain belongs to it. Someone who was removed has to stay out |
 | Limit how many companies someone can set up | Anyone who can sign in can set up as many as they like, and each is an organization at WorkOS | A limit for each person, before the dashboard is open to everyone |
 | Changing a company, and its teams, guests, and roles | Not in the app | The server's part is there: [`companyRecords.ts`](../../refracto-cloudflare/src/companyRecords.ts). It needs addresses under `/api/` that only admins can use, and the screens |
