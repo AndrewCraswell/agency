@@ -1,5 +1,5 @@
-import { Body1Strong, Caption1, tokens } from "@fluentui/react-components"
-import { BranchFork20Regular, CameraRegular } from "@fluentui/react-icons"
+import { Body1Strong, Caption1, Spinner } from "@fluentui/react-components"
+import { BranchFork20Regular } from "@fluentui/react-icons"
 import type { RunSummary } from "../../../../../review/model.ts"
 import { CoverLink } from "../../../../shared/components/CoverLink/CoverLink.tsx"
 import { PictureStack } from "../../../../shared/components/PictureStack/PictureStack.tsx"
@@ -21,7 +21,7 @@ export function RunTitle({ run: { id, title, branch, outcome, preview, pullReque
       ) : (
         <span className={classes.icon}>
           {outcome === "capturing" ? (
-            <CameraRegular fontSize={20} color={tokens.colorNeutralForeground3} />
+            <Spinner size="tiny" aria-hidden />
           ) : (
             <StatusIcon status={outcome === "failed" ? "error" : "passed"} />
           )}

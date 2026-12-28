@@ -3,6 +3,7 @@ import type { BranchPullRequest } from "./branchPullRequest.ts"
 import type { Proposals } from "./proposals.ts"
 import type { Repository } from "./repository.ts"
 import type { RepositoryList } from "./repositoryList.ts"
+import type { WorkflowRuns } from "./workflowRuns.ts"
 
 /** Which repository someone means. */
 export interface NamedRepository {
@@ -46,6 +47,8 @@ export interface RepositoryHost {
     repository: string,
     branches: readonly string[]
   ): Promise<ReadonlyMap<string, BranchPullRequest>>
+  /** Starts runs in a repository, in the name of the token's owner. */
+  workflowRuns(token: string, repository: string): WorkflowRuns
   /** Finds and reads what the token's owner can see. */
   repositories(token: string): RepositoryList
 }

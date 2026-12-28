@@ -19,10 +19,10 @@ import { attempted } from "./attempted.ts"
 import { closedRuns, type OpenRun } from "./closedRuns.ts"
 import type { SavedState } from "./database/schema.ts"
 import { readLastSteps } from "./lastSteps.ts"
-import type { ProjectAccess } from "./projectAccess.ts"
+import { manualRuns, refuseStart, startsRuns } from "./manualRuns.ts"
+import { refuseWith, type ProjectAccess } from "./projectAccess.ts"
 import { correctState, fingerprint, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
-import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
 
@@ -160,7 +160,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     const permission = await (request.method === "GET" ? access.canOpen(reviewer) : access.canReview(reviewer))
 
     if (!permission.isGranted) {
-      return refuse(permission.status, permission.message, permission.reason)
+      return refuseWith(startsRuns(request) ? refuseStart(permission, { host, repository }) : permission)
     }
 
     const source = openSource(reviewer)
@@ -189,6 +189,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     return handleReviewRequest(
       {
         ...source,
+        ...manualRuns({ project, repository, host, access, runs }, reviewer),
         listRuns,
         loadRun,
         async submitReview(id, submission) {

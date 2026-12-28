@@ -4,6 +4,8 @@ import { useOutcomeBadgeStyles } from "./OutcomeBadge.styles.ts"
 
 export interface OutcomeBadgeProps {
   outcome: RunOutcome
+  /** For a place that shows next to the badge that a run is going. */
+  hasSpinner?: boolean
 }
 
 /** Only what someone decided, or has to look at, has a color. */
@@ -18,7 +20,7 @@ const LOOKS: Record<RunOutcome, { label: string; color: BadgeProps["color"] }> =
   failed: { label: "Couldn’t finish", color: "warning" }
 }
 
-export function OutcomeBadge({ outcome }: OutcomeBadgeProps) {
+export function OutcomeBadge({ outcome, hasSpinner = true }: OutcomeBadgeProps) {
   const classes = useOutcomeBadgeStyles()
   const { label, color } = LOOKS[outcome]
 
@@ -27,7 +29,7 @@ export function OutcomeBadge({ outcome }: OutcomeBadgeProps) {
       appearance="tint"
       size="large"
       color={color}
-      icon={outcome === "capturing" ? <Spinner size="extra-tiny" aria-hidden /> : undefined}
+      icon={outcome === "capturing" && hasSpinner ? <Spinner size="extra-tiny" aria-hidden /> : undefined}
       className={classes.badge}
     >
       {label}

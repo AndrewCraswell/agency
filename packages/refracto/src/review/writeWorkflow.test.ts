@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vite-plus/test"
-import { joinLines, updateWorkflow, writeWorkflow, type WorkflowOptions } from "./writeWorkflow.ts"
+import {
+  allowManualStart,
+  hasManualStart,
+  joinLines,
+  updateWorkflow,
+  writeWorkflow,
+  type WorkflowOptions
+} from "./writeWorkflow.ts"
 
 const OPTIONS: WorkflowOptions = {
   folder: "packages/design-system",
@@ -21,6 +28,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -162,5 +170,79 @@ describe("a file that has the project's job already", () => {
   it("gets the job when it has none", () => {
     expect(update(null, "refracto")).toBe(write())
     expect(update("jobs:\n  blog:\n    uses: some/workflow\n")).toContain("\n  design-system:\n")
+  })
+})
+
+describe("letting people start a workflow by hand", () => {
+  it.each([
+    ["on:\n  pull_request:\n\njobs:\n", "on:\n  pull_request:\n  workflow_dispatch:\n\njobs:\n"],
+    [
+      "on:\n    push:\n        branches: [main] # ours\n    # A note\njobs:\n",
+      "on:\n    push:\n        branches: [main] # ours\n    workflow_dispatch:\n    # A note\njobs:\n"
+    ],
+    ["on:\n  - push\njobs:\n", "on:\n  - push\n  - workflow_dispatch\njobs:\n"],
+    ["on:\n- push\njobs:\n", "on:\n- push\n- workflow_dispatch\njobs:\n"],
+    ["on: push\njobs:\n", "on: [push, workflow_dispatch]\njobs:\n"],
+    ['"on": [push] # ours\njobs:\n', '"on": [workflow_dispatch, push] # ours\njobs:\n'],
+    ["on: { push: {} }\njobs:\n", "on: { workflow_dispatch: {}, push: {} }\njobs:\n"],
+    ["on:\r\n  push:\r\njobs:\r\n", "on:\r\n  push:\r\n  workflow_dispatch:\r\njobs:\r\n"]
+  ])("adds one line, and keeps the rest (%j)", (before, after) => {
+    expect(hasManualStart(before)).toBe(false)
+    expect(allowManualStart(before)).toBe(after)
+    expect(hasManualStart(after)).toBe(true)
+  })
+
+  it("changes nothing when people can start it already", () => {
+    expect(hasManualStart(write())).toBe(true)
+    expect(allowManualStart(write())).toBe(write())
+  })
+
+  it("isn’t fooled by the words elsewhere in the file", () => {
+    const file = "on:\n  push: # no workflow_dispatch\njobs:\n  workflow_dispatch:\n"
+
+    expect(hasManualStart(file)).toBe(false)
+    expect(allowManualStart(file)).toBe(
+      "on:\n  push: # no workflow_dispatch\n  workflow_dispatch:\njobs:\n  workflow_dispatch:\n"
+    )
+  })
+
+  it("keeps a comment next to a trigger list that starts on the next line", () => {
+    expect(allowManualStart("on: # When to check\n  push:\njobs:\n")).toBe(
+      "on: # When to check\n  push:\n  workflow_dispatch:\njobs:\n"
+    )
+  })
+
+  it.each([
+    ["on:\n  [push, pull_request] # Both", "on:\n  [workflow_dispatch, push, pull_request] # Both"],
+    ["on:\n  { push: {} }", "on:\n  { workflow_dispatch: {}, push: {} }"],
+    ["on:\n  push", "on:\n  [push, workflow_dispatch]"],
+    ["on:\n  # Each push\n  push:", "on:\n  # Each push\n  push:\n  workflow_dispatch:"]
+  ])("adds it to triggers that start on the next line: %s", (before, after) => {
+    expect(allowManualStart(`${before}\njobs:\n`)).toBe(`${after}\njobs:\n`)
+    expect(hasManualStart(after)).toBe(true)
+  })
+
+  it("looks at the names of the triggers, not at their settings", () => {
+    const file =
+      "on:\n  push:\n    paths:\n      - .github/workflows/workflow_dispatch.yml\n      - workflow_dispatch\njobs:\n"
+
+    expect(hasManualStart(file)).toBe(false)
+    expect(hasManualStart(allowManualStart(file))).toBe(true)
+    expect(hasManualStart("on:\n  push:\n    paths: [workflow_dispatch.yml]\njobs:\n")).toBe(false)
+  })
+
+  it.each([
+    "on: workflow_dispatch",
+    "on: [push, 'workflow_dispatch'] # Both",
+    "on: { workflow_dispatch: {}, push: {} }",
+    "on: [\n  push,\n  workflow_dispatch\n]",
+    "on:\n- push\n- workflow_dispatch",
+    'on:\n  "workflow_dispatch":\n    inputs: {}'
+  ])("finds it in every way to write triggers: %s", (triggers) => {
+    expect(hasManualStart(`${triggers}\njobs:\n`)).toBe(true)
+  })
+
+  it("leaves a file alone that never says when it starts", () => {
+    expect(allowManualStart("jobs:\n")).toBe("jobs:\n")
   })
 })

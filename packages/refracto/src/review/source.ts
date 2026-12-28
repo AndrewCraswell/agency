@@ -3,6 +3,7 @@ import type { RepositoryFolder } from "./listFolders.ts"
 import type {
   Approver,
   AccessibilityOverview,
+  Branch,
   CommentPlace,
   OrganizationChange,
   OrganizationDetails,
@@ -42,9 +43,11 @@ import type {
   ReviewSettings,
   ReviewSubmission,
   RuleCondition,
+  RunAgainResult,
   RunDetails,
   RunSummary,
   SomeoneDetails,
+  StartRunResult,
   StoryOutline,
   TeamApproval,
   TeamDetails,
@@ -254,8 +257,12 @@ export interface ReviewSource {
   submitReview(runId: string, submission: ReviewSubmission): Promise<void>
   /** Takes the person's review back, so that they can send another one. */
   withdrawReview(runId: string): Promise<void>
-  startRun(branch: string): Promise<{ runId: string }>
-  runAgain(runId: string): Promise<{ runId: string }>
+  /** Finds branches by a part of their name. The main branch comes first, then the ones that changed last. */
+  findBranches(text: string): Promise<readonly Branch[]>
+  startRun(branch: string): Promise<StartRunResult>
+  /** Opens a pull request, after which people can start runs by hand. */
+  openStartPullRequest(): Promise<SetupPullRequest>
+  runAgain(runId: string): Promise<RunAgainResult>
   /** Asks someone for a review, or changes whether the run waits for theirs. */
   setReviewer(runId: string, choice: ReviewerChoice): Promise<void>
   removeReviewer(runId: string, personId: string): Promise<void>

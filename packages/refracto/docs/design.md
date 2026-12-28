@@ -364,6 +364,12 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   that someone chose. When the repository has the file already, it writes one more job, with the indentation of that file.
   GitHub opens with a new file filled in, but it can't do that with a change, so the app copies the job. The choices are
   in the address, so a colleague with the link sees the same file.
+- **The dashboard starts a run on GitHub, and shows it at once.** It starts the workflow for a branch with the person's own
+  account, so it takes the same permission as a push. GitHub answers with the number of the new run. The ID of a run in
+  Refracto comes from that number, the attempt, and the time, so the dashboard can save the run right away under the ID
+  that its results will have. GitHub only starts a workflow by hand when the file says so, on the main branch and on the
+  chosen one. New files do. For older ones, the app opens a pull request with that line. Running again is the next attempt
+  of the same workflow run, which GitHub offers for a month.
 - **Every price that the app shows can be explained.** The page only calculates from published price lists: Refracto's plans and
   those of Chromatic. The calculation opens below them, with the runs, the stories, and the plan. GitHub's machines and
   someone's own cloud have no amount, because their bills depend on things that Refracto can't see. The page only says

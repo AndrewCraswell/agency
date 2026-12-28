@@ -1,11 +1,26 @@
 const ACTION = "betterapps-hq/refracto-action/.github/workflows/review.yml@v0"
 const USUAL_INDENT = "  "
 
+/** What lets people start a workflow by hand. */
+const MANUAL_START = "workflow_dispatch"
+
 /** Text that YAML reads as it is, such as a branch or a web address. Everything else gets quotes. */
 const PLAIN_VALUE = /^(?:https:\/\/)?[A-Za-z_][\w./@-]*$/
 
 /** YAML reads these as something else than text. */
 const YAML_WORD = /^(?:null|true|false|yes|no|on|off|y|n)$/i
+
+/** The line that starts the list of triggers, with everything that stands on it. */
+const TRIGGERS = /^((?:on|"on"|'on')\s*:)\s*(?!#)(.*?)(\s+#.*)?$/
+
+/** Where a line of the triggers starts, without comments and empty lines. */
+const TRIGGER_LINE = /^(\s*)(- )?[^\s#]/
+
+/** The same line in parts: how far in it starts, what makes it an entry of a list, what it says, and a comment. */
+const TRIGGER_PARTS = /^(\s*)(- )?(.*?)(\s+#.*)?$/
+
+/** The name of a trigger as a whole, not as a part of a path or another name. */
+const HAS_MANUAL_START = new RegExp(`(?:^|[\\s,{[])(["']?)${MANUAL_START}\\1\\s*(?:[,:}\\]]|$)`)
 
 export interface WorkflowOptions {
   /** Empty for the top of the repository. */
@@ -97,6 +112,70 @@ function readSetting(line: string, name: string): string | null {
   return key === name ? value : null
 }
 
+/** Whether people can start this workflow by hand. */
+export function hasManualStart(file: string): boolean {
+  const lines = file.split(/\r?\n/)
+  const { start, end } = findTriggers(lines)
+  const [, , value = ""] = TRIGGERS.exec(lines[start] ?? "") ?? []
+  const below = lines.slice(start + 1, end)
+  const indent = below.map((line) => TRIGGER_LINE.exec(line)?.[1]).find((found) => found !== undefined)
+
+  // What is further in belongs to a trigger, such as the paths that it looks at.
+  const names = below.filter((line) => TRIGGER_LINE.exec(line)?.[1] === indent)
+
+  return [value, ...names].some((text) => HAS_MANUAL_START.test(text.replace(/\s#.*$/, "")))
+}
+
+/** Lets people start the workflow by hand, and leaves everything else in the file as it is. */
+export function allowManualStart(file: string): string {
+  if (hasManualStart(file)) {
+    return file
+  }
+
+  const lines = file.split(/\r?\n/)
+  const { start, end } = findTriggers(lines)
+  const [, key = "", value = "", comment = ""] = TRIGGERS.exec(lines[start] ?? "") ?? []
+  const join = (changed: readonly string[]) => changed.join(file.includes("\r\n") ? "\r\n" : "\n")
+
+  if (!key) {
+    return file
+  }
+
+  if (value) {
+    return join(lines.with(start, `${key} ${addToValue(value)}${comment}`))
+  }
+
+  const first = lines.findIndex((line, index) => index > start && index < end && TRIGGER_LINE.test(line))
+  const [, indent = USUAL_INDENT, dash = "", below = "", note = ""] = TRIGGER_PARTS.exec(lines[first] ?? "") ?? []
+
+  // The value can also stand on the next line.
+  if (below && !dash && (/^[[{]/.test(below) || !/:(?:\s|$)/.test(below))) {
+    return join(lines.with(first, `${indent}${addToValue(below)}${note}`))
+  }
+
+  return join(lines.toSpliced(end, 0, `${indent}${dash}${MANUAL_START}${dash ? "" : ":"}`))
+}
+
+/** Adds the trigger to a list, to a group, or to a single name. */
+function addToValue(value: string): string {
+  if (value.startsWith("{")) {
+    return value.replace(/^\{\s*/, `{ ${MANUAL_START}: {}, `)
+  }
+
+  return value.startsWith("[") ? value.replace(/^\[\s*/, `[${MANUAL_START}, `) : `[${value}, ${MANUAL_START}]`
+}
+
+/** Finds the lines that say when the workflow starts. The first one says "on". */
+function findTriggers(lines: readonly string[]): { start: number; end: number } {
+  const start = lines.findIndex((line) => TRIGGERS.test(line))
+  // A list can be as far out as the line that it belongs to.
+  const next = lines.findIndex((line, index) => index > start && /^[^\s#-]/.test(line))
+  const isInside = (index: number) => index >= start && (next === -1 || index < next)
+  const last = lines.findLastIndex((line, index) => isInside(index) && /^\s*[^\s#]/.test(line))
+
+  return start === -1 ? { start: 0, end: 0 } : { start, end: last + 1 }
+}
+
 export function joinLines(lines: readonly WorkflowLine[]): string {
   return `${lines.map(({ text }) => text).join("\n")}\n`
 }
@@ -109,6 +188,8 @@ function writeNewFile(options: WorkflowOptions): WorkflowLine[] {
     "  pull_request:",
     "  push:",
     `    branches: [${quote(options.mainBranch)}]`,
+    // Lets people start a run from the dashboard.
+    `  ${MANUAL_START}:`,
     "",
     "permissions:",
     "  contents: read",

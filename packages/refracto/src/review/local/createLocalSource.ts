@@ -359,7 +359,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       }
     },
     withdrawReview: async () => notImplemented("changedReviews"),
+    findBranches: async () => notImplemented("startRun"),
     startRun: async () => notImplemented("startRun"),
+    openStartPullRequest: async () => notImplemented("startRun"),
     runAgain: async () => notImplemented("runAgain"),
     setReviewer: async () => notImplemented("reviewers"),
     removeReviewer: async () => notImplemented("reviewers"),

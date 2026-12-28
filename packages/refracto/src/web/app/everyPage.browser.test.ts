@@ -106,10 +106,14 @@ describe("every page", () => {
 
 async function findProblems(page: Page): Promise<string[]> {
   await page.getByRole("heading", { level: 1 }).waitFor()
+  // A run that is going keeps its spinner in the list, on its badge, and next to its step.
   await expect
-    .poll(() => page.locator(".fui-Skeleton, .fui-Spinner:not([data-part=steps] *, .fui-Badge *)").count(), {
-      timeout: 10_000
-    })
+    .poll(
+      () => page.locator(".fui-Skeleton, .fui-Spinner:not([data-part=steps] *, .fui-Badge *, [role=row] *)").count(),
+      {
+        timeout: 10_000
+      }
+    )
     .toBe(0)
   await page.waitForLoadState("networkidle")
 

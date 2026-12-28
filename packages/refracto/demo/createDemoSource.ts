@@ -16,6 +16,7 @@ import { countScreenshots, isOpenIssue, isShotWaiting, NO_DECISIONS } from "../s
 import collaboration from "./collaboration.ts"
 import crowd from "./crowd.ts"
 import data from "./data.ts"
+import { listDemoBranches } from "./demoBranches.ts"
 import { createDemoClock } from "./demoClock.ts"
 import { describeDemoCommit } from "./demoCommits.ts"
 import { createDemoConversations } from "./demoConversations.ts"
@@ -40,6 +41,9 @@ const BROWSER = "Chromium 151"
 const RUN_IN_REVIEW = "1042"
 const SAMPLE_SIZE = 3
 const RUN_IN_PROGRESS = "1044"
+
+/** Higher than the number of any other run. */
+const FIRST_STARTED_RUN = 2000
 
 /** The end of the ID of every mode with a desktop's width, which is where the parts were measured. */
 const DESKTOP = "-d"
@@ -476,8 +480,34 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       reviewers.answer(runId, project.me.id, null)
       findRun(runId).outcome = "review"
     },
-    startRun: async () => ({ runId: RUN_IN_PROGRESS }),
-    runAgain: async () => ({ runId: RUN_IN_PROGRESS }),
+    async findBranches(text) {
+      return toNow(listDemoBranches(runs).filter(({ name }) => name.includes(text)))
+    },
+    async startRun(branch) {
+      const { title, author } = listDemoBranches(runs).find(({ name }) => name === branch) ?? {}
+      const id = `${FIRST_STARTED_RUN + runs.length}`
+
+      runs.unshift({
+        ...findRun(RUN_IN_PROGRESS),
+        id,
+        branch,
+        title: title ?? branch,
+        author: author ?? null,
+        startedAt: now(),
+        progress: null
+      })
+
+      return { kind: "started", runId: id }
+    },
+    openStartPullRequest: async () => ({
+      kind: "opened",
+      pullRequest: {
+        title: "Let people start Refracto by hand",
+        number: 128_994,
+        url: "https://github.com/contoso/web-ui/pull/128994"
+      }
+    }),
+    runAgain: async () => ({ kind: "started", runId: RUN_IN_PROGRESS }),
     async setReviewer(runId, choice) {
       await reviewers.setReviewer(runId, choice)
       judgeWaiting(runId)
