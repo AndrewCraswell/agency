@@ -17,7 +17,7 @@ export interface DemoCompanyPeopleOptions {
   listProjects: () => readonly NamedPlace[]
 }
 
-type Outsider = Pick<CompanyPerson, "email" | "expiresAt" | "id" | "name" | "role"> & {
+type Outsider = Pick<CompanyPerson, "email" | "expiresAt" | "id" | "joinedAt" | "name" | "role"> & {
   teamIds: readonly string[]
   /** Null for people who become members. */
   projectId: string | null
@@ -53,6 +53,7 @@ export function createDemoCompanyPeople(options: DemoCompanyPeopleOptions): Demo
       role: "reviewer",
       teamIds: [],
       projectId: "booking",
+      joinedAt: null,
       expiresAt: inDays(5.75)
     },
     {
@@ -60,6 +61,7 @@ export function createDemoCompanyPeople(options: DemoCompanyPeopleOptions): Demo
       role: "reviewer",
       teamIds: [],
       projectId: "own",
+      joinedAt: inDays(-1),
       expiresAt: null
     }
   ]
@@ -89,6 +91,7 @@ export function createDemoCompanyPeople(options: DemoCompanyPeopleOptions): Demo
       role: roles.get(id) ?? "reviewer",
       teams: teams.list().filter(({ people }) => people.includes(id)),
       guestOf: null,
+      joinedAt: null,
       expiresAt: null
     }))
   }
@@ -159,7 +162,14 @@ export function createDemoCompanyPeople(options: DemoCompanyPeopleOptions): Demo
       const added = emails.map((email): Outsider => {
         invitedCount += 1
 
-        return { id: `invited-${invitedCount}`, name: null, email, expiresAt: inDays(DAYS_TO_ANSWER), ...choices }
+        return {
+          id: `invited-${invitedCount}`,
+          name: null,
+          email,
+          joinedAt: null,
+          expiresAt: inDays(DAYS_TO_ANSWER),
+          ...choices
+        }
       })
 
       outsiders = [...added, ...outsiders]

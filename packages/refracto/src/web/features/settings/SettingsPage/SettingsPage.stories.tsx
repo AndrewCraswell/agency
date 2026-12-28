@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { range } from "es-toolkit"
 import { screen } from "storybook/test"
 import { ADA_ACCOUNT, createDemoSignIn, refuse } from "../../../../../demo/demoSignIn.ts"
-import type { CompanyDetails } from "../../../../review/model.ts"
+import type { CompanyDetails, CompanyPeople, CompanyPerson } from "../../../../review/model.ts"
 import { notImplemented } from "../../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
 import { withoutSignIn, type SignInAnswers } from "../../../../review/withoutSignIn.ts"
@@ -79,6 +80,67 @@ const typeDomain =
   }
 
 const CHECKED_MS_AGO = 5 * 60 * 1000
+
+/** The demo, with something about everyone in the company changed. */
+const withPeople = (change: (people: CompanyPeople) => Partial<CompanyPeople>) => ({
+  ...projectPage,
+  source: (demo: ReviewSource): Partial<ReviewSource> => ({
+    async listCompanyPeople() {
+      const people = await demo.listCompanyPeople()
+
+      return { ...people, ...change(people) }
+    }
+  })
+})
+
+const withoutGuests = withPeople(({ people }) => ({ people: people.filter(({ guestOf }) => !guestOf) }))
+
+/** Someone who hasn't answered yet comes first, as on the page for everyone in the company. */
+const withInvitedGuest = withPeople(({ people }) => {
+  const project = people.find(({ id }) => id === "cecil")?.guestOf ?? null
+
+  return { people: people.map((person) => (person.id === "sam" ? { ...person, guestOf: project } : person)) }
+})
+
+const withManyGuests = withPeople(({ people }) => {
+  const guest = people.find(({ id }) => id === "cecil")
+  const named = people.filter(({ name, guestOf }) => name && !guestOf)
+
+  return {
+    people: guest
+      ? range(120).map((index): CompanyPerson => {
+          const name = named[index % named.length]?.name ?? guest.name
+
+          return { ...guest, id: `guest-${index}`, name, email: `guest${index}@fabrikam.com` }
+        })
+      : []
+  }
+})
+
+const openGuestMenu: Play = async ({ canvas, userEvent }) => {
+  await userEvent.click(await canvas.findByRole("button", { name: "More for Cecil Folk" }))
+}
+
+const chooseForGuest =
+  (entry: string): Play =>
+  async (context) => {
+    await openGuestMenu(context)
+    await context.userEvent.click(await screen.findByRole("menuitem", { name: entry }))
+    await screen.findByRole("dialog")
+  }
+
+const openGuestDialog: Play = async ({ canvas, userEvent }) => {
+  await userEvent.click(await canvas.findByRole("button", { name: "Invite guest" }))
+  await screen.findByRole("dialog", { name: "Invite a guest to Contoso design system" })
+}
+
+const inviteGuest =
+  (address: string): Play =>
+  async (context) => {
+    await openGuestDialog(context)
+    await context.userEvent.type(screen.getByRole("textbox", { name: "Email address" }), address)
+    await context.userEvent.click(screen.getByRole("button", { name: "Invite" }))
+  }
 
 const openAudience: Play = async ({ canvas, userEvent }) => {
   await userEvent.click(await canvas.findByRole("combobox", { name: "Who can open it" }))
@@ -199,6 +261,76 @@ export const OpeningToEveryone: Story = {
   }
 }
 
+export const NoGuests: Story = { parameters: withoutGuests }
+
+export const InvitedGuest: Story = { parameters: withInvitedGuest }
+
+export const ManyGuests: Story = { parameters: withManyGuests }
+
+export const MenuOfAGuest: Story = {
+  parameters: projectPage,
+  play: async (context) => {
+    await openGuestMenu(context)
+    await screen.findByRole("menuitem", { name: "Make member" })
+  }
+}
+
+export const RemovingAGuest: Story = {
+  parameters: projectPage,
+  play: chooseForGuest("Remove from Contoso design system")
+}
+
+export const InvitingAGuest: Story = { parameters: projectPage, play: openGuestDialog }
+
+export const InvitingSomeoneFromTheCompany: Story = {
+  parameters: projectPage,
+  play: async (context) => {
+    await inviteGuest("lee@contoso.com")(context)
+    await screen.findByText("People at Contoso can’t be guests.")
+  }
+}
+
+export const InvitingBeforeTheCompanyLoaded: Story = {
+  parameters: { ...projectPage, source: () => ({ loadCompany: neverAnswers }) },
+  play: openGuestDialog
+}
+
+export const InvitingWithoutTheCompany: Story = {
+  parameters: { ...projectPage, source: () => ({ loadCompany: failsToAnswer }) },
+  play: async (context) => {
+    await openGuestDialog(context)
+    await screen.findByText("The company’s domains didn’t load")
+  }
+}
+
+export const InvitingNotAvailableYet: Story = {
+  parameters: { ...projectPage, source: () => ({ loadCompany: async () => notImplemented("companySettings") }) },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Invite guest" }))
+    await screen.findByRole("dialog", { name: "Inviting people isn’t available yet" })
+  }
+}
+
+export const GuestNotInvited: Story = {
+  parameters: { ...projectPage, source: () => ({ invitePeople: failsToAnswer }) },
+  play: async (context) => {
+    await inviteGuest("lee@fabrikam.com")(context)
+    await screen.findByText("That didn’t work")
+  }
+}
+
+export const LoadingGuests: Story = {
+  parameters: { ...projectPage, source: () => ({ listCompanyPeople: neverAnswers }) }
+}
+
+export const GuestsUnavailable: Story = {
+  parameters: { ...projectPage, source: () => ({ listCompanyPeople: failsToAnswer }) }
+}
+
+export const GuestsNotAvailableYet: Story = {
+  parameters: { ...projectPage, source: () => ({ listCompanyPeople: async () => notImplemented("companyPeople") }) }
+}
+
 export const RenamingTheProject: Story = {
   parameters: projectPage,
   play: async ({ canvas, userEvent }) => {
@@ -219,7 +351,8 @@ export const ProjectToLookAt: Story = {
   parameters: {
     ...projectPage,
     source: (demo: ReviewSource) => ({
-      loadProjectDetails: async () => ({ ...(await demo.loadProjectDetails()), canChange: false })
+      loadProjectDetails: async () => ({ ...(await demo.loadProjectDetails()), canChange: false }),
+      listCompanyPeople: async () => ({ ...(await demo.listCompanyPeople()), canChange: false })
     })
   }
 }
