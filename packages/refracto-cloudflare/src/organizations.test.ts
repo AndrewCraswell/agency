@@ -755,6 +755,17 @@ describe("the list of projects", () => {
     expect(JSON.stringify(await read("cleo", "/api/projects"))).not.toContain("Secret")
   })
 
+  it("finds the project of a repository", async () => {
+    const find = async (question: string) =>
+      (await read("ada", `/api/projects?${question}`)).flatMap(({ projects }: OrganizationProjects) =>
+        projects.map(({ id }) => id)
+      )
+
+    expect(await find("host=forge.example&repository=git/shop")).toEqual([shop])
+    expect(await find("host=git.contoso.example&repository=git/shop")).toEqual([])
+    expect(await find("repository=git/sho")).toEqual([])
+  })
+
   it("shows a team only to those who can open one of its projects", async () => {
     const team = await records.addTeam({ organizationId: contoso, name: "Planning", projects: [plans] })
     const path = `/api/projects/teams/${team}`

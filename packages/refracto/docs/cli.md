@@ -34,7 +34,7 @@ commands come once their server part is there. The table marks them.
 |---|---|---|---|---|
 | Create an organization | `POST organizations` | Works | None | `organizations create <name>` |
 | Join an organization or accept an invitation | `POST organizations/:id/join`, `POST invitations/:id/accept` | No server yet | None | `organizations join [invitation]` |
-| List and find projects, by team | `GET projects`, `GET projects/teams/:id` | Works | None | `projects`, `--find`, `--team` |
+| List and find projects, by team or by repository | `GET projects`, `GET projects/teams/:id` | Works | None | `projects`, `--find`, `--team` |
 | Create a project | `POST projects`, `GET new-project` and the lists of repositories, Storybooks, and folders | No server yet | None | `projects create` |
 | See the setup and the first run | `GET projects/:id/setup`, `GET projects/:id/first-run` | Works | None | `projects show` |
 | Open the pull request with the workflow | `POST projects/:id/pull-request` | Works | None | `projects setup` |
@@ -107,7 +107,6 @@ These gaps are in addresses that already work.
 | Gap | Why a terminal needs it | Change |
 |---|---|---|
 | Runs have no pages and no filters | Only the newest 30 can be found | `before`, `limit`, `branch`, `author`, `state`, `pullRequest`, and `commit` |
-| No way from a repository and a folder to its project | A command should find its project without a question | `GET projects?repository=&folder=`. The two together are unique |
 | The number of the pull request is missing from runs | People type `--run 142` | Fill in `pullRequest` |
 | Most errors have a sentence, but no code | An agent must not read sentences | A fixed `code` for each error |
 | Neither side knows the other's version | An old command line would fail in odd ways | The server names the oldest version that it supports, and the command line says how to update |
@@ -186,8 +185,11 @@ anyone to sign in.
 ### Which project and which run
 
 The command looks at the repository and the folder, and finds the project. There is nothing to choose and no file to
-save. `--project` or `REFRACTO_PROJECT` names another one. The organization follows from the project, so only
-`projects create` and `organizations` ever ask for it.
+save. It asks for `GET projects?host=github.com&repository=contoso/shop`, which has every project of this repository that
+the person can open, and takes the one whose folder is the closest. For a fork, it goes on with the other remotes.
+
+`--project` or `REFRACTO_PROJECT` will name another one, starting with the first command that needs it. The organization
+follows from the project, so only `projects create` and `organizations` ever ask for it.
 
 Without `--run`, a command takes the newest run of this branch on this computer, and otherwise the newest one in the
 dashboard. The first lines always say which run it is. `--run` takes the number of a pull request, a branch, a commit, an
@@ -195,7 +197,8 @@ address, or the ID of a run.
 
 ## Commands
 
-Without a command, `refracto` shows an overview like this one. It lists only what is built.
+Without a command, `refracto` shows an overview like this one, and in a project of someone who is signed in, what waits
+there. The overview lists only what is built.
 
 ```
 Capture
@@ -356,9 +359,9 @@ Each row is one pull request. Every one brings its tests, its part of the README
 |---|---|---|
 | 1 | citty instead of commander, the new names, JSON for every command, and exit codes. Changes the workflows and the action | Built |
 | 2 | [A package of its own](design.md#a-package-of-its-own), `@better-apps/refracto-cli`, which installs without Playwright and the engine | Built |
-| 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built, except for `refracto` in a project |
+| 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built. In a project, `refracto` shows its runs, and comments follow with number 9 |
 | 4 | The server part of signing in from a terminal, and its pages | Built |
-| 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Started: `login`, `logout`, and `whoami` |
+| 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built, except for `connect` |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Waits for 5 |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 6 |
 | 8 | `projects`, `organizations`, `teams`, and `people` | Waits for 5. The server parts for teams and people are built |
