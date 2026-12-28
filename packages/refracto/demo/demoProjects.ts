@@ -49,6 +49,8 @@ export interface DemoProjects {
 
 export interface DemoProjectsOptions {
   name: string
+  /** The company's name. */
+  company: string
   /** The folder and the teams of the demo's own project. */
   folder: string
   teamIds: readonly string[]
@@ -213,7 +215,7 @@ const OUTLINES: readonly DemoProjectOutline[] = [
 
 /** The demo's own project, and others that only have a card, in a company with teams. */
 export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
-  const { isCrowded, created, deleted, folder, teamIds: ownTeamIds, ...own } = options
+  const { isCrowded, created, deleted, company, folder, teamIds: ownTeamIds, ...own } = options
   const outlines = [...created, ...OUTLINES, ...(isCrowded ? createCrowd() : [])]
 
   const projects = [
@@ -265,7 +267,7 @@ export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
     list: (text) => [
       {
         id: "contoso",
-        name: "Contoso",
+        name: company,
         canCreate: true,
         teams: [...ownFirst, NO_TEAM].map((team) => describe(team, { text })),
         projects: []
