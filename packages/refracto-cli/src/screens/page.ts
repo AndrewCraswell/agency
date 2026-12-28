@@ -1,0 +1,218 @@
+import { drawPicture, type PictureSize } from "../terminal/drawPicture.ts"
+import type { Pixels } from "../terminal/scalePicture.ts"
+import type { Terminal } from "../terminal/terminal.ts"
+import { createStyle, type Style } from "./style.ts"
+
+/** The empty columns on each side. */
+const MARGIN = 3
+
+/** Below this, everything goes below each other. */
+const NARROW_COLUMNS = 60
+
+/** From here on, a story has room for a large picture and three lines. */
+const WIDE_COLUMNS = 100
+
+const COLOR_CODE = new RegExp(`${String.fromCodePoint(27)}\\[[\\d;]*m`, "g")
+
+const CHARACTERS = new Intl.Segmenter()
+
+/** Characters that take two columns, such as Chinese ones and most emoji. */
+const WIDE_CHARACTER =
+  /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6]|\p{Emoji_Presentation}/u
+
+/** Something to run next, and why. */
+export interface NextCommand {
+  command: string
+  reason: string
+}
+
+interface PlacedPicture extends PictureSize {
+  /** Counted from the left margin. */
+  column: number
+  picture: Pixels | null
+}
+
+export interface Page {
+  style: Style
+  /** The columns between the margins. */
+  width: number
+  size: "narrow" | "normal" | "wide"
+  /** How many lines the page has so far. */
+  readonly height: number
+  /** Adds a line. The right part ends at the right margin, and the left one gives way when both don't fit. */
+  line(this: void, left?: string, right?: string): void
+  /** Adds a sentence, on as many lines as it needs. */
+  sentence(this: void, text: string): void
+  heading(this: void, title: string, right?: string): void
+  /** Adds pictures next to each other, with lines of text to the right of the last one. A line has to follow. */
+  pictures(this: void, pictures: readonly PlacedPicture[], texts?: readonly { left: string; right?: string }[]): void
+  next(this: void, commands: readonly NextCommand[]): void
+  readonly lines: readonly string[]
+}
+
+/** Pictures of a temporary page can be taken away again. */
+export function createPage(terminal: Terminal, { isTemporary = false } = {}): Page {
+  const style = createStyle(terminal)
+  const margin = terminal.isInteractive ? MARGIN : 0
+  const width = terminal.columns - margin * 2
+  const lines: string[] = []
+  // A picture is drawn from the line below it, once the space for it is there. So the window never scrolls in between.
+  let picturesAbove = ""
+
+  const add = (text: string) => {
+    lines.push(`${picturesAbove}${text === "" ? "" : `${" ".repeat(margin)}${text}`}`)
+    picturesAbove = ""
+  }
+
+  // Nothing is lost in a file or for another program.
+  const fit = (text: string, room: number) => (terminal.isInteractive ? cut(text, room, style.symbols.more) : text)
+
+  const align = (left: string, right: string, room: number) => {
+    if (right === "") {
+      return fit(left, room)
+    }
+
+    const shown = fit(left, room - measure(right) - 1)
+
+    return `${shown}${" ".repeat(Math.max(1, room - measure(shown) - measure(right)))}${right}`
+  }
+
+  const line = (left = "", right = "") => add(align(left, right, width))
+
+  return {
+    style,
+    width,
+    size: findSize(terminal.columns),
+    lines,
+    get height() {
+      return lines.length
+    },
+    line,
+    sentence(text) {
+      for (const part of wrap(text, width)) {
+        line(part)
+      }
+    },
+    heading(title, right) {
+      const mark = style.hasColor && terminal.hasSymbols
+      const logo = `${style.area("▀", "logoBlue")}${style.area("▄", "logoViolet")}  `
+      line(`${mark ? logo : ""}${style.bold(title)}`, right && style.text(right, "dim"))
+    },
+    pictures(pictures, texts = []) {
+      const rows = Math.max(...pictures.map((picture) => picture.rows))
+      const last = pictures.at(-1)!
+      const textColumn = last.column + last.columns + (findSize(terminal.columns) === "wide" ? MARGIN : 2)
+
+      const drawn = pictures.map(({ picture, ...place }) => ({
+        ...place,
+        result: picture && drawPicture(picture, { ...place, isTemporary }, terminal)
+      }))
+
+      for (let row = 0; row < rows; row += 1) {
+        let text = ""
+
+        for (const { column, columns, result } of drawn) {
+          const block = result && "lines" in result ? result.lines[row] : undefined
+          text += " ".repeat(column - measure(text)) + (block ?? " ".repeat(columns))
+        }
+
+        const beside = texts[row]
+        const aligned = beside ? align(beside.left, beside.right ?? "", width - textColumn) : ""
+        add(aligned === "" ? text.trimEnd() : `${text}${" ".repeat(textColumn - measure(text))}${aligned}`)
+      }
+
+      for (const { column, result, rows: height } of drawn) {
+        if (result && "code" in result) {
+          picturesAbove += `\u001B7\u001B[${height}A\u001B[${margin + column + 1}G${result.code}\u001B8`
+        }
+      }
+    },
+    next(commands) {
+      if (commands.length === 0) {
+        return
+      }
+
+      const longest = Math.max(...commands.map(({ command }) => command.length))
+      const reasonColumn = findSize(terminal.columns) === "narrow" ? longest + 4 : Math.max(longest + 5, 34)
+
+      for (const { command, reason } of commands) {
+        const text = `${style.text(style.symbols.next, "next")} ${style.bold(command)}`
+        const hasRoom = !terminal.isInteractive || reasonColumn + measure(reason) <= width
+        line(hasRoom ? `${text}${" ".repeat(reasonColumn - command.length - 2)}${style.text(reason, "dim")}` : text)
+      }
+    }
+  }
+}
+
+function findSize(columns: number): Page["size"] {
+  if (columns < NARROW_COLUMNS) {
+    return "narrow"
+  }
+
+  return columns < WIDE_COLUMNS ? "normal" : "wide"
+}
+
+/** Counts the columns that a text takes, without its colors. */
+export function measure(text: string): number {
+  return splitCharacters(text.replaceAll(COLOR_CODE, "")).reduce(
+    (sum, character) => sum + measureCharacter(character),
+    0
+  )
+}
+
+/** An emoji or a letter with an accent can be several signs in the text, but it is one on the screen. */
+function splitCharacters(text: string): string[] {
+  return Array.from(CHARACTERS.segment(text), ({ segment }) => segment)
+}
+
+function measureCharacter(character: string): number {
+  return WIDE_CHARACTER.test(character) ? 2 : 1
+}
+
+/** Cuts a text that is too long, and keeps its colors. */
+function cut(text: string, room: number, more: string): string {
+  if (measure(text) <= room) {
+    return text
+  }
+
+  let left = room - more.length
+  let result = ""
+
+  for (const part of text.split(new RegExp(`(${COLOR_CODE.source})`))) {
+    if (part.startsWith("\u001B")) {
+      result += part
+      continue
+    }
+
+    for (const character of splitCharacters(part)) {
+      const columns = measureCharacter(character)
+
+      if (columns > left) {
+        return `${result}${more}\u001B[0m`
+      }
+
+      left -= columns
+      result += character
+    }
+  }
+
+  return result
+}
+
+function wrap(text: string, width: number): string[] {
+  const lines = [""]
+
+  for (const word of text.split(" ")) {
+    const line = lines.at(-1)!
+
+    if (line === "") {
+      lines[lines.length - 1] = word
+    } else if (measure(line) + measure(word) + 1 <= width) {
+      lines[lines.length - 1] = `${line} ${word}`
+    } else {
+      lines.push(word)
+    }
+  }
+
+  return lines
+}

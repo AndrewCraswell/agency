@@ -202,20 +202,8 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
 
   print(`\n${plural(summary.total, "result")}: ${outcome}.`)
 
-  for (const note of [describeUnchangedResults(run), describeMissingImages(run.results)]) {
-    if (note) {
-      print(note)
-    }
-  }
-
-  const unreachable = describeUnreachableHosts(run)
-
-  if (unreachable) {
-    print(colors.yellow(unreachable))
-  } else if (run.externalHosts.length > 0) {
-    print(
-      `Stories loaded files from other hosts, which can make captures unrepeatable: ${run.externalHosts.join(", ")}.`
-    )
+  for (const note of listRunNotes(run)) {
+    print(note)
   }
 
   for (const file of reportFiles) {
@@ -236,16 +224,40 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
     print(named)
   }
 
+  const outdated = describeOutdatedRecord(run)
+
+  if (outdated) {
+    print(`Run ${colors.bold(outdated.command)} to ${outdated.reason}`)
+  }
+}
+
+/** Lists what can make the results of a run surprising. */
+export function listRunNotes(run: RunRecord): string[] {
+  const hosts =
+    run.externalHosts.length > 0
+      ? `Stories loaded files from other hosts, which can make captures unrepeatable: ${run.externalHosts.join(", ")}.`
+      : null
+
+  return [
+    describeUnchangedResults(run),
+    describeMissingImages(run.results),
+    describeUnreachableHosts(run) ?? hosts
+  ].filter((note) => note !== null)
+}
+
+/** Says what to run when the recorded failures of main aren't the ones it has. Returns null when they are. */
+export function describeOutdatedRecord(run: RunRecord): { command: string; reason: string } | null {
   const outdated = isOnMain(run) ? run.results.filter(isRecordOutdated) : []
 
-  if (outdated.length > 0) {
-    print(
-      `Run ${colors.bold("refracto failures record --all")} to ${
-        outdated.some(({ outcome }) => outcome.status === "failed")
-          ? "record what fails on main, so that it doesn't block other branches."
-          : "take the stories that no longer fail on main off the list."
-      }`
-    )
+  if (outdated.length === 0) {
+    return null
+  }
+
+  return {
+    command: "refracto failures record --all",
+    reason: outdated.some(({ outcome }) => outcome.status === "failed")
+      ? "record what fails on main, so that it doesn't block other branches."
+      : "take the stories that no longer fail on main off the list."
   }
 }
 

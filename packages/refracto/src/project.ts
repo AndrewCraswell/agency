@@ -14,7 +14,7 @@ export type { Progress } from "./project/progress.ts"
  * This file is what the command line asks of a project's own Refracto. It loads it from the project, so both can have
  * different versions. After a change that an older command line can't work with, give this the next number.
  */
-export const PROJECT_API = 1
+export const PROJECT_API = 2
 
 // Each function loads its code when someone calls it. Loading everything takes about a second longer, for every command.
 

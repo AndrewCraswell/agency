@@ -2,10 +2,13 @@ import { mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { createTemporaryFolder } from "@better-apps/refracto/fixtures/temporaryFolder"
 import { expect, it, onTestFinished } from "vite-plus/test"
-import { checkVersion, openProject } from "./openProject.ts"
+import { openProject } from "./openProject.ts"
+
+/** The version that this command line works with. */
+const FITTING = 2
 
 /** Goes to a new project. With `exports`, it has its own Refracto. */
-async function enterProject(exports?: Record<string, string>) {
+async function enterProject(exports?: Record<string, string>, version = FITTING) {
   const startFolder = process.cwd()
   const directory = await createTemporaryFolder()
 
@@ -15,7 +18,7 @@ async function enterProject(exports?: Record<string, string>) {
     await writeFile(path.join(refracto, "package.json"), JSON.stringify({ type: "module", exports }))
     await writeFile(
       path.join(refracto, "project.js"),
-      "export const PROJECT_API = 1\nexport const isFromProject = true\n"
+      `export const PROJECT_API = ${version}\nexport const isFromProject = true\n`
     )
   }
 
@@ -32,7 +35,7 @@ it("uses the Refracto of the project, not the one next to the command line", asy
 it("uses the Refracto next to the command line when the project has none of its own", async () => {
   await enterProject()
 
-  expect(await openProject()).toMatchObject({ PROJECT_API: 1, run: expect.any(Function) })
+  expect(await openProject()).toMatchObject({ PROJECT_API: FITTING, run: expect.any(Function) })
 })
 
 it("asks for an update when the project's Refracto is from before the command line had its own package", async () => {
@@ -44,6 +47,14 @@ it("asks for an update when the project's Refracto is from before the command li
   })
 })
 
-it("asks for a newer command line when the project's Refracto is ahead of it", () => {
-  expect(() => checkVersion(2)).toThrow("Update `@better-apps/refracto-cli`")
+it.each([
+  ["the project's Refracto when it is older", FITTING - 1, "Update `@better-apps/refracto` in the project"],
+  ["the command line when it is older", FITTING + 1, "Update `@better-apps/refracto-cli`"]
+])("asks for an update of %s", async (_name, version, message) => {
+  await enterProject({ "./project": "./project.js" }, version)
+
+  await expect(openProject()).rejects.toMatchObject({
+    code: "versionMismatch",
+    message: expect.stringContaining(message)
+  })
 })

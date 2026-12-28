@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "`refracto status` and `refracto run` show the pictures of the stories in the terminal, as well as it can. `status --all` lists every story that needs something, and `REFRACTO_PICTURES=off` turns the pictures off.",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

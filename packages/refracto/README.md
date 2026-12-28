@@ -83,6 +83,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 - `run --build-dir <folder>` uses a Storybook that is already built.
 - `run --workers <count>` sets how many stories to capture at once.
 - `run --no-accessibility` skips accessibility checks.
+- `status --all` lists every story that needs something, however many fit into the window.
 - `ignore --reason <text>` says why, and Refracto saves that with the run.
 - `open --port <number>` changes the port from 6116, and `open --no-browser` only prints the address.
 - `--cwd <folder>` chooses the project, for every command.
@@ -99,9 +100,13 @@ tells you which branch to switch to.
 
 ## See how the latest run stands
 
-`refracto status` lists the stories of the latest run that failed or have new accessibility issues, and counts the
-changed, new, and removed ones. The last line says how many stories are left to review. A story counts once, however
+`refracto status` counts the stories of the latest run by what they need, and lists the ones that need something, the
+most urgent first. It lists as many as fit into the window, and `--all` lists every one. A story counts once, however
 many modes it has, while the review app counts every screenshot. Decisions in the app count once you submit the review.
+
+Terminals such as Windows Terminal, iTerm2, Kitty, and Ghostty show the pictures, too. Others show rough ones made of
+colored blocks, and a terminal with 16 colors or fewer has only the text. `REFRACTO_PICTURES=off` turns the pictures
+off, and `NO_COLOR=1` turns off the colors as well.
 
 `refracto status --json` prints one JSON object for scripts and AI agents:
 

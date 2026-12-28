@@ -241,13 +241,13 @@ it("says how the run stands without colors for another program, and ends with th
     project.refracto("ignore", "button", "--reason", "Fix is planned")
   ])
 
-  expect(before.output).toContain("\n1 story: 1 left to review.\n")
+  expect(before.output).toContain("\n1 with issues\n\nAccessibility, New button   1 new issue\n")
   expect(before.code).toBe(1)
   expect(JSON.parse(json.output)).toMatchObject({ left: 1, stories: [{ id: "button" }] })
   expect(json.code).toBe(1)
   expect(await project.refracto("status")).toMatchObject({
     code: 0,
-    output: expect.stringContaining("1 story: nothing left to review.")
+    output: expect.stringContaining("Nothing left to review")
   })
 })
 
