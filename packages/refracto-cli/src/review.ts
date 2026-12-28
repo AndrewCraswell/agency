@@ -134,6 +134,7 @@ async function askAboutSteps(
         decisions: choices.map((choice) => choice?.decision ?? null),
         step: (await load(position))!,
         showsDifference: false,
+        firstIssue: 0,
         problem: null,
         offer: "keys",
         reasons: IGNORE_REASONS
@@ -176,10 +177,13 @@ async function askAboutStep(
   { read }: Keyboard
 ): Promise<Answer> {
   let showsDifference = false
+  let firstIssue = 0
   let showsMore = false
 
   while (true) {
-    switch (await read()) {
+    const key = await read()
+
+    switch (key) {
       case "a":
         if (step.kind !== "issues") {
           return { type: "choice", choice: { decision: "approved" } }
@@ -208,6 +212,17 @@ async function askAboutStep(
         if (step.kind === "picture" && step.difference) {
           showsDifference = !showsDifference
           draw({ showsDifference })
+        }
+
+        break
+      case "down":
+      case "j":
+      case "up":
+      case "k":
+        if (step.kind === "issues") {
+          const next = firstIssue + (key === "down" || key === "j" ? 1 : -1)
+          firstIssue = Math.min(step.issues.length - 1, Math.max(0, next))
+          draw({ firstIssue })
         }
 
         break

@@ -25,6 +25,7 @@ export const exampleReview: Omit<ReviewView, "step"> = {
   position: 3,
   decisions: ["approved", "approved", "rejected", ...Array.from({ length: 9 }, () => null)],
   showsDifference: false,
+  firstIssue: 0,
   problem: null,
   offer: "keys",
   reasons: IGNORE_REASONS

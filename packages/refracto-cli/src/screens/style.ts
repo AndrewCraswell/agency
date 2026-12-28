@@ -89,6 +89,8 @@ const SYMBOLS = {
   line: "━",
   rule: "─",
   more: "…",
+  up: "↑",
+  down: "↓",
   back: "←",
   forward: "→"
 }
@@ -102,6 +104,8 @@ const LETTERS = {
   line: "#",
   rule: "-",
   more: "...",
+  up: "K",
+  down: "J",
   back: "P",
   forward: "N"
 }

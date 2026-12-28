@@ -66,6 +66,8 @@ export interface ReviewView {
   decisions: readonly (StepDecision | null)[]
   step: IssuesStep | MatchingStep | PictureStep
   showsDifference: boolean
+  /** Which of the issues comes first, counted from 0. The ones before it are out of sight. */
+  firstIssue: number
   /** What went wrong with the last key, in place of the note of the step. */
   problem: string | null
   /** What the last line offers: the keys, those that didn't fit, or the reasons to ignore an issue. */
@@ -443,8 +445,10 @@ function drawIssuesStep(
 
   const left = terminal.rows - page.height - below
   const fitsAll = issues.length * issueRows - 1 <= left
+  const first = fitsAll ? 0 : view.firstIssue
   // The line that counts the rest needs two rows.
-  const shown = fitsAll ? issues : issues.slice(0, Math.max(1, Math.floor((left - 1) / issueRows)))
+  const most = fitsAll ? issues.length : Math.max(1, Math.floor((left - 1) / issueRows))
+  const shown = issues.slice(first, first + most)
 
   for (const [index, issue] of shown.entries()) {
     if (index > 0) {
@@ -454,9 +458,16 @@ function drawIssuesStep(
     drawIssue(page, issue)
   }
 
-  if (shown.length < issues.length) {
+  if (!fitsAll) {
+    const after = issues.length - first - shown.length
+
+    const keys = [
+      ...(first > 0 ? [`${style.key(style.symbols.up)} ${first} before`] : []),
+      ...(after > 0 ? [`${style.key(style.symbols.down)} ${after} more`] : [])
+    ]
+
     page.line()
-    page.line(`${style.bold(String(issues.length - shown.length))} ${style.text("more", "dim")}`)
+    page.line(keys.join(KEY_GAP))
   }
 }
 

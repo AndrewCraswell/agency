@@ -61,6 +61,7 @@ function viewOf(step: ReviewView["step"], changes: Partial<ReviewView> = {}): Re
     decisions: [null, null],
     step,
     showsDifference: false,
+    firstIssue: 0,
     problem: null,
     offer: "keys",
     reasons: ["Fix is planned"],
@@ -98,12 +99,23 @@ it.each([12, 14, 18, 24, 40])("never has more lines than a window with %i rows, 
   }
 })
 
-it("counts the issues that don't fit", () => {
-  const text = stripVTControlCharacters(drawReview(viewOf(issues), { ...blocks, rows: 24 }))
-  const shown = text.match(/Issue \d/g) ?? []
+it("counts the issues that don't fit, and shows each of them in turn", () => {
+  const seen = Array.from({ length: 9 }, (_issue, firstIssue) => {
+    const text = stripVTControlCharacters(drawReview(viewOf(issues, { firstIssue }), { ...blocks, rows: 24 }))
+    const shown = text.match(/Issue \d/g) ?? []
+    const after = 9 - firstIssue - shown.length
 
-  expect(shown.length).toBeGreaterThan(0)
-  expect(text).toContain(`${9 - shown.length} more`)
+    expect(text.includes(`${firstIssue} before`)).toBe(firstIssue > 0)
+    expect(text.includes(`${after} more`)).toBe(after > 0)
+
+    return shown[0]
+  })
+
+  expect(seen).toEqual(issues.issues.map(({ title }) => title))
+})
+
+it("shows every issue when all of them fit, whatever was pressed before", () => {
+  expect(drawReview(viewOf(issues, { firstIssue: 3 }), { ...blocks, rows: 60 })).toContain("Issue 1")
 })
 
 it("offers the difference only where people can see it", () => {

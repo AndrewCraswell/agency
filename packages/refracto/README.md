@@ -404,17 +404,18 @@ changes to `.refracto/baselines`, so you can see them in the pull request.
 `refracto review` goes through everything that is open, one screenshot at a time, and saves each decision as you make
 it. It shows the approved picture next to the new one. When a page is large, it shows the part that changed up close.
 
-| Key        | What it does                                                               |
-| ---------- | -------------------------------------------------------------------------- |
-| `A`        | Approves the picture                                                       |
-| `R`        | Rejects it, or the new accessibility issues of the story                   |
-| `D`        | Changes between the new picture and the difference                         |
-| `I`        | Ignores the new accessibility issues of the story, and asks for the reason |
-| `O`        | Opens the pictures in your image viewer                                    |
-| `←` or `P` | Goes back, also to decide again                                            |
-| `→` or `N` | Goes on without a decision                                                 |
-| `?`        | Shows the keys that don't fit into the window                              |
-| `Q`        | Stops. Everything you decided stays                                        |
+| Key                         | What it does                                                               |
+| --------------------------- | -------------------------------------------------------------------------- |
+| `A`                         | Approves the picture                                                       |
+| `R`                         | Rejects it, or the new accessibility issues of the story                   |
+| `D`                         | Changes between the new picture and the difference                         |
+| `I`                         | Ignores the new accessibility issues of the story, and asks for the reason |
+| `O`                         | Opens the pictures in your image viewer                                    |
+| `↓` and `↑`, or `J` and `K` | Go through the accessibility issues when there are more than fit           |
+| `←` or `P`                  | Goes back, also to decide again                                            |
+| `→` or `N`                  | Goes on without a decision                                                 |
+| `?`                         | Shows the keys that don't fit into the window                              |
+| `Q`                         | Stops. Everything you decided stays                                        |
 
 In a low window, or without pictures, it says how much changed and where the pictures are.
 

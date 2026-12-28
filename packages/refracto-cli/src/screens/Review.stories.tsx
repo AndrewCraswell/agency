@@ -83,6 +83,8 @@ export const Issues: Story = { args: { step: "issues", terminal: fullTerminal } 
 
 export const IssuesInNormalWindow: Story = { args: { step: "issues", terminal: otherTerminals.normal } }
 
+export const LaterIssues: Story = { args: { step: "issues", firstIssue: 1, terminal: otherTerminals.normal } }
+
 export const IssuesInNarrowWindow: Story = { args: { step: "issues", terminal: otherTerminals.narrow } }
 
 export const IssuesWithoutColor: Story = { args: { step: "issues", terminal: otherTerminals.noColor } }

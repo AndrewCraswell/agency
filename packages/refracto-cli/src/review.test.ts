@@ -8,7 +8,7 @@ import { createRunProject } from "./fixtures/runProject.ts"
 import { otherTerminals } from "./fixtures/terminals.ts"
 import { review } from "./review.ts"
 import { openKeyboard } from "./terminal/keyboard.ts"
-import { readTerminal } from "./terminal/readTerminal.ts"
+import { readSize, readTerminal } from "./terminal/readTerminal.ts"
 
 // Tests have no keyboard and no terminal, and starting git takes seconds on a busy machine. The saved files are real.
 vi.mock("./terminal/keyboard.ts", { spy: true })
@@ -20,6 +20,7 @@ vi.mock("@better-apps/refracto/project/processes", { spy: true })
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(readTerminal).mockResolvedValue(otherTerminals.noColor)
+  vi.mocked(readSize).mockReturnValue(otherTerminals.noColor)
   const { stdin, stdout } = process
   const before = { stdin: stdin.isTTY, stdout: stdout.isTTY }
   stdin.isTTY = true
@@ -120,6 +121,22 @@ it("asks once about the issues that a story has in several modes", async () => {
     { label: "Fix is planned" }
   ])
   expect(code).toBe(0)
+})
+
+it("shows the issues that don't fit before anyone ignores them", async () => {
+  vi.mocked(readSize).mockReturnValue({ columns: 100, rows: 12 })
+  const label: Violation = { ...contrast, rule: "label", help: "Fields must have a label" }
+  const run = createRun([storyWithIssue("desktop"), storyWithIssue("phone", label)])
+  const { screens } = await reviewRun(run, "down down up q")
+
+  expect(screens.map((screen) => /\] (\d (?:before|more))/.exec(screen)?.[1])).toEqual([
+    "1 more",
+    "1 before",
+    "1 before",
+    "1 more"
+  ])
+  expect(screens[0]).not.toContain(label.help)
+  expect(screens[1]).toContain(label.help)
 })
 
 it("ignores nothing when someone leaves without choosing a reason", async () => {
