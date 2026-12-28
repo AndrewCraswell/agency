@@ -9,17 +9,34 @@ CREATE TABLE `guests` (
 	`project_id` text NOT NULL,
 	`email` text NOT NULL,
 	`role` text NOT NULL,
+	`user_id` text,
 	`created_at` integer NOT NULL,
 	PRIMARY KEY(`project_id`, `email`),
 	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE INDEX `guests_email` ON `guests` (`email`);--> statement-breakpoint
+CREATE TABLE `invitations` (
+	`id` text PRIMARY KEY NOT NULL,
+	`organization_id` text NOT NULL,
+	`email` text NOT NULL,
+	`role` text NOT NULL,
+	`project_id` text,
+	`team_ids` text NOT NULL,
+	`invited_by` text NOT NULL,
+	`expires_at` integer NOT NULL,
+	`busy_until` integer,
+	FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `invitations_email` ON `invitations` (`organization_id`,`email`);--> statement-breakpoint
 CREATE TABLE `organizations` (
 	`id` text PRIMARY KEY NOT NULL,
 	`workos_id` text NOT NULL,
 	`name` text NOT NULL,
-	`created_at` integer NOT NULL
+	`created_at` integer NOT NULL,
+	`busy_until` integer
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `organizations_workos_id` ON `organizations` (`workos_id`);--> statement-breakpoint
