@@ -165,7 +165,9 @@ export const invitations = sqliteTable(
     teamIds: text({ mode: "json" }).$type<readonly string[]>().notNull(),
     /** The name of the person who invited them, as it was then. */
     invitedBy: text().notNull(),
-    expiresAt: integer({ mode: "timestamp_ms" }).notNull()
+    expiresAt: integer({ mode: "timestamp_ms" }).notNull(),
+    /** While one request works on it, so that nobody joins with a role that an admin changes at the same moment. */
+    busyUntil: integer({ mode: "timestamp_ms" })
   },
   (table) => [unique("invitations_email").on(table.organizationId, table.email)]
 )

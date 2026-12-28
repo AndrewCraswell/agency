@@ -564,59 +564,70 @@ describe("changing people", () => {
     expect((await change(ada, id, { role: "admin" })).status).toBe(404)
   })
 
-  it("keeps a change that an admin makes while the person is joining", async () => {
+  it("lets nobody else touch an invitation while the person is joining", async () => {
     const ada = await signInAs("ada")
-    await invite(ada, ["kim"], { role: "admin", teamIds: [design] })
+    await invite(ada, ["kim"], { teamIds: [design] })
     const token = await readToken("kim")
     const kim = await signIn(openBrowser(), emailOf("kim"), linkOf(token))
     const { id } = await findInvited(ada, "kim")
     const finish = records.acceptInvitation.bind(records)
+    const meanwhile: Response[] = []
 
     vi.spyOn(records, "acceptInvitation").mockImplementationOnce(async (...options) => {
-      expect((await change(ada, id, { role: "viewer", teamIds: [payments] })).status).toBe(200)
+      meanwhile.push(
+        await change(ada, id, { role: "admin" }),
+        await remove(ada, id),
+        await send(ada, inShop(`/company/people/${id}/invitation`), "POST"),
+        await accept(kim, token)
+      )
 
       return finish(...options)
     })
 
     expect((await accept(kim, token)).status).toBe(200)
-    expect(await findInvited(ada, "kim")).toMatchObject({ role: "viewer", teams: [{ id: payments }], expiresAt: null })
-  })
-
-  it("lets nobody in whose invitation an admin takes back while they are joining", async () => {
-    const ada = await signInAs("ada")
-    await invite(ada, ["kim"], { role: "admin" })
-    const token = await readToken("kim")
-    const kim = await signIn(openBrowser(), emailOf("kim"), linkOf(token))
-    const { id } = await findInvited(ada, "kim")
-    const find = records.findInvitation.bind(records)
-
-    vi.spyOn(records, "findInvitation").mockImplementationOnce(async (asked) => {
-      const invited = await find(asked)
-      expect((await remove(ada, id)).status).toBe(200)
-
-      return invited
+    expect(meanwhile.map(({ status }) => status)).toEqual([409, 409, 409, 409])
+    expect(await meanwhile[0]!.json()).toEqual({
+      message: "Someone is using this invitation right now. Try again in a moment."
     })
-
-    expect((await accept(kim, token)).status).toBe(410)
-    expect((await send(kim, inShop("/company"))).status).toBe(404)
-    expect(namesIn(await listPeople(ada))).toEqual(["ada", "bob"])
+    expect(await findInvited(ada, "kim")).toMatchObject({ role: "reviewer", teams: [{ id: design }], expiresAt: null })
   })
 
-  it("says so when someone has joined before an admin could take the invitation back", async () => {
+  it("lets nobody join while an admin takes the invitation back", async () => {
     const ada = await signInAs("ada")
     await invite(ada, ["kim"])
     const token = await readToken("kim")
     const kim = await signIn(openBrowser(), emailOf("kim"), linkOf(token))
     const forget = records.deleteInvitation.bind(records)
+    const tried = vi.fn<(status: number) => void>()
 
     vi.spyOn(records, "deleteInvitation").mockImplementationOnce(async (asked) => {
-      expect((await accept(kim, token)).status).toBe(200)
+      tried((await accept(kim, token)).status)
 
       return forget(asked)
     })
 
-    expect((await remove(ada, (await findInvited(ada, "kim")).id)).status).toBe(404)
-    expect(await findInvited(ada, "kim")).toMatchObject({ role: "reviewer", expiresAt: null })
+    expect((await remove(ada, (await findInvited(ada, "kim")).id)).status).toBe(200)
+    expect(tried).toHaveBeenCalledWith(409)
+    expect((await accept(kim, token)).status).toBe(410)
+    expect((await send(kim, inShop("/company"))).status).toBe(404)
+  })
+
+  it("can use an invitation again after a request that failed, or that never ended", async () => {
+    const ada = await signInAs("ada")
+    await invite(ada, ["kim", "zoe"])
+    const [kimToken, zoeToken] = [await readToken("kim"), await readToken("zoe")]
+    const kim = await signIn(openBrowser(), emailOf("kim"), linkOf(kimToken))
+    const zoe = await signIn(openBrowser(), emailOf("zoe"), linkOf(zoeToken))
+    vi.spyOn(console, "error").mockReturnValue()
+    vi.spyOn(records, "acceptInvitation").mockRejectedValueOnce(new Error("The database is away."))
+
+    expect((await accept(kim, kimToken)).status).toBe(503)
+    expect((await accept(kim, kimToken)).status).toBe(200)
+
+    await records.claimInvitation((await findInvited(ada, "zoe")).id)
+    expect((await accept(zoe, zoeToken)).status).toBe(409)
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 })
+    expect((await accept(zoe, zoeToken)).status).toBe(200)
   })
 
   it("gives the role back when nobody can say who is still an admin", async () => {

@@ -1059,6 +1059,8 @@ to connect to it.
   one. The secret from the link is never sent along with a sign-in: WorkOS uses up the invitation when someone comes in with
   another address first. So a row in `invitations` counts for more than the role at WorkOS: `decideCompanyRole` keeps the
   person out of every page until they join, and the row says when the invitation ends.
+  Only one request at a time can work on an invitation, because WorkOS and the database can't change in one step. Otherwise
+  someone could join with a role that an admin has just changed. `holdInvitation.ts` does this with the column `busy_until`.
 - **A review that needs a connected account is kept in the tab, and sent once.** Connecting leaves the page. `pendingReview.ts`
   keeps the review for ten minutes with its run and its person, and takes it out before it is sent. So a link that says
   "connected" approves nothing, and nothing is sent twice. The server says why it refuses a review with a `reason` from

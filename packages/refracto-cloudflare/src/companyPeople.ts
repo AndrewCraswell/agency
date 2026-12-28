@@ -4,6 +4,7 @@ import { GenericServerException, NotFoundException, type Invitation, type WorkOS
 import { attempted } from "./attempted.ts"
 import type { CompanyRecords, Invited } from "./companyRecords.ts"
 import { readCompanyTeams, type CompanyLook } from "./companyTeams.ts"
+import { holdInvitation, INVITATION_BUSY } from "./holdInvitation.ts"
 import { notBuilt } from "./notBuilt.ts"
 import { nameOf } from "./personName.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
@@ -41,6 +42,9 @@ export interface CompanyPeopleOptions {
   records: Pick<
     CompanyRecords,
     | "changeInvitation"
+    | "claimInvitation"
+    | "prolongInvitation"
+    | "releaseInvitation"
     | "changeTeamsOf"
     | "deleteInvitation"
     | "findCompanies"
@@ -258,45 +262,59 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     }
   }
 
-  async function findOwn({ company }: CompanyLook, id: string): Promise<Invited | null> {
-    const invited = await records.findInvitation(id)
+  const isOwn = async ({ company }: CompanyLook, id: string) =>
+    (await records.findInvitation(id))?.organizationId === company.organizationId
 
-    return invited?.organizationId === company.organizationId ? invited : null
+  /** Only works on an invitation to the company of the open project. */
+  async function holdOwn(look: CompanyLook, id: string, work: (invited: Invited) => Promise<void>): Promise<Response> {
+    const refuseGone = () => refuse(404, NO_INVITATION)
+
+    if (!(await isOwn(look, id))) {
+      return refuseGone()
+    }
+
+    return holdInvitation(records, {
+      id,
+      refuseGone,
+      async work(invited) {
+        await work(invited)
+
+        return Response.json({})
+      }
+    })
   }
 
   /** Gives the person the whole time to answer again. */
-  async function sendAgain(look: CompanyLook, id: string): Promise<Response> {
-    const invited = await findOwn(look, id)
+  const sendAgain = (look: CompanyLook, id: string) =>
+    holdOwn(look, id, async (invited) => {
+      const invitation = await users.getInvitation(id).catch(nullIfMissing)
 
-    if (!invited) {
+      if (invitation?.state === "pending") {
+        const { expiresAt } = await users.resendInvitation(id)
+        await records.prolongInvitation(id, new Date(expiresAt))
+      } else {
+        // WorkOS only sends an email once more while the invitation works.
+        await withdraw(look, invited.email)
+        await send(look, invited)
+      }
+    })
+
+  const takeBack = (look: CompanyLook, id: string) =>
+    holdOwn(look, id, async ({ email }) => {
+      await withdraw(look, email)
+      await records.deleteInvitation(id)
+    })
+
+  async function changeInvited(look: CompanyLook, id: string, choices: Partial<Choice>): Promise<Response> {
+    if (!(await isOwn(look, id))) {
       return refuse(404, NO_INVITATION)
     }
 
-    const invitation = await users.getInvitation(id).catch(nullIfMissing)
-
-    if (invitation?.state === "pending") {
-      const { expiresAt } = await users.resendInvitation(id)
-      await records.changeInvitation(id, { expiresAt: new Date(expiresAt) })
-    } else {
-      // WorkOS only sends an email once more while the invitation works.
-      await withdraw(look, invited.email)
-      await send(look, invited)
+    if (await records.changeInvitation(id, choices)) {
+      return Response.json({})
     }
 
-    return Response.json({})
-  }
-
-  async function takeBack(look: CompanyLook, id: string): Promise<Response> {
-    const invited = await findOwn(look, id)
-
-    if (!invited) {
-      return refuse(404, NO_INVITATION)
-    }
-
-    await withdraw(look, invited.email)
-
-    // They can have joined during this.
-    return (await records.deleteInvitation(id)) ? Response.json({}) : refuse(404, NO_INVITATION)
+    return (await isOwn(look, id)) ? refuse(409, INVITATION_BUSY) : refuse(404, NO_INVITATION)
   }
 
   async function findMember(look: CompanyLook, id: string): Promise<Member | null> {
@@ -355,9 +373,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     }
 
     if (isInvitation(id)) {
-      const isChanged = (await findOwn(look, id)) !== null && (await records.changeInvitation(id, { role, teamIds }))
-
-      return isChanged ? Response.json({}) : refuse(404, NO_INVITATION)
+      return changeInvited(look, id, { role, teamIds })
     }
 
     const member = await findMember(look, id)
