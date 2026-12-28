@@ -37,6 +37,14 @@ export type Project = Omit<typeof projects.$inferSelect, "checkedAt" | "createdA
   organizationName: string
 }
 
+/** Everything else stays as it is. */
+export interface ProjectUpdate {
+  name?: string
+  isOpenToEveryone?: boolean
+  /** Every team that has the project from now on. */
+  teamIds?: readonly string[]
+}
+
 type NewProject = Omit<typeof projects.$inferInsert, "id" | "checkedAt" | "createdAt">
 
 export interface Person {
@@ -163,6 +171,46 @@ export function companyRecords(database: D1Database) {
         .get()
 
       return found ?? null
+    },
+
+    /** Every team of the company, by name, and whether it can open this project. */
+    async listAudience({ id, organizationId }: Pick<Project, "id" | "organizationId">, userId: string) {
+      return orm
+        .select({
+          id: teams.id,
+          name: teams.name,
+          hasProject: isTrue(sql`${teams.hasAllProjects} or ${teamProjects.projectId} is not null`),
+          isMine: isTrue(sql`${teamPeople.userId} is not null`)
+        })
+        .from(teams)
+        .leftJoin(teamProjects, and(eq(teamProjects.teamId, teams.id), eq(teamProjects.projectId, id)))
+        .leftJoin(teamPeople, and(eq(teamPeople.teamId, teams.id), eq(teamPeople.userId, userId)))
+        .where(eq(teams.organizationId, organizationId))
+        .orderBy(byName(teams.name), teams.id)
+    },
+
+    /** Leaves out teams that are gone or belong to another company. A team with all projects keeps this one. */
+    async updateProject(id: string, { name, isOpenToEveryone, teamIds }: ProjectUpdate) {
+      // The ID stays the same. It is here because an update needs a value, even when only the teams change.
+      const update = orm.update(projects).set({ id, name, isOpenToEveryone }).where(eq(projects.id, id))
+
+      if (!teamIds) {
+        await update
+
+        return
+      }
+
+      const chosen = orm
+        .select({ organizationId: teams.organizationId, teamId: teams.id, projectId: projects.id })
+        .from(teams)
+        .innerJoin(projects, eq(projects.organizationId, teams.organizationId))
+        .where(and(eq(projects.id, id), isOneOf(teams.id, teamIds)))
+
+      await orm.batch([
+        update,
+        orm.delete(teamProjects).where(eq(teamProjects.projectId, id)),
+        orm.insert(teamProjects).select(chosen)
+      ])
     },
 
     /** Also deletes how it is doing, its place in teams, and its invitations. */

@@ -76,8 +76,9 @@ describe("in one of many projects", () => {
     await page.keyboard.press("Enter")
 
     await expect.poll(pathOf(page)).toBe("/projects/shop/runs/1042/tabs--vertical")
+    // The page asks for the run only after its address has changed.
+    await expect.poll(() => asked).toContain("/projects/shop/api/runs/1042")
     expect(asked.filter((pathname) => pathname.startsWith("/api/"))).toEqual([])
-    expect(asked).toContain("/projects/shop/api/runs/1042")
   })
 
   it("keeps an unfinished review out of another project’s run with the same ID", async () => {

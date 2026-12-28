@@ -84,6 +84,10 @@ export function hostedProjects({ objects, records, members, hosts }: HostedProje
   }
 
   return {
+    /** Reads the project from the database again. Elsewhere, the old one can stay for a minute. */
+    forget(this: void, id: string) {
+      recent.forget(id)
+    },
     async findPlace(this: void, id: string): Promise<ProjectPlace | null> {
       const project = await findProject(id)
 
