@@ -120,7 +120,7 @@
       "entry": ["image/server.mjs!"]
     },
     "packages/refracto-dashboard": {
-      "entry": ["cloudflare.config.ts!"]
+      "entry": ["cloudflare.config.ts!", "firstRows.ts!"]
     }
   }
 }

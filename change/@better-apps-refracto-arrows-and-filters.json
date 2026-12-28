@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Point the arrows for accessibility issues up and down like in a review, and give the filters in the library Fluent's normal shape",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

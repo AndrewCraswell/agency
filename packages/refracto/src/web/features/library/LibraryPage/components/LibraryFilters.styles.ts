@@ -14,5 +14,5 @@ export const useLibraryFiltersStyles = makeStyles({
   search: { width: "220px" },
   kinds: { flexWrap: "wrap", rowGap: "8px" },
   loadingKinds: { display: "flex", flexWrap: "wrap", gap: "8px" },
-  kind: { height: "32px", borderRadius: tokens.borderRadiusCircular }
+  kind: { height: "32px", borderRadius: tokens.borderRadiusMedium }
 })
