@@ -20,11 +20,15 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       ADDRESS: bindings.text("https://app.refracto.dev"),
       STORYBOOK_ADDRESS: bindings.text("https://*.refracto.page"),
-      ORGANIZATION: bindings.text("betterapps"),
+      // Several companies and projects. People sign in with WorkOS.
+      SIGN_IN: bindings.text("workos"),
+      DATABASE: bindings.d1({ name: "refracto" }),
+      WORKOS_CLIENT_ID: bindings.text("client_01MATJN6AG7W02Z4HY31H1J3NG"),
+      WORKOS_API_KEY: bindings.secret(),
+      // In github.com/apps/refracto-dashboard.
+      GITHUB_APP: bindings.text("refracto-dashboard"),
+      // Links from before there were several projects don't name one, and lead to this one.
       PROJECT_ID: bindings.text("refracto"),
-      PROJECT: bindings.text("@better-apps/refracto"),
-      REPOSITORY: bindings.text("AndrewCraswell/agency"),
-      FOLDER: bindings.text("packages/refracto"),
       GITHUB_CLIENT_ID: bindings.secret(),
       GITHUB_CLIENT_SECRET: bindings.secret(),
       SIGN_IN_SECRET: bindings.secret()
