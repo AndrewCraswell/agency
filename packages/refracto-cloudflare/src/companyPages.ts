@@ -6,7 +6,6 @@ import { companyPeople, type CompanyPeopleOptions } from "./companyPeople.ts"
 import type { CompanyRecords } from "./companyRecords.ts"
 import { readCompanyTeams, type CompanyLook, type VisibleTeams } from "./companyTeams.ts"
 import type { Members } from "./members.ts"
-import { notBuilt } from "./notBuilt.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
 import { readPart } from "./readPart.ts"
 import { decideCompanyRole } from "./role.ts"
@@ -120,10 +119,10 @@ export function companyPages({ workos, records, members }: CompanyPagesOptions):
     }
 
     if (method === "DELETE") {
-      return forAdmins(async (look) => (await people.takeBack(look, id)) ?? notBuilt("changedPeople"))
+      return forAdmins((look) => people.remove(look, id))
     }
 
-    return method === "PATCH" ? forAdmins(async () => notBuilt("changedPeople")) : null
+    return method === "PATCH" ? forAdmins((look) => people.change(look, id, request)) : null
   }
 
   return {

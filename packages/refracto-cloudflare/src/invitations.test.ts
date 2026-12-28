@@ -1,5 +1,5 @@
 import type { CompanyPeople } from "@better-apps/refracto/review/model"
-import type { WorkOS } from "@workos-inc/node"
+import { GenericServerException, type WorkOS } from "@workos-inc/node"
 import { createEmulator, type Emulator } from "@workos/emulate"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { companyPages } from "./companyPages.ts"
@@ -495,14 +495,128 @@ it("answers a broken address as one that doesn't exist", async () => {
   expect(answers.map(({ status }) => status)).toEqual([404, 404, 404])
 })
 
-it("says that changing someone in the company isn't there yet", async () => {
-  const ada = await signInAs("ada")
-  const { id } = await findInvited(ada, "bob")
+describe("changing people", () => {
+  const change = (browser: Browser, id: string, choices: Body) =>
+    send(browser, inShop(`/company/people/${id}`), "PATCH", choices)
 
-  const answers = [
-    await send(ada, inShop(`/company/people/${id}`), "DELETE"),
-    await send(ada, inShop(`/company/people/${id}`), "PATCH", { role: "viewer" })
-  ]
+  const remove = (browser: Browser, id: string) => send(browser, inShop(`/company/people/${id}`), "DELETE")
 
-  expect(answers.map(({ status }) => status)).toEqual([501, 501])
+  it("gives someone another role and other teams", async () => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+    const { id } = await findInvited(ada, "bob")
+
+    expect((await change(ada, id, { role: "admin" })).status).toBe(200)
+    expect((await change(ada, id, { teamIds: [payments] })).status).toBe(200)
+
+    expect(await findInvited(ada, "bob")).toMatchObject({ role: "admin", teams: [{ id: payments }] })
+    // An admin sees what the others can't.
+    expect((await send(bob, inShop("/company/projects"))).status).toBe(200)
+
+    expect((await change(ada, id, { teamIds: [] })).status).toBe(200)
+    expect(await findInvited(ada, "bob")).toMatchObject({ role: "admin", teams: [] })
+  })
+
+  it("shows the name of someone in a team who has never signed in", async () => {
+    const ada = await signInAs("ada")
+    await addPerson("zoe", "viewer")
+    await change(ada, (await findInvited(ada, "zoe")).id, { teamIds: [payments] })
+
+    expect(await (await send(ada, inShop("/teams"))).json()).toMatchObject({
+      teams: [{ id: design }, { id: payments, people: [{ name: "zoe" }], peopleCount: 1 }]
+    })
+  })
+
+  it("keeps someone as admin, also when two give up the role at once", async () => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+    const [me, other] = [await findInvited(ada, "ada"), await findInvited(ada, "bob")]
+    // Someone who hasn't joined yet doesn't count.
+    await invite(ada, ["kim"], { role: "admin" })
+    await signIn(openBrowser(), emailOf("kim"), linkOf(await readToken("kim")))
+
+    const refused = await change(ada, me.id, { role: "viewer" })
+    expect(refused.status).toBe(409)
+    expect(await refused.json()).toEqual({ message: "Make someone else an admin first." })
+    expect((await remove(ada, me.id)).status).toBe(409)
+    expect(await findInvited(ada, "ada")).toMatchObject({ role: "admin" })
+
+    await change(ada, other.id, { role: "admin" })
+    await Promise.all([change(ada, me.id, { role: "viewer" }), change(bob, other.id, { role: "reviewer" })])
+
+    const { people } = await listPeople(ada)
+    expect(people.some(({ role, expiresAt }) => role === "admin" && !expiresAt)).toBe(true)
+  })
+
+  it("changes what is waiting for someone who is invited, even if they have signed in already", async () => {
+    const ada = await signInAs("ada")
+    await invite(ada, ["kim"], { role: "admin", teamIds: [design] })
+    const token = await readToken("kim")
+    const kim = await signIn(openBrowser(), emailOf("kim"), linkOf(token))
+    const { id } = await findInvited(ada, "kim")
+
+    expect((await change(ada, id, { role: "viewer" })).status).toBe(200)
+    expect((await change(ada, id, { teamIds: [payments] })).status).toBe(200)
+    expect(await readOptions(kim, token)).toMatchObject({ invitation: { role: "viewer" } })
+    expect((await accept(kim, token)).status).toBe(200)
+
+    expect(await findInvited(ada, "kim")).toMatchObject({ role: "viewer", teams: [{ id: payments }], expiresAt: null })
+    expect((await send(kim, inShop("/company/projects"))).status).toBe(403)
+    // The list was open for a while, and the invitation is gone.
+    expect((await change(ada, id, { role: "admin" })).status).toBe(404)
+  })
+
+  it("removes someone until they are invited again", async () => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+    const { id } = await findInvited(ada, "bob")
+
+    expect((await remove(ada, id)).status).toBe(200)
+
+    expect(namesIn(await listPeople(ada))).toEqual(["ada"])
+    expect((await send(bob, inShop("/company"))).status).toBe(404)
+    expect((await workos.userManagement.listOrganizationMemberships({ userId: id })).data).toEqual([])
+    expect((await remove(ada, id)).status).toBe(404)
+    expect((await change(ada, id, { role: "admin" })).status).toBe(404)
+
+    await invite(ada, ["bob"], { role: "viewer" })
+    expect((await accept(bob, await readToken("bob"))).status).toBe(200)
+    // The old teams don't come back by themselves.
+    expect(await findInvited(ada, "bob")).toMatchObject({ role: "viewer", teams: [] })
+  })
+
+  it("keeps someone out whom WorkOS didn't remove, and can still invite them", async () => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+    const { id } = await findInvited(ada, "bob")
+    const { userManagement: users } = workos
+    const log = vi.spyOn(console, "error").mockReturnValue()
+    vi.spyOn(users, "deleteOrganizationMembership").mockRejectedValueOnce(new TypeError("fetch failed"))
+
+    expect((await remove(ada, id)).status).toBe(200)
+    expect(log).toHaveBeenCalledOnce()
+    expect((await send(bob, inShop("/company"))).status).toBe(404)
+    expect(namesIn(await listPeople(ada))).toEqual(["ada"])
+
+    // The real WorkOS refuses this, and its stand-in doesn't.
+    vi.spyOn(users, "sendInvitation").mockRejectedValueOnce(
+      new GenericServerException(400, "Already a member.", { code: "user_already_organization_member" }, "request")
+    )
+    expect((await invite(ada, ["bob"])).status).toBe(200)
+    expect((await accept(bob, await readToken("bob"))).status).toBe(200)
+  })
+
+  it("refuses what can't be, and everyone who isn't an admin", async () => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+    const { id } = await findInvited(ada, "bob")
+    const { id: adaId } = await findInvited(ada, "ada")
+
+    const answers = [
+      await change(ada, id, {}),
+      await change(ada, id, { role: "owner" }),
+      await change(ada, id, { teamIds: ["gone"] }),
+      await change(ada, "user_nobody", { role: "admin" }),
+      await change(bob, id, { role: "admin" }),
+      await remove(bob, adaId)
+    ]
+
+    expect(answers.map(({ status }) => status)).toEqual([400, 400, 409, 404, 403, 403])
+    expect(await findInvited(ada, "bob")).toMatchObject({ role: "reviewer", teams: [{ id: design }] })
+  })
 })

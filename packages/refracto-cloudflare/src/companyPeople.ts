@@ -1,5 +1,5 @@
 import type { CompanyPeople, CompanyPerson } from "@better-apps/refracto/review/model"
-import { newInvitationsSchema } from "@better-apps/refracto/review/schemas"
+import { companyPersonChangeSchema, newInvitationsSchema } from "@better-apps/refracto/review/schemas"
 import { GenericServerException, NotFoundException, type Invitation, type WorkOS } from "@workos-inc/node"
 import { attempted } from "./attempted.ts"
 import type { CompanyRecords, Invited } from "./companyRecords.ts"
@@ -7,6 +7,7 @@ import { readCompanyTeams, type CompanyLook } from "./companyTeams.ts"
 import { notBuilt } from "./notBuilt.ts"
 import { nameOf } from "./personName.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
+import type { Role } from "./role.ts"
 import { refuse } from "./sameSite.ts"
 import { readRole } from "./workosMembers.ts"
 
@@ -17,19 +18,37 @@ const MOST_INVITATIONS = 50
 const MOST_AT_ONCE = 5
 
 const NO_INVITATION = "This invitation is gone. Someone took it back, or the person has joined."
+const NO_PERSON = "This person isn’t in the company anymore."
+const NO_TEAM = "One of these teams is gone. Choose the teams again."
+const LAST_ADMIN = "Make someone else an admin first."
+
+/** What WorkOS says about someone who has a place in the company already. */
+const HAS_PLACE = new Set(["email_already_invited_to_organization", "user_already_organization_member"])
 
 type Choice = Pick<Invited, "email" | "role" | "teamIds">
+
+interface Member {
+  id: string
+  name: string
+  email: string
+  role: Role
+  /** Their place in the company at WorkOS. */
+  membershipId: string
+}
 
 export interface CompanyPeopleOptions {
   workos: Pick<WorkOS, "userManagement">
   records: Pick<
     CompanyRecords,
+    | "changeInvitation"
+    | "changeTeamsOf"
     | "deleteInvitation"
     | "findCompanies"
     | "findInvitation"
     | "findRemoved"
     | "listInvitations"
     | "listTeams"
+    | "removePerson"
     | "saveInvitation"
   >
 }
@@ -39,7 +58,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
   const { userManagement: users } = workos
 
   /** Everyone who works there now. */
-  async function readMembers({ company }: CompanyLook) {
+  async function readMembers({ company }: CompanyLook): Promise<Member[]> {
     const organizationId = company.workosOrganizationId
 
     const [memberships, accounts] = await Promise.all([
@@ -53,7 +72,15 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       const account = accountOf.get(membership.userId)
 
       return account
-        ? [{ id: account.id, name: nameOf(account), email: account.email, role: readRole(membership) }]
+        ? [
+            {
+              id: account.id,
+              name: nameOf(account),
+              email: account.email,
+              role: readRole(membership),
+              membershipId: membership.id
+            }
+          ]
         : []
     })
 
@@ -97,7 +124,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
 
     const working = members
       .toSorted((one, other) => Number(isMe(look, other)) - Number(isMe(look, one)) || compareNames(one, other))
-      .map((member): CompanyPerson => ({
+      .map(({ membershipId: _, ...member }): CompanyPerson => ({
         ...member,
         teams: pickTeams(({ userIds }) => userIds.includes(member.id)),
         guestOf: null,
@@ -141,7 +168,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     }
 
     if (!teamIds.every((id) => teams.some(({ summary }) => summary.id === id))) {
-      return refuse(409, "One of these teams is gone. Choose the teams again.")
+      return refuse(409, NO_TEAM)
     }
 
     const failures = await inParts(emails, (email) => attempted(send(look, { email, role, teamIds })))
@@ -175,11 +202,11 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       })
 
     const invitation = await ask().catch(async (error: Error) => {
-      if (!(error instanceof GenericServerException) || error.code !== "email_already_invited_to_organization") {
+      if (!(error instanceof GenericServerException) || !HAS_PLACE.has(error.code ?? "")) {
         throw error
       }
 
-      // Refracto lost track of that one, so nobody could answer it.
+      // They aren't on the list, so WorkOS only kept what is left of an older invitation, or of someone who was removed.
       await withdraw(look, choice.email)
 
       return ask()
@@ -249,7 +276,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
 
     if (invitation?.state === "pending") {
       const { expiresAt } = await users.resendInvitation(id)
-      await records.saveInvitation({ ...invited, expiresAt: new Date(expiresAt) })
+      await records.changeInvitation(id, { expiresAt: new Date(expiresAt) })
     } else {
       // WorkOS only sends an email once more while the invitation works.
       await withdraw(look, invited.email)
@@ -259,12 +286,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     return Response.json({})
   }
 
-  /** Returns null when this isn't an invitation. */
-  async function takeBack(look: CompanyLook, id: string): Promise<Response | null> {
-    if (!id.startsWith("invitation_")) {
-      return null
-    }
-
+  async function takeBack(look: CompanyLook, id: string): Promise<Response> {
     const invited = await findOwn(look, id)
 
     if (!invited) {
@@ -277,8 +299,105 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     return Response.json({})
   }
 
-  return { list, invite, sendAgain, takeBack }
+  async function findMember(look: CompanyLook, id: string): Promise<Member | null> {
+    const { members } = await readEveryone(look)
+
+    return members.find((member) => member.id === id) ?? null
+  }
+
+  const hasAdmin = async (look: CompanyLook) => (await readEveryone(look)).members.some(({ role }) => role === "admin")
+
+  /**
+   * Returns false when that would leave the company without an admin. Two admins can give up the role at the same moment, so
+   * this looks after the change, and takes it back then.
+   */
+  async function giveRole(look: CompanyLook, { membershipId, role: before }: Member, role: Role): Promise<boolean> {
+    await users.updateOrganizationMembership(membershipId, { roleSlug: role })
+
+    if (before !== "admin" || role === "admin" || (await hasAdmin(look))) {
+      return true
+    }
+
+    await users.updateOrganizationMembership(membershipId, { roleSlug: before })
+
+    return false
+  }
+
+  async function change(look: CompanyLook, id: string, request: Request): Promise<Response> {
+    const { data: asked } = companyPersonChangeSchema.safeParse(await request.json().catch(() => null))
+
+    if (asked?.isGuest === false) {
+      return notBuilt("guests")
+    }
+
+    if (!asked?.role && !asked?.teamIds) {
+      return refuse(400, "Choose a role or teams.")
+    }
+
+    const { role, teamIds } = asked
+
+    if (teamIds) {
+      const { teams } = await readCompanyTeams(records, look)
+
+      if (!teamIds.every((teamId) => teams.some(({ summary }) => summary.id === teamId))) {
+        return refuse(409, NO_TEAM)
+      }
+    }
+
+    if (isInvitation(id)) {
+      const isChanged = (await findOwn(look, id)) !== null && (await records.changeInvitation(id, { role, teamIds }))
+
+      return isChanged ? Response.json({}) : refuse(404, NO_INVITATION)
+    }
+
+    const member = await findMember(look, id)
+
+    if (!member) {
+      return refuse(404, NO_PERSON)
+    }
+
+    if (role && role !== member.role && !(await giveRole(look, member, role))) {
+      return refuse(409, LAST_ADMIN)
+    }
+
+    if (teamIds) {
+      await records.changeTeamsOf(look.company.organizationId, member, teamIds)
+    }
+
+    return Response.json({})
+  }
+
+  async function remove(look: CompanyLook, id: string): Promise<Response> {
+    if (isInvitation(id)) {
+      return takeBack(look, id)
+    }
+
+    const member = await findMember(look, id)
+
+    if (!member) {
+      return refuse(404, NO_PERSON)
+    }
+
+    if (member.role === "admin" && !(await giveRole(look, member, "viewer"))) {
+      return refuse(409, LAST_ADMIN)
+    }
+
+    // This alone keeps them out. Their place at WorkOS only matters for the next invitation, which clears it.
+    await records.removePerson(look.company.organizationId, member)
+    const left = await attempted(users.deleteOrganizationMembership(member.membershipId))
+
+    if (left instanceof Error) {
+      console.error("WorkOS still has someone who was removed.", left)
+    }
+
+    return Response.json({})
+  }
+
+  return { list, invite, sendAgain, change, remove }
 }
+
+/** WorkOS starts every ID with what it is for. */
+const isInvitation = (id: string) => id.startsWith("invitation_")
 
 const isMe = ({ person }: CompanyLook, { id }: { id: string }) => id === person.id
 

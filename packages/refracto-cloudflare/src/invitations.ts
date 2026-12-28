@@ -4,6 +4,7 @@ import type { CompanyRecords, Invited } from "./companyRecords.ts"
 import { answerPage, findInvitation } from "./invitationLink.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
+import { readRole } from "./workosMembers.ts"
 
 export interface InvitationsOptions {
   workos: Pick<WorkOS, "userManagement">
@@ -24,6 +25,8 @@ type Found =
   | { state: "expired" }
 
 export function invitations({ workos, records }: InvitationsOptions): Invitations {
+  const { userManagement: users } = workos
+
   async function find(token: string, person: Reviewer): Promise<Found> {
     const invitation = await findInvitation(workos, token)
     const invited = invitation && (await records.findInvitation(invitation.id))
@@ -38,6 +41,18 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
     return invited.email === person.email.toLowerCase()
       ? { state: "open", invited, isPending: invitation.state === "pending" }
       : { state: "forSomeoneElse", invited }
+  }
+
+  /** WorkOS gives the role that the email was sent with, and an admin can have chosen another one since. */
+  async function givePlace({ workosOrganizationId: organizationId, role }: Invited, userId: string): Promise<void> {
+    const { data } = await users.listOrganizationMemberships({ organizationId, userId, statuses: ["active"] })
+    const [membership] = data
+
+    if (!membership) {
+      await users.createOrganizationMembership({ organizationId, userId, roleSlug: role })
+    } else if (readRole(membership) !== role) {
+      await users.updateOrganizationMembership(membership.id, { roleSlug: role })
+    }
   }
 
   return {
@@ -68,8 +83,10 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
       }
 
       if (found.isPending) {
-        await workos.userManagement.acceptInvitation(invited.id)
+        await users.acceptInvitation(invited.id)
       }
+
+      await givePlace(invited, person.id)
 
       await records.acceptInvitation(invited, person)
 
