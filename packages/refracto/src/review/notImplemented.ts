@@ -11,7 +11,7 @@ export const remainingFeatures = {
   editorOnTheWeb: "VS Code for the web isn’t available yet",
   emails: "Emails aren’t available yet",
   fullLog: "The full log isn’t available yet",
-  guests: "Inviting guests isn’t available yet",
+  guestsWithAccount: "Inviting a guest who already has a Refracto account isn’t available yet",
   inbox: "The inbox isn’t available yet",
   invitations: "Inviting people isn’t available yet",
   joiningCompanies: "Joining a company isn’t available yet",

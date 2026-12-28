@@ -6,8 +6,10 @@ import { holdInvitation, holdCompany, INVITATION_BUSY, type ClaimRecords, type K
 import { companyMembers, type CompanyMembersOptions, type Member } from "./companyMembers.ts"
 import type { CompanyRecords, Invited } from "./companyRecords.ts"
 import { readCompanyTeams, type CompanyLook } from "./companyTeams.ts"
+import { givePlace } from "./givePlace.ts"
 import { notBuilt } from "./notBuilt.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
+import type { Role } from "./role.ts"
 import { refuse } from "./sameSite.ts"
 
 const DAYS_TO_ANSWER = 7
@@ -19,12 +21,22 @@ const MOST_AT_ONCE = 5
 const NO_INVITATION = "This invitation is gone. Someone took it back, or the person has joined."
 const NO_PERSON = "This person isn’t in the company anymore."
 const NO_TEAM = "One of these teams is gone. Choose the teams again."
+const PROJECT_GONE = "This project is gone. Choose another one."
+const NOT_FOR_GUESTS = "A guest can’t be an admin or in a team."
 const LAST_ADMIN = "Make someone else an admin first."
 
 /** What WorkOS says about someone who has a place in the company already. */
 const HAS_PLACE = new Set(["email_already_invited_to_organization", "user_already_organization_member"])
 
-type Choice = Pick<Invited, "email" | "role" | "teamIds">
+/** What WorkOS says about someone whom it doesn't send an email that names no company. */
+const HAS_ACCOUNT = new Set(["email_already_invited", "user_already_exists"])
+
+type Choice = Pick<Invited, "email" | "projectId" | "role" | "teamIds">
+
+/** Someone can't get the email for guests, because they have an account or another invitation. */
+class HasAccountError extends Error {
+  override name = "HasAccountError"
+}
 
 export interface CompanyPeopleOptions {
   workos: Pick<WorkOS, "userManagement">
@@ -32,11 +44,14 @@ export interface CompanyPeopleOptions {
     CompanyMembersOptions["records"] &
     Pick<
       CompanyRecords,
+      | "changeGuest"
       | "changeInvitation"
       | "changeTeamsOf"
+      | "deleteGuest"
       | "deleteInvitation"
       | "findCompanies"
       | "findInvitation"
+      | "listGuests"
       | "listTeams"
       | "prolongInvitation"
       | "removePerson"
@@ -50,22 +65,43 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
   const { readEveryone } = companyMembers({ workos, records })
 
   async function list(look: CompanyLook): Promise<Response> {
-    const [{ invited, members }, { teams }] = await Promise.all([readEveryone(look), readCompanyTeams(records, look)])
+    const [{ invited, members }, { teams, projects }, guests] = await Promise.all([
+      readEveryone(look),
+      readCompanyTeams(records, look),
+      records.listGuests(look.company.organizationId)
+    ])
+
+    const projectOf = new Map(projects.map(({ id, name }) => [id, { id, name }]))
     const named = teams.map(({ summary, userIds }) => ({ id: summary.id, name: summary.name, userIds }))
 
     const pickTeams = (isIn: (team: (typeof named)[number]) => boolean) =>
       named.filter(isIn).map(({ id, name }) => ({ id, name }))
 
-    const waiting = invited.map(({ id, email, role, teamIds, expiresAt }): CompanyPerson => ({
-      id,
-      name: null,
-      email,
-      role,
-      teams: pickTeams((team) => teamIds.includes(team.id)),
-      guestOf: null,
-      joinedAt: null,
-      expiresAt: expiresAt.toISOString()
-    }))
+    // The name of a project that someone can't open could tell them about it, so its guests stay out.
+    const waiting = invited.flatMap(({ id, email, role, teamIds, projectId, expiresAt }): CompanyPerson[] => {
+      const guestOf = projectId === null ? null : projectOf.get(projectId)
+
+      return guestOf === undefined
+        ? []
+        : [
+            {
+              id,
+              name: null,
+              email,
+              role,
+              teams: pickTeams((team) => teamIds.includes(team.id)),
+              guestOf,
+              joinedAt: null,
+              expiresAt: expiresAt.toISOString()
+            }
+          ]
+    })
+
+    const visiting = guests.flatMap(({ projectId, joinedAt, ...guest }): CompanyPerson[] => {
+      const guestOf = projectOf.get(projectId)
+
+      return guestOf ? [{ ...guest, teams: [], guestOf, joinedAt: joinedAt.toISOString(), expiresAt: null }] : []
+    })
 
     const working = members
       .toSorted((one, other) => Number(isMe(look, other)) - Number(isMe(look, one)) || compareNames(one, other))
@@ -79,7 +115,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
 
     const answer: CompanyPeople = {
       company: look.company.organizationName,
-      people: [...waiting, ...working],
+      people: [...waiting, ...working, ...visiting],
       canChange: look.role === "admin"
     }
 
@@ -93,19 +129,20 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       return refuse(400, "Enter an email address, and choose a role.")
     }
 
-    if (asked.projectId !== null) {
-      return notBuilt("guests")
-    }
-
-    const { role, teamIds } = asked
+    const { role, teamIds, projectId } = asked
     const emails = Array.from(new Set(asked.emails.map((email) => email.toLowerCase())))
 
     if (emails.length > MOST_INVITATIONS) {
       return refuse(400, `Invite up to ${MOST_INVITATIONS} people at once.`)
     }
 
-    const [{ invited, members }, { teams }] = await Promise.all([readEveryone(look), readCompanyTeams(records, look)])
-    const known = new Set([...invited, ...members].map(({ email }) => email.toLowerCase()))
+    const [{ invited, members }, { teams, projects }, guests] = await Promise.all([
+      readEveryone(look),
+      readCompanyTeams(records, look),
+      records.listGuests(look.company.organizationId)
+    ])
+
+    const known = new Set([...invited, ...members, ...guests].map(({ email }) => email.toLowerCase()))
     const taken = emails.find((email) => known.has(email))
 
     if (taken) {
@@ -116,11 +153,19 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       return refuse(409, NO_TEAM)
     }
 
-    const failures = await inParts(emails, (email) => attempted(send(look, { email, role, teamIds })))
+    if (projectId !== null && !projects.some(({ id }) => id === projectId)) {
+      return refuse(409, PROJECT_GONE)
+    }
+
+    const failures = await inParts(emails, (email) => attempted(send(look, { email, role, teamIds, projectId })))
     const errors = failures.filter((failure) => failure instanceof Error)
 
     if (errors.length === 0) {
       return Response.json({})
+    }
+
+    if (errors.length === emails.length && errors.every((error) => error instanceof HasAccountError)) {
+      return notBuilt("guestsWithAccount")
     }
 
     console.error("Some invitations weren’t sent.", ...errors)
@@ -136,31 +181,38 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
   /** WorkOS sends the email. */
   async function send(look: CompanyLook, choice: Choice, keep: Keep = noClaim): Promise<void> {
     const { company, person } = look
+    const isGuest = choice.projectId !== null
+    const place = isGuest ? {} : { organizationId: company.workosOrganizationId, roleSlug: choice.role }
 
     async function ask() {
       await keep()
 
       return users.sendInvitation({
+        ...place,
         email: choice.email,
-        organizationId: company.workosOrganizationId,
-        roleSlug: choice.role,
         inviterUserId: person.id,
         expiresInDays: DAYS_TO_ANSWER
       })
     }
 
     const invitation = await ask().catch(async (error: Error) => {
-      if (!(error instanceof GenericServerException) || !HAS_PLACE.has(error.code ?? "")) {
+      const code = error instanceof GenericServerException ? (error.code ?? "") : ""
+
+      if (isGuest && HAS_ACCOUNT.has(code)) {
+        throw new HasAccountError("They have an account or another invitation.", { cause: error })
+      }
+
+      if (isGuest || !HAS_PLACE.has(code)) {
         throw error
       }
 
       // They aren't on the list, so WorkOS only kept what is left of an older invitation, or of someone who was removed.
-      await withdraw(look, choice.email, keep)
+      await clearPlace(look, choice.email, keep)
 
       return ask()
     })
 
-    const { email, role, teamIds } = choice
+    const { email, role, teamIds, projectId } = choice
 
     const saved = await attempted(
       records.saveInvitation({
@@ -168,6 +220,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
         organizationId: company.organizationId,
         email,
         role,
+        projectId,
         teamIds,
         invitedBy: person.name,
         expiresAt: new Date(invitation.expiresAt)
@@ -175,13 +228,31 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     )
 
     if (saved instanceof Error) {
-      await withdraw(look, email)
+      await withdraw(look, { ...choice, id: invitation.id })
       throw saved
     }
   }
 
+  /** A guest has no place in the company, and the invitation of one names no company, also after an admin made them a member. */
+  async function withdraw(
+    look: CompanyLook,
+    { id, email, projectId }: Choice & { id: string },
+    keep: Keep = noClaim
+  ): Promise<void> {
+    const invitation = await users.getInvitation(id).catch(nullIfMissing)
+
+    if (invitation?.state === "pending") {
+      await keep()
+      await users.revokeInvitation(id)
+    }
+
+    if (projectId === null) {
+      await clearPlace(look, email, keep)
+    }
+  }
+
   /** WorkOS keeps a place in the company for everyone who is invited, and doesn't take it away with the invitation. */
-  async function withdraw({ company }: CompanyLook, email: string, keep: Keep = noClaim): Promise<void> {
+  async function clearPlace({ company }: CompanyLook, email: string, keep: Keep = noClaim): Promise<void> {
     const organizationId = company.workosOrganizationId
     const sent = await users.listInvitations({ organizationId, email })
 
@@ -245,21 +316,33 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
         await records.prolongInvitation(id, new Date(expiresAt))
       } else {
         // WorkOS only sends an email once more while the invitation works.
-        await withdraw(look, invited.email, keep)
+        await withdraw(look, invited, keep)
         await send(look, invited, keep)
       }
+    }).catch((error: Error) => {
+      if (error instanceof HasAccountError) {
+        return notBuilt("guestsWithAccount")
+      }
+
+      throw error
     })
 
   const takeBack = (look: CompanyLook, id: string) =>
-    holdOwn(look, id, async ({ email }, keep) => {
-      await withdraw(look, email, keep)
+    holdOwn(look, id, async (invited, keep) => {
+      await withdraw(look, invited, keep)
       await keep()
       await records.deleteInvitation(id)
     })
 
   async function changeInvited(look: CompanyLook, id: string, choices: Partial<Choice>): Promise<Response> {
-    if (!(await isOwn(look, id))) {
+    const invited = await records.findInvitation(id)
+
+    if (invited?.organizationId !== look.company.organizationId) {
       return refuse(404, NO_INVITATION)
+    }
+
+    if (invited.projectId !== null && choices.projectId !== null && isForMembers(choices)) {
+      return refuse(409, NOT_FOR_GUESTS)
     }
 
     if (await records.changeInvitation(id, choices)) {
@@ -278,18 +361,45 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     return member ? { ...member, isLastAdmin: member.role === "admin" && !hasOtherAdmin } : null
   }
 
+  async function findGuest({ company }: CompanyLook, id: string) {
+    const guests = await records.listGuests(company.organizationId)
+
+    return guests.find((guest) => guest.id === id) ?? null
+  }
+
+  async function changeGuest(
+    { company }: CompanyLook,
+    id: string,
+    { role, teamIds }: Partial<Choice>
+  ): Promise<Response> {
+    if (!role || role === "admin" || isForMembers({ teamIds })) {
+      return refuse(409, NOT_FOR_GUESTS)
+    }
+
+    await records.changeGuest(company.organizationId, id, role)
+
+    return Response.json({})
+  }
+
+  /** They keep the one project until they have their place in the company, so nothing is lost when WorkOS doesn't answer. */
+  async function makeMember(
+    { company }: CompanyLook,
+    { id: userId, role }: { id: string; role: Role },
+    keep: Keep
+  ): Promise<void> {
+    await givePlace(workos, { organizationId: company.workosOrganizationId, userId, role }, keep)
+    await keep()
+    await records.deleteGuest(company.organizationId, userId)
+  }
+
   async function change(look: CompanyLook, id: string, request: Request): Promise<Response> {
     const { data: asked } = companyPersonChangeSchema.safeParse(await request.json().catch(() => null))
 
-    if (asked?.isGuest === false) {
-      return notBuilt("guests")
-    }
-
-    if (!asked?.role && !asked?.teamIds) {
+    if (!asked?.role && !asked?.teamIds && asked?.isGuest !== false) {
       return refuse(400, "Choose a role or teams.")
     }
 
-    const { role, teamIds } = asked
+    const { role, teamIds, isGuest } = asked
 
     if (teamIds) {
       const { teams } = await readCompanyTeams(records, look)
@@ -300,10 +410,20 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     }
 
     if (isInvitation(id)) {
-      return changeInvited(look, id, { role, teamIds })
+      return changeInvited(look, id, { role, teamIds, projectId: isGuest === false ? null : undefined })
     }
 
     return holdCompany(records, look.company.organizationId, async (keep) => {
+      const guest = await findGuest(look, id)
+
+      if (guest && isGuest !== false) {
+        return changeGuest(look, id, { role, teamIds })
+      }
+
+      if (guest) {
+        await makeMember(look, { id, role: role ?? guest.role }, keep)
+      }
+
       const member = await findMember(look, id)
 
       if (!member) {
@@ -334,6 +454,15 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     }
 
     return holdCompany(records, look.company.organizationId, async (keep) => {
+      const guest = await findGuest(look, id)
+
+      if (guest) {
+        await keep()
+        await records.removePerson(look.company.organizationId, guest)
+
+        return Response.json({})
+      }
+
       const member = await findMember(look, id)
 
       if (!member) {
@@ -365,6 +494,8 @@ const noClaim: Keep = () => Promise.resolve()
 
 /** WorkOS starts every ID with what it is for. */
 const isInvitation = (id: string) => id.startsWith("invitation_")
+
+const isForMembers = ({ role, teamIds }: Partial<Choice>) => role === "admin" || Boolean(teamIds?.length)
 
 const isMe = ({ person }: CompanyLook, { id }: { id: string }) => id === person.id
 

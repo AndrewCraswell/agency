@@ -1,4 +1,18 @@
-import { and, eq, exists, inArray, isNull, lte, ne, notExists, notInArray, or, sql, type SQL } from "drizzle-orm"
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  notExists,
+  notInArray,
+  or,
+  sql,
+  type SQL
+} from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core"
 import {
@@ -57,7 +71,12 @@ export interface Person {
 type NewInvitation = Omit<typeof invitations.$inferSelect, "busyUntil">
 
 /** Someone who was invited and hasn't joined yet. */
-export type Invited = NewInvitation & { organizationName: string; workosOrganizationId: string }
+export type Invited = NewInvitation & {
+  organizationName: string
+  workosOrganizationId: string
+  /** Of the one project that a guest is invited to. */
+  projectName: string | null
+}
 
 interface NewTeam {
   organizationId: string
@@ -206,6 +225,15 @@ export function companyRecords(database: D1Database) {
       .innerJoin(projects, eq(projects.organizationId, teams.organizationId))
       .where(and(isTeam(organizationId, teamId), isOneOf(projects.id, projectIds)))
 
+  const isGuestIn = (organizationId: string, userId: string) =>
+    and(
+      eq(guests.userId, userId),
+      inArray(
+        guests.projectId,
+        orm.select({ id: projects.id }).from(projects).where(eq(projects.organizationId, organizationId))
+      )
+    )
+
   const teamsOf = (organizationId: string) =>
     orm.select({ id: teams.id }).from(teams).where(eq(teams.organizationId, organizationId))
 
@@ -222,10 +250,12 @@ export function companyRecords(database: D1Database) {
       .select({
         invitation: invitations,
         organizationName: organizations.name,
-        workosOrganizationId: organizations.workosId
+        workosOrganizationId: organizations.workosId,
+        projectName: projects.name
       })
       .from(invitations)
       .innerJoin(organizations, eq(organizations.id, invitations.organizationId))
+      .leftJoin(projects, eq(projects.id, invitations.projectId))
       .where(eq(invitations.id, id))
       .get()
 
@@ -233,9 +263,10 @@ export function companyRecords(database: D1Database) {
       return null
     }
 
-    const { busyUntil: _, ...invitation } = found.invitation
+    const { invitation, ...names } = found
+    const { busyUntil: _, ...invited } = invitation
 
-    return { ...invitation, organizationName: found.organizationName, workosOrganizationId: found.workosOrganizationId }
+    return { ...invited, ...names }
   }
 
   /** Whether no request works on something. */
@@ -688,8 +719,8 @@ export function companyRecords(database: D1Database) {
 
     /** Someone who is invited to the same company again only keeps the new invitation. */
     async saveInvitation({ id, organizationId, email, ...choices }: NewInvitation) {
-      const { role, teamIds, invitedBy, expiresAt } = choices
-      const set = { id, role, teamIds, invitedBy, expiresAt, busyUntil: null }
+      const { role, projectId, teamIds, invitedBy, expiresAt } = choices
+      const set = { id, role, projectId, teamIds, invitedBy, expiresAt, busyUntil: null }
 
       await orm
         .insert(invitations)
@@ -713,11 +744,11 @@ export function companyRecords(database: D1Database) {
      */
     async changeInvitation(
       id: string,
-      { role, teamIds }: Partial<Pick<NewInvitation, "role" | "teamIds">>
+      { role, projectId, teamIds }: Partial<Pick<NewInvitation, "projectId" | "role" | "teamIds">>
     ): Promise<boolean> {
       const changed = await orm
         .update(invitations)
-        .set({ role, teamIds })
+        .set({ role, projectId, teamIds })
         .where(and(eq(invitations.id, id), isFree(invitations.busyUntil)))
         .returning({ id: invitations.id })
 
@@ -755,11 +786,25 @@ export function companyRecords(database: D1Database) {
         .where(and(eq(table.id, id), eq(table.busyUntil, until)))
     },
 
-    /** Puts someone into the teams that are still there. They can come back after an admin removed them. */
+    /**
+     * Puts someone into the teams that are still there, or makes them a guest of the one project. They can come back after an
+     * admin removed them.
+     */
     async acceptInvitation(
       { id, organizationId, teamIds }: Pick<NewInvitation, "id" | "organizationId" | "teamIds">,
       person: Person & { name: string }
     ) {
+      const itsProject = orm
+        .select({
+          projectId: sql<string>`${invitations.projectId}`.as("project_id"),
+          email: invitations.email,
+          role: sql<"reviewer" | "viewer">`${invitations.role}`.as("role"),
+          userId: sql<string>`${person.id}`.as("user_id"),
+          createdAt: sql<Date>`${Date.now()}`.as("created_at")
+        })
+        .from(invitations)
+        .where(and(eq(invitations.id, id), isNotNull(invitations.projectId)))
+
       await orm.batch([
         orm
           .delete(removedPeople)
@@ -770,12 +815,46 @@ export function companyRecords(database: D1Database) {
             )
           ),
         orm
+          .insert(guests)
+          .select(itsProject)
+          .onConflictDoUpdate({
+            target: [guests.projectId, guests.email],
+            set: { role: sql`excluded.role`, userId: person.id }
+          }),
+        orm
           .insert(teamPeople)
           .select(placesIn(organizationId, person.id, teamIds))
           .onConflictDoNothing(),
         nameOf(person),
         orm.delete(invitations).where(eq(invitations.id, id))
       ])
+    },
+
+    /** The guests of all projects of a company, by name. */
+    async listGuests(organizationId: string) {
+      return orm
+        .select({
+          id: people.id,
+          name: people.name,
+          email: guests.email,
+          role: guests.role,
+          projectId: guests.projectId,
+          joinedAt: guests.createdAt
+        })
+        .from(guests)
+        .innerJoin(projects, eq(projects.id, guests.projectId))
+        .innerJoin(people, eq(people.id, guests.userId))
+        .where(eq(projects.organizationId, organizationId))
+        .orderBy(byName(people.name), guests.email)
+    },
+
+    async changeGuest(organizationId: string, userId: string, role: "reviewer" | "viewer") {
+      await orm.update(guests).set({ role }).where(isGuestIn(organizationId, userId))
+    },
+
+    /** For someone who can open more than the one project from now on. */
+    async deleteGuest(organizationId: string, userId: string) {
+      await orm.delete(guests).where(isGuestIn(organizationId, userId))
     },
 
     async inviteGuest(projectId: string, email: string, role: "reviewer" | "viewer") {
@@ -849,11 +928,15 @@ export function companyRecords(database: D1Database) {
           .delete(teamPeople)
           .where(and(eq(teamPeople.userId, person.id), inArray(teamPeople.teamId, teamsOf(organizationId)))),
         orm.delete(guests).where(and(eq(guests.email, email), inArray(guests.projectId, itsProjects))),
-        // Only teams show names.
+        // Only teams and the lists of guests show names.
         orm
           .delete(people)
           .where(
-            and(eq(people.id, person.id), notInArray(people.id, orm.select({ id: teamPeople.userId }).from(teamPeople)))
+            and(
+              eq(people.id, person.id),
+              notInArray(people.id, orm.select({ id: teamPeople.userId }).from(teamPeople)),
+              notExists(orm.select({ id: guests.userId }).from(guests).where(eq(guests.userId, person.id)))
+            )
           )
       ])
     },
