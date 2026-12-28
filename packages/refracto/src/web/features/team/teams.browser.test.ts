@@ -22,6 +22,20 @@ function withTeam(change: (team: CompanyTeamDetails) => Partial<CompanyTeamDetai
   }
 }
 
+/** A hosted dashboard knows someone by their address in a review, and by the ID of their account in the company. */
+function asHosted(): ReviewSource {
+  const demo = createDemoSource()
+
+  return {
+    ...demo,
+    async loadProject() {
+      const project = await demo.loadProject()
+
+      return { ...project, me: { ...project.me, id: project.me.email ?? project.me.id } }
+    }
+  }
+}
+
 const namesIn = async (source: ReviewSource, id: string) => {
   const team = await source.loadCompanyTeam(id)
 
@@ -82,6 +96,21 @@ describe("a company's teams", () => {
       people: ["Ada Kowalski", "Mona Kane"],
       projects: ["Contoso miles"]
     })
+  })
+
+  it("knows who makes a team on a hosted dashboard, and lets them leave", async () => {
+    const { page, source } = await openApp("/team?tab=teams", { source: asHosted() })
+    await page.getByRole("button", { name: "New team" }).click()
+    await page.getByRole("textbox", { name: "Name" }).fill("Travel")
+    await expect.poll(isShown(page.getByRole("dialog").getByText("You", { exact: true }))).toBe(true)
+    await page.getByRole("button", { name: "Create team" }).click()
+    await expect.poll(isShown(page.getByRole("heading", { level: 1, name: "Travel" }))).toBe(true)
+
+    const id = pathOf(page)().split("/").at(-1) ?? ""
+    expect((await namesIn(source, id)).people).toEqual(["Ada Kowalski"])
+
+    await page.getByRole("button", { name: "Leave Travel" }).click()
+    await expect.poll(async () => (await namesIn(source, id)).people).toEqual([])
   })
 })
 

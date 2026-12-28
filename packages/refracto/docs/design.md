@@ -1108,6 +1108,10 @@ to connect to it.
   project's own teams, because another name could tell about a project that they shouldn't know. Guests, and people who come
   through the repository, get neither. `projectDetails.ts` answers this. The computer that saves a change uses it right away,
   and the others within a minute. Someone who loses the project this way can look for five more minutes, but can't review.
+- **Only admins make, change, and delete teams, but everyone can leave their own.** Someone else sees a team when they are in it, or
+  when it has a project that they can open. A deleted team asks what happens to the projects that only it could open: they stay with the
+  admins, or open to everyone in the company. Both happen in one step, so no project is ever open to nobody by accident.
+  `companyTeamPages.ts` answers this.
 - **The app loads again for another project**, instead of switching in place. So nothing of the first project is left in memory.
   What the browser keeps, such as an unfinished review, is saved for each project, because two projects can have a run of the
   same ID.
