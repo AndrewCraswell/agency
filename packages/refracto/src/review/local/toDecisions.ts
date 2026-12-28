@@ -1,6 +1,7 @@
 import { pick } from "es-toolkit"
 import type { IgnoreReasons, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { ReviewDecision } from "../../engine/decisions.ts"
+import { isFirstRun } from "../../engine/firstRun.ts"
 import { hasFailedAccessibility, hasNewFailure, listNewViolations, needsReview } from "../../engine/gate.ts"
 import type { ReviewSubmission } from "../model.ts"
 import { isOpenIssue } from "../verdicts.ts"
@@ -15,9 +16,13 @@ import type { FindPicture } from "./pictures.ts"
  */
 export async function toDecisions(
   run: RunRecord,
-  { verdicts, acceptedIssues }: ReviewSubmission,
+  { verdicts, acceptedIssues, acceptsFailures = false }: ReviewSubmission,
   findPicture: FindPicture
 ): Promise<ReviewDecision[]> {
+  if (acceptsFailures && !isFirstRun(run)) {
+    throw new Error("Only the first pictures of a project can be approved with stories that fail.")
+  }
+
   const decided = Object.entries(verdicts).flatMap(([storyId, byMode]) =>
     Object.entries(byMode).map(([mode, verdict]) => ({ verdict, result: findResult(run, storyId, mode) }))
   )
@@ -41,6 +46,8 @@ export async function toDecisions(
     )
   })
 
+  const failures = acceptsFailures ? run.results.filter(hasNewFailure) : []
+
   const ignoreIssues = (result: StoryResult) => ignoreNewViolations(result, acceptedIssues[result.storyId] ?? {})
 
   // Saving leaves out what a screenshot has nothing to decide about, such as issues that it doesn't have.
@@ -53,7 +60,8 @@ export async function toDecisions(
             { key: result.key, part: "violations", decision: "rejected" }
           ]
     ),
-    ...settled.map(ignoreIssues)
+    ...settled.map(ignoreIssues),
+    ...failures.map(({ key }): ReviewDecision => ({ key, part: "failure", decision: "accepted" }))
   ]
 }
 

@@ -1134,6 +1134,24 @@ stays, so that they can still change the workflow.
 - **A farm tells everyone what it is**, with a header on the answer that turns strangers away. That is how the page
   finds out whether an address leads to one. The dashboard only passes on yes or no, because anyone can type any address.
 
+## The first pictures of a project
+
+A run where nothing was approved before opens at `/runs/<id>/first-pictures`, with one card for each component and one button
+that approves everything. Its cards lead to the usual review. [`firstRun.ts`](../src/engine/firstRun.ts) decides which runs these
+are, so a run of named stories never counts.
+
+- **Stories that fail from the start don't stop the rest.** In every other run, a failed story holds back all approvals,
+  because it might hide what the change broke. Here there is nothing that it could have broken. So the working pictures are
+  approved, and the failures are recorded like [those on main](#failures-that-are-already-on-main), unless someone unchecks that.
+  They then stay open in the same run.
+- **Only a first run can record failures from another branch.** Main has no record yet that could say which of them are new.
+- **Accessibility issues that are there from the start can be ignored in the same dialog.** Each gets the reason "There since
+  the first pictures". When someone unchecks that, the stories with those issues stay out of the approval. A story that doesn't allow
+  any issues stays out in any case.
+- **The page says before a review whether someone can send one.** `GET /api/review-access` asks the same rules that the
+  review itself meets. When GitHub doesn't answer, the page offers the button, and sending says what is wrong.
+- **Someone who turned a picture down goes on in the usual review**, because approving everything would skip what they said.
+
 ## Keeping the review app fast
 
 Lists show screenshots at the size of a stamp, but a page's PNG is often more than 100 KB. So the browser that captures a

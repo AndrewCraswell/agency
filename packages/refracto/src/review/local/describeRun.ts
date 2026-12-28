@@ -2,6 +2,7 @@ import { capitalize, orderBy } from "es-toolkit"
 import type { CaptureEnvironment } from "../../contracts/baselines.ts"
 import type { Author, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import { describeEnvironmentChange } from "../../engine/environmentChange.ts"
+import { isFirstRun } from "../../engine/firstRun.ts"
 import { hasNewFailure } from "../../engine/gate.ts"
 import { isOnMain } from "../../engine/mainBranch.ts"
 import { describeUnreachableHosts } from "../../engine/unreachableHosts.ts"
@@ -91,7 +92,8 @@ export async function describeRun(
     notCaptured: describeNotCaptured(run),
     progress: null,
     failure: null,
-    canChangeReview: run.review !== null
+    canChangeReview: run.review !== null,
+    isFirst: isFirstRun(run)
   }
 }
 

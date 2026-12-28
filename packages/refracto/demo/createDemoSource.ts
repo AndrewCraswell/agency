@@ -20,6 +20,8 @@ import { createDemoClock } from "./demoClock.ts"
 import { describeDemoCommit } from "./demoCommits.ts"
 import { demoCompanies } from "./demoCompanies.ts"
 import { createDemoConversations } from "./demoConversations.ts"
+import { createDemoFirstPictures } from "./demoFirstPictures.ts"
+import { FIRST_RUN } from "./demoFirstRun.ts"
 import { createDemoNewProjects } from "./demoNewProjects.ts"
 import { createDemoPeople } from "./demoPeople.ts"
 import { createDemoProjects } from "./demoProjects.ts"
@@ -98,6 +100,8 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
         .projects.map(({ project }) => project)
   })
 
+  const firstPictures = createDemoFirstPictures()
+
   const myReviewOf = (runId: string) => reviewers.of(runId).find(({ person }) => person.id === project.me.id)
 
   const describeShot = (shot: DemoShot, { test, issues }: DemoChange): Shot => {
@@ -161,6 +165,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       reviewers: reviewers.of(run.id),
       neededApprovals: teamSettings.neededApprovals(),
       canChangeReview: hasAnswered && (run.outcome === "review" || submitted.has(run.id)),
+      isFirst: false,
       counts: countScreenshots(changes, NO_DECISIONS),
       preview: [...waiting, ...others].slice(0, PREVIEW_SIZE)
     }
@@ -240,6 +245,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
         "canChangeReview",
         "changes",
         "failure",
+        "isFirst",
         "notCaptured",
         "progress",
         "replacedBy",
@@ -289,7 +295,12 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     findStorybooks: async (repository) => toNow(await newProjects.actions.findStorybooks(repository)),
     loadProject: async () => ({ ...project, settings }),
     listRuns: async () => toNow(listRuns()),
+    loadReviewAccess: firstPictures.loadReviewAccess,
     async loadRun(id) {
+      if (id === FIRST_RUN) {
+        return toNow(firstPictures.load())
+      }
+
       const run = runs.find((candidate) => candidate.id === id)
 
       return run ? toNow(describe(run)) : null
@@ -361,6 +372,12 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     readPicture: async () => null,
     readPreview: async () => null,
     async submitReview(runId, submission) {
+      if (runId === FIRST_RUN) {
+        firstPictures.approve()
+
+        return
+      }
+
       const run = findRun(runId)
       refuseReplaced(runId)
       run.changes = applySubmission(run.changes, submission)

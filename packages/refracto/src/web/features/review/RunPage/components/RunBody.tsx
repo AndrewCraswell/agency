@@ -1,7 +1,8 @@
-import { useParams } from "@tanstack/react-router"
+import { Navigate, useParams } from "@tanstack/react-router"
 import { parseAsString, useQueryState } from "nuqs"
 import type { RunDetails } from "../../../../../review/model.ts"
 import { leadShot } from "../../../../shared/state/review.ts"
+import { showsFirstPictures } from "../../FirstPicturesPage/FirstPicturesPage.utils.ts"
 import { CapturingRun } from "./CapturingRun.tsx"
 import { Compare } from "./Compare/Compare.tsx"
 import { FailedRun } from "./FailedRun.tsx"
@@ -36,6 +37,10 @@ export function RunBody({ run, onFinished }: RunBodyProps) {
   // A run without changes can still have stories that already fail on the main branch.
   if (run.changes.length === 0) {
     return <UnchangedRun run={run} />
+  }
+
+  if (changeId === undefined && showsFirstPictures(run)) {
+    return <Navigate replace to="/runs/$runId/first-pictures" params={{ runId: run.id }} />
   }
 
   const change = run.changes.find(({ id }) => id === changeId)

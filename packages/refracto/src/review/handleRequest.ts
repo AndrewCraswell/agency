@@ -71,6 +71,7 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["GET", "repositories", P.string, "folders"], async ([, , path]) =>
         Response.json(await source.listFolders(path, searchParams.get("parent") ?? ""))
       )
+      .with(["GET", "review-access"], async () => Response.json(await source.loadReviewAccess()))
       .with(["GET", "project"], async () => Response.json(await source.loadProject()))
       .with(["PUT", "settings"], async () => done(source.saveSettings(await readBody(settingsSchema))))
       .with(["GET", "settings", "email"], async () => Response.json(await source.loadEmailSettings()))

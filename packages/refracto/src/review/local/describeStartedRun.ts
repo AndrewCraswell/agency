@@ -40,6 +40,7 @@ export function describeStartedRun(run: StartedRun): Omit<RunDetails, "storybook
     notCaptured: null,
     progress: null,
     failure: null,
-    canChangeReview: false
+    canChangeReview: false,
+    isFirst: false
   }
 }

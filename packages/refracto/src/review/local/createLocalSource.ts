@@ -4,8 +4,18 @@ import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author, RunRecord } from "../../contracts/runRecord.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
 import { readBlob } from "../../engine/blobs.ts"
-import { saveFlakyMark, saveReview, withoutHeldApprovals, type Checkout } from "../../engine/decisions.ts"
-import type { Person, RunDetails, RunOutcome, RunStorybook, RunSummary } from "../model.ts"
+import {
+  applyDecisions,
+  saveDecisions,
+  saveFlakyMark,
+  saveReview,
+  withoutHeldApprovals,
+  type Checkout,
+  type ReviewDecision
+} from "../../engine/decisions.ts"
+import { isFirstRun } from "../../engine/firstRun.ts"
+import { passes } from "../../engine/gate.ts"
+import type { Person, ReviewSubmission, RunDetails, RunOutcome, RunStorybook, RunSummary } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
 import { findProjects } from "../projects.ts"
 import { ReplacedRunError } from "../replacedRunError.ts"
@@ -190,6 +200,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     loadProjectUsage: async () => notImplemented("newProjects"),
     deleteProject: async () => notImplemented("newProjects"),
     checkCaptureService: async () => notImplemented("newProjects"),
+    // Whoever has the files can approve.
+    loadReviewAccess: async () => ({ repository: null, folder: null, refusal: null }),
     async loadProject() {
       const run = findMainRun(await loadRuns())
       const results = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []
@@ -284,7 +296,13 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
       // Looks for each approved picture itself, because one that a run has the size of can be gone by now.
       const decisions = await toDecisions(run, submission, createPictureFinder(blobs, address).find)
-      await saveReview(records, run, decisions, review, await readCheckout(run))
+      const checkout = await readCheckout(run)
+
+      if (leavesOpen(run, submission, decisions)) {
+        await saveDecisions(records, run, decisions, checkout, { isFirst: true })
+      } else {
+        await saveReview(records, run, decisions, review, checkout)
+      }
     },
     withdrawReview: async () => notImplemented("changedReviews"),
     startRun: async () => notImplemented("startRun"),
@@ -314,6 +332,16 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     updateReviewRule: async () => notImplemented("reviewRules"),
     removeReviewRule: async () => notImplemented("reviewRules")
   }
+}
+
+/**
+ * Whether the first pictures of a project are approved while something in the run still needs work. That isn't the answer to
+ * the run yet, and it doesn't hold back the pictures.
+ */
+function leavesOpen(run: RunRecord, { verdicts }: ReviewSubmission, decisions: readonly ReviewDecision[]): boolean {
+  const hasRejected = Object.values(verdicts).some((byMode) => Object.values(byMode).includes("rejected"))
+
+  return isFirstRun(run) && !hasRejected && !applyDecisions(run, decisions).run.results.every(passes)
 }
 
 function countStories(run: RunRecord | undefined): number {

@@ -137,9 +137,11 @@ export async function saveDecisions(
   records: RecordStore,
   run: RunRecord,
   decisions: readonly ReviewDecision[],
-  checkout: Checkout
+  checkout: Checkout,
+  /** Before a project has any baselines, the main branch can't say which failures are new. */
+  { isFirst = false }: { isFirst?: boolean } = {}
 ): Promise<RunRecord> {
-  if (decisions.some(({ part }) => part === "failure")) {
+  if (!isFirst && decisions.some(({ part }) => part === "failure")) {
     checkMainBranch(run)
   }
 

@@ -8,7 +8,7 @@ import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
-import type { RunStorybook } from "@better-apps/refracto/review/model"
+import type { ReviewAccess, RunStorybook } from "@better-apps/refracto/review/model"
 import { attempted } from "./attempted.ts"
 import type { SavedState } from "./database/schema.ts"
 import type { ProjectAccess } from "./projectAccess.ts"
@@ -136,7 +136,19 @@ export function openProject(options: ProjectOptions): ProjectPages {
       return list
     }
 
-    return handleReviewRequest({ ...source, listRuns }, request)
+    return handleReviewRequest({ ...source, listRuns, loadReviewAccess: () => readReviewAccess(reviewer) }, request)
+  }
+
+  /** Asks before someone approves, so that nobody finds out only afterwards. */
+  async function readReviewAccess(reviewer: Reviewer): Promise<ReviewAccess> {
+    const permission = await access.canReview(reviewer)
+    const { reason = null, message = "" } = permission.isGranted ? {} : permission
+
+    return {
+      repository: { name: repository, url: `https://${host.address}/${repository}` },
+      folder: folder || null,
+      refusal: reason && { reason, message }
+    }
   }
 
   /** The state can be old when the database didn't answer once, or when a run was saved past this server. */

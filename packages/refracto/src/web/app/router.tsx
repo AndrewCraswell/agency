@@ -9,6 +9,7 @@ import { NewProjectPage } from "../features/projects/NewProjectPage/NewProjectPa
 import { ProjectsPage } from "../features/projects/ProjectsPage/ProjectsPage.tsx"
 import { SetupPage } from "../features/projects/SetupPage/SetupPage.tsx"
 import { TeamProjectsPage } from "../features/projects/TeamProjectsPage/TeamProjectsPage.tsx"
+import { FirstPicturesPage } from "../features/review/FirstPicturesPage/FirstPicturesPage.tsx"
 import { RunPage } from "../features/review/RunPage/RunPage.tsx"
 import { RunsPage } from "../features/runs/RunsPage/RunsPage.tsx"
 import { SettingsPage } from "../features/settings/SettingsPage/SettingsPage.tsx"
@@ -53,6 +54,13 @@ const firstRunRoute = createRoute({
 
 const runsRoute = createRoute({ ...inFrame, path: "/runs", component: RunsPage })
 const runRoute = createRoute({ ...inFrame, path: "/runs/$runId", component: RunPage })
+
+const firstPicturesRoute = createRoute({
+  ...inFrame,
+  path: "/runs/$runId/first-pictures",
+  component: FirstPicturesPage
+})
+
 const changeRoute = createRoute({ ...inFrame, path: "/runs/$runId/$changeId", component: RunPage })
 const inboxRoute = createRoute({ ...inFrame, path: "/inbox", component: InboxPage })
 const noticeRoute = createRoute({ ...inFrame, path: "/inbox/$noticeId", component: InboxPage })
@@ -76,6 +84,7 @@ const routeTree = rootRoute.addChildren([
     firstRunRoute,
     runsRoute,
     runRoute,
+    firstPicturesRoute,
     changeRoute,
     inboxRoute,
     noticeRoute,

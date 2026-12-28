@@ -20,6 +20,7 @@ import type {
   ProjectStorybook,
   ProjectUsage,
   ReviewRule,
+  ReviewAccess,
   ReviewSettings,
   ReviewSubmission,
   RunDetails,
@@ -129,6 +130,11 @@ export const reviewApi = createApi({
       })
     }),
     getProject: build.query<Project, void>({ query: () => "/project", providesTags: ["Project"] }),
+    getReviewAccess: build.query<ReviewAccess, void>({
+      query: () => "/review-access",
+      // Someone who comes back can have another role by then, or an account that is connected.
+      keepUnusedDataFor: 0
+    }),
     getRuns: build.query<readonly RunSummary[], void>({ query: () => "/runs", providesTags: ["Runs"] }),
     getRun: build.query<RunDetails, string>({
       query: (id) => `/runs/${encodeURIComponent(id)}`,
@@ -348,6 +354,7 @@ export const {
   useGetProjectUsageQuery,
   useGetRepositoriesQuery,
   useGetTeamProjectsQuery,
+  useGetReviewAccessQuery,
   useGetReviewSettingsQuery,
   useGetRunQuery,
   useGetRunsQuery,
