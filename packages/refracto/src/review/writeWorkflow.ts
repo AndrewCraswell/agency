@@ -77,8 +77,8 @@ function changeCaptureOn(file: string, { dashboardUrl, captureOn }: WorkflowOpti
     return null
   }
 
-  // The settings of a job stand together. A longer one goes on in lines that are further in.
-  const isOutside = (line: string) => line.trim() !== "" && !line.startsWith(indent)
+  // The settings of a job stand together. A longer one goes on in lines that are further in, and a comment can stand anywhere.
+  const isOutside = (line: string) => /^\s*[^\s#]/.test(line) && !line.startsWith(indent)
   const start = lines.findLastIndex((line, index) => index < at && isOutside(line)) + 1
   const next = lines.findIndex((line, index) => index > at && isOutside(line))
   const end = next === -1 ? lines.length : next

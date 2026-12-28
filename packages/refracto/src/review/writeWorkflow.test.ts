@@ -138,6 +138,12 @@ describe("a file that has the project's job already", () => {
     expect(update(without, "refracto")).toBe(EDITED)
   })
 
+  it("finds the place behind a comment, wherever that stands", () => {
+    const file = EDITED.replace("      capture-on:", "# Ask Ada first\n    # Not on GitHub\n      capture-on:")
+
+    expect(update(file)).toBe(file.replace("capture-on: refracto", "capture-on: https://capture.example"))
+  })
+
   it("leaves the jobs of other projects alone", () => {
     const other = `  blog:\n    uses: some/workflow\n    with:\n      dashboard: "https://refracto.example/blog"\n      capture-on: refracto\n`
     const file = write({ captureOn: null }).replace("jobs:\n", `jobs:\n${other}`)
