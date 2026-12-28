@@ -103,6 +103,36 @@ describe("connected accounts", () => {
     expect(new URL(page.url()).searchParams.get("tab")).toBe("accounts")
   })
 
+  it("are asked for again on the page for a new project after disconnecting", async () => {
+    let isConnected = true
+    const demo = createDemoSource()
+
+    const { page } = await openApp("/projects/new", {
+      source: {
+        loadNewProjectOptions: async () => ({ ...(await demo.loadNewProjectOptions()), isConnected })
+      },
+      signIn: async (request) => {
+        isConnected &&= request.method !== "DELETE"
+
+        return demoSignIn(request)
+      }
+    })
+
+    const connect = page.getByRole("link", { name: "Connect GitHub" })
+    await page.getByRole("searchbox", { name: "Find a repository" }).waitFor()
+    await page.getByRole("link", { name: "Settings" }).click()
+    await page.getByRole("link", { name: "Connected accounts" }).click()
+    await page.getByRole("button", { name: "More for GitHub" }).click()
+    await page.getByRole("menuitem", { name: "Disconnect" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click()
+    await expect.poll(isShown(page.getByText("GitHub is disconnected"))).toBe(true)
+
+    await page.goBack()
+    await page.goBack()
+    await expect.poll(pathOf(page)).toBe("/projects/new")
+    await expect.poll(isShown(connect)).toBe(true)
+  })
+
   it("stay connected while GitHub isn’t answering", async () => {
     const signIn: SignInAnswers = async (request) =>
       request.method === "DELETE" ? refuse(503, "GitHub isn’t answering right now.") : demoSignIn(request)
