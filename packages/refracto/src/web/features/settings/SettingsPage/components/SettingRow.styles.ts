@@ -14,5 +14,7 @@ export const useSettingRowStyles = makeStyles({
   },
   // On a phone, a wide control goes below the words, and a switch stays beside them.
   words: { display: "grid", minWidth: "0", [PHONE]: { flex: "1 1 160px" } },
+  title: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "2px 10px", minWidth: "0" },
+  name: { overflowWrap: "anywhere" },
   control: { display: "flex", flex: "none", maxWidth: "100%" }
 })

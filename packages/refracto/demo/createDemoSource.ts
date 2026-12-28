@@ -19,6 +19,7 @@ import data from "./data.ts"
 import { createDemoClock } from "./demoClock.ts"
 import { describeDemoCommit } from "./demoCommits.ts"
 import { demoCompanies } from "./demoCompanies.ts"
+import { createDemoCompany } from "./demoCompany.ts"
 import { createDemoConversations } from "./demoConversations.ts"
 import { createDemoDetails } from "./demoDetails.ts"
 import { createDemoFirstPictures } from "./demoFirstPictures.ts"
@@ -96,6 +97,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   const flaky = new Set(Object.keys(evidence))
   let settings = project.settings
   let details = createDemoDetails(project.name)
+  const company = createDemoCompany()
 
   const newProjects = createDemoNewProjects({
     isCrowded,
@@ -295,11 +297,13 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     listProjects: async (text) => toNow(describeProjects().list(text)),
     loadTeamProjects: async (id) => toNow(describeProjects().loadTeam(id)),
     ...demoCompanies,
+    ...company.actions,
+    loadCompany: async () => toNow(await company.actions.loadCompany()),
     ...newProjects.actions,
     listRepositories: async (accountId) => toNow(await newProjects.actions.listRepositories(accountId)),
     findStorybooks: async (repository) => toNow(await newProjects.actions.findStorybooks(repository)),
     loadProject: async () => ({ ...project, name: details.name, settings }),
-    loadProjectDetails: async () => details,
+    loadProjectDetails: async () => ({ ...details, company: { ...details.company, name: company.readName() } }),
     async updateProject(change) {
       details = { ...details, ...change }
     },

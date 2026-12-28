@@ -1,8 +1,9 @@
 import { mergeClasses, Nav, NavSectionHeader, Persona } from "@fluentui/react-components"
-import { PeopleTeam20Regular } from "@fluentui/react-icons"
-import { useGetProjectQuery } from "../../../../shared/api/reviewApi.ts"
+import { Building20Regular, PeopleTeam20Regular } from "@fluentui/react-icons"
+import type { ReactElement } from "react"
+import { useGetCompanyQuery, useGetProjectQuery } from "../../../../shared/api/reviewApi.ts"
 import { squareOutline } from "../../../../shared/geometry.ts"
-import { PERSONAL_PAGES, TEAM_PAGES, type SettingsPageName } from "../settingsPages.tsx"
+import { COMPANY_PAGES, PERSONAL_PAGES, TEAM_PAGES, type SettingsPageName } from "../settingsPages.tsx"
 import { useSettingsNavStyles } from "./SettingsNav.styles.ts"
 import { SettingsNavItem } from "./SettingsNavItem.tsx"
 
@@ -15,6 +16,7 @@ export interface SettingsNavProps {
 export function SettingsNav({ page, onOpen }: SettingsNavProps) {
   const classes = useSettingsNavStyles()
   const { data: project } = useGetProjectQuery()
+  const { data: company } = useGetCompanyQuery()
 
   return (
     <nav aria-label="Settings" className={classes.place}>
@@ -31,25 +33,43 @@ export function SettingsNav({ page, onOpen }: SettingsNavProps) {
         {PERSONAL_PAGES.map((name) => (
           <SettingsNavItem key={name} name={name} isOpen={name === page} onOpen={onOpen} />
         ))}
-        <NavSectionHeader as="h2" className={mergeClasses(classes.heading, classes.nextHeading)}>
-          <Persona
-            size="large"
-            name={project?.name}
-            secondaryText="Everyone on the team"
-            avatar={{
-              ...squareOutline,
-              color: "brand",
-              icon: <PeopleTeam20Regular />,
-              initials: null,
-              "aria-hidden": true
-            }}
-            primaryText={{ className: classes.name }}
-          />
-        </NavSectionHeader>
+        <SharedHeading name={project?.name} scope="Everyone on the team" icon={<PeopleTeam20Regular />} />
         {TEAM_PAGES.map((name) => (
           <SettingsNavItem key={name} name={name} isOpen={name === page} onOpen={onOpen} />
         ))}
+        {(company || page === "company") && (
+          <>
+            <SharedHeading name={company?.name} scope="Everyone in the company" icon={<Building20Regular />} />
+            {COMPANY_PAGES.map((name) => (
+              <SettingsNavItem key={name} name={name} isOpen={name === page} onOpen={onOpen} />
+            ))}
+          </>
+        )}
       </Nav>
     </nav>
+  )
+}
+
+interface SharedHeadingProps {
+  /** Left out while it loads. */
+  name?: string
+  /** Who the settings below it are for. */
+  scope: string
+  icon: ReactElement
+}
+
+function SharedHeading({ name, scope, icon }: SharedHeadingProps) {
+  const classes = useSettingsNavStyles()
+
+  return (
+    <NavSectionHeader as="h2" className={mergeClasses(classes.heading, classes.nextHeading)}>
+      <Persona
+        size="large"
+        name={name}
+        secondaryText={scope}
+        avatar={{ ...squareOutline, color: "brand", icon, initials: null, "aria-hidden": true }}
+        primaryText={{ className: classes.name }}
+      />
+    </NavSectionHeader>
   )
 }

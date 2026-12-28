@@ -5,12 +5,14 @@ import { ProjectTakenError } from "./projectTaken.ts"
 import { ReplacedRunError } from "./replacedRunError.ts"
 import { ReviewRefusedError } from "./reviewRefused.ts"
 import {
+  companyChangeSchema,
   conversationChangeSchema,
   conversationSchema,
   emailSettingsSchema,
   messageChangeSchema,
   messageSchema,
   newCompanySchema,
+  newDomainSchema,
   newProjectSchema,
   projectChangeSchema,
   noticesSchema,
@@ -64,6 +66,15 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
         return Response.json(await source.createCompany(name))
       })
       .with(["POST", "companies", P.string, "join"], ([, , id]) => done(source.joinCompany(id)))
+      .with(["GET", "company"], async () => Response.json(await source.loadCompany()))
+      .with(["PATCH", "company"], async () => done(source.updateCompany(await readBody(companyChangeSchema))))
+      .with(["POST", "company", "domains"], async () => {
+        const { name } = await readBody(newDomainSchema)
+
+        return Response.json(await source.addDomain(name))
+      })
+      .with(["POST", "company", "domains", P.string, "check"], ([, , , name]) => done(source.checkDomain(name)))
+      .with(["DELETE", "company", "domains", P.string], ([, , , name]) => done(source.removeDomain(name)))
       .with(["POST", "invitations", P.string, "accept"], ([, , id]) => done(source.acceptInvitation(id)))
       .with(["GET", "new-project"], async () => Response.json(await source.loadNewProjectOptions()))
       .with(["GET", "accounts", P.string, "repositories"], async ([, , id]) =>

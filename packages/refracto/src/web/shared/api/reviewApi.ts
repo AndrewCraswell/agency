@@ -3,6 +3,9 @@ import type { RepositoryFolder } from "../../../review/listFolders.ts"
 import type {
   AccessibilityOverview,
   Approver,
+  CompanyChange,
+  CompanyDetails,
+  CompanyDomain,
   CompanyProjects,
   ComponentDetails,
   ComponentSummary,
@@ -55,6 +58,7 @@ export const reviewApi = createApi({
   baseQuery: fetchBaseQuery({ baseUrl: `${projectAddress}/api` }),
   tagTypes: [
     "Accessibility",
+    "Company",
     "Components",
     "Conversations",
     "EmailSettings",
@@ -270,6 +274,45 @@ export const reviewApi = createApi({
       query: () => "/project/details",
       providesTags: ["ProjectDetails"]
     }),
+    getCompany: build.query<CompanyDetails, void>({ query: () => "/company", providesTags: ["Company"] }),
+    updateCompany: build.mutation<void, CompanyChange>({
+      query: (body) => ({ url: "/company", method: "PATCH", body }),
+      // Projects say which company they are in.
+      invalidatesTags: ["Company", "NewProject", "ProjectDetails", "Runs"],
+      onQueryStarted(change, { dispatch, queryFulfilled }) {
+        const update = dispatch(
+          reviewApi.util.updateQueryData("getCompany", undefined, (company) => ({ ...company, ...change }))
+        )
+
+        queryFulfilled.catch(update.undo)
+      }
+    }),
+    addDomain: build.mutation<CompanyDomain, string>({
+      query: (name) => ({ url: "/company/domains", method: "POST", body: { name } }),
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          const { data: added } = await queryFulfilled
+
+          // The dialog goes on with the record of the new domain right away.
+          dispatch(
+            reviewApi.util.updateQueryData("getCompany", undefined, (company) => ({
+              ...company,
+              domains: [...company.domains, added]
+            }))
+          )
+        } catch {
+          // The dialog says what went wrong.
+        }
+      }
+    }),
+    checkDomain: build.mutation<void, string>({
+      query: (name) => ({ url: `/company/domains/${encodeURIComponent(name)}/check`, method: "POST", body: {} }),
+      invalidatesTags: ["Company"]
+    }),
+    removeDomain: build.mutation<void, string>({
+      query: (name) => ({ url: `/company/domains/${encodeURIComponent(name)}`, method: "DELETE", body: {} }),
+      invalidatesTags: ["Company"]
+    }),
     // A choice changes on the page right away, and goes back when it can't be saved. So a second one builds on the first.
     updateProject: build.mutation<void, ProjectChange>({
       query: (body) => ({ url: "/project", method: "PATCH", body }),
@@ -351,6 +394,11 @@ export const reviewApi = createApi({
 })
 
 export const {
+  useAddDomainMutation,
+  useCheckDomainMutation,
+  useGetCompanyQuery,
+  useRemoveDomainMutation,
+  useUpdateCompanyMutation,
   useAcceptInvitationMutation,
   useAddMessageMutation,
   useAddReviewRuleMutation,

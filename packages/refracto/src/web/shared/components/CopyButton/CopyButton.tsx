@@ -1,7 +1,7 @@
 import { Button, type ButtonProps } from "@fluentui/react-components"
 import { useClipboard } from "@mantine/hooks"
 
-export interface CopyButtonProps extends Pick<ButtonProps, "appearance" | "icon"> {
+export interface CopyButtonProps extends Pick<ButtonProps, "appearance" | "className" | "icon"> {
   label: string
   text: string
 }

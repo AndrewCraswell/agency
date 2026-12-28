@@ -5,16 +5,16 @@ import { FolderDialog } from "../../../../../shared/components/FolderDialog/Fold
 import { Section } from "../../../../../shared/components/Section/Section.tsx"
 import { describeFolder } from "../../../../../shared/folders.ts"
 import { useSave } from "../../../../../shared/hooks/useSave.ts"
+import { RenameDialog } from "../RenameDialog.tsx"
 import { SettingRow } from "../SettingRow.tsx"
 import { SettingRows } from "../SettingRows.tsx"
 import { AudienceChoice } from "./AudienceChoice.tsx"
-import { RenameDialog } from "./RenameDialog.tsx"
 
 /** What the project is called, where it is, and who can open it. On someone's own computer, its files say that. */
 export function DetailsSection() {
   const save = useSave()
   const [isRenaming, renaming] = useDisclosure()
-  const [updateProject] = useUpdateProjectMutation()
+  const [updateProject, { isLoading }] = useUpdateProjectMutation()
   const { data: details } = useGetProjectDetailsQuery()
 
   if (!details) {
@@ -47,7 +47,15 @@ export function DetailsSection() {
           <AudienceChoice details={details} onChange={change} />
         </SettingRow>
       </SettingRows>
-      {isRenaming && <RenameDialog name={name} onClose={renaming.close} />}
+      {isRenaming && (
+        <RenameDialog
+          title="Rename the project"
+          name={name}
+          isSaving={isLoading}
+          onRename={(next) => updateProject({ name: next }).unwrap()}
+          onClose={renaming.close}
+        />
+      )}
     </Section>
   )
 }

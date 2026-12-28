@@ -296,9 +296,45 @@ export interface OpenCompany {
   peopleCount: number
 }
 
+/** What someone can do in a company. Admins change its settings, and viewers can't approve. */
+export type CompanyRole = "admin" | "reviewer" | "viewer"
+
+/** The record that shows who a domain belongs to. */
+export interface DomainRecord {
+  name: string
+  value: string
+}
+
+export interface CompanyDomain {
+  /** Such as `contoso.com`. */
+  name: string
+  /** It is `notFound` once nobody looks for the record by themselves anymore. */
+  state: "verified" | "waiting" | "notFound"
+  /** When someone last looked for the record. */
+  checkedAt: string | null
+  /** Null once the domain is verified. */
+  record: DomainRecord | null
+  /** Whether another company here has the same one, so that new people have to choose. */
+  isShared: boolean
+}
+
+/** What holds for everyone in a company. */
+export interface CompanyDetails {
+  id: string
+  name: string
+  /** Everyone with an address at one that is verified can join by themselves. */
+  domains: readonly CompanyDomain[]
+  /** What the people who join by themselves can do. Nobody becomes an admin that way. */
+  newPeopleRole: Exclude<CompanyRole, "admin">
+  /** Whether the person who is looking can change any of it. */
+  canChange: boolean
+}
+
+export type CompanyChange = Partial<Pick<CompanyDetails, "name" | "newPeopleRole">>
+
 /** A link that someone from a company sent. */
 export type CompanyInvitation =
-  | { state: "open"; id: string; company: string; invitedBy: string; role: "admin" | "reviewer" | "viewer" }
+  | { state: "open"; id: string; company: string; invitedBy: string; role: CompanyRole }
   /** It went to another address than the one that the person signed in with. */
   | { state: "forSomeoneElse"; company: string }
   | { state: "expired" }
