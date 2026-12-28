@@ -118,7 +118,9 @@ In WorkOS:
 - Add the roles `admin`, `reviewer`, and `viewer`. Someone with any other role can only look.
 
 Every address of a project starts with `/projects/<id>/`. To save a project's runs from GitHub, set `REFRACTO_ADDRESS`
-to `<ADDRESS>/projects/<id>`, so that the links in its pull requests lead there.
+to `<ADDRESS>/projects/<id>`, so that the links in its pull requests lead there. A repository can have several projects.
+Each one that has its ID in this address gets a comment and statuses of its own on a pull request, named after its
+folder.
 
 To change the tables, edit `src/database/schema.ts` and run `pnpm db:generate --name <what changed>`.
 

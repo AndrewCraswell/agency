@@ -23,6 +23,32 @@ testPullRequests("githubPullRequests", async (branch) => {
   }
 })
 
+it("gives each project of a repository a comment and statuses of its own", async () => {
+  const { api, comments, statuses } = await startFakeGithub("shop:buttons")
+  const only = githubPullRequests(api)
+  const first = githubPullRequests({ ...api, folder: "apps/shop" })
+  const second = githubPullRequests({ ...api, folder: "apps/shop-admin" })
+
+  const status = {
+    name: "Refracto dashboard",
+    state: "success",
+    description: "Done",
+    url: content.dashboardUrl
+  } as const
+
+  for (const pullRequests of [only, first, second, only, first, second]) {
+    await pullRequests.comment(change, content, { isOnlyUpdate: false })
+    await pullRequests.showStatus("new", status)
+  }
+
+  expect(comments).toHaveLength(3)
+  expect(Object.keys(statuses)).toEqual([
+    "Refracto dashboard",
+    "Refracto dashboard (apps/shop)",
+    "Refracto dashboard (apps/shop-admin)"
+  ])
+})
+
 it("doesn't take someone else's comment for its own", async () => {
   const others = Array.from({ length: 100 }, (_value, index) => ({
     id: index + 1,
