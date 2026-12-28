@@ -323,7 +323,7 @@ export const reviewApi = createApi({
 
         await queryFulfilled.catch(() => update.undo())
       },
-      invalidatesTags: ["Project", "ProjectDetails", "Runs"]
+      invalidatesTags: ["NewProject", "Project", "ProjectDetails", "Runs"]
     }),
     saveSettings: build.mutation<void, ProjectSettings>({
       query: (body) => ({ url: "/settings", method: "PUT", body }),
