@@ -1,5 +1,6 @@
 import type { ComponentSummary } from "../../../../../review/model.ts"
 import { Age } from "../../../../shared/components/Age/Age.tsx"
+import { CoverLink } from "../../../../shared/components/CoverLink/CoverLink.tsx"
 import type { DataTableColumn } from "../../../../shared/components/DataTable/DataTable.tsx"
 import { OwnerLabel } from "../../../../shared/components/OwnerLabel/OwnerLabel.tsx"
 import { PictureName } from "../../../../shared/components/PictureName/PictureName.tsx"
@@ -12,7 +13,11 @@ export const componentColumns: readonly DataTableColumn<ComponentSummary>[] = [
     label: "Component",
     flex: "1 1 280px",
     compare: (a, b) => a.name.localeCompare(b.name),
-    render: (component) => <PictureName {...component} />
+    render: (component) => (
+      <CoverLink address={{ to: "/library/$componentId", params: { componentId: component.id } }}>
+        <PictureName {...component} />
+      </CoverLink>
+    )
   },
   {
     id: "kind",

@@ -1,4 +1,5 @@
 import { Body1, Body1Strong } from "@fluentui/react-components"
+import { CoverLink } from "../../../../shared/components/CoverLink/CoverLink.tsx"
 import type { DataTableColumn } from "../../../../shared/components/DataTable/DataTable.tsx"
 import { OwnerLabel } from "../../../../shared/components/OwnerLabel/OwnerLabel.tsx"
 import { PictureName } from "../../../../shared/components/PictureName/PictureName.tsx"
@@ -11,7 +12,15 @@ export const issueColumns: readonly DataTableColumn<ComponentProblems>[] = [
     flex: "0 0 260px",
     compare: (a, b) => a.component.name.localeCompare(b.component.name),
     render: ({ component, issues }) => (
-      <PictureName name={component.name} kind={component.kind} picture={issues[0]?.picture ?? component.picture} />
+      <CoverLink
+        address={{
+          to: "/library/$componentId",
+          params: { componentId: component.id },
+          search: { tab: "accessibility" }
+        }}
+      >
+        <PictureName name={component.name} kind={component.kind} picture={issues[0]?.picture ?? component.picture} />
+      </CoverLink>
     )
   },
   {

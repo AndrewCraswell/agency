@@ -9,7 +9,6 @@ export const useWaitingRunStyles = makeStyles({
     height: "126px",
     padding: "0",
     borderRadius: tokens.borderRadius2XLarge,
-    cursor: "pointer",
     [PHONE]: { gridTemplateColumns: "104px minmax(0, 1fr)" }
   },
   pictures: { overflow: "hidden", height: "100%" },

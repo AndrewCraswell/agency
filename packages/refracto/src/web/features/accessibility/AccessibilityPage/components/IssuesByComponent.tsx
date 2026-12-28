@@ -1,5 +1,4 @@
 import { Switch } from "@fluentui/react-components"
-import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { DataTable } from "../../../../shared/components/DataTable/DataTable.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
@@ -13,7 +12,6 @@ export interface IssuesByComponentProps {
 }
 
 export function IssuesByComponent({ components }: IssuesByComponentProps) {
-  const navigate = useNavigate()
   const { isMe } = useMe()
   const [isOnlyMine, setIsOnlyMine] = useState(false)
   const shown = isOnlyMine ? components.filter(({ component }) => isMe(component.owner)) : components
@@ -37,13 +35,6 @@ export function IssuesByComponent({ components }: IssuesByComponentProps) {
           columns={issueColumns}
           getId={({ component }) => component.id}
           sort={{ sortColumn: "issues", sortDirection: "descending" }}
-          onOpen={({ component }) =>
-            navigate({
-              to: "/library/$componentId",
-              params: { componentId: component.id },
-              search: { tab: "accessibility" }
-            })
-          }
         />
       ) : (
         <Placeholder isSmall title="None of your components have issues" />
