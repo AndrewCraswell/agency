@@ -2,7 +2,7 @@ import { execFile } from "node:child_process"
 import { readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { promisify } from "node:util"
+import { promisify, stripVTControlCharacters } from "node:util"
 import { PNG } from "pngjs"
 import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import type { ImageComparison, RunRecord, StoryResult } from "../contracts/runRecord.ts"
@@ -350,10 +350,11 @@ it("lists the stories that already fail on main when no verb follows the noun", 
     project.refracto("failures", "--json")
   ])
 
-  expect(forPeople).toEqual({
-    code: 0,
-    output: "\nAlready failing on main\n  Button / Primary (default)\n    No button.\n"
-  })
+  // Colors depend on where the tests run.
+  expect(stripVTControlCharacters(forPeople.output)).toBe(
+    "\nAlready failing on main\n  Button / Primary (default)\n    No button.\n"
+  )
+  expect(forPeople.code).toBe(0)
   expect(JSON.parse(forScripts.output)).toEqual({ failures: [{ story: "dialog/default", message: "No button." }] })
 })
 
