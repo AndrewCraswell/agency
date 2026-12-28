@@ -38,8 +38,8 @@ export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
   const navigate = useNavigate()
   const attempt = useAttempt()
   const { me, nameOf } = useMe()
-  const { data: company, isLoading: isLoadingCompany } = useGetCompanyPeopleQuery()
-  const own = company?.people.find(({ email }) => email !== null && email === me?.email)
+  const { data: company, isError: isCompanyMissing, refetch: loadCompany } = useGetCompanyPeopleQuery()
+  const own = company?.people.find(({ id, email }) => id === me?.id || (email !== null && email === me?.email))
   const [createTeam, { isLoading }] = useCreateTeamMutation()
   const [name, setName] = useState("")
   /** Until someone changes it, whoever makes the team is in it. */
@@ -50,16 +50,24 @@ export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
   const search = useColleagueSearch(person.trim())
   const { data: allProjects, isError, refetch } = useGetCompanyProjectsQuery()
 
-  const people = changedPeople ?? (me && !isLoadingCompany ? [{ ...me, id: own?.id ?? me.id }] : [])
+  const people = changedPeople ?? (me && own ? [{ ...me, id: own.id }] : [])
   const wanted = name.trim()
   const problem = findNameProblem(name, teams)
 
-  const handleCreate = () =>
-    attempt(async () => {
+  // Before that, the team wouldn't have whoever makes it.
+  const isReady = Boolean(wanted && !problem && company) && !isLoading
+
+  async function handleCreate() {
+    if (!isReady) {
+      return
+    }
+
+    await attempt(async () => {
       const team = { name: wanted, personIds: people.map(({ id }) => id), projectIds: projects.map(({ id }) => id) }
       const { teamId } = await createTeam(team).unwrap()
       await navigate({ to: "/team/$teamId", params: { teamId } })
     })
+  }
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -80,16 +88,24 @@ export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
                 label="People"
                 placeholder="Add a person"
                 text={person}
-                found={search.people}
+                found={company && search.people}
                 chosen={people}
-                isError={search.isError}
+                isError={search.isError || isCompanyMissing}
                 nameOf={nameOf}
                 describePicture={describeFace}
                 onTextChange={setPerson}
                 onChange={(ids) =>
                   setPeople(uniqBy([...people, ...(search.people ?? [])], ({ id }) => id).filter(isIn(ids)))
                 }
-                onRetry={search.refetch}
+                onRetry={() => {
+                  if (isCompanyMissing) {
+                    void loadCompany()
+                  }
+
+                  if (search.isError) {
+                    void search.refetch()
+                  }
+                }}
               />
               <PickField
                 label="Projects"
@@ -108,12 +124,7 @@ export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
               <DialogTrigger disableButtonEnhancement>
                 <Button>Cancel</Button>
               </DialogTrigger>
-              <Button
-                type="submit"
-                appearance="primary"
-                className={classes.create}
-                disabledFocusable={!wanted || Boolean(problem) || isLoading}
-              >
+              <Button type="submit" appearance="primary" className={classes.create} disabledFocusable={!isReady}>
                 Create team
               </Button>
             </DialogActions>

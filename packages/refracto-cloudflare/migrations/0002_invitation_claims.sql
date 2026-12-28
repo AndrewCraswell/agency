@@ -1,0 +1,1 @@
+ALTER TABLE `invitations` ADD `busy_until` integer;

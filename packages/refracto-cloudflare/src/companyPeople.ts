@@ -6,6 +6,7 @@ import { companyMembers, type CompanyMembersOptions, type Member } from "./compa
 import type { CompanyRecords, Invited } from "./companyRecords.ts"
 import { readCompanyTeams, type CompanyLook } from "./companyTeams.ts"
 import { givePlace } from "./givePlace.ts"
+import { holdInvitation, INVITATION_BUSY } from "./holdInvitation.ts"
 import { notBuilt } from "./notBuilt.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
 import type { Role } from "./role.ts"
@@ -46,11 +47,14 @@ export interface CompanyPeopleOptions {
       | "changeInvitation"
       | "changeTeamsOf"
       | "deleteGuest"
+      | "claimInvitation"
       | "deleteInvitation"
       | "findCompanies"
       | "findInvitation"
       | "listGuests"
       | "listTeams"
+      | "prolongInvitation"
+      | "releaseInvitation"
       | "removePerson"
       | "saveInvitation"
     >
@@ -266,53 +270,71 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     }
   }
 
-  async function findOwn({ company }: CompanyLook, id: string): Promise<Invited | null> {
-    const invited = await records.findInvitation(id)
+  const isOwn = async ({ company }: CompanyLook, id: string) =>
+    (await records.findInvitation(id))?.organizationId === company.organizationId
 
-    return invited?.organizationId === company.organizationId ? invited : null
+  /** Only works on an invitation to the company of the open project. */
+  async function holdOwn(look: CompanyLook, id: string, work: (invited: Invited) => Promise<void>): Promise<Response> {
+    const refuseGone = () => refuse(404, NO_INVITATION)
+
+    if (!(await isOwn(look, id))) {
+      return refuseGone()
+    }
+
+    return holdInvitation(records, {
+      id,
+      refuseGone,
+      async work(invited) {
+        await work(invited)
+
+        return Response.json({})
+      }
+    })
   }
 
   /** Gives the person the whole time to answer again. */
-  async function sendAgain(look: CompanyLook, id: string): Promise<Response> {
-    const invited = await findOwn(look, id)
+  const sendAgain = (look: CompanyLook, id: string) =>
+    holdOwn(look, id, async (invited) => {
+      const invitation = await users.getInvitation(id).catch(nullIfMissing)
 
-    if (!invited) {
-      return refuse(404, NO_INVITATION)
-    }
-
-    const invitation = await users.getInvitation(id).catch(nullIfMissing)
-
-    if (invitation?.state === "pending") {
-      const { expiresAt } = await users.resendInvitation(id)
-      await records.changeInvitation(id, { expiresAt: new Date(expiresAt) })
-    } else {
-      // WorkOS only sends an email once more while the invitation works.
-      await withdraw(look, invited)
-      const failure = await attempted(send(look, invited))
-
-      if (failure instanceof HasAccountError) {
+      if (invitation?.state === "pending") {
+        const { expiresAt } = await users.resendInvitation(id)
+        await records.prolongInvitation(id, new Date(expiresAt))
+      } else {
+        // WorkOS only sends an email once more while the invitation works.
+        await withdraw(look, invited)
+        await send(look, invited)
+      }
+    }).catch((error: Error) => {
+      if (error instanceof HasAccountError) {
         return notBuilt("guestsWithAccount")
       }
 
-      if (failure instanceof Error) {
-        throw failure
-      }
-    }
+      throw error
+    })
 
-    return Response.json({})
-  }
+  const takeBack = (look: CompanyLook, id: string) =>
+    holdOwn(look, id, async (invited) => {
+      await withdraw(look, invited)
+      await records.deleteInvitation(id)
+    })
 
-  async function takeBack(look: CompanyLook, id: string): Promise<Response> {
-    const invited = await findOwn(look, id)
+  async function changeInvited(look: CompanyLook, id: string, choices: Partial<Choice>): Promise<Response> {
+    const invited = await records.findInvitation(id)
 
-    if (!invited) {
+    if (invited?.organizationId !== look.company.organizationId) {
       return refuse(404, NO_INVITATION)
     }
 
-    await withdraw(look, invited)
+    if (invited.projectId !== null && choices.projectId !== null && isForMembers(choices)) {
+      return refuse(409, NOT_FOR_GUESTS)
+    }
 
-    // They can have joined during this.
-    return (await records.deleteInvitation(id)) ? Response.json({}) : refuse(404, NO_INVITATION)
+    if (await records.changeInvitation(id, choices)) {
+      return Response.json({})
+    }
+
+    return (await isOwn(look, id)) ? refuse(409, INVITATION_BUSY) : refuse(404, NO_INVITATION)
   }
 
   async function findMember(look: CompanyLook, id: string): Promise<Member | null> {
@@ -375,7 +397,6 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     }
 
     const { role, teamIds, isGuest } = asked
-    const isForMembers = role === "admin" || Boolean(teamIds?.length)
 
     if (teamIds) {
       const { teams } = await readCompanyTeams(records, look)
@@ -386,22 +407,15 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     }
 
     if (isInvitation(id)) {
-      const invited = await findOwn(look, id)
-
-      if (invited && invited.projectId !== null && isGuest !== false && isForMembers) {
-        return refuse(409, NOT_FOR_GUESTS)
-      }
-
-      const projectId = isGuest === false ? null : undefined
-      const isChanged = invited !== null && (await records.changeInvitation(id, { role, teamIds, projectId }))
-
-      return isChanged ? Response.json({}) : refuse(404, NO_INVITATION)
+      return changeInvited(look, id, { role, teamIds, projectId: isGuest === false ? null : undefined })
     }
 
     const guest = await findGuest(look, id)
 
     if (guest && isGuest !== false) {
-      return isForMembers || !role ? refuse(409, NOT_FOR_GUESTS) : changeGuest(look, id, role)
+      return !role || role === "admin" || isForMembers({ teamIds })
+        ? refuse(409, NOT_FOR_GUESTS)
+        : changeGuest(look, id, role)
     }
 
     if (guest) {
@@ -464,6 +478,8 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
 
 /** WorkOS starts every ID with what it is for. */
 const isInvitation = (id: string) => id.startsWith("invitation_")
+
+const isForMembers = ({ role, teamIds }: Partial<Choice>) => role === "admin" || Boolean(teamIds?.length)
 
 const isMe = ({ person }: CompanyLook, { id }: { id: string }) => id === person.id
 
