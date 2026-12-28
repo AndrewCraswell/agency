@@ -624,7 +624,7 @@ describe("changing people", () => {
     expect((await accept(kim, kimToken)).status).toBe(503)
     expect((await accept(kim, kimToken)).status).toBe(200)
 
-    await records.claimInvitation((await findInvited(ada, "zoe")).id)
+    await records.claim("invitation", (await findInvited(ada, "zoe")).id)
     expect((await accept(zoe, zoeToken)).status).toBe(409)
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 })
     expect((await accept(zoe, zoeToken)).status).toBe(200)
@@ -651,6 +651,44 @@ describe("changing people", () => {
     })
     const last = await change(bob, other.id, { role: "viewer" })
     expect(await last.json()).toEqual({ message: "Make someone else an admin first." })
+  })
+
+  it("stops a change that took so long that another request has taken over", async () => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+    const [me, other] = [await findInvited(ada, "ada"), await findInvited(ada, "bob")]
+    await change(ada, other.id, { role: "admin" })
+    const { userManagement: users } = workos
+    const listUsers = users.listUsers.bind(users)
+    const meanwhile: Response[] = []
+
+    vi.spyOn(users, "listUsers").mockImplementationOnce(async (...options) => {
+      const answer = await listUsers(...options)
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 })
+      meanwhile.push(await change(bob, other.id, { role: "viewer" }))
+
+      return answer
+    })
+
+    expect((await change(ada, me.id, { role: "viewer" })).status).toBe(409)
+    expect(meanwhile.map(({ status }) => status)).toEqual([200])
+    expect(await findInvited(ada, "ada")).toMatchObject({ role: "admin" })
+  })
+
+  it("leaves a claim alone that another request has by now", async () => {
+    const ada = await signInAs("ada")
+    await invite(ada, ["kim"])
+    const { id } = await findInvited(ada, "kim")
+    const first = await records.claim("invitation", id)
+    expect(await records.claim("invitation", id)).toBeNull()
+
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 })
+    const second = await records.claim("invitation", id)
+    expect(await records.renewClaim("invitation", id, first!)).toBeNull()
+    await records.endClaim("invitation", id, first!)
+    expect(await records.claim("invitation", id)).toBeNull()
+
+    await records.endClaim("invitation", id, second!)
+    expect(await records.claim("invitation", id)).not.toBeNull()
   })
 
   it("removes someone until they are invited again", async () => {

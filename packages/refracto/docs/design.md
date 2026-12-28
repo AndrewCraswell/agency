@@ -1060,8 +1060,9 @@ to connect to it.
   another address first. So a row in `invitations` counts for more than the role at WorkOS: `decideCompanyRole` keeps the
   person out of every page until they join, and the row says when the invitation ends.
   Only one request at a time can work on an invitation, because WorkOS and the database can't change in one step. Otherwise
-  someone could join with a role that an admin has just changed. `holdInvitation.ts` does this with the column `busy_until`, and
-  `holdPeople.ts` does the same for changing roles, so that a company never ends up without an admin.
+  someone could join with a role that an admin has just changed. `claims.ts` does this with the column `busy_until`, and the
+  same for changing roles, so that a company never ends up without an admin. A request renews its claim right before each
+  change, and stops when it took so long that another request has taken over.
 - **A review that needs a connected account is kept in the tab, and sent once.** Connecting leaves the page. `pendingReview.ts`
   keeps the review for ten minutes with its run and its person, and takes it out before it is sent. So a link that says
   "connected" approves nothing, and nothing is sent twice. The server says why it refuses a review with a `reason` from
