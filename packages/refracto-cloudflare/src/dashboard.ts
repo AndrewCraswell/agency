@@ -151,7 +151,7 @@ export function createDashboard({ assets, signIn, findProject, lists, setups, de
 
     return (
       (await answerList(look, request)) ??
-      (await setups?.answer(request, reviewer)) ??
+      (await setups?.answer(request, reviewer, look.doLater)) ??
       (await companies?.answer(request, reviewer)) ??
       (look.openId === null ? null : await details?.answer(request, reviewer, look.openId)) ??
       (await answerProject(look.openId, request, reviewer))

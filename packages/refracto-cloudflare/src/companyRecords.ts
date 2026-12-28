@@ -2,6 +2,7 @@ import { and, eq, exists, inArray, isNull, lte, ne, notInArray, or, sql, type SQ
 import { drizzle } from "drizzle-orm/d1"
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
 import {
+  deletedProjects,
   guests,
   organizations,
   people,
@@ -213,9 +214,56 @@ export function companyRecords(database: D1Database) {
       ])
     },
 
-    /** Also deletes how it is doing, its place in teams, and its invitations. */
+    /** Also deletes how it is doing, its place in teams, and its invitations. Its files wait for `takeDeleted`. */
     async deleteProject(id: string) {
-      await orm.delete(projects).where(eq(projects.id, id))
+      const checkAt = new Date()
+
+      const itsPlace = orm
+        .select({
+          id: projects.id,
+          organizationId: projects.organizationId,
+          checkAt: sql`${checkAt.getTime()}`.as("check_at")
+        })
+        .from(projects)
+        .where(eq(projects.id, id))
+
+      await orm.batch([
+        orm
+          .insert(deletedProjects)
+          .select(itsPlace)
+          .onConflictDoUpdate({ target: deletedProjects.id, set: { checkAt } }),
+        orm.delete(projects).where(eq(projects.id, id))
+      ])
+    },
+
+    /**
+     * Picks the deleted project whose files have waited the longest. Until `checkAt`, nobody else gets it. Returns null when
+     * none is waiting. A project that someone added again with its old ID keeps its files.
+     */
+    async takeDeleted(checkAt: Date) {
+      const waiting = orm
+        .select({ id: deletedProjects.id })
+        .from(deletedProjects)
+        .where(
+          and(
+            lte(deletedProjects.checkAt, new Date()),
+            notInArray(deletedProjects.id, orm.select({ id: projects.id }).from(projects))
+          )
+        )
+        .orderBy(deletedProjects.checkAt)
+        .limit(1)
+
+      const [taken] = await orm
+        .update(deletedProjects)
+        .set({ checkAt })
+        .where(inArray(deletedProjects.id, waiting))
+        .returning({ id: deletedProjects.id, organizationId: deletedProjects.organizationId })
+
+      return taken ?? null
+    },
+
+    async checkDeletedAgain(id: string, checkAt: Date) {
+      await orm.update(deletedProjects).set({ checkAt }).where(eq(deletedProjects.id, id))
     },
 
     /**

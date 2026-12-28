@@ -12,6 +12,7 @@ import { isCaptureService } from "./captureService.ts"
 import type { CompanyRecords, Project } from "./companyRecords.ts"
 import type { Members } from "./members.ts"
 import { needRepositoryAccess, NO_PROJECT, NOT_ANSWERING, notAnswering, type Refusal } from "./projectAccess.ts"
+import type { DoLater } from "./projectLists.ts"
 import { refuse } from "./sameSite.ts"
 import { readSetupRole } from "./setupRole.ts"
 import type { Reviewer } from "./signIn.ts"
@@ -29,12 +30,19 @@ export interface ProjectSetupsOptions {
   members: Pick<Members, "findRole">
   /** The services that keep repositories, by the name that the database has for them. */
   hosts: ReadonlyMap<string, RepositoryHost>
+  /** Hears about each project that is gone. The answer doesn't wait for this. */
+  onDelete(this: void, projectId: string): Promise<void>
 }
 
 /** Answers the page where a new project gets its workflow. */
 export interface ProjectSetups {
   /** Returns null for every other address. */
-  answer(request: Request, reviewer: Reviewer): Promise<Response | null>
+  answer(request: Request, reviewer: Reviewer, doLater: DoLater): Promise<Response | null>
+}
+
+interface OpenProject {
+  project: Project
+  isAdmin: boolean
 }
 
 /** A project, and its repository as the person's own account sees it. */
@@ -49,9 +57,11 @@ const isRefusal = <Found extends object>(found: Found | Refusal): found is Refus
 
 const refuseWith = ({ status, message, reason }: Refusal) => refuse(status, message, reason)
 
-export function projectSetups({ address, objects, records, members, hosts }: ProjectSetupsOptions): ProjectSetups {
+export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
+  const { address, objects, records, members, hosts, onDelete } = options
+
   /** Whoever can create projects in the company can also set them up, if they see this one. */
-  async function findProject(id: string, reviewer: Reviewer): Promise<Project | Refusal> {
+  async function findProject(id: string, reviewer: Reviewer): Promise<OpenProject | Refusal> {
     const nothing: Refusal = { isGranted: false, status: 404, message: NO_PROJECT }
     const project = await records.findProject(id)
 
@@ -67,17 +77,18 @@ export function projectSetups({ address, objects, records, members, hosts }: Pro
       return { isGranted: false, status: 403, message, reason: "viewer" }
     }
 
-    return role ? project : nothing
+    return role ? { project, isAdmin: role === "admin" } : nothing
   }
 
   /** Everything from the repository is read with the person's own account, so nobody sees more of it here than there. */
   async function openRepository(id: string, reviewer: Reviewer): Promise<OpenRepository | Refusal> {
-    const project = await findProject(id, reviewer)
+    const found = await findProject(id, reviewer)
 
-    if (isRefusal(project)) {
-      return project
+    if (isRefusal(found)) {
+      return found
     }
 
+    const { project } = found
     const { repository: path, repositoryId } = project
     const host = hosts.get(project.host)
 
@@ -175,32 +186,36 @@ export function projectSetups({ address, objects, records, members, hosts }: Pro
   }
 
   async function answerFirstRun(id: string, reviewer: Reviewer): Promise<Response> {
-    const project = await findProject(id, reviewer)
+    const found = await findProject(id, reviewer)
 
-    return isRefusal(project) ? refuseWith(project) : Response.json(await readFirstRun(project))
+    return isRefusal(found) ? refuseWith(found) : Response.json(await readFirstRun(found.project))
   }
 
-  /** Only before its first run. After that, its pictures and runs would stay in the storage without a project. */
-  async function deleteProject(id: string, reviewer: Reviewer): Promise<Response> {
-    const project = await findProject(id, reviewer)
+  async function hasRuns({ id, organizationId }: Project): Promise<boolean> {
+    const runs = runsIn(projectObjects(objects, { organization: organizationId, project: id }))
 
-    if (isRefusal(project)) {
-      return refuseWith(project)
+    return (await runs.listVersions(1)).length > 0
+  }
+
+  /** Whoever sets up a project can undo that. Once it has runs, others lose something too. */
+  async function deleteProject(id: string, reviewer: Reviewer, doLater: DoLater): Promise<Response> {
+    const found = await findProject(id, reviewer)
+
+    if (isRefusal(found)) {
+      return refuseWith(found)
     }
 
-    const files = projectObjects(objects, { organization: project.organizationId, project: id })
-    const runs = await runsIn(files).listVersions(1)
-
-    if (runs.length > 0) {
-      return refuse(409, "This project has runs now, so it can’t be deleted here.")
+    if (!found.isAdmin && (await hasRuns(found.project))) {
+      return refuse(403, "This project has runs now, so only admins can delete it.")
     }
 
     await records.deleteProject(id)
+    doLater(onDelete(id))
 
     return new Response(null, { status: 204 })
   }
 
-  async function answer({ method, url }: Request, reviewer: Reviewer): Promise<Response | null> {
+  async function answer({ method, url }: Request, reviewer: Reviewer, doLater: DoLater): Promise<Response | null> {
     const { pathname, searchParams } = new URL(url)
 
     if (method === "GET" && pathname === CAPTURE_SERVICE_CHECK) {
@@ -214,7 +229,7 @@ export function projectSetups({ address, objects, records, members, hosts }: Pro
     }
 
     if (method === "DELETE" && !part) {
-      return deleteProject(id, reviewer)
+      return deleteProject(id, reviewer, doLater)
     }
 
     if (method !== "GET" || !part) {
@@ -231,8 +246,8 @@ export function projectSetups({ address, objects, records, members, hosts }: Pro
   }
 
   return {
-    async answer(request, reviewer) {
-      const answered = await attempted(answer(request, reviewer))
+    async answer(request, reviewer, doLater) {
+      const answered = await attempted(answer(request, reviewer, doLater))
 
       if (answered instanceof Error) {
         console.error("Nobody could answer for a new project.", answered)
