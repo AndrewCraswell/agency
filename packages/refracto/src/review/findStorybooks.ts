@@ -1,6 +1,7 @@
 import path from "node:path"
 import { z } from "zod"
 import type { RepositoryFiles } from "../contracts/repositoryList.ts"
+import { isTemplate } from "./isTemplate.ts"
 import { pathPattern, TooMuchWorkError, type Work } from "./pathPattern.ts"
 
 export interface FoundStorybook {
@@ -47,18 +48,27 @@ export async function findStorybooks(files: RepositoryFiles, repositoryName: str
     settingsFiles.flatMap(({ folder, file }) => [file, path.posix.join(folder, "package.json")])
   )
 
+  // Most repositories have none of these, and a large one has too many files to look at them again for each folder.
+  const packageTemplates = paths.filter((file) => path.posix.basename(file).startsWith("package.json."))
+
+  const listTemplateFiles = (folder: string) =>
+    packageTemplates
+      .filter((file) => path.posix.dirname(file) === (folder || "."))
+      .map((file) => path.posix.basename(file))
+
   return settingsFiles.flatMap(({ folder, file }, index) => {
     const patterns = readStoryPatterns(texts[index * 2] ?? "")
+    const packageName = readPackageName(texts[index * 2 + 1] ?? null)
 
     // Other Storybooks in the repository build on settings without any stories.
-    if (patterns?.length === 0) {
+    if (patterns?.length === 0 || isTemplate(packageName, listTemplateFiles(folder))) {
       return []
     }
 
     return [
       {
         folder,
-        name: nameStorybook(folder, repositoryName, texts[index * 2 + 1] ?? null),
+        name: nameStorybook(folder, repositoryName, packageName),
         storyFiles: patterns && countMatches(storyFiles, patterns, path.posix.dirname(file), work)
       }
     ]
@@ -222,8 +232,8 @@ function walkOut(code: string, place: number, step: -1 | 1): { edge: number; con
   return null
 }
 
-function nameStorybook(folder: string, repositoryName: string, packageJson: string | null): string {
-  const name = folder ? (readPackageName(packageJson) ?? path.posix.basename(folder)) : repositoryName
+function nameStorybook(folder: string, repositoryName: string, packageName: string | null): string {
+  const name = folder ? (packageName ?? path.posix.basename(folder)) : repositoryName
 
   const words = name
     .replace(/^@[^/]+\//, "")

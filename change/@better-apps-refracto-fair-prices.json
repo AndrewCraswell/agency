@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Compare the price with Chromatic's for public code too, and leave the templates of generators out of the list of Storybooks.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

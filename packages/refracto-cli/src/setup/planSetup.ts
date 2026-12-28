@@ -1,10 +1,11 @@
-import { readFile } from "node:fs/promises"
+import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import { fileExists } from "@better-apps/refracto/adapters/files"
 import { CommandError } from "@better-apps/refracto/commandError"
 import { findPackageManager, type PackageManager } from "@better-apps/refracto/project/packageManager"
 import { runCommand } from "@better-apps/refracto/project/processes"
 import { hasJobFor } from "@better-apps/refracto/review/findJob"
+import { isTemplate } from "@better-apps/refracto/review/isTemplate"
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
 import { joinLines, writeWorkflow } from "@better-apps/refracto/review/writeWorkflow"
 import { z } from "zod"
@@ -31,6 +32,7 @@ export default defineConfig({
 `
 
 const packageSchema = z.object({
+  name: z.string().optional(),
   packageManager: z.string().optional(),
   workspaces: z.unknown().optional(),
   dependencies: z.record(z.string(), z.string()).default({}),
@@ -79,7 +81,7 @@ export async function findRepository(folder: string): Promise<string> {
   return path.resolve(root)
 }
 
-/** Lists the folders that have a Storybook, except for those that Git ignores. */
+/** Lists the folders that have a Storybook, except for templates and what Git ignores. */
 export async function findStorybooks(root: string): Promise<string[]> {
   const files = await readGit(
     root,
@@ -93,9 +95,21 @@ export async function findStorybooks(root: string): Promise<string[]> {
     ":(glob)**/.storybook/main.*"
   )
 
-  const folders = (files ?? "").split("\n").filter(Boolean)
+  const paths = (files ?? "").split("\n").filter(Boolean)
+  const folders = [...new Set(paths.map((file) => file.replace(/\/?\.storybook\/main\.[^/]+$/, "")))].toSorted()
 
-  return [...new Set(folders.map((file) => file.replace(/\/?\.storybook\/main\.[^/]+$/, "")))].toSorted()
+  const templates = await Promise.all(
+    folders.map(async (folder) => {
+      const [own, fileNames] = await Promise.all([
+        readPackage(path.join(root, folder)),
+        readdir(path.join(root, folder))
+      ])
+
+      return isTemplate(own?.name ?? null, fileNames)
+    })
+  )
+
+  return folders.filter((_folder, index) => !templates[index])
 }
 
 /**

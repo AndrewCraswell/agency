@@ -78,16 +78,17 @@ it("shows every step of both prices, and follows the numbers that someone enters
   await expect.poll(isShown(page.getByText("About 600 runs a month, 1,000 stories each"))).toBe(true)
 })
 
-it("explains Refracto’s price for public code too, without a comparison", async () => {
+it("compares the prices for public code too, and links to the free plan that some of it gets", async () => {
   const { page } = await openApp(PAGE, {
     source: { loadProjectUsage: async () => ({ pushes: 240, storyFiles: 41, isPublic: true }) }
   })
 
-  await button(page, "How it’s calculated").click()
+  await page.getByRole("button", { name: /The same on Chromatic/ }).click()
 
   const table = page.getByRole("table", { name: "How the prices are calculated" })
+  await expect.poll(isShown(table.getByText("Chromatic", { exact: true }))).toBe(true)
   await expect.poll(isShown(table.getByText("Refracto", { exact: true }))).toBe(true)
-  expect(await table.getByText("Chromatic", { exact: true }).count()).toBe(0)
+  await expect.poll(isShown(page.getByRole("link", { name: "Chromatic’s free plan for open source" }))).toBe(true)
 })
 
 it("offers the Storybook of a deleted project again", async () => {

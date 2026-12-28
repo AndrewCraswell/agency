@@ -19,6 +19,10 @@ vi.mock("../terminal/readTerminal.ts", { spy: true })
 vi.mock("@better-apps/refracto/project/processes", { spy: true })
 
 const { runCommand: run } = await vi.importActual<typeof processes>("@better-apps/refracto/project/processes")
+
+// Git starts several times in each test, which is slow on a busy computer with Windows.
+vi.setConfig({ testTimeout: 20_000 })
+
 const PACKAGES = ["@better-apps/refracto", "@better-apps/refracto-cli", "@better-apps/refracto-container"]
 const PLAYWRIGHT = "playwright@~1.62.0"
 
@@ -231,11 +235,19 @@ describe("which Storybook", () => {
     })
   })
 
-  it("leaves out what Git ignores", async () => {
-    const { read } = await prepare({ ...shop, ".gitignore": "vendor", ...storybook("vendor/library") })
+  it("leaves out templates, and what Git ignores", async () => {
+    const { read } = await prepare({
+      "package.json": "{}",
+      ".gitignore": "vendor",
+      ...storybook("apps/web"),
+      ...storybook("vendor/library"),
+      ...storybook("templates/app"),
+      "templates/app/package.json": `{ "name": "__PACKAGE_NAME__" }`
+    })
+
     await init({ yes: true })
 
-    expect(await read("refracto.config.ts")).toContain("containerRunner")
+    expect(await read("apps/web/refracto.config.ts")).toContain("containerRunner")
   })
 })
 
