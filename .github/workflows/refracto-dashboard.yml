@@ -40,7 +40,11 @@ jobs:
   save:
     name: Save the run
     # GitHub only promises to say that a run starts for its first attempt. Later ones are saved when they have ended.
-    if: github.event.action == 'in_progress' || github.event.workflow_run.run_attempt > 1
+    # A run that someone started from the dashboard is there already. When it is canceled before it begins, only its end says
+    # so.
+    if: >-
+      github.event.action == 'in_progress' || github.event.workflow_run.run_attempt > 1 ||
+      (github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.conclusion == 'cancelled')
     runs-on: ubuntu-latest
     # Longer than the run that it follows.
     timeout-minutes: 120

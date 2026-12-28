@@ -87,6 +87,33 @@ it("goes on until there are enough runs, and says how to see older ones", async 
   })
 })
 
+it("asks for no more runs at once than the dashboard gives", async () => {
+  const { dashboard, read } = await prepare()
+
+  const page = (from: number, count: number) =>
+    Array.from({ length: count }, (_, index) => run("approved", `Change ${from + index}`, from + index))
+
+  dashboard.answers.set(`${RUNS}?limit=50&${USUAL}`, {
+    headers: { link: `<?limit=50&before=run-50>; rel="next"` },
+    body: page(1, 50)
+  })
+  dashboard.lists.set(`${RUNS}?limit=10&before=run-50&${USUAL}`, page(51, 10))
+
+  expect(JSON.parse(await read({ limit: 60, json: true })).runs).toHaveLength(60)
+})
+
+it("says when it stopped before it had enough runs", async () => {
+  const { dashboard, read } = await prepare()
+  const answer = { headers: { link: `<?limit=20&before=run-9>; rel="next"` }, body: [] }
+  dashboard.answers.set(`${RUNS}?limit=20&state=rejected`, { ...answer, body: [run("rejected", "Larger icons", 9)] })
+  dashboard.answers.set(`${RUNS}?limit=19&before=run-9&state=rejected`, answer)
+
+  const text = await read({ state: "rejected" })
+
+  expect(text).toContain("There can be more. Only the newest runs were searched.")
+  expect(text).toContain("refracto runs --state rejected --before run-9")
+})
+
 it("names the last run by its pull request while that is clear", async () => {
   const { dashboard, read } = await prepare()
   const headers = { link: `<?limit=2&before=run-0>; rel="next"` }

@@ -27,7 +27,7 @@ const placeSchema = z.object({
 })
 
 /** How many runs one answer has at most. */
-const MOST_FOUND_RUNS = 50
+export const MOST_FOUND_RUNS = 50
 
 /** What someone looks for in the list of runs. An unknown name is an error, so that a typo doesn't list everything. */
 export const runSearchSchema = z.strictObject({

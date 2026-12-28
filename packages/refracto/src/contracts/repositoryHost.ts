@@ -2,6 +2,7 @@ import type { BranchFiles } from "./branchFiles.ts"
 import type { Proposals } from "./proposals.ts"
 import type { Repository } from "./repository.ts"
 import type { RepositoryList } from "./repositoryList.ts"
+import type { WorkflowRuns } from "./workflowRuns.ts"
 
 /** Which repository someone means. */
 export interface NamedRepository {
@@ -36,6 +37,8 @@ export interface RepositoryHost {
   files(token: string, repository: string): BranchFiles
   /** Opens pull requests in a repository, in the name of the token's owner. */
   proposals(token: string, repository: string): Proposals
+  /** Starts runs in a repository, in the name of the token's owner. */
+  workflowRuns(token: string, repository: string): WorkflowRuns
   /** Finds and reads what the token's owner can see. */
   repositories(token: string): RepositoryList
 }

@@ -235,6 +235,9 @@ it("shows runs and pictures to people who can see the repository", async () => {
   expect(runs.map(({ id }) => id)).toEqual([run.id])
   expect(new Uint8Array(await (await send(`/api/pictures/${image}`, "bob")).arrayBuffer())).toEqual(picture)
   expect((await send("/api/runs", "eve")).status).toBe(403)
+  expect((await send("/api/runs?limit=5", "eve")).status).toBe(403)
+  expect((await send(`/api/runs/${run.id}/record`, "eve")).status).toBe(403)
+  expect((await send(`/api/runs/${run.id}/record`, "bob")).status).toBe(200)
   expect((await send("/runs", "bob")).headers.get("content-security-policy")).toBe("frame-ancestors 'none'")
 })
 

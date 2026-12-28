@@ -83,6 +83,9 @@ beforeEach(async () => {
         return proposalResult
       }
     }),
+    workflowRuns: () => {
+      throw new Error("Nothing here starts a run.")
+    },
     repositories(token) {
       tokens.push(token)
 

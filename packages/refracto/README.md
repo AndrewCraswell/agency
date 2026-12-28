@@ -435,8 +435,8 @@ refracto runs --author Lydia --state review
 | `--project <project>` | Another project than the one of this folder, by its name or ID. `REFRACTO_PROJECT` does the same |
 
 A run is `replaced` when it needed a review, and its branch has a newer one with results. The list leaves these out
-unless you ask for them. With a filter, one command looks through a few hundred runs. If there can be more, it says how
-to go on.
+unless you ask for them. With a filter, one command looks through a few hundred runs. When it stops before it has
+enough, it says so, and how to go on. With `--json`, `next` isn't `null` then.
 
 ### See one run of the dashboard
 
@@ -449,7 +449,8 @@ refracto status --run https://app.refracto.dev/projects/k3v9x2m7q4w8r1t6y5z0/run
 ```
 
 For a pull request, a branch, or a commit, it takes the newest run. With `--project` and without `--run`, it takes the
-newest one of that project. You can't decide on such a run in the terminal yet, so it shows where to review it.
+newest one of that project. `REFRACTO_PROJECT` only says which project, so without an option, `refracto status` is still
+about the run on your computer. You can't decide on such a run in the terminal yet, so it shows where to review it.
 
 With `--json`, it prints the same fields as [`refracto status --json`](#see-how-the-latest-run-stands), and these:
 

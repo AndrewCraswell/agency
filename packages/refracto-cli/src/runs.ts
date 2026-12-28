@@ -77,6 +77,9 @@ export async function listRuns(flags: RunsFlags, { keys, now }: typeof PARTS = P
       .filter(({ outcome }) => outcome !== "review" && outcome !== "capturing")
       .map((run) => ({ ...describeListedRun(run, now()), state: nameState(run.outcome) })),
     empty: describeEmpty(page, isFiltered),
+    // Without this, a short list looks like all there is.
+    note:
+      page.next !== null && page.runs.length < limit ? "There can be more. Only the newest runs were searched." : "",
     next: suggestNext(page, flags, isFiltered)
   }
 
