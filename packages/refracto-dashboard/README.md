@@ -45,6 +45,18 @@ To set it up, once:
    node firstRows.ts <the organization's ID in WorkOS> <database-id>
    ```
 
+### Move to another WorkOS environment
+
+Nothing at WorkOS moves along, so companies and people get new IDs there. Set the new `WORKOS_CLIENT_ID` and
+`WORKOS_API_KEY`, and change the IDs that the database keeps:
+
+- `organizations.workos_id`, for each company. Without the new one, nobody gets into the company.
+- `people.id` and `team_people.user_id`, for the people in teams.
+- `removed_people.user_id`. The email address next to it keeps someone out by itself.
+
+Guests are saved with their email address, and runs with the names and addresses of their reviewers, so they stay as
+they are. Everyone signs in and connects GitHub again.
+
 ## Go back to an earlier version
 
 ```sh

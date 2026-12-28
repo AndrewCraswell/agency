@@ -23,7 +23,7 @@ export default defineConfig({
       // Several companies and projects. People sign in with WorkOS.
       SIGN_IN: bindings.text("workos"),
       DATABASE: bindings.d1({ name: "refracto" }),
-      WORKOS_CLIENT_ID: bindings.text("OPEN: the client ID of WorkOS's production environment"),
+      WORKOS_CLIENT_ID: bindings.text("OPEN: the client ID of the WorkOS environment"),
       WORKOS_API_KEY: bindings.secret(),
       // In github.com/apps/refracto-dashboard.
       GITHUB_APP: bindings.text("refracto-dashboard"),
