@@ -348,6 +348,13 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   an empty object for each run in `branches/<branch>/`, so that takes one request, however many runs other branches had since. The server
   takes no more decisions on a replaced run, not even from a page that was open before. Decisions that someone hasn't sent
   yet move to the newest run, for every picture that is exactly the same there.
+- **A run stops waiting once its pull request is merged or closed.** It says "Closed", and takes no more decisions, just like a
+  replaced one. The server has no account to follow pull requests with. So it looks with the account of whoever opens the
+  runs, with one request for all branches that wait, at most once a minute. The run keeps the answer, so the Projects page
+  and the terminal don't have to ask. When someone opens the pull request again, the run waits again. A branch can go on
+  after its pull request, and what it changes then waits as usual. Without an answer, every run stays as it is.
+- **The list of runs leaves out replaced ones.** The newest run of the branch stands for them, and a link to an older one
+  still opens it.
 - **A new project starts with what someone worked on last.** The page chooses the newest repository that they can push to, and
   its first Storybook without a project. Everything that is missing before that is a page of its own: an organization to
   create it in, the connection to the code, and an account that lets Refracto in. What someone chose is in the address,

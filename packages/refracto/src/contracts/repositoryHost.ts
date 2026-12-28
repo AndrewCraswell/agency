@@ -1,4 +1,5 @@
 import type { BranchFiles } from "./branchFiles.ts"
+import type { BranchPullRequest } from "./branchPullRequest.ts"
 import type { Proposals } from "./proposals.ts"
 import type { Repository } from "./repository.ts"
 import type { RepositoryList } from "./repositoryList.ts"
@@ -36,6 +37,15 @@ export interface RepositoryHost {
   files(token: string, repository: string): BranchFiles
   /** Opens pull requests in a repository, in the name of the token's owner. */
   proposals(token: string, repository: string): Proposals
+  /**
+   * Finds the pull request of each of these branches, the open one if there is one, and otherwise the newest. Leaves out branches
+   * that never had one. Rejects when the service isn't answering, or when the token's owner can't see them.
+   */
+  findPullRequests(
+    token: string,
+    repository: string,
+    branches: readonly string[]
+  ): Promise<ReadonlyMap<string, BranchPullRequest>>
   /** Finds and reads what the token's owner can see. */
   repositories(token: string): RepositoryList
 }

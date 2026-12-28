@@ -17,7 +17,7 @@ export function RunTitle({ run: { id, title, branch, outcome, preview, pullReque
   return (
     <span className={classes.root}>
       {preview.length > 0 ? (
-        <PictureStack changes={preview} />
+        <PictureStack changes={preview} status={outcome === "unchanged" ? "passed" : undefined} />
       ) : (
         <span className={classes.icon}>
           {outcome === "capturing" ? (

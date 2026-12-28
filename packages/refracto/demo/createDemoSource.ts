@@ -38,6 +38,7 @@ const PREVIEW_SIZE = 4
 const MAIN_BRANCH = "main"
 const BROWSER = "Chromium 151"
 const RUN_IN_REVIEW = "1042"
+const SAMPLE_SIZE = 3
 const RUN_IN_PROGRESS = "1044"
 
 /** The end of the ID of every mode with a desktop's width, which is where the parts were measured. */
@@ -175,16 +176,27 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
   const describeFlaky = (id: string) => (flaky.has(id) ? { evidence: evidence[id] ?? null } : null)
 
+  const describeChange = (change: DemoRun["changes"][number]) => ({
+    ...change,
+    issues: change.issues.map(describeIssue),
+    shots: change.shots.map((shot) => describeShot(shot, change)),
+    needsDecision: true,
+    failsOnMain: false,
+    failure: null,
+    flaky: describeFlaky(change.id)
+  })
+
+  /** A few stories for the runs that changed none. */
+  function describeSamples() {
+    const approved = runs.filter(({ outcome }) => outcome === "approved").flatMap(({ changes }) => changes)
+
+    return uniqBy(approved, ({ kind }) => kind)
+      .slice(0, SAMPLE_SIZE)
+      .map(describeChange)
+  }
+
   function describe(run: DemoRun): RunDetails {
-    const changes = run.changes.map((change) => ({
-      ...change,
-      issues: change.issues.map(describeIssue),
-      shots: change.shots.map((shot) => describeShot(shot, change)),
-      needsDecision: true,
-      failsOnMain: false,
-      failure: null,
-      flaky: describeFlaky(change.id)
-    }))
+    const changes = run.changes.map(describeChange)
 
     const hasAnswered = (myReviewOf(run.id)?.state ?? "waiting") !== "waiting"
     const isOnMain = run.branch === MAIN_BRANCH
@@ -211,7 +223,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       canChangeReview: hasAnswered && (run.outcome === "review" || submitted.has(run.id)),
       isFirst: false,
       counts: countScreenshots(changes, NO_DECISIONS),
-      preview: [...waiting, ...others].slice(0, PREVIEW_SIZE)
+      preview: run.outcome === "unchanged" ? describeSamples() : [...waiting, ...others].slice(0, PREVIEW_SIZE)
     }
   }
 

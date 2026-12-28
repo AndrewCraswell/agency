@@ -15,6 +15,7 @@ const URGENCY: readonly RunOutcome[] = [
   "capturing",
   "approved",
   "unchanged",
+  "closed",
   "replaced"
 ]
 

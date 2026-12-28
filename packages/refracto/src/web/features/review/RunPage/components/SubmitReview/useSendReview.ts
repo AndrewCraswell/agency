@@ -19,8 +19,8 @@ import { describeResult, describeSubmitProblem, findStanding, NOT_SENT } from ".
 /** How the server says that someone came back from connecting their account. */
 const RESULTS = ["connected", "declined", "interrupted", "unavailable"] as const
 
-/** The status of an answer about a run that a newer one replaced. */
-const REPLACED = 409
+/** The status of an answer about a run that nobody has to review anymore. */
+const OUTDATED = 409
 
 type ConnectionResult = (typeof RESULTS)[number]
 
@@ -64,7 +64,7 @@ export function useSendReview(run: RunDetails, review: Review, sent?: SentMessag
 
     if (refusal) {
       const { status, message } = describeError(refusal)
-      const isTooLate = status === REPLACED
+      const isTooLate = status === OUTDATED
 
       if (isTooLate) {
         // The page now shows the run without anything to decide, so no dialog is left to say it.

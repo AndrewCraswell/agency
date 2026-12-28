@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { demoLastSteps } from "../../../../../demo/demoLastSteps.ts"
-import { failsToAnswer, neverAnswers, withManyWaiting, withNothingWaiting } from "../../../testing/sources.ts"
+import {
+  failsToAnswer,
+  neverAnswers,
+  withClosedPullRequest,
+  withManyWaiting,
+  withNothingWaiting
+} from "../../../testing/sources.ts"
 import { RunsPage } from "./RunsPage.tsx"
 
 const meta = {
@@ -24,6 +30,9 @@ export const ManyWaitingExpanded: Story = {
 export const OldestFirst: Story = {
   parameters: { url: "/runs?waiting=all&order=oldest", isCrowded: true }
 }
+
+/** Someone merged the pull request of a run that still waited. */
+export const PullRequestClosed: Story = { parameters: { source: withClosedPullRequest } }
 
 export const NothingWaiting: Story = { parameters: { source: withNothingWaiting } }
 

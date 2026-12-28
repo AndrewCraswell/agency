@@ -23,10 +23,14 @@ export function findReplacedRuns(
     runs.flatMap(({ id, branch, outcome, startedAt }) => {
       const other = newest.get(branch)
 
-      return outcome === "review" && other && startedAt < other.startedAt ? [[id, other.id] as const] : []
+      return isUnanswered({ outcome }) && other && startedAt < other.startedAt ? [[id, other.id] as const] : []
     })
   )
 }
+
+/** Whether the run has changes that nobody answered. */
+export const isUnanswered = ({ outcome }: Pick<RunSummary, "outcome">): boolean =>
+  outcome === "review" || outcome === "closed"
 
 export function hasResults({ outcome }: Pick<RunSummary, "outcome">): boolean {
   return outcome !== "capturing" && outcome !== "failed"
