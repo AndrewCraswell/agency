@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto"
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
+import { readFile, rename, rm, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -7,6 +7,7 @@ import { CommandError } from "@better-apps/refracto/commandError"
 import { omit } from "es-toolkit"
 import { z } from "zod"
 import type { KeyStore } from "./keyStore.ts"
+import { takeTurns } from "./takeTurns.ts"
 
 const signInSchema = z.object({
   /** The dashboard, such as `https://app.refracto.dev`. */
@@ -55,7 +56,6 @@ export function findSignInFile(): string {
  * on Windows. Each sign-in has its own key, so two at the same time can't leave a file that the other one's key closed.
  */
 export async function saveSignIn(signIn: SavedSignIn, keys: KeyStore): Promise<SignInPlace> {
-  const before = await readSignInFile()
   const name = `sign-in-${randomUUID()}`
   const key = randomBytes(KEY_BYTES)
 
@@ -64,10 +64,12 @@ export async function saveSignIn(signIn: SavedSignIn, keys: KeyStore): Promise<S
     () => false
   )
 
-  await writeFileForOwner(
-    findSignInFile(),
-    JSON.stringify(isKept ? { sealed: seal(signIn, key), key: name } : { open: signIn })
-  )
+  const before = await takeTurns(findSignInFile(), async () => {
+    const replaced = await readSignInFile()
+    await writeSignInFile(isKept ? { sealed: seal(signIn, key), key: name } : { open: signIn })
+
+    return replaced
+  })
 
   await removeKey(before, keys)
 
@@ -86,21 +88,33 @@ export const removeConnection = (token: string, host: string, keys: KeyStore): P
  * the file. When someone has signed out or signed in again meanwhile, there is nothing to change.
  */
 async function changeConnections(token: string, keys: KeyStore, change: (before: Connections) => Connections) {
-  const file = await readSignInFile()
-  const key = file && "key" in file ? await keys.read(file.key).catch(() => null) : null
-  const signIn = file && openFile(file, key)
+  const name = findKeyName(await readSignInFile())
+  // The store can ask the person first, so this comes before the turn.
+  const key = name === null ? null : await keys.read(name).catch(() => null)
 
-  if (!file || signIn?.token !== token) {
-    return
-  }
+  await takeTurns(findSignInFile(), async () => {
+    const file = await readSignInFile()
 
-  const next = { ...signIn, connections: change(signIn.connections ?? {}) }
+    // Each sign-in has its own key, so another name means another sign-in.
+    if (!file || findKeyName(file) !== name) {
+      return
+    }
 
-  await writeFileForOwner(
-    findSignInFile(),
-    JSON.stringify("key" in file && key ? { ...file, sealed: seal(next, Buffer.from(key, "base64")) } : { open: next })
-  )
+    const signIn = openFile(file, key)
+
+    if (signIn?.token !== token) {
+      return
+    }
+
+    const next = { ...signIn, connections: change(signIn.connections ?? {}) }
+    await writeSignInFile(
+      "key" in file && key ? { ...file, sealed: seal(next, Buffer.from(key, "base64")) } : { open: next }
+    )
+  })
 }
+
+/** Returns null when there is no file, or when it needs no key. */
+const findKeyName = (file: SignInFile | null): string | null => (file && "key" in file ? file.key : null)
 
 function openFile(file: SignInFile, key: string | null): SavedSignIn | null {
   if ("open" in file) {
@@ -134,8 +148,13 @@ export async function readSignIn(keys: KeyStore): Promise<SavedSignIn | null> {
 }
 
 export async function forgetSignIn(keys: KeyStore): Promise<void> {
-  const before = await readSignInFile()
-  await rm(findSignInFile(), { force: true })
+  const before = await takeTurns(findSignInFile(), async () => {
+    const forgotten = await readSignInFile()
+    await rm(findSignInFile(), { force: true })
+
+    return forgotten
+  })
+
   await removeKey(before, keys)
 }
 
@@ -177,10 +196,10 @@ function unseal(sealed: string, key: Buffer): SavedSignIn | null {
 }
 
 /** Nobody else can read the file, not even while it's written. */
-async function writeFileForOwner(file: string, text: string): Promise<void> {
+async function writeSignInFile(content: SignInFile): Promise<void> {
+  const file = findSignInFile()
   const unfinished = `${file}.${randomUUID()}.new`
-  await mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
-  await writeFile(unfinished, text, { mode: 0o600 })
+  await writeFile(unfinished, JSON.stringify(content), { mode: 0o600 })
   await replaceFile(unfinished, file)
 }
 
