@@ -3,7 +3,7 @@ import type { CompanyRecords, Invited } from "./companyRecords.ts"
 import { refuse } from "./sameSite.ts"
 
 export const INVITATION_BUSY = "Someone is using this invitation right now. Try again in a moment."
-const PEOPLE_BUSY = "Someone else is changing people right now. Try again in a moment."
+const COMPANY_BUSY = "Someone else is changing the company right now. Try again in a moment."
 
 export type ClaimRecords = Pick<CompanyRecords, "claim" | "endClaim" | "renewClaim">
 
@@ -16,7 +16,7 @@ export type Keep = () => Promise<void>
 class LostClaimError extends Error {}
 
 interface Claim {
-  of: "invitation" | "people"
+  of: "company" | "invitation"
   id: string
   refuseBusy: () => Promise<Response> | Response
   work: (keep: Keep) => Promise<Response>
@@ -53,11 +53,11 @@ async function holdClaim(records: ClaimRecords, { of, id, refuseBusy, work }: Cl
 }
 
 /**
- * Changes the people of a company. Two admins could otherwise give up their role at the same moment, each because the other one
- * is still there.
+ * Changes something that depends on the rest of a company. Two admins could otherwise give up their role at the same moment, each
+ * because the other one is still there, or make two teams with the same name.
  */
-export function holdPeople(records: ClaimRecords, organizationId: string, work: (keep: Keep) => Promise<Response>) {
-  return holdClaim(records, { of: "people", id: organizationId, refuseBusy: () => refuse(409, PEOPLE_BUSY), work })
+export function holdCompany(records: ClaimRecords, organizationId: string, work: (keep: Keep) => Promise<Response>) {
+  return holdClaim(records, { of: "company", id: organizationId, refuseBusy: () => refuse(409, COMPANY_BUSY), work })
 }
 
 export interface HeldInvitation {

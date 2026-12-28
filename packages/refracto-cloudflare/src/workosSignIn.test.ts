@@ -206,6 +206,27 @@ it("sends no code to something that isn't an email address", async () => {
   expect(await readMessage(answer)).toBe("Enter a valid email address.")
 })
 
+it("says when someone without an account needs an invitation", async () => {
+  const browser = openBrowser()
+  const refusal = () => Response.json({ error: "sign_up_not_allowed", error_description: "…" }, { status: 400 })
+  const start = await signIn.finish(browser.toRequest("/auth/github?page=/runs/7"))
+  browser.keepCookies(start)
+  const state = new URL(readLocation(start)!).searchParams.get("state")!
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => refusal())
+  signIn = openSignIn()
+
+  const sent = await signIn.finish(browser.toPost("/auth/code", { email: "grace@contoso.example" }))
+  const exchanged = await signIn.finish(browser.toRequest(`/auth/callback?code=abc&state=${state}`))
+  const inAddress = await signIn.finish(browser.toRequest("/auth/callback?error=sign_up_not_allowed"))
+
+  expect(sent.status).toBe(403)
+  expect(await readMessage(sent)).toBe(
+    "There’s no account for this email address. Ask your company’s admin to invite you."
+  )
+  expect(readLocation(exchanged)).toBe(`${ADDRESS}/sign-in?problem=no-account&page=%2Fruns%2F7`)
+  expect(readLocation(inAddress)).toBe(readLocation(exchanged))
+})
+
 it("asks for a code when WorkOS doesn't know yet whose address it is", async () => {
   await workos.close()
   await startWorkos({ users: [{ ...ADA, email_verified: false }] })

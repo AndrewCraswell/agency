@@ -12,7 +12,7 @@ const PARAMS = {
   page: parseAsString.withDefault("/"),
   by: parseAsStringLiteral(["email"]),
   confirm: parseAsStringLiteral(["email"]),
-  problem: parseAsStringLiteral(["interrupted", "unavailable"])
+  problem: parseAsStringLiteral(["interrupted", "no-account", "unavailable"])
 }
 
 export function SignInPage() {
@@ -24,17 +24,19 @@ export function SignInPage() {
   // The server decides anew what this person may see, so the whole app has to load again.
   const openApp = () => location.assign(page)
 
-  // That page has the same buttons, next to the code from the terminal.
-  const start =
-    new URL(page).pathname === TERMINAL_PAGE ? (
-      <Navigate to={TERMINAL_PAGE} search={problem === "interrupted" ? { problem } : {}} replace />
-    ) : (
-      <ChooseWay page={page} wasInterrupted={confirm !== null || problem === "interrupted"} onEmail={openEmail} />
-    )
-
   if (problem === "unavailable") {
     return <NotWorking onRetry={() => setParams({ problem: null })} />
   }
+
+  const shownProblem = confirm ? "interrupted" : problem
+
+  // The page of the terminal has the same buttons, next to the code.
+  const start =
+    new URL(page).pathname === TERMINAL_PAGE ? (
+      <Navigate to={TERMINAL_PAGE} search={shownProblem ? { problem: shownProblem } : {}} replace />
+    ) : (
+      <ChooseWay page={page} problem={shownProblem} onEmail={openEmail} />
+    )
 
   if (confirm) {
     return (

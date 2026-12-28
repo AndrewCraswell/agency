@@ -17,6 +17,7 @@ import { FirstScene } from "../../components/FirstScene.tsx"
 import { NotWorking } from "../../components/NotWorking.tsx"
 import { SignInLayout } from "../../components/SignInLayout.tsx"
 import { SignInWays } from "../../components/SignInWays.tsx"
+import { SIGN_IN_PROBLEMS } from "../../signInProblems.ts"
 import { keepCode } from "../keptCode.ts"
 import { useTerminalPageStyles } from "../TerminalPage.styles.ts"
 import { findProblem } from "../terminalProblem.ts"
@@ -36,7 +37,7 @@ export function ConfirmTerminal({ code, terminal, endsAt, onEnd }: ConfirmTermin
   const { data: account, error: accountError, refetch: findAccount } = useGetAccountQuery()
   const isSignedOut = describeError(accountError).status === 401
   const { data: ways, error: waysError, refetch: findWays } = useGetSignInWaysQuery(undefined, { skip: !isSignedOut })
-  const [problem] = useQueryState("problem", parseAsStringLiteral(["interrupted"]))
+  const [problem] = useQueryState("problem", parseAsStringLiteral(["interrupted", "no-account"]))
   const [answer, { isLoading, originalArgs, error: answerError }] = useAnswerTerminalMutation()
   const [lifeMs] = useState(() => endsAt - Date.now())
   const navigate = useNavigate()
@@ -89,7 +90,7 @@ export function ConfirmTerminal({ code, terminal, endsAt, onEnd }: ConfirmTermin
       intro="Only if your terminal shows the same code."
       scene={<FirstScene />}
     >
-      {isSignedOut && problem && <InlineMessage intent="error">You’re not signed in yet. Try again.</InlineMessage>}
+      {isSignedOut && problem && <InlineMessage intent="error">{SIGN_IN_PROBLEMS[problem]}</InlineMessage>}
       {!isSignedOut && answerError && (
         <InlineMessage intent="error">Your terminal didn’t get your answer. Try again.</InlineMessage>
       )}

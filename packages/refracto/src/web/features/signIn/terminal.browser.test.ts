@@ -103,6 +103,16 @@ describe("signing in from a terminal", () => {
     expect(pathOf(page)()).toBe("/terminal")
   })
 
+  it("leads back here with the reason when someone has no account", async () => {
+    const { signIn } = createServer({ isSignedIn: false })
+    const { page, goTo } = await openApp(LINK, { signIn })
+    await askToSignIn(page)
+    await goTo("/sign-in?problem=no-account&page=/terminal")
+    await page.getByText("There’s no account for this email address.").waitFor()
+
+    await expect.poll(isShown(page.getByText(DEMO_TERMINAL_CODE))).toBe(true)
+  })
+
   it("forgets the code after the answer", async () => {
     const { signIn } = createServer()
     const { page, goTo } = await openApp(LINK, { signIn })

@@ -369,7 +369,7 @@ export interface TeamProject extends ProjectChoice {
 export interface CompanyTeamDetails extends Pick<TeamSummary, "id" | "isMine" | "name" | "position"> {
   company: string
   people: readonly { person: Person; role: CompanyRole }[]
-  /** Also those that come later. Then `projects` is empty. */
+  /** Also those that come later. */
   hasAllProjects: boolean
   projects: readonly TeamProject[]
   /** Whether the person who is looking can change any of it. Everyone can leave their own teams. */
@@ -411,9 +411,10 @@ export type OpensTo = "admins" | "everyone"
 
 /** A link that someone from a company sent. */
 export type CompanyInvitation =
-  | { state: "open"; id: string; company: string; invitedBy: string; role: CompanyRole }
+  /** A guest only joins the project. It is null for everyone else. */
+  | { state: "open"; id: string; company: string; project: string | null; invitedBy: string; role: CompanyRole }
   /** It went to another address than the one that the person signed in with. */
-  | { state: "forSomeoneElse"; company: string }
+  | { state: "forSomeoneElse"; company: string; project: string | null }
   | { state: "expired" }
 
 /** What someone without a company can do next. */

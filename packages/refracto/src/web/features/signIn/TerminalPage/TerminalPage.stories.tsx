@@ -88,6 +88,13 @@ export const Interrupted: Story = {
   }
 }
 
+export const NoAccount: Story = {
+  parameters: {
+    url: `/terminal?problem=no-account#${DEMO_TERMINAL_CODE}`,
+    signIn: answering(signedOut)
+  }
+}
+
 export const SigningIn: Story = {
   parameters: { signIn: answering({ "/auth/terminal/answer": neverAnswers }) },
   play: async (context) => {

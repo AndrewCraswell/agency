@@ -145,6 +145,8 @@ export const guests = sqliteTable(
     /** In small letters. */
     email: text().notNull(),
     role: text({ enum: ["reviewer", "viewer"] }).notNull(),
+    /** Their account at WorkOS. Null for someone who was only added by their address, and they aren't in any list. */
+    userId: text(),
     createdAt: createdAt()
   },
   (table) => [primaryKey({ columns: [table.projectId, table.email] }), index("guests_email").on(table.email)]
@@ -163,6 +165,8 @@ export const invitations = sqliteTable(
     /** In small letters. */
     email: text().notNull(),
     role: text({ enum: ["admin", "reviewer", "viewer"] }).notNull(),
+    /** The only project that they will be able to open. Null for someone who joins the company. */
+    projectId: text().references(() => projects.id, { onDelete: "cascade" }),
     /** A team can be gone by the time that they answer. */
     teamIds: text({ mode: "json" }).$type<readonly string[]>().notNull(),
     /** The name of the person who invited them, as it was then. */
