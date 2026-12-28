@@ -187,6 +187,55 @@ it("takes no cookie that someone has changed", async () => {
   expect(await findAccount(browser)).toBeUndefined()
 })
 
+describe("the offer to connect an account", () => {
+  const PAGE = "/runs/7?view=split"
+  const offer = (page = PAGE) => `${CONNECT}/offer?${new URLSearchParams({ page }).toString()}`
+
+  const ask = async (browser: Browser, path = offer()) =>
+    readLocation(browser.keepCookies(await signIn.finish(browser.toRequest(path))))
+
+  const STEP = `${ADDRESS}/sign-in?${new URLSearchParams({ connect: "forge.example", page: `${ADDRESS}${PAGE}` }).toString()}`
+
+  it("comes once for each person", async () => {
+    const browser = openBrowser()
+
+    expect(await ask(browser)).toBe(STEP)
+    expect(await ask(browser)).toBe(`${ADDRESS}${PAGE}`)
+
+    person = { ...ADA, id: "user_eve" }
+    expect(await ask(browser)).toBe(STEP)
+  })
+
+  it("isn't for someone who has connected one", async () => {
+    const browser = openBrowser()
+    const back = await connect(browser, { page: offer() })
+
+    expect(await ask(browser, readLocation(back)!)).toBe(`${ADDRESS}${PAGE}`)
+  })
+
+  it("comes again when the service said no", async () => {
+    const browser = openBrowser()
+    await ask(browser)
+    const back = await connect(browser, { page: offer(), answer: "error=access_denied" })
+
+    expect(await ask(browser, readLocation(back)!)).toBe(`${STEP}&connection=declined`)
+  })
+
+  it("doesn't stop someone who signs in to their terminal", async () => {
+    const browser = openBrowser()
+
+    expect(await ask(browser, offer("/terminal"))).toBe(`${ADDRESS}/terminal`)
+    expect(await ask(browser)).toBe(STEP)
+  })
+
+  it("only leads to the dashboard's own pages", async () => {
+    const browser = openBrowser()
+    await ask(browser)
+
+    expect(await ask(browser, offer("https://evil.example/runs"))).toBe(ADDRESS)
+  })
+})
+
 describe("a way back that isn't right", () => {
   it.each([
     ["error=access_denied", "declined"],

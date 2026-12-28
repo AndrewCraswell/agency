@@ -1082,6 +1082,10 @@ to connect to it.
   other services, to any `SignIn`. So someone who signs in with their organization's own sign-in can still approve in
   their own name. A project knows the address of its service, such as `github.com`, and only that account counts.
   Looking at a run needs none, because each run names its approved pictures.
+- **Someone who signs in with GitHub is asked right away whether Refracto may save their approvals.** Signing in only says who
+  they are. The question comes once in each browser, and "Not now" skips it. Then the first approval asks again. Whoever signs
+  in for their terminal gets no question. GitHub's way back leads through the same address,
+  `/auth/connections/github.com/offer`, so the server knows whether to go on or to say what went wrong.
 - **A connected account stays in the browser**, in an encrypted cookie that only works for the person who connected it. So a
   stolen database holds no key to anybody's code. The price is that people connect once in each browser. A token is renewed only
   when an approval needs it. When GitHub isn't answering, nobody loses their connection. The key for that works once, and a
