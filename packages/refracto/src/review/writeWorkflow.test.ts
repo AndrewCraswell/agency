@@ -206,6 +206,32 @@ describe("letting people start a workflow by hand", () => {
     )
   })
 
+  it("keeps a comment next to a trigger list that starts on the next line", () => {
+    expect(allowManualStart("on: # When to check\n  push:\njobs:\n")).toBe(
+      "on: # When to check\n  push:\n  workflow_dispatch:\njobs:\n"
+    )
+  })
+
+  it("looks at the names of the triggers, not at their settings", () => {
+    const file =
+      "on:\n  push:\n    paths:\n      - .github/workflows/workflow_dispatch.yml\n      - workflow_dispatch\njobs:\n"
+
+    expect(hasManualStart(file)).toBe(false)
+    expect(hasManualStart(allowManualStart(file))).toBe(true)
+    expect(hasManualStart("on:\n  push:\n    paths: [workflow_dispatch.yml]\njobs:\n")).toBe(false)
+  })
+
+  it.each([
+    "on: workflow_dispatch",
+    "on: [push, 'workflow_dispatch'] # Both",
+    "on: { workflow_dispatch: {}, push: {} }",
+    "on: [\n  push,\n  workflow_dispatch\n]",
+    "on:\n- push\n- workflow_dispatch",
+    'on:\n  "workflow_dispatch":\n    inputs: {}'
+  ])("finds it in every way to write triggers: %s", (triggers) => {
+    expect(hasManualStart(`${triggers}\njobs:\n`)).toBe(true)
+  })
+
   it("leaves a file alone that never says when it starts", () => {
     expect(allowManualStart("jobs:\n")).toBe("jobs:\n")
   })
