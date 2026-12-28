@@ -45,14 +45,14 @@ it("looks for a project in every team, and goes back to the person’s own teams
 it("opens a team with what someone looked for, unless that was the team itself", async () => {
   const { page } = await openApp("/projects", { source: createDemoSource({ isCrowded: true }) })
   const search = page.getByRole("searchbox", { name: "Find a project" })
-  const showAll = page.getByRole("button", { name: /^Show all/ })
+  const showAll = page.getByRole("link", { name: /^Show all/ })
 
   await search.fill("service 11")
-  await page.getByRole("button", { name: "Show all 8 projects" }).click()
+  await page.getByRole("link", { name: "Show all 8 projects" }).click()
   await expect.poll(pathOf(page)).toBe("/projects/teams/design-systems")
   await expect.poll(namesOf(page)).toHaveLength(8)
 
-  await page.getByRole("button", { name: "Back to projects" }).click()
+  await page.getByRole("link", { name: "Back to projects" }).click()
   await search.fill("design systems")
   await expect.poll(teamsOf(page)).toEqual(["Design systems"])
   await showAll.click()
@@ -62,7 +62,7 @@ it("opens a team with what someone looked for, unless that was the team itself",
 it("opens the runs of a project with the keyboard", async () => {
   const { page } = await openApp("/projects")
 
-  await page.getByRole("button", { name: "Contoso design system" }).press("Enter")
+  await page.getByRole("link", { name: "Contoso design system" }).press("Enter")
 
   await expect.poll(pathOf(page)).toBe("/runs")
 })
@@ -70,7 +70,7 @@ it("opens the runs of a project with the keyboard", async () => {
 it("loads the app again at the address of another project", async () => {
   const { page } = await openApp("/projects")
 
-  await page.getByRole("button", { name: "Contoso Air booking" }).first().click()
+  await page.getByRole("link", { name: "Contoso Air booking" }).first().click()
 
   await expect.poll(pathOf(page)).toMatch(/^\/projects\/[a-z\d]+\/runs$/)
 })
@@ -95,7 +95,7 @@ it("stays in the open project on the pages with all projects", async () => {
   await expect.poll(teamsOf(page)).toContain("Design systems")
 
   await page
-    .getByRole("button", { name: /^Show all \d+ projects/ })
+    .getByRole("link", { name: /^Show all \d+ projects/ })
     .first()
     .click()
   await expect.poll(pathOf(page)).toMatch(/^\/projects\/shop\/projects\/teams\/[^/]+$/)
@@ -104,8 +104,8 @@ it("stays in the open project on the pages with all projects", async () => {
   await page.reload()
   await expect.poll(namesOf(page)).not.toHaveLength(0)
 
-  await page.getByRole("button", { name: "Back to projects" }).click()
-  await page.getByRole("button", { name: "Contoso design system", exact: true }).click()
+  await page.getByRole("link", { name: "Back to projects" }).click()
+  await page.getByRole("link", { name: "Contoso design system", exact: true }).click()
   await expect.poll(pathOf(page)).toBe("/projects/shop/runs")
   expect(asked.filter((pathname) => pathname.startsWith("/api/"))).toEqual([])
 })
@@ -114,7 +114,7 @@ it("asks for a team outside of any project, because “teams” isn’t one", as
   const { page } = await openApp("/projects/teams/design-systems")
   await expect.poll(namesOf(page)).not.toHaveLength(0)
 
-  await page.getByRole("button", { name: "Back to projects" }).click()
+  await page.getByRole("link", { name: "Back to projects" }).click()
 
   await expect.poll(pathOf(page)).toBe("/projects")
   await expect.poll(teamsOf(page)).toContain("Design systems")

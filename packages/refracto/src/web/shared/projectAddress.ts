@@ -8,3 +8,6 @@ export function readProjectAddress(pathname: string): string {
 
 /** Stays the same until the page loads again, so nothing of one project is left when another one opens. */
 export const projectAddress = readProjectAddress(globalThis.location?.pathname ?? "/")
+
+/** Where the runs of a project are that isn't open. The app loads again there, so that nothing of this one stays in its memory. */
+export const otherProjectUrl = (projectId: string) => `/projects/${projectId}/runs`

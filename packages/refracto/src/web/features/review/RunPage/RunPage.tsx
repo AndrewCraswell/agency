@@ -1,17 +1,18 @@
 import { Button } from "@fluentui/react-components"
 import { DocumentSearch32Regular } from "@fluentui/react-icons"
 import { useDocumentTitle } from "@mantine/hooks"
-import { useNavigate, useParams } from "@tanstack/react-router"
+import { useParams } from "@tanstack/react-router"
 import { describeError } from "../../../shared/api/describeError.ts"
 import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../shared/components/Placeholder/Placeholder.tsx"
+import { usePageLink } from "../../../shared/hooks/usePageLink.ts"
 import { useRun } from "../useRun.ts"
 import { OpenRun } from "./components/OpenRun.tsx"
 
 /** One run, which opens at the first screenshot that needs a decision. */
 export function RunPage() {
   const { runId = "" } = useParams({ strict: false })
-  const navigate = useNavigate()
+  const runsLink = usePageLink({ to: "/runs" })
   const { currentData: run, error, isFetching, refetch } = useRun(runId)
   useDocumentTitle(run ? `${run.title} - Refracto` : "Refracto")
 
@@ -22,7 +23,7 @@ export function RunPage() {
         icon={<DocumentSearch32Regular />}
         title="This run doesn’t exist"
         actions={
-          <Button appearance="primary" onClick={() => navigate({ to: "/runs" })}>
+          <Button as="a" appearance="primary" {...runsLink}>
             Back to runs
           </Button>
         }

@@ -16,7 +16,7 @@ export function PictureListItems({ labelledBy, items, isBundled }: PictureListIt
   const classes = usePictureListItemsStyles()
 
   return (
-    <List aria-labelledby={labelledBy} navigationMode="items" className={mergeClasses(isBundled && classes.bundles)}>
+    <List aria-labelledby={labelledBy} className={mergeClasses(isBundled && classes.bundles)}>
       {isBundled
         ? Object.entries(groupBy([...items], ({ title }) => title)).map(([title, own]) => (
             <PictureListBundle key={title} title={title} items={own} />

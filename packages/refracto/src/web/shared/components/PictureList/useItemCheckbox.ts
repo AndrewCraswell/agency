@@ -33,8 +33,8 @@ export function useItemCheckbox(name: string, selection: ItemSelection | undefin
       onChange: (_, { checked }) => onSelect(checked === true)
     },
     onKeyDown(event) {
-      if (event.key === " " && event.target === event.currentTarget) {
-        // Keeps the list where it is, and the item closed.
+      if (event.key === " " && !(event.target instanceof HTMLInputElement)) {
+        // Keeps the list where it is, and a line of several items closed.
         event.preventDefault()
         onSelect(isSelected !== true)
       }

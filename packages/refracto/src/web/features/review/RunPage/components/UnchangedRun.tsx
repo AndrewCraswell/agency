@@ -1,9 +1,9 @@
 import { Button } from "@fluentui/react-components"
-import { useNavigate } from "@tanstack/react-router"
 import type { RunDetails } from "../../../../../review/model.ts"
 import { PictureFan } from "../../../../shared/components/PictureFan/PictureFan.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 import { StatusIcon } from "../../../../shared/components/StatusIcon/StatusIcon.tsx"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { NotCapturedStories } from "./NotCapturedStories.tsx"
 import { useUnchangedRunStyles } from "./UnchangedRun.styles.ts"
 
@@ -12,7 +12,8 @@ export interface UnchangedRunProps {
 }
 
 export function UnchangedRun({ run }: UnchangedRunProps) {
-  const navigate = useNavigate()
+  const runsLink = usePageLink({ to: "/runs" })
+  const libraryLink = usePageLink({ to: "/library" })
   const classes = useUnchangedRunStyles()
 
   return (
@@ -22,10 +23,12 @@ export function UnchangedRun({ run }: UnchangedRunProps) {
         title="Nothing changed"
         actions={
           <>
-            <Button appearance="primary" onClick={() => navigate({ to: "/runs" })}>
+            <Button as="a" appearance="primary" {...runsLink}>
               Back to runs
             </Button>
-            <Button onClick={() => navigate({ to: "/library" })}>Open the library</Button>
+            <Button as="a" {...libraryLink}>
+              Open the library
+            </Button>
           </>
         }
       >

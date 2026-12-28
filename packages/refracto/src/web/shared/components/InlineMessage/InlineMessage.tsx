@@ -8,14 +8,18 @@ import {
 } from "@fluentui/react-components"
 import { Dismiss20Regular } from "@fluentui/react-icons"
 import type { ReactNode } from "react"
+import type { PageLink } from "../../hooks/usePageLink.ts"
 import { Hint } from "../Hint/Hint.tsx"
 import { useInlineMessageStyles } from "./InlineMessage.styles.ts"
 
 export interface InlineMessageProps {
   intent: MessageBarIntent
   title?: string
-  /** A button, or a link to another website. */
-  action?: { label: string; onClick: () => void } | { label: string; href: string; opensTab?: boolean }
+  /** A button, a link to a page of the app, or a link to another website. */
+  action?:
+    | { label: string; onClick: () => void }
+    | { label: string; link: PageLink }
+    | { label: string; href: string; opensTab?: boolean }
   /** Left out for messages that have to stay. */
   onDismiss?: () => void
   children?: ReactNode
@@ -42,6 +46,11 @@ export function InlineMessage({ intent, title, action, onDismiss, children }: In
         >
           {action && "onClick" in action && (
             <Button size="small" onClick={action.onClick}>
+              {action.label}
+            </Button>
+          )}
+          {action && "link" in action && (
+            <Button as="a" {...action.link} size="small">
               {action.label}
             </Button>
           )}

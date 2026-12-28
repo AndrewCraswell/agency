@@ -1,6 +1,6 @@
 import { Button } from "@fluentui/react-components"
-import { useNavigate } from "@tanstack/react-router"
 import { describeError } from "../../../../shared/api/describeError.ts"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { FirstScene } from "../../components/FirstScene.tsx"
 import { SignInLayout } from "../../components/SignInLayout.tsx"
 import { useNewOrganizationPageStyles } from "../NewOrganizationPage.styles.ts"
@@ -14,7 +14,7 @@ export interface LoadProblemProps {
 
 export function LoadProblem({ error, isRetrying, onRetry }: LoadProblemProps) {
   const classes = useNewOrganizationPageStyles()
-  const navigate = useNavigate()
+  const projectsLink = usePageLink({ to: "/projects" })
   const { message, isNotImplemented } = describeError(error)
 
   return (
@@ -25,7 +25,7 @@ export function LoadProblem({ error, isRetrying, onRetry }: LoadProblemProps) {
     >
       <div className={classes.buttons}>
         {isNotImplemented ? (
-          <Button size="large" onClick={() => navigate({ to: "/projects" })}>
+          <Button as="a" size="large" {...projectsLink}>
             All projects
           </Button>
         ) : (

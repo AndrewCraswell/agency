@@ -1,10 +1,10 @@
 import { Avatar, Button, Card, Subtitle2 } from "@fluentui/react-components"
-import { useNavigate } from "@tanstack/react-router"
 import { plural } from "../../../../../plural.ts"
-import type { TeamMember } from "../../../../../review/model.ts"
+import type { ComponentSummary, TeamMember } from "../../../../../review/model.ts"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { Thumbnail } from "../../../../shared/components/Thumbnail/Thumbnail.tsx"
 import { useMe } from "../../../../shared/hooks/useMe.ts"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { PLAIN_TINT, tintOf } from "../../../../shared/surfaces.ts"
 import { useMemberCardStyles } from "./MemberCard.styles.ts"
 
@@ -16,7 +16,6 @@ const MOST_PICTURES = 4
 
 export function MemberCard({ member }: MemberCardProps) {
   const classes = useMemberCardStyles()
-  const navigate = useNavigate()
   const { nameOf } = useMe()
   const { person, components, minutesPerReview } = member
   const [first] = components
@@ -29,16 +28,8 @@ export function MemberCard({ member }: MemberCardProps) {
   return (
     <Card className={classes.card}>
       <div className={classes.pictures} style={{ background: first ? tintOf(first.kind) : PLAIN_TINT }}>
-        {components.slice(0, MOST_PICTURES).map(({ id, name, kind, picture }) => (
-          <Button
-            key={id}
-            appearance="transparent"
-            aria-label={name}
-            className={classes.picture}
-            onClick={() => navigate({ to: "/library/$componentId", params: { componentId: id } })}
-          >
-            <Thumbnail picture={picture} kind={kind} width={76} height={58} />
-          </Button>
+        {components.slice(0, MOST_PICTURES).map((component) => (
+          <ComponentPicture key={component.id} {...component} />
         ))}
       </div>
       <div className={classes.person}>
@@ -51,5 +42,18 @@ export function MemberCard({ member }: MemberCardProps) {
         </span>
       </div>
     </Card>
+  )
+}
+
+type ComponentPictureProps = Pick<ComponentSummary, "id" | "kind" | "name" | "picture">
+
+function ComponentPicture({ id, kind, name, picture }: ComponentPictureProps) {
+  const classes = useMemberCardStyles()
+  const link = usePageLink({ to: "/library/$componentId", params: { componentId: id } })
+
+  return (
+    <Button as="a" {...link} appearance="transparent" aria-label={name} className={classes.picture}>
+      <Thumbnail picture={picture} kind={kind} width={76} height={58} />
+    </Button>
   )
 }

@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router"
 import { plural } from "../../../../../plural.ts"
 import type { ComponentSummary } from "../../../../../review/model.ts"
 import { PictureCard } from "../../../../shared/components/PictureCard/PictureCard.tsx"
@@ -9,7 +8,6 @@ export interface ComponentCardProps {
 }
 
 export function ComponentCard({ component }: ComponentCardProps) {
-  const navigate = useNavigate()
   const { id, name, kind, picture, storyCount } = component
 
   return (
@@ -18,7 +16,7 @@ export function ComponentCard({ component }: ComponentCardProps) {
       kind={kind}
       picture={picture}
       fact={plural(storyCount, "story", "stories")}
-      onOpen={() => void navigate({ to: "/library/$componentId", params: { componentId: id } })}
+      address={{ to: "/library/$componentId", params: { componentId: id } }}
     >
       <ComponentHealth component={component} />
     </PictureCard>
