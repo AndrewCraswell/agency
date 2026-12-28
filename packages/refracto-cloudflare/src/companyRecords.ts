@@ -34,6 +34,7 @@ export interface D1Database {
 export type Project = Omit<typeof projects.$inferSelect, "checkedAt" | "createdAt"> & {
   /** The company's ID at WorkOS, which knows who works there. */
   workosOrganizationId: string
+  organizationName: string
 }
 
 type NewProject = Omit<typeof projects.$inferInsert, "id" | "checkedAt" | "createdAt">
@@ -75,6 +76,7 @@ const PROJECT = {
   id: projects.id,
   organizationId: projects.organizationId,
   workosOrganizationId: organizations.workosId,
+  organizationName: organizations.name,
   name: projects.name,
   host: projects.host,
   repositoryId: projects.repositoryId,

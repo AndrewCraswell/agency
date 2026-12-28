@@ -200,6 +200,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     loadProjectUsage: async () => notImplemented("newProjects"),
     deleteProject: async () => notImplemented("newProjects"),
     checkCaptureService: async () => notImplemented("newProjects"),
+    // There is no main branch on a server to protect, and nobody to invite.
+    loadLastSteps: async () => null,
     // Whoever has the files can approve.
     loadReviewAccess: async () => ({ repository: null, folder: null, refusal: null }),
     async loadProject() {

@@ -1,5 +1,5 @@
-import { useNotify } from "../../../shared/hooks/useNotify.tsx"
-import { useSave } from "../../../shared/hooks/useSave.ts"
+import { useNotify } from "./useNotify.tsx"
+import { useSave } from "./useSave.ts"
 
 /** Copies the address of the page, for someone who asks another person to look. */
 export function useCopyLink() {

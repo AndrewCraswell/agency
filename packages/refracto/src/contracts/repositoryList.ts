@@ -6,6 +6,8 @@ export interface RepositoryList {
   listRepositories(accountId: string): Promise<ListedRepository[]>
   /** Opens the main branch of a repository, such as `ada/shop`. */
   openFiles(repository: string): RepositoryFiles
+  /** The names of the checks that a change needs before it gets into this branch. */
+  listRequiredChecks(repository: string, branch: string): Promise<string[]>
   /** Says where a repository is, and what its main branch is called. */
   findPlace(repository: string): Promise<RepositoryPlace>
   /**
@@ -39,6 +41,8 @@ export interface RepositoryPlace {
   /** Its page at the service. */
   url: string
   mainBranch: string
+  /** Whether the person can change what its branches need. */
+  canAdminister: boolean
 }
 
 /** The files on a repository's main branch. */

@@ -33,6 +33,8 @@ export type ReviewObstacle =
 export interface SentMessage {
   title: string
   body?: string
+  /** Where the page goes then, instead of the list of runs. */
+  to?: "/runs/last-steps"
 }
 
 /** Sends a review. If that needs a connected account, it goes on by itself once someone comes back with one. */
@@ -74,11 +76,16 @@ export function useSendReview(run: RunDetails, review: Review, sent?: SentMessag
     }
 
     const isRejecting = Object.values(submission.verdicts).some((shots) => Object.values(shots).includes("rejected"))
-    const answer = sent ?? describeResult(run, isRejecting, findStanding(run, me?.id))
+
+    const { to = "/runs", ...answer } = sent ?? {
+      ...describeResult(run, isRejecting, findStanding(run, me?.id)),
+      to: undefined
+    }
+
     discard(run.id)
     notify(body ? { ...answer, body } : answer)
     inviteGuests({ ...EMPTY_COMMENT, text: review.note, mentions: review.mentions, guests: review.guests })
-    await navigate({ to: "/runs" })
+    await navigate({ to })
 
     return true
   }

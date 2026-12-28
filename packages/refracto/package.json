@@ -34,6 +34,8 @@
     "./contract-tests/*": "./src/contract-tests/*.ts",
     "./contracts/*": "./src/contracts/*.ts",
     "./engine/contentTypes": "./src/engine/contentTypes.ts",
+    "./engine/firstRun": "./src/engine/firstRun.ts",
+    "./engine/mainBranch": "./src/engine/mainBranch.ts",
     "./farm/answerObject": "./src/farm/answerObject.ts",
     "./farm/coordinator": "./src/farm/coordinator.ts",
     "./farm/farmAt": "./src/farm/farmAt.ts",

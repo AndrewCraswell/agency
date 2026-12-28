@@ -57,6 +57,7 @@ export function hostedProjects({ objects, records, members, hosts }: HostedProje
 
     return openProject({
       ...project,
+      audience: { company: project.organizationName, isOpenToEveryone: project.isOpenToEveryone, domain: null },
       host,
       objects: projectObjects(objects, place),
       access: accessByRole({ project, host, members, records }),

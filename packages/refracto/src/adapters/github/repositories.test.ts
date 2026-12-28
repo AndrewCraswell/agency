@@ -167,7 +167,50 @@ it("says where a repository is, and what its main branch is called", async () =>
 
   expect(await github.findPlace("contoso/shop")).toEqual({
     url: "https://github.example/contoso/shop",
-    mainBranch: "trunk"
+    mainBranch: "trunk",
+    canAdminister: false
+  })
+})
+
+it("says who can change the rules of a repository", async () => {
+  const place = { html_url: "https://github.example/contoso/shop", default_branch: "trunk" }
+
+  const github = await openGithub({
+    "/repos/contoso/shop": JSON.stringify({ ...place, permissions: { admin: true, push: true } }),
+    "/repos/contoso/air": JSON.stringify({ ...place, permissions: { admin: false, push: true } })
+  })
+
+  expect((await github.findPlace("contoso/shop")).canAdminister).toBe(true)
+  expect((await github.findPlace("contoso/air")).canAdminister).toBe(false)
+})
+
+describe("the checks that a branch requires", () => {
+  const BRANCH = "/repos/contoso/shop/branches/release%2F1"
+  const RULES = "/repos/contoso/shop/rules/branches/release%2F1?per_page=100"
+
+  it("come from its rules and from the older protection", async () => {
+    const github = await openGithub({
+      [BRANCH]: JSON.stringify({ protection: { required_status_checks: { contexts: ["Test"] } } }),
+      [RULES]: JSON.stringify([
+        { type: "deletion" },
+        { type: "pull_request", parameters: { required_approving_review_count: 1 } },
+        { type: "required_status_checks", parameters: { required_status_checks: [{ context: "shop / Result" }] } }
+      ])
+    })
+
+    expect(await github.listRequiredChecks("contoso/shop", "release/1")).toEqual(["Test", "shop / Result"])
+  })
+
+  it("are none in a repository without either", async () => {
+    const github = await openGithub({ [BRANCH]: JSON.stringify({ protected: false }), [RULES]: "[]" })
+
+    expect(await github.listRequiredChecks("contoso/shop", "release/1")).toEqual([])
+  })
+
+  it("fail when GitHub doesn’t answer, instead of looking like none", async () => {
+    const github = await openGithub({ [BRANCH]: JSON.stringify({ protected: false }) })
+
+    await expect(github.listRequiredChecks("contoso/shop", "release/1")).rejects.toThrow("GitHub answered with 404")
   })
 })
 

@@ -7,6 +7,7 @@ import { Section } from "../../../shared/components/Section/Section.tsx"
 import { HeroSkeleton } from "../../../shared/components/skeletons/HeroSkeleton.tsx"
 import { RowsSkeleton } from "../../../shared/components/skeletons/RowsSkeleton.tsx"
 import { AllRuns } from "./components/AllRuns.tsx"
+import { FinishSetup } from "./components/FinishSetup.tsx"
 import { FirstRun } from "./components/FirstRun.tsx"
 import { StartRunDialog } from "./components/StartRunDialog.tsx"
 import { WaitingForYou } from "./components/WaitingForYou.tsx"
@@ -44,6 +45,7 @@ export function RunsPage() {
       <div className={classes.content}>
         {runs ? (
           <>
+            <FinishSetup runs={runs} />
             <WaitingForYou runs={runs} />
             <AllRuns runs={runs} />
           </>
