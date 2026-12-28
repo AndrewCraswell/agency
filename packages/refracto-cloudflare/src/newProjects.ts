@@ -3,14 +3,14 @@ import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryH
 import type { RepositoryList } from "@better-apps/refracto/contracts/repositoryList"
 import { findStorybooks, type FoundStorybook } from "@better-apps/refracto/review/findStorybooks"
 import { listFolders } from "@better-apps/refracto/review/listFolders"
-import type { NewProjectOptions, ProjectCompany, ProjectStorybook } from "@better-apps/refracto/review/model"
+import type { NewProjectOptions, ProjectOrganization, ProjectStorybook } from "@better-apps/refracto/review/model"
 import { ProjectTakenError } from "@better-apps/refracto/review/projectTaken"
 import { newProjectSchema } from "@better-apps/refracto/review/schemas"
 import { attempted } from "./attempted.ts"
-import type { CompanyRecords, Person } from "./companyRecords.ts"
-import { listCompanies } from "./listCompanies.ts"
+import { listOrganizations } from "./listOrganizations.ts"
 import type { Members } from "./members.ts"
 import { createMemory } from "./memory.ts"
+import type { OrganizationRecords, Person } from "./organizationRecords.ts"
 import {
   disconnected,
   isRefusal,
@@ -47,7 +47,7 @@ export interface NewProjectsOptions {
   /** Where someone lets Refracto into another account there. */
   addAccountUrl: string
   members: Pick<Members, "listRoles">
-  records: Pick<CompanyRecords, "addProject" | "findCompanies" | "findEmployers">
+  records: Pick<OrganizationRecords, "addProject" | "findOrganizations" | "findEmployers">
 }
 
 /** Answers the page where someone creates a project. */
@@ -65,11 +65,11 @@ export function newProjects({ host, addAccountUrl, members, records }: NewProjec
   const recent = createMemory<FoundFiles>({ lifeMs: FILES_LIFE_MS, most: MOST_REPOSITORIES })
 
   /** Only admins see teams that they aren't in, because a team's name can tell about a project that someone shouldn't know. */
-  async function findCompanies(person: Person): Promise<readonly ProjectCompany[]> {
+  async function findOrganizations(person: Person): Promise<readonly ProjectOrganization[]> {
     const roles = await members.listRoles(person.id)
-    const companies = await records.findEmployers(person, Array.from(roles.keys()))
+    const organizations = await records.findEmployers(person, Array.from(roles.keys()))
 
-    return companies.map(({ id, workosId, name, teams }) => {
+    return organizations.map(({ id, workosId, name, teams }) => {
       const role = roles.get(workosId)
 
       return {
@@ -108,10 +108,10 @@ export function newProjects({ host, addAccountUrl, members, records }: NewProjec
   }
 
   async function answerOptions(reviewer: Reviewer): Promise<Response> {
-    const companies = await findCompanies(reviewer)
-    const nothing: NewProjectOptions = { companies, isConnected: false, accounts: [], addAccountUrl }
+    const organizations = await findOrganizations(reviewer)
+    const nothing: NewProjectOptions = { organizations, isConnected: false, accounts: [], addAccountUrl }
 
-    if (!companies.some(({ canCreate }) => canCreate)) {
+    if (!organizations.some(({ canCreate }) => canCreate)) {
       return Response.json(nothing)
     }
 
@@ -175,10 +175,10 @@ export function newProjects({ host, addAccountUrl, members, records }: NewProjec
 
     // A project keeps the name that its repository had when someone created it, so only the ID says which ones are here.
     const { id } = place.answer
-    const companies = await listCompanies({ person: reviewer, members, records })
+    const organizations = await listOrganizations({ person: reviewer, members, records })
 
-    const projects = companies.flatMap((company) =>
-      company.projects.filter((project) => project.host === host.address && project.repositoryId === id)
+    const projects = organizations.flatMap((organization) =>
+      organization.projects.filter((project) => project.host === host.address && project.repositoryId === id)
     )
 
     return Response.json(
@@ -210,16 +210,16 @@ export function newProjects({ host, addAccountUrl, members, records }: NewProjec
       return refuse(400, "Refracto doesn’t understand this project.")
     }
 
-    const { companyId, repository, folder, name, teamIds, isOpenToEveryone } = project
-    const companies = await findCompanies(reviewer)
-    const company = companies.find(({ id, canCreate }) => id === companyId && canCreate)
+    const { organizationId, repository, folder, name, teamIds, isOpenToEveryone } = project
+    const organizations = await findOrganizations(reviewer)
+    const organization = organizations.find(({ id, canCreate }) => id === organizationId && canCreate)
 
-    if (!company) {
-      return refuse(403, "You can’t create projects in this company.")
+    if (!organization) {
+      return refuse(403, "You can’t create projects in this organization.")
     }
 
     // Without this, a project that is only for a deleted team would open for nobody.
-    if (!teamIds.every((teamId) => company.teams.some(({ id }) => id === teamId))) {
+    if (!teamIds.every((teamId) => organization.teams.some(({ id }) => id === teamId))) {
       return refuse(400, "One of these teams is gone, or you aren’t in it anymore. Reload the page.")
     }
 
@@ -247,7 +247,15 @@ export function newProjects({ host, addAccountUrl, members, records }: NewProjec
     }
 
     const projectId = await records.addProject(
-      { organizationId: companyId, name, host: host.address, repositoryId, repository: path, folder, isOpenToEveryone },
+      {
+        organizationId: organizationId,
+        name,
+        host: host.address,
+        repositoryId,
+        repository: path,
+        folder,
+        isOpenToEveryone
+      },
       teamIds
     )
 

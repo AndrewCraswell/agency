@@ -3,7 +3,7 @@
  * `ExpiredConnectionError` when the service doesn't take the person's token any more.
  */
 export interface RepositoryList {
-  /** The accounts that let Refracto in and that the person can see, such as their company's. */
+  /** The accounts that let Refracto in and that the person can see, such as their organization's. */
   listAccounts(): Promise<RepositoryAccount[]>
   /** An account's repositories that the person can see, with the newest changes first. */
   listRepositories(accountId: string): Promise<ListedRepository[]>

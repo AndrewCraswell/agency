@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { screen } from "storybook/test"
-import type { CompanyPeople } from "../../../../review/model.ts"
+import type { OrganizationPeople } from "../../../../review/model.ts"
 import { notImplemented } from "../../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
 import { failsToAnswer, neverAnswers, withNothingWaiting } from "../../../testing/sources.ts"
@@ -33,7 +33,7 @@ export const JustYou: Story = {
 export const ReviewsToLookAt: Story = {
   parameters: {
     source: (demo: ReviewSource): Partial<ReviewSource> => ({
-      listCompanyTeams: async () => ({ ...(await demo.listCompanyTeams()), canChange: false })
+      listOrganizationTeams: async () => ({ ...(await demo.listOrganizationTeams()), canChange: false })
     })
   }
 }
@@ -42,7 +42,7 @@ export const JustYouWithoutInviting: Story = {
   parameters: {
     source: (demo: ReviewSource): Partial<ReviewSource> => ({
       listTeam: async () => (await demo.listTeam()).slice(0, 1),
-      listCompanyTeams: async () => ({ ...(await demo.listCompanyTeams()), canChange: false })
+      listOrganizationTeams: async () => ({ ...(await demo.listOrganizationTeams()), canChange: false })
     })
   }
 }
@@ -51,7 +51,7 @@ export const NotAvailableYet: Story = {
   parameters: {
     source: () => ({
       listTeam: async () => notImplemented("team"),
-      listCompanyTeams: async () => notImplemented("companyTeams")
+      listOrganizationTeams: async () => notImplemented("organizationTeams")
     })
   }
 }
@@ -67,12 +67,12 @@ export const EveryProjectOrNone: Story = {
   parameters: {
     ...teamsPage,
     source: (demo: ReviewSource): Partial<ReviewSource> => ({
-      async listCompanyTeams() {
-        const { teams, ...company } = await demo.listCompanyTeams()
+      async listOrganizationTeams() {
+        const { teams, ...organization } = await demo.listOrganizationTeams()
         const [first, second, third] = teams
 
         return {
-          ...company,
+          ...organization,
           teams: [
             ...(first ? [{ ...first, projectCount: null }] : []),
             ...(second ? [{ ...second, projectCount: 0, pictures: [] }] : []),
@@ -88,7 +88,7 @@ export const TeamsToLookAt: Story = {
   parameters: {
     ...teamsPage,
     source: (demo: ReviewSource): Partial<ReviewSource> => ({
-      listCompanyTeams: async () => ({ ...(await demo.listCompanyTeams()), canChange: false })
+      listOrganizationTeams: async () => ({ ...(await demo.listOrganizationTeams()), canChange: false })
     })
   }
 }
@@ -97,7 +97,7 @@ export const NoTeamYet: Story = {
   parameters: {
     ...teamsPage,
     source: (demo: ReviewSource): Partial<ReviewSource> => ({
-      listCompanyTeams: async () => ({ ...(await demo.listCompanyTeams()), teams: [] })
+      listOrganizationTeams: async () => ({ ...(await demo.listOrganizationTeams()), teams: [] })
     })
   }
 }
@@ -130,25 +130,28 @@ export const TeamNameTaken: Story = {
 }
 
 export const LoadingTeams: Story = {
-  parameters: { ...teamsPage, source: () => ({ listCompanyTeams: neverAnswers }) }
+  parameters: { ...teamsPage, source: () => ({ listOrganizationTeams: neverAnswers }) }
 }
 
 export const TeamsUnavailable: Story = {
-  parameters: { ...teamsPage, source: () => ({ listCompanyTeams: failsToAnswer }) }
+  parameters: { ...teamsPage, source: () => ({ listOrganizationTeams: failsToAnswer }) }
 }
 
 export const TeamsNotAvailableYet: Story = {
-  parameters: { ...teamsPage, source: () => ({ listCompanyTeams: async () => notImplemented("companyTeams") }) }
+  parameters: {
+    ...teamsPage,
+    source: () => ({ listOrganizationTeams: async () => notImplemented("organizationTeams") })
+  }
 }
 
 const peoplePage = { url: "/team?tab=people" }
 
-/** The demo, with something about everyone in the company changed. */
-const withPeople = (change: (people: CompanyPeople) => Partial<CompanyPeople>) => ({
+/** The demo, with something about everyone in the organization changed. */
+const withPeople = (change: (people: OrganizationPeople) => Partial<OrganizationPeople>) => ({
   ...peoplePage,
   source: (demo: ReviewSource): Partial<ReviewSource> => ({
-    async listCompanyPeople() {
-      const people = await demo.listCompanyPeople()
+    async listOrganizationPeople() {
+      const people = await demo.listOrganizationPeople()
 
       return { ...people, ...change(people) }
     }
@@ -170,8 +173,8 @@ export const PeopleToLookAt: Story = {
   parameters: {
     ...peoplePage,
     source: (demo: ReviewSource): Partial<ReviewSource> => ({
-      listCompanyPeople: async () => ({ ...(await demo.listCompanyPeople()), canChange: false }),
-      listCompanyTeams: async () => ({ ...(await demo.listCompanyTeams()), canChange: false })
+      listOrganizationPeople: async () => ({ ...(await demo.listOrganizationPeople()), canChange: false }),
+      listOrganizationTeams: async () => ({ ...(await demo.listOrganizationTeams()), canChange: false })
     })
   }
 }
@@ -247,13 +250,16 @@ export const LastAdmin: Story = {
 }
 
 export const LoadingPeople: Story = {
-  parameters: { ...peoplePage, source: () => ({ listCompanyPeople: neverAnswers }) }
+  parameters: { ...peoplePage, source: () => ({ listOrganizationPeople: neverAnswers }) }
 }
 
 export const PeopleUnavailable: Story = {
-  parameters: { ...peoplePage, source: () => ({ listCompanyPeople: failsToAnswer }) }
+  parameters: { ...peoplePage, source: () => ({ listOrganizationPeople: failsToAnswer }) }
 }
 
 export const PeopleNotAvailableYet: Story = {
-  parameters: { ...peoplePage, source: () => ({ listCompanyPeople: async () => notImplemented("companyPeople") }) }
+  parameters: {
+    ...peoplePage,
+    source: () => ({ listOrganizationPeople: async () => notImplemented("organizationPeople") })
+  }
 }

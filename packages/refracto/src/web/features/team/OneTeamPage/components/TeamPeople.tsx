@@ -1,7 +1,7 @@
 import { Avatar, Body1, Body1Strong, Button, Card } from "@fluentui/react-components"
 import { Dismiss20Regular, PeopleAdd32Regular, PersonAdd20Regular } from "@fluentui/react-icons"
 import { useDisclosure } from "@mantine/hooks"
-import type { CompanyTeamDetails, Person } from "../../../../../review/model.ts"
+import type { OrganizationTeamDetails, Person } from "../../../../../review/model.ts"
 import { useAddTeamPeopleMutation, useRemoveTeamPersonMutation } from "../../../../shared/api/reviewApi.ts"
 import { Hint } from "../../../../shared/components/Hint/Hint.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
@@ -15,7 +15,7 @@ import { AddPeopleDialog } from "./AddPeopleDialog.tsx"
 import { useTeamRowsStyles } from "./teamRows.styles.ts"
 
 export interface TeamPeopleProps {
-  team: CompanyTeamDetails
+  team: OrganizationTeamDetails
 }
 
 export function TeamPeople({ team }: TeamPeopleProps) {

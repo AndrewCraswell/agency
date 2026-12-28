@@ -72,7 +72,7 @@ it("shows every step of both prices, and follows the numbers that someone enters
   await button(page, "Save").click()
 
   await expect.poll(isShown(table.getByText("600 runs × 1,000 stories = 600,000 pictures"))).toBe(true)
-  await expect.poll(isShown(page.getByText("on Refracto’s Team or Company plan"))).toBe(true)
+  await expect.poll(isShown(page.getByText("on Refracto’s Team or Organization plan"))).toBe(true)
 
   await page.reload()
   await expect.poll(isShown(page.getByText("About 600 runs a month, 1,000 stories each"))).toBe(true)

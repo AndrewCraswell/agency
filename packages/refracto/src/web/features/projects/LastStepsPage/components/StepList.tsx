@@ -137,7 +137,7 @@ function describeMerge({ merge, pullRequest, mainBranch }: LastSteps, ageOf: Age
   return pullRequest ? `${pullRequest.title} #${pullRequest.number}` : `${WORKFLOW_PATH} is on ${mainBranch}`
 }
 
-function describeTeam({ company, isOpenToEveryone, domain }: ProjectAudience): DescribedStep {
+function describeTeam({ organization, isOpenToEveryone, domain }: ProjectAudience): DescribedStep {
   const step = { id: "team", icon: <People24Regular /> }
 
   if (domain && isOpenToEveryone) {
@@ -148,7 +148,7 @@ function describeTeam({ company, isOpenToEveryone, domain }: ProjectAudience): D
     ...step,
     isDone: false,
     title: "Invite your team",
-    text: isOpenToEveryone ? `Everyone in ${company} can see this project` : "Only its teams can see this project",
+    text: isOpenToEveryone ? `Everyone in ${organization} can see this project` : "Only its teams can see this project",
     action: <InviteDialog hasIcon={false} />
   }
 }

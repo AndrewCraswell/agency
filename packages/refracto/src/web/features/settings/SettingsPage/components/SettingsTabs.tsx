@@ -2,7 +2,7 @@ import { Tab, TabList } from "@fluentui/react-components"
 import { useMediaQuery } from "@mantine/hooks"
 import { PHONE_QUERY } from "../../../../shared/media.ts"
 import { SETTINGS_PAGES, settingsPages, type SettingsPageName } from "../settingsPages.tsx"
-import { useHasCompany } from "../useHasCompany.ts"
+import { useHasOrganization } from "../useHasOrganization.ts"
 import { useSettingsTabsStyles } from "./SettingsTabs.styles.ts"
 
 export interface SettingsTabsProps {
@@ -15,7 +15,7 @@ const showTab = (tab: HTMLElement | null) => tab?.scrollIntoView({ block: "neare
 /** The pages with settings, where there is no room for a list beside them. */
 export function SettingsTabs({ page, onOpen }: SettingsTabsProps) {
   const classes = useSettingsTabsStyles()
-  const hasCompany = useHasCompany() || page === "company"
+  const hasOrganization = useHasOrganization() || page === "organization"
   const isPhone = useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false })
 
   function handleSelect<Input>(value: Input) {
@@ -34,7 +34,7 @@ export function SettingsTabs({ page, onOpen }: SettingsTabsProps) {
       className={classes.tabs}
       onTabSelect={(_, { value }) => handleSelect(value)}
     >
-      {SETTINGS_PAGES.filter((name) => name !== "company" || hasCompany).map((name) => (
+      {SETTINGS_PAGES.filter((name) => name !== "organization" || hasOrganization).map((name) => (
         <Tab
           key={name}
           ref={name === page ? showTab : undefined}

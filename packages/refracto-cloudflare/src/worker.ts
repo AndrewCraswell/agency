@@ -2,16 +2,16 @@ import { githubAccounts } from "@better-apps/refracto/adapters/github/accounts"
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import { accessByRepository } from "./accessByRepository.ts"
-import { companyPages } from "./companyPages.ts"
-import { companyRecords, type D1Database } from "./companyRecords.ts"
 import { withConnectedAccounts } from "./connectedAccounts.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createDashboard, type DashboardOptions } from "./dashboard.ts"
 import { deletedFiles } from "./deletedFiles.ts"
 import { githubSignIn } from "./githubSignIn.ts"
 import { hostedProjects } from "./hostedProjects.ts"
-import { newCompanies } from "./newCompanies.ts"
+import { newOrganizations } from "./newOrganizations.ts"
 import { newProjects } from "./newProjects.ts"
+import { organizationPages } from "./organizationPages.ts"
+import { organizationRecords, type D1Database } from "./organizationRecords.ts"
 import { projectDetails } from "./projectDetails.ts"
 import { projectLists, type DoLater } from "./projectLists.ts"
 import { openProject } from "./projectPages.ts"
@@ -41,7 +41,7 @@ interface Settings {
 
 /** For the dashboard of one project, where people sign in with GitHub. */
 interface OneProjectSettings {
-  /** The ID of the company or team that the project belongs to. */
+  /** The ID of the organization or team that the project belongs to. */
   ORGANIZATION: string
   PROJECT_ID: string
   /** The project's name in its Refracto config, or in its `package.json`. */
@@ -52,9 +52,9 @@ interface OneProjectSettings {
   FOLDER: string
 }
 
-/** For the dashboard of many companies, where people sign in with WorkOS. */
-interface CompaniesSettings {
-  /** Knows the companies and their projects, and which connections were just renewed. */
+/** For the dashboard of many organizations, where people sign in with WorkOS. */
+interface OrganizationsSettings {
+  /** Knows the organizations and their projects, and which connections were just renewed. */
   DATABASE: D1Database
   WORKOS_CLIENT_ID: string
   /** It is a secret. */
@@ -63,7 +63,7 @@ interface CompaniesSettings {
   GITHUB_APP: string
 }
 
-interface Environment extends Partial<Settings & OneProjectSettings & CompaniesSettings> {
+interface Environment extends Partial<Settings & OneProjectSettings & OrganizationsSettings> {
   /** Who signs people in: `github`, or `workos`. Without it, GitHub does. */
   SIGN_IN?: string
 }
@@ -80,7 +80,7 @@ const SETTINGS = [
 
 const ONE_PROJECT_SETTINGS = ["ORGANIZATION", "PROJECT_ID", "PROJECT", "REPOSITORY", "FOLDER"] as const
 
-const COMPANIES_SETTINGS = ["DATABASE", "WORKOS_CLIENT_ID", "WORKOS_API_KEY", "GITHUB_APP"] as const
+const ORGANIZATIONS_SETTINGS = ["DATABASE", "WORKOS_CLIENT_ID", "WORKOS_API_KEY", "GITHUB_APP"] as const
 
 type Answer = (request: Request, doLater: DoLater) => Promise<Response>
 
@@ -110,14 +110,14 @@ function connect(environment: Environment): Answer | null {
   }
 
   if (environment.SIGN_IN === "workos") {
-    return hasAll(environment, COMPANIES_SETTINGS) ? connectCompanies(environment) : null
+    return hasAll(environment, ORGANIZATIONS_SETTINGS) ? connectOrganizations(environment) : null
   }
 
   return hasAll(environment, ONE_PROJECT_SETTINGS) ? connectOneProject(environment) : null
 }
 
 function listMissing(environment: Environment): string {
-  const needed = [...SETTINGS, ...(environment.SIGN_IN === "workos" ? COMPANIES_SETTINGS : ONE_PROJECT_SETTINGS)]
+  const needed = [...SETTINGS, ...(environment.SIGN_IN === "workos" ? ORGANIZATIONS_SETTINGS : ONE_PROJECT_SETTINGS)]
   const missing = needed.filter((name) => !environment[name]).join(", ")
 
   return `This dashboard isn’t set up yet. Its Worker still needs: ${missing}.`
@@ -161,12 +161,12 @@ function connectOneProject(environment: Settings & OneProjectSettings): Answer {
   return answerBoth(site, dashboard)
 }
 
-function connectCompanies(environment: Environment & Settings & CompaniesSettings): Answer {
+function connectOrganizations(environment: Environment & Settings & OrganizationsSettings): Answer {
   const { ADDRESS: address, SIGN_IN_SECRET: secret, PROJECT_ID: firstProject } = environment
   const github = githubHost()
   const workos = connectWorkos({ clientId: environment.WORKOS_CLIENT_ID, apiKey: environment.WORKOS_API_KEY })
 
-  const records = companyRecords(environment.DATABASE)
+  const records = organizationRecords(environment.DATABASE)
   const members = workosMembers(workos)
 
   const objects = r2Binding(environment.BUCKET)
@@ -219,8 +219,8 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
       }
     }),
     details: projectDetails({ records, members, hosts, onChange: projects.forget }),
-    companies: newCompanies({ workos, records }),
-    company: companyPages({ workos, records, members }),
+    organizations: newOrganizations({ workos, records }),
+    organization: organizationPages({ workos, records, members }),
     async findProject(asked) {
       const id = asked ?? firstProject
 

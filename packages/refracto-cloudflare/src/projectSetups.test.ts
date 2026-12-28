@@ -3,12 +3,12 @@ import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import type { RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import type { RepositoryList } from "@better-apps/refracto/contracts/repositoryList"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
-import { companyRecords, type CompanyRecords } from "./companyRecords.ts"
 import { accountAt } from "./fixtures/accounts.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import { repositoriesWith } from "./fixtures/repositories.ts"
 import { run } from "./fixtures/shopRun.ts"
+import { organizationRecords, type OrganizationRecords } from "./organizationRecords.ts"
 import { projectSetups, type ProjectSetups } from "./projectSetups.ts"
 import { r2Binding } from "./r2Binding.ts"
 import type { Role } from "./role.ts"
@@ -26,7 +26,7 @@ const FILES = {
 
 const NO_PROJECT = { message: "There is no such project, or you can’t open it." }
 
-let records: CompanyRecords
+let records: OrganizationRecords
 let roles: Map<string, Role | "inactive">
 let access: RepositoryAccess | "expired" | null
 let repositories: RepositoryList
@@ -41,7 +41,7 @@ let deleted: string[]
 let tokens: string[]
 
 beforeEach(async () => {
-  records = companyRecords(await memoryDatabase())
+  records = organizationRecords(await memoryDatabase())
   roles = new Map([
     ["ada", "admin"],
     ["bob", "reviewer"],

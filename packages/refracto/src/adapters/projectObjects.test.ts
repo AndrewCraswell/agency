@@ -12,8 +12,8 @@ const contoso = { organization: "contoso", project: "shop" }
 testObjectStore("projectObjects", async () => projectObjects(memoryObjects(), contoso))
 
 it.each([
-  ["another company's project", { organization: "fabrikam", project: "shop" }],
-  ["another project of the same company", { organization: "contoso", project: "blog" }],
+  ["another organization's project", { organization: "fabrikam", project: "shop" }],
+  ["another project of the same organization", { organization: "contoso", project: "blog" }],
   ["a project whose ID starts the same", { organization: "contoso", project: "shop2" }]
 ])("keeps everything apart from %s", async (_name, place) => {
   const objects = memoryObjects()

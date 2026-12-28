@@ -47,7 +47,7 @@ const stopCountdown = () => {
   )
 }
 
-const NO_ACCOUNT = "There’s no account for this email address. Ask your company’s admin to invite you."
+const NO_ACCOUNT = "There’s no account for this email address. Ask your organization’s admin to invite you."
 
 const byEmail = { url: "/sign-in?by=email" }
 

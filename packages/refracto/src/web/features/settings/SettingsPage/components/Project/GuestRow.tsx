@@ -1,5 +1,5 @@
 import { Body1, Body1Strong } from "@fluentui/react-components"
-import type { CompanyPerson } from "../../../../../../review/model.ts"
+import type { OrganizationPerson } from "../../../../../../review/model.ts"
 import { Quiet } from "../../../../../shared/components/Quiet/Quiet.tsx"
 import { afterVerb, formatAge } from "../../../../../shared/format.ts"
 import { useNow } from "../../../../../shared/hooks/useNow.ts"
@@ -10,12 +10,12 @@ import { PersonPicture } from "../../../../team/TeamPage/components/PersonPictur
 import { useGuestsStyles } from "./Guests.styles.ts"
 
 export interface GuestRowProps {
-  company: string
-  guest: CompanyPerson
+  organization: string
+  guest: OrganizationPerson
   canChange: boolean
 }
 
-export function GuestRow({ company, guest, canChange }: GuestRowProps) {
+export function GuestRow({ organization, guest, canChange }: GuestRowProps) {
   const classes = useGuestsStyles()
   const now = useNow()
   const { name, role, joinedAt, expiresAt } = guest
@@ -29,7 +29,7 @@ export function GuestRow({ company, guest, canChange }: GuestRowProps) {
         {joinedAt && <Quiet>Joined {afterVerb(formatAge(joinedAt, now))}</Quiet>}
       </span>
       <Body1>{roleNames[role]}</Body1>
-      {canChange && <PersonMenu company={company} person={guest} isMe={false} />}
+      {canChange && <PersonMenu organization={organization} person={guest} isMe={false} />}
     </li>
   )
 }

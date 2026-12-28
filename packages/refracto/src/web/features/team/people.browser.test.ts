@@ -8,9 +8,9 @@ const openApp = prepareApp()
 const PEOPLE = "/team?tab=people"
 
 const findIn = async (source: ReviewSource, email: string) =>
-  (await source.listCompanyPeople()).people.find((person) => person.email === email)
+  (await source.listOrganizationPeople()).people.find((person) => person.email === email)
 
-describe("the people in a company", () => {
+describe("the people in an organization", () => {
   it("can be found by name, by address, and by team", async () => {
     const { page } = await openApp(PEOPLE)
     const rowOf = (name: string) => page.getByRole("row", { name })
@@ -32,12 +32,12 @@ describe("the people in a company", () => {
 
     const { page } = await openApp(PEOPLE, {
       source: {
-        async listCompanyPeople() {
-          const company = await demo.listCompanyPeople()
-          const [first] = company.people
+        async listOrganizationPeople() {
+          const organization = await demo.listOrganizationPeople()
+          const [first] = organization.people
 
           return {
-            ...company,
+            ...organization,
             people: first
               ? Array.from({ length: 120 }, (_, index) => ({ ...first, id: `${index}`, name: `Person ${index + 1}` }))
               : []
@@ -93,7 +93,7 @@ describe("the people in a company", () => {
     await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click()
     await expect.poll(isShown(page.getByRole("row", { name: "Lydia Bauer" }))).toBe(false)
 
-    const team = await source.loadCompanyTeam("internal-tools")
+    const team = await source.loadOrganizationTeam("internal-tools")
     expect(team?.people.map(({ person }) => person.name)).toEqual(["Robert Tolbert", "Erik Nason"])
     expect((await source.findPeople("lydia")).people).toEqual([])
     await expect(source.addTeamPeople("internal-tools", ["lydia"])).rejects.toThrow(
@@ -106,8 +106,8 @@ describe("the people in a company", () => {
 
     const { page } = await openApp(PEOPLE, {
       source: {
-        listCompanyPeople: async () => ({ ...(await demo.listCompanyPeople()), canChange: false }),
-        listCompanyTeams: async () => ({ ...(await demo.listCompanyTeams()), canChange: false })
+        listOrganizationPeople: async () => ({ ...(await demo.listOrganizationPeople()), canChange: false }),
+        listOrganizationTeams: async () => ({ ...(await demo.listOrganizationTeams()), canChange: false })
       }
     })
 
@@ -127,7 +127,7 @@ describe("the people in a company", () => {
     const { page } = await openApp("/team", {
       source: {
         listTeam: async () => (await demo.listTeam()).slice(0, 1),
-        listCompanyTeams: async () => ({ ...(await demo.listCompanyTeams()), canChange: false })
+        listOrganizationTeams: async () => ({ ...(await demo.listOrganizationTeams()), canChange: false })
       }
     })
 
@@ -137,7 +137,7 @@ describe("the people in a company", () => {
 
   it("say so where the list isn’t available", async () => {
     const { page } = await openApp(PEOPLE, {
-      source: { listCompanyPeople: async () => notImplemented("companyPeople") }
+      source: { listOrganizationPeople: async () => notImplemented("organizationPeople") }
     })
 
     await expect.poll(isShown(page.getByText("The list of people isn’t available yet"))).toBe(true)
@@ -179,7 +179,7 @@ describe("a guest", () => {
     await expect.poll(isShown(dialog.getByRole("checkbox", { name: "Cecil Folk" }))).toBe(true)
   })
 
-  it("isn’t offered for a team before, and neither is someone outside the company", async () => {
+  it("isn’t offered for a team before, and neither is someone outside the organization", async () => {
     const { page } = await openApp("/team/booking")
     await page.getByRole("button", { name: "Add people" }).click()
     const dialog = page.getByRole("dialog")
@@ -190,14 +190,16 @@ describe("a guest", () => {
 
   it("counts as a member after that, in teams and as an admin", async () => {
     const source = createDemoSource()
-    await source.changeCompanyPerson("cecil", { isGuest: false })
-    await source.changeCompanyPerson("cecil", { role: "admin", teamIds: ["loyalty"] })
-    await source.changeCompanyPerson("ada", { role: "reviewer" })
-    await source.changeCompanyPerson("mona", { role: "reviewer" })
+    await source.changeOrganizationPerson("cecil", { isGuest: false })
+    await source.changeOrganizationPerson("cecil", { role: "admin", teamIds: ["loyalty"] })
+    await source.changeOrganizationPerson("ada", { role: "reviewer" })
+    await source.changeOrganizationPerson("mona", { role: "reviewer" })
 
-    const team = await source.loadCompanyTeam("loyalty")
+    const team = await source.loadOrganizationTeam("loyalty")
     expect(team?.people.map(({ person, role }) => [person.name, role])).toContainEqual(["Cecil Folk", "admin"])
-    await expect(source.changeCompanyPerson("cecil", { role: "viewer" })).rejects.toThrow("Make someone else an admin")
+    await expect(source.changeOrganizationPerson("cecil", { role: "viewer" })).rejects.toThrow(
+      "Make someone else an admin"
+    )
   })
 })
 
@@ -254,12 +256,12 @@ describe("an invitation", () => {
     const { page } = await openApp(PEOPLE, {
       source: {
         invitePeople,
-        async listCompanyProjects() {
+        async listOrganizationProjects() {
           if (!canAnswer) {
             throw new Error("Refracto isn’t answering.")
           }
 
-          return demo.listCompanyProjects()
+          return demo.listOrganizationProjects()
         }
       }
     })
@@ -280,7 +282,7 @@ describe("an invitation", () => {
   })
 
   it("says what someone from outside can open when there are no projects", async () => {
-    const { page } = await openApp(PEOPLE, { source: { listCompanyProjects: async () => [] } })
+    const { page } = await openApp(PEOPLE, { source: { listOrganizationProjects: async () => [] } })
     await page.getByRole("button", { name: "Invite people" }).click()
     const dialog = page.getByRole("dialog")
     await dialog.getByRole("combobox", { name: "Email addresses" }).fill("amari@fabrikam.org")

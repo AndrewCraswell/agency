@@ -1,7 +1,7 @@
 import { Button } from "@fluentui/react-components"
 import { Folder20Regular, FolderSearch24Regular, Open20Regular } from "@fluentui/react-icons"
 import { useState } from "react"
-import type { ProjectCompany, ProjectStorybook, ListedRepository } from "../../../../../review/model.ts"
+import type { ProjectOrganization, ProjectStorybook, ListedRepository } from "../../../../../review/model.ts"
 import { useFindStorybooksQuery } from "../../../../shared/api/reviewApi.ts"
 import { FolderDialog } from "../../../../shared/components/FolderDialog/FolderDialog.tsx"
 import { LoadError } from "../../../../shared/components/LoadError/LoadError.tsx"
@@ -12,12 +12,12 @@ import { ProjectForm } from "./ProjectForm.tsx"
 
 export interface StorybookStepProps {
   repository: ListedRepository
-  companies: readonly ProjectCompany[]
+  organizations: readonly ProjectOrganization[]
   onChooseOther: () => void
 }
 
 /** Looks for Storybooks in a repository, and lets someone point at one that it didn't find. */
-export function StorybookStep({ repository, companies, onChooseOther }: StorybookStepProps) {
+export function StorybookStep({ repository, organizations, onChooseOther }: StorybookStepProps) {
   const { path, url, canPush } = repository
   // Looking through a large repository takes a while, so it only happens once.
   const query = useFindStorybooksQuery(path, { skip: !canPush, refetchOnFocus: false })
@@ -100,7 +100,7 @@ export function StorybookStep({ repository, companies, onChooseOther }: Storyboo
       repository={path}
       storybooks={storybooks}
       firstChoice={added?.folder ?? null}
-      companies={companies}
+      organizations={organizations}
       folderDialog={folderDialog}
     />
   )

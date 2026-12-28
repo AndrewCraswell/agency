@@ -1,8 +1,8 @@
 import type { TerminalComputer } from "@better-apps/refracto/review/terminalSignIn"
 import { and, eq, gt, inArray, lte, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import type { D1Database } from "./companyRecords.ts"
 import { terminals, terminalSignIns } from "./database/schema.ts"
+import type { D1Database } from "./organizationRecords.ts"
 
 type SignInState = (typeof terminalSignIns.$inferSelect)["state"]
 

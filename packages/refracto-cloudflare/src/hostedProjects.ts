@@ -4,9 +4,9 @@ import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import { accessByRole } from "./accessByRole.ts"
 import { attempted } from "./attempted.ts"
-import type { CompanyRecords, Project } from "./companyRecords.ts"
 import type { Members } from "./members.ts"
 import { createMemory } from "./memory.ts"
+import type { OrganizationRecords, Project } from "./organizationRecords.ts"
 import { MOST_RUNS, openProject, type ProjectPages } from "./projectPages.ts"
 import { fingerprint } from "./projectStates.ts"
 import type { StorybookSite } from "./storybookSite.ts"
@@ -26,7 +26,7 @@ export interface HostedProjectsOptions {
   /** The files of all projects. */
   objects: ObjectStore
   records: Pick<
-    CompanyRecords,
+    OrganizationRecords,
     "findGrants" | "findProject" | "findRemoved" | "findState" | "saveState" | "takeUnchecked"
   >
   members: Members
@@ -34,7 +34,7 @@ export interface HostedProjectsOptions {
   hosts: ReadonlyMap<string, RepositoryHost>
 }
 
-/** Finds the projects of all companies in the database. Each one only gets its own files. */
+/** Finds the projects of all organizations in the database. Each one only gets its own files. */
 export function hostedProjects({ objects, records, members, hosts }: HostedProjectsOptions) {
   const recent = createMemory<Project>({ lifeMs: PROJECT_LIFE_MS })
   const opened = createMemory<ProjectPages>({ lifeMs: Number.POSITIVE_INFINITY, most: 100 })
@@ -60,7 +60,7 @@ export function hostedProjects({ objects, records, members, hosts }: HostedProje
 
     return openProject({
       ...project,
-      audience: { company: project.organizationName, isOpenToEveryone: project.isOpenToEveryone, domain: null },
+      audience: { organization: project.organizationName, isOpenToEveryone: project.isOpenToEveryone, domain: null },
       host,
       objects: projectObjects(objects, place),
       access: accessByRole({ project, host, members, records }),

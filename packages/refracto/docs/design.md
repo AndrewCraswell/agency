@@ -234,8 +234,8 @@ Everything outside of `adapters/github/` asks a contract and doesn't know which 
 - **What only one host can do isn't part of a contract.** Only two commands know GitHub. `refracto ci follow` needs a
   second workflow that GitHub starts [with the code on the main branch](#two-workflows-at-the-same-time), and
   `refracto status --run` reads what the first one saved.
-- **A repository has the address of its host, an ID, and a name.** The ID survives a new name. The address is there because a
-  company's own server has IDs of its own.
+- **A repository has the address of its host, an ID, and a name.** The ID survives a new name. The address is there
+  because an organization's own server has IDs of its own.
 
 Another host needs a folder with an adapter for each of these contracts, and the adapters have to pass the shared tests. It
 also needs a line in each place that chooses a host, its logo, and a template for its pipelines. If it needs more than that,
@@ -349,9 +349,10 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   takes no more decisions on a replaced run, not even from a page that was open before. Decisions that someone hasn't sent
   yet move to the newest run, for every picture that is exactly the same there.
 - **A new project starts with what someone worked on last.** The page chooses the newest repository that they can push to, and
-  its first Storybook without a project. Everything that is missing before that is a page of its own: a company to create
-  it in, the connection to the code, and an account that lets Refracto in. What someone chose is in the address, so it is
-  still there when they come back from GitHub. When another company already has the project, the page says so, but not which one.
+  its first Storybook without a project. Everything that is missing before that is a page of its own: an organization to
+  create it in, the connection to the code, and an account that lets Refracto in. What someone chose is in the address,
+  so it is still there when they come back from GitHub. When another organization already has the project, the page says
+  so, but not which one.
 - **A new project waits on a page with its workflow.** The page writes the whole file, for the folder and for the machines
   that someone chose. When the repository has the file already, it writes one more job, with the indentation of that file.
   GitHub opens with a new file filled in, but it can't do that with a change, so the app copies the job. The choices are
@@ -414,8 +415,8 @@ Upgrading the browser in its own pull request keeps upgrade differences apart fr
 
 In R2, each project has a folder of its own, `<organization>/<project>/`, and the names above are inside it. `projectObjects`
 limits a store to that folder. The code that reads runs, images, and Storybooks only gets the limited store and never learns
-where it is, so it can't mix up two companies. Two projects with the same picture each keep their own copy. Sharing it would
-cost less, but then anyone who knows a picture's hash could open it from another company.
+where it is, so it can't mix up two organizations. Two projects with the same picture each keep their own copy. Sharing
+it would cost less, but then anyone who knows a picture's hash could open it from another organization.
 
 A farm works the same way. The address of every request names the project, and the farm compares that with its own list of
 projects and with the repository that GitHub signed for. Its machines only reach the folder of their own project, and a run
@@ -748,7 +749,7 @@ is no second product to set up, no other tool in CI, and the same people get in.
   [An address for each run](#storybooks-of-forks) lifts this limit.
 - **The dashboard decides who gets in.** Its link carries a signed pass for one run, which moves into a cookie right away and
   lasts 7.5 hours. The pass also names the project. Whoever uploads a run chooses its ID, so someone could otherwise copy the
-  ID of another company's run and open its Storybook with their own pass.
+  ID of another organization's run and open its Storybook with their own pass.
 - **Strangers learn nothing about projects.** Without a pass, the site sends everyone to the dashboard to sign in, whether
   there is such a project or not.
 - **Files at the root of the site work too.** A story that asks for `/logo.png` gets the one from its own Storybook, although
@@ -1039,10 +1040,11 @@ to connect to it.
 
 - **Sign-in** is with GitHub, through Better Auth. The session is an encrypted cookie that lasts 7.5 hours, so there is no
   database.
-- **For several companies, WorkOS signs people in**, with GitHub, Google, or a code by email. One setting switches between the
-  two. The session is an encrypted cookie here too. It holds a pass that works for 5 minutes, which the Worker checks by itself,
-  and a key to get the next one from WorkOS. So a session that ends at WorkOS ends here within 5 minutes, and most requests
-  don't have to ask. When WorkOS doesn't answer, nobody is signed out. They see no data until it does.
+- **For several organizations, WorkOS signs people in**, with GitHub, Google, or a code by email. One setting switches
+  between the two. The session is an encrypted cookie here too. It holds a pass that works for 5 minutes, which the
+  Worker checks by itself, and a key to get the next one from WorkOS. So a session that ends at WorkOS ends here within
+  5 minutes, and most requests don't have to ask. When WorkOS doesn't answer, nobody is signed out. They see no data
+  until it does.
 - **The page for signing in belongs to the app**, so that page and the app's code open for everyone. They contain nothing
   about a project. With GitHub alone, every other page leads straight to GitHub, which rarely asks anything. So only people
   who signed out see the page, and they stay signed out.
@@ -1050,23 +1052,23 @@ to connect to it.
   has no project yet. `signInApi.ts` lists the addresses, and `withoutSignIn.ts` answers them on someone's own computer. The
   status says what the page does next: 400 is another try, 410 a new code, 401 the start, and 429 a minute's wait. The page
   it leads to afterwards comes from a link, so `findPage` only takes one of the same website.
-- **Someone without a company gets from the projects to `/companies/new`.** It is outside the frame with the menu, because
-  nothing there works yet. The page also takes the link of an invitation. `newCompanies.ts` answers it on the server. Whoever
-  sets up a company becomes its first admin.
+- **Someone without an organization gets from the projects to `/organizations/new`.** It is outside the frame with the
+  menu, because nothing there works yet. The page also takes the link of an invitation. `newOrganizations.ts` answers it
+  on the server. Whoever sets up an organization becomes its first admin.
 - **An invitation is open until the person has joined in Refracto.** WorkOS sends the email and lets the address sign in, and
   its link leads to `/invitation`. The table `invitations` keeps the teams, and says who hasn't answered. WorkOS can already
   call an invitation accepted then, because that is the only way in for someone without an account when nobody else may make
   one. The secret from the link is never sent along with a sign-in: WorkOS uses up the invitation when someone comes in with
-  another address first. So a row in `invitations` counts for more than the role at WorkOS: `decideCompanyRole` keeps the
-  person out of every page until they join, and the row says when the invitation ends.
-  Only one request at a time can work on an invitation, because WorkOS and the database can't change in one step. Otherwise
-  someone could join with a role that an admin has just changed. `claims.ts` does this with the column `busy_until`, and the
-  same for changing roles, so that a company never ends up without an admin. A request renews its claim right before each
+  another address first. So a row in `invitations` counts for more than the role at WorkOS: `decideOrganizationRole`
+  keeps the person out of every page until they join, and the row says when the invitation ends. Only one request at a
+  time can work on an invitation, because WorkOS and the database can't change in one step. Otherwise someone could join
+  with a role that an admin has just changed. `claims.ts` does this with the column `busy_until`, and the same for
+  changing roles, so that an organization never ends up without an admin. A request renews its claim right before each
   change, and stops when it took so long that another request has taken over.
-- **A guest has no place in the company at WorkOS.** Their invitation there names no company, and the row in `invitations` says
-  which project it is for. Joining only adds a row to `guests`, so they are never in a list of the company's people at WorkOS.
-  Making them a member gives them a place in the company first and takes the row away after that, so they can always open the
-  project.
+- **A guest has no place in the organization at WorkOS.** Their invitation there names no organization, and the row in
+  `invitations` says which project it is for. Joining only adds a row to `guests`, so they are never in a list of the
+  organization's people at WorkOS. Making them a member gives them a place in the organization first and takes the row
+  away after that, so they can always open the project.
 - **A review that needs a connected account is kept in the tab, and sent once.** Connecting leaves the page. `pendingReview.ts`
   keeps the review for ten minutes with its run and its person, and takes it out before it is sent. So a link that says
   "connected" approves nothing, and nothing is sent twice. The server says why it refuses a review with a `reason` from
@@ -1074,12 +1076,12 @@ to connect to it.
   saved runs: the last few who approved something, so nobody has to ask the repository who works in it.
 - **Who someone is and what they may do are two separate parts.** `SignIn` answers the first question and `ProjectAccess` the
   second, and the dashboard doesn't know how. Today the second one asks the repository: people who can see it can open the
-  dashboard, and people who can push to it can review. A dashboard for several companies asks for the person's role instead, and
-  asks the repository only for people without one.
+  dashboard, and people who can push to it can review. A dashboard for several organizations asks for the person's role
+  instead, and asks the repository only for people without one.
 - **Signing in and connecting an account are two separate things.** `withConnectedAccounts` adds accounts at GitHub, and later at
-  other services, to any `SignIn`. So someone who signs in with their company's own sign-in can still approve in their own name.
-  A project knows the address of its service, such as `github.com`, and only that account counts. Looking at a run needs none,
-  because each run names its approved pictures.
+  other services, to any `SignIn`. So someone who signs in with their organization's own sign-in can still approve in
+  their own name. A project knows the address of its service, such as `github.com`, and only that account counts.
+  Looking at a run needs none, because each run names its approved pictures.
 - **A connected account stays in the browser**, in an encrypted cookie that only works for the person who connected it. So a
   stolen database holds no key to anybody's code. The price is that people connect once in each browser. A token is renewed only
   when an approval needs it. When GitHub isn't answering, nobody loses their connection. The key for that works once, and a
@@ -1089,9 +1091,9 @@ to connect to it.
   person can push there, because the dashboard doesn't keep that anywhere. While GitHub isn't answering, a project says nothing
   instead of guessing. "Use another account" has GitHub ask which one, because it otherwise takes the one that is signed in
   there.
-- **Its database has only what WorkOS doesn't know about companies**: projects, teams, guests, and who was removed. Who works at a company, and
-  as what, stays in WorkOS, so there is one place to change it. One function, `decideRole`, turns both into a role. The pages,
-  the pictures, and the Storybooks all ask it.
+- **Its database has only what WorkOS doesn't know about organizations**: projects, teams, guests, and who was removed.
+  Who works at an organization, and as what, stays in WorkOS, so there is one place to change it. One function,
+  `decideRole`, turns both into a role. The pages, the pictures, and the Storybooks all ask it.
 - **The names of people are the one thing that it copies from WorkOS.** The Projects page shows the first three people of each team, and asking WorkOS for
   each of them would take too long. The database keeps the name that someone has when they sign in, and forgets it when an
   admin removes them and no other team has them.
@@ -1104,22 +1106,23 @@ to connect to it.
   has each run's version, so this takes one request for each project and reads no run. Only a project with other versions than
   last time is worked out again. One look checks up to 200 projects, those that wait the longest first, and each one once a
   minute at most. A check that fails is repeated later.
-- **The Projects page takes one trip to the database**, about 50 ms for a company with 1,000 projects and 40 teams on a laptop.
-  Only the first three projects of each team go to the browser.
+- **The Projects page takes one trip to the database**, about 50 ms for an organization with 1,000 projects and 40 teams
+  on a laptop. Only the first three projects of each team go to the browser.
 - **Every address names its project**, as in `/projects/<id>/runs/<run>`. The dashboard finds the project first, then asks what the
-  person may do there. Only then does it open the project's files, through a store that ends at the project's folder. The company
-  isn't in the address, because the project says which one it belongs to. An ID says nothing about the project and is too long to
-  guess. A project that someone can't open and one that doesn't exist get the same answer.
-- **The database refuses to mix companies too.** A team and its projects have to belong to the same one, so a mistake in the code
-  can't give one company's project to the other's team.
-- **Only admins change what a project is called and who can open it.** Others in the company see both, but only the names of the
-  project's own teams, because another name could tell about a project that they shouldn't know. Guests, and people who come
-  through the repository, get neither. `projectDetails.ts` answers this. The computer that saves a change uses it right away,
-  and the others within a minute. Someone who loses the project this way can look for five more minutes, but can't review.
+  person may do there. Only then does it open the project's files, through a store that ends at the project's folder.
+  The organization isn't in the address, because the project says which one it belongs to. An ID says nothing about the
+  project and is too long to guess. A project that someone can't open and one that doesn't exist get the same answer.
+- **The database refuses to mix organizations too.** A team and its projects have to belong to the same one, so a
+  mistake in the code can't give one organization's project to the other's team.
+- **Only admins change what a project is called and who can open it.** Others in the organization see both, but only the
+  names of the project's own teams, because another name could tell about a project that they shouldn't know. Guests,
+  and people who come through the repository, get neither. `projectDetails.ts` answers this. The computer that saves a
+  change uses it right away, and the others within a minute. Someone who loses the project this way can look for five
+  more minutes, but can't review.
 - **Only admins make, change, and delete teams, but everyone can leave their own.** Someone else sees a team when they are in it, or
   when it has a project that they can open. A deleted team asks what happens to the projects that only it could open: they stay with the
-  admins, or open to everyone in the company. Both happen in one step, so no project is ever open to nobody by accident.
-  `companyTeamPages.ts` answers this.
+  admins, or open to everyone in the organization. Both happen in one step, so no project is ever open to nobody by
+  accident. `organizationTeamPages.ts` answers this.
 - **The app loads again for another project**, instead of switching in place. So nothing of the first project is left in memory.
   What the browser keeps, such as an unfinished review, is saved for each project, because two projects can have a run of the
   same ID.
@@ -1155,12 +1158,13 @@ whether they can open the repository.
 
 [`newProjects.ts`](../../refracto-cloudflare/src/newProjects.ts) answers the page on a hosted dashboard, and saves the project:
 
-- **It takes a role in the company and write access to the repository.** Admins and reviewers can create projects. Without write
-  access, nobody could add the workflow.
+- **It takes a role in the organization and write access to the repository.** Admins and reviewers can create projects.
+  Without write access, nobody could add the workflow.
 - **Only admins can choose teams that they aren't in.** Others don't see those, because a team's name can tell about a project
   that they shouldn't know. An admin can add more teams later.
-- **A folder is one project, in one company.** The database holds the repository's own ID for that, so a new name for the repository
-  changes nothing. When the project is there but closed to someone, they get the same answer as for another company's.
+- **A folder is one project, in one organization.** The database holds the repository's own ID for that, so a new name
+  for the repository changes nothing. When the project is there but closed to someone, they get the same answer as for
+  another organization's.
 
 ## Setting up a project
 
@@ -1170,8 +1174,8 @@ pictures once they are there. Someone who comes back later gets there too. With 
 stays, so that they can still change the workflow.
 [`projectSetups.ts`](../../refracto-cloudflare/src/projectSetups.ts) answers that page.
 
-- **Whoever can create projects in the company can set one up**, if they can open it. Viewers, guests, and people who only
-  come through the repository can't. For them, the card opens the empty list of runs.
+- **Whoever can create projects in the organization can set one up**, if they can open it. Viewers, guests, and people
+  who only come through the repository can't. For them, the card opens the empty list of runs.
 - **Everything from the repository is read with the person's own account.** Nobody sees more of it in Refracto than there. The
   permission to read contents is enough for all of it.
 - **The number of runs is a guess from last month's activity**: pushes, merges, and new branches. GitHub doesn't say which
@@ -1268,7 +1272,7 @@ and a Cloudflare Worker, so it waits for approval to create them.
 | Capture runners | Local Playwright | One shared Linux image | The same image on cloud servers, Playwright Workspaces on Azure |
 | Blob storage | Local folder | Cloudflare R2 | Azure Blob, other S3-compatible |
 | Records | Local files | Runs in Cloudflare R2, baselines on a GitHub branch | |
-| Dashboard | On your own computer | Cloudflare Workers, for one project or for several companies | |
+| Dashboard | On your own computer | Cloudflare Workers, for one project or for several organizations | |
 | CI | Exit codes | GitHub Actions, for any repository | Azure DevOps, generic fallback |
 | Reports | JSON, JUnit | | SARIF |
 | Storybook publishing | | Cloudflare R2, for people who can see the repository | Cloudflare Workers Previews, other hosts |

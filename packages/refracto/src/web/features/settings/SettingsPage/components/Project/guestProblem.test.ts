@@ -2,10 +2,10 @@ import { expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../../../../demo/createDemoSource.ts"
 import { findGuestProblem } from "./guestProblem.ts"
 
-const company = await createDemoSource().listCompanyPeople()
+const organization = await createDemoSource().listOrganizationPeople()
 
 const findProblem = (email: string, projectId = "own") =>
-  findGuestProblem({ email, projectId, ownDomains: ["contoso.com"], company })
+  findGuestProblem({ email, projectId, ownDomains: ["contoso.com"], organization })
 
 it("lets anyone from outside be a guest", () => {
   expect(findProblem("lee@fabrikam.com")).toBeNull()
@@ -23,6 +23,6 @@ it("says where someone is already", () => {
   expect(findProblem("kat@contoso.com")).toBe("kat@contoso.com is already at Contoso.")
 })
 
-it("keeps people of the company from becoming guests", () => {
+it("keeps people of the organization from becoming guests", () => {
   expect(findProblem("lee@contoso.com")).toBe("People at Contoso can’t be guests.")
 })

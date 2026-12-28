@@ -1,7 +1,7 @@
 import { useDocumentTitle, useMediaQuery } from "@mantine/hooks"
 import { Navigate } from "@tanstack/react-router"
 import { sumBy } from "es-toolkit"
-import type { CompanyProjects } from "../../../../review/model.ts"
+import type { OrganizationProjects } from "../../../../review/model.ts"
 import { FirstProject } from "../../../shared/components/FirstProject/FirstProject.tsx"
 import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
 import { NewProjectButton } from "../../../shared/components/NewProjectButton/NewProjectButton.tsx"
@@ -16,13 +16,13 @@ import { useProjectsPageStyles } from "./ProjectsPage.styles.ts"
 import { useFoundProjects } from "./useFoundProjects.ts"
 import { useTeamScope } from "./useTeamScope.ts"
 
-/** Every project that someone can open, by team, in all of their companies. */
+/** Every project that someone can open, by team, in all of their organizations. */
 export function ProjectsPage() {
   const classes = useProjectsPageStyles()
   const isPhone = useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false })
   const { filter, onFilterChange } = useProjectFilter()
-  const { companies, found, error, isFetching, refetch } = useFoundProjects(filter)
-  const teams = companies?.flatMap((company) => company.teams) ?? []
+  const { organizations, found, error, isFetching, refetch } = useFoundProjects(filter)
+  const teams = organizations?.flatMap((organization) => organization.teams) ?? []
 
   const { scope, onScopeChange } = useTeamScope({
     isInTeam: teams.some(({ isMine }) => isMine),
@@ -41,7 +41,7 @@ export function ProjectsPage() {
     />
   )
 
-  if (!companies || !found) {
+  if (!organizations || !found) {
     return (
       <Page title="Projects">
         {problem || (
@@ -53,19 +53,21 @@ export function ProjectsPage() {
     )
   }
 
-  if (companies.length === 0) {
-    return <Navigate to="/companies/new" replace />
+  if (organizations.length === 0) {
+    return <Navigate to="/organizations/new" replace />
   }
 
-  // With several companies, each one is the title of its own projects.
-  const company = companies.length === 1 ? (companies[0]?.name ?? null) : null
-  const canCreate = companies.some((candidate) => candidate.canCreate)
-  const projectCount = sumBy(companies, countProjects)
+  // With several organizations, each one is the title of its own projects.
+  const organization = organizations.length === 1 ? (organizations[0]?.name ?? null) : null
+  const canCreate = organizations.some((candidate) => candidate.canCreate)
+  const projectCount = sumBy(organizations, countProjects)
 
   if (projectCount === 0) {
     return (
-      <Page title="Projects" scope={company}>
-        <div className={classes.content}>{canCreate ? <FirstProject /> : <NoProjects company={company} />}</div>
+      <Page title="Projects" scope={organization}>
+        <div className={classes.content}>
+          {canCreate ? <FirstProject /> : <NoProjects organization={organization} />}
+        </div>
       </Page>
     )
   }
@@ -76,7 +78,7 @@ export function ProjectsPage() {
   const newProject = canCreate && <NewProjectButton appearance="primary" />
 
   return (
-    <Page title="Projects" scope={company} actions={isActionInTitle && newProject}>
+    <Page title="Projects" scope={organization} actions={isActionInTitle && newProject}>
       <div className={classes.content}>
         {hasBar && (
           <ProjectsBar
@@ -89,7 +91,7 @@ export function ProjectsPage() {
         )}
         {problem || (
           <ProjectList
-            companies={found}
+            organizations={found}
             scope={scope}
             filter={filter.trim()}
             onClear={() => onFilterChange("")}
@@ -101,6 +103,6 @@ export function ProjectsPage() {
   )
 }
 
-function countProjects({ teams, projects }: CompanyProjects): number {
+function countProjects({ teams, projects }: OrganizationProjects): number {
   return projects.length + sumBy(teams, ({ projectCount }) => projectCount)
 }

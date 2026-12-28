@@ -1,8 +1,8 @@
 import {
-  useGetCompanyPeopleQuery,
-  useGetCompanyProjectsQuery,
-  useGetCompanyQuery,
-  useGetCompanyTeamsQuery
+  useGetOrganizationPeopleQuery,
+  useGetOrganizationProjectsQuery,
+  useGetOrganizationQuery,
+  useGetOrganizationTeamsQuery
 } from "../../../../shared/api/reviewApi.ts"
 import { useMe } from "../../../../shared/hooks/useMe.ts"
 import { findOutside, listOwnDomains } from "./invitedAddresses.ts"
@@ -13,13 +13,13 @@ import { findOutside, listOwnDomains } from "./invitedAddresses.ts"
  */
 export function useInviteChoices(addresses: readonly string[]) {
   const { me } = useMe()
-  const { data: people } = useGetCompanyPeopleQuery()
-  const company = useGetCompanyQuery()
-  const teams = useGetCompanyTeamsQuery()
-  const projects = useGetCompanyProjectsQuery()
+  const { data: people } = useGetOrganizationPeopleQuery()
+  const organization = useGetOrganizationQuery()
+  const teams = useGetOrganizationTeamsQuery()
+  const projects = useGetOrganizationProjectsQuery()
 
-  if (!company.data || !teams.data || !projects.data) {
-    const failed = [company, teams, projects].filter(({ data, error }) => !data && error !== undefined)
+  if (!organization.data || !teams.data || !projects.data) {
+    const failed = [organization, teams, projects].filter(({ data, error }) => !data && error !== undefined)
 
     return {
       isReady: false,
@@ -38,13 +38,13 @@ export function useInviteChoices(addresses: readonly string[]) {
     } as const
   }
 
-  const { name, domains } = company.data
+  const { name, domains } = organization.data
   const outside = findOutside(addresses, listOwnDomains(domains, me?.email))
   const known = addresses.find((address) => people?.people.some(({ email }) => email?.toLowerCase() === address))
 
   return {
     isReady: true,
-    company: name,
+    organization: name,
     teams: teams.data.teams,
     projects: projects.data,
     isOutside: outside.length > 0,

@@ -18,7 +18,7 @@ it("adds the pictures above a plan, and moves to the next one when that is cheap
 
   expect(usual.chromatic).toMatchObject({ counted: 230_400, plan: { name: "Pro" }, extra: 145_400, price: 1562 })
   expect(all.chromatic).toMatchObject({ extra: 875_000, price: 7399 })
-  expect(all.refracto).toMatchObject({ counted: 960_000, plan: { name: "Company" }, price: 499 })
+  expect(all.refracto).toMatchObject({ counted: 960_000, plan: { name: "Organization" }, price: 499 })
   expect(comparePrices({ ...USAGE, runs: 400 }).all.refracto).toMatchObject({ plan: { name: "Team" }, price: 127 })
 })
 

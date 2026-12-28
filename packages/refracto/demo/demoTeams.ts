@@ -1,5 +1,5 @@
 import { range, sortBy } from "es-toolkit"
-import type { CompanyRole, ProjectSummary, TeamApproval } from "../src/review/model.ts"
+import type { OrganizationRole, ProjectSummary, TeamApproval } from "../src/review/model.ts"
 import { describeChoice, pickPictures } from "../src/review/projects.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { findPerson } from "./demoPeople.ts"
@@ -32,9 +32,9 @@ export interface DemoTeams {
     | "addTeamProjects"
     | "createTeam"
     | "deleteTeam"
-    | "listCompanyProjects"
-    | "listCompanyTeams"
-    | "loadCompanyTeam"
+    | "listOrganizationProjects"
+    | "listOrganizationTeams"
+    | "loadOrganizationTeam"
     | "removeTeamPerson"
     | "removeTeamProject"
     | "renameTeam"
@@ -47,10 +47,10 @@ export interface DemoTeamsOptions {
   /** The ID of the person who is looking. */
   me: string
   /** What people can do. Everyone who isn't in it reviews. */
-  roles: ReadonlyMap<string, CompanyRole>
+  roles: ReadonlyMap<string, OrganizationRole>
   /** Everyone who can be in a team. */
   members: ReadonlySet<string>
-  readCompany: () => string
+  readOrganization: () => string
   listProjects: () => readonly PlacedProject[]
   placeProject: (id: string, place: Pick<PlacedProject, "isOpenToEveryone" | "teamIds">) => void
 }
@@ -70,9 +70,9 @@ const TEAMS: readonly Omit<DemoTeam, "position">[] = [
 
 export const crowdTeamIds = range(CROWD_TEAM_COUNT).map((index) => `team-${index + 1}`)
 
-/** The company's teams. Changes stay until the page is loaded again. */
+/** The organization's teams. Changes stay until the page is loaded again. */
 export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
-  const { isCrowded, me, roles, members, readCompany, listProjects, placeProject } = options
+  const { isCrowded, me, roles, members, readOrganization, listProjects, placeProject } = options
 
   const crowd = isCrowded
     ? crowdTeamIds.map((id, index) => ({ id, name: `Team ${index + 1}`, people: ["robert"] }))
@@ -101,7 +101,7 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
     const stranger = personIds.find((id) => !members.has(id))
 
     if (stranger) {
-      throw new Error(`Invite ${findPerson(stranger).name} to ${readCompany()} first.`)
+      throw new Error(`Invite ${findPerson(stranger).name} to ${readOrganization()} first.`)
     }
   }
 
@@ -164,8 +164,8 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
       })
     },
     actions: {
-      listCompanyTeams: async () => ({
-        company: readCompany(),
+      listOrganizationTeams: async () => ({
+        organization: readOrganization(),
         canChange: true,
         teams: sortBy(teams, [(team) => !isMine(team)]).map((team) => {
           const projects = projectsOf(team.id)
@@ -182,14 +182,14 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
           }
         })
       }),
-      async loadCompanyTeam(id) {
+      async loadOrganizationTeam(id) {
         const team = teams.find((candidate) => candidate.id === id)
 
         return team
           ? {
               id,
               name: team.name,
-              company: readCompany(),
+              organization: readOrganization(),
               position: team.position,
               isMine: isMine(team),
               people: team.people.map((personId) => ({
@@ -206,7 +206,7 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
             }
           : null
       },
-      listCompanyProjects: async () => listProjects().map(({ project }) => describeChoice(project)),
+      listOrganizationProjects: async () => listProjects().map(({ project }) => describeChoice(project)),
       async createTeam({ name, personIds, projectIds }) {
         refuseTaken(name)
         refuseStrangers(personIds)

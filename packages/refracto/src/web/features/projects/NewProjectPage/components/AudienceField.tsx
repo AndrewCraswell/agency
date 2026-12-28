@@ -1,13 +1,13 @@
 import { Dropdown, Field, Option } from "@fluentui/react-components"
 import { Building20Regular, PeopleTeam20Regular } from "@fluentui/react-icons"
-import type { CompanyTeam } from "../../../../../review/model.ts"
+import type { OrganizationTeam } from "../../../../../review/model.ts"
 import { useOptionStyles } from "../../../../shared/components/option.styles.ts"
 import { describeTeamsOnly } from "../NewProjectPage.utils.ts"
 
 export interface AudienceFieldProps {
-  company: string
+  organization: string
   /** The teams that someone chose for the project. */
-  teams: readonly CompanyTeam[]
+  teams: readonly OrganizationTeam[]
   isOpenToEveryone: boolean
   onChange: (isOpenToEveryone: boolean) => void
 }
@@ -15,9 +15,9 @@ export interface AudienceFieldProps {
 const EVERYONE = "everyone"
 const TEAMS = "teams"
 
-export function AudienceField({ company, teams, isOpenToEveryone, onChange }: AudienceFieldProps) {
+export function AudienceField({ organization, teams, isOpenToEveryone, onChange }: AudienceFieldProps) {
   const classes = useOptionStyles()
-  const everyone = `Everyone at ${company}`
+  const everyone = `Everyone at ${organization}`
   const teamsOnly = describeTeamsOnly(teams.map(({ name }) => name))
   // Someone who takes the last team away wouldn't expect the project to open for everyone.
   const isForNobody = !isOpenToEveryone && teams.length === 0

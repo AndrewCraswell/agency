@@ -4,13 +4,13 @@ import type { Role } from "./role.ts"
 import { readRole } from "./workosMembers.ts"
 
 export interface Place {
-  /** The company at WorkOS. */
+  /** The organization at WorkOS. */
   organizationId: string
   userId: string
   role: Role
 }
 
-/** Puts someone into a company at WorkOS with this role, also when they are in it already. */
+/** Puts someone into an organization at WorkOS with this role, also when they are in it already. */
 export async function givePlace(
   { userManagement: users }: Pick<WorkOS, "userManagement">,
   { organizationId, userId, role }: Place,

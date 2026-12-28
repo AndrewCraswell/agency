@@ -11,7 +11,7 @@ const NOTHING: ProjectGrants = {
 
 it.each<[string, Role | null, Partial<ProjectGrants>, Role | null]>([
   ["a stranger can't open an open project", null, { isInAudience: true }, null],
-  ["everyone in the company keeps their role in an open project", "viewer", { isInAudience: true }, "viewer"],
+  ["everyone in the organization keeps their role in an open project", "viewer", { isInAudience: true }, "viewer"],
   ["a project of some teams is closed to the others", "reviewer", {}, null],
   ["an admin sees every project", "admin", {}, "admin"],
   ["a guest gets the role of the invitation", null, { guestRole: "reviewer" }, "reviewer"],
@@ -28,8 +28,8 @@ it.each<[string, Role | null, Partial<ProjectGrants>, Role | null]>([
     { isInvited: true, guestRole: "viewer" },
     "viewer"
   ]
-])("%s", (_, companyRole, grants, expected) => {
-  expect(decideRole(companyRole, { ...NOTHING, ...grants })).toBe(expected)
+])("%s", (_, organizationRole, grants, expected) => {
+  expect(decideRole(organizationRole, { ...NOTHING, ...grants })).toBe(expected)
 })
 
 it.each([

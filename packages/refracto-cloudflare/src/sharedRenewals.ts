@@ -2,8 +2,8 @@ import type { HostAccount } from "@better-apps/refracto/contracts/hostAccounts"
 import { eq, lt } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import { attempted } from "./attempted.ts"
-import type { D1Database } from "./companyRecords.ts"
 import { renewals } from "./database/schema.ts"
+import type { D1Database } from "./organizationRecords.ts"
 import { sealWith } from "./sealed.ts"
 
 /** Longer than a service may take to answer. After that, whoever wanted to renew the connection is gone. */

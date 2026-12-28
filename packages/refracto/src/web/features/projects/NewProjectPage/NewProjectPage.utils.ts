@@ -1,4 +1,4 @@
-import type { CompanyTeam, ProjectStorybook } from "../../../../review/model.ts"
+import type { OrganizationTeam, ProjectStorybook } from "../../../../review/model.ts"
 import { nameOfRepository } from "../../../shared/folders.ts"
 
 /** A folder that someone chose by hand, as if Refracto had found a Storybook there. */
@@ -7,7 +7,7 @@ export function storybookIn(folder: string, repository: string): ProjectStoryboo
 }
 
 /** The teams that a new project starts with. Someone in several has to say which one it is for. */
-export function firstTeams(teams: readonly CompanyTeam[]): readonly string[] {
+export function firstTeams(teams: readonly OrganizationTeam[]): readonly string[] {
   const own = teams.filter(({ isMine }) => isMine)
 
   return own.length === 1 ? own.map(({ id }) => id) : []

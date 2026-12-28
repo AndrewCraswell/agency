@@ -5,17 +5,17 @@ import { CopyButton } from "../../../../shared/components/CopyButton/CopyButton.
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 
 export interface AskAdminProps {
-  company: string | null
+  organization: string | null
 }
 
 /** For someone who can look at projects, but not create any. */
-export function AskAdmin({ company }: AskAdminProps) {
+export function AskAdmin({ organization }: AskAdminProps) {
   const navigate = useNavigate()
 
   return (
     <Placeholder
       icon={<PersonClock24Regular />}
-      title={company ? `Ask an admin of ${company}` : "Ask an admin of your company"}
+      title={organization ? `Ask an admin of ${organization}` : "Ask an admin of your organization"}
       actions={
         <>
           <CopyButton

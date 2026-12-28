@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises"
 import { DatabaseSync } from "node:sqlite"
-import type { D1Database, D1Statement, SqlValue } from "../companyRecords.ts"
+import type { D1Database, D1Statement, SqlValue } from "../organizationRecords.ts"
 
 const MIGRATIONS = new URL("../../migrations/", import.meta.url)
 

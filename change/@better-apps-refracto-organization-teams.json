@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Show an organization's teams, who is in each one, and which projects they can open.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

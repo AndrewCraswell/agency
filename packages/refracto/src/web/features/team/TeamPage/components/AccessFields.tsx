@@ -1,5 +1,5 @@
 import { Dropdown, Field, Option } from "@fluentui/react-components"
-import type { CompanyRole, NamedPlace } from "../../../../../review/model.ts"
+import type { OrganizationRole, NamedPlace } from "../../../../../review/model.ts"
 import { TeamsField } from "../../../../shared/components/TeamsField/TeamsField.tsx"
 import { guestRoles, memberRoles } from "../../roles.ts"
 import { useInviteDialogStyles } from "./InviteDialog.styles.ts"
@@ -7,16 +7,16 @@ import { RoleChoice } from "./RoleChoice.tsx"
 
 /** What the people who are invited can open and do. */
 export interface Access {
-  /** Lets someone from outside open what everyone in the company can. */
+  /** Lets someone from outside open what everyone in the organization can. */
   isMember: boolean
   projectId: string | null
-  role: CompanyRole
+  role: OrganizationRole
   teamIds: readonly string[]
 }
 
 export interface AccessFieldsProps {
   access: Access
-  company: string
+  organization: string
   teams: readonly NamedPlace[]
   projects: readonly NamedPlace[]
   isOutside: boolean
@@ -26,10 +26,10 @@ export interface AccessFieldsProps {
 }
 
 export function AccessFields(props: AccessFieldsProps) {
-  const { access, company, teams, projects, isOutside, isGuest, projectProblem, onChange } = props
+  const { access, organization, teams, projects, isOutside, isGuest, projectProblem, onChange } = props
   const classes = useInviteDialogStyles()
   const project = projects.find(({ id }) => id === access.projectId)
-  const memberLabel = `Same as everyone at ${company}`
+  const memberLabel = `Same as everyone at ${organization}`
 
   return (
     <>

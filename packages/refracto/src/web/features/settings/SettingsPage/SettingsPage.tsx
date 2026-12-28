@@ -4,8 +4,8 @@ import { parseAsStringLiteral, useQueryState } from "nuqs"
 import { Page } from "../../../shared/components/Page/Page.tsx"
 import { useSize } from "../../../shared/hooks/useSize.ts"
 import { AccountSettings } from "./components/Accounts/AccountSettings.tsx"
-import { CompanySettings } from "./components/Company/CompanySettings.tsx"
 import { NotificationSettings } from "./components/Notifications/NotificationSettings.tsx"
+import { OrganizationSettings } from "./components/Organization/OrganizationSettings.tsx"
 import { PreferenceSettings } from "./components/Preferences/PreferenceSettings.tsx"
 import { ProjectSettings } from "./components/Project/ProjectSettings.tsx"
 import { ReviewSettings } from "./components/Reviews/ReviewSettings.tsx"
@@ -41,7 +41,7 @@ export function SettingsPage() {
             {page === "accounts" && <AccountSettings />}
             {page === "reviews" && <ReviewSettings />}
             {page === "project" && <ProjectSettings />}
-            {page === "company" && <CompanySettings />}
+            {page === "organization" && <OrganizationSettings />}
           </div>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { listFolders } from "../src/review/listFolders.ts"
-import type { CompanyTeam, ProjectSummary } from "../src/review/model.ts"
+import type { OrganizationTeam, ProjectSummary } from "../src/review/model.ts"
 import { ProjectTakenError } from "../src/review/projectTaken.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { demoFirstRun, WAITING_FOR_GITHUB } from "./demoFirstRun.ts"
@@ -37,15 +37,15 @@ export interface DemoNewProjects {
 
 export interface DemoNewProjectsOptions {
   isCrowded: boolean
-  readCompany: () => string
-  listTeams: () => readonly CompanyTeam[]
+  readOrganization: () => string
+  listTeams: () => readonly OrganizationTeam[]
   listProjects: () => readonly ProjectSummary[]
 }
 
-/** Lets someone create projects in the demo's company, and set them up. */
+/** Lets someone create projects in the demo's organization, and set them up. */
 export function createDemoNewProjects({
   isCrowded,
-  readCompany,
+  readOrganization,
   listTeams,
   listProjects
 }: DemoNewProjectsOptions): DemoNewProjects {
@@ -62,10 +62,10 @@ export function createDemoNewProjects({
     deleted,
     actions: {
       loadNewProjectOptions: async () => ({
-        companies: [
+        organizations: [
           {
             id: "contoso",
-            name: readCompany(),
+            name: readOrganization(),
             canCreate: true,
             teams: listTeams()
           }

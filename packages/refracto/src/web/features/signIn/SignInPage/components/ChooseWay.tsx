@@ -24,7 +24,7 @@ const SOURCE_CODE_URL = "https://github.com/AndrewCraswell/agency/tree/main/pack
 
 const PROBLEMS = {
   interrupted: "You’re not signed in yet. Try again.",
-  "no-account": "There’s no account for this email address. Ask your company’s admin to invite you."
+  "no-account": "There’s no account for this email address. Ask your organization’s admin to invite you."
 }
 
 const PROVIDERS = {

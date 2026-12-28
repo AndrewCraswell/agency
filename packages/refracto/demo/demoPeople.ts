@@ -5,7 +5,7 @@ import collaboration from "./collaboration.ts"
 const people: readonly Someone[] = collaboration.people
 const groups: readonly PeopleGroupDetails[] = collaboration.groups
 
-/** Who isn't in the company, and can open one project. */
+/** Who isn't in the organization, and can open one project. */
 const guests: readonly Someone[] = [
   {
     id: "cecil",
@@ -18,11 +18,11 @@ const guests: readonly Someone[] = [
   }
 ]
 
-/** The company has more people than the demo knows by name. */
-const COMPANY_SIZE = 412
+/** The organization has more people than the demo knows by name. */
+const ORGANIZATION_SIZE = 412
 const MOST_PEOPLE = 20
 
-/** The IDs of everyone in the company who can be in its teams. */
+/** The IDs of everyone in the organization who can be in its teams. */
 export const createDemoMembers = () => new Set(people.flatMap(({ id, canOpenProject }) => (canOpenProject ? [id] : [])))
 
 /** Everyone whom these IDs belong to, in the demo's own order. */
@@ -52,7 +52,7 @@ export function createDemoPeople(
   components: readonly ComponentReference[],
   members: ReadonlySet<string>
 ): Pick<ReviewSource, "findPeople" | "loadGroup" | "loadPerson"> {
-  // A mention can also find someone who isn't in the company yet, but nobody who was removed from it.
+  // A mention can also find someone who isn't in the organization yet, but nobody who was removed from it.
   const listKnown = () => [...people, ...guests].filter(({ id, canOpenProject }) => !canOpenProject || members.has(id))
 
   return {
@@ -65,7 +65,7 @@ export function createDemoPeople(
       return {
         people: found.slice(0, MOST_PEOPLE),
         groups: groups.filter(({ name }) => matches(name)),
-        count: isVague ? Math.round((COMPANY_SIZE / people.length) * found.length) : found.length
+        count: isVague ? Math.round((ORGANIZATION_SIZE / people.length) * found.length) : found.length
       }
     },
     async loadPerson(id) {

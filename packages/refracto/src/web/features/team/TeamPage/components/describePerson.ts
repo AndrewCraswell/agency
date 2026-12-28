@@ -1,20 +1,20 @@
-import type { CompanyPerson } from "../../../../../review/model.ts"
+import type { OrganizationPerson } from "../../../../../review/model.ts"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MOST_TEAMS = 2
 
 /** Someone who hasn't answered yet only has an address. */
-export function titleOf({ name, email }: CompanyPerson): string {
+export function titleOf({ name, email }: OrganizationPerson): string {
   return name ?? email ?? "Someone"
 }
 
 /** The short name for a sentence about someone. An address stays whole. */
-export function callOf(person: CompanyPerson): string {
+export function callOf(person: OrganizationPerson): string {
   return person.name?.split(" ")[0] ?? titleOf(person)
 }
 
 /** Names the first teams and counts the rest, because someone can be in many. */
-export function describePlaces({ teams, guestOf }: CompanyPerson): string {
+export function describePlaces({ teams, guestOf }: OrganizationPerson): string {
   if (guestOf) {
     return `Guest in ${guestOf.name}`
   }
