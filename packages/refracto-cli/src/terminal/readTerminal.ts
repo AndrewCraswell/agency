@@ -1,8 +1,13 @@
-import type { PictureFormat, Terminal } from "./terminal.ts"
+import type { TextOutput } from "./createLiveLines.ts"
+import type { PictureFormat, Terminal, WindowSize } from "./terminal.ts"
 
 const FULL_COLOR_BITS = 24
 const FEWEST_COLOR_BITS = 4
 const ANSWER_TIMEOUT_MS = 1500
+const CTRL_C = "\u0003"
+
+/** What a shell reports for a command that Ctrl+C stopped. */
+const STOPPED_EXIT_CODE = 130
 const DEFAULT_ROWS = 24
 const DEFAULT_COLUMNS = 80
 
@@ -20,6 +25,9 @@ const QUESTIONS = "\u001B_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\u001B\\\u001B]11;?\u00
 
 type Environment = Readonly<Record<string, string | undefined>>
 
+/** What Node knows about the terminal it writes to. */
+type TerminalOutput = TextOutput & Pick<NodeJS.WriteStream, "columns" | "getColorDepth" | "isTTY" | "rows">
+
 export interface Answers {
   hasKitty: boolean
   hasSixel: boolean
@@ -30,7 +38,7 @@ export interface Answers {
 const NO_ANSWERS: Answers = { hasKitty: false, hasSixel: false, background: null, character: DEFAULT_CHARACTER }
 
 /** Finds out what the terminal can show. A file or another program gets text that needs no terminal. */
-export async function readTerminal(output: NodeJS.WriteStream): Promise<Terminal> {
+export async function readTerminal(output: TerminalOutput): Promise<Terminal> {
   const { env, platform } = process
 
   if (!output.isTTY) {
@@ -43,14 +51,21 @@ export async function readTerminal(output: NodeJS.WriteStream): Promise<Terminal
 
   return {
     isInteractive: true,
-    columns: output.columns || DEFAULT_COLUMNS,
-    rows: output.rows || DEFAULT_ROWS,
+    ...readSize(output),
     colors,
     hasSymbols: hasSymbols(env, platform),
     background: answers.background,
     pictures: colors === "full" && env.REFRACTO_PICTURES !== "off" ? chooseFormat(answers, env, platform) : null,
     character: answers.character
   }
+}
+
+/** Finds out how large the window is now. */
+export function readSize(output: TerminalOutput): WindowSize {
+  // Windows only tells Node about a new size while it reads keys. This makes Node look for itself.
+  process.emit("SIGWINCH", "SIGWINCH")
+
+  return { columns: output.columns || DEFAULT_COLUMNS, rows: output.rows || DEFAULT_ROWS }
 }
 
 /** Logs in CI aren't a terminal, but they show colors. */
@@ -121,7 +136,7 @@ function findBackground(parts: readonly string[]): "dark" | "light" {
   return red * 0.299 + green * 0.587 + blue * 0.114 > 0.5 ? "light" : "dark"
 }
 
-async function ask(input: NodeJS.ReadStream, output: NodeJS.WriteStream): Promise<string> {
+async function ask(input: NodeJS.ReadStream, output: TextOutput): Promise<string> {
   if (!input.isTTY) {
     return ""
   }
@@ -132,7 +147,7 @@ async function ask(input: NodeJS.ReadStream, output: NodeJS.WriteStream): Promis
   const read = (data: Buffer) => {
     answer += data.toString("latin1")
 
-    if (/\[\?[\d;]*c/.test(answer)) {
+    if (/\[\?[\d;]*c/.test(answer) || answer.includes(CTRL_C)) {
       resolve()
     }
   }
@@ -150,6 +165,11 @@ async function ask(input: NodeJS.ReadStream, output: NodeJS.WriteStream): Promis
     input.off("data", read)
     input.setRawMode(false)
     input.pause()
+  }
+
+  if (answer.includes(CTRL_C)) {
+    // While it was asked, the terminal passed the key on instead of stopping the command.
+    process.exit(STOPPED_EXIT_CODE)
   }
 
   return answer

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Let admins rename a project and choose who can open it on a hosted dashboard.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

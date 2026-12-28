@@ -16,7 +16,7 @@ import {
 } from "./screens/drawRun.ts"
 import type { NextCommand } from "./screens/page.ts"
 import { createLiveLines, type TextOutput } from "./terminal/createLiveLines.ts"
-import type { Terminal } from "./terminal/terminal.ts"
+import type { Terminal, WindowSize } from "./terminal/terminal.ts"
 import { findStates, firstLine, readPicture, viewRun } from "./viewRun.ts"
 
 const FRAME_MS = 100
@@ -35,9 +35,15 @@ export interface RunScreen {
   stop(this: void): void
 }
 
+/** The window that a run is shown in. Its size can change at any time. */
+export interface RunWindow extends TextOutput {
+  readSize(this: void): WindowSize
+}
+
 /** Shows a run in a terminal: first what happens, with the pictures as they are taken, and then the result. */
-export function showRun(terminal: Terminal, output: TextOutput): RunScreen {
-  const live = createLiveLines(output)
+export function showRun(firstTerminal: Terminal, output: RunWindow): RunScreen {
+  let terminal = firstTerminal
+  const live = createLiveLines(output, terminal)
   const strip = createStrip(terminal)
   const print = (text: string) => output.write(`${text}\n`)
   const frames = setInterval(draw, FRAME_MS).unref()
@@ -46,10 +52,23 @@ export function showRun(terminal: Terminal, output: TextOutput): RunScreen {
   let captureNote: string | null = null
   let hasHeading = false
 
+  /** Someone can change the size of the window during a run. What is in it then has to be drawn again. */
+  function fitWindow() {
+    const size = output.readSize()
+
+    if (size.columns !== terminal.columns || size.rows !== terminal.rows) {
+      terminal = { ...terminal, ...size }
+      strip.resize(terminal)
+      live.resize(size)
+    }
+  }
+
   function draw() {
     if (!view) {
       return
     }
+
+    fitWindow()
 
     const { captures } = view
     const elapsed = performance.now() - stepStart
@@ -82,6 +101,7 @@ export function showRun(terminal: Terminal, output: TextOutput): RunScreen {
   function stop() {
     clearInterval(frames)
     strip.stop()
+    fitWindow()
     live.clear()
     view = null
   }
@@ -149,7 +169,7 @@ export function showRun(terminal: Terminal, output: TextOutput): RunScreen {
 
 /** Chooses which captured stories people see. Those with news come first, and the newest of them stay. */
 function createStrip(terminal: Terminal) {
-  const count = countStoriesInStrip(terminal)
+  let count = countStoriesInStrip(terminal)
   const seen = new Set<string>()
   let stories: readonly CapturedStory[] = []
   let waiting: { result: StoryResult; blobs: BlobStore }[] = []
@@ -185,6 +205,10 @@ function createStrip(terminal: Terminal) {
   return {
     list: () => stories,
     stop: () => void (isStopped = true),
+    resize(resized: Terminal) {
+      count = countStoriesInStrip(resized)
+      stories = stories.slice(Math.max(0, stories.length - count))
+    },
     add(result: StoryResult, blobs: BlobStore) {
       const isUnchanged = findShownState(result) === "unchanged"
       // A story can be unchanged in one mode, and have news in the next.

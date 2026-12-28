@@ -34,23 +34,39 @@ function createScreen() {
     return true
   }
 
-  return { write, read: () => lines.join("\n") }
+  /** Like a terminal, gives a line several rows when the window gets too narrow for it. */
+  function wrap(columns: number) {
+    const rows = lines.flatMap((line) => line.match(new RegExp(`.{1,${columns}}`, "g")) ?? [""])
+    lines.splice(0, Infinity, ...rows)
+    row = lines.length - 1
+  }
+
+  return { write, wrap, read: () => lines.join("\n") }
 }
 
 function startRun(terminal: Terminal) {
   vi.useFakeTimers()
   onTestFinished(() => void vi.useRealTimers())
   const screen = createScreen()
-  const { report, stop } = showRun(terminal, screen)
+  let size = { columns: terminal.columns, rows: terminal.rows }
+  const { report, stop } = showRun(terminal, { write: screen.write, readSize: () => size })
   onTestFinished(stop)
 
-  return { report, stop, read: screen.read }
+  return {
+    report,
+    stop,
+    read: screen.read,
+    resize: (columns: number, rows: number) => {
+      size = { columns, rows }
+      screen.wrap(columns)
+    }
+  }
 }
 
 it("writes only the lines that changed, and leaves nothing behind", () => {
   const screen = createScreen()
   const write = vi.fn<(text: string) => boolean>(screen.write)
-  const live = createLiveLines({ write })
+  const live = createLiveLines({ write }, { columns: 80, rows: 24 })
   screen.write("above\n")
   live.update(["one", "two", "three"])
   live.update(["one", "2", "three"])
@@ -91,6 +107,47 @@ it("shows how far a run is, and then only its result", async () => {
   expect(read()).toMatch(/^\n +.*Contoso web UI +user\/lydia\/buttons\n\n.*2 pictures of 2 stories/)
   expect(read()).toContain("refracto review")
   expect(read()).not.toContain("Taking pictures")
+})
+
+it("draws a run again when the size of the window changes", async () => {
+  const { report, stop, read, resize } = startRun(otherTerminals.noColor)
+  report({ type: "started", project: "shop", branch: "main" })
+  report({ type: "building", command: "storybook build" })
+  report({ type: "built", ms: 1000 })
+  report({ type: "capturing", total: 40, workers: 2, stories: 40, modes: 1, reason: null })
+
+  for (let index = 0; index < 8; index += 1) {
+    report({ type: "storyCaptured", result: newStory(`card-${index}`), blobs: localFolder("unused") })
+  }
+
+  await vi.advanceTimersByTimeAsync(500)
+  expect(read().match(/card-/g)).toHaveLength(8)
+
+  resize(50, 40)
+  await vi.advanceTimersByTimeAsync(500)
+  expect(read().match(/Built the Storybook/g)).toHaveLength(1)
+  expect(read().match(/Taking pictures/g)).toHaveLength(1)
+  expect(
+    read()
+      .split("\n")
+      .every((line) => line.length <= 50)
+  ).toBe(true)
+
+  // Only the newest stories fit.
+  resize(50, 12)
+  await vi.advanceTimersByTimeAsync(500)
+  expect(read().match(/card-\d/g)).toEqual(["card-5", "card-6", "card-7"])
+
+  stop()
+  expect(read().trimEnd()).toMatch(/shop\s+main$/)
+})
+
+it("shows only the last lines in a window that is too low for all of them", () => {
+  const screen = createScreen()
+  const live = createLiveLines(screen, { columns: 80, rows: 3 })
+  live.update(["one", "two", "three"])
+
+  expect(screen.read()).toBe("two\nthree\n")
 })
 
 it("takes its progress away when a run stops early", async () => {

@@ -1,7 +1,7 @@
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import type { RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
-import type { CompanyProjects, ProjectSummary } from "@better-apps/refracto/review/model"
+import type { CompanyProjects, ProjectChange, ProjectSummary } from "@better-apps/refracto/review/model"
 import type { WorkOS } from "@workos-inc/node"
 import { createEmulator, type Emulator } from "@workos/emulate"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
@@ -17,6 +17,7 @@ import { image, picture, run } from "./fixtures/shopRun.ts"
 import { hostedProjects } from "./hostedProjects.ts"
 import { listCompanies } from "./listCompanies.ts"
 import { newCompanies } from "./newCompanies.ts"
+import { projectDetails } from "./projectDetails.ts"
 import { projectLists } from "./projectLists.ts"
 import { projectSetups } from "./projectSetups.ts"
 import { r2Binding } from "./r2Binding.ts"
@@ -163,6 +164,7 @@ function openDashboard() {
     findProject: async (id) => projects.findPages(id ?? shop, site),
     lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site) }),
     setups: projectSetups({ address: ORIGIN, objects, records, members, hosts }),
+    details: projectDetails({ records, members, hosts, onChange: projects.forget }),
     companies: newCompanies({ workos, records })
   })
 }
@@ -867,6 +869,30 @@ it("shows the pictures and signs of a pull request's comment under the project's
   expect(
     (await dashboard(new Request(`${ORIGIN}/projects/${shop}/comment/cards/97b93b9/passed-0-329.svg`))).status
   ).toBe(200)
+})
+
+describe("the settings of a project", () => {
+  const change = (name: string, body: ProjectChange) => send(name, `/projects/${shop}/api/project`, "PATCH", body)
+  const readName = async () => (await (await ask("ada", `/projects/${shop}/api/project`)).json()).name
+
+  it("change what the project is called, on its own pages too", async () => {
+    expect(await readName()).toBe("shop")
+    expect((await change("ada", { name: "Web shop" })).status).toBe(200)
+    expect(await readName()).toBe("Web shop")
+  })
+
+  it("close the project to people without a team", async () => {
+    expect((await change("ada", { isOpenToEveryone: false, teamIds: [] })).status).toBe(200)
+    expect(await Promise.all(["ada", "bob"].map((name) => open(name, shop)))).toEqual([200, 404])
+  })
+
+  it("take no change from another website", async () => {
+    const path = `/projects/${shop}/api/project`
+    const answer = await ask("ada", path, { method: "PATCH", body: JSON.stringify({ name: "Taken" }) })
+
+    expect(answer.status).toBe(403)
+    expect(await readName()).toBe("shop")
+  })
 })
 
 describe("a project without runs", () => {
