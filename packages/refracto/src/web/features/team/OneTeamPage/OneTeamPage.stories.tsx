@@ -83,6 +83,16 @@ export const PersonRemoved: Story = {
 
 export const RenamingTheTeam: Story = { play: pickFromMenu("Rename", "Rename the team") }
 
+export const RenamingToATakenName: Story = {
+  play: async (context) => {
+    await pickFromMenu("Rename", "Rename the team")?.(context)
+    const field = screen.getByRole("textbox", { name: "Name" })
+    await context.userEvent.clear(field)
+    await context.userEvent.type(field, "Payments")
+    await screen.findByText("There is already a team called Payments.")
+  }
+}
+
 export const DeletingTheTeam: Story = { play: pickFromMenu("Delete", "Delete Booking?") }
 
 export const DeletingASharedTeam: Story = {

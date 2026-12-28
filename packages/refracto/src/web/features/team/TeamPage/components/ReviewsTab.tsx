@@ -11,8 +11,12 @@ import { AssignableRun } from "./AssignableRun.tsx"
 import { InviteDialog } from "./InviteDialog.tsx"
 import { MemberCard } from "./MemberCard.tsx"
 
+export interface ReviewsTabProps {
+  canInvite: boolean
+}
+
 /** Who reviews what, and what is still waiting for someone. */
-export function ReviewsTab() {
+export function ReviewsTab({ canInvite }: ReviewsTabProps) {
   const classes = useTeamPageStyles()
   const { data: team, error, isFetching, refetch } = useGetTeamQuery()
   const { data: runs = [] } = useGetRunsQuery()
@@ -40,8 +44,13 @@ export function ReviewsTab() {
 
   if (team.length <= 1) {
     return (
-      <Placeholder icon={<PeopleAdd32Regular />} title="It’s just you so far" actions={<InviteDialog isPrimary />}>
-        Invite the people who own components. Reviews go to them on their own.
+      <Placeholder
+        icon={<PeopleAdd32Regular />}
+        title="It’s just you so far"
+        actions={canInvite && <InviteDialog isPrimary />}
+      >
+        {canInvite ? "Invite the people who own components." : "An admin can invite the people who own components."}{" "}
+        Reviews go to them on their own.
       </Placeholder>
     )
   }

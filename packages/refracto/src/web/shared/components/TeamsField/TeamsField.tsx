@@ -1,11 +1,11 @@
 import { Dropdown, Field, Option } from "@fluentui/react-components"
 import { PeopleTeam20Regular } from "@fluentui/react-icons"
-import type { CompanyTeam } from "../../../../../review/model.ts"
-import { useOptionStyles } from "../../../../shared/components/option.styles.ts"
+import type { NamedPlace } from "../../../../review/model.ts"
+import { useOptionStyles } from "../option.styles.ts"
 
 export interface TeamsFieldProps {
-  teams: readonly CompanyTeam[]
-  chosen: readonly CompanyTeam[]
+  teams: readonly NamedPlace[]
+  chosen: readonly NamedPlace[]
   onChange: (teamIds: readonly string[]) => void
 }
 
@@ -16,6 +16,7 @@ export function TeamsField({ teams, chosen, onChange }: TeamsFieldProps) {
     <Field label="Teams">
       <Dropdown
         multiselect
+        className={classes.dropdown}
         placeholder="No team"
         value={chosen.map(({ name }) => name).join(", ")}
         selectedOptions={chosen.map(({ id }) => id)}

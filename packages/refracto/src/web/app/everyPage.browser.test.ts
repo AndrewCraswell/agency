@@ -35,6 +35,7 @@ const PAGES = [
   "/accessibility",
   "/accessibility/contrast",
   "/team",
+  "/team?tab=people",
   "/team?tab=teams",
   "/team/booking",
   "/settings",

@@ -6,6 +6,7 @@ const TIME_FIELDS = new Set([
   "changedAt",
   "checkedAt",
   "createdAt",
+  "expiresAt",
   "resolvedAt",
   "startedAt",
   "week"

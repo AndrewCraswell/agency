@@ -7,6 +7,8 @@ import type {
   CompanyChange,
   CompanyDetails,
   CompanyDomain,
+  CompanyPeople,
+  CompanyRole,
   CompanyProjects,
   CompanyTeamDetails,
   CompanyTeams,
@@ -129,6 +131,22 @@ export interface NewTeam {
   projectIds: readonly string[]
 }
 
+export interface NewInvitations {
+  emails: readonly string[]
+  role: CompanyRole
+  teamIds: readonly string[]
+  /** The only project that these people can open. Null for people who join the company. */
+  projectId: string | null
+}
+
+export interface CompanyPersonChange {
+  role?: CompanyRole
+  /** Every team that they are in from now on. */
+  teamIds?: readonly string[]
+  /** Makes a guest a member. A member can't become a guest. */
+  isGuest?: false
+}
+
 /** Everything the review app reads and does. The app's server is the same for every source. */
 export interface ReviewSource {
   /** The projects that the person can open, by company and team. With a text, only those that match it. */
@@ -160,6 +178,14 @@ export interface ReviewSource {
   addTeamProjects(id: string, projectIds: readonly string[]): Promise<void>
   setTeamApproval(id: string, projectId: string, approval: TeamApproval): Promise<void>
   removeTeamProject(id: string, projectId: string): Promise<void>
+  listCompanyPeople(): Promise<CompanyPeople>
+  invitePeople(invitations: NewInvitations): Promise<void>
+  /** Sends the email once more, and gives the person the whole time to answer again. */
+  sendInvitationAgain(id: string): Promise<void>
+  /** Someone always stays admin. */
+  changeCompanyPerson(id: string, change: CompanyPersonChange): Promise<void>
+  /** Also takes back an invitation. What the person approved stays approved. */
+  removeCompanyPerson(id: string): Promise<void>
   acceptInvitation(id: string): Promise<void>
   loadNewProjectOptions(): Promise<NewProjectOptions>
   /** The repositories of an account that the person can see, with the newest changes first. */

@@ -1,7 +1,7 @@
 import { Avatar, Body1, Body1Strong, Button, Card } from "@fluentui/react-components"
 import { Dismiss20Regular, PeopleAdd32Regular, PersonAdd20Regular } from "@fluentui/react-icons"
 import { useDisclosure } from "@mantine/hooks"
-import type { CompanyRole, CompanyTeamDetails, Person } from "../../../../../review/model.ts"
+import type { CompanyTeamDetails, Person } from "../../../../../review/model.ts"
 import { useAddTeamPeopleMutation, useRemoveTeamPersonMutation } from "../../../../shared/api/reviewApi.ts"
 import { Hint } from "../../../../shared/components/Hint/Hint.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
@@ -10,14 +10,13 @@ import { Section } from "../../../../shared/components/Section/Section.tsx"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { useMe } from "../../../../shared/hooks/useMe.ts"
 import { useNotify } from "../../../../shared/hooks/useNotify.tsx"
+import { roleNames } from "../../roles.ts"
 import { AddPeopleDialog } from "./AddPeopleDialog.tsx"
 import { useTeamRowsStyles } from "./teamRows.styles.ts"
 
 export interface TeamPeopleProps {
   team: CompanyTeamDetails
 }
-
-const ROLES: Record<CompanyRole, string> = { admin: "Admin", reviewer: "Reviewer", viewer: "Viewer" }
 
 export function TeamPeople({ team }: TeamPeopleProps) {
   const { id, name, people, isMine, canChange } = team
@@ -63,7 +62,7 @@ export function TeamPeople({ team }: TeamPeopleProps) {
                   </Body1Strong>
                   {person.email && <Quiet isTruncated>{person.email}</Quiet>}
                 </span>
-                <Body1 className={classes.role}>{ROLES[role]}</Body1>
+                <Body1 className={classes.role}>{roleNames[role]}</Body1>
                 {canChange && (
                   <Hint label={isMe(person) ? `Leave ${name}` : `Remove ${person.name}`}>
                     <Button

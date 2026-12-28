@@ -6,6 +6,7 @@ import type {
   CompanyChange,
   CompanyDetails,
   CompanyDomain,
+  CompanyPeople,
   CompanyProjects,
   CompanyTeamDetails,
   CompanyTeams,
@@ -44,9 +45,11 @@ import type {
   ListedRepository
 } from "../../../review/model.ts"
 import type {
+  CompanyPersonChange,
   ConversationChange,
   MessageChange,
   NewConversation,
+  NewInvitations,
   NewMessage,
   NewProject,
   NewTeam,
@@ -59,8 +62,9 @@ import { projectAddress } from "../projectAddress.ts"
 const conversationUrl = (runId: string, conversationId: string) => `/runs/${runId}/conversations/${conversationId}`
 
 /** Projects say which teams they have, and whom they are open to. */
-const TEAM_CHANGES = ["NewProject", "ProjectDetails", "Runs", "Teams"] as const
+const TEAM_CHANGES = ["CompanyPeople", "NewProject", "ProjectDetails", "Runs", "Teams"] as const
 
+const personPath = (id: string) => `/company/people/${encodeURIComponent(id)}`
 const teamPath = (id: string) => `/teams/${encodeURIComponent(id)}`
 
 /** Everything the app reads from the review server and sends to it. */
@@ -70,6 +74,7 @@ export const reviewApi = createApi({
   tagTypes: [
     "Accessibility",
     "Company",
+    "CompanyPeople",
     "Components",
     "Conversations",
     "EmailSettings",
@@ -192,7 +197,10 @@ export const reviewApi = createApi({
       query: () => "/settings/reviews",
       providesTags: ["ReviewSettings"]
     }),
-    findPeople: build.query<PeopleSearch, string>({ query: (text) => ({ url: "/people", params: { text } }) }),
+    findPeople: build.query<PeopleSearch, string>({
+      query: (text) => ({ url: "/people", params: { text } }),
+      providesTags: ["CompanyPeople"]
+    }),
     getPerson: build.query<SomeoneDetails, string>({ query: (id) => `/people/${encodeURIComponent(id)}` }),
     getGroup: build.query<PeopleGroupDetails, string>({ query: (id) => `/groups/${encodeURIComponent(id)}` }),
     search: build.query<SearchResults, SearchQuery>({
@@ -290,7 +298,7 @@ export const reviewApi = createApi({
     updateCompany: build.mutation<void, CompanyChange>({
       query: (body) => ({ url: "/company", method: "PATCH", body }),
       // Projects say which company they are in.
-      invalidatesTags: ["Company", "NewProject", "ProjectDetails", "Runs", "Teams"],
+      invalidatesTags: ["Company", "CompanyPeople", "NewProject", "ProjectDetails", "Runs", "Teams"],
       onQueryStarted(change, { dispatch, queryFulfilled }) {
         const update = dispatch(
           reviewApi.util.updateQueryData("getCompany", undefined, (company) => ({ ...company, ...change }))
@@ -385,6 +393,40 @@ export const reviewApi = createApi({
       }),
       invalidatesTags: TEAM_CHANGES
     }),
+    getCompanyPeople: build.query<CompanyPeople, void>({
+      query: () => "/company/people",
+      providesTags: ["CompanyPeople"]
+    }),
+    invitePeople: build.mutation<void, NewInvitations>({
+      query: (body) => ({ url: "/company/people", method: "POST", body }),
+      invalidatesTags: ["CompanyPeople"]
+    }),
+    sendInvitationAgain: build.mutation<void, string>({
+      query: (id) => ({ url: `${personPath(id)}/invitation`, method: "POST", body: {} }),
+      invalidatesTags: ["CompanyPeople"]
+    }),
+    changeCompanyPerson: build.mutation<void, CompanyPersonChange & { id: string }>({
+      query: ({ id, ...body }) => ({ url: personPath(id), method: "PATCH", body }),
+      invalidatesTags: TEAM_CHANGES,
+      onQueryStarted({ id, role }, { dispatch, queryFulfilled }) {
+        if (!role) {
+          return
+        }
+
+        const update = dispatch(
+          reviewApi.util.updateQueryData("getCompanyPeople", undefined, ({ people, ...company }) => ({
+            ...company,
+            people: people.map((person) => (person.id === id ? { ...person, role } : person))
+          }))
+        )
+
+        queryFulfilled.catch(update.undo)
+      }
+    }),
+    removeCompanyPerson: build.mutation<void, string>({
+      query: (id) => ({ url: personPath(id), method: "DELETE", body: {} }),
+      invalidatesTags: TEAM_CHANGES
+    }),
     // A choice changes on the page right away, and goes back when it can't be saved. So a second one builds on the first.
     updateProject: build.mutation<void, ProjectChange>({
       query: (body) => ({ url: "/project", method: "PATCH", body }),
@@ -470,7 +512,12 @@ export const {
   useAddTeamProjectsMutation,
   useCreateTeamMutation,
   useDeleteTeamMutation,
+  useGetCompanyPeopleQuery,
   useGetCompanyProjectsQuery,
+  useChangeCompanyPersonMutation,
+  useInvitePeopleMutation,
+  useRemoveCompanyPersonMutation,
+  useSendInvitationAgainMutation,
   useGetCompanyTeamQuery,
   useGetCompanyTeamsQuery,
   useRemoveTeamPersonMutation,

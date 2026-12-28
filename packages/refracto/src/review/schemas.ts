@@ -72,6 +72,28 @@ export const newTeamSchema = z.object({
 export const deletedTeamSchema = z.object({ opensTo: z.enum(["admins", "everyone"]) })
 export const teamApprovalSchema = z.object({ approval: z.enum(["can", "must"]) })
 
+const companyRoleSchema = z.enum(["admin", "reviewer", "viewer"])
+
+export const newInvitationsSchema = z
+  .object({
+    emails: z.array(z.email()).min(1),
+    role: companyRoleSchema,
+    teamIds: z.array(z.string()),
+    projectId: z.string().nullable()
+  })
+  .refine(
+    ({ role, teamIds, projectId }) => projectId === null || (role !== "admin" && teamIds.length === 0),
+    "A guest can’t be an admin or in a team."
+  )
+
+export const companyPersonChangeSchema = z
+  .object({
+    role: companyRoleSchema,
+    teamIds: z.array(z.string()),
+    isGuest: z.literal(false)
+  })
+  .partial()
+
 export const projectChangeSchema = z
   .object({
     name: z.string().trim().min(1),
