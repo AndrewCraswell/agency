@@ -11,7 +11,13 @@ const PLAIN_VALUE = /^(?:https:\/\/)?[A-Za-z_][\w./@-]*$/
 const YAML_WORD = /^(?:null|true|false|yes|no|on|off|y|n)$/i
 
 /** The line that starts the list of triggers, with everything that stands on it. */
-const TRIGGERS = /^((?:on|"on"|'on')\s*:)\s*(.*?)(\s+#.*)?$/
+const TRIGGERS = /^((?:on|"on"|'on')\s*:)\s*(?!#)(.*?)(\s+#.*)?$/
+
+/** Where a line of the triggers starts, without comments and empty lines. */
+const TRIGGER_LINE = /^(\s*)(- )?[^\s#]/
+
+/** The name of a trigger as a whole, not as a part of a path or another name. */
+const HAS_MANUAL_START = new RegExp(`(?:^|[\\s,{[])(["']?)${MANUAL_START}\\1\\s*(?:[,:}\\]]|$)`)
 
 export interface WorkflowOptions {
   /** Empty for the top of the repository. */
@@ -107,9 +113,14 @@ function readSetting(line: string, name: string): string | null {
 export function hasManualStart(file: string): boolean {
   const lines = file.split(/\r?\n/)
   const { start, end } = findTriggers(lines)
-  const triggers = lines.slice(start, end).map((line) => line.replace(/(?:^|\s)#.*$/, ""))
+  const [, , value = ""] = TRIGGERS.exec(lines[start] ?? "") ?? []
+  const below = lines.slice(start + 1, end)
+  const indent = below.map((line) => TRIGGER_LINE.exec(line)?.[1]).find((found) => found !== undefined)
 
-  return triggers.some((line) => new RegExp(`\\b${MANUAL_START}\\b`).test(line))
+  // What is further in belongs to a trigger, such as the paths that it looks at.
+  const names = below.filter((line) => TRIGGER_LINE.exec(line)?.[1] === indent)
+
+  return [value, ...names].some((text) => HAS_MANUAL_START.test(text.replace(/\s#.*$/, "")))
 }
 
 /** Lets people start the workflow by hand, and leaves everything else in the file as it is. */
@@ -143,7 +154,7 @@ export function allowManualStart(file: string): string {
   const [, indent = USUAL_INDENT, dash = ""] =
     lines
       .slice(start + 1, end)
-      .map((line) => /^(\s*)(- )?[^\s#]/.exec(line))
+      .map((line) => TRIGGER_LINE.exec(line))
       .find(Boolean) ?? []
 
   return join(lines.toSpliced(end, 0, `${indent}${dash}${MANUAL_START}${dash ? "" : ":"}`))

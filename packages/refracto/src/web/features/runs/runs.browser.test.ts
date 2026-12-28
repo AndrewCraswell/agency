@@ -147,8 +147,11 @@ it("starts a run for a branch that someone looks for, and shows it on top of the
   const branch = dialog.getByRole("combobox", { name: "Branch" })
   await expect.poll(() => branch.inputValue()).toBe("main")
 
+  // The second click closes the list again.
   await branch.click()
-  await branch.fill("toolbar")
+  await branch.click()
+  await page.keyboard.press("End")
+  await page.keyboard.type("toolbar")
   await expect.poll(() => page.getByRole("option").count()).toBe(1)
   await page.getByRole("option", { name: "user/kat/toolbar-icons" }).click()
   await expect.poll(() => branch.inputValue()).toBe("user/kat/toolbar-icons")
