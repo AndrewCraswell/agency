@@ -25,7 +25,8 @@ export function EmailSignIn({ page, onSignedIn, onBack }: EmailSignInProps) {
   const [sendCode, { isLoading }] = useSendCodeMutation()
   const [signIn] = useSignInWithCodeMutation()
   const address = email.trim()
-  const isBadAddress = problem?.status === 400
+  // Nothing is wrong with the address in the second case, but only another one will help.
+  const isBadAddress = problem?.status === 400 || problem?.status === 403
 
   async function handleSend(event: FormEvent) {
     event.preventDefault()
