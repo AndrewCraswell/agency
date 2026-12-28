@@ -80,7 +80,7 @@ A dashboard with one project shows one card. The server of a dashboard for sever
 
 ## Sign in, comments, and approvals
 
-The dashboard that we host moves to [WorkOS](https://workos.com) for sign-in. Whoever hosts Refracto themself keeps
+The dashboard that we host uses [WorkOS](https://workos.com) for sign-in. Whoever hosts Refracto themself keeps
 today's sign-in with GitHub. The features on top use the Better Apps modules. They need a server and a database, so they
 arrive with the hosted record store.
 
