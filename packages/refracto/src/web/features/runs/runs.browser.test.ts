@@ -57,11 +57,11 @@ it("says in one column how each run went", async () => {
   const describeResult = async (title: string) =>
     page.getByRole("row").filter({ hasText: title }).getByRole("gridcell").nth(1).innerText()
 
-  await expect.poll(async () => describeResult("Darker body text")).toMatch(/^Needs review\s+9 screenshots$/)
+  await expect.poll(async () => describeResult("Darker body text")).toBe("Needs review")
   expect(await describeResult("Refresh dialog and buttons")).toMatch(/^Needs review\s+19 of 46 reviewed$/)
   expect(await describeResult("Rounder menus and pickers")).toMatch(/^Changes requested\s+5 of 12 rejected$/)
   expect(await describeResult("Split theme file")).toMatch(/^Couldn’t finish\s+Storybook didn’t build$/)
-  expect(await describeResult("Bigger toast text")).toMatch(/^Approved\s+2 screenshots$/)
+  expect(await describeResult("Bigger toast text")).toBe("Approved")
   expect(await describeResult("Bump Storybook")).toBe("No changes")
   expect(await describeResult("Update icon package")).toBe("Capturing")
   expect(await describeResult("Try rounder dialog corners")).toBe("Replaced")

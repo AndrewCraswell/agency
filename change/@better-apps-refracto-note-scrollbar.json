@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Show no scrollbar below the note of a review, and leave the number of screenshots out of the list of runs.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

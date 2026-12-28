@@ -2,7 +2,7 @@ import type { RunSummary } from "../../../../../review/model.ts"
 import { OutcomeBadge } from "../../../../shared/components/OutcomeBadge/OutcomeBadge.tsx"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { EMPTY_DRAFT, useDrafts } from "../../../../shared/state/drafts.ts"
-import { countWithDraft, describeSize } from "../../../../shared/state/review.ts"
+import { countWithDraft } from "../../../../shared/state/review.ts"
 import { useRunResultStyles } from "./RunResult.styles.ts"
 
 export interface RunResultProps {
@@ -45,5 +45,5 @@ function describeDetails(run: RunSummary, { changed, approved, rejected }: RunSu
 
   const decided = approved + rejected
 
-  return run.outcome === "review" && decided > 0 ? `${decided} of ${changed} reviewed` : describeSize(run)
+  return run.outcome === "review" && decided > 0 ? `${decided} of ${changed} reviewed` : null
 }
