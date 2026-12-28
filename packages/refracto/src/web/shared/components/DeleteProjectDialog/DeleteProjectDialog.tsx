@@ -9,17 +9,19 @@ import {
   DialogTrigger
 } from "@fluentui/react-components"
 import { useNavigate } from "@tanstack/react-router"
-import type { ProjectSetup } from "../../../../../review/model.ts"
-import { useDeleteProjectMutation } from "../../../../shared/api/reviewApi.ts"
-import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
+import { useDeleteProjectMutation } from "../../api/reviewApi.ts"
+import { useAttempt } from "../../hooks/useAttempt.ts"
 import { useDeleteProjectDialogStyles } from "./DeleteProjectDialog.styles.ts"
 
 export interface DeleteProjectDialogProps {
-  setup: Pick<ProjectSetup, "id" | "name" | "repository">
+  project: { id: string; name: string; repository: string }
+  /** There is more to lose than the project's name. */
+  hasRuns?: boolean
   onClose: () => void
 }
 
-export function DeleteProjectDialog({ setup: { id, name, repository }, onClose }: DeleteProjectDialogProps) {
+export function DeleteProjectDialog({ project, hasRuns = false, onClose }: DeleteProjectDialogProps) {
+  const { id, name, repository } = project
   const classes = useDeleteProjectDialogStyles()
   const navigate = useNavigate()
   const attempt = useAttempt()
@@ -36,7 +38,10 @@ export function DeleteProjectDialog({ setup: { id, name, repository }, onClose }
       <DialogSurface className={classes.surface}>
         <DialogBody>
           <DialogTitle>Delete {name}?</DialogTitle>
-          <DialogContent>Nothing changes in {repository}.</DialogContent>
+          <DialogContent>
+            {hasRuns && "Its runs, pictures, and comments will be gone for everyone. "}
+            Nothing changes in {repository}.
+          </DialogContent>
           <DialogActions>
             <DialogTrigger disableButtonEnhancement>
               <Button>Cancel</Button>

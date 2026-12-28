@@ -1,12 +1,11 @@
 import { Skeleton, SkeletonItem, Subtitle1 } from "@fluentui/react-components"
 import { useMediaQuery } from "@mantine/hooks"
+import { FolderRowsSkeleton } from "../../../../shared/components/skeletons/FolderRowsSkeleton.tsx"
 import { SkeletonLine } from "../../../../shared/components/skeletons/SkeletonLine.tsx"
 import { fadeOut, pickWidth, range } from "../../../../shared/components/skeletons/skeletons.utils.ts"
-import { roundPlaceholder } from "../../../../shared/geometry.ts"
 import { useNewProjectSkeletonStyles } from "./NewProjectSkeleton.styles.ts"
 import { STEPS_QUERY, useNewProjectStepsStyles } from "./NewProjectSteps.styles.ts"
 
-const ROW_COUNT = 10
 const CARD_COUNT = 3
 
 export function NewProjectSkeleton() {
@@ -22,7 +21,7 @@ export function NewProjectSkeleton() {
         <Skeleton aria-hidden>
           <SkeletonItem size={32} />
         </Skeleton>
-        <RepositoriesSkeleton />
+        <FolderRowsSkeleton label="Loading repositories" />
       </div>
       {!isNarrow && (
         <div className={classes.storybooks}>
@@ -33,26 +32,6 @@ export function NewProjectSkeleton() {
         </div>
       )}
     </div>
-  )
-}
-
-export function RepositoriesSkeleton() {
-  const classes = useNewProjectSkeletonStyles()
-
-  return (
-    <Skeleton aria-label="Loading repositories" className={classes.rows}>
-      {range(ROW_COUNT).map((index) => (
-        <div key={index} className={classes.row} style={{ opacity: fadeOut(index, ROW_COUNT) }}>
-          <SkeletonItem {...roundPlaceholder} size={20} />
-          <span className={classes.rowName}>
-            <SkeletonLine width={pickWidth([32, 44, 26, 38], index)} height={16} />
-          </span>
-          <span className={classes.rowAge}>
-            <SkeletonLine width="100%" />
-          </span>
-        </div>
-      ))}
-    </Skeleton>
   )
 }
 

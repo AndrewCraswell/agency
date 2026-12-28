@@ -1,10 +1,6 @@
 import { makeStyles, tokens } from "@fluentui/react-components"
 
 export const useNewProjectSkeletonStyles = makeStyles({
-  rows: { display: "grid", gap: "4px" },
-  row: { display: "flex", alignItems: "center", gap: "12px", height: "44px", padding: "0 12px" },
-  rowName: { flex: "1" },
-  rowAge: { width: "64px" },
   cards: { display: "grid", gap: "8px" },
   card: {
     display: "flex",

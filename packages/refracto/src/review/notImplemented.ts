@@ -16,6 +16,7 @@ export const remainingFeatures = {
   newProjects: "Creating projects isn’t available yet",
   nameAndFolder: "Changing the name and the folder isn’t available yet",
   people: "Finding people isn’t available yet",
+  projectDetails: "Changing a project isn’t available yet",
   projectSettings: "Changing project settings here isn’t available yet",
   reviewRules: "Review rules aren’t available yet",
   reviewers: "Choosing reviewers isn’t available yet",

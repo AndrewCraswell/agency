@@ -12,21 +12,20 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@fluentui/react-components"
-import { Folder20Regular } from "@fluentui/react-icons"
-import { Fragment, useState } from "react"
-import { nameOfRepository, pathTo } from "../NewProjectPage.utils.ts"
+import { Fragment, useState, type ReactElement } from "react"
+import { nameOfRepository, pathTo } from "../../folders.ts"
 import { useFolderDialogStyles } from "./FolderDialog.styles.ts"
 import { FolderList } from "./FolderList.tsx"
 
 export interface FolderDialogProps {
   repository: string
-  /** Nothing else is there to choose from, so its button looks like one. */
-  isMain: boolean
+  /** The button that opens it. */
+  children: ReactElement
   onChoose: (folder: string) => void
 }
 
 /** Points at the folder of a Storybook that Refracto didn't find. */
-export function FolderDialog({ repository, isMain, onChoose }: FolderDialogProps) {
+export function FolderDialog({ repository, children, onChoose }: FolderDialogProps) {
   const classes = useFolderDialogStyles()
   const [parent, setParent] = useState("")
   /** Until someone picks a folder in the list, it is the one that is open. At first, that is the top of the repository. */
@@ -39,15 +38,7 @@ export function FolderDialog({ repository, isMain, onChoose }: FolderDialogProps
 
   return (
     <Dialog onOpenChange={() => handleOpenFolder("")}>
-      <DialogTrigger disableButtonEnhancement>
-        {isMain ? (
-          <Button>Choose a folder</Button>
-        ) : (
-          <Button appearance="subtle" icon={<Folder20Regular />}>
-            Choose another folder
-          </Button>
-        )}
-      </DialogTrigger>
+      <DialogTrigger disableButtonEnhancement>{children}</DialogTrigger>
       <DialogSurface className={classes.surface}>
         <DialogBody>
           <DialogTitle>Choose the Storybook’s folder</DialogTitle>

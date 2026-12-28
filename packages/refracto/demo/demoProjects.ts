@@ -49,6 +49,9 @@ export interface DemoProjects {
 
 export interface DemoProjectsOptions {
   name: string
+  /** The folder and the teams of the demo's own project. */
+  folder: string
+  teamIds: readonly string[]
   storyCount: number
   runs: readonly RunSummary[]
   components: readonly ComponentSummary[]
@@ -59,7 +62,8 @@ export interface DemoProjectsOptions {
   deleted: ReadonlySet<string>
 }
 
-const OWN_TEAM = "design-systems"
+export const OWN_TEAM = "design-systems"
+export const OWN_REPOSITORY = "contoso/web-ui"
 const NO_TEAM: Team = { id: "none", name: null, position: 0, isMine: false, people: [] }
 
 export const DEMO_TEAMS: readonly DemoTeam[] = [
@@ -208,13 +212,14 @@ const OUTLINES: readonly DemoProjectOutline[] = [
 ]
 
 /** The demo's own project, and others that only have a card, in a company with teams. */
-export function createDemoProjects({ isCrowded, created, deleted, ...own }: DemoProjectsOptions): DemoProjects {
+export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
+  const { isCrowded, created, deleted, folder, teamIds: ownTeamIds, ...own } = options
   const outlines = [...created, ...OUTLINES, ...(isCrowded ? createCrowd() : [])].filter(({ id }) => !deleted.has(id))
 
   const projects = [
     {
-      teamIds: [OWN_TEAM],
-      project: { ...describeOwnProject(own), repository: "contoso/web-ui", folder: "packages/design-system" }
+      teamIds: ownTeamIds,
+      project: { ...describeOwnProject(own), repository: OWN_REPOSITORY, folder: folder || null }
     },
     ...outlines.map((outline) => ({ teamIds: outline.teamIds, project: describeOutline(outline, own.components) }))
   ]

@@ -21,6 +21,8 @@ import type {
   PeopleSearch,
   Picture,
   Project,
+  ProjectChange,
+  ProjectDetails,
   ProjectSettings,
   ProjectSetup,
   ProjectStorybook,
@@ -143,6 +145,8 @@ export interface ReviewSource {
   /** Says whether someone's own machines answer at this address. */
   checkCaptureService(address: string): Promise<{ answers: boolean }>
   loadProject(): Promise<Project>
+  loadProjectDetails(): Promise<ProjectDetails>
+  updateProject(change: ProjectChange): Promise<void>
   /** Says where reviews go, and whether the person can send one. */
   loadReviewAccess(): Promise<ReviewAccess>
   /** The same for any project. Null when there is no such project, or when the person can't open it. */

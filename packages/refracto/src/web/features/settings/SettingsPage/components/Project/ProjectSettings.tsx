@@ -11,6 +11,8 @@ import { SettingRow } from "../SettingRow.tsx"
 import { SettingRows } from "../SettingRows.tsx"
 import { SettingsProblem } from "../SettingsProblem.tsx"
 import { SettingsSkeleton } from "../SettingsSkeleton.tsx"
+import { DeleteSection } from "./DeleteSection.tsx"
+import { DetailsSection } from "./DetailsSection.tsx"
 import { ModeSection } from "./ModeSection.tsx"
 
 const LIMITS = [0.05, 0.1, 0.5]
@@ -41,6 +43,7 @@ export function ProjectSettings() {
 
   return (
     <>
+      <DetailsSection />
       <ModeSection modes={project.modes} configFile={project.configFile} />
       <Section title="Checks">
         <SettingRows>
@@ -75,6 +78,7 @@ export function ProjectSettings() {
           </SettingRow>
         </SettingRows>
       </Section>
+      <DeleteSection />
     </>
   )
 }

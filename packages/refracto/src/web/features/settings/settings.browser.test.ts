@@ -133,6 +133,62 @@ describe("connected accounts", () => {
   })
 })
 
+describe("the project", () => {
+  it("can have another name, everywhere", async () => {
+    const { page } = await openApp("/settings?tab=project")
+    await page.getByRole("button", { name: "Rename the project" }).click()
+    await page.getByRole("textbox", { name: "Name" }).fill("Contoso UI")
+    await page.getByRole("dialog").getByRole("button", { name: "Rename" }).click()
+
+    await expect.poll(() => page.getByRole("dialog").count()).toBe(0)
+    await expect.poll(isShown(page.getByRole("main").getByText("Contoso UI").first())).toBe(true)
+    await expect.poll(() => page.getByText("Contoso design system").count()).toBe(0)
+  })
+
+  it("can move to another folder", async () => {
+    const { page } = await openApp("/settings?tab=project")
+    await page.getByRole("button", { name: "Change the folder" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Choose" }).click()
+
+    await expect.poll(isShown(page.getByText("Top of the repository"))).toBe(true)
+  })
+
+  it("asks before everyone in the company can open it", async () => {
+    const { page } = await openApp("/settings?tab=project")
+    const audience = page.getByRole("combobox", { name: "Who can open it" })
+    await audience.click()
+    await page.getByRole("menuitemcheckbox", { name: "Booking" }).click()
+    await expect.poll(async () => audience.textContent()).toBe("Booking, Design systems")
+
+    await page.getByRole("menuitemcheckbox", { name: "Everyone at Contoso" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click()
+    await expect.poll(async () => audience.textContent()).toBe("Booking, Design systems")
+
+    await audience.click()
+    await page.getByRole("menuitemcheckbox", { name: "Everyone at Contoso" }).click()
+    await page.getByRole("button", { name: "Open to everyone" }).click()
+    await expect.poll(async () => audience.textContent()).toBe("Everyone at Contoso")
+  })
+
+  it("can only be looked at by people who can’t change it", async () => {
+    const demo = createDemoSource()
+    const loadProjectDetails = async () => ({ ...(await demo.loadProjectDetails()), canChange: false })
+    const { page } = await openApp("/settings?tab=project", { source: { loadProjectDetails } })
+
+    await expect.poll(isShown(page.getByText("packages/design-system"))).toBe(true)
+    expect(await page.getByRole("button", { name: /Rename|Change|Delete/ }).count()).toBe(0)
+  })
+
+  it("leaves out what the files on someone’s own computer say", async () => {
+    const { page } = await openApp("/settings?tab=project", {
+      source: { loadProjectDetails: async () => notImplemented("projectDetails") }
+    })
+
+    await expect.poll(isShown(page.getByText("Block new accessibility issues"))).toBe(true)
+    expect(await page.getByText("Who can open it").count()).toBe(0)
+  })
+})
+
 describe("emails", () => {
   it("are saved, and shown the way they arrive", async () => {
     const { page, source } = await openApp("/settings?tab=notifications")

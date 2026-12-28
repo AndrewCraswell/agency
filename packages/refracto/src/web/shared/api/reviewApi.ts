@@ -14,6 +14,8 @@ import type {
   PeopleGroupDetails,
   PeopleSearch,
   Project,
+  ProjectChange,
+  ProjectDetails,
   ProjectSettings,
   FirstRun,
   LastSteps,
@@ -59,6 +61,7 @@ export const reviewApi = createApi({
     "NewProject",
     "Notices",
     "Project",
+    "ProjectDetails",
     "ReviewSettings",
     "Runs",
     "Team"
@@ -263,6 +266,22 @@ export const reviewApi = createApi({
       query: (body) => ({ url: "/invitations", method: "POST", body }),
       invalidatesTags: ["Team"]
     }),
+    getProjectDetails: build.query<ProjectDetails, void>({
+      query: () => "/project/details",
+      providesTags: ["ProjectDetails"]
+    }),
+    // A choice changes on the page right away, and goes back when it can't be saved. So a second one builds on the first.
+    updateProject: build.mutation<void, ProjectChange>({
+      query: (body) => ({ url: "/project", method: "PATCH", body }),
+      async onQueryStarted(change, { dispatch, queryFulfilled }) {
+        const update = dispatch(
+          reviewApi.util.updateQueryData("getProjectDetails", undefined, (details) => ({ ...details, ...change }))
+        )
+
+        await queryFulfilled.catch(() => update.undo())
+      },
+      invalidatesTags: (_, error) => (error ? [] : ["Project", "ProjectDetails", "Runs"])
+    }),
     saveSettings: build.mutation<void, ProjectSettings>({
       query: (body) => ({ url: "/settings", method: "PUT", body }),
       invalidatesTags: ["Project"]
@@ -355,6 +374,7 @@ export const {
   useGetNewProjectOptionsQuery,
   useGetNoticesQuery,
   useGetPersonQuery,
+  useGetProjectDetailsQuery,
   useGetProjectQuery,
   useGetFirstRunQuery,
   useGetProjectSetupQuery,
@@ -376,6 +396,7 @@ export const {
   useRunAgainMutation,
   useSaveEmailSettingsMutation,
   useSaveSettingsMutation,
+  useUpdateProjectMutation,
   useSearchQuery,
   useSetFlakyMutation,
   useSetNoticesUnreadMutation,
