@@ -1,18 +1,24 @@
-import { uniq } from "es-toolkit"
+import { partition, uniq } from "es-toolkit"
 import { z } from "zod"
 
 const addressSchema = z.email()
 
 export const isAddress = (text: string) => addressSchema.safeParse(text).success
 
-/** Takes apart what someone typed or pasted, such as a line from an email. */
-export function splitAddresses(text: string): string[] {
-  return uniq(
-    text
-      .split(/[\s,;<>"]+/u)
-      .filter((part) => part.includes("@"))
-      .map((part) => part.toLowerCase())
-  )
+/** The words in front of an address in angle brackets, on the same line, such as in "Kat Larsson <kat@contoso.com>". */
+const NAME_AND_ADDRESS =
+  /(?<![^\s,;<>])(?:"[^"\n]*"|(?:[^\s,;<>@]+[^\S\n]+)*[^\s,;<>@]*)[^\S\n]*<([^<>\n]*@[^<>\n]*)>/gu
+
+/** Takes apart what someone typed or pasted, such as a line from an email. The rest is every word that isn't an address. */
+export function splitAddresses(text: string) {
+  const words = text
+    .replaceAll(NAME_AND_ADDRESS, " $1 ")
+    .split(/[\s,;<>"]+/u)
+    .filter(Boolean)
+
+  const [addresses, others] = partition(words, isAddress)
+
+  return { addresses: uniq(addresses.map((address) => address.toLowerCase())), rest: others.join(" ") }
 }
 
 const domainOf = (address: string) => address.slice(address.lastIndexOf("@") + 1).toLowerCase()

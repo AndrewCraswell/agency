@@ -1,7 +1,7 @@
-import { sortBy } from "es-toolkit"
+import { pick, sortBy } from "es-toolkit"
 import type { CompanyPerson, CompanyRole, NamedPlace } from "../src/review/model.ts"
 import type { ReviewSource } from "../src/review/source.ts"
-import collaboration from "./collaboration.ts"
+import { findPerson, listPeople } from "./demoPeople.ts"
 import type { DemoTeams } from "./demoTeams.ts"
 
 export interface DemoCompanyPeopleOptions {
@@ -9,6 +9,8 @@ export interface DemoCompanyPeopleOptions {
   me: string
   /** What people can do. Everyone who isn't in it reviews. */
   roles: Map<string, CompanyRole>
+  /** Everyone who isn't a guest or invited. */
+  members: Set<string>
   teams: DemoTeams
   now: () => string
   readCompany: () => string
@@ -38,10 +40,9 @@ export const createDemoRoles = () =>
 
 /** Everyone in the company, its guests, and those who haven't answered yet. Changes stay until the page is loaded again. */
 export function createDemoCompanyPeople(options: DemoCompanyPeopleOptions): DemoCompanyPeople {
-  const { me, roles, teams, now, readCompany, listProjects } = options
+  const { me, roles, members, teams, now, readCompany, listProjects } = options
   const inDays = (days: number) => new Date(Date.parse(now()) + days * DAY_MS).toISOString()
 
-  let memberIds = collaboration.people.filter(({ canOpenProject }) => canOpenProject).map(({ id }) => id)
   let invitedCount = 0
 
   let outsiders: readonly Outsider[] = [
@@ -55,9 +56,7 @@ export function createDemoCompanyPeople(options: DemoCompanyPeopleOptions): Demo
       expiresAt: inDays(5.75)
     },
     {
-      id: "cecil",
-      name: "Cecil Folk",
-      email: "cecil@fabrikam.com",
+      ...pick(findPerson("cecil"), ["id", "name", "email"]),
       role: "reviewer",
       teamIds: [],
       projectId: "own",
@@ -65,24 +64,33 @@ export function createDemoCompanyPeople(options: DemoCompanyPeopleOptions): Demo
     }
   ]
 
-  const isMember = (id: string) => memberIds.includes(id)
+  /** Someone who accepted their invitation counts as a member from now on. The others do once they accept. */
+  function makeMember(id: string) {
+    const guest = outsiders.find((outsider) => outsider.id === id)
+
+    if (guest?.name) {
+      members.add(id)
+      roles.set(id, guest.role)
+      outsiders = outsiders.filter((outsider) => outsider !== guest)
+    } else {
+      changeOutsider(id, { projectId: null })
+    }
+  }
 
   function changeOutsider(id: string, change: Partial<Outsider>) {
     outsiders = outsiders.map((outsider) => (outsider.id === id ? { ...outsider, ...change } : outsider))
   }
 
   function listMembers(): CompanyPerson[] {
-    return collaboration.people
-      .filter(({ id }) => isMember(id))
-      .map(({ id, name, email }) => ({
-        id,
-        name,
-        email,
-        role: roles.get(id) ?? "reviewer",
-        teams: teams.list().filter(({ people }) => people.includes(id)),
-        guestOf: null,
-        expiresAt: null
-      }))
+    return listPeople(members).map(({ id, name, email }) => ({
+      id,
+      name,
+      email,
+      role: roles.get(id) ?? "reviewer",
+      teams: teams.list().filter(({ people }) => people.includes(id)),
+      guestOf: null,
+      expiresAt: null
+    }))
   }
 
   const listOutsiders = (): CompanyPerson[] =>
@@ -111,12 +119,12 @@ export function createDemoCompanyPeople(options: DemoCompanyPeopleOptions): Demo
       )
     }),
     async changeCompanyPerson(id, { role, teamIds, isGuest }) {
-      if (!isMember(id)) {
-        changeOutsider(id, {
-          ...(role && { role }),
-          ...(teamIds && { teamIds }),
-          ...(isGuest === false && { projectId: null })
-        })
+      if (isGuest === false) {
+        makeMember(id)
+      }
+
+      if (!members.has(id)) {
+        changeOutsider(id, { ...(role && { role }), ...(teamIds && { teamIds }) })
 
         return
       }
@@ -138,11 +146,11 @@ export function createDemoCompanyPeople(options: DemoCompanyPeopleOptions): Demo
       }
     },
     async removeCompanyPerson(id) {
-      if (isMember(id)) {
+      if (members.has(id)) {
         refuseLastAdmin(id)
         teams.setTeamsOf(id, [])
         roles.delete(id)
-        memberIds = memberIds.filter((memberId) => memberId !== id)
+        members.delete(id)
       } else {
         outsiders = outsiders.filter((outsider) => outsider.id !== id)
       }

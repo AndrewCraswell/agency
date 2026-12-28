@@ -1,6 +1,6 @@
 import { Field, Tag, TagPicker, TagPickerControl, TagPickerGroup, TagPickerInput } from "@fluentui/react-components"
 import { union } from "es-toolkit"
-import { isAddress, splitAddresses } from "./invitedAddresses.ts"
+import { splitAddresses } from "./invitedAddresses.ts"
 
 export interface AddressFieldProps {
   addresses: readonly string[]
@@ -10,19 +10,22 @@ export interface AddressFieldProps {
   onChange: (addresses: readonly string[]) => void
 }
 
-/** Collects email addresses. A comma, a space, or Enter ends one, and several can be pasted at once. */
+/**
+ * Collects email addresses. A comma, a space, or Enter ends one, and several can be pasted at once. What isn't an address
+ * stays in the field.
+ */
 export function AddressField({ addresses, text, problem, onTextChange, onChange }: AddressFieldProps) {
   function take(typed: string) {
     const found = splitAddresses(typed)
 
-    if (found.length > 0 && found.every(isAddress)) {
-      onChange(union(addresses, found))
-      onTextChange("")
-
-      return true
+    if (found.addresses.length === 0) {
+      return false
     }
 
-    return false
+    onChange(union(addresses, found.addresses))
+    onTextChange(found.rest)
+
+    return true
   }
 
   return (
@@ -62,7 +65,11 @@ export function AddressField({ addresses, text, problem, onTextChange, onChange 
               }
             }}
             onPaste={(event) => {
-              if (take(event.clipboardData.getData("text"))) {
+              const pasted = event.clipboardData.getData("text").trim()
+              // One word can finish what someone started to type.
+              const isContinued = /\S$/u.test(text) && !/[\s,;]/u.test(pasted)
+
+              if (!isContinued && take(`${text} ${pasted}`)) {
                 event.preventDefault()
               }
             }}

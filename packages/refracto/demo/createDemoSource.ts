@@ -26,7 +26,7 @@ import { createDemoDetails } from "./demoDetails.ts"
 import { createDemoFirstPictures } from "./demoFirstPictures.ts"
 import { FIRST_RUN } from "./demoFirstRun.ts"
 import { createDemoNewProjects } from "./demoNewProjects.ts"
-import { createDemoPeople } from "./demoPeople.ts"
+import { createDemoMembers, createDemoPeople } from "./demoPeople.ts"
 import { createDemoProjects } from "./demoProjects.ts"
 import { createDemoReviewers } from "./demoReviewers.ts"
 import { createDemoSettings } from "./demoSettings.ts"
@@ -104,6 +104,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   const places = new Map<string, Pick<PlacedProject, "isOpenToEveryone" | "teamIds">>()
 
   const roles = createDemoRoles()
+  const members = createDemoMembers()
 
   const teams = createDemoTeams({
     isCrowded,
@@ -123,6 +124,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   const companyPeople = createDemoCompanyPeople({
     me: project.me.id,
     roles,
+    members,
     teams,
     now,
     readCompany: company.readName,
@@ -474,7 +476,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     updateConversation: conversations.updateConversation,
     addMessage: conversations.addMessage,
     updateMessage: conversations.updateMessage,
-    ...createDemoPeople(components),
+    ...createDemoPeople(components, members),
     listNotices: async () => toNow(orderBy(notices.flatMap(describeNotice), ["createdAt"], ["desc"])),
     async setNoticesUnread(ids, isUnread) {
       notices = notices.map((notice) => (ids.includes(notice.id) ? { ...notice, isUnread } : notice))

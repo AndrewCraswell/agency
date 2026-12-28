@@ -7,27 +7,49 @@ import {
 import { useMe } from "../../../../shared/hooks/useMe.ts"
 import { findOutside, listOwnDomains } from "./invitedAddresses.ts"
 
-/** Says what someone can choose for the people with these addresses. */
+/**
+ * Says what someone can choose for the people with these addresses. Nobody can be invited before all of it is there,
+ * because someone from outside would get more than an admin meant to give them.
+ */
 export function useInviteChoices(addresses: readonly string[]) {
   const { me } = useMe()
-  const { data: company } = useGetCompanyQuery()
   const { data: people } = useGetCompanyPeopleQuery()
-  const { data: companyTeams } = useGetCompanyTeamsQuery()
-  const { data: projects = [] } = useGetCompanyProjectsQuery()
+  const company = useGetCompanyQuery()
+  const teams = useGetCompanyTeamsQuery()
+  const projects = useGetCompanyProjectsQuery()
 
-  const outside = findOutside(addresses, listOwnDomains(company?.domains ?? [], me?.email))
+  if (!company.data || !teams.data || !projects.data) {
+    const failed = [company, teams, projects].filter(({ data, error }) => !data && error !== undefined)
+
+    return {
+      isReady: false,
+      failure:
+        failed.length > 0
+          ? {
+              error: failed[0]?.error,
+              isRetrying: failed.some(({ isFetching }) => isFetching),
+              onRetry() {
+                for (const { refetch } of failed) {
+                  void refetch()
+                }
+              }
+            }
+          : null
+    } as const
+  }
+
+  const { name, domains } = company.data
+  const outside = findOutside(addresses, listOwnDomains(domains, me?.email))
   const known = addresses.find((address) => people?.people.some(({ email }) => email?.toLowerCase() === address))
-  // Without a list of projects, there is nothing that a guest could open.
-  const isOutside = outside.length > 0 && projects.length > 0
-  const name = company?.name ?? "your company"
 
   return {
+    isReady: true,
     company: name,
-    teams: companyTeams?.teams ?? [],
-    projects,
-    isOutside,
-    problem: findProblem({ known, isMixed: isOutside && outside.length < addresses.length, name })
-  }
+    teams: teams.data.teams,
+    projects: projects.data,
+    isOutside: outside.length > 0,
+    problem: findProblem({ known, isMixed: outside.length > 0 && outside.length < addresses.length, name })
+  } as const
 }
 
 function findProblem({ known, isMixed, name }: { known: string | undefined; isMixed: boolean; name: string }) {

@@ -130,6 +130,18 @@ describe("a guest", () => {
     await page.getByRole("dialog").getByRole("button", { name: "Make member" }).click()
     await expect.poll(async () => (await findIn(source, "cecil@fabrikam.com"))?.guestOf).toBeNull()
   })
+
+  it("counts as a member after that, in teams and as an admin", async () => {
+    const source = createDemoSource()
+    await source.changeCompanyPerson("cecil", { isGuest: false })
+    await source.changeCompanyPerson("cecil", { role: "admin", teamIds: ["loyalty"] })
+    await source.changeCompanyPerson("ada", { role: "reviewer" })
+    await source.changeCompanyPerson("mona", { role: "reviewer" })
+
+    const team = await source.loadCompanyTeam("loyalty")
+    expect(team?.people.map(({ person, role }) => [person.name, role])).toContainEqual(["Cecil Folk", "admin"])
+    await expect(source.changeCompanyPerson("cecil", { role: "viewer" })).rejects.toThrow("Make someone else an admin")
+  })
 })
 
 describe("an invitation", () => {
@@ -175,6 +187,64 @@ describe("an invitation", () => {
     await dialog.getByRole("button", { name: "Send invitation" }).click()
     await expect.poll(isShown(page.getByRole("row", { name: "amari@fabrikam.org" }))).toBe(true)
     expect((await findIn(source, "amari@fabrikam.org"))?.guestOf?.name).toBe("Contoso Air booking")
+  })
+
+  it("waits for the projects, so that nobody from outside gets more than they should", async () => {
+    const demo = createDemoSource()
+    const invitePeople = vi.fn<ReviewSource["invitePeople"]>().mockResolvedValue()
+    let canAnswer = false
+
+    const { page } = await openApp(PEOPLE, {
+      source: {
+        invitePeople,
+        async listCompanyProjects() {
+          if (!canAnswer) {
+            throw new Error("Refracto isn’t answering.")
+          }
+
+          return demo.listCompanyProjects()
+        }
+      }
+    })
+
+    await page.getByRole("button", { name: "Invite people" }).click()
+    const dialog = page.getByRole("dialog")
+    const field = dialog.getByRole("combobox", { name: "Email addresses" })
+    await field.fill("amari@fabrikam.org")
+    await expect.poll(isShown(dialog.getByText("The teams and projects didn’t load"))).toBe(true)
+    await field.press("Enter")
+    await field.press("Enter")
+    expect(await dialog.getByRole("button", { name: "Send invitation" }).getAttribute("aria-disabled")).toBe("true")
+
+    canAnswer = true
+    await dialog.getByRole("button", { name: "Try again" }).click()
+    await expect.poll(isShown(dialog.getByRole("combobox", { name: "Project" }))).toBe(true)
+    expect(invitePeople).not.toHaveBeenCalled()
+  })
+
+  it("says what someone from outside can open when there are no projects", async () => {
+    const { page } = await openApp(PEOPLE, { source: { listCompanyProjects: async () => [] } })
+    await page.getByRole("button", { name: "Invite people" }).click()
+    const dialog = page.getByRole("dialog")
+    await dialog.getByRole("combobox", { name: "Email addresses" }).fill("amari@fabrikam.org")
+    const choice = dialog.getByRole("combobox", { name: "Can open" })
+    await expect.poll(() => choice.textContent()).toBe("Same as everyone at Contoso")
+    await choice.click()
+    expect(await page.getByRole("option", { name: "Only one project" }).getAttribute("aria-disabled")).toBe("true")
+  })
+
+  it("keeps a word that isn’t an address in the field", async () => {
+    const invitePeople = vi.fn<ReviewSource["invitePeople"]>().mockResolvedValue()
+    const { page } = await openApp(PEOPLE, { source: { invitePeople } })
+    await page.getByRole("button", { name: "Invite people" }).click()
+    const dialog = page.getByRole("dialog")
+    const field = dialog.getByRole("combobox", { name: "Email addresses" })
+    await field.fill("kat lee@contoso.com")
+    await dialog.getByRole("combobox", { name: "Role" }).waitFor()
+    await dialog.getByRole("button", { name: "Send invitation" }).click()
+    await expect.poll(isShown(dialog.getByText("Enter an email address"))).toBe(true)
+    expect(await field.inputValue()).toBe("kat")
+    expect(invitePeople).not.toHaveBeenCalled()
   })
 
   it("isn’t sent to someone who is there already, or to colleagues and outsiders at once", async () => {

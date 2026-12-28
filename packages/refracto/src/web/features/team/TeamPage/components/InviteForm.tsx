@@ -5,23 +5,21 @@ import {
   DialogContent,
   DialogSurface,
   DialogTitle,
-  DialogTrigger,
-  Dropdown,
-  Field,
-  Option
+  DialogTrigger
 } from "@fluentui/react-components"
 import { union } from "es-toolkit"
 import { useState, type FormEvent } from "react"
-import type { CompanyRole } from "../../../../../review/model.ts"
+import { describeError } from "../../../../shared/api/describeError.ts"
 import { useInvitePeopleMutation } from "../../../../shared/api/reviewApi.ts"
-import { TeamsField } from "../../../../shared/components/TeamsField/TeamsField.tsx"
+import { LoadError } from "../../../../shared/components/LoadError/LoadError.tsx"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { useNotify } from "../../../../shared/hooks/useNotify.tsx"
-import { guestRoles, memberRoles } from "../../roles.ts"
+import { AccessFields, type Access } from "./AccessFields.tsx"
+import { AccessSkeleton } from "./AccessSkeleton.tsx"
 import { AddressField } from "./AddressField.tsx"
-import { isAddress, splitAddresses } from "./invitedAddresses.ts"
+import { splitAddresses } from "./invitedAddresses.ts"
 import { useInviteDialogStyles } from "./InviteDialog.styles.ts"
-import { RoleChoice } from "./RoleChoice.tsx"
+import { InviteUnavailable } from "./InviteUnavailable.tsx"
 import { useInviteChoices } from "./useInviteChoices.ts"
 
 export interface InviteFormProps {
@@ -36,43 +34,42 @@ export function InviteForm({ onSent }: InviteFormProps) {
   const [addresses, setAddresses] = useState<readonly string[]>([])
   const [text, setText] = useState("")
   const [wasTried, setWasTried] = useState(false)
-  const [role, setRole] = useState<CompanyRole>("reviewer")
-  const [teamIds, setTeamIds] = useState<readonly string[]>([])
-  const [isMember, setIsMember] = useState(false)
-  const [projectId, setProjectId] = useState<string | null>(null)
+  const [access, setAccess] = useState<Access>({ isMember: false, projectId: null, role: "reviewer", teamIds: [] })
 
   const typed = splitAddresses(text)
-  const all = union(addresses, typed)
-  const { company, teams, projects, isOutside, problem } = useInviteChoices(all.filter(isAddress))
-  const isGuest = isOutside && !isMember
-  const project = projects.find(({ id }) => id === projectId)
-  const isComplete = all.length > 0 && all.every(isAddress) && (typed.length > 0 || !text.trim())
-  const addressProblem = wasTried && !isComplete ? "Enter an email address" : problem
-  const needsProject = isGuest && !project
-  const memberLabel = `Same as everyone at ${company}`
+  const emails = union(addresses, typed.addresses)
+  const choices = useInviteChoices(emails)
+  const isComplete = emails.length > 0 && !typed.rest
+
+  if (choices.failure && describeError(choices.failure.error).isNotImplemented) {
+    return <InviteUnavailable />
+  }
+
+  // Without a project, there is nothing that a guest could open.
+  const isGuest = choices.isReady && choices.isOutside && !access.isMember && choices.projects.length > 0
+  const isProjectMissing = isGuest && !choices.projects.some(({ id }) => id === access.projectId)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setWasTried(true)
 
-    if (!isComplete || problem || needsProject) {
+    if (!choices.isReady || !isComplete || choices.problem || isProjectMissing) {
       return
     }
 
-    const invitations = {
-      emails: all,
-      role: isGuest && role === "admin" ? "reviewer" : role,
-      teamIds: isGuest ? [] : teamIds,
-      projectId: isGuest && project ? project.id : null
-    }
+    const { role, teamIds, projectId } = access
+
+    const invitations = isGuest
+      ? { emails, role: role === "admin" ? "reviewer" : role, teamIds: [], projectId }
+      : { emails, role, teamIds, projectId: null }
 
     if (await attempt(() => invitePeople(invitations).unwrap())) {
-      const [only] = all
+      const [only] = emails
       onSent()
       notify(
-        all.length === 1 && only
+        emails.length === 1 && only
           ? { title: "Invitation sent", body: only }
-          : { title: `${all.length} invitations sent` }
+          : { title: `${emails.length} invitations sent` }
       )
     }
   }
@@ -87,59 +84,41 @@ export function InviteForm({ onSent }: InviteFormProps) {
               <AddressField
                 addresses={addresses}
                 text={text}
-                problem={addressProblem}
+                problem={wasTried && !isComplete ? "Enter an email address" : choices.problem}
                 onTextChange={setText}
                 onChange={setAddresses}
               />
             </div>
-            {isOutside && (
-              <Field label="Can open" className={isGuest ? undefined : classes.whole}>
-                <Dropdown
-                  className={classes.choice}
-                  value={isMember ? memberLabel : "Only one project"}
-                  selectedOptions={[isMember ? "member" : "guest"]}
-                  onOptionSelect={(_, { optionValue }) => setIsMember(optionValue === "member")}
-                >
-                  <Option value="guest">Only one project</Option>
-                  <Option value="member">{memberLabel}</Option>
-                </Dropdown>
-              </Field>
-            )}
-            {isGuest && (
-              <Field label="Project" validationMessage={wasTried && needsProject ? "Choose a project" : undefined}>
-                <Dropdown
-                  className={classes.choice}
-                  placeholder="Choose a project"
-                  value={project?.name ?? ""}
-                  selectedOptions={project ? [project.id] : []}
-                  onOptionSelect={(_, { optionValue }) => setProjectId(optionValue ?? null)}
-                >
-                  {projects.map(({ id, name }) => (
-                    <Option key={id} value={id}>
-                      {name}
-                    </Option>
-                  ))}
-                </Dropdown>
-              </Field>
-            )}
-            <Field label="Role" className={isGuest || teams.length === 0 ? classes.whole : undefined}>
-              <RoleChoice
-                className={classes.choice}
-                roles={isGuest ? guestRoles : memberRoles}
-                role={isGuest && role === "admin" ? "reviewer" : role}
-                onChange={setRole}
+            {choices.isReady && (
+              <AccessFields
+                {...choices}
+                access={access}
+                isGuest={isGuest}
+                projectProblem={wasTried && isProjectMissing ? "Choose a project" : undefined}
+                onChange={(change) => setAccess((before) => ({ ...before, ...change }))}
               />
-            </Field>
-            {!isGuest && teams.length > 0 && (
-              <TeamsField teams={teams} chosen={teams.filter(({ id }) => teamIds.includes(id))} onChange={setTeamIds} />
+            )}
+            {!choices.isReady && (
+              <div className={classes.whole}>
+                {choices.failure ? (
+                  <LoadError isSmall subject="The teams and projects" {...choices.failure} />
+                ) : (
+                  <AccessSkeleton />
+                )}
+              </div>
             )}
           </DialogContent>
           <DialogActions>
             <DialogTrigger disableButtonEnhancement>
               <Button>Cancel</Button>
             </DialogTrigger>
-            <Button type="submit" appearance="primary" className={classes.send} disabledFocusable={isLoading}>
-              {all.length > 1 ? "Send invitations" : "Send invitation"}
+            <Button
+              type="submit"
+              appearance="primary"
+              className={classes.send}
+              disabledFocusable={isLoading || !choices.isReady}
+            >
+              {emails.length > 1 ? "Send invitations" : "Send invitation"}
             </Button>
           </DialogActions>
         </DialogBody>
