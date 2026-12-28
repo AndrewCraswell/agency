@@ -214,7 +214,7 @@ const OUTLINES: readonly DemoProjectOutline[] = [
 /** The demo's own project, and others that only have a card, in a company with teams. */
 export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
   const { isCrowded, created, deleted, folder, teamIds: ownTeamIds, ...own } = options
-  const outlines = [...created, ...OUTLINES, ...(isCrowded ? createCrowd() : [])].filter(({ id }) => !deleted.has(id))
+  const outlines = [...created, ...OUTLINES, ...(isCrowded ? createCrowd() : [])]
 
   const projects = [
     {
@@ -222,7 +222,7 @@ export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
       project: { ...describeOwnProject(own), repository: OWN_REPOSITORY, folder: folder || null }
     },
     ...outlines.map((outline) => ({ teamIds: outline.teamIds, project: describeOutline(outline, own.components) }))
-  ]
+  ].filter(({ project }) => !deleted.has(project.id))
 
   const crowdTeams = range(isCrowded ? CROWD_TEAM_COUNT : 0).map((index): DemoTeam => ({
     id: crowdTeamId(index),

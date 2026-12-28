@@ -200,6 +200,47 @@ describe("the project", () => {
     await expect.poll(async () => audience.textContent()).toBe("Everyone at Contoso")
   })
 
+  it("shows what is saved when an earlier change fails after a later one", async () => {
+    const demo = createDemoSource()
+    const first = Promise.withResolvers<void>()
+    let saved = 0
+
+    const { page } = await openApp("/settings?tab=project", {
+      source: {
+        loadProjectDetails: () => demo.loadProjectDetails(),
+        async updateProject(change) {
+          if (change.teamIds?.length === 2) {
+            await first.promise
+          }
+
+          await demo.updateProject(change)
+          saved += 1
+        }
+      }
+    })
+
+    const audience = page.getByRole("combobox", { name: "Who can open it" })
+    await audience.click()
+    await page.getByRole("menuitemcheckbox", { name: "Booking" }).click()
+    await page.getByRole("menuitemcheckbox", { name: "Loyalty" }).click()
+    await expect.poll(() => saved).toBe(1)
+
+    first.reject(new Error("The server stopped."))
+    await expect.poll(isShown(page.getByText("The change wasn’t saved"))).toBe(true)
+    await expect.poll(async () => audience.textContent()).toBe("Booking, Design systems, Loyalty")
+  })
+
+  it("is gone from the projects after deleting it", async () => {
+    const { page } = await openApp("/settings?tab=project")
+    const card = (name: string) => page.getByRole("group", { name })
+    await page.getByRole("button", { name: "Delete" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click()
+
+    await expect.poll(pathOf(page)).toBe("/projects")
+    await expect.poll(isShown(card("Contoso forms"))).toBe(true)
+    expect(await card("Contoso design system").count()).toBe(0)
+  })
+
   it("can only be looked at by people who can’t change it", async () => {
     const demo = createDemoSource()
     const loadProjectDetails = async () => ({ ...(await demo.loadProjectDetails()), canChange: false })

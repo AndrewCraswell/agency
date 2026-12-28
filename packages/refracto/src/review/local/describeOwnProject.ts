@@ -2,6 +2,9 @@ import { orderBy, uniqBy } from "es-toolkit"
 import type { ComponentSummary, Picture, ProjectSummary, RunSummary } from "../model.ts"
 import { hasResults } from "./findReplacedRuns.ts"
 
+/** The ID of the project that this server shows. */
+export const OWN_PROJECT = "own"
+
 const PICTURE_COUNT = 3
 
 export interface OwnProject {
@@ -19,7 +22,7 @@ export function describeOwnProject({ name, storyCount, runs, components }: OwnPr
   const [newestWaiting] = waiting
 
   return {
-    id: "own",
+    id: OWN_PROJECT,
     name,
     repository: null,
     folder: null,
