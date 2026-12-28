@@ -17,7 +17,15 @@ import type { DoLater, Look, ProjectLists } from "./projectLists.ts"
 import { STORYBOOKS, type ProjectPages } from "./projectPages.ts"
 import type { ProjectSetups } from "./projectSetups.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
-import { NOT_WORKING, SIGN_IN_PAGE, SIGN_IN_WAYS, SIGNED_OUT, type Reviewer, type SignIn } from "./signIn.ts"
+import {
+  NOT_WORKING,
+  SIGN_IN_PAGE,
+  SIGN_IN_WAYS,
+  SIGNED_OUT,
+  type Reviewer,
+  type Session,
+  type SignIn
+} from "./signIn.ts"
 
 /** The images in Refracto's comments on pull requests. GitHub loads them without signing in. */
 const COMMENT_IMAGES = "/comment/"
@@ -145,8 +153,10 @@ export function createDashboard(options: DashboardOptions) {
   }
 
   /** Everything that isn't a page. What belongs to no open project comes first. */
-  async function answerData(look: Look, request: Request, reviewer: Reviewer): Promise<Response> {
-    if (request.method !== "GET" && !isSameSite(request)) {
+  async function answerData(look: Look, request: Request, session: Session): Promise<Response> {
+    const { reviewer, isFromTerminal } = session
+
+    if (request.method !== "GET" && !isFromTerminal && !isSameSite(request)) {
       return refuse(403, "This request came from another website.")
     }
 
@@ -231,7 +241,7 @@ export function createDashboard(options: DashboardOptions) {
 
     const answer = isPage
       ? await showPage(request, reviewer)
-      : await answerData({ person: reviewer, openId: projectId, doLater }, data, reviewer)
+      : await answerData({ person: reviewer, openId: projectId, doLater }, data, session)
 
     const cookies = session.readCookies()
 

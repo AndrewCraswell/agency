@@ -22,6 +22,8 @@ export interface Reviewer {
 
 export interface Session {
   reviewer: Reviewer
+  /** It came with a token, and not with cookies. Another website can't make someone's browser send that. */
+  isFromTerminal?: true
   /** What has to go back to the browser with the answer, because the old ones have run out. Ask for them last. */
   readCookies(this: void): readonly string[]
 }

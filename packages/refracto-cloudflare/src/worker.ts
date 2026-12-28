@@ -19,6 +19,7 @@ import { projectSetups } from "./projectSetups.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
 import { sharedRenewals } from "./sharedRenewals.ts"
 import { storybookSite, type StorybookSite, type StorybookSiteOptions } from "./storybookSite.ts"
+import { withTerminals } from "./terminalSignIn.ts"
 import { workosMembers } from "./workosMembers.ts"
 import { workosSignIn } from "./workosSignIn.ts"
 
@@ -181,7 +182,13 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
     signIn: withConnectedAccounts({
       address,
       secret,
-      signIn: workosSignIn({ address, secret, workos, onSignIn: (person) => records.savePerson(person) }),
+      signIn: withTerminals({
+        address,
+        secret,
+        workos,
+        database: environment.DATABASE,
+        signIn: workosSignIn({ address, secret, workos, onSignIn: (person) => records.savePerson(person) })
+      }),
       renewOnce: sharedRenewals(environment.DATABASE),
       services: new Map([
         [

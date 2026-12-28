@@ -208,3 +208,40 @@ export const renewals = sqliteTable("renewals", {
   result: text(),
   endsAt: integer({ mode: "timestamp_ms" }).notNull()
 })
+
+/** Terminals where someone is signed in. Deleting one takes its token back. */
+export const terminals = sqliteTable(
+  "terminals",
+  {
+    /** A fingerprint of the token, which only the terminal has. */
+    id: text().primaryKey(),
+    userId: text().notNull(),
+    endsAt: integer({ mode: "timestamp_ms" }).notNull()
+  },
+  (table) => [index("terminals_user").on(table.userId), index("terminals_end").on(table.endsAt)]
+)
+
+/** Terminals that wait for someone to say yes in the browser. Each one only works for a few minutes. */
+export const terminalSignIns = sqliteTable("terminal_sign_ins", {
+  /** A fingerprint of the secret that only the command has. */
+  id: text().primaryKey(),
+  /** A fingerprint of the code that people see. */
+  code: text().notNull().unique("terminal_sign_ins_code"),
+  computer: text().notNull(),
+  system: text({ enum: ["windows", "macos", "linux"] }),
+  state: text({ enum: ["waiting", "approved", "declined", "stopped"] })
+    .notNull()
+    .default("waiting"),
+  /** Whoever said yes. */
+  userId: text(),
+  endsAt: integer({ mode: "timestamp_ms" }).notNull()
+})
+
+/** How often someone tried something that has a limit. */
+export const tries = sqliteTable("tries", {
+  /** A fingerprint of what was tried, and by whom. */
+  id: text().primaryKey(),
+  count: integer().notNull(),
+  /** Then they start over. */
+  endsAt: integer({ mode: "timestamp_ms" }).notNull()
+})
