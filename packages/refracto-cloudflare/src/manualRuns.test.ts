@@ -86,12 +86,12 @@ beforeEach(() => {
           return proposalResult
         }
       }),
+      findPullRequests: async () => new Map(),
       repositories: () =>
         repositoriesWith(
           { [WORKFLOW_PATH]: workflow },
           { listAccounts: async () => [{ id: "1", name: "Contoso", pictureUrl: "", settingsUrl: SETTINGS }] }
         ),
-      findPullRequests: async () => new Map(),
       workflowRuns: (token, repository) => ({
         async findBranches(text) {
           asked.push([token, repository, "find", text])

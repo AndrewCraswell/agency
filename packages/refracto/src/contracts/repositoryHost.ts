@@ -38,8 +38,6 @@ export interface RepositoryHost {
   files(token: string, repository: string): BranchFiles
   /** Opens pull requests in a repository, in the name of the token's owner. */
   proposals(token: string, repository: string): Proposals
-  /** Starts runs in a repository, in the name of the token's owner. */
-  workflowRuns(token: string, repository: string): WorkflowRuns
   /**
    * Finds the pull request of each of these branches, the open one if there is one, and otherwise the newest. Leaves out branches
    * that never had one. Rejects when the service isn't answering, or when the token's owner can't see them.
@@ -49,6 +47,8 @@ export interface RepositoryHost {
     repository: string,
     branches: readonly string[]
   ): Promise<ReadonlyMap<string, BranchPullRequest>>
+  /** Starts runs in a repository, in the name of the token's owner. */
+  workflowRuns(token: string, repository: string): WorkflowRuns
   /** Finds and reads what the token's owner can see. */
   repositories(token: string): RepositoryList
 }

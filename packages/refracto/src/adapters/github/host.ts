@@ -47,9 +47,9 @@ export function githubHost({ apiUrl }: { apiUrl?: string } = {}): RepositoryHost
     checkProof: checkGithubProof,
     files: (token, repository) => githubBranchFiles({ repository, readToken: async () => token, apiUrl }),
     proposals: (token, repository) => githubProposals({ repository, readToken: async () => token, apiUrl }),
-    workflowRuns: (token, repository) => githubWorkflowRuns({ repository, readToken: async () => token, apiUrl }),
     findPullRequests: (token, repository, branches) =>
       findGithubPullRequests({ repository, readToken: async () => token, apiUrl }, branches),
+    workflowRuns: (token, repository) => githubWorkflowRuns({ repository, readToken: async () => token, apiUrl }),
     repositories: (token) => githubRepositories({ readToken: async () => token, apiUrl })
   }
 }
