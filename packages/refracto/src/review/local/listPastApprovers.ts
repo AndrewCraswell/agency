@@ -1,5 +1,5 @@
 import { orderBy, uniqBy } from "es-toolkit"
-import type { RunRecord, RunReview, StoryResult } from "../../contracts/runRecord.ts"
+import type { Decision, RunRecord, RunReview, StoryResult } from "../../contracts/runRecord.ts"
 import type { Approver, Person } from "../model.ts"
 import { describePerson } from "./describeRun.ts"
 
@@ -14,10 +14,19 @@ export function listPastApprovers(runs: readonly RunRecord[], me: Person): reado
   return uniqBy(orderBy(approvals, [({ approvedAt }) => Date.parse(approvedAt)], ["desc"]), ({ person }) => person.id)
 }
 
-/** A review that rejects everything says nothing about who can approve. */
 function listApprovals({ earlyApprovals = [], review, results }: RunRecord): readonly RunReview[] {
-  return review && results.some(hasApproval) ? [...earlyApprovals, review] : earlyApprovals
+  return review && approvesSomething(results) ? [...earlyApprovals, review] : earlyApprovals
 }
 
-const hasApproval = ({ decisions }: StoryResult) =>
-  decisions.image === "accepted" || decisions.violations === "accepted"
+/**
+ * Whether the review approved anything itself. A run also keeps what someone else approved before. But once something is
+ * rejected, it marks what the review approved, because that has to wait.
+ */
+function approvesSomething(results: readonly StoryResult[]): boolean {
+  return results.some((result) => hasDecision(result, "rejected"))
+    ? results.some(({ heldApprovals = [] }) => heldApprovals.length > 0)
+    : results.some((result) => hasDecision(result, "accepted"))
+}
+
+const hasDecision = ({ decisions }: StoryResult, decision: Decision) =>
+  decisions.image === decision || decisions.violations === decision

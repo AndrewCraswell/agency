@@ -51,11 +51,22 @@ it("only counts reviews that approved something", () => {
   const at = "2026-01-02T00:00:00.000Z"
 
   expect(namesIn([runWith(by("Mona", at), { image: "rejected" })])).toEqual([])
-  expect(namesIn([runWith(by("Daisy", at), { image: "rejected", violations: "accepted" })])).toEqual([["Daisy", at]])
+
+  const results = [
+    decided({ image: "rejected" }),
+    { ...decided({ image: "accepted" }), heldApprovals: ["image" as const] }
+  ]
+
+  expect(namesIn([{ ...runWith(by("Daisy", at)), results }])).toEqual([["Daisy", at]])
 })
 
 it("also knows who approved the first pictures while the rest of the run stayed open", () => {
   const at = "2026-01-02T00:00:00.000Z"
 
   expect(namesIn([{ ...runWith(null), earlyApprovals: [by("Mona", at)] }])).toEqual([["Mona", at]])
+
+  // Daisy only rejected the rest, and what Mona approved stays approved.
+  const results = [decided({ image: "accepted" }), decided({ image: "rejected" })]
+  const rejected = { ...runWith(by("Daisy", "2026-01-03T00:00:00.000Z")), results, earlyApprovals: [by("Mona", at)] }
+  expect(namesIn([rejected])).toEqual([["Mona", at]])
 })
