@@ -9,17 +9,21 @@ export interface Place {
   role: Role
 }
 
-/** Puts someone into a company at WorkOS with this role, also when they are in it already. */
+/** Puts someone into a company at WorkOS with this role, also when they are in it already. Returns the ID of their place when this made it. */
 export async function givePlace(
   { userManagement: users }: Pick<WorkOS, "userManagement">,
   { organizationId, userId, role }: Place
-): Promise<void> {
+): Promise<string | null> {
   const { data } = await users.listOrganizationMemberships({ organizationId, userId, statuses: ["active"] })
   const [membership] = data
 
   if (!membership) {
-    await users.createOrganizationMembership({ organizationId, userId, roleSlug: role })
-  } else if (readRole(membership) !== role) {
+    return (await users.createOrganizationMembership({ organizationId, userId, roleSlug: role })).id
+  }
+
+  if (readRole(membership) !== role) {
     await users.updateOrganizationMembership(membership.id, { roleSlug: role })
   }
+
+  return null
 }

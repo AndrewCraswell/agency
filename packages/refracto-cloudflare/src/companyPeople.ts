@@ -310,9 +310,9 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     }
 
     await withdraw(look, invited)
-    await records.deleteInvitation(id)
 
-    return Response.json({})
+    // They can have joined during this.
+    return (await records.deleteInvitation(id)) ? Response.json({}) : refuse(404, NO_INVITATION)
   }
 
   async function findMember(look: CompanyLook, id: string): Promise<Member | null> {

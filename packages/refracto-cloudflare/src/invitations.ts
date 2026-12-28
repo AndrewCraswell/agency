@@ -6,6 +6,8 @@ import { answerPage, findInvitation } from "./invitationLink.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 
+const EXPIRED = "This invitation has expired. An admin can send you a new one."
+
 export interface InvitationsOptions {
   workos: Pick<WorkOS, "userManagement">
   records: Pick<CompanyRecords, "acceptInvitation" | "findInvitation">
@@ -44,25 +46,30 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
   }
 
   /**
-   * WorkOS gives the role that the email was sent with, and an admin can have chosen another one since, or choose it during this.
-   * Nobody is in the company before they have the newest one. A guest gets no place in it.
+   * WorkOS gives the role that the email was sent with. An admin can have chosen another one since, choose it while this gives
+   * the old one, or take the invitation back. Nobody is in the company before they have the newest role, and a guest gets no
+   * place in it. Returns false when the invitation is gone, without leaving the place that this made.
    */
-  async function join(invited: Invited, person: Reviewer): Promise<void> {
+  async function join(invited: Invited, person: Reviewer, madeBefore: string | null = null): Promise<boolean> {
     const { workosOrganizationId: organizationId, role, projectId } = invited
-
-    if (projectId === null) {
-      await givePlace(workos, { organizationId, userId: person.id, role })
-    }
+    const isMember = projectId === null
+    const made = (isMember ? await givePlace(workos, { organizationId, userId: person.id, role }) : null) ?? madeBefore
 
     if (await records.acceptInvitation(invited, person)) {
-      return
+      return true
     }
 
     const newest = await records.findInvitation(invited.id)
 
     if (newest) {
-      await join(newest, person)
+      return join(newest, person, made)
     }
+
+    if (made) {
+      await users.deleteOrganizationMembership(made)
+    }
+
+    return false
   }
 
   return {
@@ -83,7 +90,7 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
       const found = await find(token, person)
 
       if (found.state === "expired") {
-        return refuse(410, "This invitation has expired. An admin can send you a new one.")
+        return refuse(410, EXPIRED)
       }
 
       const { invited } = found
@@ -96,9 +103,7 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
         await users.acceptInvitation(invited.id)
       }
 
-      await join(invited, person)
-
-      return Response.json({})
+      return (await join(invited, person)) ? Response.json({}) : refuse(410, EXPIRED)
     },
     async findPage(token, person) {
       const invitation = await findInvitation(workos, token)
