@@ -3,8 +3,8 @@ import { Age } from "../../../../shared/components/Age/Age.tsx"
 import type { DataTableColumn } from "../../../../shared/components/DataTable/DataTable.tsx"
 import { PersonLabel } from "../../../../shared/components/PersonLabel/PersonLabel.tsx"
 import { countAnswers } from "../../../../shared/components/Reviewers/Reviewers.utils.ts"
-import { RunResult } from "./RunResult.tsx"
 import { RunReviewers } from "./RunReviewers.tsx"
+import { RunStatus } from "./RunStatus.tsx"
 import { RunTitle } from "./RunTitle.tsx"
 
 /** What needs someone comes first. */
@@ -27,11 +27,11 @@ export const runColumns: readonly DataTableColumn<RunSummary>[] = [
     render: (run) => <RunTitle run={run} />
   },
   {
-    id: "result",
-    label: "Result",
+    id: "status",
+    label: "Status",
     flex: "0 0 158px",
     compare: (a, b) => URGENCY.indexOf(a.outcome) - URGENCY.indexOf(b.outcome),
-    render: (run) => <RunResult run={run} />
+    render: (run) => <RunStatus run={run} />
   },
   {
     id: "author",

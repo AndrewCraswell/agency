@@ -206,7 +206,7 @@ describe("reviewing a run", () => {
 
   it("opens at the first screenshot to decide on, and goes back to where someone came from", async () => {
     const { page } = await openApp("/runs")
-    await page.getByRole("button", { name: "Continue review" }).first().click()
+    await page.getByRole("link", { name: "Continue review" }).first().click()
     await waitForPictures(page)
 
     expect(pathOf(page)()).toMatch(/^\/runs\/\d+\/[\w-]+$/)

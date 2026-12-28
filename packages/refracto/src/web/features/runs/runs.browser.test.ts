@@ -1,12 +1,20 @@
+import type { Locator } from "playwright"
 import { expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
-import { prepareApp } from "../../testing/prepareApp.ts"
+import { pathOf, prepareApp } from "../../testing/prepareApp.ts"
 import { withManyWaiting } from "../../testing/sources.ts"
 
 const openApp = prepareApp()
 
+/** Clicks where someone sees it. A link lies above it, so Playwright's own click would wait for the link to go away. */
+async function clickAt(place: Locator, button?: "middle") {
+  await place.scrollIntoViewIfNeeded()
+  const { x, y, width, height } = (await place.boundingBox())!
+  await place.page().mouse.click(x + width / 2, y + height / 2, { button })
+}
+
 /** In the order in which they need someone. */
-const RESULTS = [
+const STATUSES = [
   "Needs review",
   "Changes requested",
   "Couldn’t finish",
@@ -54,17 +62,51 @@ it("doesn’t offer to show more when three reviews are all there are", async ()
 it("says in one column how each run went", async () => {
   const { page } = await openApp("/runs")
 
-  const describeResult = async (title: string) =>
+  const describeStatus = async (title: string) =>
     page.getByRole("row").filter({ hasText: title }).getByRole("gridcell").nth(1).innerText()
 
-  await expect.poll(async () => describeResult("Darker body text")).toBe("Needs review")
-  expect(await describeResult("Refresh dialog and buttons")).toMatch(/^Needs review\s+19 of 46 reviewed$/)
-  expect(await describeResult("Rounder menus and pickers")).toMatch(/^Changes requested\s+5 of 12 rejected$/)
-  expect(await describeResult("Split theme file")).toMatch(/^Couldn’t finish\s+Storybook didn’t build$/)
-  expect(await describeResult("Bigger toast text")).toBe("Approved")
-  expect(await describeResult("Bump Storybook")).toBe("No changes")
-  expect(await describeResult("Update icon package")).toBe("Capturing")
-  expect(await describeResult("Try rounder dialog corners")).toBe("Replaced")
+  await expect.poll(async () => describeStatus("Darker body text")).toBe("Needs review")
+  expect(await describeStatus("Refresh dialog and buttons")).toMatch(/^Needs review\s+19 of 46 reviewed$/)
+  expect(await describeStatus("Rounder menus and pickers")).toMatch(/^Changes requested\s+5 of 12 rejected$/)
+  expect(await describeStatus("Split theme file")).toMatch(/^Couldn’t finish\s+Storybook didn’t build$/)
+  expect(await describeStatus("Bigger toast text")).toBe("Approved")
+  expect(await describeStatus("Bump Storybook")).toBe("No changes")
+  expect(await describeStatus("Update icon package")).toBe("Capturing")
+  expect(await describeStatus("Try rounder dialog corners")).toBe("Replaced")
+})
+
+it("opens a run in a new tab with a middle click anywhere on its row or its card", async () => {
+  const { page } = await openApp("/runs")
+  const row = page.getByRole("row").filter({ hasText: "Bigger toast text" })
+  const card = page.getByRole("region", { name: "Waiting for you" }).locator(".fui-Card").last()
+
+  for (const place of [row.getByRole("gridcell").nth(1), row.getByRole("gridcell").last(), card]) {
+    const [tab] = await Promise.all([page.context().waitForEvent("page"), clickAt(place, "middle")])
+    await expect.poll(pathOf(tab)).toMatch(/^\/runs\/\d+/)
+    await tab.close()
+  }
+
+  expect(pathOf(page)()).toBe("/runs")
+
+  // They stay a button of their own.
+  await row.getByRole("button", { name: /approved/i }).click()
+  await page.getByRole("dialog", { name: "Reviewers" }).waitFor()
+  expect(pathOf(page)()).toBe("/runs")
+})
+
+it("opens a run with a click on its row, and with the keyboard", async () => {
+  const { page } = await openApp("/runs")
+  const row = page.getByRole("row").filter({ hasText: "Bigger toast text" })
+  await clickAt(row.getByRole("gridcell").last())
+  await expect.poll(pathOf(page)).toMatch(/^\/runs\/\d+/)
+
+  await page.goBack()
+  await page.getByRole("columnheader", { name: "Run", exact: true }).getByRole("button").focus()
+  await page.keyboard.press("ArrowDown")
+  const first = page.getByRole("row").nth(1).getByRole("link").first()
+  await expect.poll(() => first.evaluate((link) => link === document.activeElement)).toBe(true)
+  await page.keyboard.press("Enter")
+  await expect.poll(pathOf(page)).toMatch(/^\/runs\/\d+/)
 })
 
 it("doesn’t ask anyone to review a run that a newer one replaced", async () => {
@@ -81,18 +123,18 @@ it("doesn’t ask anyone to review a run that a newer one replaced", async () =>
   await expect.poll(() => row.count()).toBe(1)
 })
 
-it("puts the runs that need someone first when it’s sorted by result", async () => {
+it("puts the runs that need someone first when it’s sorted by status", async () => {
   const { page } = await openApp("/runs")
 
-  const listResults = async () => {
+  const listStatuses = async () => {
     const rows = await page
       .getByRole("row")
       .filter({ has: page.getByRole("gridcell") })
       .allInnerTexts()
 
-    return rows.map((row) => RESULTS.find((result) => row.includes(result)))
+    return rows.map((row) => STATUSES.find((result) => row.includes(result)))
   }
 
-  await page.getByRole("columnheader", { name: "Result" }).getByRole("button").click()
-  await expect.poll(async () => [...new Set(await listResults())]).toEqual(RESULTS)
+  await page.getByRole("columnheader", { name: "Status" }).getByRole("button").click()
+  await expect.poll(async () => [...new Set(await listStatuses())]).toEqual(STATUSES)
 })

@@ -1,6 +1,5 @@
 import { Button, SearchBox, Tab, TabList } from "@fluentui/react-components"
 import { DocumentSearch32Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs"
 import type { RunSummary } from "../../../../../review/model.ts"
 import { DataTable } from "../../../../shared/components/DataTable/DataTable.tsx"
@@ -33,7 +32,6 @@ const params = {
 
 export function AllRuns({ runs }: AllRunsProps) {
   const classes = useAllRunsStyles()
-  const navigate = useNavigate()
   const [{ show, filter }, setParams] = useQueryStates(params)
   const tab = TABS.find(({ value }) => value === show)
   const text = filter.trim().toLowerCase()
@@ -76,7 +74,6 @@ export function AllRuns({ runs }: AllRunsProps) {
           columns={runColumns}
           getId={({ id }) => id}
           sort={{ sortColumn: "started", sortDirection: "ascending" }}
-          onOpen={({ id }) => navigate({ to: "/runs/$runId", params: { runId: id } })}
         />
       ) : (
         <Placeholder

@@ -8,12 +8,12 @@ export const useFeaturedRunStyles = makeStyles({
   card: {
     display: "block",
     position: "relative",
+    isolation: "isolate",
     height: "268px",
     padding: "0",
     background: BEAM,
     borderRadius: tokens.borderRadius2XLarge,
     boxShadow: "0 12px 32px rgba(15, 60, 130, .28)",
-    cursor: "pointer",
     ":hover": { background: BEAM },
     ":active": { background: BEAM },
     [PHONE]: { height: "auto" }
@@ -26,8 +26,6 @@ export const useFeaturedRunStyles = makeStyles({
     height: "100%",
     padding: "28px 0 28px 32px",
     boxSizing: "border-box",
-    position: "relative",
-    zIndex: 5,
     [PHONE]: { width: "100%", height: "auto", padding: "208px 20px 20px" }
   },
   author: { display: "flex", alignItems: "center", gap: "8px" },
@@ -38,8 +36,10 @@ export const useFeaturedRunStyles = makeStyles({
   track: { background: "rgba(255, 255, 255, .28)" },
   bar: { background: "#fff" },
   action: { marginTop: "6px" },
+  // Below the words, which can't have a position, because the link in them covers the whole card.
   pictures: {
     position: "absolute",
+    zIndex: "-1",
     inset: "0",
     width: "auto",
     height: "auto",
