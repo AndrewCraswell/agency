@@ -116,6 +116,18 @@ it("doesn’t make up who approved, or when", async () => {
   expect((await read({ runs: [{ ...approvedRun, review: null }] }))?.approval).toMatchObject({ by: null, at: null })
 })
 
+it("knows who approved when something was left open", async () => {
+  const early = { ...approvedRun, earlyApprovals: [approvedRun.review!], review: null }
+
+  expect((await read({ runs: [early] }))?.approval).toMatchObject({ by: "Ada", isMe: true })
+})
+
+it("doesn’t count what waits because someone rejected another picture", async () => {
+  const results = approvedRun.results.map((result) => ({ ...result, heldApprovals: ["image" as const] }))
+
+  expect((await read({ runs: [{ ...approvedRun, results }] }))?.approval).toBeNull()
+})
+
 it("has no approval before someone approved, and nothing without a run", async () => {
   expect((await read({ runs: [run] }))?.approval).toBeNull()
   expect(await read({ runs: [] })).toBeNull()

@@ -69,9 +69,12 @@ export async function readLastSteps(place: LastStepsPlace, reviewer: Reviewer): 
   }
 }
 
-/** The run where someone approved what the project starts with. */
+/** The run where someone approved what the project starts with. What a review holds back isn't approved yet. */
 const hasFirstPictures = (run: RunRecord) =>
-  isFirstRun(run) && run.results.some(({ decisions }) => decisions.image === "accepted")
+  isFirstRun(run) &&
+  run.results.some(
+    ({ decisions, heldApprovals }) => decisions.image === "accepted" && !heldApprovals?.includes("image")
+  )
 
 function findApproval(
   recent: readonly RunRecord[],
@@ -79,12 +82,13 @@ function findApproval(
   { email }: Reviewer
 ): LastSteps["approval"] {
   if (start) {
-    const { review } = start
+    // The first approval counts, also when something was left open for the review.
+    const approval = start.earlyApprovals?.[0] ?? start.review
 
     return {
-      by: review?.reviewer?.name ?? null,
-      isMe: review?.reviewer?.email === email,
-      at: review?.submittedAt ?? null
+      by: approval?.reviewer?.name ?? null,
+      isMe: approval?.reviewer?.email === email,
+      at: approval?.submittedAt ?? null
     }
   }
 
