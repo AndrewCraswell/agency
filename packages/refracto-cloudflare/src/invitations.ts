@@ -1,13 +1,17 @@
 import type { CompanyInvitation } from "@better-apps/refracto/review/model"
 import type { WorkOS } from "@workos-inc/node"
+import { holdInvitation, type ClaimRecords, type Keep } from "./claims.ts"
 import type { CompanyRecords, Invited } from "./companyRecords.ts"
 import { answerPage, findInvitation } from "./invitationLink.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
+import { readRole } from "./workosMembers.ts"
+
+const EXPIRED = "This invitation has expired. An admin can send you a new one."
 
 export interface InvitationsOptions {
   workos: Pick<WorkOS, "userManagement">
-  records: Pick<CompanyRecords, "acceptInvitation" | "findInvitation">
+  records: ClaimRecords & Pick<CompanyRecords, "acceptInvitation" | "findInvitation">
 }
 
 /** What someone can do with the link from their email. The token is the secret in it. */
@@ -24,6 +28,8 @@ type Found =
   | { state: "expired" }
 
 export function invitations({ workos, records }: InvitationsOptions): Invitations {
+  const { userManagement: users } = workos
+
   async function find(token: string, person: Reviewer): Promise<Found> {
     const invitation = await findInvitation(workos, token)
     const invited = invitation && (await records.findInvitation(invitation.id))
@@ -38,6 +44,23 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
     return invited.email === person.email.toLowerCase()
       ? { state: "open", invited, isPending: invitation.state === "pending" }
       : { state: "forSomeoneElse", invited }
+  }
+
+  /** WorkOS gives the role that the email was sent with, and an admin can have chosen another one since. */
+  async function givePlace(
+    { workosOrganizationId: organizationId, role }: Invited,
+    userId: string,
+    keep: Keep
+  ): Promise<void> {
+    const { data } = await users.listOrganizationMemberships({ organizationId, userId, statuses: ["active"] })
+    const [membership] = data
+    await keep()
+
+    if (!membership) {
+      await users.createOrganizationMembership({ organizationId, userId, roleSlug: role })
+    } else if (readRole(membership) !== role) {
+      await users.updateOrganizationMembership(membership.id, { roleSlug: role })
+    }
   }
 
   return {
@@ -58,7 +81,7 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
       const found = await find(token, person)
 
       if (found.state === "expired") {
-        return refuse(410, "This invitation has expired. An admin can send you a new one.")
+        return refuse(410, EXPIRED)
       }
 
       const { invited } = found
@@ -67,13 +90,22 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
         return refuse(403, `This invitation isn’t for ${person.email}.`)
       }
 
-      if (found.isPending) {
-        await workos.userManagement.acceptInvitation(invited.id)
-      }
+      return holdInvitation(records, {
+        id: invited.id,
+        refuseGone: () => refuse(410, EXPIRED),
+        async work(newest, keep) {
+          if (found.isPending) {
+            await keep()
+            await users.acceptInvitation(newest.id)
+          }
 
-      await records.acceptInvitation(invited, person)
+          await givePlace(newest, person.id, keep)
+          await keep()
+          await records.acceptInvitation(newest, person)
 
-      return Response.json({})
+          return Response.json({})
+        }
+      })
     },
     async findPage(token, person) {
       const invitation = await findInvitation(workos, token)
