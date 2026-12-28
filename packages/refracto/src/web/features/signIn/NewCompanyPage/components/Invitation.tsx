@@ -102,7 +102,11 @@ function WrongAccount({ company, project, email }: WrongAccountProps) {
         </>
       }
     >
-      {project ? `Sign in with the address that was invited to ${project}.` : `Sign in with your ${company} address.`}
+      {project ? (
+        <>Sign in with the address that was invited to {project}.</>
+      ) : (
+        <>Sign in with your {company} address.</>
+      )}
     </Placeholder>
   )
 }
