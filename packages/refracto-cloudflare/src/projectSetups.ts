@@ -11,13 +11,24 @@ import { attempted } from "./attempted.ts"
 import { isCaptureService } from "./captureService.ts"
 import type { CompanyRecords, Project } from "./companyRecords.ts"
 import type { Members } from "./members.ts"
-import { needRepositoryAccess, NO_PROJECT, NOT_ANSWERING, notAnswering, type Refusal } from "./projectAccess.ts"
+import {
+  isRefusal,
+  needRepositories,
+  needRepositoryAccess,
+  NO_PROJECT,
+  NOT_ANSWERING,
+  notAnswering,
+  refuseWith,
+  type Refusal
+} from "./projectAccess.ts"
 import type { DoLater } from "./projectLists.ts"
 import { refuse } from "./sameSite.ts"
 import { readSetupRole } from "./setupRole.ts"
 import type { Reviewer } from "./signIn.ts"
 
 const SETUPS = /^\/api\/projects\/([a-z\d]{1,20})(?:\/(first-run|setup|usage))?$/
+
+const PURPOSE = "to set up this project"
 
 const CAPTURE_SERVICE_CHECK = "/api/capture-service"
 
@@ -52,10 +63,6 @@ interface OpenRepository {
   repositories: RepositoryList
   isPrivate: boolean
 }
-
-const isRefusal = <Found extends object>(found: Found | Refusal): found is Refusal => "isGranted" in found
-
-const refuseWith = ({ status, message, reason }: Refusal) => refuse(status, message, reason)
 
 export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
   const { address, objects, records, members, hosts, onDelete } = options
@@ -96,19 +103,23 @@ export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
       return { isGranted: false, status: 404, message: NO_PROJECT }
     }
 
-    const access = await needRepositoryAccess(reviewer, host, { path, id: repositoryId }, "to set up this project")
+    const access = await needRepositoryAccess(reviewer, host, { path, id: repositoryId }, PURPOSE)
 
     if (isRefusal(access)) {
       return access
     }
 
-    const token = await reviewer.accounts.get(host.address)?.findToken()
-
-    if (!access.canRead || !token) {
+    if (!access.canRead) {
       return { isGranted: false, status: 403, message: `Your ${host.name} account can’t open ${path}.` }
     }
 
-    return { project, host, repositories: host.repositories(token), isPrivate: access.isPrivate }
+    const repositories = await needRepositories(reviewer, host, PURPOSE)
+
+    if (isRefusal(repositories)) {
+      return repositories
+    }
+
+    return { project, host, repositories, isPrivate: access.isPrivate }
   }
 
   async function readSetup({ project, repositories }: OpenRepository): Promise<ProjectSetup> {

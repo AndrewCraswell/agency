@@ -1,4 +1,7 @@
-/** Finds the repositories that a person can use at one service, such as GitHub. */
+/**
+ * Finds the repositories that a person can use at one service, such as GitHub. Everything here rejects with an
+ * `ExpiredConnectionError` when the service doesn't take the person's token any more.
+ */
 export interface RepositoryList {
   /** The accounts that let Refracto in and that the person can see, such as their company's. */
   listAccounts(): Promise<RepositoryAccount[]>
@@ -8,7 +11,7 @@ export interface RepositoryList {
   openFiles(repository: string): RepositoryFiles
   /** The names of the checks that a change needs before it gets into this branch. */
   listRequiredChecks(repository: string, branch: string): Promise<string[]>
-  /** Says where a repository is, and what its main branch is called. */
+  /** Says which repository this is, where it is, and what its main branch is called. */
   findPlace(repository: string): Promise<RepositoryPlace>
   /**
    * Counts how often something reached one of the repository's branches in the last month. That is also a merge, or a new
@@ -38,9 +41,15 @@ export interface ListedRepository {
 }
 
 export interface RepositoryPlace {
+  /** Stays the same when the repository gets another name. */
+  id: string
+  /** The owner and the name as the service writes them, such as `ada/shop`. */
+  path: string
   /** Its page at the service. */
   url: string
   mainBranch: string
+  /** Whether the person may change its files. */
+  canPush: boolean
   /** Whether the person can change what its branches need. */
   canAdminister: boolean
 }

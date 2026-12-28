@@ -84,7 +84,7 @@ describe("signing in with WorkOS", () => {
     const request = new Request("https://refracto.example.com/runs")
 
     expect(await (await newWorker.fetch(request, withWorkos, context)).text()).toContain(
-      "still needs: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, DATABASE, WORKOS_CLIENT_ID, WORKOS_API_KEY."
+      "still needs: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, DATABASE, WORKOS_CLIENT_ID, WORKOS_API_KEY, GITHUB_APP."
     )
 
     const complete = {
@@ -92,6 +92,7 @@ describe("signing in with WorkOS", () => {
       DATABASE: await memoryDatabase(),
       WORKOS_CLIENT_ID: "client",
       WORKOS_API_KEY: "key",
+      GITHUB_APP: "refracto",
       GITHUB_CLIENT_ID: "client",
       GITHUB_CLIENT_SECRET: "secret"
     }

@@ -123,7 +123,7 @@ function describe({ team, projects }: TeamWithProjects, openId: string | null, o
   )
 }
 
-function summarize(
+export function summarize(
   { id, name, repository, folder, canSetUp, state }: CompanyProject,
   openId: string | null
 ): ProjectSummary {

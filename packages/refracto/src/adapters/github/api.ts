@@ -1,4 +1,7 @@
 import { z } from "zod"
+import { ExpiredConnectionError } from "../../contracts/expiredConnection.ts"
+
+const NOT_SIGNED_IN = 401
 
 export interface GithubAccess {
   readToken: () => Promise<string>
@@ -40,7 +43,9 @@ export function githubApi({ repository, ...access }: GithubApiOptions) {
 
 export async function checkAnswer(response: Response): Promise<void> {
   if (!response.ok) {
-    throw new Error(await describeAnswer(response))
+    const message = await describeAnswer(response)
+
+    throw response.status === NOT_SIGNED_IN ? new ExpiredConnectionError(message) : new Error(message)
   }
 }
 

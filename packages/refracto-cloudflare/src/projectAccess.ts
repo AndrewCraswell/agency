@@ -1,5 +1,7 @@
 import type { NamedRepository, RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
+import type { RepositoryList } from "@better-apps/refracto/contracts/repositoryList"
 import { attempted } from "./attempted.ts"
+import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 
 /** Decides what someone may do in the project. */
@@ -26,6 +28,10 @@ export const NOT_ANSWERING = "Refracto isn’t working right now. Try again in a
 export const notAnswering = (service: string) => `${service} isn’t answering right now. Try again in a minute.`
 
 export type Refusal = Exclude<Permission, { isGranted: true }>
+
+export const isRefusal = <Found extends object>(found: Found | Refusal): found is Refusal => "isGranted" in found
+
+export const refuseWith = ({ status, message, reason }: Refusal) => refuse(status, message, reason)
 
 const deny = (reason: Reason, message: string): Refusal => ({ isGranted: false, status: 403, message, reason })
 
@@ -55,27 +61,41 @@ export async function needRepositoryAccess(
 ): Promise<RepositoryAccess | Refusal> {
   const access = await readRepositoryAccess(reviewer, host, repository)
 
-  if (access === "none") {
-    return deny("notConnected", `Connect your ${host.name} account ${purpose}.`)
-  }
-
-  if (access === "expired") {
-    return deny("connectionExpired", `Your ${host.name} account isn’t connected any more. Connect it again.`)
-  }
-
-  return access === "silent" ? { isGranted: false, status: 503, message: notAnswering(host.name) } : access
+  return access instanceof Object ? access : explain(access, host.name, purpose)
 }
 
-/**
- * What someone's own account may do in the repository. It is "none" without an account, "expired" when they have to connect it
- * again, and "silent" when the host isn't answering.
- */
-export async function readRepositoryAccess(
+/** Why someone's own account at a service is of no use right now. */
+type NoAccount = "expired" | "none" | "silent"
+
+function explain(problem: NoAccount, service: string, purpose: string): Refusal {
+  if (problem === "none") {
+    return deny("notConnected", `Connect your ${service} account ${purpose}.`)
+  }
+
+  return problem === "expired"
+    ? disconnected(service)
+    : { isGranted: false, status: 503, message: notAnswering(service) }
+}
+
+export const disconnected = (service: string) =>
+  deny("connectionExpired", `Your ${service} account isn’t connected any more. Connect it again.`)
+
+/** Opens everything that someone's own account at the service can see. */
+export async function needRepositories(
+  reviewer: Reviewer,
+  host: Pick<RepositoryHost, "address" | "name" | "repositories">,
+  purpose: string
+): Promise<RepositoryList | Refusal> {
+  const found = await findToken(reviewer, host)
+
+  return found instanceof Object ? host.repositories(found.token) : explain(found, host.name, purpose)
+}
+
+async function findToken(
   { accounts }: Reviewer,
-  host: Pick<RepositoryHost, "address" | "readAccess">,
-  repository: NamedRepository
-): Promise<RepositoryAccess | "expired" | "none" | "silent"> {
-  const account = accounts.get(host.address)
+  { address }: Pick<RepositoryHost, "address">
+): Promise<{ token: string } | NoAccount> {
+  const account = accounts.get(address)
 
   if (!account) {
     return "none"
@@ -87,11 +107,25 @@ export async function readRepositoryAccess(
     return "silent"
   }
 
-  if (token === null) {
-    return "expired"
+  return token === null ? "expired" : { token }
+}
+
+/**
+ * What someone's own account may do in the repository. It is "none" without an account, "expired" when they have to connect it
+ * again, and "silent" when the host isn't answering.
+ */
+export async function readRepositoryAccess(
+  reviewer: Reviewer,
+  host: Pick<RepositoryHost, "address" | "readAccess">,
+  repository: NamedRepository
+): Promise<RepositoryAccess | NoAccount> {
+  const found = await findToken(reviewer, host)
+
+  if (!(found instanceof Object)) {
+    return found
   }
 
-  const access = await attempted(host.readAccess(token, repository))
+  const access = await attempted(host.readAccess(found.token, repository))
 
   return access === null || access instanceof Error ? "silent" : access
 }

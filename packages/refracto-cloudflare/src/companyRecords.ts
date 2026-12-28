@@ -147,20 +147,69 @@ export function companyRecords(database: D1Database) {
     }
   }
 
+  /** One row for each of these teams that is of the project's own company. */
+  const sharesOf = (projectId: string, teamIds: readonly string[]) =>
+    orm
+      .select({ organizationId: teams.organizationId, teamId: teams.id, projectId: projects.id })
+      .from(teams)
+      .innerJoin(projects, eq(projects.organizationId, teams.organizationId))
+      .where(and(eq(projects.id, projectId), isOneOf(teams.id, teamIds)))
+
   return {
     async addOrganization(organization: { id: string; workosId: string; name: string }) {
       await orm.insert(organizations).values(organization)
     },
 
-    /** Returns null when this folder of the repository already is a project, here or in another company. */
-    async addProject(project: NewProject): Promise<string | null> {
-      const [added] = await orm
-        .insert(projects)
-        .values({ ...project, id: createId() })
-        .onConflictDoNothing({ target: [projects.host, projects.repositoryId, projects.folder] })
-        .returning({ id: projects.id })
+    /**
+     * Returns null when this folder of the repository already is a project, here or in another company. Leaves out teams that
+     * belong to another one.
+     */
+    async addProject(project: NewProject, teamIds: readonly string[] = []): Promise<string | null> {
+      const id = createId()
+
+      const [[added]] = await orm.batch([
+        orm
+          .insert(projects)
+          .values({ ...project, id })
+          .onConflictDoNothing({ target: [projects.host, projects.repositoryId, projects.folder] })
+          .returning({ id: projects.id }),
+        orm.insert(teamProjects).select(sharesOf(id, teamIds))
+      ])
 
       return added?.id ?? null
+    },
+
+    /** Reads the companies with these IDs at WorkOS, except for those that removed this person, and all of their teams. */
+    async findEmployers(person: Person, workosIds: readonly string[]) {
+      const isEmployer = and(
+        isOneOf(organizations.workosId, workosIds),
+        sql`not ${isRemovedFrom(organizations.id, person)}`
+      )
+
+      const [companies, itsTeams] = await orm.batch([
+        orm
+          .select({ id: organizations.id, workosId: organizations.workosId, name: organizations.name })
+          .from(organizations)
+          .where(isEmployer)
+          .orderBy(byName(organizations.name), organizations.id),
+        orm
+          .select({
+            organizationId: teams.organizationId,
+            id: teams.id,
+            name: teams.name,
+            isMine: isTrue(sql`${teamPeople.userId} is not null`)
+          })
+          .from(teams)
+          .innerJoin(organizations, eq(organizations.id, teams.organizationId))
+          .leftJoin(teamPeople, and(eq(teamPeople.teamId, teams.id), eq(teamPeople.userId, person.id)))
+          .where(isEmployer)
+          .orderBy(byName(teams.name), teams.id)
+      ])
+
+      return companies.map((company) => ({
+        ...company,
+        teams: itsTeams.flatMap(({ organizationId, ...team }) => (organizationId === company.id ? [team] : []))
+      }))
     },
 
     async findProject(id: string): Promise<Project | null> {
@@ -201,16 +250,10 @@ export function companyRecords(database: D1Database) {
         return
       }
 
-      const chosen = orm
-        .select({ organizationId: teams.organizationId, teamId: teams.id, projectId: projects.id })
-        .from(teams)
-        .innerJoin(projects, eq(projects.organizationId, teams.organizationId))
-        .where(and(eq(projects.id, id), isOneOf(teams.id, teamIds)))
-
       await orm.batch([
         update,
         orm.delete(teamProjects).where(eq(teamProjects.projectId, id)),
-        orm.insert(teamProjects).select(chosen)
+        orm.insert(teamProjects).select(sharesOf(id, teamIds))
       ])
     },
 
