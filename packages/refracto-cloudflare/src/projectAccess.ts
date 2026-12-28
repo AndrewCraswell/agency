@@ -47,9 +47,7 @@ export async function canCommit(
     return access
   }
 
-  return access.canPush
-    ? { isGranted: true }
-    : deny("cannotPush", `Only people who can push to ${repository.path} can review its changes.`)
+  return access.canPush ? { isGranted: true } : cannotPush(repository.path, "review its changes")
 }
 
 /** Reads what someone may do in the repository, or says why nobody can tell. The purpose is the end of a sentence. */
@@ -77,6 +75,10 @@ function explain(problem: NoAccount, service: string, purpose: string): Refusal 
     : { isGranted: false, status: 503, message: notAnswering(service) }
 }
 
+/** The purpose is the end of a sentence, such as "review its changes". */
+export const cannotPush = (repository: string, purpose: string) =>
+  deny("cannotPush", `Only people who can push to ${repository} can ${purpose}.`)
+
 export const disconnected = (service: string) =>
   deny("connectionExpired", `Your ${service} account isn’t connected any more. Connect it again.`)
 
@@ -86,9 +88,20 @@ export async function needRepositories(
   host: Pick<RepositoryHost, "address" | "name" | "repositories">,
   purpose: string
 ): Promise<RepositoryList | Refusal> {
+  const found = await needToken(reviewer, host, purpose)
+
+  return isRefusal(found) ? found : host.repositories(found.token)
+}
+
+/** Finds what someone's own account at the service takes, or says why there is nothing. */
+export async function needToken(
+  reviewer: Reviewer,
+  host: Pick<RepositoryHost, "address" | "name">,
+  purpose: string
+): Promise<{ token: string } | Refusal> {
   const found = await findToken(reviewer, host)
 
-  return found instanceof Object ? host.repositories(found.token) : explain(found, host.name, purpose)
+  return found instanceof Object ? found : explain(found, host.name, purpose)
 }
 
 async function findToken(

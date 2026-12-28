@@ -10,7 +10,9 @@ const SETUP = {
   folder: "apps/booking",
   mainBranch: "release/next",
   dashboardUrl: "https://refracto.example",
-  workflowFile: null
+  workflowFile: null,
+  pullRequest: null,
+  canPush: true
 }
 
 const OWN = { place: "own", cloud: "cloudflare", address: "https://capture.contoso.com" } as const

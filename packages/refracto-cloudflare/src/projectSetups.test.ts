@@ -1,5 +1,6 @@
 import { runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
+import type { Proposal, ProposalResult, PullRequestLink } from "@better-apps/refracto/contracts/proposals"
 import type { RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import type { RepositoryList } from "@better-apps/refracto/contracts/repositoryList"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
@@ -24,6 +25,8 @@ const FILES = {
   "apps/blog/src/Post.stories.tsx": ""
 }
 
+const PULL_REQUEST = { title: "Add Refracto", number: 412, url: "https://forge.example/contoso/shop/412" }
+
 const NO_PROJECT = { message: "There is no such project, or you can’t open it." }
 
 let records: OrganizationRecords
@@ -33,6 +36,13 @@ let repositories: RepositoryList
 let objects: ReturnType<typeof r2Binding>
 let setups: ProjectSetups
 let shop: string
+
+/** The open pull request of each branch. */
+let pullRequests: Map<string, PullRequestLink>
+
+/** What someone wanted to add to the repository, and with whose token. */
+let proposed: [token: string, repository: string, proposal: Proposal][]
+let proposalResult: ProposalResult
 
 /** The projects that the rest of the server heard are gone. */
 let deleted: string[]
@@ -53,6 +63,9 @@ beforeEach(async () => {
   objects = r2Binding(memoryBucket())
   tokens = []
   deleted = []
+  pullRequests = new Map()
+  proposed = []
+  proposalResult = { kind: "opened", pullRequest: PULL_REQUEST }
 
   const forge: RepositoryHost = {
     name: "Forge",
@@ -62,6 +75,14 @@ beforeEach(async () => {
     files: () => {
       throw new Error("Nothing here changes a repository.")
     },
+    proposals: (token, repository) => ({
+      find: async (branch) => pullRequests.get(branch) ?? null,
+      async open(proposal) {
+        proposed.push([token, repository, proposal])
+
+        return proposalResult
+      }
+    }),
     repositories(token) {
       tokens.push(token)
 
@@ -92,10 +113,11 @@ async function addProject(name: string, folder: string, isOpenToEveryone = true)
 
 const filesOf = (project: string) => runsIn(projectObjects(objects, { organization: "contoso", project }))
 
-async function ask(name: string, path: string, { method = "GET", isConnected = true } = {}) {
+async function ask(name: string, path: string, { method = "GET", isConnected = true, body = "" } = {}) {
   const accounts = isConnected ? accountAt("forge.example", `@${name}`, name) : new Map()
   const reviewer = { id: name, name, email: `${name}@example.com`, accounts }
-  const answer = await setups.answer(new Request(`${ADDRESS}/api/${path}`, { method }), reviewer, () => undefined)
+  const request = new Request(`${ADDRESS}/api/${path}`, { method, ...(body && { body }) })
+  const answer = await setups.answer(request, reviewer, () => undefined)
 
   return answer && { status: answer.status, body: answer.status === 204 ? null : await answer.json() }
 }
@@ -112,7 +134,9 @@ describe("the setup", () => {
         folder: "apps/shop",
         mainBranch: "trunk",
         dashboardUrl: `${ADDRESS}/projects/${shop}`,
-        workflowFile: WORKFLOW
+        workflowFile: WORKFLOW,
+        pullRequest: null,
+        canPush: true
       }
     })
     // Nobody sees more of the repository here than with their own account.
@@ -124,6 +148,82 @@ describe("the setup", () => {
 
     expect(await ask("ada", `projects/${shop}/setup`)).toMatchObject({ status: 200, body: { workflowFile: null } })
   })
+})
+
+describe("the pull request", () => {
+  const openPullRequest = (name = "bob", captureOn: string | null = "refracto") =>
+    ask(name, `projects/${shop}/pull-request`, { method: "POST", body: JSON.stringify({ captureOn }) })
+
+  it("adds the workflow in the person's own name, on a branch of the project's own", async () => {
+    repositories = repositoriesWith()
+
+    expect(await openPullRequest()).toEqual({ status: 200, body: { kind: "opened", pullRequest: PULL_REQUEST } })
+
+    const [[token, repository, proposal] = []] = proposed
+    expect([token, repository]).toEqual(["bob", "contoso/shop"])
+    expect(proposal).toMatchObject({
+      branch: `refracto-setup-${shop}`,
+      mainBranch: "trunk",
+      path: ".github/workflows/refracto.yml",
+      title: "Add Refracto"
+    })
+    expect(proposal?.text).toContain("      capture-on: refracto\n")
+    expect(proposal?.text).toContain(`dashboard: ${ADDRESS}/projects/${shop}`)
+  })
+
+  it("adds a job to the file that another project has, and keeps its line breaks", async () => {
+    const file = "jobs:\r\n  blog:\r\n    uses: some/workflow\r\n"
+    repositories = repositoriesWith({ ".github/workflows/refracto.yml": file })
+
+    await openPullRequest("ada", null)
+
+    const text = proposed[0]?.[2].text ?? ""
+    expect(proposed[0]?.[2].title).toBe("Add Shop to Refracto")
+    expect(text.startsWith(file)).toBe(true)
+    expect(text).toContain("\r\n  shop:\r\n")
+    expect(text.replaceAll("\r\n", "")).not.toContain("\n")
+    expect(text).not.toContain("capture-on")
+  })
+
+  it("is known to everyone who sets up the project, while it is open", async () => {
+    pullRequests.set(`refracto-setup-${shop}`, PULL_REQUEST)
+
+    expect(await ask("ada", `projects/${shop}/setup`)).toMatchObject({ body: { pullRequest: PULL_REQUEST } })
+  })
+
+  it("needs someone who can push", async () => {
+    access = { canRead: true, canPush: false, isPrivate: true }
+
+    expect(await ask("bob", `projects/${shop}/setup`)).toMatchObject({ status: 200, body: { canPush: false } })
+    expect(await openPullRequest()).toEqual({
+      status: 403,
+      body: { message: "Only people who can push to contoso/shop can add its workflow.", reason: "cannotPush" }
+    })
+    expect(proposed).toEqual([])
+  })
+
+  it("says where an admin gives Refracto the permission", async () => {
+    const account = { id: "1", pictureUrl: "", settingsUrl: "https://forge.example/contoso/settings" }
+    proposalResult = { kind: "notAllowed" }
+    expect(await openPullRequest()).toMatchObject({ body: { kind: "notAllowed", settingsUrl: null } })
+
+    repositories = repositoriesWith(FILES, { listAccounts: async () => [{ ...account, name: "Contoso" }] })
+    expect(await openPullRequest()).toMatchObject({ body: { kind: "notAllowed", settingsUrl: account.settingsUrl } })
+  })
+
+  it("says that the repository's rules are against it", async () => {
+    proposalResult = { kind: "branchRefused" }
+
+    expect(await openPullRequest()).toEqual({ status: 200, body: { kind: "branchRefused" } })
+  })
+
+  it.each(["http://capture.example", "somewhere", "javascript:alert(1)"])(
+    "doesn't write %s into the file",
+    async (place) => {
+      expect(await openPullRequest("ada", place)).toMatchObject({ status: 400 })
+      expect(proposed).toEqual([])
+    }
+  )
 })
 
 describe("the usage", () => {
@@ -189,6 +289,7 @@ describe("who can set up a project", () => {
   const PARTS = [
     { method: "GET", part: "/setup" },
     { method: "GET", part: "/first-run" },
+    { method: "POST", part: "/pull-request" },
     { method: "GET", part: "/usage" },
     { method: "DELETE", part: "" }
   ]
@@ -211,10 +312,11 @@ describe("who can set up a project", () => {
 
   it.each(PARTS)("only sees the projects that are open to them ($method $part)", async ({ method, part }) => {
     const plans = await addProject("Plans", "apps/plans", false)
+    const body = method === "POST" ? JSON.stringify({ captureOn: null }) : ""
 
     expect(await ask("bob", `projects/${plans}${part}`, { method })).toEqual({ status: 404, body: NO_PROJECT })
     expect(await ask("bob", `projects/nowhere${part}`, { method })).toEqual({ status: 404, body: NO_PROJECT })
-    expect((await ask("ada", `projects/${plans}${part}`, { method }))?.status).toBeLessThan(300)
+    expect((await ask("ada", `projects/${plans}${part}`, { method, body }))?.status).toBeLessThan(300)
   })
 
   it("needs a connected account that can open the repository", async () => {

@@ -37,6 +37,7 @@ commands come once their server part is there. The table marks them.
 | List and find projects, by team | `GET projects`, `GET projects/teams/:id` | Works | None | `projects`, `--find`, `--team` |
 | Create a project | `POST projects`, `GET new-project` and the lists of repositories, Storybooks, and folders | No server yet | None | `projects create` |
 | See the setup and the first run | `GET projects/:id/setup`, `GET projects/:id/first-run` | Works | None | `projects show` |
+| Open the pull request with the workflow | `POST projects/:id/pull-request` | Works | None | `projects setup` |
 | See usage | `GET projects/:id/usage` | Works | None | `projects usage` |
 | Delete a project without runs | `DELETE projects/:id` | Works | None | `projects delete <project>` |
 | Change its name, folder, or teams | In work | In work | None | `projects edit` |

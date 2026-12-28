@@ -28,7 +28,8 @@ import {
   settingsSchema,
   submissionSchema,
   teamApprovalSchema,
-  teamNameSchema
+  teamNameSchema,
+  workflowChoiceSchema
 } from "./schemas.ts"
 import { SEARCH_KINDS } from "./search/kinds.ts"
 import { search } from "./search/search.ts"
@@ -54,6 +55,9 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       )
       .with(["GET", "projects", P.string, "first-run"], async ([, , id]) =>
         jsonOrMissing(await source.loadFirstRun(id))
+      )
+      .with(["POST", "projects", P.string, "pull-request"], async ([, , id]) =>
+        Response.json(await source.openSetupPullRequest(id, await readBody(workflowChoiceSchema)))
       )
       .with(["GET", "projects", P.string, "usage"], async ([, , id]) =>
         Response.json(await source.loadProjectUsage(id))

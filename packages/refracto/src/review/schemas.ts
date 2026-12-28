@@ -50,6 +50,11 @@ export const newProjectSchema = z
   })
   .refine(({ teamIds, isOpenToEveryone }) => isOpenToEveryone || teamIds.length > 0, "Nobody could open this project.")
 
+/** The address ends up in a file that runs in someone's repository, so it has to be one. */
+export const workflowChoiceSchema = z.object({
+  captureOn: z.union([z.literal("refracto"), z.url({ protocol: /^https$/ })]).nullable()
+})
+
 export const organizationChangeSchema = z
   .object({ name: z.string().trim().min(1), newPeopleRole: z.enum(["reviewer", "viewer"]) })
   .partial()

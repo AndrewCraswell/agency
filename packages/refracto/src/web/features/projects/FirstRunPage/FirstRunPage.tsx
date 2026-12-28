@@ -23,7 +23,9 @@ export function FirstRunPage() {
 
   const firstRun = useGetFirstRunQuery(projectId, { pollingInterval: ASKS_AGAIN_MS, skipPollingIfUnfocused: true })
   const project = setup.currentData
-  const run = firstRun.currentData
+  const news = firstRun.currentData
+  // The run may not know its pull request, but the setup finds the one that Refracto opened.
+  const run = news && { ...news, pullRequest: news.pullRequest ?? project?.pullRequest ?? null }
   const missing = [setup, firstRun].find(({ error, currentData }) => error && !currentData)
   useDocumentTitle(`${project ? `First run of ${project.name}` : "First run"} - Refracto`)
 

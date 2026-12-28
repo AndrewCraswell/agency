@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { BUILDING_STORYBOOK, takingPictures } from "../../../../../demo/demoFirstRun.ts"
+import {
+  BUILDING_STORYBOOK,
+  PULL_REQUEST,
+  takingPictures,
+  WAITING_FOR_GITHUB
+} from "../../../../../demo/demoFirstRun.ts"
 import type { FirstRun, FirstRunProblem } from "../../../../review/model.ts"
 import { failsToAnswer, neverAnswers } from "../../../testing/sources.ts"
 import { FirstRunPage } from "./FirstRunPage.tsx"
@@ -21,6 +26,8 @@ const showing = (run: FirstRun): Story => ({ parameters: { source: () => ({ load
 const withProblem = (problem: FirstRunProblem, run: FirstRun = BUILDING_STORYBOOK) => showing({ ...run, problem })
 
 export const WaitingForThePullRequest: Story = {}
+
+export const WaitingForTheRun: Story = showing({ ...WAITING_FOR_GITHUB, pullRequest: PULL_REQUEST })
 
 export const BuildingStorybook: Story = showing(BUILDING_STORYBOOK)
 

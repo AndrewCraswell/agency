@@ -27,9 +27,12 @@ function answersWith(...runs: FirstRun[]) {
 }
 
 describe("the first run", () => {
-  it("starts to wait when GitHub opens, and has a way back to the file", async () => {
-    const { page } = await openApp(`${FILE}?on=github`)
+  it("starts to wait when GitHub's editor opens, and has a way back to the file", async () => {
+    const { page } = await openApp(`${FILE}?on=github`, {
+      source: { openSetupPullRequest: async () => ({ kind: "branchRefused" }) }
+    })
 
+    await page.getByRole("button", { name: "Open pull request" }).click()
     await page.getByRole("link", { name: "Edit on GitHub" }).click()
     await expect.poll(pathOf(page)).toBe(PAGE)
     await expect.poll(isShown(heading(page, "Waiting for GitHub"))).toBe(true)

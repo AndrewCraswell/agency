@@ -23,8 +23,9 @@ export function FirstRunProgress({ setup, run, lines, isOld }: FollowFirstRunPro
   const classes = useFirstRunProgressStyles()
   const { step, problem, progress, pullRequest, storybookUrl } = run
   const isWaiting = step === "pullRequest"
+  const isOpen = isWaiting && pullRequest !== null
   /** Until the server knows the pull request, the workflow is the only place to go on. */
-  const opensEditor = isWaiting || (problem !== null && !pullRequest)
+  const opensEditor = !pullRequest && (isWaiting || problem !== null)
   const isTakingPictures = !problem && step === "pictures"
 
   return (
@@ -34,7 +35,13 @@ export function FirstRunProgress({ setup, run, lines, isOld }: FollowFirstRunPro
         <Title3 as="h2" className={classes.title}>
           {problem ? "Storybook didn’t build" : TITLES[step ?? "pictures"]}
         </Title3>
-        {isWaiting && <Body1>This page moves on as soon as your pull request is open.</Body1>}
+        {isWaiting && (
+          <Body1>
+            {isOpen
+              ? "GitHub starts the first run in a moment."
+              : "This page moves on as soon as your pull request is open."}
+          </Body1>
+        )}
         {problem && (
           <Body1>Push a fix to {pullRequest ? "the pull request" : "your branch"}. This page moves on by itself.</Body1>
         )}
@@ -80,7 +87,12 @@ export function FirstRunProgress({ setup, run, lines, isOld }: FollowFirstRunPro
             Open GitHub again
           </Button>
         )}
-        {opensEditor && <BackToFile projectId={setup.id} appearance="subtle" />}
+        {isOpen && (
+          <Button as="a" icon={<Open20Regular />} href={pullRequest.url} target="_blank" rel="noreferrer">
+            View pull request
+          </Button>
+        )}
+        {(opensEditor || isOpen) && <BackToFile projectId={setup.id} appearance="subtle" />}
         {!problem && storybookUrl && (
           <Button as="a" icon={<StorybookLogo />} href={storybookUrl} target="_blank" rel="noreferrer">
             Open Storybook

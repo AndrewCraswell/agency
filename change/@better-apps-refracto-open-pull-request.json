@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add the workflow of a new project in a pull request, with one click.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
