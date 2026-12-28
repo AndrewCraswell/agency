@@ -32,10 +32,12 @@ export interface HostedProjectsOptions {
   members: Members
   /** The services that keep repositories, by the name that the database has for them. */
   hosts: ReadonlyMap<string, RepositoryHost>
+  /** Finds an email domain of an organization, by its ID at WorkOS. Everyone with an address there can join. */
+  findDomain(this: void, workosOrganizationId: string): Promise<string | null>
 }
 
 /** Finds the projects of all organizations in the database. Each one only gets its own files. */
-export function hostedProjects({ objects, records, members, hosts }: HostedProjectsOptions) {
+export function hostedProjects({ objects, records, members, hosts, findDomain }: HostedProjectsOptions) {
   const recent = createMemory<Project>({ lifeMs: PROJECT_LIFE_MS })
   const opened = createMemory<ProjectPages>({ lifeMs: Number.POSITIVE_INFINITY, most: 100 })
 
@@ -60,7 +62,11 @@ export function hostedProjects({ objects, records, members, hosts }: HostedProje
 
     return openProject({
       ...project,
-      audience: { organization: project.organizationName, isOpenToEveryone: project.isOpenToEveryone, domain: null },
+      audience: async () => ({
+        organization: project.organizationName,
+        isOpenToEveryone: project.isOpenToEveryone,
+        domain: await findDomain(project.workosOrganizationId)
+      }),
       host,
       objects: projectObjects(objects, place),
       access: accessByRole({ project, host, members, records }),

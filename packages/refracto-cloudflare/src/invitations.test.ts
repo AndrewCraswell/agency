@@ -1,99 +1,39 @@
 import type { OrganizationPeople } from "@better-apps/refracto/review/model"
 import { GenericServerException, type WorkOS } from "@workos-inc/node"
-import { createEmulator, type Emulator } from "@workos/emulate"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
-import { connectWorkos } from "./connectWorkos.ts"
 import { createOrganization } from "./createOrganization.ts"
-import { createDashboard } from "./dashboard.ts"
-import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
-import { openBrowser as openBrowserAt } from "./fixtures/openBrowser.ts"
-import { newOrganizations } from "./newOrganizations.ts"
-import { organizationPages } from "./organizationPages.ts"
-import { organizationRecords, type OrganizationRecords } from "./organizationRecords.ts"
-import { workosMembers } from "./workosMembers.ts"
-import { workosSignIn } from "./workosSignIn.ts"
+import {
+  openBrowser,
+  startOrganizationDashboard,
+  type Body,
+  type Browser,
+  type OrganizationDashboard
+} from "./fixtures/organizationDashboard.ts"
+import type { OrganizationRecords } from "./organizationRecords.ts"
 
 const ADDRESS = "https://refracto.example.com"
 const DAY_MS = 24 * 60 * 60_000
 const CHOICES = { role: "reviewer", teamIds: [], projectId: null } as const
 
-let emulator: Emulator
+let app: OrganizationDashboard
 let workos: WorkOS
 let records: OrganizationRecords
-let dashboard: ReturnType<typeof createDashboard>
 
 let contoso: string
 let shop: string
 let design: string
 let payments: string
 
-/** What a page sends. */
-type Body = Readonly<Record<string, boolean | string | null | readonly string[]>>
-
-const openBrowser = () => openBrowserAt(ADDRESS)
-
-type Browser = ReturnType<typeof openBrowser>
-
-const connectTo = ({ apiKey, url }: Emulator) =>
-  connectWorkos({
-    clientId: "client_refracto",
-    apiKey,
-    server: { apiHostname: "localhost", port: Number(new URL(url).port), https: false }
-  })
-
 const emailOf = (name: string) => `${name}@contoso.example`
 const linkOf = (token: string) => `/invitation?invitation_token=${token}`
 
-async function addPerson(name: string, roleSlug?: string): Promise<string> {
-  const { id } = await workos.userManagement.createUser({ email: emailOf(name), firstName: name, emailVerified: true })
+const addPerson = (name: string, roleSlug?: string) =>
+  app.addPerson(name, emailOf(name), roleSlug ? { organization: contoso, roleSlug } : undefined)
 
-  if (roleSlug) {
-    const { data } = await workos.organizations.listOrganizations()
-    const organizationId = data.find(({ externalId }) => externalId === contoso)!.id
-    await workos.userManagement.createOrganizationMembership({ organizationId, userId: id, roleSlug })
-  }
-
-  return id
-}
-
-const addProject = async (name: string, organizationId: string, isOpenToEveryone: boolean) => {
-  const place = { host: "github.com", repositoryId: name, repository: `contoso/${name}`, folder: "" }
-
-  return (await records.addProject({ organizationId, name, ...place, isOpenToEveryone }))!
-}
-
-/** WorkOS sends the code by email. */
-async function readCode(email: string): Promise<string> {
-  const headers = { authorization: `Bearer ${emulator.apiKey}` }
-  const events = await fetch(`${emulator.url}/events?events=magic_auth.created&limit=100`, { headers })
-  const { data } = await events.json()
-
-  const ids = data.flatMap(({ data: sent }: { data: { email: string; id: string } }) =>
-    sent.email === email ? [sent.id] : []
-  )
-
-  // The newest one, because they are in the order of time.
-  return (await workos.userManagement.getMagicAuth(ids.toSorted().at(-1))).code
-}
-
-/** As the page for signing in does it, for someone who comes from another page. */
-async function signIn(browser: Browser, email: string, page = "/") {
-  const sent = await dashboard(browser.toPost("/auth/code", { email, page }))
-  expect(sent.status).toBe(204)
-  const code = await readCode(email)
-  const entered = browser.keepCookies(await dashboard(browser.toPost("/auth/session", { email, code })))
-  expect(entered.status).toBe(204)
-
-  return browser
-}
-
+const addProject: OrganizationDashboard["addProject"] = (...project) => app.addProject(...project)
+const signIn: OrganizationDashboard["signIn"] = (...person) => app.signIn(...person)
+const send: OrganizationDashboard["send"] = (...request) => app.send(...request)
 const signInAs = (name: string) => signIn(openBrowser(), emailOf(name))
-
-function send(browser: Browser, path: string, method = "GET", body: Body = {}) {
-  const headers = { "content-type": "application/json", origin: ADDRESS }
-
-  return dashboard(browser.toRequest(path, method === "GET" ? {} : { method, headers, body: JSON.stringify(body) }))
-}
 
 const inShop = (path: string) => `/projects/${shop}/api${path}`
 
@@ -126,37 +66,21 @@ const readOptions = async (browser: Browser, token: string) =>
 const accept = (browser: Browser, token: string) => send(browser, `/api/invitations/${token}/accept`, "POST")
 
 beforeEach(async () => {
-  const roles = ["admin", "reviewer", "viewer"].map((slug) => ({ slug, name: slug }))
-  emulator = await createEmulator({ port: 0, seed: { roles } })
-  workos = connectTo(emulator)
-  records = organizationRecords(await memoryDatabase())
+  app = await startOrganizationDashboard()
+  workos = app.workos
+  records = app.records
   contoso = await createOrganization({ workos, records, name: "Contoso", founderId: await addPerson("ada") })
   const bob = await addPerson("bob", "reviewer")
   shop = await addProject("shop", contoso, true)
   const plans = await addProject("plans", contoso, false)
   design = await records.addTeam({ organizationId: contoso, name: "Design", people: [bob], projects: [shop] })
   payments = await records.addTeam({ organizationId: contoso, name: "Payments", projects: [plans] })
-
-  const members = workosMembers(workos)
-
-  dashboard = createDashboard({
-    assets: { fetch: async ({ url }) => new Response(`the file ${new URL(url).pathname}`) },
-    signIn: workosSignIn({
-      address: ADDRESS,
-      workos,
-      secret: "a-long-secret-that-only-this-test-knows",
-      onSignIn: (person) => records.savePerson(person)
-    }),
-    findProject: async () => null,
-    organizations: newOrganizations({ workos, records }),
-    organization: organizationPages({ workos, records, members })
-  })
 })
 
 afterEach(async () => {
   vi.useRealTimers()
   vi.restoreAllMocks()
-  await emulator.close()
+  await app.close()
 })
 
 it("brings someone without an account from their email into the organization and its teams", async () => {
@@ -165,14 +89,14 @@ it("brings someone without an account from their email into the organization and
 
   const token = await readToken("kim")
   const kim = openBrowser()
-  const signedOut = await dashboard(kim.toRequest(linkOf(token)))
+  const signedOut = await app.dashboard(kim.toRequest(linkOf(token)))
   const signInPage = new URL(signedOut.headers.get("location")!)
 
   expect(signInPage.pathname).toBe("/sign-in")
 
   const page = signInPage.searchParams.get("page")!
   await signIn(kim, emailOf("kim"), page)
-  const opened = await dashboard(kim.toRequest(page))
+  const opened = await app.dashboard(kim.toRequest(page))
 
   expect(opened.headers.get("location")).toBe(`${ADDRESS}/organizations/new?invitation=${token}`)
   expect(await readOptions(kim, token)).toEqual({
@@ -199,7 +123,7 @@ it("opens someone's projects when they use the link again after they have joined
   const kim = await signIn(openBrowser(), emailOf("kim"), linkOf(token))
   await accept(kim, token)
 
-  expect((await dashboard(kim.toRequest(linkOf(token)))).headers.get("location")).toBe(`${ADDRESS}/projects`)
+  expect((await app.dashboard(kim.toRequest(linkOf(token)))).headers.get("location")).toBe(`${ADDRESS}/projects`)
   expect((await accept(kim, token)).status).toBe(410)
 })
 
@@ -361,7 +285,7 @@ describe("inviting", () => {
   it("says how many were sent when WorkOS stops answering in between", async () => {
     const ada = await signInAs("ada")
     vi.spyOn(console, "error").mockReturnValue()
-    const users = connectTo(emulator).userManagement
+    const users = app.connect().userManagement
     vi.spyOn(workos.userManagement, "sendInvitation").mockImplementation(async (options) => {
       if (options.email === emailOf("zoe")) {
         throw new TypeError("fetch failed")

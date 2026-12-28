@@ -37,9 +37,10 @@ export function createDemoOrganization(): DemoOrganization {
         return domain
       },
       async checkDomain(name) {
-        changeDomains((domains) =>
-          domains.map((domain) => (domain.name === name ? { ...domain, state: "verified", record: null } : domain))
-        )
+        const found: OrganizationDomain = { ...waitFor(name), state: "verified", record: null }
+        changeDomains((domains) => domains.map((domain) => (domain.name === name ? found : domain)))
+
+        return found
       },
       async removeDomain(name) {
         changeDomains((domains) => domains.filter((domain) => domain.name !== name))

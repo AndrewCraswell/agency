@@ -27,14 +27,28 @@ export function workosMembers({ userManagement: users }: Pick<WorkOS, "userManag
       const memberships = await users.listOrganizationMemberships({ userId, statuses: ["active"] })
       const all = await memberships.autoPagination()
 
-      return new Map(all.map((membership) => [membership.organizationId, readRole(membership)]))
+      return new Map(
+        all.flatMap((membership): [string, Role][] => {
+          const role = readRole(membership)
+
+          return role ? [[membership.organizationId, role]] : []
+        })
+      )
     }
   }
 }
 
-export function readRole({ role, roles = [] }: Pick<OrganizationMembership, "role" | "roles">): Role {
-  const slugs = new Set([role, ...roles].map(({ slug }) => slug))
+/** The role of everyone whom WorkOS puts into an organization by itself, because of their email address. */
+const UNDECIDED = "member"
 
-  // A role that Refracto doesn't know, such as WorkOS's own "member", only lets someone look.
-  return ROLES.find((known) => slugs.has(known)) ?? "viewer"
+/**
+ * Returns null for someone whom only WorkOS has put there. They haven't joined yet, because it doesn't know what new
+ * people can do, or that they have to choose between several organizations.
+ */
+export function readRole({ role, roles = [] }: Pick<OrganizationMembership, "role" | "roles">): Role | null {
+  const slugs = new Set([role, ...roles].map(({ slug }) => slug))
+  const known = ROLES.find((name) => slugs.has(name))
+
+  // A role that Refracto doesn't know only lets someone look.
+  return known ?? (slugs.size === 1 && slugs.has(UNDECIDED) ? null : "viewer")
 }
