@@ -33,6 +33,8 @@ export function DeleteTeamDialog({ team, onClose }: DeleteTeamDialogProps) {
   const alone = projects.filter(({ isOnlyHere }) => isOnlyHere)
   const labels: Record<OpensTo, string> = { admins: "Only admins", everyone: `Everyone at ${company}` }
 
+  const audiences: Record<OpensTo, string> = { admins: "only admins", everyone: `everyone at ${company}` }
+
   const handleDelete = () =>
     attempt(async () => {
       await deleteTeam({ id, opensTo }).unwrap()
@@ -49,7 +51,9 @@ export function DeleteTeamDialog({ team, onClose }: DeleteTeamDialogProps) {
               "Its people and projects stay."
             ) : (
               <>
-                <span>No other team has {describeAlone(alone, projects.length)}.</span>
+                <span>
+                  After that, {audiences[opensTo]} can open {describeAlone(alone)}.
+                </span>
                 <Field label={alone.length === 1 ? "Who can open it then" : "Who can open them then"}>
                   <Dropdown
                     value={labels[opensTo]}
@@ -84,12 +88,8 @@ export function DeleteTeamDialog({ team, onClose }: DeleteTeamDialogProps) {
   )
 }
 
-function describeAlone(alone: readonly TeamProject[], projectCount: number): string {
+function describeAlone(alone: readonly TeamProject[]): string {
   const [only] = alone
 
-  if (only && alone.length === 1) {
-    return only.name
-  }
-
-  return alone.length === projectCount ? "its projects" : `${alone.length} of its projects`
+  return only && alone.length === 1 ? only.name : `${alone.length} of its projects`
 }

@@ -155,7 +155,7 @@ export interface ReviewSource {
   renameTeam(id: string, name: string): Promise<void>
   deleteTeam(id: string, opensTo: OpensTo): Promise<void>
   addTeamPeople(id: string, personIds: readonly string[]): Promise<void>
-  /** People can also take themselves out of a team. */
+  /** People can also take themselves out of a team. The last one who can approve stays while a project needs the team. */
   removeTeamPerson(id: string, personId: string): Promise<void>
   addTeamProjects(id: string, projectIds: readonly string[]): Promise<void>
   setTeamApproval(id: string, projectId: string, approval: TeamApproval): Promise<void>

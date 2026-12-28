@@ -130,6 +130,35 @@ describe("one team", () => {
     await expect.poll(() => page.getByRole("option", { name: /^Must approve/ }).isDisabled()).toBe(true)
   })
 
+  it("keeps its last approver while a project needs it", async () => {
+    const { page, source } = await openApp("/team/design-systems")
+
+    for (const name of ["Kat Larsson", "Mona Kane"]) {
+      await page.getByRole("button", { name: `Remove ${name}` }).click()
+      await expect.poll(async () => (await namesIn(source, "design-systems")).people).not.toContain(name)
+    }
+
+    await page.getByRole("button", { name: "Leave Design systems" }).click()
+    await expect.poll(isShown(page.getByText(/^Add another reviewer first/))).toBe(true)
+    expect((await namesIn(source, "design-systems")).people).toEqual(["Ada Kowalski"])
+  })
+
+  it("isn’t the only way into a new project that everyone can open", async () => {
+    const source = createDemoSource()
+
+    await source.createProject({
+      companyId: "contoso",
+      repository: "contoso/new-app",
+      folder: "",
+      name: "Contoso new app",
+      teamIds: ["booking"],
+      isOpenToEveryone: true
+    })
+
+    const team = await source.loadCompanyTeam("booking")
+    expect(team?.projects.find(({ name }) => name === "Contoso new app")?.isOnlyHere).toBe(false)
+  })
+
   it("can have another name", async () => {
     const { page } = await openApp("/team/booking")
     await page.getByRole("button", { name: "More" }).click()

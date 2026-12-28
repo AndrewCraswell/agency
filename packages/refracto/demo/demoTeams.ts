@@ -96,6 +96,18 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
     }
   }
 
+  /** Without anyone who can approve, the team's required projects would wait forever. */
+  function refuseLastApprover(id: string, personId: string) {
+    const team = teams.find((candidate) => candidate.id === id)
+    const isRequired = projectsOf(id).some(({ project }) => needed.has(keyOf(id, project.id)))
+    const canApprove = (candidate: string) => ROLES.get(candidate) !== "viewer"
+    const isLeftOut = !team?.people.some((candidate) => candidate !== personId && canApprove(candidate))
+
+    if (team && isRequired && isLeftOut && canApprove(personId)) {
+      throw new Error(`Add another reviewer first. Some projects need an approval from ${team.name}.`)
+    }
+  }
+
   function addProjects(id: string, projectIds: readonly string[]) {
     for (const { project, teamIds, isOpenToEveryone } of listProjects()) {
       if (projectIds.includes(project.id) && !teamIds.includes(id)) {
@@ -190,6 +202,7 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
         }))
       },
       async removeTeamPerson(id, personId) {
+        refuseLastApprover(id, personId)
         change(id, ({ people }) => ({ people: people.filter((candidate) => candidate !== personId) }))
       },
       addTeamProjects: async (id, projectIds) => addProjects(id, projectIds),

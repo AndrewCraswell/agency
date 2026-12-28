@@ -26,6 +26,7 @@ export interface DemoProjectOutline {
   repository: string
   folder?: string
   teamIds: readonly string[]
+  isOpenToEveryone?: boolean
   /** The components on its pictures, the top one first. A project without a run has none. */
   components?: readonly [string, string, string]
   storyCount?: number
@@ -227,7 +228,7 @@ export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
     },
     ...outlines.map((outline) => ({
       teamIds: outline.teamIds,
-      isOpenToEveryone: false,
+      isOpenToEveryone: outline.isOpenToEveryone ?? false,
       ...places.get(outline.id),
       project: describeOutline(outline, own.components)
     }))

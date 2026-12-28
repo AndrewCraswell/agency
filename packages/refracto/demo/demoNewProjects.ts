@@ -90,13 +90,16 @@ export function createDemoNewProjects({
           findDemoStorybooks(repository).map(({ folder }) => folder),
           parent
         ),
-      async createProject({ repository, folder, name, teamIds }) {
+      async createProject({ repository, folder, name, teamIds, isOpenToEveryone }) {
         if (repository === TAKEN_REPOSITORY || findProject(repository, folder)) {
           throw new ProjectTakenError()
         }
 
         const projectId = `new${created.length + 1}`
-        created = [{ id: projectId, name, repository, ...(folder && { folder }), teamIds }, ...created]
+        created = [
+          { id: projectId, name, repository, ...(folder && { folder }), teamIds, isOpenToEveryone },
+          ...created
+        ]
 
         return { projectId }
       },

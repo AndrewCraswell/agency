@@ -14,6 +14,12 @@ export const useChooseDialogStyles = makeStyles({
     display: "grid",
     alignContent: "start",
     gridAutoRows: "max-content",
+    alignSelf: "start",
+    maxHeight: "100%",
+    padding: "0 12px",
+    boxSizing: "border-box",
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusLarge,
     overflowY: "auto",
     scrollbarWidth: "thin",
     "& > * + *": { borderTop: `1px solid ${tokens.colorNeutralStroke2}` }

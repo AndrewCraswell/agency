@@ -84,7 +84,11 @@ export function ProjectRow({ team, project }: ProjectRowProps) {
             <Option value="must" text={APPROVALS.must} disabled={canNobodyApprove}>
               <span className={rowClasses.option}>
                 {APPROVALS.must}
-                {canNobodyApprove && <Quiet>Nobody in this team can approve</Quiet>}
+                {canNobodyApprove && (
+                  <Quiet>
+                    {people.length > 0 ? "Everyone in this team is a viewer" : "Nobody is in this team yet"}
+                  </Quiet>
+                )}
               </span>
             </Option>
           </Dropdown>

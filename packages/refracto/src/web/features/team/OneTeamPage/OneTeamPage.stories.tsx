@@ -56,7 +56,7 @@ export const NobodyCanApprove: Story = {
   parameters: withTeam(({ people }) => ({ people: people.map(({ person }) => ({ person, role: "viewer" })) })),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("combobox", { name: "Approval of Contoso Air booking" }))
-    await screen.findAllByText("Nobody in this team can approve")
+    await screen.findAllByText("Everyone in this team is a viewer")
   }
 }
 
