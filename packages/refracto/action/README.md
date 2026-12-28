@@ -52,6 +52,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Lets people start a run from a dashboard, or on GitHub.
+  workflow_dispatch:
 
 jobs:
   refracto:

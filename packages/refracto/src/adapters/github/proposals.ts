@@ -1,15 +1,12 @@
 import { z } from "zod"
 import type { Proposal, ProposalResult, Proposals, PullRequestLink } from "../../contracts/proposals.ts"
-import { checkAnswer, describeAnswer, githubApi, type GithubApiOptions } from "./api.ts"
+import { checkAnswer, describeAnswer, githubApi, lacksPermission, type GithubApiOptions } from "./api.ts"
 
 const FORBIDDEN = 403
 const NOT_FOUND = 404
 
 /** GitHub's answers when it understands a change, but doesn't make it. */
 const REFUSED = new Set([FORBIDDEN, 409, 422])
-
-/** How GitHub says that its app lacks a permission. It has words of its own for workflow files. */
-const APP_LACKS_PERMISSION = /not accessible by integration|without `?workflows?`? permission/i
 
 /** How GitHub says that a rule of the repository is in the way. Older rules protect single branches. */
 const RULE_REFUSES = /rule violations|protected branch|not authorized to push/i
@@ -59,7 +56,7 @@ export function githubProposals(options: GithubApiOptions): Proposals {
 
     const message = await describeAnswer(response)
 
-    if (APP_LACKS_PERMISSION.test(message)) {
+    if (lacksPermission(message)) {
       throw new RefusedError("notAllowed", message)
     }
 

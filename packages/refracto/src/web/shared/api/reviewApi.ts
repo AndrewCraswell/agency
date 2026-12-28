@@ -3,6 +3,7 @@ import type { RepositoryFolder } from "../../../review/listFolders.ts"
 import type {
   AccessibilityOverview,
   Approver,
+  Branch,
   OrganizationChange,
   OrganizationDetails,
   OrganizationDomain,
@@ -36,11 +37,13 @@ import type {
   ReviewAccess,
   ReviewSettings,
   ReviewSubmission,
+  RunAgainResult,
   RunDetails,
   RunSummary,
   SearchQuery,
   SearchResults,
   SomeoneDetails,
+  StartRunResult,
   TeamApproval,
   TeamDetails,
   TeamMember,
@@ -238,11 +241,17 @@ export const reviewApi = createApi({
       query: (runId) => ({ url: `/runs/${runId}/review`, method: "DELETE", body: {} }),
       invalidatesTags: ["Runs"]
     }),
-    startRun: build.mutation<{ runId: string }, { branch: string }>({
+    findBranches: build.query<readonly Branch[], string>({
+      query: (text) => ({ url: "/branches", params: text ? { text } : undefined })
+    }),
+    startRun: build.mutation<StartRunResult, { branch: string }>({
       query: (body) => ({ url: "/runs", method: "POST", body }),
       invalidatesTags: ["Runs"]
     }),
-    runAgain: build.mutation<{ runId: string }, string>({
+    openStartPullRequest: build.mutation<SetupPullRequest, void>({
+      query: () => ({ url: "/branches/pull-request", method: "POST", body: {} })
+    }),
+    runAgain: build.mutation<RunAgainResult, string>({
       query: (runId) => ({ url: `/runs/${runId}/again`, method: "POST", body: {} }),
       invalidatesTags: ["Runs"]
     }),
@@ -599,6 +608,8 @@ export const {
   useGetFirstRunQuery,
   useGetProjectSetupQuery,
   useOpenSetupPullRequestMutation,
+  useFindBranchesQuery,
+  useOpenStartPullRequestMutation,
   useGetProjectsQuery,
   useGetProjectUsageQuery,
   useGetRepositoriesQuery,
