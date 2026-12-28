@@ -46,7 +46,10 @@ allowBuilds:
   "@sentry/cli": false
   "@scarf/scarf": false
   workerd: false
+# pnpm waits a day before it installs a new version, in case someone hacked the release. Our own packages don't wait.
 minimumReleaseAgeExclude:
+  - "@better-apps/*"
+  - "@buildkitgg/*"
   - rulesync@43.5.0
   - skills@1.7.6
   - vite@8.1.3
