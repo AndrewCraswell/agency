@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
-import { describeError } from "../../../../shared/api/describeError.ts"
-import { InlineMessage } from "../../../../shared/components/InlineMessage/InlineMessage.tsx"
+import { describeError } from "../../../shared/api/describeError.ts"
+import { InlineMessage } from "../../../shared/components/InlineMessage/InlineMessage.tsx"
 
 export interface SaveProblemProps {
   /** Undefined while nothing went wrong. */

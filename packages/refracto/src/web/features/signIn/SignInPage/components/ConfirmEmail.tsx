@@ -6,11 +6,11 @@ import {
   useGetUnconfirmedEmailQuery,
   useSendConfirmationMutation
 } from "../../../../shared/api/signInApi.ts"
+import { NotWorking } from "../../components/NotWorking.tsx"
 import { SignInLayout } from "../../components/SignInLayout.tsx"
 import { SignInScene } from "../../components/SignInScene.tsx"
 import { CodeLetter } from "./CodeLetter.tsx"
 import { EnterCode } from "./EnterCode.tsx"
-import { NotWorking } from "./NotWorking.tsx"
 
 export interface ConfirmEmailProps {
   onSignedIn: () => void

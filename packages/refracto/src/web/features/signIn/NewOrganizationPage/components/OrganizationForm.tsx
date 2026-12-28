@@ -3,12 +3,12 @@ import { useNavigate } from "@tanstack/react-router"
 import { useState, type FormEvent } from "react"
 import { LONGEST_ORGANIZATION_NAME } from "../../../../../review/schemas.ts"
 import { useCreateOrganizationMutation } from "../../../../shared/api/reviewApi.ts"
+import { CurrentAccount } from "../../components/CurrentAccount.tsx"
 import { FirstScene } from "../../components/FirstScene.tsx"
+import { SaveProblem } from "../../components/SaveProblem.tsx"
 import { SignInLayout } from "../../components/SignInLayout.tsx"
 import { useNewOrganizationPageStyles } from "../NewOrganizationPage.styles.ts"
 import { ActionButton } from "./ActionButton.tsx"
-import { CurrentAccount } from "./CurrentAccount.tsx"
-import { SaveProblem } from "./SaveProblem.tsx"
 
 export interface OrganizationFormProps {
   /** Null where nobody has to sign in. */

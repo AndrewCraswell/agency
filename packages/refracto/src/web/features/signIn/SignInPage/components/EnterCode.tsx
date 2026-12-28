@@ -3,12 +3,12 @@ import { Open20Regular } from "@fluentui/react-icons"
 import { useState, type FormEvent } from "react"
 import { describeError, type RequestProblem } from "../../../../shared/api/describeError.ts"
 import { InlineMessage } from "../../../../shared/components/InlineMessage/InlineMessage.tsx"
+import { EMAIL_CODE } from "../../code.ts"
+import { CodeInput } from "../../components/CodeInput.tsx"
 import { SignInLayout } from "../../components/SignInLayout.tsx"
 import { SignInScene } from "../../components/SignInScene.tsx"
+import { formatCountdown } from "../../formatCountdown.ts"
 import { useCountdown } from "../../hooks/useCountdown.ts"
-import { CODE_LENGTH } from "../code.ts"
-import { formatCountdown } from "../SignInPage.utils.ts"
-import { CodeInput } from "./CodeInput.tsx"
 import { CodeLetter } from "./CodeLetter.tsx"
 import { useEnterCodeStyles } from "./EnterCode.styles.ts"
 
@@ -98,7 +98,7 @@ export function EnterCode(props: EnterCodeProps) {
   }
 
   function handleChange(next: string) {
-    const isNew = next.length === CODE_LENGTH && next !== code
+    const isNew = next.length === EMAIL_CODE.length && next !== code
     setCode(next)
     setProblem(null)
     setIsIncomplete(false)
@@ -111,7 +111,7 @@ export function EnterCode(props: EnterCodeProps) {
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
 
-    if (code.length < CODE_LENGTH) {
+    if (code.length < EMAIL_CODE.length) {
       setIsIncomplete(true)
     } else if (!isBusy) {
       void submit(code)
@@ -144,6 +144,7 @@ export function EnterCode(props: EnterCodeProps) {
           {({ "aria-describedby": describedBy }) => (
             <CodeInput
               key={codesSent}
+              kind={EMAIL_CODE}
               code={code}
               isWrong={isRefused}
               isDisabled={isHeldBack}

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Sign in to the dashboard with `refracto login`, see who is signed in with `whoami`, and sign out with `logout`. Problems now say what happened, what it means, and what to run.",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

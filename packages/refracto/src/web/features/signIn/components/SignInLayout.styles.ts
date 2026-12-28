@@ -25,6 +25,7 @@ export const useSignInLayoutStyles = makeStyles({
     [PHONE]: { padding: "48px 0 0" }
   },
   words: { display: "grid", gap: "12px" },
+  icon: { display: "flex" },
   title: {
     margin: "0",
     textWrap: "balance",

@@ -30,7 +30,8 @@ const PATHS = [
   "/team",
   "/team/$teamId",
   "/settings",
-  "/sign-in"
+  "/sign-in",
+  "/terminal"
 ]
 
 const StoryContext = createContext<ReactNode>(null)
