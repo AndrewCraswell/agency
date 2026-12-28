@@ -7,13 +7,14 @@ import { plural } from "../../../../plural.ts"
 import { useGetCompanyTeamsQuery, useGetTeamQuery } from "../../../shared/api/reviewApi.ts"
 import { Page } from "../../../shared/components/Page/Page.tsx"
 import { InviteDialog } from "./components/InviteDialog.tsx"
+import { PeopleTab } from "./components/PeopleTab.tsx"
 import { ReviewsTab } from "./components/ReviewsTab.tsx"
 import { TeamsTab } from "./components/TeamsTab.tsx"
 import { useTeamPageStyles } from "./TeamPage.styles.ts"
 
-const TABS = ["reviews", "teams"] as const
+const TABS = ["reviews", "people", "teams"] as const
 
-/** The people around a project: who reviews what, and the company's teams. */
+/** The people around a project: who reviews what, everyone in the company, and its teams. */
 export function TeamPage() {
   const classes = useTeamPageStyles()
   const navigate = useNavigate()
@@ -25,7 +26,7 @@ export function TeamPage() {
     parseAsStringLiteral(TABS).withDefault("reviews").withOptions({ history: "push" })
   )
 
-  const isTeams = tab === "teams"
+  const isReviews = tab === "reviews"
   const memberCount = members?.length ?? 0
   // Someone who is alone gets the invitation in the middle of the page.
   const hasReviewActions = members ? memberCount > 1 : !isError
@@ -35,10 +36,10 @@ export function TeamPage() {
   return (
     <Page
       title="Team"
-      scope={isTeams ? company?.company : memberScope}
+      scope={isReviews ? memberScope : company?.company}
       actions={
         <>
-          {!isTeams && hasReviewActions && (
+          {isReviews && hasReviewActions && (
             <Button
               appearance="subtle"
               icon={<PeopleCheckmark20Regular />}
@@ -47,11 +48,11 @@ export function TeamPage() {
               Review rules
             </Button>
           )}
-          {(isTeams ? company?.canChange : hasReviewActions) && <InviteDialog />}
+          {(isReviews ? hasReviewActions : company?.canChange) && <InviteDialog />}
         </>
       }
     >
-      {(company || isTeams) && (
+      {(company || !isReviews) && (
         <TabList
           aria-label="Team"
           selectedValue={tab}
@@ -59,10 +60,13 @@ export function TeamPage() {
           onTabSelect={(_, { value }) => void setTab(TABS.find((name) => name === value) ?? "reviews")}
         >
           <Tab value="reviews">Reviews</Tab>
+          <Tab value="people">People</Tab>
           <Tab value="teams">Teams</Tab>
         </TabList>
       )}
-      {isTeams ? <TeamsTab /> : <ReviewsTab />}
+      {isReviews && <ReviewsTab />}
+      {tab === "people" && <PeopleTab />}
+      {tab === "teams" && <TeamsTab />}
     </Page>
   )
 }

@@ -20,6 +20,7 @@ import { createDemoClock } from "./demoClock.ts"
 import { describeDemoCommit } from "./demoCommits.ts"
 import { demoCompanies } from "./demoCompanies.ts"
 import { createDemoCompany } from "./demoCompany.ts"
+import { createDemoCompanyPeople, createDemoRoles } from "./demoCompanyPeople.ts"
 import { createDemoConversations } from "./demoConversations.ts"
 import { createDemoDetails } from "./demoDetails.ts"
 import { createDemoFirstPictures } from "./demoFirstPictures.ts"
@@ -102,9 +103,12 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   /** Who can open the projects that someone moved. The demo's own project has that in its details. */
   const places = new Map<string, Pick<PlacedProject, "isOpenToEveryone" | "teamIds">>()
 
+  const roles = createDemoRoles()
+
   const teams = createDemoTeams({
     isCrowded,
     me: project.me.id,
+    roles,
     readCompany: company.readName,
     listProjects: () => describeProjects().placed,
     placeProject(id, place) {
@@ -114,6 +118,15 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
         places.set(id, place)
       }
     }
+  })
+
+  const companyPeople = createDemoCompanyPeople({
+    me: project.me.id,
+    roles,
+    teams,
+    now,
+    readCompany: company.readName,
+    listProjects: () => describeProjects().placed.map(({ project: { id, name } }) => ({ id, name }))
   })
 
   const listTeams = () => teams.list().map((team) => ({ ...pick(team, ["id", "name"]), isMine: teams.isMine(team) }))
@@ -323,6 +336,8 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     ...demoCompanies,
     ...company.actions,
     ...teams.actions,
+    ...companyPeople,
+    listCompanyPeople: async () => toNow(await companyPeople.listCompanyPeople()),
     loadCompany: async () => toNow(await company.actions.loadCompany()),
     ...newProjects.actions,
     listRepositories: async (accountId) => toNow(await newProjects.actions.listRepositories(accountId)),

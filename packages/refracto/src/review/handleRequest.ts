@@ -6,6 +6,7 @@ import { ReplacedRunError } from "./replacedRunError.ts"
 import { ReviewRefusedError } from "./reviewRefused.ts"
 import {
   companyChangeSchema,
+  companyPersonChangeSchema,
   conversationChangeSchema,
   conversationSchema,
   deletedTeamSchema,
@@ -14,6 +15,7 @@ import {
   messageSchema,
   newCompanySchema,
   newDomainSchema,
+  newInvitationsSchema,
   newProjectSchema,
   newTeamSchema,
   noticesSchema,
@@ -82,6 +84,13 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["POST", "company", "domains", P.string, "check"], ([, , , name]) => done(source.checkDomain(name)))
       .with(["DELETE", "company", "domains", P.string], ([, , , name]) => done(source.removeDomain(name)))
       .with(["GET", "company", "projects"], async () => Response.json(await source.listCompanyProjects()))
+      .with(["GET", "company", "people"], async () => Response.json(await source.listCompanyPeople()))
+      .with(["POST", "company", "people"], async () => done(source.invitePeople(await readBody(newInvitationsSchema))))
+      .with(["PATCH", "company", "people", P.string], async ([, , , id]) =>
+        done(source.changeCompanyPerson(id, await readBody(companyPersonChangeSchema)))
+      )
+      .with(["DELETE", "company", "people", P.string], ([, , , id]) => done(source.removeCompanyPerson(id)))
+      .with(["POST", "company", "people", P.string, "invitation"], ([, , , id]) => done(source.sendInvitationAgain(id)))
       .with(["GET", "teams"], async () => Response.json(await source.listCompanyTeams()))
       .with(["POST", "teams"], async () => Response.json(await source.createTeam(await readBody(newTeamSchema))))
       .with(["GET", "teams", P.string], async ([, , id]) => jsonOrMissing(await source.loadCompanyTeam(id)))

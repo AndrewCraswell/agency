@@ -34,7 +34,9 @@ export function RemoveDomainDialog({ company, name, onClose }: RemoveDomainDialo
       <DialogSurface className={classes.surface}>
         <DialogBody>
           <DialogTitle>Remove {name}?</DialogTitle>
-          <DialogContent>Everyone who is in {company} stays. New people need an invitation.</DialogContent>
+          <DialogContent>
+            Everyone who is in {company} stays. New people with an address at {name} need an invitation.
+          </DialogContent>
           <DialogActions>
             <DialogTrigger disableButtonEnhancement>
               <Button>Cancel</Button>

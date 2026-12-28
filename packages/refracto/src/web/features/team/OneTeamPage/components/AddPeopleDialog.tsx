@@ -4,7 +4,7 @@ import type { CompanyTeamDetails } from "../../../../../review/model.ts"
 import { useAddTeamPeopleMutation, useFindPeopleQuery } from "../../../../shared/api/reviewApi.ts"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { usePeopleSearch } from "../../../../shared/hooks/usePeopleSearch.ts"
-import { ChooseDialog } from "./ChooseDialog.tsx"
+import { ChooseDialog } from "../../components/ChooseDialog.tsx"
 
 export interface AddPeopleDialogProps {
   team: CompanyTeamDetails

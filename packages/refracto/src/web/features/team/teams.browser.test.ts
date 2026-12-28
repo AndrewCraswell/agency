@@ -159,6 +159,19 @@ describe("one team", () => {
     expect(team?.projects.find(({ name }) => name === "Contoso new app")?.isOnlyHere).toBe(false)
   })
 
+  it("can’t have the name of another one, also when it gets a new name", async () => {
+    const { page } = await openApp("/team/booking")
+    await page.getByRole("button", { name: "More" }).click()
+    await page.getByRole("menuitem", { name: "Rename" }).click()
+    const field = page.getByRole("textbox", { name: "Name" })
+    await field.fill("payments")
+    await expect.poll(isShown(page.getByText("There is already a team called payments."))).toBe(true)
+
+    await field.fill("booking")
+    await page.getByRole("dialog").getByRole("button", { name: "Rename" }).click()
+    await expect.poll(isShown(page.getByRole("heading", { level: 1, name: "booking" }))).toBe(true)
+  })
+
   it("can have another name", async () => {
     const { page } = await openApp("/team/booking")
     await page.getByRole("button", { name: "More" }).click()

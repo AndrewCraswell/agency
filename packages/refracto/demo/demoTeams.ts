@@ -21,6 +21,10 @@ export interface PlacedProject {
 export interface DemoTeams {
   list: () => readonly DemoTeam[]
   isMine: (team: DemoTeam) => boolean
+  /** Puts someone into these teams, and takes them out of every other one. */
+  setTeamsOf: (personId: string, teamIds: readonly string[]) => void
+  /** Throws when a project would wait for a team in which nobody can approve once this person can't, except in some teams. */
+  keepApprovers: (personId: string, exceptIds: readonly string[]) => void
   actions: Pick<
     ReviewSource,
     | "addTeamPeople"
@@ -41,6 +45,8 @@ export interface DemoTeamsOptions {
   isCrowded: boolean
   /** The ID of the person who is looking. */
   me: string
+  /** What people can do. Everyone who isn't in it reviews. */
+  roles: ReadonlyMap<string, CompanyRole>
   readCompany: () => string
   listProjects: () => readonly PlacedProject[]
   placeProject: (id: string, place: Pick<PlacedProject, "isOpenToEveryone" | "teamIds">) => void
@@ -60,18 +66,11 @@ const TEAMS: readonly Omit<DemoTeam, "position">[] = [
   { id: "storefront", name: "Storefront", people: ["mona", "johnie", "daisy"] }
 ]
 
-/** Everyone else reviews. */
-const ROLES: ReadonlyMap<string, CompanyRole> = new Map([
-  ["ada", "admin"],
-  ["mona", "admin"],
-  ["erik", "viewer"]
-] as const)
-
 export const crowdTeamIds = range(CROWD_TEAM_COUNT).map((index) => `team-${index + 1}`)
 
 /** The company's teams. Changes stay until the page is loaded again. */
 export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
-  const { isCrowded, me, readCompany, listProjects, placeProject } = options
+  const { isCrowded, me, roles, readCompany, listProjects, placeProject } = options
 
   const crowd = isCrowded
     ? crowdTeamIds.map((id, index) => ({ id, name: `Team ${index + 1}`, people: ["robert"] }))
@@ -90,8 +89,8 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
     teams = teams.map((team) => (team.id === id ? { ...team, ...next(team) } : team))
   }
 
-  function refuseTaken(name: string) {
-    if (teams.some((team) => team.name.toLowerCase() === name.toLowerCase())) {
+  function refuseTaken(name: string, ownId?: string) {
+    if (teams.some((team) => team.id !== ownId && team.name.toLowerCase() === name.toLowerCase())) {
       throw new Error(`There is already a team called ${name}.`)
     }
   }
@@ -100,11 +99,19 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
   function refuseLastApprover(id: string, personId: string) {
     const team = teams.find((candidate) => candidate.id === id)
     const isRequired = projectsOf(id).some(({ project }) => needed.has(keyOf(id, project.id)))
-    const canApprove = (candidate: string) => ROLES.get(candidate) !== "viewer"
+    const canApprove = (candidate: string) => roles.get(candidate) !== "viewer"
     const isLeftOut = !team?.people.some((candidate) => candidate !== personId && canApprove(candidate))
 
     if (team && isRequired && isLeftOut && canApprove(personId)) {
       throw new Error(`Add another reviewer first. Some projects need an approval from ${team.name}.`)
+    }
+  }
+
+  function keepApprovers(personId: string, exceptIds: readonly string[]) {
+    for (const { id, people } of teams) {
+      if (people.includes(personId) && !exceptIds.includes(id)) {
+        refuseLastApprover(id, personId)
+      }
     }
   }
 
@@ -131,6 +138,21 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
   return {
     list: () => teams,
     isMine,
+    keepApprovers,
+    setTeamsOf(personId, teamIds) {
+      keepApprovers(personId, teamIds)
+
+      teams = teams.map((team) => {
+        const others = team.people.filter((id) => id !== personId)
+        const isIn = team.people.includes(personId)
+
+        if (isIn === teamIds.includes(team.id)) {
+          return team
+        }
+
+        return { ...team, people: isIn ? others : [...others, personId] }
+      })
+    },
     actions: {
       listCompanyTeams: async () => ({
         company: readCompany(),
@@ -162,7 +184,7 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
               isMine: isMine(team),
               people: team.people.map((personId) => ({
                 person: findPerson(personId),
-                role: ROLES.get(personId) ?? "reviewer"
+                role: roles.get(personId) ?? "reviewer"
               })),
               hasAllProjects: false,
               projects: projectsOf(id).map((placed) => ({
@@ -186,7 +208,7 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
         return { teamId: id }
       },
       async renameTeam(id, name) {
-        refuseTaken(name)
+        refuseTaken(name, id)
         change(id, () => ({ name }))
       },
       async deleteTeam(id, opensTo) {

@@ -6,13 +6,13 @@ import type { ProjectCompany, ProjectStorybook } from "../../../../../review/mod
 import { describeError } from "../../../../shared/api/describeError.ts"
 import { useCreateProjectMutation } from "../../../../shared/api/reviewApi.ts"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
+import { TeamsField } from "../../../../shared/components/TeamsField/TeamsField.tsx"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { firstTeams } from "../NewProjectPage.utils.ts"
 import { AudienceField } from "./AudienceField.tsx"
 import { FormActions } from "./FormActions.tsx"
 import { useProjectFormStyles } from "./ProjectForm.styles.ts"
 import { StorybookChoices } from "./StorybookChoices.tsx"
-import { TeamsField } from "./TeamsField.tsx"
 
 export interface ProjectFormProps {
   repository: string

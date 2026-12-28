@@ -14,10 +14,10 @@ import {
 } from "@fluentui/react-components"
 import { xor } from "es-toolkit"
 import { useState, type ReactElement } from "react"
-import { LoadError } from "../../../../shared/components/LoadError/LoadError.tsx"
-import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
-import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
-import { FolderRowsSkeleton } from "../../../../shared/components/skeletons/FolderRowsSkeleton.tsx"
+import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
+import { Placeholder } from "../../../shared/components/Placeholder/Placeholder.tsx"
+import { Quiet } from "../../../shared/components/Quiet/Quiet.tsx"
+import { FolderRowsSkeleton } from "../../../shared/components/skeletons/FolderRowsSkeleton.tsx"
 import { useChooseDialogStyles } from "./ChooseDialog.styles.ts"
 
 export interface Choice {
@@ -33,6 +33,8 @@ export interface ChooseDialogProps {
   searchLabel: string
   action: string
   text: string
+  /** What is chosen already. */
+  before?: readonly string[]
   /** What fits the text. Left out while it loads. */
   choices: readonly Choice[] | undefined
   /** For a list that is empty before anyone types. */
@@ -46,11 +48,11 @@ export interface ChooseDialogProps {
 
 /** Adds several things at once. What someone chose stays chosen while they look for more. */
 export function ChooseDialog(props: ChooseDialogProps) {
-  const { title, searchLabel, action, text, choices, nothingLeft, problem, isSaving } = props
+  const { title, searchLabel, action, text, before = [], choices, nothingLeft, problem, isSaving } = props
   const { onTextChange, onChoose, onClose } = props
   const classes = useChooseDialogStyles()
   const arrowKeys = useArrowNavigationGroup({ axis: "vertical", memorizeCurrent: true })
-  const [chosen, setChosen] = useState<readonly string[]>([])
+  const [chosen, setChosen] = useState(before)
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -101,7 +103,7 @@ export function ChooseDialog(props: ChooseDialogProps) {
             <Button
               appearance="primary"
               className={classes.action}
-              disabledFocusable={chosen.length === 0 || isSaving}
+              disabledFocusable={xor(chosen, before).length === 0 || isSaving}
               onClick={() => onChoose(chosen)}
             >
               {action}

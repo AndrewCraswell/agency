@@ -14,24 +14,24 @@ import {
 import { useNavigate } from "@tanstack/react-router"
 import { uniqBy } from "es-toolkit"
 import { useState } from "react"
-import type { Person, ProjectChoice } from "../../../../../review/model.ts"
+import type { Person, ProjectChoice, TeamSummary } from "../../../../../review/model.ts"
 import { isNamed } from "../../../../../review/projects.ts"
 import { useCreateTeamMutation, useGetCompanyProjectsQuery } from "../../../../shared/api/reviewApi.ts"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { useMe } from "../../../../shared/hooks/useMe.ts"
 import { usePeopleSearch } from "../../../../shared/hooks/usePeopleSearch.ts"
+import { findNameProblem } from "../../findNameProblem.ts"
 import { useNewTeamDialogStyles } from "./NewTeamDialog.styles.ts"
 import { PickField } from "./PickField.tsx"
 
 export interface NewTeamDialogProps {
-  /** The names that the company's teams have already. */
-  taken: readonly string[]
+  teams: readonly TeamSummary[]
   onClose: () => void
 }
 
 type Chosen = Pick<Person, "id" | "name">
 
-export function NewTeamDialog({ taken, onClose }: NewTeamDialogProps) {
+export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
   const classes = useNewTeamDialogStyles()
   const navigate = useNavigate()
   const attempt = useAttempt()
@@ -48,7 +48,7 @@ export function NewTeamDialog({ taken, onClose }: NewTeamDialogProps) {
 
   const people = changedPeople ?? (me ? [me] : [])
   const wanted = name.trim()
-  const isTaken = taken.some((other) => other.toLowerCase() === wanted.toLowerCase())
+  const problem = findNameProblem(name, teams)
 
   const handleCreate = () =>
     attempt(async () => {
@@ -69,7 +69,7 @@ export function NewTeamDialog({ taken, onClose }: NewTeamDialogProps) {
           <DialogBody>
             <DialogTitle>New team</DialogTitle>
             <DialogContent className={classes.content}>
-              <Field label="Name" validationMessage={isTaken ? `There is already a team called ${wanted}.` : undefined}>
+              <Field label="Name" validationMessage={problem}>
                 <Input value={name} onChange={(_, { value }) => setName(value)} />
               </Field>
               <PickField
@@ -108,7 +108,7 @@ export function NewTeamDialog({ taken, onClose }: NewTeamDialogProps) {
                 type="submit"
                 appearance="primary"
                 className={classes.create}
-                disabledFocusable={!wanted || isTaken || isLoading}
+                disabledFocusable={!wanted || Boolean(problem) || isLoading}
               >
                 Create team
               </Button>
