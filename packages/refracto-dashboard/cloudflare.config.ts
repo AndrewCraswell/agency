@@ -20,7 +20,7 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       ADDRESS: bindings.text("https://app.refracto.dev"),
       STORYBOOK_ADDRESS: bindings.text("https://*.refracto.page"),
-      // Several companies and projects. People sign in with WorkOS.
+      // Several organizations and projects. People sign in with WorkOS.
       SIGN_IN: bindings.text("workos"),
       DATABASE: bindings.d1({ name: "refracto" }),
       WORKOS_CLIENT_ID: bindings.text("client_01MATJN6AG7W02Z4HY31H1J3NG"),

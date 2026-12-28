@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "Call a company an organization, in the app, the docs, and the names in code.",
+  "comment": "Say \"organization\" instead of \"company\" in the app, the docs, and the names in code.",
   "packageName": "@better-apps/refracto",
   "email": "email not defined",
   "dependentChangeType": "patch"
