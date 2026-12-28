@@ -462,6 +462,7 @@ describe("signing in on a page of the app", () => {
     const { send } = await openDashboard()
 
     expect((await send("/sign-in?page=%2Fruns")).status).toBe(200)
+    expect((await send("/terminal")).status).toBe(200)
     expect((await send("/assets/index.js")).status).toBe(200)
     expect((await send("/runs")).status).toBe(302)
     expect((await send("/sign-in/../api/project")).status).toBe(401)

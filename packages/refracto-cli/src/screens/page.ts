@@ -139,7 +139,7 @@ export function createPage(terminal: Terminal, { isTemporary = false } = {}): Pa
 
       for (const { command, reason } of commands) {
         const text = `${style.text(style.symbols.next, "next")} ${style.bold(command)}`
-        const hasRoom = !terminal.isInteractive || reasonColumn + measure(reason) <= width
+        const hasRoom = reason !== "" && (!terminal.isInteractive || reasonColumn + measure(reason) <= width)
         line(hasRoom ? `${text}${" ".repeat(reasonColumn - command.length - 2)}${style.text(reason, "dim")}` : text)
       }
     }

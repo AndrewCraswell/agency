@@ -1,8 +1,10 @@
+import { Navigate } from "@tanstack/react-router"
 import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs"
+import { TERMINAL_PAGE } from "../../../../review/terminalSignIn.ts"
+import { NotWorking } from "../components/NotWorking.tsx"
 import { ChooseWay } from "./components/ChooseWay.tsx"
 import { ConfirmEmail } from "./components/ConfirmEmail.tsx"
 import { EmailSignIn } from "./components/EmailSignIn.tsx"
-import { NotWorking } from "./components/NotWorking.tsx"
 import { findPage } from "./SignInPage.utils.ts"
 
 /** The server leads people here with all of these, except for `by`. */
@@ -26,13 +28,23 @@ export function SignInPage() {
     return <NotWorking onRetry={() => setParams({ problem: null })} />
   }
 
+  const shownProblem = confirm ? "interrupted" : problem
+
+  // The page of the terminal has the same buttons, next to the code.
+  const start =
+    new URL(page).pathname === TERMINAL_PAGE ? (
+      <Navigate to={TERMINAL_PAGE} search={shownProblem ? { problem: shownProblem } : {}} replace />
+    ) : (
+      <ChooseWay page={page} problem={shownProblem} onEmail={openEmail} />
+    )
+
   if (confirm) {
     return (
       <ConfirmEmail
         onSignedIn={openApp}
         onBack={() => setParams({ confirm: null })}
         onTooLate={startAgain}
-        start={<ChooseWay page={page} problem="interrupted" onEmail={openEmail} />}
+        start={start}
       />
     )
   }
@@ -41,5 +53,5 @@ export function SignInPage() {
     return <EmailSignIn page={page} onSignedIn={openApp} onBack={() => setParams({ by: null })} />
   }
 
-  return <ChooseWay page={page} problem={problem} onEmail={openEmail} />
+  return start
 }

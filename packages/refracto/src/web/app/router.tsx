@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router"
+import { TERMINAL_PAGE } from "../../review/terminalSignIn.ts"
 import { AccessibilityPage } from "../features/accessibility/AccessibilityPage/AccessibilityPage.tsx"
 import { ProblemPage } from "../features/accessibility/ProblemPage/ProblemPage.tsx"
 import { InboxPage } from "../features/inbox/InboxPage/InboxPage.tsx"
@@ -16,6 +17,7 @@ import { RunsPage } from "../features/runs/RunsPage/RunsPage.tsx"
 import { SettingsPage } from "../features/settings/SettingsPage/SettingsPage.tsx"
 import { NewOrganizationPage } from "../features/signIn/NewOrganizationPage/NewOrganizationPage.tsx"
 import { SignInPage } from "../features/signIn/SignInPage/SignInPage.tsx"
+import { TerminalPage } from "../features/signIn/TerminalPage/TerminalPage.tsx"
 import { OneTeamPage } from "../features/team/OneTeamPage/OneTeamPage.tsx"
 import { TeamPage } from "../features/team/TeamPage/TeamPage.tsx"
 import { AppFrame } from "./AppFrame/AppFrame.tsx"
@@ -33,6 +35,7 @@ const homeRoute = createRoute({
 })
 
 const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sign-in", component: SignInPage })
+const terminalRoute = createRoute({ getParentRoute: () => rootRoute, path: TERMINAL_PAGE, component: TerminalPage })
 
 const newOrganizationRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -80,6 +83,7 @@ const anyOtherRoute = createRoute({ ...inFrame, path: "$", component: NotFoundPa
 const routeTree = rootRoute.addChildren([
   homeRoute,
   signInRoute,
+  terminalRoute,
   newOrganizationRoute,
   frameRoute.addChildren([
     projectsRoute,

@@ -7,12 +7,12 @@ import type { OpenOrganization } from "../../../../../review/model.ts"
 import { useJoinOrganizationMutation } from "../../../../shared/api/reviewApi.ts"
 import { ChoiceCard } from "../../../../shared/components/ChoiceCard/ChoiceCard.tsx"
 import { ChoiceIcon } from "../../../../shared/components/ChoiceCard/ChoiceIcon.tsx"
+import { CurrentAccount } from "../../components/CurrentAccount.tsx"
 import { FirstScene } from "../../components/FirstScene.tsx"
+import { SaveProblem } from "../../components/SaveProblem.tsx"
 import { SignInLayout } from "../../components/SignInLayout.tsx"
 import { useNewOrganizationPageStyles } from "../NewOrganizationPage.styles.ts"
 import { ActionButton } from "./ActionButton.tsx"
-import { CurrentAccount } from "./CurrentAccount.tsx"
-import { SaveProblem } from "./SaveProblem.tsx"
 
 export interface ChooseOrganizationProps {
   organizations: readonly OpenOrganization[]

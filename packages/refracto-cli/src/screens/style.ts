@@ -82,6 +82,7 @@ const INK = "#0D1020"
 
 const SYMBOLS = {
   done: "✓",
+  failed: "×",
   wrong: "✗",
   next: "❯",
   dot: "■",
@@ -97,6 +98,7 @@ const SYMBOLS = {
 
 const LETTERS = {
   done: "*",
+  failed: "x",
   wrong: "x",
   next: ">",
   dot: "",

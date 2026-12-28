@@ -109,8 +109,8 @@ their name. The GitHub App for this needs read and write access to **Contents**,
 is `<ADDRESS>/auth/connections/github.com/callback`. Each organization installs it on its own repositories. A connected
 account stays in the person's browser, encrypted with `SIGN_IN_SECRET`, so a new secret disconnects everyone.
 
-People can also sign in from a terminal, once the command line has a command for it. The terminal gets a token that
-works for 90 days, and the database only has a fingerprint of it. A new `SIGN_IN_SECRET` signs out every terminal.
+People can also sign in from a terminal with `refracto login`. The terminal gets a token that works for 90 days, and the
+database only has a fingerprint of it. A new `SIGN_IN_SECRET` signs out every terminal.
 [The plan of the command line](../refracto/docs/cli.md#signing-in) says how this works.
 
 In WorkOS:
