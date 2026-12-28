@@ -83,12 +83,15 @@ const INK = "#0D1020"
 const SYMBOLS = {
   done: "✓",
   failed: "×",
+  wrong: "✗",
   next: "❯",
   dot: "■",
   area: "▀",
   line: "━",
   rule: "─",
   more: "…",
+  up: "↑",
+  down: "↓",
   back: "←",
   forward: "→"
 }
@@ -96,12 +99,15 @@ const SYMBOLS = {
 const LETTERS = {
   done: "*",
   failed: "x",
+  wrong: "x",
   next: ">",
   dot: "",
   area: "#",
   line: "#",
   rule: "-",
   more: "...",
+  up: "K",
+  down: "J",
   back: "P",
   forward: "N"
 }

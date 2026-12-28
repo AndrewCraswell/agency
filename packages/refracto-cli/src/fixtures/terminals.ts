@@ -21,5 +21,6 @@ export const otherTerminals = {
   noColor: { ...fullTerminal, colors: "none", pictures: null },
   onlyLetters: { ...fullTerminal, colors: "none", hasSymbols: false, pictures: null },
   normal: { ...fullTerminal, columns: 80, rows: 24 },
-  narrow: { ...fullTerminal, columns: 44 }
+  narrow: { ...fullTerminal, columns: 44 },
+  smallest: { ...fullTerminal, columns: 40, rows: 12 }
 } satisfies Record<string, Terminal>

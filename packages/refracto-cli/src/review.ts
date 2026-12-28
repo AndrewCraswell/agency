@@ -7,21 +7,21 @@ import {
   saveDecisions,
   type ReviewDecision
 } from "@better-apps/refracto/engine/decisions"
-import { describeEnvironmentChange } from "@better-apps/refracto/engine/environmentChange"
 import { needsReview, summarizeRun, type ReviewPart } from "@better-apps/refracto/engine/gate"
-import { plural } from "@better-apps/refracto/plural"
 import { readGitDetails } from "@better-apps/refracto/project/processes"
 import { IGNORE_REASONS } from "@better-apps/refracto/review/ignoreReasons"
-import { cancel, confirm, intro, isCancel, log, outro, select } from "@clack/prompts"
 import { loadLatestRun } from "./decide.ts"
-import { exportPicture, pictureFolder } from "./exportPicture.ts"
-import { ignoreNewIssues, listNewIssues, rejectNewIssues } from "./issues.ts"
+import { ignoreNewIssues, rejectNewIssues } from "./issues.ts"
 import { openExternally } from "./openExternally.ts"
 import { loadProjectConfig, type ResolvedConfig } from "./openProject.ts"
-import { describeComparison, describeNamedRun, describeViolation, storyLabel } from "./output.ts"
-
-/** The decisions to save, or what to do without any. */
-type Answer = readonly ReviewDecision[] | "skip" | "stop"
+import { findTextStream, print } from "./output.ts"
+import { layOutReview, type IssueScroll, type ReviewView, type StepDecision } from "./screens/drawReview.ts"
+import { drawReviewEnd, type ReviewEndView } from "./screens/drawReviewEnd.ts"
+import { openKeyboard, type Keyboard } from "./terminal/keyboard.ts"
+import { openScreen } from "./terminal/openScreen.ts"
+import { readSize, readTerminal } from "./terminal/readTerminal.ts"
+import { viewStep } from "./viewReviewStep.ts"
+import { describeOrigin, firstLine } from "./viewRun.ts"
 
 interface ImageStep {
   part: "image"
@@ -34,9 +34,22 @@ interface IssuesStep {
   results: readonly StoryResult[]
 }
 
-type ReviewStep = ImageStep | IssuesStep
+/** After a browser upgrade, nobody has to look at the stories that look the same as before. */
+interface MatchingStep {
+  part: "matching"
+  results: readonly StoryResult[]
+}
 
-/** Steps through the latest run's results, saving each decision as it is made. Returns the exit code. */
+export type ReviewStep = ImageStep | IssuesStep | MatchingStep
+
+/** What someone decided about a step. */
+interface Choice {
+  decision: StepDecision
+  /** Why the issues are ignored. */
+  reason?: string
+}
+
+/** Goes through what is open in the latest run, and saves each decision as it is made. Returns the exit code. */
 export async function review({ json = false }: { json?: boolean }): Promise<number> {
   if (json || !process.stdin.isTTY || !process.stdout.isTTY) {
     throw new CommandError(
@@ -46,81 +59,314 @@ export async function review({ json = false }: { json?: boolean }): Promise<numb
   }
 
   const config = await loadProjectConfig()
-  let run = await loadLatestRun(config)
-  const steps = listSteps(run)
+  const run = await loadLatestRun(config)
+  const steps = groupMatching(listSteps(run))
+  const terminal = await readTerminal(findTextStream())
 
-  const matching = steps.filter(
-    (step): step is ImageStep => step.part === "image" && findPreviousComparison(step.result)?.status === "same"
+  if (steps.length === 0) {
+    print(drawReviewEnd(viewEnd(run, [], []), terminal))
+
+    return summarizeRun(run).passed ? 0 : 1
+  }
+
+  checkBranch(run, await readGitDetails(process.cwd()))
+  const { choices, run: reviewed } = await askAboutSteps(config, run, steps, terminal)
+  print(drawReviewEnd(viewEnd(reviewed, steps, choices), { ...terminal, ...readSize(findTextStream()) }))
+
+  return summarizeRun(reviewed).passed ? 0 : 1
+}
+
+type Choices = readonly (Choice | null)[]
+
+/** What someone wants to do next. A choice also goes on. */
+type Answer = { type: "back" | "next" | "stop" } | { type: "choice"; choice: Choice }
+
+/** Shows one step after the other, until someone stops or the last one is done. */
+async function askAboutSteps(
+  config: ResolvedConfig,
+  firstRun: RunRecord,
+  steps: readonly ReviewStep[],
+  terminal: Awaited<ReturnType<typeof readTerminal>>
+): Promise<{ run: RunRecord; choices: Choices }> {
+  const output = findTextStream()
+  const keyboard = openKeyboard(process.stdin)
+
+  const screen = openScreen(
+    { write: (text) => output.write(text) },
+    { hasKittyPictures: terminal.pictures === "kitty" }
   )
 
-  const together = new Set<ReviewStep>(matching)
-  const individual = steps.filter((step) => !together.has(step))
-  const readCheckout = () => readGitDetails(process.cwd())
+  const views = new Map<number, ReturnType<typeof viewStep>>()
+  let run = firstRun
+  let choices: Choices = steps.map(() => null)
+  let view: ReviewView | null = null
+  let places: IssueScroll = { up: null, down: null }
 
-  if (steps.length > 0) {
-    checkBranch(run, await readCheckout())
-  }
-
-  intro(steps.length === 0 ? "Nothing to review" : `${plural(steps.length, "decision")} to make`)
-  const environmentChange = describeEnvironmentChange(run)
-
-  if (environmentChange && steps.length > 0) {
-    log.info(environmentChange)
-  }
-
-  const named = describeNamedRun(run)
-
-  if (named) {
-    log.info(named)
-  }
-
-  for (const [index, step] of individual.entries()) {
-    const position = `${index + 1} of ${individual.length}`
-
-    const answer =
-      step.part === "image"
-        ? await askAboutImage(config, run, step.result, position)
-        : await askAboutIssues(step.results, position)
-
-    if (answer === "stop") {
-      cancel("Stopped. The decisions you made are saved.")
-
-      return 1
-    }
-
-    if (answer !== "skip") {
-      run = await saveDecisions(config.records, run, answer, await readCheckout())
+  const draw = (changes: Partial<ReviewView>) => {
+    if (view) {
+      view = { ...view, ...changes }
+      // The window can have another size by now.
+      const { text, scroll } = layOutReview(view, { ...terminal, ...readSize(output) })
+      places = scroll
+      screen.draw(text)
     }
   }
 
-  if (matching.length > 0) {
-    const accepted = await confirm({
-      message: `Approve the ${plural(matching.length, "story", "stories")} that ${
-        matching.length === 1 ? "looks" : "look"
-      } the same as before?`
-    })
+  const redraw = () => draw({})
 
-    if (accepted === true) {
-      run = await saveDecisions(
-        config.records,
-        run,
-        matching.map(({ result }) => ({ key: result.key, part: "image", decision: "accepted" })),
-        await readCheckout()
-      )
+  const display: Display = {
+    // What an earlier key said makes room again.
+    draw: (changes) => draw({ problem: null, ...changes }),
+    scroll: (direction) => {
+      const firstLine = places[direction]
+
+      if (firstLine !== null) {
+        draw({ problem: null, firstLine })
+      }
     }
   }
 
-  const { passed } = summarizeRun(run)
-  outro(passed ? "Nothing left to review." : "Some results are still rejected, failed, or waiting for review.")
+  const load = (index: number) => {
+    const step = steps[index]
+    const loading = views.get(index) ?? (step ? viewStep(run, step, config.blobs) : null)
 
-  return passed ? 0 : 1
+    if (loading) {
+      views.set(index, loading)
+    }
+
+    return loading
+  }
+
+  output.on("resize", redraw)
+
+  try {
+    for (let position = 0; position < steps.length;) {
+      const step = steps[position]!
+
+      view = {
+        title: describeOrigin(run, new Date()).title,
+        position,
+        decisions: choices.map((choice) => choice?.decision ?? null),
+        step: (await load(position))!,
+        showsDifference: false,
+        firstLine: 0,
+        problem: null,
+        offer: "keys",
+        reasons: IGNORE_REASONS
+      }
+      redraw()
+      keyboard.startOver()
+      // Reading the next pictures already makes them appear at once. If that fails, the next step says why.
+      void Promise.allSettled([load(position + 1)])
+      const answer = await askAboutStep(view, display, keyboard)
+
+      if (answer.type === "stop") {
+        break
+      }
+
+      if (answer.type === "choice") {
+        run = await saveDecisions(
+          config.records,
+          run,
+          toDecisions(step, answer.choice),
+          await readGitDetails(process.cwd())
+        )
+        choices = choices.with(position, answer.choice)
+      }
+
+      position = answer.type === "back" ? Math.max(0, position - 1) : position + 1
+      views.delete(position - 2)
+    }
+  } finally {
+    output.off("resize", redraw)
+    screen.close()
+    keyboard.close()
+  }
+
+  return { run, choices }
+}
+
+/** Changes what the screen shows of a step. */
+interface Display {
+  draw(this: void, changes: Partial<ReviewView>): void
+  scroll(this: void, direction: "down" | "up"): void
+}
+
+/** Waits for a key that ends the step, and does what the others say. */
+async function askAboutStep({ step }: ReviewView, display: Display, keyboard: Keyboard): Promise<Answer> {
+  const { draw } = display
+  let showsDifference = false
+  let showsMore = false
+
+  while (true) {
+    switch (await keyboard.read()) {
+      case "a":
+        if (step.kind !== "issues") {
+          return { type: "choice", choice: { decision: "approved" } }
+        }
+
+        break
+      case "r":
+        if (step.kind !== "matching") {
+          return { type: "choice", choice: { decision: "rejected" } }
+        }
+
+        break
+      case "i":
+        if (step.kind === "issues") {
+          const answer = await askForReason(display, keyboard)
+
+          if (answer) {
+            return answer
+          }
+
+          draw({ offer: "keys" })
+        }
+
+        break
+      case "d":
+        if (step.kind === "picture" && step.difference) {
+          showsDifference = !showsDifference
+          draw({ showsDifference })
+        }
+
+        break
+      case "down":
+      case "j":
+        display.scroll("down")
+        break
+      case "up":
+      case "k":
+        display.scroll("up")
+        break
+      case "o":
+        if (step.kind !== "matching") {
+          openPictures(step.files, draw)
+        }
+
+        break
+      case "?":
+        showsMore = !showsMore
+        draw({ offer: showsMore ? "more" : "keys" })
+        break
+      case "left":
+      case "p":
+        return { type: "back" }
+      case "right":
+      case "n":
+        return { type: "next" }
+      case "q":
+        return { type: "stop" }
+      default:
+    }
+  }
+}
+
+/** Opens the pictures in the program that this computer has for them. */
+function openPictures(files: readonly string[], draw: Display["draw"]): void {
+  for (const file of files) {
+    openExternally(path.resolve(file), () =>
+      draw({ problem: `No image viewer opened. The pictures are in ${path.posix.dirname(file)}.` })
+    )
+  }
+}
+
+/** Asks why the issues can be ignored. Returns null when someone changes their mind. */
+async function askForReason({ draw, scroll }: Display, { read, startOver }: Keyboard): Promise<Answer | null> {
+  draw({ offer: "reasons" })
+  startOver()
+
+  while (true) {
+    const key = await read()
+
+    if (key === "q") {
+      return { type: "stop" }
+    }
+
+    if (key === "escape") {
+      return null
+    }
+
+    if (key === "down" || key === "up") {
+      scroll(key)
+    }
+
+    const reason = IGNORE_REASONS[Number(key) - 1]
+
+    if (reason) {
+      return { type: "choice", choice: { decision: "ignored", reason } }
+    }
+  }
+}
+
+function toDecisions(step: ReviewStep, { decision, reason = "" }: Choice): ReviewDecision[] {
+  if (step.part === "violations") {
+    return decision === "ignored" ? ignoreNewIssues(step.results, reason) : rejectNewIssues(step.results)
+  }
+
+  const results = step.part === "image" ? [step.result] : step.results
+
+  return results.map(({ key }) => ({
+    key,
+    part: "image",
+    decision: decision === "approved" ? "accepted" : "rejected"
+  }))
+}
+
+/** Puts the stories that look the same as before into one step, at the end. */
+function groupMatching(steps: readonly ReviewStep[]): ReviewStep[] {
+  const isMatching = (step: ReviewStep) =>
+    step.part === "image" && findPreviousComparison(step.result)?.status === "same"
+
+  const results = steps.flatMap((step) => (step.part === "image" && isMatching(step) ? [step.result] : []))
+
+  return [
+    ...steps.filter((step) => !isMatching(step)),
+    ...(results.length > 0 ? [{ part: "matching" as const, results }] : [])
+  ]
+}
+
+function viewEnd(run: RunRecord, steps: readonly ReviewStep[], choices: Choices): ReviewEndView {
+  const isDone = summarizeRun(run).passed
+  const left = listSteps(run).length
+
+  const decided = steps.flatMap((step, index) => {
+    const choice = choices[index]
+
+    return choice ? [{ ...choice, step }] : []
+  })
+
+  const countPictures = (decision: StepDecision) =>
+    decided
+      .filter((choice) => choice.decision === decision && choice.step.part !== "violations")
+      .reduce((sum, { step }) => sum + (step.part === "image" ? 1 : step.results.length), 0)
+
+  return {
+    title: describeOrigin(run, new Date()).title,
+    isDone,
+    approved: countPictures("approved"),
+    rejected: countPictures("rejected"),
+    ignored: decided.flatMap(({ reason, step }) =>
+      reason !== undefined && step.part === "violations" ? [{ id: firstLine(step.results[0]!.storyId), reason }] : []
+    ),
+    rejectedIssues: decided.filter(({ decision, step }) => decision === "rejected" && step.part === "violations")
+      .length,
+    left,
+    next: isDone
+      ? []
+      : [
+          left > 0
+            ? { command: "refracto review", reason: "Go on with the others" }
+            : { command: "refracto run", reason: "Check again after a fix" }
+        ]
+  }
 }
 
 /**
  * Lists what is left to decide. After a browser upgrade, the stories that changed most come first. The issues of a story
  * come after the images of the modes that have them.
  */
-export function listSteps(run: RunRecord): ReviewStep[] {
+export function listSteps(run: RunRecord): (ImageStep | IssuesStep)[] {
   const results = run.results.some((result) => findPreviousComparison(result))
     ? run.results.toSorted((a, b) => differentShare(b) - differentShare(a))
     : run.results
@@ -132,7 +378,7 @@ export function listSteps(run: RunRecord): ReviewStep[] {
     ({ storyId }) => storyId
   )
 
-  return results.flatMap((result): ReviewStep[] => {
+  return results.flatMap((result): (ImageStep | IssuesStep)[] => {
     const modes = withIssues.get(result.storyId) ?? []
 
     return [
@@ -160,136 +406,4 @@ function findComparison(result: StoryResult): ImageComparison | null {
   }
 
   return outcome.visual.status === "changed" ? outcome.visual.comparison : findPreviousComparison(result)
-}
-
-async function askAboutImage(
-  config: ResolvedConfig,
-  run: RunRecord,
-  result: StoryResult,
-  position: string
-): Promise<Answer> {
-  const images = await exportImages(config, run, result)
-  log.step(`${position}: ${storyLabel(result)}`)
-  log.message([...describeImage(result), ...images.map((file) => path.relative(process.cwd(), file))].join("\n"))
-
-  while (true) {
-    const answer = await select<"accepted" | "rejected" | "open" | "skip" | "stop">({
-      showInstructions: false,
-      message: "Approve this image?",
-      options: [
-        { value: "accepted", label: "Approve" },
-        { value: "rejected", label: "Reject" },
-        ...(images.length > 0
-          ? [{ value: "open" as const, label: images.length === 1 ? "Open image" : "Open images" }]
-          : []),
-        { value: "skip", label: "Decide later" },
-        { value: "stop", label: "Stop reviewing" }
-      ]
-    })
-
-    if (isCancel(answer)) {
-      return "stop"
-    }
-
-    if (answer === "accepted" || answer === "rejected") {
-      return [{ key: result.key, part: "image", decision: answer }]
-    }
-
-    if (answer !== "open") {
-      return answer
-    }
-
-    for (const file of images) {
-      openExternally(file, () => log.warn(`No image viewer opened. The file is ${file}.`))
-    }
-  }
-}
-
-/** Asks about the new issues of a story, and why to ignore them. Choosing from a list always gives a reason. */
-async function askAboutIssues(results: readonly StoryResult[], position: string): Promise<Answer> {
-  const issues = listNewIssues(results)
-  const modes = results.map(({ mode }) => mode).join(", ")
-  log.step(`${position}: ${storyLabel({ ...results[0]!, mode: modes })}`)
-  log.message(issues.map(describeViolation).join("\n"))
-
-  const answer = await select<"ignore" | "reject" | "skip" | "stop">({
-    showInstructions: false,
-    message: issues.length === 1 ? "Ignore this issue?" : `Ignore these ${issues.length} issues?`,
-    options: [
-      { value: "ignore", label: "Ignore" },
-      { value: "reject", label: "Reject" },
-      { value: "skip", label: "Decide later" },
-      { value: "stop", label: "Stop reviewing" }
-    ]
-  })
-
-  if (isCancel(answer)) {
-    return "stop"
-  }
-
-  if (answer === "reject") {
-    return rejectNewIssues(results)
-  }
-
-  if (answer !== "ignore") {
-    return answer
-  }
-
-  const reason = await select({
-    showInstructions: false,
-    message: "Choose a reason",
-    options: IGNORE_REASONS.map((value) => ({ value, label: value }))
-  })
-
-  return isCancel(reason) ? "stop" : ignoreNewIssues(results, reason)
-}
-
-function describeImage({ outcome }: StoryResult): string[] {
-  if (outcome.status === "removed") {
-    return ["This story is no longer in the Storybook. Approve to delete its baseline."]
-  }
-
-  if (outcome.status !== "captured") {
-    return []
-  }
-
-  const { visual } = outcome
-
-  if (visual.status === "changed") {
-    const note = visual.unstable ? ["Two captures of this story disagreed, so the difference may not be yours."] : []
-
-    return [`${describeComparison(visual.comparison)}.`, ...note]
-  }
-
-  const note = visual.unstable ? ["Two captures of this story disagreed, so this image may be the wrong one."] : []
-
-  return visual.status === "new" && visual.previous
-    ? [`Compared with the previous environment: ${describeComparison(visual.previous.comparison)}.`, ...note]
-    : ["This story is new.", ...note]
-}
-
-/** Copies a story's images into the run folder under readable names. */
-async function exportImages(config: ResolvedConfig, run: RunRecord, result: StoryResult): Promise<string[]> {
-  const { outcome } = result
-
-  if (outcome.status !== "captured" || outcome.visual.status === "unchanged") {
-    return []
-  }
-
-  const { visual } = outcome
-  const comparison = findComparison(result)
-
-  const hashes = [
-    ["before", visual.status === "changed" ? visual.baseline : visual.previous?.image],
-    ["after", visual.image],
-    ["difference", comparison?.status === "different" ? comparison.diffImage : undefined]
-  ] as const
-
-  const places = { blobs: config.blobs, folder: pictureFolder(run.id) }
-
-  const files = await Promise.all(
-    hashes.flatMap(([name, hash]) => (hash ? [exportPicture(places, result, name, hash)] : []))
-  )
-
-  return files.filter((file) => file !== null).map((file) => path.resolve(file))
 }

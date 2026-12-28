@@ -274,8 +274,9 @@ The drawings are on the page "Command line" of the design file, for a wide, a no
 
 - `refracto` greets with the logo, the version, the project, and what is waiting. A run shows its pictures as they are taken.
 - `show` and `review` draw the pictures in the terminal: before, after, and the difference next to each other.
-- A very large picture shows the part that changed up close, with a small view of the whole page. `--area 2` goes to the
-  next part.
+- A very large picture shows the part that changed up close. `show` adds a small view of the whole page, and `--area 2`
+  goes to the next part. When the changes are too far apart for `review`, it shows the largest and says how many there are.
+- `review` has the whole window for itself, and brings back what was there before. Then it says what was decided.
 - Color never carries the meaning alone. Without color, every word is still there.
 - A problem says what happened, what it means, and what to run.
 - `REFRACTO_PICTURES=off` turns the pictures off.
@@ -320,7 +321,7 @@ All of these are approved, except for the last one:
 | Library | For | Cost |
 |---|---|---|
 | citty | Commands and options | 34 kB, no dependencies |
-| @clack/prompts | Questions, spinners, and progress | Here already |
+| @clack/prompts | Questions, spinners, and progress | Small. `review` reads single keys itself, so it comes back with the first command that asks something, such as `login` |
 | picocolors | Colors | Here already, tiny |
 | zod | Checking the files and the answers of the server | Here already |
 | lilconfig | The configuration file | Here already, 18 kB, no dependencies |
@@ -354,7 +355,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 |---|---|---|
 | 1 | citty instead of commander, the new names, JSON for every command, and exit codes. Changes the workflows and the action | Built |
 | 2 | [A package of its own](design.md#a-package-of-its-own), `@better-apps/refracto-cli`, which installs without Playwright and the engine | Built |
-| 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Started: the logo above the list of commands, and the Storybook |
+| 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built, except for `refracto` in a project and `show` |
 | 4 | The server part of signing in from a terminal, and its pages | Built |
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Started: `login`, `logout`, and `whoami` |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Waits for 5 |

@@ -1,12 +1,6 @@
 import path from "node:path"
 import type { RunSummary } from "@better-apps/refracto/contracts/reporter"
-import type {
-  ImageComparison,
-  RunRecord,
-  StoryResult,
-  Violation,
-  VisualResult
-} from "@better-apps/refracto/contracts/runRecord"
+import type { ImageComparison, RunRecord, StoryResult, VisualResult } from "@better-apps/refracto/contracts/runRecord"
 import { describeEnvironmentChange } from "@better-apps/refracto/engine/environmentChange"
 import {
   hasFailedAccessibility,
@@ -98,12 +92,6 @@ function describeUnstable(visual: Exclude<VisualResult, { status: "unchanged" }>
   return visual.status === "changed" && visual.unstableInRun
     ? "Unstable: two captures of it disagreed in an earlier run"
     : "Unstable: two captures of it disagreed"
-}
-
-export function describeViolation({ rule, impact, help, helpUrl, elements }: Violation): string {
-  const targets = elements.map(({ target }) => `  ${target}`)
-
-  return [`${rule} (${impact}): ${help}`, `  ${helpUrl}`, ...targets].join("\n")
 }
 
 /** Says which rules a story breaks and has to be reviewed for, or returns null when there are none. */
