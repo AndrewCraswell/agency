@@ -6,6 +6,15 @@ export const TERMINAL_PAGE = "/terminal"
 /** Without vowels, so no code spells a word. */
 export const CODE_LETTERS = "BCDFGHJKLMNPQRSTVWXZ"
 
+export const TERMINAL_CODE_LENGTH = 8
+
+/** People type a code with or without its hyphen, and in small letters. */
+export const readCode = (text: string) => text.toUpperCase().replaceAll(/[^A-Z]/g, "")
+
+/** Such as `WDJB-MJHT`, which is easier to compare. */
+export const showCode = (code: string) =>
+  `${code.slice(0, TERMINAL_CODE_LENGTH / 2)}-${code.slice(TERMINAL_CODE_LENGTH / 2)}`
+
 const LONGEST_COMPUTER_NAME = 60
 
 /** The computer that wants to sign in. It names itself, so the name proves nothing. */
@@ -18,10 +27,7 @@ export const terminalComputerSchema = z.object({
   system: z.enum(["windows", "macos", "linux"]).nullable()
 })
 
-/** People type a code with or without its hyphen, and in small letters. */
-export const terminalCodeSchema = z.object({
-  code: z.string().transform((code) => code.toUpperCase().replaceAll(/[^A-Z]/g, ""))
-})
+export const terminalCodeSchema = z.object({ code: z.string().transform(readCode) })
 
 export const terminalAnswerSchema = terminalCodeSchema.extend({ isApproved: z.boolean() })
 
@@ -55,4 +61,6 @@ export interface TerminalToken {
 }
 
 /** Why a code or a secret didn't work. It is the `reason` of an error. */
-export type TerminalProblem = "wrongCode" | "tooManyTries" | "expired" | "used" | "declined" | "stopped"
+export const TERMINAL_PROBLEMS = ["wrongCode", "tooManyTries", "expired", "used", "declined", "stopped"] as const
+
+export type TerminalProblem = (typeof TERMINAL_PROBLEMS)[number]

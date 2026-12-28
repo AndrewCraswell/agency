@@ -1,9 +1,9 @@
 import { Body1, Body1Strong, Caption1Strong, Card, CardHeader, Divider, mergeClasses } from "@fluentui/react-components"
 import { Logo } from "../../../../shared/components/Logo/Logo.tsx"
-import { CODE_LENGTH } from "../code.ts"
+import { EMAIL_CODE } from "../../code.ts"
 import { useCodeLetterStyles } from "./CodeLetter.styles.ts"
 
-const DIGITS = Array.from({ length: CODE_LENGTH }, (_, index) => index)
+const DIGITS = Array.from({ length: EMAIL_CODE.length }, (_, index) => index)
 
 /** What to look for in the inbox. */
 export function CodeLetter() {
@@ -27,7 +27,7 @@ export function CodeLetter() {
           {DIGITS.map((index) => (
             <span
               key={index}
-              className={mergeClasses(classes.digit, index < CODE_LENGTH / 2 ? classes.early : classes.late)}
+              className={mergeClasses(classes.digit, index < EMAIL_CODE.length / 2 ? classes.early : classes.late)}
             />
           ))}
         </div>

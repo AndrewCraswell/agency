@@ -53,6 +53,8 @@ const PAGES = [
   "/sign-in?confirm=email",
   "/sign-in?problem=interrupted",
   "/sign-in?problem=unavailable",
+  "/terminal",
+  "/terminal#WDJB-MJHT",
   "/nowhere"
 ]
 

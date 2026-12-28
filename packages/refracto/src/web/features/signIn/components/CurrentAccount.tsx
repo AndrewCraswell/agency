@@ -1,6 +1,6 @@
 import { Caption1, Link } from "@fluentui/react-components"
-import { useNewCompanyPageStyles } from "../NewCompanyPage.styles.ts"
-import { useOtherAccount } from "../useOtherAccount.ts"
+import { useOtherAccount } from "../hooks/useOtherAccount.ts"
+import { useCurrentAccountStyles } from "./CurrentAccount.styles.ts"
 import { SaveProblem } from "./SaveProblem.tsx"
 
 export interface CurrentAccountProps {
@@ -9,7 +9,7 @@ export interface CurrentAccountProps {
 
 /** For someone who has several addresses, and signed in with the wrong one. */
 export function CurrentAccount({ email }: CurrentAccountProps) {
-  const classes = useNewCompanyPageStyles()
+  const classes = useCurrentAccountStyles()
   const { switchAccount, isSwitching, error } = useOtherAccount()
 
   return (
@@ -17,13 +17,7 @@ export function CurrentAccount({ email }: CurrentAccountProps) {
       <SaveProblem error={error}>You’re still signed in. Try again.</SaveProblem>
       <Caption1 className={classes.account}>
         Signed in as {email}.{" "}
-        <Link
-          as="button"
-          inline
-          className={classes.accountLink}
-          disabledFocusable={isSwitching}
-          onClick={switchAccount}
-        >
+        <Link as="button" inline className={classes.link} disabledFocusable={isSwitching} onClick={switchAccount}>
           Use another account
         </Link>
       </Caption1>

@@ -7,7 +7,7 @@ says what is missing, how signing in works, what each command is called, how it 
 ## What exists today
 
 The command line covers runs on your own computer: take pictures, see what changed, approve, reject, and ignore
-accessibility issues. It can't sign in, and it knows nothing about the dashboard, except for `status --run`, which gets the
+accessibility issues. It can sign in, but it doesn't know the dashboard's runs yet, except for `status --run`, which gets the
 pictures of a pull request through the `gh` command.
 
 Many actions of the dashboard have no server behind them yet. A command can't do more than the server does, so those
@@ -23,9 +23,9 @@ commands come once their server part is there. The table marks them.
 
 | Action | Address | Server | Today | Planned command |
 |---|---|---|---|---|
-| Sign in | `/auth/github`, `/auth/google`, `/auth/email` | Works for browsers, needs new addresses for a terminal | None | `login` |
-| Sign out | `POST /auth/sign-out` | Works | None | `logout` |
-| See who is signed in | `GET /auth/account` | Works | None | `whoami` |
+| Sign in | `/auth/github`, `/auth/google`, `/auth/email` | Works | `login` | `login` |
+| Sign out | `POST /auth/sign-out` | Works | `logout` | `logout` |
+| See who is signed in | `GET /auth/account` | Works | `whoami` | `whoami` |
 | Connect or disconnect GitHub | `/auth/connections/github.com` | Works for browsers | None | `connect`, `connect --off` |
 
 ### Companies, projects, teams, and people
@@ -40,11 +40,15 @@ commands come once their server part is there. The table marks them.
 | See usage | `GET projects/:id/usage` | Works | None | `projects usage` |
 | Delete a project without runs | `DELETE projects/:id` | Works | None | `projects delete <project>` |
 | Change its name, folder, or teams | In work | In work | None | `projects edit` |
-| See, create, and delete a team | `GET team` | No address yet | None | `teams`, `teams show`, `teams create`, `teams delete` |
-| Rename a team, add or remove a person | None | No function yet | None | `teams rename`, `teams add`, `teams remove` |
-| See people | `GET people`, `GET people/:id` | No server yet | None | `people`, `--find`, `people show` |
-| Invite someone | `POST invitations` | No server yet | None | `people invite <email>` |
-| Remove someone or let them in again | None | No address yet | None | `people remove`, `people readmit` |
+| See, create, rename, and delete a team | `GET teams`, `POST teams`, `GET`, `PATCH`, and `DELETE teams/:id` | Works | None | `teams`, `teams show`, `teams create`, `teams rename`, `teams delete` |
+| Add people to a team, or take one out | `POST teams/:id/people`, `DELETE teams/:id/people/:person` | Works | None | `teams add`, `teams remove` |
+| Give a team a project, or take it away | `POST teams/:id/projects`, `DELETE teams/:id/projects/:project` | Works | None | `projects edit --team` |
+| See people | `GET company/people`, `GET people?text=` | Works | None | `people`, `--find`, `people show` |
+| Invite someone, or send the email again | `POST company/people`, `POST company/people/:id/invitation` | Works | None | `people invite <email>` |
+| Change someone's role and teams, or remove them | `PATCH` and `DELETE company/people/:id` | Works | None | `people edit`, `people remove` |
+
+The addresses of teams and people start with the project, such as `/projects/<id>/api/teams`. So a command needs one
+project of the company to find them.
 
 ### Runs
 
@@ -105,7 +109,6 @@ These gaps are in addresses that already work.
 | No way from a repository and a folder to its project | A command should find its project without a question | `GET projects?repository=&folder=`. The two together are unique |
 | The number of the pull request is missing from runs | People type `--run 142` | Fill in `pullRequest` |
 | Most errors have a sentence, but no code | An agent must not read sentences | A fixed `code` for each error |
-| Teams and people have no addresses | See the table above | Admin-only addresses for `addTeam`, `deleteTeam`, `inviteGuest`, `removePerson`, and `readmitPerson` |
 | Neither side knows the other's version | An old command line would fail in odd ways | The server names the oldest version that it supports, and the command line says how to update |
 
 Story IDs, such as `button--primary`, and mode IDs, such as `light-desktop`, are stable already. So
@@ -353,11 +356,11 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 1 | citty instead of commander, the new names, JSON for every command, and exit codes. Changes the workflows and the action | Built |
 | 2 | [A package of its own](design.md#a-package-of-its-own), `@better-apps/refracto-cli`, which installs without Playwright and the engine | Built |
 | 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built, except for `refracto` in a project and `show` |
-| 4 | The server part of signing in from a terminal, and its pages | The server part is built |
-| 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Waits for 4 |
+| 4 | The server part of signing in from a terminal, and its pages | Built |
+| 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Started: `login`, `logout`, and `whoami` |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Waits for 5 |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 6 |
-| 8 | `projects`, `companies`, `teams`, and `people` | Waits for the server parts that the onboarding work builds |
+| 8 | `projects`, `companies`, `teams`, and `people` | Waits for 5. The server parts for teams and people are built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
 
 After number 7, a person or an agent can do a whole review without the browser. Numbers 8 and 9 can come one command at a

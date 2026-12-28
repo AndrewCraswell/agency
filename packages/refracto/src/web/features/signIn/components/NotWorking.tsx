@@ -1,6 +1,6 @@
 import { Button } from "@fluentui/react-components"
-import { FirstScene } from "../../components/FirstScene.tsx"
-import { SignInLayout } from "../../components/SignInLayout.tsx"
+import { FirstScene } from "./FirstScene.tsx"
+import { SignInLayout } from "./SignInLayout.tsx"
 
 export interface NotWorkingProps {
   onRetry: () => void
