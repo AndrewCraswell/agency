@@ -79,7 +79,6 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | `refracto ci build`              | Only builds the Storybook, into `.refracto/storybook`                                  |
 | `refracto ci parts`              | Says how to share a run between [several machines](#use-it-in-ci)                      |
 | `refracto ci merge`              | Joins what these machines captured                                                     |
-| `refracto ci follow`             | Saves a run for a hosted dashboard while a GitHub workflow captures it                 |
 
 - `run --build-dir <folder>` uses a Storybook that is already built.
 - `run --workers <count>` sets how many stories to capture at once.
@@ -265,7 +264,6 @@ a run, goes to standard error. A script or an agent is never asked anything.
 | `open`                      | `url`. The command goes on until you stop it                                             |
 | `ci build`                  | `storybook`, the folder                                                                  |
 | `ci parts`                  | A list of values for `run --part`, also without `--json`                                 |
-| `ci follow`                 | `run`, the ID                                                                            |
 
 An approved or rejected image is named by its story and mode, such as `button--primary/dark`. An issue has the ID of its
 `story` and the `rule` that it breaks. `skipped` says `looksDifferent`, `notCompared`, `unstable`, or `flaky`.
@@ -611,7 +609,7 @@ export default defineConfig({
 | `stabilizers`                             | All of the built-in ones                                | [What Refracto holds still](#choose-what-refracto-holds-still)                                                                              |
 | `buildScript`                             | `build-storybook`, or a similar name                    | The script in `package.json` that [builds the Storybook](docs/design.md#building-the-storybook)                                             |
 | `project`                                 | The name in `package.json`                              | The project name in reports                                                                                                                 |
-| `storybooks`                              | None                                                    | Where [`refracto ci follow`](action/README.md#a-dashboard-for-your-team) saves the Storybook of each run                                    |
+| `storybooks`                              | None                                                    | Where [the dashboard](action/README.md#a-dashboard-for-your-team) finds the Storybook of each run                                           |
 | `runner`, `blobs`, `records`, `reporters` | Local Chromium, local folders, JSON and JUnit           | The [adapters](docs/design.md#contracts) to use, imported from `@better-apps/refracto/adapters/<name>`                                      |
 
 ## Accessibility

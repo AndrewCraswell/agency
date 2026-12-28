@@ -1,8 +1,8 @@
-import type { ArgsDef } from "citty"
+import type { ArgsDef, SubCommandsDef } from "citty"
 import { kebabCase } from "es-toolkit"
 import { colors } from "./colors.ts"
 import { sharedOptions } from "./defineCommand.ts"
-import { resolve, type AnyCommand } from "./findCommand.ts"
+import { listCommands, resolve, type AnyCommand } from "./findCommand.ts"
 
 /** A name with what it does. */
 type Row = readonly [name: string, description: string]
@@ -14,13 +14,16 @@ interface Section {
 
 const HELP: Row = ["--help", "Show this help"]
 
-/** Lists every command by what someone wants to do. */
-export async function describeCommands(groups: Readonly<Record<string, Record<string, AnyCommand>>>): Promise<string> {
+/** Lists every command by what someone wants to do, below the opening. */
+export async function describeCommands(
+  groups: Readonly<Record<string, Record<string, AnyCommand>>>,
+  opening: string
+): Promise<string> {
   const sections = await Promise.all(
-    Object.entries(groups).map(async ([heading, commands]) => ({ heading, rows: await listCommands(commands) }))
+    Object.entries(groups).map(async ([heading, commands]) => ({ heading, rows: await describeEach(commands) }))
   )
 
-  return joinSections("refracto <command>", "Visual regression testing for Storybook", [
+  return joinSections("refracto <command>", opening, [
     ...sections,
     { heading: "Options for every command", rows: [...listOptions(sharedOptions), HELP] }
   ])
@@ -38,7 +41,7 @@ export async function describeCommand(name: string, command: AnyCommand): Promis
   const usage = [name, ...(commands ? ["<command>"] : listNames(definitions))].join(" ")
 
   return joinSections(usage, meta?.description ?? "", [
-    { heading: "Commands", rows: commands ? await listCommands(commands) : [] },
+    { heading: "Commands", rows: commands ? await describeEach(commands) : [] },
     { heading: "Names", rows: describeNames(definitions) },
     { heading: "Options", rows: [...listOptions(definitions), HELP] }
   ])
@@ -57,11 +60,12 @@ function joinSections(usage: string, description: string, sections: readonly Sec
   ].join("\n\n")
 }
 
-function listCommands(commands: NonNullable<Awaited<AnyCommand["subCommands"]>>): Promise<Row[]> {
+async function describeEach(commands: SubCommandsDef): Promise<Row[]> {
+  const listed = await listCommands(commands)
+
   return Promise.all(
-    Object.entries(commands).map(async ([name, definition]): Promise<Row> => {
-      const command: AnyCommand = await resolve(definition)
-      const [meta, args] = await Promise.all([resolve(command.meta), resolve<ArgsDef | undefined>(command.args)])
+    listed.map(async ({ name, command, meta }): Promise<Row> => {
+      const args = await resolve<ArgsDef | undefined>(command.args)
 
       return [[name, ...listNames(args ?? {})].join(" "), meta?.description ?? ""]
     })

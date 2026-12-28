@@ -29,3 +29,9 @@ need a project, are [planned](../refracto/docs/cli.md).
 
 It uses the `@better-apps/refracto` that the project has installed, so everyone on the team gets the same pictures. If
 the two don't fit together, it says which one to update.
+
+## Its screens
+
+`src/screens` holds the functions that draw what people see. The command prints the text of such a function, and a story
+shows the same text in a real terminal in the browser. Refracto takes pictures of these stories, as it does for any
+other Storybook, so a changed screen needs an approval. `pnpm storybook` shows them.
