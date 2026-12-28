@@ -93,7 +93,7 @@ export function FirstPictures({ run, access }: FirstPicturesProps) {
   }
 
   return (
-    <div className={classes.page}>
+    <div className={mergeClasses(classes.page, isSending && classes.still)}>
       {access && <AccessMessage access={access} />}
       {problem && !obstacle && !isSending && (
         <InlineMessage intent="error" action={{ label: "Try again", onClick: () => void sending.send() }}>

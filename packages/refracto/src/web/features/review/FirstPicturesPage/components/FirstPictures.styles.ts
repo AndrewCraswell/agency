@@ -18,6 +18,8 @@ export const useFirstPicturesStyles = makeStyles({
     boxSizing: "border-box",
     [PHONE]: { padding: "20px 16px 32px" }
   },
+  // Nothing in it can be used while it loads or saves, so there would be no way to scroll it with the keyboard.
+  still: { overflowY: "hidden" },
   top: {
     display: "flex",
     flexWrap: "wrap",
