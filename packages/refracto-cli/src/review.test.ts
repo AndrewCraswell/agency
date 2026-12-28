@@ -1,20 +1,25 @@
+import { stripVTControlCharacters } from "node:util"
 import type { RunRecord, StoryResult, Violation } from "@better-apps/refracto/contracts/runRecord"
 import { newStory, unstable, upgradedRun } from "@better-apps/refracto/fixtures/newStories"
 import { contrast, createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import { readGitDetails } from "@better-apps/refracto/project/processes"
-import { confirm, isCancel, log, select } from "@clack/prompts"
 import { beforeEach, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { createRunProject } from "./fixtures/runProject.ts"
+import { otherTerminals } from "./fixtures/terminals.ts"
 import { review } from "./review.ts"
+import { openKeyboard } from "./terminal/keyboard.ts"
+import { readTerminal } from "./terminal/readTerminal.ts"
 
-// The prompts need a real keyboard, and starting git takes seconds on a busy machine. The saved files are real.
-vi.mock("@clack/prompts", { spy: true })
+// Tests have no keyboard and no terminal, and starting git takes seconds on a busy machine. The saved files are real.
+vi.mock("./terminal/keyboard.ts", { spy: true })
+
+vi.mock("./terminal/readTerminal.ts", { spy: true })
 
 vi.mock("@better-apps/refracto/project/processes", { spy: true })
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.spyOn(process.stdout, "write").mockReturnValue(true)
+  vi.mocked(readTerminal).mockResolvedValue(otherTerminals.noColor)
   const { stdin, stdout } = process
   const before = { stdin: stdin.isTTY, stdout: stdout.isTTY }
   stdin.isTTY = true
@@ -25,15 +30,10 @@ beforeEach(() => {
   })
 })
 
-interface Answers {
-  choices?: string[]
-  acceptMatching?: boolean
-  /** The branch that is checked out, if it isn't the run's. */
-  branch?: string
-}
+const CLOSE_SCREEN = "\u001B[?1049l"
 
-/** Starts a review in a project with this run, and answers its questions in order. */
-async function reviewRun(run: RunRecord, { choices = [], acceptMatching = false, branch = run.branch }: Answers) {
+/** Starts a review in a project with this run, and presses these keys. */
+async function reviewRun(run: RunRecord, keys: string, branch = run.branch) {
   const project = await createRunProject(run)
   await project.saveBaselines(
     Object.fromEntries(run.results.flatMap(({ key, baseline }) => (baseline ? [[key, baseline]] : [])))
@@ -42,17 +42,32 @@ async function reviewRun(run: RunRecord, { choices = [], acceptMatching = false,
   const startFolder = process.cwd()
   process.chdir(project.directory)
   onTestFinished(() => process.chdir(startFolder))
-  const answers = [...choices]
-  vi.mocked(select).mockImplementation(async () => answers.shift())
-  vi.mocked(confirm).mockResolvedValue(acceptMatching)
+
+  const pressed = keys.split(" ")
+
+  const read = async () => {
+    const key = pressed.shift()
+
+    if (key === undefined) {
+      throw new Error("The review asks for more keys than this test presses.")
+    }
+
+    return key
+  }
+
+  vi.mocked(openKeyboard).mockReturnValue({ read, close: vi.fn<() => void>() })
+  const write = vi.spyOn(process.stdout, "write").mockReturnValue(true)
+  onTestFinished(() => write.mockRestore())
   const code = await review({})
+  const output = write.mock.calls.map(([text]) => String(text))
+  const closed = output.findIndex((text) => text.includes(CLOSE_SCREEN))
 
   return {
     code,
     baselines: await project.readBaselines(),
     results: (await project.loadLatestRun())?.results,
-    steps: vi.mocked(log.step).mock.calls.map(([text]) => text),
-    questions: vi.mocked(select).mock.calls.map(([{ message }]) => message)
+    screens: output.slice(1, Math.max(1, closed)).map(stripVTControlCharacters),
+    end: stripVTControlCharacters(output.slice(closed + 1).join(""))
   }
 }
 
@@ -71,24 +86,34 @@ function storyWithIssue(mode: string, violation = contrast): StoryResult {
   })
 }
 
-it("asks about the image of a story, then whether to ignore its issue and why", async () => {
-  const { code, baselines, results, questions } = await reviewRun(createRun([newStory("button")]), {
-    choices: ["accepted", "ignore", "Not a real issue"]
-  })
+function withoutIssues(result: StoryResult): StoryResult {
+  const { outcome } = result
 
-  expect(questions).toEqual(["Approve this image?", "Ignore this issue?", "Choose a reason"])
+  return outcome.status === "captured"
+    ? { ...result, outcome: { ...outcome, accessibility: { status: "off" } } }
+    : result
+}
+
+it("asks about the image of a story, then whether to ignore its issue and why", async () => {
+  const { code, baselines, results, screens, end } = await reviewRun(createRun([newStory("button")]), "a i 2")
+
+  expect(screens).toEqual([
+    expect.stringContaining("[A] Approve"),
+    expect.stringContaining("[I] Ignore"),
+    expect.stringContaining("[1] Fix is planned  [2] Not a real issue  [3] Only used in Storybook")
+  ])
   expect(baselines).toEqual({ "button/default": { image: "image-of-button", violations: { "color-contrast": 2 } } })
   expect(results).toMatchObject([{ ignoreReasons: { "color-contrast": "Not a real issue" } }])
+  expect(end).toMatch(/Everything is reviewed[^]*Approved 1 picture[^]*issues of button +Not a real issue/)
   expect(code).toBe(0)
 })
 
 it("asks once about the issues that a story has in several modes", async () => {
   const label: Violation = { ...contrast, rule: "label", help: "Fields must have a label" }
   const run = createRun([storyWithIssue("desktop"), storyWithIssue("dark"), storyWithIssue("phone", label)])
-  const { code, results, steps, questions } = await reviewRun(run, { choices: ["ignore", "Fix is planned"] })
+  const { code, results, screens } = await reviewRun(run, "i 1")
 
-  expect(steps).toEqual(["1 of 1: Button / Primary (desktop, dark, phone)"])
-  expect(questions).toEqual(["Ignore these 2 issues?", "Choose a reason"])
+  expect(screens[0]).toMatch(/1 of 1[^]*button +2 new issues\n +desktop, dark, phone/)
   expect(results?.map(({ ignoreReasons }) => ignoreReasons)).toEqual([
     { "color-contrast": "Fix is planned" },
     { "color-contrast": "Fix is planned" },
@@ -98,69 +123,81 @@ it("asks once about the issues that a story has in several modes", async () => {
 })
 
 it("ignores nothing when someone leaves without choosing a reason", async () => {
-  vi.mocked(isCancel).mockReturnValueOnce(false).mockReturnValueOnce(true)
-  const { code, results } = await reviewRun(createRun([storyWithIssue("desktop")]), { choices: ["ignore"] })
+  const { code, results } = await reviewRun(createRun([storyWithIssue("desktop")]), "i 9 escape q")
 
-  expect(select).toHaveBeenCalledTimes(2)
   expect(results).toMatchObject([{ decisions: { violations: null } }])
   expect(code).toBe(1)
 })
 
 it("rejects an issue without asking for a reason", async () => {
-  const { code, results } = await reviewRun(createRun([storyWithIssue("desktop")]), { choices: ["reject"] })
+  const { code, results, end } = await reviewRun(createRun([storyWithIssue("desktop")]), "r")
 
-  expect(select).toHaveBeenCalledOnce()
   expect(results).toMatchObject([{ decisions: { violations: "rejected" } }])
+  expect(end).toMatch(/Rejected the accessibility issues of 1 story[^]*refracto run +Check again after a fix/)
   expect(code).toBe(1)
 })
 
 it("keeps the decisions made before stopping early", async () => {
-  const { code, baselines } = await reviewRun(createRun([newStory("button"), newStory("card")]), {
-    choices: ["accepted", "stop"]
-  })
+  const { code, baselines, end } = await reviewRun(createRun([newStory("button"), newStory("card")]), "a q")
 
   expect(baselines).toEqual({ "button/default": { image: "image-of-button", violations: {} } })
+  expect(end).toMatch(/3 left[^]*Approved 1 picture[^]*refracto review/)
   expect(code).toBe(1)
+})
+
+it("lets people go back and decide again", async () => {
+  const run = createRun([withoutIssues(newStory("button")), withoutIssues(newStory("card"))])
+  const { code, baselines, screens } = await reviewRun(run, "r left a a")
+
+  expect(screens[2]).toMatch(/1 rejected, 1 left[^]*button +New, Rejected/)
+  expect(Object.keys(baselines ?? {})).toEqual(["button/default", "card/default"])
+  expect(code).toBe(0)
+})
+
+it("does nothing for keys that the step doesn't have", async () => {
+  const { screens, results } = await reviewRun(createRun([storyWithIssue("desktop")]), "a d x 1 q")
+
+  expect(screens).toHaveLength(1)
+  expect(results).toMatchObject([{ decisions: { violations: null } }])
 })
 
 it("says when the two captures of a new story disagreed", async () => {
-  await reviewRun(createRun([unstable(newStory("moving"))]), { choices: ["stop"] })
+  const { screens } = await reviewRun(createRun([unstable(newStory("moving"))]), "q")
 
-  expect(log.message).toHaveBeenCalledWith(expect.stringContaining("Two captures of this story disagreed"))
+  expect(screens[0]).toContain("Two captures of this story disagreed")
 })
 
-it("shows the biggest differences first after a browser upgrade, then accepts matching stories together", async () => {
+it("shows the biggest differences first after a browser upgrade, then approves matching stories together", async () => {
   const run = upgradedRun()
+  const { code, baselines, screens } = await reviewRun({ ...run, results: run.results.map(withoutIssues) }, "r a a")
 
-  const withoutViolations = {
-    ...run,
-    results: run.results.map((result) =>
-      result.outcome.status === "captured"
-        ? { ...result, outcome: { ...result.outcome, accessibility: { status: "off" as const } } }
-        : result
-    )
-  }
-
-  const { code, baselines, steps } = await reviewRun(withoutViolations, {
-    choices: ["rejected", "accepted"],
-    acceptMatching: true
-  })
-
-  expect(steps).toEqual([expect.stringContaining("1 of 2"), expect.stringContaining("2 of 2")])
+  expect(screens).toEqual([
+    expect.stringMatching(/1 of 3[^]*very-different/),
+    expect.stringMatching(/2 of 3[^]*different/),
+    expect.stringMatching(/3 of 3[^]*1 picture looks the same as before[^]*Approve all/)
+  ])
   expect(Object.keys(baselines ?? {})).toEqual(["different/default", "same/default"])
   expect(code).toBe(1)
+})
+
+it("gives the terminal back when something goes wrong", async () => {
+  const write = vi.spyOn(process.stdout, "write")
+
+  await expect(reviewRun(createRun([newStory("button")]), "?")).rejects.toThrow(/more keys/)
+  expect(write.mock.calls.some(([text]) => String(text).includes(CLOSE_SCREEN))).toBe(true)
 })
 
 it("says which branch to switch to before it asks anything", async () => {
   const run = { ...createRun([newStory("button")]), branch: "feature/buttons" }
 
-  await expect(reviewRun(run, { choices: ["accepted"], branch: "main" })).rejects.toThrow(/Switch to feature\/buttons/)
-  expect(select).not.toHaveBeenCalled()
+  await expect(reviewRun(run, "a", "main")).rejects.toThrow(/Switch to feature\/buttons/)
+  expect(openKeyboard).not.toHaveBeenCalled()
 })
 
 it("has nothing to ask about a run that passed", async () => {
-  const { code, steps } = await reviewRun(createRun([createResult()]), {})
+  const { code, end } = await reviewRun(createRun([createResult()]), "")
 
-  expect(steps).toEqual([])
+  expect(openKeyboard).not.toHaveBeenCalled()
+  expect(end).toContain("Nothing left to review")
   expect(code).toBe(0)
 })

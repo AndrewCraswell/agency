@@ -14,7 +14,13 @@ export interface PictureSize {
 interface PlacedPicture extends PictureSize {
   /** `DELETE_TEMPORARY_PICTURES` takes it away again. */
   isTemporary?: boolean
+  /** Shows a very high picture down to its end, even though it becomes narrow. */
+  isWhole?: boolean
+  /** Shows where a white picture ends on a light background. */
+  hasBorder?: boolean
 }
+
+const BORDER = [214, 219, 233]
 
 /** Only Kitty keeps a picture when the text around it is deleted. Temporary ones have a layer for themselves. */
 const TEMPORARY_LAYER = 1
@@ -30,9 +36,10 @@ export type DrawnPicture = { lines: readonly string[] } | { code: string }
 export function drawPicture(
   picture: Pixels,
   place: PlacedPicture,
-  terminal: Pick<Terminal, "character" | "pictures">
+  terminal: Pick<Terminal, "background" | "character" | "pictures">
 ): DrawnPicture {
-  const key = JSON.stringify([place.columns, place.rows, place.isTemporary, terminal.pictures, terminal.character])
+  const { columns, rows, isTemporary, isWhole, hasBorder } = place
+  const key = JSON.stringify([columns, rows, isTemporary, isWhole, hasBorder, terminal.pictures, terminal.character])
   const known = drawnPictures.get(picture) ?? new Map<string, DrawnPicture>()
   const drawn = known.get(key) ?? encodePicture(picture, place, terminal)
   drawnPictures.set(picture, known.set(key, drawn))
@@ -42,17 +49,29 @@ export function drawPicture(
 
 function encodePicture(
   picture: Pixels,
-  { columns, rows, isTemporary = false }: PlacedPicture,
-  { character, pictures }: Pick<Terminal, "character" | "pictures">
+  { columns, rows, isTemporary = false, isWhole = false, hasBorder = false }: PlacedPicture,
+  { background, character, pictures }: Pick<Terminal, "background" | "character" | "pictures">
 ): DrawnPicture {
   if (pictures !== "kitty" && pictures !== "sixel") {
     // Each character holds two pixels, one above the other.
-    return { lines: drawBlocks(fitPicture(picture, columns, rows * 2)) }
+    return { lines: drawBlocks(fitPicture(picture, columns, rows * 2, { isWhole })) }
   }
 
-  const scaled = fitPicture(picture, columns * character.width, rows * character.height)
+  const scaled = fitPicture(picture, columns * character.width, rows * character.height, { isWhole })
+
+  if (hasBorder && background === "light") {
+    drawBorder(scaled)
+  }
 
   return { code: pictures === "sixel" ? encodeSixel(scaled) : encodeKitty(scaled, { columns, rows, isTemporary }) }
+}
+
+function drawBorder({ width, height, data }: ScaledPicture): void {
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += y === 0 || y === height - 1 ? 1 : width - 1) {
+      data.set(BORDER, (y * width + x) * 3)
+    }
+  }
 }
 
 function drawBlocks({ width, height, data }: ScaledPicture): string[] {

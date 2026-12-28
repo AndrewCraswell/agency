@@ -6,6 +6,7 @@ import type { OpenStory } from "./drawResult.ts"
 import { countStoriesInStrip, drawProgress, drawRunHeading, type ProgressView } from "./drawRun.ts"
 import { Terminal } from "./Terminal.tsx"
 
+/** Shows what `refracto run` prints in a terminal while it works. */
 interface RunProps extends Partial<ProgressView> {
   terminal: TerminalType
 }
@@ -23,26 +24,21 @@ const view: ProgressView = {
   tick: 2
 }
 
-/** Shows what `refracto run` prints in a terminal while it works. */
-function Run({ terminal, ...changes }: RunProps) {
-  const progress = { ...view, ...changes }
-  const stories = progress.stories.slice(0, countStoriesInStrip(terminal))
-  const lines = drawProgress({ ...progress, stories }, terminal)
-
-  return <Terminal text={[drawRunHeading(origin, terminal), ...lines].join("\n")} terminal={terminal} />
-}
-
 const meta = {
   title: "Screens/Run",
-  component: Run,
   args: { terminal: { ...fullTerminal, rows: 24 } },
   loaders: async () => ({ stories: await loadExampleStories() }),
-  render: (args, { loaded }) => {
-    const stories: OpenStory[] = loaded.stories
+  // Only the text goes to the terminal, since Storybook writes the properties of a component out, and pictures are large.
+  render: ({ terminal, ...changes }, { loaded }) => {
+    const examples: OpenStory[] = loaded.stories
+    const stories = examples.map(({ states, ...story }) => ({ ...story, state: states[0]! }))
+    const progress = { ...view, stories, ...changes }
+    const strip = progress.stories.slice(0, countStoriesInStrip(terminal))
+    const lines = drawProgress({ ...progress, stories: strip }, terminal)
 
-    return <Run stories={stories.map(({ states, ...story }) => ({ ...story, state: states[0]! }))} {...args} />
+    return <Terminal text={[drawRunHeading(origin, terminal), ...lines].join("\n")} terminal={terminal} />
   }
-} satisfies Meta<typeof Run>
+} satisfies Meta<RunProps>
 
 export default meta
 

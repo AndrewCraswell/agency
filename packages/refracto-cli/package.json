@@ -40,7 +40,6 @@
     "storybook": "storybook dev --port 6118"
   },
   "dependencies": {
-    "@clack/prompts": "^1.9.0",
     "citty": "^0.2.2",
     "es-toolkit": "1.53.0",
     "picocolors": "^1.1.1",

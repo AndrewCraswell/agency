@@ -1,5 +1,5 @@
 import type { OpenStory } from "../screens/drawResult.ts"
-import type { Pixels } from "../terminal/scalePicture.ts"
+import { readPicture } from "./readPicture.ts"
 
 /** Each file has the name of its story. */
 const FILES = import.meta.glob<string>("./pictures/*.png", { eager: true, query: "?url", import: "default" })
@@ -43,19 +43,9 @@ const STORIES: readonly StoryWithoutPicture[] = [
 
 export const exampleCounts = { failed: 1, accessibility: 1, changed: 5, new: 1, unchanged: 310 }
 
-/** Loads stories with their pictures. Commands read PNG files with Node, which a browser can't. */
+/** Loads stories with their pictures. */
 export async function loadExampleStories(): Promise<OpenStory[]> {
   return Promise.all(
-    STORIES.map(async (story) => ({ ...story, picture: await readPixels(FILES[`./pictures/${story.id}.png`]!) }))
+    STORIES.map(async (story) => ({ ...story, picture: await readPicture(FILES[`./pictures/${story.id}.png`]!) }))
   )
-}
-
-async function readPixels(url: string): Promise<Pixels> {
-  const response = await fetch(url)
-  const picture = await createImageBitmap(await response.blob())
-  const { width, height } = picture
-  const context = new OffscreenCanvas(width, height).getContext("2d")!
-  context.drawImage(picture, 0, 0)
-
-  return { width, height, data: context.getImageData(0, 0, width, height).data }
 }

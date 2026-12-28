@@ -19,8 +19,13 @@ const MOST_HEIGHT = 1.5
  * Makes a picture fit into a space without stretching it. A very high one loses its lower part, because the top of a page
  * says best what it is. The color of its corner fills what is left on the sides.
  */
-export function fitPicture(picture: Pixels, width: number, height: number): ScaledPicture {
-  const highest = Math.max(1, Math.round((picture.width * height * MOST_HEIGHT) / width))
+export function fitPicture(
+  picture: Pixels,
+  width: number,
+  height: number,
+  { isWhole = false }: { isWhole?: boolean } = {}
+): ScaledPicture {
+  const highest = isWhole ? Infinity : findShownHeight(picture, width, height)
   const shownHeight = Math.min(picture.height, highest)
   const scale = Math.min(width / picture.width, height / shownHeight, 1)
 
@@ -43,6 +48,11 @@ export function fitPicture(picture: Pixels, width: number, height: number): Scal
   }
 
   return { width, height, data }
+}
+
+/** How many rows of a very high picture there is space for. */
+export function findShownHeight(picture: Pick<Pixels, "width">, width: number, height: number): number {
+  return Math.max(1, Math.round((picture.width * height * MOST_HEIGHT) / width))
 }
 
 /** Mixes all pixels that become one. Leaving some out would make thin lines and small text disappear. */

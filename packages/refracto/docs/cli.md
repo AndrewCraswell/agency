@@ -248,8 +248,9 @@ The drawings are on the page "Command line" of the design file, for a wide, a no
 
 - `refracto` greets with the logo, the version, the project, and what is waiting. A run shows its pictures as they are taken.
 - `show` and `review` draw the pictures in the terminal: before, after, and the difference next to each other.
-- A very large picture shows the part that changed up close, with a small view of the whole page. `--area 2` goes to the
-  next part.
+- A very large picture shows the part that changed up close. `show` adds a small view of the whole page, and `--area 2`
+  goes to the next part. When the changes are too far apart for `review`, it shows the largest and says how many there are.
+- `review` has the whole window for itself, and brings back what was there before. Then it says what was decided.
 - Color never carries the meaning alone. Without color, every word is still there.
 - A problem says what happened, what it means, and what to run.
 - `REFRACTO_PICTURES=off` turns the pictures off.
@@ -294,7 +295,7 @@ All of these are approved, except for the last one:
 | Library | For | Cost |
 |---|---|---|
 | citty | Commands and options | 34 kB, no dependencies |
-| @clack/prompts | Questions, spinners, and progress | Here already |
+| @clack/prompts | Questions, spinners, and progress | Small. `review` reads single keys itself, so it comes back with the first command that asks something, such as `login` |
 | picocolors | Colors | Here already, tiny |
 | zod | Checking the files and the answers of the server | Here already |
 | lilconfig | The configuration file | Here already, 18 kB, no dependencies |

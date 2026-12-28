@@ -6,6 +6,7 @@ import type { OpenStory } from "./drawResult.ts"
 import { drawStatus, type StatusView } from "./drawStatus.ts"
 import { Terminal } from "./Terminal.tsx"
 
+/** Shows what `refracto status` prints in a terminal. */
 interface StatusProps extends Partial<StatusView> {
   terminal: TerminalType
 }
@@ -24,22 +25,17 @@ const view: StatusView = {
   listCommand: "refracto status --all"
 }
 
-/** Shows what `refracto status` prints in a terminal. */
-function Status({ terminal, ...changes }: StatusProps) {
-  return <Terminal text={drawStatus({ ...view, ...changes }, terminal)} terminal={terminal} />
-}
-
 const meta = {
   title: "Screens/Status",
-  component: Status,
   args: { terminal: fullTerminal },
   loaders: async () => ({ stories: await loadExampleStories() }),
-  render: (args, { loaded }) => {
+  // Only the text goes to the terminal, since Storybook writes the properties of a component out, and pictures are large.
+  render: ({ terminal, ...changes }, { loaded }) => {
     const stories: OpenStory[] = loaded.stories
 
-    return <Status stories={stories} {...args} />
+    return <Terminal text={drawStatus({ ...view, stories, ...changes }, terminal)} terminal={terminal} />
   }
-} satisfies Meta<typeof Status>
+} satisfies Meta<StatusProps>
 
 export default meta
 

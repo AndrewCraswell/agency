@@ -30,6 +30,8 @@ interface PlacedPicture extends PictureSize {
   /** Counted from the left margin. */
   column: number
   picture: Pixels | null
+  hasBorder?: boolean
+  isWhole?: boolean
 }
 
 export interface Page {
@@ -199,7 +201,7 @@ function cut(text: string, room: number, more: string): string {
   return result
 }
 
-function wrap(text: string, width: number): string[] {
+export function wrap(text: string, width: number): string[] {
   const lines = [""]
 
   for (const word of text.split(" ")) {
