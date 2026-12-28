@@ -628,7 +628,8 @@ function listIssueLines(page: Page, { elements, html, impact, onlyIn, rule, stan
     [`${tag}${space}${style.bold(first)}`, source],
     ...others.map((part): Line => [`${" ".repeat(IMPACT_COLUMNS)}${style.bold(part)}`]),
     ...places.map((part): Line => [`${indent}${style.text(part, "dim")}`]),
-    [`${indent}${style.text(`${element}${more}`, "dim")}`]
+    // Cutting ends the color, so each part needs its own.
+    [`${indent}${style.text(element, "dim")}${more === "" ? "" : style.text(more, "dim")}`]
   ]
 }
 
