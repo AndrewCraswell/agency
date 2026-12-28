@@ -9,6 +9,7 @@ import { useSave } from "../../../../../shared/hooks/useSave.ts"
 import { SettingRow } from "../SettingRow.tsx"
 import { SettingRows } from "../SettingRows.tsx"
 import { AudienceChoice } from "./AudienceChoice.tsx"
+import { Guests } from "./Guests.tsx"
 
 /** What the project is called, where it is, and who can open it. On someone's own computer, its files say that. */
 export function DetailsSection() {
@@ -47,6 +48,7 @@ export function DetailsSection() {
           <AudienceChoice details={details} onChange={change} />
         </SettingRow>
       </SettingRows>
+      <Guests project={details} />
       {isRenaming && (
         <RenameDialog
           title="Rename the project"

@@ -1,5 +1,4 @@
-import { Avatar, Body1, Body1Strong, TableCell, TableRow } from "@fluentui/react-components"
-import { Mail20Regular } from "@fluentui/react-icons"
+import { Body1, Body1Strong, TableCell, TableRow } from "@fluentui/react-components"
 import type { CompanyPerson, CompanyRole } from "../../../../../review/model.ts"
 import { useChangeCompanyPersonMutation } from "../../../../shared/api/reviewApi.ts"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
@@ -9,6 +8,7 @@ import { guestRoles, memberRoles, roleNames } from "../../roles.ts"
 import { describePlaces, describeTimeLeft, titleOf } from "./describePerson.ts"
 import { usePeopleTableStyles } from "./PeopleTable.styles.ts"
 import { PersonMenu } from "./PersonMenu.tsx"
+import { PersonPicture } from "./PersonPicture.tsx"
 import { RoleChoice } from "./RoleChoice.tsx"
 
 export interface PersonRowProps {
@@ -41,11 +41,7 @@ export function PersonRow({ company, person, isMe, canChange, isLastAdmin, onLas
   return (
     <TableRow className={classes.row}>
       <TableCell className={classes.person}>
-        {name ? (
-          <Avatar aria-hidden name={name} size={40} color="colorful" />
-        ) : (
-          <Avatar aria-hidden icon={<Mail20Regular />} size={40} />
-        )}
+        <PersonPicture name={name} />
         <span className={classes.words}>
           <Body1Strong className={classes.name}>
             {title}
