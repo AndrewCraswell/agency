@@ -647,7 +647,7 @@ describe("changing people", () => {
     expect((await change(ada, me.id, { role: "viewer" })).status).toBe(200)
     expect(meanwhile.map(({ status }) => status)).toEqual([409, 409])
     expect(await meanwhile[0]!.json()).toEqual({
-      message: "Someone else is changing people right now. Try again in a moment."
+      message: "Someone else is changing the company right now. Try again in a moment."
     })
     const last = await change(bob, other.id, { role: "viewer" })
     expect(await last.json()).toEqual({ message: "Make someone else an admin first." })
@@ -801,6 +801,23 @@ describe("teams", () => {
 
     expect(answers.map(({ status }) => status)).toEqual([409, 400, 409, 409, 403])
     expect(await answers[0]!.json()).toEqual({ message: "There is already a team called design." })
+  })
+
+  it("only gives a name to one of two teams that are made at once", async () => {
+    const ada = await signInAs("ada")
+    const make = (name: string) => send(ada, inShop("/teams"), "POST", { name, personIds: [], projectIds: [] })
+    const addTeam = records.addTeam.bind(records)
+    const meanwhile: Response[] = []
+
+    vi.spyOn(records, "addTeam").mockImplementationOnce(async (team) => {
+      meanwhile.push(await make("MOBILE"))
+
+      return addTeam(team)
+    })
+
+    expect((await make("Mobile")).status).toBe(200)
+    expect(meanwhile.map(({ status }) => status)).toEqual([409])
+    expect((await make("MOBILE")).status).toBe(409)
   })
 
   it("renames a team, but not to a name that is taken", async () => {

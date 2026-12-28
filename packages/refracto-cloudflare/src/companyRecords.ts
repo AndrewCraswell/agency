@@ -79,7 +79,7 @@ const MOST_FACES = 3
 /** Longer than one change at WorkOS takes. A claim only gets this old when a request ends without giving it back. */
 const LONGEST_CLAIM_MS = 60_000
 
-const claimable = { invitation: invitations, people: organizations }
+const claimable = { company: organizations, invitation: invitations }
 
 type ClaimOf = keyof typeof claimable
 
@@ -733,7 +733,7 @@ export function companyRecords(database: D1Database) {
     },
 
     /**
-     * Keeps every other request away from the people of a company, or from an invitation. Returns null when it is gone, or while
+     * Keeps every other request away from what depends on the rest of a company, or from an invitation. Returns null when it is gone, or while
      * another request has it. What it returns belongs to this claim alone, and is needed to renew it or to end it.
      */
     async claim(of: ClaimOf, id: string): Promise<Date | null> {
