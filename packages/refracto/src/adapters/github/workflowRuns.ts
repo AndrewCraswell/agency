@@ -215,6 +215,17 @@ export function githubWorkflowRuns(options: GithubApiOptions & { lookAgainMs?: n
         return refuse("GitHub doesn’t have this run anymore.")
       }
 
+      // Without its permission, Refracto may not even look at a run of a private repository.
+      if (before.status === FORBIDDEN) {
+        const message = await describeAnswer(before)
+
+        if (lacksPermission(message)) {
+          return { kind: "notAllowed" }
+        }
+
+        throw new Error(message)
+      }
+
       await checkAnswer(before)
       const { run_attempt: attempt, status } = runSchema.parse(await before.json())
 

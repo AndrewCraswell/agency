@@ -16,6 +16,9 @@ const TRIGGERS = /^((?:on|"on"|'on')\s*:)\s*(?!#)(.*?)(\s+#.*)?$/
 /** Where a line of the triggers starts, without comments and empty lines. */
 const TRIGGER_LINE = /^(\s*)(- )?[^\s#]/
 
+/** The same line in parts: how far in it starts, what makes it an entry of a list, what it says, and a comment. */
+const TRIGGER_PARTS = /^(\s*)(- )?(.*?)(\s+#.*)?$/
+
 /** The name of a trigger as a whole, not as a part of a path or another name. */
 const HAS_MANUAL_START = new RegExp(`(?:^|[\\s,{[])(["']?)${MANUAL_START}\\1\\s*(?:[,:}\\]]|$)`)
 
@@ -132,32 +135,34 @@ export function allowManualStart(file: string): string {
   const lines = file.split(/\r?\n/)
   const { start, end } = findTriggers(lines)
   const [, key = "", value = "", comment = ""] = TRIGGERS.exec(lines[start] ?? "") ?? []
-  const withList = (list: string) => lines.with(start, `${key} ${list}${comment}`)
   const join = (changed: readonly string[]) => changed.join(file.includes("\r\n") ? "\r\n" : "\n")
 
   if (!key) {
     return file
   }
 
-  if (value.startsWith("{")) {
-    return join(withList(value.replace(/^\{\s*/, `{ ${MANUAL_START}: {}, `)))
-  }
-
-  if (value.startsWith("[")) {
-    return join(withList(value.replace(/^\[\s*/, `[${MANUAL_START}, `)))
-  }
-
   if (value) {
-    return join(withList(`[${value}, ${MANUAL_START}]`))
+    return join(lines.with(start, `${key} ${addToValue(value)}${comment}`))
   }
 
-  const [, indent = USUAL_INDENT, dash = ""] =
-    lines
-      .slice(start + 1, end)
-      .map((line) => TRIGGER_LINE.exec(line))
-      .find(Boolean) ?? []
+  const first = lines.findIndex((line, index) => index > start && index < end && TRIGGER_LINE.test(line))
+  const [, indent = USUAL_INDENT, dash = "", below = "", note = ""] = TRIGGER_PARTS.exec(lines[first] ?? "") ?? []
+
+  // The value can also stand on the next line.
+  if (below && !dash && (/^[[{]/.test(below) || !/:(?:\s|$)/.test(below))) {
+    return join(lines.with(first, `${indent}${addToValue(below)}${note}`))
+  }
 
   return join(lines.toSpliced(end, 0, `${indent}${dash}${MANUAL_START}${dash ? "" : ":"}`))
+}
+
+/** Adds the trigger to a list, to a group, or to a single name. */
+function addToValue(value: string): string {
+  if (value.startsWith("{")) {
+    return value.replace(/^\{\s*/, `{ ${MANUAL_START}: {}, `)
+  }
+
+  return value.startsWith("[") ? value.replace(/^\[\s*/, `[${MANUAL_START}, `) : `[${value}, ${MANUAL_START}]`
 }
 
 /** Finds the lines that say when the workflow starts. The first one says "on". */

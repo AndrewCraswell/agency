@@ -168,6 +168,13 @@ describe("starting a run again", () => {
     expect(await (await openGithub()).startAgain(FIRST_ID)).toEqual(result)
   })
 
+  it("says who has to help when Refracto may not even look at the run", async () => {
+    answers = { [RUN]: says(403, "Resource not accessible by integration") }
+
+    expect(await (await openGithub()).startAgain(FIRST_ID)).toEqual({ kind: "notAllowed" })
+    expect(sent).toEqual([[RUN, null]])
+  })
+
   it("says that GitHub deleted the run", async () => {
     expect(await (await openGithub()).startAgain(FIRST_ID)).toEqual({
       kind: "refused",
