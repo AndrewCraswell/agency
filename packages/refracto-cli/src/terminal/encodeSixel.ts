@@ -24,14 +24,9 @@ export function encodeSixel(picture: ScaledPicture): string {
   const palette = colors.map((color, index) => `#${index};2;${color.map(toPercent).join(";")}`)
 
   const bands = Array.from({ length: Math.ceil(height / BAND_HEIGHT) }, (_band, band) => {
-    const first = band * BAND_HEIGHT
+    const first = band * BAND_HEIGHT * width
 
-    const rows = Array.from({ length: Math.min(BAND_HEIGHT, height - first) }, (_row, row) =>
-      indexes.subarray((first + row) * width, (first + row + 1) * width)
-    )
-
-    // Each color of a band is one line of characters, drawn over the ones before it.
-    return [...new Set(rows.flatMap((row) => [...row]))].map((color) => `#${color}${encodeRow(rows, color)}`).join("$")
+    return encodeBand(indexes.subarray(first, first + BAND_HEIGHT * width), width)
   })
 
   return `\u001BP0;1;0q"1;1;${width};${height}${palette.join("")}${bands.join("-")}\u001B\\`
@@ -41,55 +36,57 @@ function toPercent(part: number): number {
   return Math.round((part / 255) * 100)
 }
 
-function encodeRow(rows: readonly Uint8Array[], color: number): string {
-  const characters = Array.from(rows[0]!, (_pixel, column) =>
-    String.fromCharCode(rows.reduce((bits, row, index) => (row[column] === color ? bits + 2 ** index : bits), EMPTY))
-  )
+/** Each color of a band is one line of characters, drawn over the ones before it. */
+function encodeBand(indexes: Uint8Array, width: number): string {
+  const lines = new Map<number, Uint8Array>()
 
-  // Repeated characters become a count, which makes flat areas small.
-  return characters.join("").replaceAll(/(.)\1{3,}/g, (repeated, character) => `!${repeated.length}${character}`)
+  for (const [pixel, color] of indexes.entries()) {
+    const line = lines.get(color) ?? new Uint8Array(width).fill(EMPTY)
+    lines.set(color, line)
+    line[pixel % width]! += 2 ** Math.floor(pixel / width)
+  }
+
+  return [...lines].map(([color, line]) => `#${color}${encodeLine(line)}`).join("$")
+}
+
+/** Repeated characters become a count, which makes flat areas small. */
+function encodeLine(line: Uint8Array): string {
+  return String.fromCharCode(...line).replaceAll(
+    /(.)\1{3,}/g,
+    (repeated, character) => `!${repeated.length}${character}`
+  )
 }
 
 /** Keeps the colors that cover the most, and gives every other pixel the closest one of them. */
 function chooseColors({ data }: ScaledPicture): Palette {
-  const groups = new Map<number, { count: number; sums: [red: number, green: number, blue: number] }>()
-  const pixelCount = data.length / 3
+  const groups = new Map<number, { first: Color; count: number; red: number; green: number; blue: number }>()
+  const keys = new Uint16Array(data.length / 3)
 
-  for (let pixel = 0; pixel < pixelCount; pixel += 1) {
-    const color = readColor(data, pixel)
-    const key = groupOf(color)
-    const { count, sums } = groups.get(key) ?? { count: 0, sums: [0, 0, 0] }
-    groups.set(key, { count: count + 1, sums: [sums[0] + color[0], sums[1] + color[1], sums[2] + color[2]] })
+  for (const pixel of keys.keys()) {
+    const [red, green, blue] = [data[pixel * 3]!, data[pixel * 3 + 1]!, data[pixel * 3 + 2]!]
+    // Colors that nobody can tell apart have the same number.
+    const key = Math.floor(red / 8) * 1024 + Math.floor(green / 8) * 32 + Math.floor(blue / 8)
+    keys[pixel] = key
+    const group = groups.get(key)
+
+    if (group) {
+      group.count += 1
+      group.red += red
+      group.green += green
+      group.blue += blue
+    } else {
+      groups.set(key, { first: [red, green, blue], count: 1, red, green, blue })
+    }
   }
 
   const colors = [...groups.values()]
     .toSorted((a, b) => b.count - a.count)
     .slice(0, MOST_COLORS)
-    .map(({ count, sums: [red, green, blue] }): Color => [red / count, green / count, blue / count])
+    .map(({ count, red, green, blue }): Color => [red / count, green / count, blue / count])
 
-  const closest = new Map<number, number>()
+  const closest = new Map(Array.from(groups, ([key, { first }]) => [key, findClosest(colors, first)]))
 
-  const indexes = Uint8Array.from({ length: pixelCount }, (_pixel, pixel) => {
-    const color = readColor(data, pixel)
-    const key = groupOf(color)
-    const index = closest.get(key) ?? findClosest(colors, color)
-    closest.set(key, index)
-
-    return index
-  })
-
-  return { colors, indexes }
-}
-
-function readColor(data: Uint8Array, pixel: number): Color {
-  return [data[pixel * 3]!, data[pixel * 3 + 1]!, data[pixel * 3 + 2]!]
-}
-
-/** Colors that nobody can tell apart have the same number. */
-function groupOf(color: Color): number {
-  const [red, green, blue] = color.map((part) => Math.floor(part / 8))
-
-  return red! * 1024 + green! * 32 + blue!
+  return { colors, indexes: Uint8Array.from(keys, (key) => closest.get(key)!) }
 }
 
 function findClosest(colors: readonly Color[], [red, green, blue]: Color): number {

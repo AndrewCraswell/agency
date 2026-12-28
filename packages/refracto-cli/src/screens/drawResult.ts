@@ -287,7 +287,7 @@ function describeShare({ modes, share }: Pick<OpenStory, "modes" | "share">): st
 }
 
 /** A tiny difference never becomes 0%. */
-function formatPercent(share: number): string {
+export function formatPercent(share: number): string {
   const percent = share * 100
 
   return percent > 0 && percent < 0.1 ? "less than 0.1%" : `${Number(percent.toFixed(1))}%`

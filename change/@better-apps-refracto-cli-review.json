@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "`refracto review` shows the approved and the new picture next to each other in the terminal, and takes single keys: `A` approves, `R` rejects, `D` shows the difference, and the arrows go back and on.",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
