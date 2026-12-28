@@ -138,18 +138,28 @@ export async function reportDashboardRun(
     })
   } else {
     const newer = { command: `refracto status --run ${replacedBy}${place}`, reason: "See the newest one" }
-    const link = `${standing.passed ? "See it" : "Review it"} in the dashboard: ${runAddress(address, run.id)}`
+    const isOver = standing.passed || outcome === "closed"
+    const link = `${isOver ? "See it" : "Review it"} in the dashboard: ${runAddress(address, run.id)}`
 
     await printStatus(run, {
       blobs: places.blobs,
       showAll: all,
-      notes: [...(replacedBy === null ? [] : ["A newer run of this branch replaced this one."]), link],
+      notes: [...explainEnd(outcome), link],
       next: replacedBy === null ? [] : [newer],
       listCommand: `refracto status${name}${place} --all`
     })
   }
 
   return standing.passed ? 0 : 1
+}
+
+/** Says why nobody has to review a run anymore. */
+function explainEnd(outcome: string): string[] {
+  if (outcome === "replaced") {
+    return ["A newer run of this branch replaced this one."]
+  }
+
+  return outcome === "closed" ? ["Its pull request was merged or closed, so nobody has to review it anymore."] : []
 }
 
 /** Prints a run of this computer for scripts, the same way after `refracto run` and for `refracto status`. */

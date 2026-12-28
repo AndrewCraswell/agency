@@ -3,7 +3,7 @@ import { createKeyStore, prepareProject } from "./fixtures/dashboard.ts"
 import { listRuns, type RunsFlags } from "./runs.ts"
 
 const RUNS = "/projects/shop/api/runs"
-const USUAL = "state=review&state=capturing&state=approved&state=rejected&state=unchanged"
+const USUAL = "state=review&state=capturing&state=approved&state=rejected&state=unchanged&state=closed"
 const now = () => new Date("2026-03-02T12:00:00Z")
 
 const run = (outcome: string, title: string, number: number | null, id = `run-${number}`) => ({
@@ -138,6 +138,17 @@ it("lists what is older than the newest run of a pull request", async () => {
   dashboard.lists.set(`${RUNS}?limit=20&before=run-links&${USUAL}`, [run("approved", "Even older", 99)])
 
   expect(await read({ before: "135" })).toContain("Even older")
+})
+
+it("lists runs whose pull request ended with the others, and suggests no review", async () => {
+  const { dashboard, read } = await prepare()
+  dashboard.lists.set(`${RUNS}?limit=20&${USUAL}`, [run("closed", "Old buttons", 120)])
+
+  const text = await read()
+
+  expect(text).toMatch(/Done\n#120.*Closed\n/)
+  expect(text).not.toContain("Needs a review")
+  expect(text).not.toContain("refracto status --run")
 })
 
 it("says what an empty list means", async () => {

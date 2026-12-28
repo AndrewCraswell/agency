@@ -8,8 +8,15 @@ import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
-import type { Approver, ProjectAudience, ReviewAccess, RunStorybook } from "@better-apps/refracto/review/model"
+import type {
+  Approver,
+  ProjectAudience,
+  ReviewAccess,
+  RunStorybook,
+  RunSummary
+} from "@better-apps/refracto/review/model"
 import { attempted } from "./attempted.ts"
+import { closedRuns, type OpenRun } from "./closedRuns.ts"
 import type { SavedState } from "./database/schema.ts"
 import { readLastSteps } from "./lastSteps.ts"
 import { manualRuns, refuseStart, startsRuns } from "./manualRuns.ts"
@@ -78,7 +85,9 @@ export function openProject(options: ProjectOptions): ProjectPages {
   // Cloudflare keeps a Worker running between requests, so these save reading the same files again.
   const blobs = rememberStarts(imagesIn(objects))
   const address = `/projects/${id}`
-  const runs = watchRuns(runsIn(objects), updateState)
+  const savedRuns = runsIn(objects)
+  const runs = watchRuns(savedRuns, updateState)
+  const closed = closedRuns({ runs: savedRuns, host, repository, onChange: updateState })
 
   /** Where all Storybooks share one address, code in one can read the others. So a fork's Storybook doesn't open there. */
   const canOpenStorybook = (branch: string) => storybooks.isolatesRuns || !isForkBranch(branch)
@@ -113,7 +122,8 @@ export function openProject(options: ProjectOptions): ProjectPages {
       readCheckout: async ({ branch, commit }) => ({ branch, commit }),
       me: { name, email },
       findStorybook,
-      keepApprovers
+      keepApprovers,
+      correctRuns: (found) => closed.correct(reviewer, found.flatMap(toOpenRun))
     })
   }
 
@@ -159,7 +169,32 @@ export function openProject(options: ProjectOptions): ProjectPages {
     const listRuns = async () => {
       const [list] = await Promise.all([source.listRuns(), checkState()])
 
-      return list
+      return (await closed.correct(reviewer, list.flatMap(toOpenRun))) ? source.listRuns() : list
+    }
+
+    const loadRun = async (id: string) => {
+      const run = await source.loadRun(id)
+
+      return run && (await closed.correct(reviewer, toOpenRun(run))) ? source.loadRun(id) : run
+    }
+
+    const loadSavedRun = async (id: string) => {
+      const saved = await source.loadSavedRun(id)
+
+      const candidates = saved?.run
+        ? toOpenRun({ ...saved.run, commit: { id: saved.run.commit }, outcome: saved.outcome })
+        : []
+
+      return (await closed.correct(reviewer, candidates)) ? source.loadSavedRun(id) : saved
+    }
+
+    /** Someone can merge the pull request while a page with its run is open. */
+    const checkRun = async (id: string) => {
+      const run = await runs.loadRun(id)
+
+      if (run) {
+        await closed.correct(reviewer, [{ ...run, isClosed: run.isClosed === true }])
+      }
     }
 
     return handleReviewRequest(
@@ -167,6 +202,16 @@ export function openProject(options: ProjectOptions): ProjectPages {
         ...source,
         ...manualRuns({ project, repository, host, access, runs }, reviewer),
         listRuns,
+        loadRun,
+        loadSavedRun,
+        async submitReview(id, submission) {
+          await checkRun(id)
+          await source.submitReview(id, submission)
+        },
+        async setFlaky(id, storyIds, isFlaky) {
+          await checkRun(id)
+          await source.setFlaky(id, storyIds, isFlaky)
+        },
         loadReviewAccess: () => readReviewAccess(reviewer),
         // Without an organization, someone set the project up by hand, and its workflow says nothing about this
         // address.
@@ -234,6 +279,17 @@ export function openProject(options: ProjectOptions): ProjectPages {
     },
     updateState
   }
+}
+
+interface SummarizedRun extends Pick<RunSummary, "branch" | "id" | "outcome" | "startedAt"> {
+  commit: Pick<RunSummary["commit"], "id">
+}
+
+/** Only a run that nobody answered can close, or open again. */
+function toOpenRun({ id, branch, commit, startedAt, outcome }: SummarizedRun): OpenRun[] {
+  return outcome === "review" || outcome === "closed"
+    ? [{ id, branch, commit: commit.id, startedAt, isClosed: outcome === "closed" }]
+    : []
 }
 
 /** Remembers the first bytes of each image. The app needs its size on every page, and an image never changes. */

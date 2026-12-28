@@ -1,5 +1,6 @@
 import { match, P } from "ts-pattern"
 import { z } from "zod"
+import { ClosedRunError } from "./closedRunError.ts"
 import { NotImplementedError } from "./notImplemented.ts"
 import { NotStartedError } from "./notStartedError.ts"
 import { ProjectTakenError } from "./projectTaken.ts"
@@ -271,6 +272,10 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 
     if (error instanceof ReplacedRunError) {
       return sendProblem(409, error.message, { code: "runReplaced" })
+    }
+
+    if (error instanceof ClosedRunError) {
+      return sendProblem(409, error.message, { code: "runClosed" })
     }
 
     if (error instanceof NotStartedError) {

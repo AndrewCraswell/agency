@@ -13,18 +13,29 @@ const READ_AT_ONCE = 10
 interface Runs {
   list: RunStore["listRuns"]
   describe(this: void, run: RunRecord): Promise<RunSummary>
+  /** Saves which of these runs ended with their pull request, and says whether that changed any. */
+  correct(this: void, runs: readonly RunSummary[]): Promise<boolean>
 }
 
 /** Finds the runs that match, the newest first, and says where to go on. */
-export async function findRuns(search: RunSearch, { list, describe }: Runs): Promise<FoundRuns> {
+export async function findRuns(search: RunSearch, { list, describe, correct }: Runs): Promise<FoundRuns> {
   const { limit, branch, pullRequest } = search
   const found: RunSummary[] = []
   let { before } = search
 
-  for (let read = 0; read < MOST_READ; read += READ_AT_ONCE) {
-    const filter: RunFilter = { before, branch, pullRequest }
+  async function read(filter: RunFilter) {
     const runs = await list(READ_AT_ONCE, filter)
-    const described = await Promise.all(runs.filter((run) => matches(run, search)).map(describe))
+
+    return { runs, described: await Promise.all(runs.filter((run) => matches(run, search)).map(describe)) }
+  }
+
+  for (let count = 0; count < MOST_READ; count += READ_AT_ONCE) {
+    const filter: RunFilter = { before, branch, pullRequest }
+    const saved = await read(filter)
+    // What is saved about an old run can be from before its pull request ended.
+    const isOutdated = await correct(saved.described)
+    const { runs, described } = isOutdated ? await read(filter) : saved
+    count += isOutdated ? READ_AT_ONCE : 0
     found.push(...described.filter(({ outcome }) => search.states?.includes(outcome) ?? true))
 
     // One more than needed shows that there is another page.

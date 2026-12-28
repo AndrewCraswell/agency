@@ -1,4 +1,4 @@
-import { capitalize, orderBy } from "es-toolkit"
+import { capitalize, orderBy, uniq, uniqBy } from "es-toolkit"
 import type { CaptureEnvironment } from "../../contracts/baselines.ts"
 import type { Author, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import { describeEnvironmentChange } from "../../engine/environmentChange.ts"
@@ -23,6 +23,9 @@ import type { FindPicture } from "./pictures.ts"
 
 const PREVIEW_SIZE = 4
 
+/** One picture in a list is as wide as this many fit. */
+const SAMPLE_SIZE = 3
+
 export function describePerson({ name, email }: Author): Person {
   return { id: email || name, name, email: email || null }
 }
@@ -32,7 +35,7 @@ export async function summarizeForReview(run: RunRecord, me: Person, findPicture
   const verdicts = run.results.filter(isChange).map((result) => findVerdict(run, result))
   const count = (wanted: Verdict | null) => verdicts.filter((verdict) => verdict === wanted).length
   const outcome = findOutcome(run, verdicts)
-  const preview = pickPreview(run)
+  const preview = outcome === "unchanged" ? pickSamples(run) : pickPreview(run)
 
   return {
     id: run.id,
@@ -139,34 +142,53 @@ function pickPreview(run: RunRecord): StoryResult[][] {
     .map(({ story }) => story)
 }
 
+/** Picks a few pictures of a run that changed none, from as many kinds of components as it can, and the largest first. */
+function pickSamples({ results }: RunRecord): StoryResult[][] {
+  const captured = results.filter(({ outcome }) => outcome.status === "captured")
+  const largestFirst = orderBy(captured, [measureContent], ["desc"])
+  const components = uniqBy(largestFirst, (result) => describeStory(result).id)
+  const kinds = uniqBy(components, (result) => describeStory(result).kind)
+
+  return uniq([...kinds, ...components])
+    .slice(0, SAMPLE_SIZE)
+    .map((result) => [result])
+}
+
 /** How many pixels changed in the mode that changed the most. In a new story, everything it draws counts. */
 function measureChange(results: readonly StoryResult[]): number {
   return Math.max(
     ...results.map((result) => {
       const comparison = findComparison(result)
-      const [, , width, height] = findContent(result) ?? [0, 0, 0, 0]
 
       if (comparison?.status === "same") {
         return 0
       }
 
-      return comparison?.status === "different" ? comparison.differentPixels : width * height
+      return comparison?.status === "different" ? comparison.differentPixels : measureContent(result)
     })
   )
 }
 
+function measureContent(result: StoryResult): number {
+  const [, , width, height] = findContent(result) ?? [0, 0, 0, 0]
+
+  return width * height
+}
+
 function findOutcome(run: RunRecord, verdicts: readonly (Verdict | null)[]): RunOutcome {
+  const waiting = run.isClosed ? "closed" : "review"
+
   if (verdicts.length === 0) {
     return "unchanged"
   }
 
   if (verdicts.includes(null)) {
-    return "review"
+    return waiting
   }
 
   // Without a submitted review, someone can still change a decision made in the terminal.
   if (verdicts.includes("rejected")) {
-    return run.review ? "rejected" : "review"
+    return run.review ? "rejected" : waiting
   }
 
   return "approved"

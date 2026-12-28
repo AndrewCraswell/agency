@@ -75,6 +75,7 @@ beforeEach(async () => {
     files: () => {
       throw new Error("Nothing here changes a repository.")
     },
+    findPullRequests: async () => new Map(),
     proposals: (token, repository) => ({
       find: async (branch) => pullRequests.get(branch) ?? null,
       async open(proposal) {

@@ -47,6 +47,7 @@ const forge: RepositoryHost = {
   readAccess: async () => ({ canRead: false, canPush: false, isPrivate: true }),
   checkProof: async () => null,
   files: () => ({ list: async () => [], read: async () => "", commit: async () => ({ isSaved: true }) }),
+  findPullRequests: async () => new Map(),
   proposals: () => ({ find: async () => null, open: async () => ({ kind: "branchRefused" }) }),
   workflowRuns: () => {
     throw new Error("Nothing here starts a run.")

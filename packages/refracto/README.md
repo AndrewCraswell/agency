@@ -368,18 +368,19 @@ pictures, then all others. A run without a pull request has the name of its bran
 refracto runs --author Lydia --state review
 ```
 
-| Option                | What it does                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------ |
-| `--branch <branch>`   | Only runs of this branch                                                                         |
-| `--author <name>`     | Only runs of this person, by a part of their name or their email address                         |
-| `--state <state>`     | Only runs that are `review`, `capturing`, `approved`, `rejected`, `unchanged`, or `replaced`     |
-| `--before <run>`      | Only runs that are older than this one                                                           |
-| `--limit <number>`    | How many to list, up to 200. Without it, 20                                                      |
-| `--project <project>` | Another project than the one of this folder, by its name or ID. `REFRACTO_PROJECT` does the same |
+| Option                | What it does                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `--branch <branch>`   | Only runs of this branch                                                                               |
+| `--author <name>`     | Only runs of this person, by a part of their name or their email address                               |
+| `--state <state>`     | Only runs that are `review`, `capturing`, `approved`, `rejected`, `unchanged`, `closed`, or `replaced` |
+| `--before <run>`      | Only runs that are older than this one                                                                 |
+| `--limit <number>`    | How many to list, up to 200. Without it, 20                                                            |
+| `--project <project>` | Another project than the one of this folder, by its name or ID. `REFRACTO_PROJECT` does the same       |
 
-A run is `replaced` when it needed a review, and its branch has a newer one with results. The list leaves these out
-unless you ask for them. With a filter, one command looks through a few hundred runs. When it stops before it has
-enough, it says so, and how to go on. With `--json`, `next` isn't `null` then.
+A run is `closed` when its pull request was merged or closed before anyone reviewed it. A run is `replaced` when it
+needed a review, and its branch has a newer one with results. The list leaves these out unless you ask for them. With a
+filter, one command looks through a few hundred runs. When it stops before it has enough, it says so, and how to go on.
+With `--json`, `next` isn't `null` then.
 
 ### See one run of the dashboard
 
