@@ -9,11 +9,11 @@ export const usePictureListItemStyles = makeStyles({
     padding: "8px 10px",
     position: "relative",
     borderRadius: tokens.borderRadiusLarge,
-    cursor: "pointer",
     ":hover": { background: tokens.colorNeutralBackground1Hover }
   },
   inside: { padding: "6px 10px 6px 24px" },
   current: currentItem,
-  words: { display: "grid", flex: "1", minWidth: "0" },
+  name: { flex: "1", minWidth: "0" },
+  words: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)" },
   currentTitle: { fontWeight: tokens.fontWeightSemibold }
 })

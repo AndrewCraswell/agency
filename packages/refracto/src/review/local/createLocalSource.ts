@@ -1,5 +1,6 @@
 import path from "node:path"
 import { filterAsync } from "es-toolkit"
+import { DEFAULT_CHECKS, type Checks } from "../../checks.ts"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author, RunRecord } from "../../contracts/runRecord.ts"
@@ -61,6 +62,8 @@ export interface LocalSourceOptions {
   mostRuns?: number
   /** Reads what git has checked out now, because that can change while the app is open. */
   readCheckout: (run: RunRecord) => Promise<Checkout>
+  /** Reads what the project's runs let pass. Without this, it's what applies to every new project. */
+  readChecks?: () => Promise<Checks>
   /** The person who uses this computer, from git. */
   me: Author | null
   /** Looks each time, because a Storybook can come or go while the app is open. */
@@ -266,8 +269,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         folder: path.resolve(projectDir),
         configFile: options.configFile,
         mainRunId: run?.id ?? null,
-        storybook: run ? await describeStorybook(run) : { state: "missing" },
-        settings: { ignoreBelowPercent: 0, flakyAfterRuns: null, blocksNewIssues: true }
+        storybook: run ? await describeStorybook(run) : { state: "missing" }
       }
     },
     async loadSearchable() {
@@ -425,7 +427,12 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       await saveFlakyMark(records, run, { storyIds, isFlaky }, await readCheckout(run))
     },
     invite: async () => notImplemented("invitations"),
-    saveSettings: async () => notImplemented("projectSettings"),
+    async loadChecks() {
+      const settings = await options.readChecks?.()
+
+      return { settings: settings ?? DEFAULT_CHECKS, repository: null, proposal: null, refusal: null }
+    },
+    openChecksPullRequest: async () => notImplemented("projectSettings"),
     loadEmailSettings: async () => notImplemented("emails"),
     saveEmailSettings: async () => notImplemented("emails"),
     loadReviewSettings: async () => notImplemented("reviewRules"),

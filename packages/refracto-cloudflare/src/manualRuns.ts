@@ -10,12 +10,11 @@ import type {
 import { describePerson } from "@better-apps/refracto/review/local/describeRun"
 import type { RunAgainResult, StartRunResult } from "@better-apps/refracto/review/model"
 import { NotStartedError } from "@better-apps/refracto/review/notStartedError"
-import { ReviewRefusedError } from "@better-apps/refracto/review/reviewRefused"
 import type { ReviewSource } from "@better-apps/refracto/review/source"
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
 import { allowManualStart, hasManualStart } from "@better-apps/refracto/review/writeWorkflow"
-import { attempted } from "./attempted.ts"
-import { isRefusal, needToken, notAnswering, type ProjectAccess, type Refusal } from "./projectAccess.ts"
+import { ownAccount, type Task } from "./ownAccount.ts"
+import type { ProjectAccess } from "./projectAccess.ts"
 import { findSettingsUrl } from "./repositorySettings.ts"
 import type { Reviewer } from "./signIn.ts"
 
@@ -25,7 +24,10 @@ const STARTS = /^\/api\/(?:branches\/pull-request|runs|runs\/[^/]+\/again)$/
 /** All projects of a repository share its workflow, so they share this branch, too. */
 const PROPOSAL_BRANCH = "refracto-start-runs"
 
-const PURPOSE = "to start runs"
+export const STARTING: Task = {
+  purpose: "to start runs",
+  viewer: "You can look at this project, but not start its runs."
+}
 
 export interface ManualRunsPlace {
   /** The project's name. */
@@ -48,57 +50,15 @@ type ManualRuns = Pick<ReviewSource, "findBranches" | "openStartPullRequest" | "
 /** Whether a request starts something, so that a refusal can say what the person wanted to do. */
 export const startsRuns = ({ method, url }: Request): boolean => method === "POST" && STARTS.test(new URL(url).pathname)
 
-/** Says it for someone who wants to start a run. Otherwise, it's about reviews. */
-export function refuseStart(refusal: Refusal, { host, repository }: Pick<ManualRunsPlace, "host" | "repository">) {
-  const messages = {
-    cannotPush: `On ${host.name}, you can look at ${repository} but not push to it.`,
-    connectionExpired: refusal.message,
-    notConnected: `Connect your ${host.name} account ${PURPOSE}.`,
-    viewer: "You can look at this project, but not start its runs."
-  }
-
-  return refusal.reason ? { ...refusal, message: messages[refusal.reason] } : refusal
-}
-
 /** Starts runs with the person's own account, so it takes the same permission as a push. */
 export function manualRuns(place: ManualRunsPlace, reviewer: Reviewer): ManualRuns {
-  const { project, repository, host, access, runs } = place
-
-  function fail(refusal: Refusal): never {
-    const { reason, message } = refuseStart(refusal, place)
-
-    throw reason ? new ReviewRefusedError(reason, message) : new Error(message)
-  }
+  const { project, repository, host, runs } = place
+  const account = ownAccount(place, reviewer, STARTING)
 
   async function open(): Promise<OpenRepository> {
-    const permission = await access.canReview(reviewer)
-
-    if (!permission.isGranted) {
-      return fail(permission)
-    }
-
-    const found = await needToken(reviewer, host, PURPOSE)
-
-    if (isRefusal(found)) {
-      return fail(found)
-    }
-
-    const { token } = found
+    const token = await account.needPush()
 
     return { workflows: host.workflowRuns(token, repository), repositories: host.repositories(token), token }
-  }
-
-  /** People can't do anything with the reason why the service failed, so it stays in the log. */
-  async function askHost<Answer>(question: Promise<Answer>): Promise<Answer> {
-    const answer = await attempted(question)
-
-    if (answer instanceof Error) {
-      console.error("The repository isn't answering about its runs.", answer)
-
-      throw new Error(notAnswering(host.name))
-    }
-
-    return answer
   }
 
   /** Shows the run from now on. CI saves it again under the same ID, once it has something to show. */
@@ -114,7 +74,7 @@ export function manualRuns(place: ManualRunsPlace, reviewer: Reviewer): ManualRu
       case "started":
         return show(result.run)
       case "notAllowed":
-        return { kind: "notAllowed", settingsUrl: await askHost(findSettingsUrl(repositories, repository)) }
+        return { kind: "notAllowed", settingsUrl: await account.ask(findSettingsUrl(repositories, repository)) }
       case "refused":
         throw new NotStartedError(result.message)
     }
@@ -136,20 +96,22 @@ export function manualRuns(place: ManualRunsPlace, reviewer: Reviewer): ManualRu
   return {
     async findBranches(text) {
       const { workflows } = await open()
-      const branches = await askHost(workflows.findBranches(text.trim()))
+      const branches = await account.ask(workflows.findBranches(text.trim()))
 
       return branches.map((branch) => ({ ...branch, author: branch.author && describePerson(branch.author) }))
     },
     async startRun(branch) {
       const opened = await open()
-      const result = await askHost(opened.workflows.start(WORKFLOW_PATH, branch))
+      const result = await account.ask(opened.workflows.start(WORKFLOW_PATH, branch))
 
-      return result.kind === "noTrigger" ? askHost(explainMissingTrigger(opened)) : finish(result, opened.repositories)
+      return result.kind === "noTrigger"
+        ? account.ask(explainMissingTrigger(opened))
+        : finish(result, opened.repositories)
     },
     async openStartPullRequest() {
       const { repositories, token } = await open()
 
-      const result = await askHost(
+      const result = await account.ask(
         repositories.findPlace(repository).then(({ mainBranch }) =>
           host.proposals(token, repository).open({
             branch: PROPOSAL_BRANCH,
@@ -174,7 +136,7 @@ export function manualRuns(place: ManualRunsPlace, reviewer: Reviewer): ManualRu
         case "branchRefused":
           return { kind: "branchRefused" }
         case "notAllowed":
-          return { kind: "notAllowed", settingsUrl: await askHost(findSettingsUrl(repositories, repository)) }
+          return { kind: "notAllowed", settingsUrl: await account.ask(findSettingsUrl(repositories, repository)) }
       }
     },
     async runAgain(runId) {
@@ -185,7 +147,7 @@ export function manualRuns(place: ManualRunsPlace, reviewer: Reviewer): ManualRu
         throw new NotStartedError("This run isn’t here anymore.")
       }
 
-      return finish(await askHost(workflows.startAgain(runId)), repositories)
+      return finish(await account.ask(workflows.startAgain(runId)), repositories)
     }
   }
 }

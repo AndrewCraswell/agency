@@ -1,6 +1,5 @@
 import { Button } from "@fluentui/react-components"
 import { DocumentSearch32Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import { plural } from "../../../../../plural.ts"
 import type { RunDetails } from "../../../../../review/model.ts"
 import { CardGrid } from "../../../../shared/components/CardGrid/CardGrid.tsx"
@@ -19,8 +18,6 @@ export interface PictureGridProps {
 
 /** Every component with one of its pictures. It opens at its first story. */
 export function PictureGrid({ run, components, onShowAll }: PictureGridProps) {
-  const navigate = useNavigate()
-
   if (components.length === 0) {
     return (
       <Placeholder
@@ -47,12 +44,10 @@ export function PictureGrid({ run, components, onShowAll }: PictureGridProps) {
             kind={kind}
             picture={first?.picture ?? null}
             fact={plural(changes.length, "story", "stories")}
-            onOpen={() =>
-              void navigate({
-                to: "/runs/$runId/$changeId",
-                params: { runId: run.id, changeId: first?.change.id ?? "" }
-              })
-            }
+            address={{
+              to: "/runs/$runId/$changeId",
+              params: { runId: run.id, changeId: first?.change.id ?? "" }
+            }}
           />
         )
       })}

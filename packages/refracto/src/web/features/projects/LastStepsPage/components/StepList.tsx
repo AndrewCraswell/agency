@@ -5,13 +5,13 @@ import {
   People24Regular,
   ShieldCheckmark24Regular
 } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import { partition } from "es-toolkit"
 import type { ReactElement, ReactNode } from "react"
 import type { LastSteps, ProjectAudience } from "../../../../../review/model.ts"
 import { WORKFLOW_PATH } from "../../../../../review/workflowPath.ts"
 import { capitalize, inSentence } from "../../../../shared/format.ts"
 import { useAge } from "../../../../shared/hooks/useAge.ts"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { InviteDialog } from "../../../team/TeamPage/components/InviteDialog.tsx"
 import { branchRulesUrl, pullRequestUrl, type CheckState } from "../LastStepsPage.utils.ts"
 import { AskAdministrator } from "./AskAdministrator.tsx"
@@ -36,7 +36,7 @@ interface DescribedStep {
 /** What is done comes first, and only the next step has a button that stands out. The page changes once the check is required. */
 export function StepList({ steps, check }: StepListProps) {
   const classes = useStepListStyles()
-  const navigate = useNavigate()
+  const runsLink = usePageLink({ to: "/runs" })
   const readAge = useAge()
   const ageOf = (time: string) => inSentence(readAge(time))
   const { audience, mainBranch } = steps
@@ -93,7 +93,9 @@ export function StepList({ steps, check }: StepListProps) {
         ))}
       </ul>
       <div>
-        <Button onClick={() => navigate({ to: "/runs" })}>Go to runs</Button>
+        <Button as="a" {...runsLink}>
+          Go to runs
+        </Button>
       </div>
     </section>
   )

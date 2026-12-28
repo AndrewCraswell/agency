@@ -1,7 +1,7 @@
 import { Button } from "@fluentui/react-components"
 import { MailCheckmark20Regular, MailInbox32Regular, MailInboxCheckmark28Regular } from "@fluentui/react-icons"
 import { useDocumentTitle, useMediaQuery } from "@mantine/hooks"
-import { useNavigate, useParams } from "@tanstack/react-router"
+import { useParams } from "@tanstack/react-router"
 import { parseAsStringLiteral, useQueryState } from "nuqs"
 import { useEffect } from "react"
 import { describeError } from "../../../shared/api/describeError.ts"
@@ -9,6 +9,7 @@ import { useGetNoticesQuery, useSetNoticesUnreadMutation } from "../../../shared
 import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
 import { Page } from "../../../shared/components/Page/Page.tsx"
 import { Placeholder } from "../../../shared/components/Placeholder/Placeholder.tsx"
+import { usePageLink } from "../../../shared/hooks/usePageLink.ts"
 import { useSave } from "../../../shared/hooks/useSave.ts"
 import { NARROW_QUERY } from "../inboxMedia.ts"
 import { InboxSettingsButton } from "./components/InboxSettingsButton.tsx"
@@ -22,7 +23,7 @@ import { filterNotices, NOTICE_FILTERS } from "./InboxPage.utils.ts"
 export function InboxPage() {
   const classes = useInboxPageStyles()
   const { noticeId } = useParams({ strict: false })
-  const navigate = useNavigate()
+  const runsLink = usePageLink({ to: "/runs" })
   const save = useSave()
   const isNarrow = useMediaQuery(NARROW_QUERY, false, { getInitialValueInEffect: false })
   const [filter, setFilter] = useQueryState("show", parseAsStringLiteral(NOTICE_FILTERS).withDefault("all"))
@@ -76,7 +77,7 @@ export function InboxPage() {
           icon={<MailInboxCheckmark28Regular />}
           title="You’re all caught up"
           actions={
-            <Button appearance="primary" onClick={() => navigate({ to: "/runs" })}>
+            <Button as="a" appearance="primary" {...runsLink}>
               Open runs
             </Button>
           }

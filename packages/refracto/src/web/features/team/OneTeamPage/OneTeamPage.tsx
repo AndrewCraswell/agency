@@ -1,11 +1,12 @@
 import { Button, Subtitle1 } from "@fluentui/react-components"
 import { PeopleTeam48Regular } from "@fluentui/react-icons"
 import { useDocumentTitle, useMediaQuery } from "@mantine/hooks"
-import { useNavigate, useParams } from "@tanstack/react-router"
+import { useParams } from "@tanstack/react-router"
 import { describeError } from "../../../shared/api/describeError.ts"
 import { useGetOrganizationTeamQuery } from "../../../shared/api/reviewApi.ts"
 import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../shared/components/Placeholder/Placeholder.tsx"
+import { usePageLink } from "../../../shared/hooks/usePageLink.ts"
 import { PHONE_QUERY } from "../../../shared/media.ts"
 import { OneTeamSkeleton } from "./components/OneTeamSkeleton.tsx"
 import { TeamHeader } from "./components/TeamHeader.tsx"
@@ -18,7 +19,7 @@ import { useOneTeamPageStyles } from "./OneTeamPage.styles.ts"
 export function OneTeamPage() {
   const classes = useOneTeamPageStyles()
   const { teamId = "" } = useParams({ strict: false })
-  const navigate = useNavigate()
+  const teamsLink = usePageLink({ to: "/team", search: { tab: "teams" } })
   // There, the list of people can be so long that nobody would find the projects below it.
   const isPhone = useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false })
   const { currentData: team, error, isFetching, refetch } = useGetOrganizationTeamQuery(teamId)
@@ -33,7 +34,7 @@ export function OneTeamPage() {
         icon={<PeopleTeam48Regular />}
         title={isMissing ? "This team doesn’t exist" : message}
         actions={
-          <Button appearance="primary" onClick={() => navigate({ to: "/team", search: { tab: "teams" } })}>
+          <Button as="a" appearance="primary" {...teamsLink}>
             Back to teams
           </Button>
         }

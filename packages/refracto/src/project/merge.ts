@@ -9,6 +9,7 @@ import { DATA_DIR } from "./dataDir.ts"
 import { collectParts, deleteParts } from "./partFiles.ts"
 import type { ReportProgress } from "./progress.ts"
 import { reportRun } from "./reportRun.ts"
+import { addUnstableRun } from "./unstableRuns.ts"
 
 interface MergedRun {
   config: ResolvedConfig
@@ -29,6 +30,11 @@ export async function merge(report: ReportProgress): Promise<MergedRun> {
   // On a person's computer, the parts are someone else's, and theirs shouldn't decide what is captured here.
   if (ci && captures) {
     await writeCaptures(DATA_DIR, captures)
+  }
+
+  // The cache of the main branch hands this on to later runs.
+  if (ci) {
+    await addUnstableRun(DATA_DIR, run)
   }
 
   return { config, passed: await reportRun(run, config.reporters, ci, report), run }

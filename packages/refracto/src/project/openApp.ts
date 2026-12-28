@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url"
 import { fileExists } from "../adapters/files.ts"
 import { createLocalSource } from "../review/local/createLocalSource.ts"
 import { serveReview } from "../review/server.ts"
+import { readChecks } from "./checksFile.ts"
 import { loadConfig } from "./config.ts"
 import { STORYBOOK_DIR } from "./dataDir.ts"
 import { readGitDetails, readGitUser } from "./processes.ts"
@@ -27,6 +28,7 @@ export async function openApp(port: number): Promise<string> {
     blobs: config.blobs,
     records: config.records,
     readCheckout: () => readGitDetails(projectDir),
+    readChecks: () => readChecks(projectDir),
     me: await readGitUser(projectDir),
     findStorybook: ({ id }) => storybook.find(id)
   })

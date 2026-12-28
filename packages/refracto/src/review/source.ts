@@ -1,3 +1,4 @@
+import type { Checks } from "../checks.ts"
 import type { ListedRepository } from "../contracts/repositoryList.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import type { RepositoryFolder } from "./listFolders.ts"
@@ -34,7 +35,7 @@ import type {
   ProjectChange,
   ProjectChoice,
   ProjectDetails,
-  ProjectSettings,
+  ProjectChecks,
   ProjectSetup,
   SetupPullRequest,
   WorkflowChoice,
@@ -306,7 +307,9 @@ export interface ReviewSource {
   /** Says whether stories change or fail on their own. The mark goes to the branch that the run is from. */
   setFlaky(runId: string, storyIds: readonly string[], isFlaky: boolean): Promise<void>
   invite(email: string): Promise<void>
-  saveSettings(settings: ProjectSettings): Promise<void>
+  loadChecks(): Promise<ProjectChecks>
+  /** Opens a pull request that changes them, or brings the open one up to date. */
+  openChecksPullRequest(settings: Checks): Promise<SetupPullRequest>
 
   /** Which emails the person who is looking gets. */
   loadEmailSettings(): Promise<EmailSettings>

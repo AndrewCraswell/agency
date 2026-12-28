@@ -651,6 +651,26 @@ the story or one of its modes. A story without an approved picture can't be flak
 The mark is saved with the baselines, so commit `.refracto/baselines` to share it. The hosted review app commits it to
 the pull request's branch. When the story is fixed, choose **Flaky** again to take the mark away.
 
+## Choose what runs let pass
+
+Three settings decide what needs a review. In the hosted review app, change them under **Settings**, **Project**, and
+Refracto opens a pull request for you. You can also write `.refracto/settings.json` yourself, and commit it:
+
+```json
+{
+  "ignoreBelowPercent": 0.1,
+  "flakyAfterRuns": 3,
+  "blocksNewIssues": true
+}
+```
+
+- `ignoreBelowPercent`: a change that covers less of the picture than this passes, in percent. Without it, every change
+  counts. The approved picture stays the same, so small changes can't add up unnoticed.
+- `flakyAfterRuns`: a story whose captures disagreed in this many of the last 50 runs counts as [flaky](#flaky-stories).
+  Without it, only people mark stories. In CI, the runs of your main branch count.
+- `blocksNewIssues`: with `false`, new accessibility issues are listed but don't block the merge. Stories with
+  `a11y: { test: "error" }` still block.
+
 ## Use it in CI
 
 `refracto run` ends with one of these exit codes:

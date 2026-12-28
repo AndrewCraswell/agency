@@ -1,11 +1,20 @@
-import { Button, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components"
+import {
+  Button,
+  Menu,
+  MenuItem,
+  MenuItemLink,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+  Tooltip
+} from "@fluentui/react-components"
 import { Link20Regular, MoreHorizontal20Regular, Settings20Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import { useCopyLink } from "../../hooks/useCopyLink.ts"
+import { usePageLink } from "../../hooks/usePageLink.ts"
 
 /** What few people need in the header of a project. */
 export function ProjectMenu() {
-  const navigate = useNavigate()
+  const settingsLink = usePageLink({ to: "/settings" })
   const copyLink = useCopyLink()
 
   return (
@@ -20,9 +29,9 @@ export function ProjectMenu() {
           <MenuItem icon={<Link20Regular />} onClick={() => void copyLink()}>
             Copy link to this page
           </MenuItem>
-          <MenuItem icon={<Settings20Regular />} onClick={() => void navigate({ to: "/settings" })}>
+          <MenuItemLink {...settingsLink} icon={<Settings20Regular />}>
             Settings
-          </MenuItem>
+          </MenuItemLink>
         </MenuList>
       </MenuPopover>
     </Menu>

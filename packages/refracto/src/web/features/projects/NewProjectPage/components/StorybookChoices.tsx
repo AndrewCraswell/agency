@@ -1,13 +1,13 @@
 import { Body1, Button, RadioGroup, SearchBox } from "@fluentui/react-components"
 import { useState } from "react"
 import { plural } from "../../../../../plural.ts"
-import type { ProjectStorybook } from "../../../../../review/model.ts"
+import type { ProjectStorybook, ProjectSummary } from "../../../../../review/model.ts"
 import { ChoiceCard } from "../../../../shared/components/ChoiceCard/ChoiceCard.tsx"
 import { ChoiceLabel } from "../../../../shared/components/ChoiceCard/ChoiceLabel.tsx"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { StorybookLogo } from "../../../../shared/components/StorybookLogo/StorybookLogo.tsx"
 import { describeFolder } from "../../../../shared/folders.ts"
-import { useOpenProject } from "../../../../shared/hooks/useOpenProject.ts"
+import { useProjectLink } from "../../../../shared/hooks/useProjectLink.ts"
 import { useStorybookChoicesStyles } from "./StorybookChoices.styles.ts"
 
 export interface StorybookChoicesProps {
@@ -22,7 +22,6 @@ const LOGO_SIZE = 28
 
 export function StorybookChoices({ storybooks, chosen, onChoose }: StorybookChoicesProps) {
   const classes = useStorybookChoicesStyles()
-  const openProject = useOpenProject()
   const [filter, setFilter] = useState("")
   const text = filter.trim().toLowerCase()
   const shown = storybooks.filter(({ name, folder }) => `${name} ${folder}`.toLowerCase().includes(text))
@@ -67,13 +66,21 @@ export function StorybookChoices({ storybooks, chosen, onChoose }: StorybookChoi
             project && (
               <div key={folder} className={classes.taken}>
                 <ChoiceLabel icon={<StorybookLogo size={LOGO_SIZE} />} title={name} text={describeFolder(folder)} />
-                <Button appearance="transparent" className={classes.open} onClick={() => openProject(project)}>
-                  Open project
-                </Button>
+                <OpenProjectButton project={project} />
               </div>
             )
         )}
       </div>
     </div>
+  )
+}
+
+function OpenProjectButton({ project }: { project: ProjectSummary }) {
+  const classes = useStorybookChoicesStyles()
+
+  return (
+    <Button as="a" {...useProjectLink(project)} appearance="transparent" className={classes.open}>
+      Open project
+    </Button>
   )
 }

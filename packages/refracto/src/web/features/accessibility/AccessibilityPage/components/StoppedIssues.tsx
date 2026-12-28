@@ -1,11 +1,13 @@
 import { Button, Card, mergeClasses, Subtitle1 } from "@fluentui/react-components"
 import { AccessibilityCheckmark48Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
+import { useId } from "react"
 import type { AccessibilityOverview } from "../../../../../review/model.ts"
+import { useCoverLinkStyles } from "../../../../shared/components/CoverLink/CoverLink.styles.ts"
 import { PictureSheet } from "../../../../shared/components/PictureSheet/PictureSheet.tsx"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { Rings } from "../../../../shared/components/Rings/Rings.tsx"
 import { findCardFrame, moveInto } from "../../../../shared/frame.ts"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { EMPTY_DRAFT, useDrafts } from "../../../../shared/state/drafts.ts"
 import { PLAIN_TINT, tintOf } from "../../../../shared/surfaces.ts"
 import { useSideCardStyles } from "./SideCard.styles.ts"
@@ -21,8 +23,11 @@ const PICTURE = { width: 300, height: 90, maxScale: 1.3 }
 export function StoppedIssues({ stopped }: StoppedIssuesProps) {
   const side = useSideCardStyles()
   const classes = useStoppedIssuesStyles()
-  const navigate = useNavigate()
-  const draft = useDrafts(({ drafts }) => drafts[stopped?.runId ?? ""] ?? EMPTY_DRAFT)
+  const cover = useCoverLinkStyles()
+  const titleId = useId()
+  const { runId = "", changeId = "" } = stopped ?? {}
+  const link = usePageLink({ to: "/runs/$runId/$changeId", params: { runId, changeId } })
+  const draft = useDrafts(({ drafts }) => drafts[runId] ?? EMPTY_DRAFT)
   const ignoredCount = Object.values(draft.acceptedIssues).flatMap((reasons) => Object.keys(reasons)).length
   const count = Math.max(0, (stopped?.count ?? 0) - ignoredCount)
 
@@ -42,19 +47,12 @@ export function StoppedIssues({ stopped }: StoppedIssuesProps) {
     )
   }
 
-  const { runId, changeId, runTitle, picture, boxes, kind } = stopped
+  const { runTitle, picture, boxes, kind } = stopped
   const frame = findCardFrame([picture], boxes)
   const scale = Math.min(PICTURE.maxScale, PICTURE.width / frame[2], PICTURE.height / frame[3])
 
-  const handleOpen = () => navigate({ to: "/runs/$runId/$changeId", params: { runId, changeId } })
-
   return (
-    <Card
-      focusMode="off"
-      aria-label="New issues"
-      className={mergeClasses(side.card, classes.link)}
-      onClick={handleOpen}
-    >
+    <Card focusMode="off" aria-label="New issues" className={mergeClasses(cover.card, side.card)}>
       <div aria-hidden className={classes.desk} style={{ background: tintOf(kind) }}>
         <span className={classes.picture}>
           <PictureSheet picture={picture} frame={frame} {...PICTURE} />
@@ -62,18 +60,12 @@ export function StoppedIssues({ stopped }: StoppedIssuesProps) {
         </span>
       </div>
       <div className={side.words}>
-        <Subtitle1 as="h3" className={side.title}>
+        <Subtitle1 as="h3" id={titleId} className={side.title}>
           {count} stopped in review
         </Subtitle1>
         <Quiet isTruncated>{runTitle}</Quiet>
         <span className={side.space} />
-        <Button
-          className={classes.action}
-          onClick={(event) => {
-            event.stopPropagation()
-            void handleOpen()
-          }}
-        >
+        <Button as="a" {...link} aria-describedby={titleId} className={mergeClasses(classes.action, cover.button)}>
           Review
         </Button>
       </div>
