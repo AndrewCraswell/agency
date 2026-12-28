@@ -4,6 +4,9 @@ import { expect, it } from "vite-plus/test"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { buildStorybook, findBuildScript } from "./buildStorybook.ts"
 
+/** These start the real npm, which takes a while on a busy computer. */
+const NPM_LIMIT_MS = 30_000
+
 /** Writes a Storybook to the folder that it is told, like the real command. */
 const FAKE_BUILD = `
 const { mkdirSync, writeFileSync } = require("node:fs")
@@ -51,24 +54,36 @@ it("takes the script from the config, and says what there is when it doesn't exi
   expect(() => findBuildScript(scripts, "build:doc")).toThrow(/"build:doc".* It has build-storybook, build:docs\./)
 })
 
-it("runs the project's own script, and puts the Storybook where Refracto wants it", async () => {
-  const options = await createProject({ "build-storybook": "node build.cjs from-the-script" })
+it(
+  "runs the project's own script, and puts the Storybook where Refracto wants it",
+  async () => {
+    const options = await createProject({ "build-storybook": "node build.cjs from-the-script" })
 
-  await buildStorybook(options, () => undefined)
+    await buildStorybook(options, () => undefined)
 
-  expect(await readFile(path.join(options.outputDir, "index.json"), "utf8")).toBe("from-the-script")
-})
+    expect(await readFile(path.join(options.outputDir, "index.json"), "utf8")).toBe("from-the-script")
+  },
+  NPM_LIMIT_MS
+)
 
-it("doesn't take the last Storybook for the new one when the script builds somewhere else", async () => {
-  const options = await createProject({ "build-storybook": "echo" })
-  await mkdir(options.outputDir, { recursive: true })
-  await writeFile(path.join(options.outputDir, "index.json"), "from the last time")
+it(
+  "doesn't take the last Storybook for the new one when the script builds somewhere else",
+  async () => {
+    const options = await createProject({ "build-storybook": "echo" })
+    await mkdir(options.outputDir, { recursive: true })
+    await writeFile(path.join(options.outputDir, "index.json"), "from the last time")
 
-  await expect(buildStorybook(options, () => undefined)).rejects.toThrow("has to come last")
-})
+    await expect(buildStorybook(options, () => undefined)).rejects.toThrow("has to come last")
+  },
+  NPM_LIMIT_MS
+)
 
-it("shows what the script printed when it fails", async () => {
-  const options = await createProject({ "build-storybook": "node missing.cjs" })
+it(
+  "shows what the script printed when it fails",
+  async () => {
+    const options = await createProject({ "build-storybook": "node missing.cjs" })
 
-  await expect(buildStorybook(options, () => undefined)).rejects.toThrow(/npm run build-storybook[^]*missing\.cjs/)
-})
+    await expect(buildStorybook(options, () => undefined)).rejects.toThrow(/npm run build-storybook[^]*missing\.cjs/)
+  },
+  NPM_LIMIT_MS
+)
