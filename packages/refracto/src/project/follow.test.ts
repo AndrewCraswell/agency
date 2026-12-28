@@ -1,4 +1,4 @@
-import { cp, writeFile } from "node:fs/promises"
+import { cp, mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import { githubPullRequests } from "../adapters/github/pullRequests.ts"
@@ -453,10 +453,15 @@ it("links to its own log when it can't save that a run stopped", async () => {
   expect(links["Refracto dashboard"]).toBe(LOG)
 })
 
-it("says on the pull request when the config can't open the storage", async () => {
+it.each([
+  { address: DASHBOARD, status: "Refracto dashboard" },
+  { address: `${DASHBOARD}/projects/shop1`, status: "Refracto dashboard (apps/shop)" }
+])("says as $status when the config can't open the storage", async ({ address, status }) => {
   const github = await startFakeGithub("shop:buttons")
   const startFolder = process.cwd()
-  const project = await createTemporaryFolder()
+  const workspace = await createTemporaryFolder()
+  const project = path.join(workspace, "apps", "shop")
+  await mkdir(project, { recursive: true })
   process.chdir(project)
   onTestFinished(() => process.chdir(startFolder))
   onTestFinished(() => void vi.unstubAllEnvs())
@@ -482,15 +487,13 @@ it("says on the pull request when the config can't open the storage", async () =
     GITHUB_RUN_ID: "6",
     GITHUB_SERVER_URL: "https://github.com",
     GITHUB_TOKEN: "token",
-    GITHUB_WORKSPACE: project,
-    REFRACTO_ADDRESS: DASHBOARD
+    GITHUB_WORKSPACE: workspace,
+    REFRACTO_ADDRESS: address
   }
 
   Object.entries(environment).forEach(([name, value]) => vi.stubEnv(name, value))
 
   await expect(follow(() => undefined)).rejects.toThrow("R2_SECRET_ACCESS_KEY is missing.")
-  expect(github.statuses).toEqual({
-    "Refracto dashboard": "error, Refracto couldn’t save this run. Open the log to see why."
-  })
-  expect(github.links["Refracto dashboard"]).toBe(LOG)
+  expect(github.statuses).toEqual({ [status]: "error, Refracto couldn’t save this run. Open the log to see why." })
+  expect(github.links[status]).toBe(LOG)
 })
