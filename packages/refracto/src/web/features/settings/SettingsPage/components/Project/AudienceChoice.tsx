@@ -53,7 +53,7 @@ export function AudienceChoice({ details, onChange }: AudienceChoiceProps) {
             {everyone}
           </span>
         </Option>
-        {company.teams.length > 0 && <Divider role="presentation" className={classes.divider} />}
+        {company.teams.length > 0 && <Divider aria-hidden className={classes.divider} />}
         {company.teams.map(({ id, name }) => (
           <Option key={id} value={id} text={name}>
             <span className={optionClasses.option}>
