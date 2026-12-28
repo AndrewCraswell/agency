@@ -16,7 +16,11 @@ import { uniqBy } from "es-toolkit"
 import { useState } from "react"
 import type { Person, ProjectChoice, TeamSummary } from "../../../../../review/model.ts"
 import { isNamed } from "../../../../../review/projects.ts"
-import { useCreateTeamMutation, useGetCompanyProjectsQuery } from "../../../../shared/api/reviewApi.ts"
+import {
+  useCreateTeamMutation,
+  useGetCompanyPeopleQuery,
+  useGetCompanyProjectsQuery
+} from "../../../../shared/api/reviewApi.ts"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { useMe } from "../../../../shared/hooks/useMe.ts"
 import { findNameProblem } from "../../findNameProblem.ts"
@@ -29,24 +33,24 @@ export interface NewTeamDialogProps {
   onClose: () => void
 }
 
-type Chosen = Pick<Person, "id" | "name">
-
 export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
   const classes = useNewTeamDialogStyles()
   const navigate = useNavigate()
   const attempt = useAttempt()
   const { me, nameOf } = useMe()
+  const { data: company, isLoading: isLoadingCompany } = useGetCompanyPeopleQuery()
+  const own = company?.people.find(({ email }) => email !== null && email === me?.email)
   const [createTeam, { isLoading }] = useCreateTeamMutation()
   const [name, setName] = useState("")
   /** Until someone changes it, whoever makes the team is in it. */
-  const [changedPeople, setPeople] = useState<readonly Chosen[] | null>(null)
+  const [changedPeople, setPeople] = useState<readonly Person[] | null>(null)
   const [projects, setProjects] = useState<readonly ProjectChoice[]>([])
   const [person, setPerson] = useState("")
   const [project, setProject] = useState("")
   const search = useColleagueSearch(person.trim())
   const { data: allProjects, isError, refetch } = useGetCompanyProjectsQuery()
 
-  const people = changedPeople ?? (me ? [me] : [])
+  const people = changedPeople ?? (me && !isLoadingCompany ? [{ ...me, id: own?.id ?? me.id }] : [])
   const wanted = name.trim()
   const problem = findNameProblem(name, teams)
 
@@ -79,7 +83,7 @@ export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
                 found={search.people}
                 chosen={people}
                 isError={search.isError}
-                nameOf={(someone) => nameOf({ ...someone, email: null })}
+                nameOf={nameOf}
                 describePicture={describeFace}
                 onTextChange={setPerson}
                 onChange={(ids) =>
@@ -120,7 +124,7 @@ export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
   )
 }
 
-const describeFace = ({ name }: Chosen) => <Avatar aria-hidden name={name} color="colorful" />
+const describeFace = ({ name }: Person) => <Avatar aria-hidden name={name} color="colorful" />
 
 const isIn =
   (ids: readonly string[]) =>

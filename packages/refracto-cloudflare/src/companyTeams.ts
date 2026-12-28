@@ -1,5 +1,5 @@
 import type { TeamSummary } from "@better-apps/refracto/review/model"
-import { pickPictures } from "@better-apps/refracto/review/projects"
+import { describeChoice, pickPictures } from "@better-apps/refracto/review/projects"
 import type { CompanyRecords, Project } from "./companyRecords.ts"
 import { summarize } from "./projectLists.ts"
 import { decideRole, type Role } from "./role.ts"
@@ -7,7 +7,8 @@ import type { Reviewer } from "./signIn.ts"
 
 /** Someone who looks at the company that has the open project. */
 export interface CompanyLook {
-  company: Pick<Project, "organizationId" | "organizationName" | "workosOrganizationId">
+  /** The open project, with its company. */
+  company: Pick<Project, "id" | "isOpenToEveryone" | "organizationId" | "organizationName" | "workosOrganizationId">
   person: Reviewer
   role: Role
 }
@@ -33,12 +34,18 @@ export async function readCompanyTeams(
     return projectRole ? [summarize({ ...project, role: projectRole, canSetUp: false, teamIds: [] }, null)] : []
   })
 
-  const teamsWithProjects = teams.map(({ hasAllProjects, userIds, ...team }) => {
-    const itsProjects = new Set(
-      found.teamProjects.filter(({ teamId }) => teamId === team.id).map(({ projectId }) => projectId)
-    )
+  const openToEveryone = new Set(found.projects.filter(({ isOpenToEveryone }) => isOpenToEveryone).map(({ id }) => id))
 
-    const visible = projects.filter(({ id }) => hasAllProjects || itsProjects.has(id))
+  const isOpenedBy = (teamId: string, projectId: string) =>
+    found.teamProjects.some((share) => share.teamId === teamId && share.projectId === projectId)
+
+  /** Whether only admins could open a project without this team. */
+  const isOnlyIn = (teamId: string, projectId: string) =>
+    !openToEveryone.has(projectId) &&
+    !teams.some(({ id, hasAllProjects }) => id !== teamId && (hasAllProjects || isOpenedBy(id, projectId)))
+
+  const teamsWithProjects = teams.map(({ hasAllProjects, userIds, ...team }) => {
+    const visible = projects.filter(({ id }) => hasAllProjects || isOpenedBy(team.id, id))
 
     const summary: TeamSummary = {
       ...team,
@@ -48,7 +55,11 @@ export async function readCompanyTeams(
       pictures: pickPictures(visible)
     }
 
-    return { summary, userIds, isVisible: role === "admin" || team.isMine || visible.length > 0 }
+    const itsProjects = hasAllProjects
+      ? []
+      : visible.map((project) => ({ ...describeChoice(project), isOnlyHere: isOnlyIn(team.id, project.id) }))
+
+    return { summary, userIds, projects: itsProjects, isVisible: role === "admin" || team.isMine || visible.length > 0 }
   })
 
   return { projects, teams: teamsWithProjects.filter(({ isVisible }) => isVisible) }

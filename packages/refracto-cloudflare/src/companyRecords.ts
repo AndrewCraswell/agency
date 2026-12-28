@@ -1,6 +1,6 @@
-import { and, eq, exists, inArray, isNull, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm"
+import { and, eq, exists, inArray, isNull, lte, ne, notExists, notInArray, or, sql, type SQL } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
+import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core"
 import {
   deletedProjects,
   guests,
@@ -179,6 +179,25 @@ export function companyRecords(database: D1Database) {
       .select({ teamId: teams.id, userId: sql`${userId}`.as("user_id") })
       .from(teams)
       .where(and(eq(teams.organizationId, organizationId), isOneOf(teams.id, teamIds)))
+
+  const isTeam = (organizationId: string, teamId: string) =>
+    and(eq(teams.organizationId, organizationId), eq(teams.id, teamId))
+
+  /** One row for each of these people in one team. A team can have hundreds, so they are one value. */
+  const newPlaces = (organizationId: string, teamId: string, userIds: readonly string[]) =>
+    orm
+      .select({ teamId: teams.id, userId: sql<string>`value`.as("user_id") })
+      .from(teams)
+      .innerJoin(sql`json_each(${JSON.stringify(userIds)})`, sql`true`)
+      .where(isTeam(organizationId, teamId))
+
+  /** One row for each of these projects in one team. */
+  const newShares = (organizationId: string, teamId: string, projectIds: readonly string[]) =>
+    orm
+      .select({ organizationId: teams.organizationId, teamId: teams.id, projectId: projects.id })
+      .from(teams)
+      .innerJoin(projects, eq(projects.organizationId, teams.organizationId))
+      .where(and(isTeam(organizationId, teamId), isOneOf(projects.id, projectIds)))
 
   const teamsOf = (organizationId: string) =>
     orm.select({ id: teams.id }).from(teams).where(eq(teams.organizationId, organizationId))
@@ -504,20 +523,84 @@ export function companyRecords(database: D1Database) {
       return { companies, projects: itsProjects, teams: itsTeams, teamProjects: shares, teamPeople: faces }
     },
 
-    async addTeam({ organizationId, name, hasAllProjects, people = [], projects: chosen = [] }: NewTeam) {
+    async addTeam({ organizationId, name, hasAllProjects, people: userIds = [], projects: chosen = [] }: NewTeam) {
       const teamId = createId()
 
       await orm.batch([
         orm.insert(teams).values({ id: teamId, organizationId, name, hasAllProjects }),
-        ...people.map((userId) => orm.insert(teamPeople).values({ teamId, userId })),
-        ...chosen.map((projectId) => orm.insert(teamProjects).values({ organizationId, teamId, projectId }))
+        orm.insert(teamPeople).select(newPlaces(organizationId, teamId, userIds)),
+        orm.insert(teamProjects).select(newShares(organizationId, teamId, chosen))
       ])
 
       return teamId
     },
 
-    async deleteTeam(organizationId: string, teamId: string) {
-      await orm.delete(teams).where(and(eq(teams.organizationId, organizationId), eq(teams.id, teamId)))
+    async renameTeam(organizationId: string, teamId: string, name: string) {
+      await orm.update(teams).set({ name }).where(isTeam(organizationId, teamId))
+    },
+
+    /** Projects that only this team could open stay closed to everyone but admins, or open to everyone in the company. */
+    async deleteTeam(organizationId: string, teamId: string, opensTo: "admins" | "everyone" = "admins") {
+      const others = alias(teamProjects, "others")
+
+      const itsProjects = orm
+        .select({ id: teamProjects.projectId })
+        .from(teamProjects)
+        .where(eq(teamProjects.teamId, teamId))
+
+      const otherTeams = orm
+        .select({ id: others.teamId })
+        .from(others)
+        .where(and(eq(others.projectId, projects.id), ne(others.teamId, teamId)))
+
+      const teamsWithAll = orm
+        .select({ id: teams.id })
+        .from(teams)
+        .where(and(eq(teams.organizationId, organizationId), eq(teams.hasAllProjects, true), ne(teams.id, teamId)))
+
+      const isLeftAlone = and(
+        eq(projects.organizationId, organizationId),
+        inArray(projects.id, itsProjects),
+        notExists(otherTeams),
+        notExists(teamsWithAll)
+      )
+
+      const deletion = orm.delete(teams).where(isTeam(organizationId, teamId))
+
+      await (opensTo === "everyone"
+        ? orm.batch([orm.update(projects).set({ isOpenToEveryone: true }).where(isLeftAlone), deletion])
+        : deletion)
+    },
+
+    /** Does nothing for a team of another company, or for someone who is in it already. */
+    async addTeamPeople(organizationId: string, teamId: string, userIds: readonly string[]) {
+      await orm
+        .insert(teamPeople)
+        .select(newPlaces(organizationId, teamId, userIds))
+        .onConflictDoNothing()
+    },
+
+    async removeTeamPerson(organizationId: string, teamId: string, userId: string) {
+      const itsTeam = orm.select({ id: teams.id }).from(teams).where(isTeam(organizationId, teamId))
+      await orm.delete(teamPeople).where(and(eq(teamPeople.userId, userId), inArray(teamPeople.teamId, itsTeam)))
+    },
+
+    /** Leaves out projects that are gone or belong to another company. */
+    async addTeamProjects(organizationId: string, teamId: string, projectIds: readonly string[]) {
+      await orm
+        .insert(teamProjects)
+        .select(newShares(organizationId, teamId, projectIds))
+        .onConflictDoNothing()
+    },
+
+    async removeTeamProject(organizationId: string, teamId: string, projectId: string) {
+      const isShare = and(
+        eq(teamProjects.organizationId, organizationId),
+        eq(teamProjects.teamId, teamId),
+        eq(teamProjects.projectId, projectId)
+      )
+
+      await orm.delete(teamProjects).where(isShare)
     },
 
     /** Every team of the company by name, with everyone who is in it. */
@@ -640,6 +723,19 @@ export function companyRecords(database: D1Database) {
     /** Keeps the name that they have now. */
     async savePerson(person: { id: string; name: string }) {
       await nameOf(person)
+    },
+
+    /** The same for several people at once. */
+    async savePeople(everyone: readonly { id: string; name: string }[]) {
+      const listed = orm
+        .select({ id: sql<string>`value ->> 'id'`.as("id"), name: sql<string>`value ->> 'name'`.as("name") })
+        .from(sql`json_each(${JSON.stringify(everyone.map(({ id, name }) => ({ id, name })))})`)
+        .where(sql`true`)
+
+      await orm
+        .insert(people)
+        .select(listed)
+        .onConflictDoUpdate({ target: people.id, set: { name: sql`excluded.name` } })
     },
 
     /** Puts someone into these teams of the company, and takes them out of its other ones. Leaves out teams that are gone. */
