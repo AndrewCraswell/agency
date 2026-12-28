@@ -174,7 +174,7 @@ describe("logout", () => {
 
     expect(test.readOutput()).toContain("You're signed out")
     expect(test.dashboard.tokens.size).toBe(0)
-    expect(test.hasKey()).toBe(false)
+    expect(test.saved.size).toBe(0)
     await expect(stat(test.file)).rejects.toThrow("ENOENT")
   })
 

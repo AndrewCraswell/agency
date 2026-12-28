@@ -115,7 +115,7 @@ export async function openDashboard() {
 
 /** The store of a system, without touching the one of this computer. */
 export function createKeyStore({ isMissing = false } = {}) {
-  let key: string | null = null
+  const saved = new Map<string, string>()
 
   const guard = async () => {
     if (isMissing) {
@@ -124,22 +124,22 @@ export function createKeyStore({ isMissing = false } = {}) {
   }
 
   const keys: KeyStore = {
-    read: async () => {
+    read: async (name) => {
       await guard()
 
-      return key
+      return saved.get(name) ?? null
     },
-    save: async (next) => {
+    save: async (name, key) => {
       await guard()
-      key = next
+      saved.set(name, key)
     },
-    remove: async () => {
+    remove: async (name) => {
       await guard()
-      key = null
+      saved.delete(name)
     }
   }
 
-  return { keys, hasKey: () => key !== null }
+  return { keys, saved }
 }
 
 /** Gives the commands an empty folder for the sign-in, and reads what they print. */

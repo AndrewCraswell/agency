@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto"
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto"
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import path from "node:path"
@@ -13,9 +13,18 @@ const signInSchema = z.object({
   endsAt: z.string()
 })
 
-const fileSchema = z.union([z.object({ sealed: z.string() }), z.object({ open: signInSchema })])
+const fileSchema = z.union([
+  z.object({
+    sealed: z.string(),
+    /** The name of the key that opens it. */
+    key: z.string()
+  }),
+  z.object({ open: signInSchema })
+])
 
 export type SavedSignIn = z.infer<typeof signInSchema>
+
+type SignInFile = z.infer<typeof fileSchema>
 
 /** `system` is the store of the system. `file` is a file that only this person can read, because there is no such store. */
 export type SignInPlace = "system" | "file"
@@ -35,25 +44,31 @@ export function findSignInFile(): string {
 
 /**
  * Keeps the sign-in in a file that only a key from the store of the system opens. The store has no room for more than a key
- * on Windows.
+ * on Windows. Each sign-in has its own key, so two at the same time can't leave a file that the other one's key closed.
  */
 export async function saveSignIn(signIn: SavedSignIn, keys: KeyStore): Promise<SignInPlace> {
+  const before = await readSignInFile()
+  const name = `sign-in-${randomUUID()}`
   const key = randomBytes(KEY_BYTES)
 
-  const isKept = await keys.save(key.toString("base64")).then(
+  const isKept = await keys.save(name, key.toString("base64")).then(
     () => true,
     () => false
   )
 
-  await writeFileForOwner(findSignInFile(), JSON.stringify(isKept ? { sealed: seal(signIn, key) } : { open: signIn }))
+  await writeFileForOwner(
+    findSignInFile(),
+    JSON.stringify(isKept ? { sealed: seal(signIn, key), key: name } : { open: signIn })
+  )
+
+  await removeKey(before, keys)
 
   return isKept ? "system" : "file"
 }
 
 /** Returns null when nobody is signed in. */
 export async function readSignIn(keys: KeyStore): Promise<SavedSignIn | null> {
-  const text = await readFile(findSignInFile(), "utf8").catch(() => null)
-  const { data: file } = fileSchema.safeParse(parse(text))
+  const file = await readSignInFile()
 
   if (!file) {
     return null
@@ -63,7 +78,7 @@ export async function readSignIn(keys: KeyStore): Promise<SavedSignIn | null> {
     return file.open
   }
 
-  const key = await keys.read().catch(() => {
+  const key = await keys.read(file.key).catch(() => {
     throw new CommandError("Your sign-in is locked. Unlock the passwords of this computer, or sign in again.", {
       code: "signInNeeded",
       next: "refracto login",
@@ -75,9 +90,22 @@ export async function readSignIn(keys: KeyStore): Promise<SavedSignIn | null> {
 }
 
 export async function forgetSignIn(keys: KeyStore): Promise<void> {
+  const before = await readSignInFile()
   await rm(findSignInFile(), { force: true })
-  // Without the file, the key opens nothing.
-  await keys.remove().catch(() => null)
+  await removeKey(before, keys)
+}
+
+async function readSignInFile(): Promise<SignInFile | null> {
+  const text = await readFile(findSignInFile(), "utf8").catch(() => null)
+
+  return fileSchema.safeParse(parse(text)).data ?? null
+}
+
+/** Removes the key of a file that is gone. If that fails, the key opens nothing. */
+async function removeKey(file: SignInFile | null, keys: KeyStore): Promise<void> {
+  if (file && "key" in file) {
+    await keys.remove(file.key).catch(() => null)
+  }
 }
 
 function seal(signIn: SavedSignIn, key: Buffer): string {
