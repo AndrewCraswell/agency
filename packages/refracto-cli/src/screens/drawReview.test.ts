@@ -100,6 +100,21 @@ it.each([12, 14, 18, 24, 40])("never has more lines than a window with %i rows, 
   }
 })
 
+it.each([8, 10, 12, 14])("shows every reason to ignore an issue in a narrow window with %i rows", (rows) => {
+  const reasons = ["Fix is planned", "Not a real issue", "Only used in Storybook"]
+  const view = viewOf(issues, { offer: "reasons", reasons })
+
+  for (const terminal of [otherTerminals.narrow, { ...otherTerminals.noColor, columns: 40 }]) {
+    const text = stripVTControlCharacters(drawReview(view, { ...terminal, columns: 40, rows }))
+
+    expect(text.split("\n").length).toBeLessThanOrEqual(rows)
+
+    for (const choice of [...reasons, "Back"]) {
+      expect(text).toContain(choice)
+    }
+  }
+})
+
 it("counts the issues that don't fit, and shows each of them in turn", () => {
   const seen = Array.from({ length: 9 }, (_issue, firstIssue) => {
     const text = stripVTControlCharacters(drawReview(viewOf(issues, { firstIssue }), { ...blocks, rows: 24 }))

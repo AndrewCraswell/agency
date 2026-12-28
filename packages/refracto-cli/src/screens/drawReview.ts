@@ -149,6 +149,8 @@ export function drawReview(view: ReviewView, terminal: Terminal): string {
     }
   }
 
+  const contentRows = page.height
+
   if (note.length > 0) {
     page.line()
     note.forEach((line) => page.line(style.text(line, "dim")))
@@ -158,7 +160,11 @@ export function drawReview(view: ReviewView, terminal: Terminal): string {
   page.line(style.area(style.symbols.rule.repeat(page.width), "off"))
   keys.forEach((line) => page.line(line))
 
-  return page.lines.slice(0, terminal.rows).join("\n")
+  // In a very low window, the content loses its last lines, because nobody can answer without the keys.
+  const footer = page.lines.slice(contentRows)
+  const content = page.lines.slice(0, Math.min(contentRows, Math.max(0, terminal.rows - footer.length)))
+
+  return [...content, ...footer].slice(-terminal.rows).join("\n")
 }
 
 /** Shows what is decided: as one block for each step, or as a sentence when colors can't show it. */
