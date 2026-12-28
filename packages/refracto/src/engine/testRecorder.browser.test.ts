@@ -177,6 +177,7 @@ it("says what a test that never ends was waiting for", async () => {
 
   expect(outcome).toMatchObject({ status: "failed", reason: "timeout" })
   expect(outline(testOf(outcome))).toEqual(["+ Open the dialog", "x Wait for the server"])
+  expect(testOf(outcome)?.isUnfinished).toBe(true)
 })
 
 it("changes nothing about how a story looks or fails", async () => {
