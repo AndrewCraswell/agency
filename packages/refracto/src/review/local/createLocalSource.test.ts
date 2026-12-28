@@ -229,6 +229,21 @@ describe("the first pictures of a project", () => {
     expect(await isFirst({ ...onBranch(createChange("card--new")), onlyStories: ["card--new"] })).toBe(false)
   })
 
+  it("aren’t those of a run after a browser update, when everything approved before it fails", async () => {
+    if (failure.outcome.status !== "failed") {
+      throw new Error("Expected a failed story")
+    }
+
+    const failsNow: StoryResult = { ...failure, outcome: { ...failure.outcome, hasEarlierBaseline: true } }
+    const { source, readBaselines } = await openRun(onBranch(createChange("card--new"), failsNow))
+
+    expect((await source.loadRun("run-1"))?.isFirst).toBe(false)
+    await expect(source.submitReview("run-1", { ...approved, acceptsFailures: true })).rejects.toThrow(
+      /Only the first pictures/
+    )
+    expect(await readBaselines()).toEqual({})
+  })
+
   it("can be approved together with the stories that fail from the start", async () => {
     const { source, readBaselines } = await openRun(onBranch(createChange("card--new"), broken))
     await source.submitReview("run-1", { ...approved, acceptsFailures: true })

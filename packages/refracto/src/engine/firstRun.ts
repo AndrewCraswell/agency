@@ -1,4 +1,4 @@
-import type { RunRecord } from "../contracts/runRecord.ts"
+import type { RunRecord, StoryOutcome } from "../contracts/runRecord.ts"
 
 /**
  * Whether nothing was approved before this run, here or in an earlier environment. It can't make anything worse, so what
@@ -8,10 +8,17 @@ export function isFirstRun({ onlyStories, results }: Pick<RunRecord, "onlyStorie
   return (
     !onlyStories &&
     results.length > 0 &&
-    results.every(
-      ({ baseline, outcome }) =>
-        baseline === null &&
-        !(outcome.status === "captured" && outcome.visual.status === "new" && outcome.visual.previous)
-    )
+    results.every(({ baseline, outcome }) => baseline === null && !hasEarlierBaseline(outcome))
   )
+}
+
+function hasEarlierBaseline(outcome: StoryOutcome): boolean {
+  switch (outcome.status) {
+    case "captured":
+      return outcome.visual.status === "new" && Boolean(outcome.visual.previous)
+    case "failed":
+      return outcome.hasEarlierBaseline === true
+    case "removed":
+      return false
+  }
 }

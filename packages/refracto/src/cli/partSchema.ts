@@ -148,6 +148,7 @@ const outcome = z.discriminatedUnion("status", [
     image: image.nullable(),
     content: box.nullable(),
     isKnown: z.boolean().optional(),
+    hasEarlierBaseline: z.boolean().optional(),
     test: test.optional()
   }),
   z.object({ status: z.literal("removed") })

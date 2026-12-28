@@ -93,7 +93,18 @@ const fullPart = {
         accessibility: { status: "failed", message: "axe stopped" },
         content: null
       }),
-      { ...resultOf({ status: "failed", ...failure, image, content: null, isKnown: true, test }), file: null },
+      {
+        ...resultOf({
+          status: "failed",
+          ...failure,
+          image,
+          content: null,
+          isKnown: true,
+          hasEarlierBaseline: true,
+          test
+        }),
+        file: null
+      },
       createResult({ baseline: { image: null, violations: {}, failure }, outcome: { status: "removed" } })
     ]),
     modes: {

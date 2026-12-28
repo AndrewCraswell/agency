@@ -204,6 +204,17 @@ describe("comparing with baselines", () => {
     })
   })
 
+  it("remembers that a story which fails now was approved in the previous environment", async () => {
+    const project = await createProject()
+    const run = await project.run({ input: `root.textContent = "Fine"` })
+    await project.acceptEverything({ ...run, environment: { ...run.environment, id: "older" } })
+    const fails = `emit("storyThrewException", new Error("Cannot read price"))`
+    const upgraded = await project.run({ input: fails, added: fails })
+
+    expect(outcomeOf(upgraded, "input/default")).toMatchObject({ status: "failed", hasEarlierBaseline: true })
+    expect(outcomeOf(upgraded, "added/default")).not.toHaveProperty("hasEarlierBaseline")
+  })
+
   it("remembers an unstable story until someone approves a new image", async () => {
     const project = await createProject()
     await project.acceptEverything(await project.run({ input: showInTurn("No focus ring", "No focus ring") }))
