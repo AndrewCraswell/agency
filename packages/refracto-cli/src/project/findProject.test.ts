@@ -22,3 +22,9 @@ it("chooses a project below the folder only when it is the only one", () => {
   expect(chooseProject([docs, web], "scripts/")).toBeNull()
   expect(chooseProject([web], "docs/")).toBeNull()
 })
+
+it("chooses none of two projects with the same folder", () => {
+  expect(chooseProject([everything, web, { ...web }], "packages/web/")).toBeNull()
+  expect(chooseProject([everything, web, { ...web }], "docs/")).toBe(everything)
+  expect(chooseProject([everything, { ...everything }], "")).toBeNull()
+})

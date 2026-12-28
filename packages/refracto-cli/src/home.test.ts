@@ -14,8 +14,7 @@ const RUNS = "/projects/shop/api/runs"
 const now = () => new Date("2026-03-02T12:00:00Z")
 const output = { isTTY: true, columns: 100, rows: 40, getColorDepth: () => 4, write: () => true }
 
-const shop = { id: "shop", name: "Shop", repository: "Contoso/shop", folder: "packages/web" }
-const blog = { id: "blog", name: "Blog", repository: "contoso/blog", folder: "packages/web" }
+const shop = { id: "shop", name: "Shop", folder: "packages/web" }
 
 const run = (outcome: string, title: string, number: number | null) => ({
   title,
@@ -36,7 +35,7 @@ async function prepare() {
   await saveSignIn(signIn, keys)
 
   dashboard.lists.set(PROJECTS, [
-    { name: "Contoso", projects: [blog], teams: [{ projects: [shop] }, { projects: [shop] }] }
+    { name: "Contoso", projects: [], teams: [{ projects: [shop] }, { projects: [shop] }] }
   ])
   dashboard.lists.set(RUNS, [
     run("capturing", "Taller header", null),

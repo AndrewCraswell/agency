@@ -1,5 +1,5 @@
 import { readProjectFolder } from "@better-apps/refracto/project/processes"
-import { sortBy, uniqBy } from "es-toolkit"
+import { uniqBy } from "es-toolkit"
 import { z } from "zod"
 import { askDashboard, readAnswer } from "../signIn/askDashboard.ts"
 import type { SavedSignIn } from "../signIn/savedSignIn.ts"
@@ -8,7 +8,6 @@ import { readRemotes, type Remote } from "./readRemotes.ts"
 const projectSchema = z.object({
   id: z.string(),
   name: z.string(),
-  repository: z.string().nullable(),
   /** Null when the whole repository is the project. */
   folder: z.string().nullable()
 })
@@ -67,16 +66,14 @@ async function listProjects(
     [...projects, ...teams.flatMap((team) => team.projects)].map((project) => ({ ...project, organization }))
   )
 
-  // A dashboard that doesn't know this question answers with every project.
-  const inRepository = found.filter(({ repository }) => repository?.toLowerCase() === path.toLowerCase())
-
   // A project can be in several teams.
-  return uniqBy(inRepository, ({ id }) => id)
+  return uniqBy(found, ({ id }) => id)
 }
 
 /**
- * Chooses the project whose folder someone is in. Above all of them, only a single one is clear. `place` is the folder in the
- * repository, and ends with a slash unless it's the top.
+ * Chooses the project whose folder someone is in, or else the one below it. Returns null when that could be several, such as
+ * two with the same folder at different services. `place` is the folder in the repository, and ends with a slash unless it's
+ * the top.
  */
 export function chooseProject<Project extends Pick<FoundProject, "folder">>(
   projects: readonly Project[],
@@ -84,8 +81,12 @@ export function chooseProject<Project extends Pick<FoundProject, "folder">>(
 ): Project | null {
   const startOf = ({ folder }: Project) => (folder ? `${folder}/` : "")
   const around = projects.filter((project) => place.startsWith(startOf(project)))
-  const [closest] = sortBy(around, [(project) => -startOf(project).length])
-  const below = projects.filter((project) => startOf(project).startsWith(place))
+  const longest = Math.max(...around.map((project) => startOf(project).length))
 
-  return closest ?? (below.length === 1 ? below[0]! : null)
+  const candidates =
+    around.length > 0
+      ? around.filter((project) => startOf(project).length === longest)
+      : projects.filter((project) => startOf(project).startsWith(place))
+
+  return candidates.length === 1 ? candidates[0]! : null
 }
