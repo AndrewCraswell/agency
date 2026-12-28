@@ -399,6 +399,29 @@ Use the command of your own package manager if it isn't pnpm. The fields are exp
 These are instructions, not a lock: an agent that can run commands can still run `refracto approve`. Approvals are
 changes to `.refracto/baselines`, so you can see them in the pull request.
 
+## Review in the terminal
+
+`refracto review` goes through everything that is open, one screenshot at a time, and saves each decision as you make
+it. It shows the approved picture next to the new one. When a page is large, it shows the part that changed up close.
+
+| Key                         | What it does                                                               |
+| --------------------------- | -------------------------------------------------------------------------- |
+| `A`                         | Approves the picture                                                       |
+| `R`                         | Rejects it, or the new accessibility issues of the story                   |
+| `D`                         | Changes between the new picture and the difference                         |
+| `I`                         | Ignores the new accessibility issues of the story, and asks for the reason |
+| `O`                         | Opens the pictures in your image viewer                                    |
+| `↓` and `↑`, or `J` and `K` | Go through the accessibility issues when there are more than fit           |
+| `←` or `P`                  | Goes back, also to decide again                                            |
+| `→` or `N`                  | Goes on without a decision                                                 |
+| `?`                         | Shows the keys that don't fit into the window                              |
+| `Q`                         | Stops. Everything you decided stays                                        |
+
+A letter that you hold counts once, and one that you press before a picture appears counts for nothing. So you never
+decide about a picture that you haven't seen.
+
+In a low window, or without pictures, it says how much changed and where the pictures are.
+
 ## Review in the browser
 
 `refracto open` shows your runs, a library of every component, and the open accessibility issues. In a run, compare the
