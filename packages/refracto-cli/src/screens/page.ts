@@ -20,7 +20,7 @@ const CHARACTERS = new Intl.Segmenter()
 const WIDE_CHARACTER =
   /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6]|\p{Emoji_Presentation}/u
 
-/** Something to run next, and why. */
+/** Something to run next, and why. The reason is empty when the command says it all. */
 export interface NextCommand {
   command: string
   reason: string
@@ -29,6 +29,8 @@ export interface NextCommand {
 interface PlacedPicture extends PictureSize {
   /** Counted from the left margin. */
   column: number
+  /** Counted from the first row of all these pictures. */
+  row?: number
   picture: Pixels | null
   hasBorder?: boolean
   isWhole?: boolean
@@ -46,8 +48,16 @@ export interface Page {
   /** Adds a sentence, on as many lines as it needs. */
   sentence(this: void, text: string): void
   heading(this: void, title: string, right?: string): void
-  /** Adds pictures next to each other, with lines of text to the right of the last one. A line has to follow. */
-  pictures(this: void, pictures: readonly PlacedPicture[], texts?: readonly { left: string; right?: string }[]): void
+  /**
+   * Adds pictures next to each other, with lines of text to the right of the last one or from `textColumn` on. A line has
+   * to follow.
+   */
+  pictures(
+    this: void,
+    pictures: readonly PlacedPicture[],
+    texts?: readonly ({ left: string; right?: string } | null)[],
+    textColumn?: number
+  ): void
   next(this: void, commands: readonly NextCommand[]): void
   readonly lines: readonly string[]
 }
@@ -100,21 +110,28 @@ export function createPage(terminal: Terminal, { isTemporary = false } = {}): Pa
       const logo = `${style.area("▀", "logoBlue")}${style.area("▄", "logoViolet")}  `
       line(`${mark ? logo : ""}${style.bold(title)}`, right && style.text(right, "dim"))
     },
-    pictures(pictures, texts = []) {
-      const rows = Math.max(...pictures.map((picture) => picture.rows))
+    pictures(pictures, texts = [], startOfText) {
+      const total = Math.max(...pictures.map(({ row = 0, rows }) => row + rows))
       const last = pictures.at(-1)!
-      const textColumn = last.column + last.columns + (findSize(terminal.columns) === "wide" ? MARGIN : 2)
 
-      const drawn = pictures.map(({ picture, ...place }) => ({
+      const textColumn =
+        startOfText ?? last.column + last.columns + (findSize(terminal.columns) === "wide" ? MARGIN : 2)
+
+      const drawn = pictures.map(({ picture, row = 0, ...place }) => ({
         ...place,
+        first: row,
         result: picture && drawPicture(picture, { ...place, isTemporary }, terminal)
       }))
 
-      for (let row = 0; row < rows; row += 1) {
+      for (let row = 0; row < total; row += 1) {
         let text = ""
 
-        for (const { column, columns, result } of drawn) {
-          const block = result && "lines" in result ? result.lines[row] : undefined
+        for (const { column, columns, first, result, rows } of drawn) {
+          if (row < first || row >= first + rows) {
+            continue
+          }
+
+          const block = result && "lines" in result ? result.lines[row - first] : undefined
           text += " ".repeat(column - measure(text)) + (block ?? " ".repeat(columns))
         }
 
@@ -123,24 +140,30 @@ export function createPage(terminal: Terminal, { isTemporary = false } = {}): Pa
         add(aligned === "" ? text.trimEnd() : `${text}${" ".repeat(textColumn - measure(text))}${aligned}`)
       }
 
-      for (const { column, result, rows: height } of drawn) {
+      for (const { column, first, result } of drawn) {
         if (result && "code" in result) {
-          picturesAbove += `\u001B7\u001B[${height}A\u001B[${margin + column + 1}G${result.code}\u001B8`
+          picturesAbove += `\u001B7\u001B[${total - first}A\u001B[${margin + column + 1}G${result.code}\u001B8`
         }
       }
     },
     next(commands) {
-      if (commands.length === 0) {
-        return
-      }
-
-      const longest = Math.max(...commands.map(({ command }) => command.length))
+      const longest = Math.max(0, ...commands.map(({ command, reason }) => (reason === "" ? 0 : command.length)))
       const reasonColumn = findSize(terminal.columns) === "narrow" ? longest + 4 : Math.max(longest + 5, 34)
 
       for (const { command, reason } of commands) {
-        const text = `${style.text(style.symbols.next, "next")} ${style.bold(command)}`
-        const hasRoom = !terminal.isInteractive || reasonColumn + measure(reason) <= width
-        line(hasRoom ? `${text}${" ".repeat(reasonColumn - command.length - 2)}${style.text(reason, "dim")}` : text)
+        const sign = `${style.text(style.symbols.next, "next")} `
+        const hasRoom = reason !== "" && (!terminal.isInteractive || reasonColumn + measure(reason) <= width)
+
+        if (hasRoom) {
+          line(
+            `${sign}${style.bold(command)}${" ".repeat(reasonColumn - command.length - 2)}${style.text(reason, "dim")}`
+          )
+          continue
+        }
+
+        // Nobody can copy a command that is cut.
+        const parts = terminal.isInteractive ? wrap(command, width - 2) : [command]
+        parts.forEach((part, index) => line(`${index === 0 ? sign : "  "}${style.bold(part)}`))
       }
     }
   }
@@ -240,4 +263,21 @@ function splitWord(word: string, width: number): string[] {
   const end = sign > count / 2 ? sign : count
 
   return [characters.slice(0, end).join(""), ...splitWord(characters.slice(end).join(""), width)]
+}
+
+/** Puts parts next to each other, on as many lines as they need. */
+export function wrapParts(parts: readonly string[], width: number, gap: string): string[] {
+  const lines: string[] = []
+
+  for (const part of parts) {
+    const line = lines.at(-1)
+
+    if (line !== undefined && measure(line) + gap.length + measure(part) <= width) {
+      lines[lines.length - 1] = `${line}${gap}${part}`
+    } else {
+      lines.push(part)
+    }
+  }
+
+  return lines
 }

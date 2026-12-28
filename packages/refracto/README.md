@@ -68,11 +68,13 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | `refracto run <stories>`         | Captures [only the stories you name](#capture-only-the-stories-you-name)               |
 | `refracto status`                | Says how the newest run stands                                                         |
 | `refracto status --run <number>` | Gets [the pictures of a pull request](#get-the-pictures-of-a-pull-request) from GitHub |
+| `refracto show <story>`          | Shows [everything about one story](#see-one-story)                                     |
 | `refracto review`                | Goes through the newest run in the terminal                                            |
 | `refracto approve <stories>`     | Approves images without asking. Use story IDs, such as `button--primary`, or `--all`   |
 | `refracto reject <stories>`      | Rejects images and new accessibility issues without asking                             |
 | `refracto ignore <stories>`      | Ignores new accessibility issues without asking. Needs a `--reason`                    |
 | `refracto open`                  | Opens the review app in the browser                                                    |
+| `refracto open <story>`          | Opens it with a story of the newest run                                                |
 | `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red                |
 | `refracto failures`              | Lists the stories that [already fail on main](#stories-that-already-fail-on-main)      |
 | `refracto failures record`       | Records them, so that they don't block other branches                                  |
@@ -84,6 +86,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 - `run --workers <count>` sets how many stories to capture at once.
 - `run --no-accessibility` skips accessibility checks.
 - `status --all` lists every story that needs something, however many fit into the window.
+- `show --area <number>` shows another part of a large picture.
 - `ignore --reason <text>` says why, and Refracto saves that with the run.
 - `open --port <number>` changes the port from 6116, and `open --no-browser` only prints the address.
 - `--cwd <folder>` chooses the project, for every command.
@@ -210,7 +213,55 @@ their `after` is the approved picture, because the new one looks the same.
 The command ends with 0 when the run passed and 1 when it didn't. After a run of named stories, that is only about those
 stories.
 
-### Fields of an accessibility issue
+## See one story
+
+`refracto show button--primary` shows the pictures of a story from the newest run: before, after, and the difference.
+Below them, it says how much each mode changed, what its test did, and which accessibility issues are open. Add a mode,
+as in `button--primary/dark`, to see only that one.
+
+When a page is large, you see all of it in small, next to the part that changed up close. The largest change comes
+first, and `--area 2` shows the next one.
+
+`refracto show button--primary --json` prints everything that the run knows about the story:
+
+```json
+{
+  "run": {
+    "id": "2026-12-24T04-19-49-793Z",
+    "branch": "bigger-buttons",
+    "commit": "9b1f0c4e7a52d83f6e0b9c7d15a4f2836bd07e91",
+    "startedAt": "2026-12-24T04:19:49.793Z"
+  },
+  "story": "button--primary",
+  "passed": false,
+  "pictures": [
+    {
+      "id": "button--primary",
+      "mode": "dark",
+      "status": ["changed"],
+      "test": {
+        "status": "passed",
+        "steps": [{ "name": "Open the menu", "status": "passed", "durationMs": 12 }],
+        "failure": null
+      }
+    }
+  ]
+}
+```
+
+`pictures` has one entry for each mode, also when nothing changed in it. Besides `test`, an entry has every field of a
+story in [`refracto status --json`](#see-how-the-latest-run-stands), and the example leaves most of them out.
+
+| Field     | What it says                                                                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `passed`  | Whether nothing about this story blocks the merge                                                                                                       |
+| `test`    | What the story's play function did. `null` when the story has none, or when the function never started                                                  |
+| `steps`   | Every step with its `name`, its `status`, and how long it took. A step inside other steps also has a `depth`. `null` when the run has no steps          |
+| `failure` | The `error`, with the `expected` and `received` values, the `stack`, and the `line` in the story's file. `null` when the test passed or ran out of time |
+
+The command ends with 0 when the story passed and 1 when it didn't.
+
+## Fields of an accessibility issue
 
 | Field      | What it says                                                                                   |
 | ---------- | ---------------------------------------------------------------------------------------------- |
@@ -260,6 +311,7 @@ a run, goes to standard error. A script or an agent is never asked anything.
 | Command                     | What the document has                                                                    |
 | --------------------------- | ---------------------------------------------------------------------------------------- |
 | `status`, `run`, `ci merge` | [How the run stands](#see-how-the-latest-run-stands). For one part of a run, only `part` |
+| `show`                      | [Everything about one story](#see-one-story)                                             |
 | `approve`                   | `approved`, `skipped` with the `reason` for each, and the `openIssues` of these stories  |
 | `reject`                    | `rejected`, and the `issues` that it also rejected                                       |
 | `ignore`                    | `ignored`, and the `reason`                                                              |
@@ -279,7 +331,7 @@ When a command can't do what you asked, the document only has an `error`:
 {
   "error": {
     "code": "storyNotFound",
-    "message": "The newest run has no story named buton--primary. Use a story ID, such as button--primary.",
+    "message": "The newest run has no story named buton--primary. Did you mean button--primary?",
     "next": "refracto status --json"
   }
 }
@@ -360,9 +412,10 @@ Run these commands in the folder that has the `.storybook` folder. Do step 1 bef
 2. After you change how something looks, run `pnpm exec refracto run <stories>` with the IDs of the stories that show
    it, such as `button--primary`. Leave the names out if you don't know them, or if a full run is quick.
 3. Run `pnpm exec refracto status --json`. If you changed anything after you started the run, go back to step 2 first.
-4. Go through `stories`. Where `difference` isn't `null`, open it: changes are red. Then compare the same `areas` in
-   `before` and `after`. Each area is `[left, top, width, height]` in pixels. Start at the top of an area, because what
-   changed there can have pushed down everything below it.
+4. Go through `stories`. In your own run, `pnpm exec refracto show <story> --json` has the steps of its test. Where
+   `difference` isn't `null`, open it: changes are red. Then compare the same `areas` in `before` and `after`. Each area
+   is `[left, top, width, height]` in pixels. Start at the top of an area, because what changed there can have pushed
+   down everything below it.
 5. A story with the status `new` has no approved picture on this computer. If you just added the story, open `after`. If
    not, compare its `after` from step 1 with the one from now: `pnpm exec refracto diff <before> <after> --json`. It
    prints `difference`, `share`, and `areas` for step 4, and ends with 0 when the pictures are the same.
@@ -561,7 +614,7 @@ This is for checking one change while you work on it. It says nothing about the 
 - The terminal says so, and `refracto status --json` has the names in `onlyStories` and `null` in `passed`.
 - The exit code is only about the named stories.
 - The other stories never show as removed, and approving changes only the baselines of the named ones.
-- The review app doesn't list the run. Use `refracto status` or `refracto review`.
+- The review app doesn't list the run. Use `refracto status`, `refracto show`, or `refracto review`.
 - The next run with `--only-changed` still starts from the last one that captured everything.
 
 Refracto still builds the whole Storybook. To skip that when you already have one, pass `--build-dir`. Names don't work
