@@ -395,7 +395,7 @@
     "pages-terminal--leaving-for-git-hub/default": {"image":"f9cad60945244a0980480060527333460f13bd7c8b418397c7b735b7aef04822","violations":{}},
     "pages-terminal--loading/default": {"image":"234a50bf77a478fbbaddac9f84c2cfae7b5be4fe8c5f2ac5b621a6d3ea4dd57f","violations":{}},
     "pages-terminal--long-computer-name/default": {"image":"ab6aef0274c9a6ad41731bf1c58a491b221d3adfb44b0f17c86f42eae41b5d52","violations":{}},
-    "pages-terminal--no-account/default": {"image":"85615a3b80f171a158cf634b3b329637e346af06e13c953da93126fd2e76a846","violations":{}},
+    "pages-terminal--no-account/default": {"image":"750464d40df916011505f2c4332e58c10d1f531a163b76f179adf705d08d6d26","violations":{}},
     "pages-terminal--no-answer/default": {"image":"1f26017cc78ce1fd9287c80e2004e07c4c4784ecf59478e9ef76dbc3cb97a8c1","violations":{}},
     "pages-terminal--not-working/default": {"image":"3fbcab0f42fd6fa9391c8f07d02ac92c28d744ffb9fe9905f6b23f9e9189dc59","violations":{}},
     "pages-terminal--signed-in/default": {"image":"0a76d0a2d721cb1a53ff9fe1d50013c12c9220ca315eaf6328ecaf11dd0d5137","violations":{}},
