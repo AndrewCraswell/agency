@@ -1,5 +1,5 @@
 import type { BlobStore } from "../contracts/blobStore.ts"
-import type { CaptureMode, CaptureModes } from "../contracts/captureMode.ts"
+import type { CaptureMode, CaptureModes, Viewport } from "../contracts/captureMode.ts"
 import type { CaptureSession } from "../contracts/captureRunner.ts"
 import type {
   AccessibilityResult,
@@ -31,7 +31,7 @@ import type { ReadFile } from "./siteServer.ts"
 import type { StepClock } from "./stepTimes.ts"
 import type { StoredLook } from "./storedLook.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
-import { openStoryPage, type StoryCapture, type StoryPage } from "./storyPage.ts"
+import { openStoryPage, type Patience, type StoryCapture, type StoryPage } from "./storyPage.ts"
 import type { TraceLog } from "./storyTrace.ts"
 import { summarizeTest } from "./summarizeTest.ts"
 
@@ -66,6 +66,8 @@ export interface CaptureWorker {
 export async function startCaptureWorker(options: CaptureWorkerOptions): Promise<CaptureWorker> {
   const { accessibility: checks, blobs, clock, modes, session, siteUrl, stabilizers, timeoutMs, trace } = options
   let currentKey = ""
+  /** The screen that the current story chose itself. */
+  let currentViewport: Viewport | null = null
 
   const openPage = async () =>
     openStoryPage({
@@ -90,18 +92,23 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
   async function openAndCapture(
     identity: StoryIdentity,
     mode: CaptureMode,
-    options?: { settle: boolean }
+    patience?: Patience
   ): Promise<StoryCapture> {
     let problem = ""
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        return await storyPage.capture(identity, mode, options)
+        const capture = await storyPage.capture(identity, mode, patience)
+        currentViewport = capture.viewport
+
+        return capture
       } catch (error) {
         problem = describeError(error)
         await replacePage()
       }
     }
+
+    currentViewport = null
 
     return {
       status: "failed",
@@ -110,7 +117,8 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
       image: null,
       content: null,
       test: null,
-      lateHosts: []
+      lateHosts: [],
+      viewport: currentViewport
     }
   }
 
@@ -175,7 +183,7 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
 
     // On a busy computer, a play function can give up too early. `openAndCapture` has already tried again if the browser failed.
     if (first.status === "failed" && first.reason !== "browser" && !isKnown(first)) {
-      const second = await openAndCapture(identity, mode, { settle: true })
+      const second = await openAndCapture(identity, mode, { settle: true, takeTime: true })
 
       if (second.status === "captured") {
         unstable = true
@@ -288,6 +296,7 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
       return {
         ...identity,
         durationMs: Math.round(performance.now() - startedAt),
+        ...(currentViewport && { viewport: currentViewport }),
         baseline: known.baseline,
         acceptedViolations: known.acceptedViolations,
         ...(known.isFlaky && { isFlaky: true }),

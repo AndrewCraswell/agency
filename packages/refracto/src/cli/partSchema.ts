@@ -5,7 +5,7 @@ import { REQUEST_HEADERS } from "../engine/externalFiles.ts"
 import { MOST_IGNORED_AREAS } from "../engine/ignoredAreas.ts"
 import type { FinishedPart } from "../engine/runParts.ts"
 import type { SavedCaptures } from "../engine/storySelection.ts"
-import { modesSchema } from "./config.ts"
+import { modesSchema, viewportSchema } from "./config.ts"
 
 /** The name of an image. It becomes part of a file path. */
 const image = z.string().regex(/^[\da-f]{64}$/, "Expected the name of an image.")
@@ -163,6 +163,7 @@ const result = z
     file: z.string().nullable(),
     hasTest: z.boolean(),
     durationMs: z.number(),
+    viewport: viewportSchema.optional(),
     unchangedSince: z.string().optional(),
     baseline: baselineEntrySchema.extend({ image: image.nullable(), ignored: ignored.optional() }).nullable(),
     acceptedViolations: z.record(z.string(), z.number()),
@@ -196,6 +197,7 @@ export const savedCapturesSchema: z.ZodType<SavedCaptures> = z.object({
       image,
       externalAnswers: z.array(z.string()),
       content: box.nullable(),
+      viewport: viewportSchema.optional(),
       ignored: ignored.optional(),
       accessibility: finishedCheck
     })

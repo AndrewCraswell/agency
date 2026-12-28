@@ -40,15 +40,21 @@ describe("the mode of a screenshot", () => {
   const run = { ...createRun([createResult()]), modes: { "Phone, dark": { viewport } } }
 
   it("has a name and a size of its own, so the name can have a comma", () => {
-    expect(describeModeOf(run, "Phone, dark")).toEqual({
+    expect(describeModeOf(run, { mode: "Phone, dark" })).toEqual({
       modeId: "Phone, dark",
       modeName: "Phone, dark",
       modeSize: viewport
     })
   })
 
+  it("has the size of the story's own screen when it chose one", () => {
+    const phone = { width: 320, height: 568 }
+
+    expect(describeModeOf(run, { mode: "Phone, dark", viewport: phone })).toMatchObject({ modeSize: phone })
+  })
+
   it("keeps its name when it is gone from the settings", () => {
-    expect(describeModeOf(run, "light-tablet")).toEqual({
+    expect(describeModeOf(run, { mode: "light-tablet" })).toEqual({
       modeId: "light-tablet",
       modeName: "Light Tablet",
       modeSize: null

@@ -24,7 +24,7 @@ export type ResolvedConfig = Required<Omit<RefractoConfig, Optional>> &
 const adapter = <T extends { name: string }>() =>
   z.custom<T>((value) => value instanceof Object && "name" in value, "Expected an adapter object.")
 
-const viewportSchema = z.object({ width: z.int().positive(), height: z.int().positive() })
+export const viewportSchema = z.object({ width: z.int().positive(), height: z.int().positive() })
 
 const modeSchema = z.object({
   viewport: viewportSchema,

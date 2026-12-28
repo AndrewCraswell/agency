@@ -1,5 +1,5 @@
 import type { BaselineEntry, CaptureEnvironment } from "./baselines.ts"
-import type { CaptureModes } from "./captureMode.ts"
+import type { CaptureModes, Viewport } from "./captureMode.ts"
 import type { IgnoredElements } from "./ignoredElements.ts"
 import type { TestRecord } from "./testRecord.ts"
 
@@ -135,6 +135,8 @@ export type Decision = "accepted" | "rejected"
 
 export interface StoryResult extends StoryIdentity {
   durationMs: number
+  /** Only for a story that chose another screen than the one of its mode. */
+  viewport?: Viewport
   /**
    * The commit whose run captured this story, when this run didn't. Nothing that the story loads has changed since, so
    * the result is from that run.

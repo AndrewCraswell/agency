@@ -622,6 +622,40 @@ describe("stories that fail", () => {
     expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 1, unstable: 1, failed: 0 })
   })
 
+  it("gives a story that draws itself again the time that Storybook gives it, once it has failed without", async () => {
+    const project = await createProject()
+
+    // The hooks of a story only work until Storybook has waited for its animations.
+    const redraw = `
+      let hasHooks = true
+      channel.on("storyFinished", () => { hasHooks = false })
+      setTimeout(() => hasHooks || emit("storyThrewException", new Error("The hooks are gone")), 20)
+      root.innerHTML = "<h1>Form</h1>"`
+
+    const run = await project.run({ form: redraw })
+
+    expect(summarizeRun(run)).toMatchObject({ new: 1, unstable: 1, failed: 0 })
+  })
+
+  it("captures a story on the screen that it chose, and the next one on the screen of the mode", async () => {
+    const project = await createProject()
+    const show = `root.innerHTML = "<h1>" + innerWidth + " by " + innerHeight + "</h1>"`
+
+    const build = await createFakeStorybook(
+      { phone: show, rotated: show, unknown: show, wide: show },
+      { screens: { phone: "mobile1", rotated: { value: "mobile1", isRotated: true }, unknown: "no such screen" } }
+    )
+
+    const run = await project.run(build, { workers: 1 })
+
+    expect(Object.fromEntries(run.results.map(({ key, viewport }) => [key, viewport]))).toEqual({
+      "phone/default": { width: 320, height: 568 },
+      "rotated/default": { width: 568, height: 320 },
+      "unknown/default": undefined,
+      "wide/default": undefined
+    })
+  })
+
   it("never keeps a picture of a story that hangs after it was taken, and still captures the rest", async () => {
     const project = await createProject()
     const hang = "const hang = () => { for (;;) {} }"

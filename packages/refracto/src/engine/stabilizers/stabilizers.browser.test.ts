@@ -84,7 +84,8 @@ const checks = new Map(
       expected: [lime, white, lime, white, white, white]
     },
     timers: {
-      story: `setTimeout(() => { document.body.style.background = "lime" }, 300)`,
+      // Close to the longest that it waits for, so that a busy computer has its picture before that when it is off.
+      story: `setTimeout(() => { document.body.style.background = "lime" }, 900)`,
       look: colorAt(20, 20),
       expected: lime
     },
