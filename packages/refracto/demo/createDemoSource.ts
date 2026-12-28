@@ -110,6 +110,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     isCrowded,
     me: project.me.id,
     roles,
+    members,
     readCompany: company.readName,
     listProjects: () => describeProjects().placed,
     placeProject(id, place) {

@@ -95,6 +95,10 @@ describe("the people in a company", () => {
 
     const team = await source.loadCompanyTeam("internal-tools")
     expect(team?.people.map(({ person }) => person.name)).toEqual(["Robert Tolbert", "Erik Nason"])
+    expect((await source.findPeople("lydia")).people).toEqual([])
+    await expect(source.addTeamPeople("internal-tools", ["lydia"])).rejects.toThrow(
+      "Invite Lydia Bauer to Contoso first."
+    )
   })
 
   it("can only be looked at by everyone else", async () => {
@@ -110,6 +114,24 @@ describe("the people in a company", () => {
     await page.getByRole("row", { name: "Kat Larsson" }).waitFor()
     expect(await page.getByRole("combobox", { name: /^Role of/u }).count()).toBe(0)
     expect(await page.getByRole("button", { name: /^More for/u }).count()).toBe(0)
+    expect(await page.getByRole("button", { name: "Invite people" }).count()).toBe(0)
+
+    await page.getByRole("tab", { name: "Reviews" }).click()
+    await page.getByRole("button", { name: "Review rules" }).waitFor()
+    expect(await page.getByRole("button", { name: "Invite people" }).count()).toBe(0)
+  })
+
+  it("aren’t invited by someone who is alone and can’t invite", async () => {
+    const demo = createDemoSource()
+
+    const { page } = await openApp("/team", {
+      source: {
+        listTeam: async () => (await demo.listTeam()).slice(0, 1),
+        listCompanyTeams: async () => ({ ...(await demo.listCompanyTeams()), canChange: false })
+      }
+    })
+
+    await expect.poll(isShown(page.getByText("An admin can invite the people who own components."))).toBe(true)
     expect(await page.getByRole("button", { name: "Invite people" }).count()).toBe(0)
   })
 

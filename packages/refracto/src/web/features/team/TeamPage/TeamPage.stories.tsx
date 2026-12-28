@@ -30,6 +30,23 @@ export const JustYou: Story = {
   }
 }
 
+export const ReviewsToLookAt: Story = {
+  parameters: {
+    source: (demo: ReviewSource): Partial<ReviewSource> => ({
+      listCompanyTeams: async () => ({ ...(await demo.listCompanyTeams()), canChange: false })
+    })
+  }
+}
+
+export const JustYouWithoutInviting: Story = {
+  parameters: {
+    source: (demo: ReviewSource): Partial<ReviewSource> => ({
+      listTeam: async () => (await demo.listTeam()).slice(0, 1),
+      listCompanyTeams: async () => ({ ...(await demo.listCompanyTeams()), canChange: false })
+    })
+  }
+}
+
 export const NotAvailableYet: Story = {
   parameters: {
     source: () => ({

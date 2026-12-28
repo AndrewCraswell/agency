@@ -52,7 +52,8 @@ export function createDemoPeople(
   components: readonly ComponentReference[],
   members: ReadonlySet<string>
 ): Pick<ReviewSource, "findPeople" | "loadGroup" | "loadPerson"> {
-  const listKnown = () => [...people, ...guests.filter(({ id }) => members.has(id))]
+  // A mention can also find someone who isn't in the company yet, but nobody who was removed from it.
+  const listKnown = () => [...people, ...guests].filter(({ id, canOpenProject }) => !canOpenProject || members.has(id))
 
   return {
     async findPeople(text) {
@@ -68,7 +69,7 @@ export function createDemoPeople(
       }
     },
     async loadPerson(id) {
-      const person = listKnown().find((candidate) => candidate.id === id)
+      const person = [...people, ...guests].find((candidate) => candidate.id === id)
 
       return person ? { ...person, components: components.filter(({ owner }) => owner?.id === id) } : null
     },

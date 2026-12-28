@@ -47,6 +47,8 @@ export interface DemoTeamsOptions {
   me: string
   /** What people can do. Everyone who isn't in it reviews. */
   roles: ReadonlyMap<string, CompanyRole>
+  /** Everyone who can be in a team. */
+  members: ReadonlySet<string>
   readCompany: () => string
   listProjects: () => readonly PlacedProject[]
   placeProject: (id: string, place: Pick<PlacedProject, "isOpenToEveryone" | "teamIds">) => void
@@ -70,7 +72,7 @@ export const crowdTeamIds = range(CROWD_TEAM_COUNT).map((index) => `team-${index
 
 /** The company's teams. Changes stay until the page is loaded again. */
 export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
-  const { isCrowded, me, roles, readCompany, listProjects, placeProject } = options
+  const { isCrowded, me, roles, members, readCompany, listProjects, placeProject } = options
 
   const crowd = isCrowded
     ? crowdTeamIds.map((id, index) => ({ id, name: `Team ${index + 1}`, people: ["robert"] }))
@@ -92,6 +94,14 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
   function refuseTaken(name: string, ownId?: string) {
     if (teams.some((team) => team.id !== ownId && team.name.toLowerCase() === name.toLowerCase())) {
       throw new Error(`There is already a team called ${name}.`)
+    }
+  }
+
+  function refuseStrangers(personIds: readonly string[]) {
+    const stranger = personIds.find((id) => !members.has(id))
+
+    if (stranger) {
+      throw new Error(`Invite ${findPerson(stranger).name} to ${readCompany()} first.`)
     }
   }
 
@@ -199,6 +209,7 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
       listCompanyProjects: async () => listProjects().map(({ project }) => describeChoice(project)),
       async createTeam({ name, personIds, projectIds }) {
         refuseTaken(name)
+        refuseStrangers(personIds)
         madeCount += 1
         const id = `made-${madeCount}`
         const position = Math.max(...teams.map((team) => team.position), -1) + 1
@@ -219,6 +230,8 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
         teams = teams.filter((team) => team.id !== id)
       },
       async addTeamPeople(id, personIds) {
+        refuseStrangers(personIds)
+
         change(id, ({ people }) => ({
           people: [...people, ...personIds.filter((personId) => !people.includes(personId))]
         }))

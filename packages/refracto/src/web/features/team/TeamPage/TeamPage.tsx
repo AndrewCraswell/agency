@@ -48,7 +48,7 @@ export function TeamPage() {
               Review rules
             </Button>
           )}
-          {(isReviews ? hasReviewActions : company?.canChange) && <InviteDialog />}
+          {company?.canChange && (!isReviews || hasReviewActions) && <InviteDialog />}
         </>
       }
     >
@@ -64,7 +64,7 @@ export function TeamPage() {
           <Tab value="teams">Teams</Tab>
         </TabList>
       )}
-      {isReviews && <ReviewsTab />}
+      {isReviews && <ReviewsTab canInvite={company?.canChange ?? false} />}
       {tab === "people" && <PeopleTab />}
       {tab === "teams" && <TeamsTab />}
     </Page>
