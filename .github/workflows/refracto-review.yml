@@ -192,7 +192,7 @@ jobs:
       # The main branch starts without its old images, so that the cache it saves holds no outdated ones.
       - &get-images
         name: Get the approved images
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'push'
         uses: actions/cache/restore@v6
         with:
           path: ${{ inputs.folder }}/.refracto/images

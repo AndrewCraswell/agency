@@ -226,6 +226,28 @@ export type SetupPullRequest =
   /** The repository's rules are against a new branch. */
   | { kind: "branchRefused" }
 
+/** A branch that a run can start for, with its newest commit. */
+export interface Branch {
+  name: string
+  isMain: boolean
+  title: string
+  author: Person | null
+  committedAt: string
+}
+
+/** Whether a run started again, or who stands in the way. */
+export type RunAgainResult =
+  | { kind: "started"; runId: string }
+  /** The same as for a pull request. */
+  | Extract<SetupPullRequest, { kind: "notAllowed" }>
+
+export type StartRunResult =
+  | RunAgainResult
+  /** Nobody can start the workflow by hand yet. A pull request that changes this can be open already. */
+  | { kind: "needsTrigger"; pullRequest: PullRequestLink | null }
+  /** The main branch has a newer workflow, which people can start by hand. */
+  | { kind: "outdatedBranch"; mainBranch: string }
+
 /** What is left once a project has its first pictures. Null stands for what nobody knows, or what hasn't happened yet. */
 export interface LastSteps {
   /** When the first pictures were approved, and by whom. */

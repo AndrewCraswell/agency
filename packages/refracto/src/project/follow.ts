@@ -247,6 +247,11 @@ export async function followRun(options: FollowOptions): Promise<void> {
     await pullRequests.comment(run, content, { isOnlyUpdate: true })
     report({ type: "nothingToSave" })
 
+    // Someone started it from the dashboard, which has waited for it since.
+    if (await records.started?.load(id)) {
+      await records.started?.save({ ...started, isUploadingStorybook: false, hasStopped: true }).catch(failOnStorage)
+    }
+
     return
   }
 

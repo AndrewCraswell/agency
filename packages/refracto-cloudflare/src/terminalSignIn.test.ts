@@ -48,6 +48,9 @@ const forge: RepositoryHost = {
   checkProof: async () => null,
   files: () => ({ list: async () => [], read: async () => "", commit: async () => ({ isSaved: true }) }),
   proposals: () => ({ find: async () => null, open: async () => ({ kind: "branchRefused" }) }),
+  workflowRuns: () => {
+    throw new Error("Nothing here starts a run.")
+  },
   repositories: () => repositoriesWith()
 }
 

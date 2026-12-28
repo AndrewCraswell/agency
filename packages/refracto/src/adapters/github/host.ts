@@ -5,6 +5,7 @@ import { githubBranchFiles } from "./branchFiles.ts"
 import { checkGithubProof } from "./proof.ts"
 import { githubProposals } from "./proposals.ts"
 import { githubRepositories } from "./repositories.ts"
+import { githubWorkflowRuns } from "./workflowRuns.ts"
 
 const NOT_SIGNED_IN = 401
 const TOO_MANY_REQUESTS = 429
@@ -45,6 +46,7 @@ export function githubHost({ apiUrl }: { apiUrl?: string } = {}): RepositoryHost
     checkProof: checkGithubProof,
     files: (token, repository) => githubBranchFiles({ repository, readToken: async () => token, apiUrl }),
     proposals: (token, repository) => githubProposals({ repository, readToken: async () => token, apiUrl }),
+    workflowRuns: (token, repository) => githubWorkflowRuns({ repository, readToken: async () => token, apiUrl }),
     repositories: (token) => githubRepositories({ readToken: async () => token, apiUrl })
   }
 }

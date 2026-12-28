@@ -133,7 +133,7 @@ isn't available.
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Starting a run, and running again | A message says that it isn't available | Start the engine from the server, on this computer or through CI |
+| Starting a run, and running again, in an app on your own computer | A message says that it isn't available. The hosted dashboard can do both on GitHub | Start the engine from the server |
 | The branch that a run was compared with | Left out of the run's details | Save the branch of the baselines with the run |
 | Progress while a run captures | "Taking pictures" and a bar without numbers. On your own computer, a run appears once it has finished | Save how many stories are done, and the finished pictures, as `StartedRun`. The machines that capture have no keys, so the results have to reach the dashboard another way, such as one artifact for each group of stories |
 | Runs that couldn't finish, and their full log | The dashboard doesn't list them, and their page only says that they didn't finish. The pull request links to the log on GitHub | Save the run with its error and log |

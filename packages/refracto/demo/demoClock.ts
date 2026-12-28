@@ -5,6 +5,7 @@ const TIME_FIELDS = new Set([
   "approvedAt",
   "changedAt",
   "checkedAt",
+  "committedAt",
   "createdAt",
   "expiresAt",
   "joinedAt",
