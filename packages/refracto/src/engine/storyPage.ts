@@ -221,6 +221,8 @@ export async function openStoryPage(
         // The next story gets the screen of its mode again.
         currentMode = undefined
         await page.setViewportSize(readiness.viewport)
+        // It can have saved something by now, such as that someone closed a message.
+        await withLimit(clearStorage(), timeoutMs)
         requests.reset()
 
         return await openStory(url, stillness, readiness.viewport)
