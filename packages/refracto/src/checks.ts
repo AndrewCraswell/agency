@@ -18,6 +18,14 @@ export const DEFAULT_CHECKS: Checks = { ignoreBelowPercent: 0, flakyAfterRuns: n
 /** Where they are, from the project's folder. The folder with the approved pictures has nothing but those. */
 export const CHECKS_FILE = ".refracto/settings.json"
 
+/** Says which file someone has to repair. Trying again wouldn't help. */
+export class ChecksFileError extends Error {
+  constructor(source: string, cause: unknown) {
+    super(`Refracto can’t read the settings in ${source}. Check the file for typing mistakes.`, { cause })
+    this.name = "ChecksFileError"
+  }
+}
+
 /** Reads the file, or takes what applies without one. `source` says where it is, for the person who has to repair it. */
 export function parseChecks(content: string | null, source: string): Checks {
   if (content === null) {
@@ -27,9 +35,7 @@ export function parseChecks(content: string | null, source: string): Checks {
   try {
     return { ...DEFAULT_CHECKS, ...checksSchema.partial().parse(JSON.parse(content)) }
   } catch (error) {
-    throw new Error(`Refracto can't read the settings in ${source}. Check the file for typing mistakes.`, {
-      cause: error
-    })
+    throw new ChecksFileError(source, error)
   }
 }
 
