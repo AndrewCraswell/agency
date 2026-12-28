@@ -29,6 +29,7 @@ import { createDemoPeople } from "./demoPeople.ts"
 import { createDemoProjects } from "./demoProjects.ts"
 import { createDemoReviewers } from "./demoReviewers.ts"
 import { createDemoSettings } from "./demoSettings.ts"
+import { createDemoTeams, type PlacedProject } from "./demoTeams.ts"
 import type { DemoChange, DemoShot, DemoIssue, DemoRun, DemoComponent, DemoNotice } from "./fixtures.ts"
 import { createReplacedRun, replacedRunConversation } from "./replacedRun.ts"
 
@@ -98,10 +99,29 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   let settings = project.settings
   let details = createDemoDetails(project.name)
   const company = createDemoCompany()
+  /** Who can open the projects that someone moved. The demo's own project has that in its details. */
+  const places = new Map<string, Pick<PlacedProject, "isOpenToEveryone" | "teamIds">>()
+
+  const teams = createDemoTeams({
+    isCrowded,
+    me: project.me.id,
+    readCompany: company.readName,
+    listProjects: () => describeProjects().placed,
+    placeProject(id, place) {
+      if (id === details.id) {
+        details = { ...details, ...place }
+      } else {
+        places.set(id, place)
+      }
+    }
+  })
+
+  const listTeams = () => teams.list().map((team) => ({ ...pick(team, ["id", "name"]), isMine: teams.isMine(team) }))
 
   const newProjects = createDemoNewProjects({
     isCrowded,
     readCompany: company.readName,
+    listTeams,
     listProjects: () =>
       describeProjects()
         .search()
@@ -238,12 +258,14 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
   const describeProjects = () =>
     createDemoProjects({
-      ...pick(details, ["name", "folder", "teamIds"]),
+      ...pick(details, ["name", "folder", "isOpenToEveryone", "teamIds"]),
       storyCount: project.storyCount,
       runs: runs.map(describe),
       components: components.map(summarizeComponent),
       isCrowded,
       company: company.readName(),
+      teams,
+      places,
       created: newProjects.listCreated(),
       deleted: newProjects.deleted
     })
@@ -300,12 +322,13 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     loadTeamProjects: async (id) => toNow(describeProjects().loadTeam(id)),
     ...demoCompanies,
     ...company.actions,
+    ...teams.actions,
     loadCompany: async () => toNow(await company.actions.loadCompany()),
     ...newProjects.actions,
     listRepositories: async (accountId) => toNow(await newProjects.actions.listRepositories(accountId)),
     findStorybooks: async (repository) => toNow(await newProjects.actions.findStorybooks(repository)),
     loadProject: async () => ({ ...project, name: details.name, settings }),
-    loadProjectDetails: async () => ({ ...details, company: { ...details.company, name: company.readName() } }),
+    loadProjectDetails: async () => ({ ...details, company: { name: company.readName(), teams: listTeams() } }),
     async updateProject(change) {
       details = { ...details, ...change }
     },

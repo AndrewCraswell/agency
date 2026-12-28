@@ -12,20 +12,13 @@ import { describeTeam, sortProjects, type Team, type TeamOptions } from "../src/
 import type { Searchable } from "../src/review/source.ts"
 import data from "./data.ts"
 import { findPerson } from "./demoPeople.ts"
+import { crowdTeamIds, OWN_TEAM, type DemoTeam, type DemoTeams, type PlacedProject } from "./demoTeams.ts"
 
 const HOUR_MS = 60 * 60 * 1000
 
-/** How much more a crowded company has: projects in the first team, spread over fewer repositories, and other teams. */
+/** How much more a crowded company has: projects in the first team, spread over fewer repositories. */
 const CROWD_PROJECT_COUNT = 116
 const CROWD_REPOSITORY_COUNT = 36
-const CROWD_TEAM_COUNT = 14
-
-interface DemoTeam {
-  id: string
-  name: string
-  isMine: boolean
-  people: readonly string[]
-}
 
 export interface DemoProjectOutline {
   id: string
@@ -33,6 +26,7 @@ export interface DemoProjectOutline {
   repository: string
   folder?: string
   teamIds: readonly string[]
+  isOpenToEveryone?: boolean
   /** The components on its pictures, the top one first. A project without a run has none. */
   components?: readonly [string, string, string]
   storyCount?: number
@@ -43,6 +37,8 @@ export interface DemoProjectOutline {
 export interface DemoProjects {
   list: (text: string) => readonly CompanyProjects[]
   loadTeam: (id: string) => TeamDetails | null
+  /** Every project, with who can open it. */
+  placed: readonly PlacedProject[]
   /** Everything that a search can find. */
   search: () => Pick<Searchable, "projects" | "teams">
 }
@@ -51,9 +47,13 @@ export interface DemoProjectsOptions {
   name: string
   /** The company's name. */
   company: string
-  /** The folder and the teams of the demo's own project. */
+  /** The folder of the demo's own project, and who can open it. */
   folder: string
   teamIds: readonly string[]
+  isOpenToEveryone: boolean
+  teams: DemoTeams
+  /** Who can open the other projects, once someone changed that. */
+  places: ReadonlyMap<string, Pick<PlacedProject, "isOpenToEveryone" | "teamIds">>
   storyCount: number
   runs: readonly RunSummary[]
   components: readonly ComponentSummary[]
@@ -64,18 +64,8 @@ export interface DemoProjectsOptions {
   deleted: ReadonlySet<string>
 }
 
-export const OWN_TEAM = "design-systems"
 export const OWN_REPOSITORY = "contoso/web-ui"
 const NO_TEAM: Team = { id: "none", name: null, position: 0, isMine: false, people: [] }
-
-export const DEMO_TEAMS: readonly DemoTeam[] = [
-  { id: "booking", name: "Booking", isMine: true, people: ["ada", "daisy", "johnie"] },
-  { id: OWN_TEAM, name: "Design systems", isMine: true, people: ["ada", "kat", "mona"] },
-  { id: "internal-tools", name: "Internal tools", isMine: false, people: ["robert", "erik", "lydia"] },
-  { id: "loyalty", name: "Loyalty", isMine: false, people: ["erik", "kat"] },
-  { id: "payments", name: "Payments", isMine: true, people: ["ada", "johnie", "daisy"] },
-  { id: "storefront", name: "Storefront", isMine: false, people: ["mona", "johnie", "daisy"] }
-]
 
 const OUTLINES: readonly DemoProjectOutline[] = [
   {
@@ -215,27 +205,38 @@ const OUTLINES: readonly DemoProjectOutline[] = [
 
 /** The demo's own project, and others that only have a card, in a company with teams. */
 export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
-  const { isCrowded, created, deleted, company, folder, teamIds: ownTeamIds, ...own } = options
+  const {
+    isCrowded,
+    created,
+    deleted,
+    folder,
+    teamIds: ownTeamIds,
+    isOpenToEveryone,
+    teams: demoTeams,
+    company,
+    places
+  } = options
+
+  const own = pick(options, ["components", "name", "runs", "storyCount"])
   const outlines = [...created, ...OUTLINES, ...(isCrowded ? createCrowd() : [])]
 
   const projects = [
     {
       teamIds: ownTeamIds,
+      isOpenToEveryone,
       project: { ...describeOwnProject(own), repository: OWN_REPOSITORY, folder: folder || null }
     },
-    ...outlines.map((outline) => ({ teamIds: outline.teamIds, project: describeOutline(outline, own.components) }))
+    ...outlines.map((outline) => ({
+      teamIds: outline.teamIds,
+      isOpenToEveryone: outline.isOpenToEveryone ?? false,
+      ...places.get(outline.id),
+      project: describeOutline(outline, own.components)
+    }))
   ].filter(({ project }) => !deleted.has(project.id))
 
-  const crowdTeams = range(isCrowded ? CROWD_TEAM_COUNT : 0).map((index): DemoTeam => ({
-    id: crowdTeamId(index),
-    name: `Team ${index + 1}`,
-    isMine: false,
-    people: ["robert"]
-  }))
-
-  const teams = [...DEMO_TEAMS, ...crowdTeams].map((team, position) => ({
+  const teams = demoTeams.list().map((team: DemoTeam) => ({
     ...team,
-    position,
+    isMine: demoTeams.isMine(team),
     people: team.people.map(findPerson).map(({ id, name }) => ({ id, name }))
   }))
 
@@ -264,6 +265,7 @@ export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
       }),
       teams: ownFirst.map((team) => ({ ...omit(describe(team, { showsAll: true }), ["projects"]), company: null }))
     }),
+    placed: projects,
     list: (text) => [
       {
         id: "contoso",
@@ -281,8 +283,6 @@ export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
   }
 }
 
-const crowdTeamId = (index: number) => `team-${index + 1}`
-
 function createCrowd(): DemoProjectOutline[] {
   const finished = OUTLINES.filter(({ newestRun }) => newestRun)
   // What needs a review comes first, so without this step those projects would all look the same.
@@ -298,12 +298,12 @@ function createCrowd(): DemoProjectOutline[] {
       repository: `contoso/service-${(index % CROWD_REPOSITORY_COUNT) + 1}`,
       teamIds: [OWN_TEAM]
     })),
-    ...range(CROWD_TEAM_COUNT).map((index) => ({
+    ...crowdTeamIds.map((teamId, index) => ({
       ...finished[index % finished.length]!,
       id: `app-${index}`,
       name: `Contoso app ${index + 1}`,
       repository: `contoso/app-${index + 1}`,
-      teamIds: [crowdTeamId(index)]
+      teamIds: [teamId]
     }))
   ]
 }

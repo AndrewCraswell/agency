@@ -59,6 +59,19 @@ export const newDomainSchema = z.object({
   name: z.string().refine((name) => readDomain(name).domain === name, "This domain can’t belong to a company.")
 })
 
+export const teamNameSchema = z.object({ name: z.string().trim().min(1) })
+export const personIdsSchema = z.object({ personIds: z.array(z.string()) })
+export const projectIdsSchema = z.object({ projectIds: z.array(z.string()) })
+
+export const newTeamSchema = z.object({
+  ...teamNameSchema.shape,
+  ...personIdsSchema.shape,
+  ...projectIdsSchema.shape
+})
+
+export const deletedTeamSchema = z.object({ opensTo: z.enum(["admins", "everyone"]) })
+export const teamApprovalSchema = z.object({ approval: z.enum(["can", "must"]) })
+
 export const projectChangeSchema = z
   .object({
     name: z.string().trim().min(1),
