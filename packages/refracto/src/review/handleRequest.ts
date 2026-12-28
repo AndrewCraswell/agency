@@ -1,6 +1,7 @@
 import { match, P } from "ts-pattern"
 import { z } from "zod"
 import { NotImplementedError } from "./notImplemented.ts"
+import { NotStartedError } from "./notStartedError.ts"
 import { ProjectTakenError } from "./projectTaken.ts"
 import { ReplacedRunError } from "./replacedRunError.ts"
 import { ReviewRefusedError } from "./reviewRefused.ts"
@@ -180,6 +181,8 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 
         return Response.json(await source.startRun(branch))
       })
+      .with(["GET", "branches"], async () => Response.json(await source.findBranches(searchParams.get("text") ?? "")))
+      .with(["POST", "branches", "pull-request"], async () => Response.json(await source.openStartPullRequest()))
       .with(["GET", "runs", P.string], async ([, , id]) => jsonOrMissing(await source.loadRun(id)))
       .with(["POST", "runs", P.string, "again"], async ([, , id]) => Response.json(await source.runAgain(id)))
       .with(["POST", "runs", P.string, "review"], async ([, , id]) =>
@@ -261,7 +264,7 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       return sendProblem(400, z.prettifyError(error))
     }
 
-    if (error instanceof ReplacedRunError) {
+    if (error instanceof NotStartedError || error instanceof ReplacedRunError) {
       return sendProblem(409, error.message)
     }
 

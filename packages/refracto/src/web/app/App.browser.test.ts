@@ -98,11 +98,10 @@ describe("in one of many projects", () => {
 
 describe("what isn’t built yet", () => {
   it("says so when someone tries it, and stays where it was", async () => {
-    const { page } = await openApp("/runs", { source: { startRun: async () => notImplemented("startRun") } })
+    const { page } = await openApp("/runs", { source: { findBranches: async () => notImplemented("startRun") } })
     await page.getByText("All runs").waitFor()
 
     await page.getByRole("button", { name: "Start a run" }).click()
-    await page.getByRole("button", { name: "Start run" }).click()
 
     await expect.poll(isShown(page.getByText("Starting a run from here isn’t available yet"))).toBe(true)
     await expect.poll(pathOf(page)).toBe("/runs")

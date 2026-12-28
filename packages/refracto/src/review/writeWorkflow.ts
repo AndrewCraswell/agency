@@ -1,11 +1,17 @@
 const ACTION = "betterapps-hq/refracto-action/.github/workflows/review.yml@v0"
 const USUAL_INDENT = "  "
 
+/** What lets people start a workflow by hand. */
+const MANUAL_START = "workflow_dispatch"
+
 /** Text that YAML reads as it is, such as a branch or a web address. Everything else gets quotes. */
 const PLAIN_VALUE = /^(?:https:\/\/)?[A-Za-z_][\w./@-]*$/
 
 /** YAML reads these as something else than text. */
 const YAML_WORD = /^(?:null|true|false|yes|no|on|off|y|n)$/i
+
+/** The line that starts the list of triggers, with everything that stands on it. */
+const TRIGGERS = /^((?:on|"on"|'on')\s*:)\s*(.*?)(\s+#.*)?$/
 
 export interface WorkflowOptions {
   /** Empty for the top of the repository. */
@@ -97,6 +103,63 @@ function readSetting(line: string, name: string): string | null {
   return key === name ? value : null
 }
 
+/** Whether people can start this workflow by hand. */
+export function hasManualStart(file: string): boolean {
+  const lines = file.split(/\r?\n/)
+  const { start, end } = findTriggers(lines)
+  const triggers = lines.slice(start, end).map((line) => line.replace(/(?:^|\s)#.*$/, ""))
+
+  return triggers.some((line) => new RegExp(`\\b${MANUAL_START}\\b`).test(line))
+}
+
+/** Lets people start the workflow by hand, and leaves everything else in the file as it is. */
+export function allowManualStart(file: string): string {
+  if (hasManualStart(file)) {
+    return file
+  }
+
+  const lines = file.split(/\r?\n/)
+  const { start, end } = findTriggers(lines)
+  const [, key = "", value = "", comment = ""] = TRIGGERS.exec(lines[start] ?? "") ?? []
+  const withList = (list: string) => lines.with(start, `${key} ${list}${comment}`)
+  const join = (changed: readonly string[]) => changed.join(file.includes("\r\n") ? "\r\n" : "\n")
+
+  if (!key) {
+    return file
+  }
+
+  if (value.startsWith("{")) {
+    return join(withList(value.replace(/^\{\s*/, `{ ${MANUAL_START}: {}, `)))
+  }
+
+  if (value.startsWith("[")) {
+    return join(withList(value.replace(/^\[\s*/, `[${MANUAL_START}, `)))
+  }
+
+  if (value) {
+    return join(withList(`[${value}, ${MANUAL_START}]`))
+  }
+
+  const [, indent = USUAL_INDENT, dash = ""] =
+    lines
+      .slice(start + 1, end)
+      .map((line) => /^(\s*)(- )?[^\s#]/.exec(line))
+      .find(Boolean) ?? []
+
+  return join(lines.toSpliced(end, 0, `${indent}${dash}${MANUAL_START}${dash ? "" : ":"}`))
+}
+
+/** Finds the lines that say when the workflow starts. The first one says "on". */
+function findTriggers(lines: readonly string[]): { start: number; end: number } {
+  const start = lines.findIndex((line) => TRIGGERS.test(line))
+  // A list can be as far out as the line that it belongs to.
+  const next = lines.findIndex((line, index) => index > start && /^[^\s#-]/.test(line))
+  const isInside = (index: number) => index >= start && (next === -1 || index < next)
+  const last = lines.findLastIndex((line, index) => isInside(index) && /^\s*[^\s#]/.test(line))
+
+  return start === -1 ? { start: 0, end: 0 } : { start, end: last + 1 }
+}
+
 export function joinLines(lines: readonly WorkflowLine[]): string {
   return `${lines.map(({ text }) => text).join("\n")}\n`
 }
@@ -109,6 +172,8 @@ function writeNewFile(options: WorkflowOptions): WorkflowLine[] {
     "  pull_request:",
     "  push:",
     `    branches: [${quote(options.mainBranch)}]`,
+    // Lets people start a run from the dashboard.
+    `  ${MANUAL_START}:`,
     "",
     "permissions:",
     "  contents: read",

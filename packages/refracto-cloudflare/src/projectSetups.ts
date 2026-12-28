@@ -32,6 +32,7 @@ import {
   type Refusal
 } from "./projectAccess.ts"
 import type { DoLater } from "./projectLists.ts"
+import { findSettingsUrl } from "./repositorySettings.ts"
 import { refuse } from "./sameSite.ts"
 import { readSetupRole } from "./setupRole.ts"
 import type { Reviewer } from "./signIn.ts"
@@ -193,13 +194,7 @@ export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
       return { kind: "branchRefused" }
     }
 
-    const owner = repository.split("/")[0]?.toLowerCase()
-    const accounts = await repositories.listAccounts()
-
-    return {
-      kind: "notAllowed",
-      settingsUrl: accounts.find((account) => account.name.toLowerCase() === owner)?.settingsUrl ?? null
-    }
+    return { kind: "notAllowed", settingsUrl: await findSettingsUrl(repositories, repository) }
   }
 
   async function answerPullRequest(id: string, reviewer: Reviewer, request: Request): Promise<Response> {
