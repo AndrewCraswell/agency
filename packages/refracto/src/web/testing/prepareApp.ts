@@ -6,7 +6,7 @@ import { chromium, type Browser, type Locator, type Page } from "playwright"
 import { build } from "vite"
 import { afterAll, beforeAll, onTestFinished } from "vite-plus/test"
 import { createDemoSource } from "../../../demo/createDemoSource.ts"
-import { demoSignIn } from "../../../demo/demoSignIn.ts"
+import { createDemoSignIn } from "../../../demo/demoSignIn.ts"
 import { serveReview } from "../../review/server.ts"
 import type { ReviewSource } from "../../review/source.ts"
 import type { SignInAnswers } from "../../review/withoutSignIn.ts"
@@ -45,7 +45,7 @@ export function prepareApp() {
   }, 60_000)
 
   return async function openApp(url: string, options: OpenAppOptions = {}) {
-    const { theme = "light", width = 1440, signIn = demoSignIn } = options
+    const { theme = "light", width = 1440, signIn = createDemoSignIn() } = options
     const source: ReviewSource = { ...createDemoSource(), ...options.source }
     const server = await serveReview({ source, signIn, appDir, port: 0 })
     const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" })

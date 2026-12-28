@@ -1,7 +1,7 @@
 import { mergeClasses } from "@fluentui/react-components"
 import type { Picture } from "../../../../review/model.ts"
-import { PictureSpread } from "../../../shared/components/PictureSpread/PictureSpread.tsx"
-import { StorybookLogo } from "../../../shared/components/StorybookLogo/StorybookLogo.tsx"
+import { PictureSpread } from "../PictureSpread/PictureSpread.tsx"
+import { StorybookLogo } from "../StorybookLogo/StorybookLogo.tsx"
 import { useProjectPicturesStyles } from "./ProjectPictures.styles.ts"
 
 export interface ProjectPicturesProps {

@@ -4,7 +4,7 @@ import { NotImplementedError } from "./notImplemented.ts"
 export type SignInAnswers = (request: Request) => Promise<Response>
 
 /** What the app asks for. A browser opens the other addresses. */
-const QUESTIONS = new Set(["/auth/email", "/auth/ways"])
+const QUESTIONS = new Set(["/auth/account", "/auth/email", "/auth/ways"])
 
 /** The review on someone's own computer has no sign-in yet, so its pages say that. */
 export const withoutSignIn: SignInAnswers = async ({ method, url }) => {

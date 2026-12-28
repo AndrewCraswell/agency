@@ -1,6 +1,6 @@
 import type { ProjectSummary } from "../../../../review/model.ts"
 import { CardGrid } from "../../../shared/components/CardGrid/CardGrid.tsx"
-import { ProjectCard } from "./ProjectCard.tsx"
+import { ProjectCard } from "../../../shared/components/ProjectCard/ProjectCard.tsx"
 
 export interface ProjectGridProps {
   projects: readonly ProjectSummary[]

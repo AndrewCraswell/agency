@@ -1,8 +1,8 @@
 import { makeStyles, tokens } from "@fluentui/react-components"
-import { PHONE } from "../../../../shared/media.ts"
-import { BEAM } from "../../../../shared/surfaces.ts"
+import { PHONE } from "../../media.ts"
+import { BEAM } from "../../surfaces.ts"
 
-export const useFirstProjectStyles = makeStyles({
+export const useBeamBannerStyles = makeStyles({
   provider: { background: "transparent", minWidth: "0" },
   card: {
     display: "grid",

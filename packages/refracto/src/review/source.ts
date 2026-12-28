@@ -145,6 +145,8 @@ export interface ReviewSource {
   loadProject(): Promise<Project>
   /** Says where reviews go, and whether the person can send one. */
   loadReviewAccess(): Promise<ReviewAccess>
+  /** The same for any project. Null when there is no such project, or when the person can't open it. */
+  loadAccessTo(id: string): Promise<ReviewAccess | null>
   /** What is left to set up. Null where nothing is. */
   loadLastSteps(): Promise<LastSteps | null>
   /** Reads everything at once, because people search while they type. */

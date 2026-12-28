@@ -324,16 +324,31 @@ it("says before a review whether someone can send one, and where it goes", async
 
   const place = { repository: { name: "ada/shop", url: "https://github.com/ada/shop" }, folder: "apps/shop" }
 
-  expect(await ask("ada")).toEqual({ ...place, refusal: null })
+  expect(await ask("ada")).toEqual({ ...place, refusal: null, isUnknown: false })
   expect(await ask("bob")).toEqual({
     ...place,
-    refusal: { reason: "cannotPush", message: "Only people who can push to ada/shop can review its changes." }
+    refusal: { reason: "cannotPush", message: "Only people who can push to ada/shop can review its changes." },
+    isUnknown: false
   })
   expect((await send("/api/review-access", "eve")).status).toBe(403)
 
   // Nobody can tell then, so the page doesn't say that they can't.
   trouble.status = 502
-  expect(await ask("bob")).toEqual({ ...place, refusal: null })
+  expect(await ask("bob")).toEqual({ ...place, refusal: null, isUnknown: true })
+})
+
+it("tells what someone may do in a project before they open it", async () => {
+  const { send, trouble } = await openDashboard()
+  const ask = async (person: string) => (await send("/api/projects/shop/review-access", person)).json()
+
+  expect(await ask("ada")).toMatchObject({ refusal: null, isUnknown: false })
+  expect(await ask("bob")).toMatchObject({ refusal: { reason: "cannotPush" }, isUnknown: false })
+  expect((await send("/api/projects/shop/review-access", "eve")).status).toBe(403)
+  expect((await send("/api/projects/rival/review-access", "ada")).status).toBe(404)
+  expect((await send("/api/projects/shop/review-access")).status).toBe(401)
+
+  trouble.status = 500
+  expect(await ask("ada")).toMatchObject({ refusal: null, isUnknown: true })
 })
 
 it("commits an approval to the pull request's branch in the reviewer's name", async () => {

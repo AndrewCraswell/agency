@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth"
+import { refuse } from "./sameSite.ts"
 import type { SignIn } from "./signIn.ts"
 import { findPage, signInProblem } from "./signInProblem.ts"
 
@@ -8,6 +9,9 @@ const PROBLEM = "/auth/problem"
 
 /** The button on the app's page for signing in leads here. */
 const GITHUB = "/auth/github"
+
+/** The app asks here which accounts someone has connected. */
+const ACCOUNT = "/auth/account"
 
 export interface GithubSignInOptions {
   /** The dashboard's own address, such as `https://refracto.example.com`. */
@@ -62,6 +66,10 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
 
       if (url.pathname === GITHUB && request.method === "GET") {
         return leave(request.headers, findPage(url.searchParams.get("page"), address))
+      }
+
+      if (url.pathname === ACCOUNT) {
+        return refuse(404, "People sign in with GitHub here, so there are no accounts to connect.")
       }
 
       return url.pathname === PROBLEM ? signInProblem(url) : auth.handler(request)

@@ -1,13 +1,18 @@
 import { Body2, FluentProvider, Title1, webDarkTheme, webLightTheme } from "@fluentui/react-components"
 import { useMediaQuery } from "@mantine/hooks"
-import { samples } from "../../../../shared/components/PictureFan/samples.ts"
-import { PictureSpread } from "../../../../shared/components/PictureSpread/PictureSpread.tsx"
-import { PHONE_QUERY } from "../../../../shared/media.ts"
-import { NewProjectButton } from "../../components/NewProjectButton.tsx"
-import { useFirstProjectStyles } from "./FirstProject.styles.ts"
+import type { ReactNode } from "react"
+import type { Picture } from "../../../../review/model.ts"
+import { PHONE_QUERY } from "../../media.ts"
+import { PictureSpread } from "../PictureSpread/PictureSpread.tsx"
+import { useBeamBannerStyles } from "./BeamBanner.styles.ts"
 
-/** The clearest one first, so that it lies on top. */
-const SHEETS = [samples.dialog, samples.card, samples.dropdown, samples.buttons, samples.tabs]
+export interface BeamBannerProps {
+  title: string
+  children: ReactNode
+  action: ReactNode
+  /** The clearest one first, so that it lies on top. They only decorate the banner. */
+  pictures: readonly Picture[]
+}
 
 /** Around the words, the outer ones reach over the edge of the card. */
 const PLACES = [
@@ -26,9 +31,9 @@ const PHONE_PLACES = [
   { left: "31%", top: "88%", width: 190, height: 70, maxWidth: "52%", rotation: -4 }
 ]
 
-/** The one thing to do in a company without any projects. */
-export function FirstProject() {
-  const classes = useFirstProjectStyles()
+/** The one thing to do on a page that has nothing else yet. */
+export function BeamBanner({ title, children, action, pictures }: BeamBannerProps) {
+  const classes = useBeamBannerStyles()
   const isPhone = useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false })
 
   return (
@@ -36,17 +41,15 @@ export function FirstProject() {
       <div className={classes.card}>
         <div className={classes.words}>
           <Title1 as="h2" className={classes.title}>
-            Start with your Storybook
+            {title}
           </Title1>
-          <Body2>
-            Refracto takes a picture of every story. After that, each pull request shows you only what moved.
-          </Body2>
+          <Body2>{children}</Body2>
           <FluentProvider theme={webLightTheme} className={classes.provider}>
-            <NewProjectButton size="large" />
+            {action}
           </FluentProvider>
         </div>
         <PictureSpread
-          sheets={SHEETS.map((picture) => ({ picture }))}
+          sheets={pictures.map((picture) => ({ picture }))}
           places={isPhone ? PHONE_PLACES : PLACES}
           className={classes.pictures}
           sheetClassName={classes.sheet}
