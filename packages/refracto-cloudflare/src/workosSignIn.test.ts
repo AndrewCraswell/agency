@@ -126,7 +126,7 @@ it.each([
     email: ADA.email,
     accounts: new Map()
   })
-  expect(session.readCookies()).toEqual([])
+  expect(session.readHeaders()).toEqual([])
 })
 
 it("leads only people from GitHub somewhere else first", async () => {
@@ -350,14 +350,14 @@ it("renews a session, also for requests that left with the old cookie", async ()
   const answers = await Promise.all([1, 2, 3].map(() => readSession(old.clone())))
   const later = await readSession(old.clone())
 
-  for (const { reviewer, readCookies } of [...answers, later]) {
+  for (const { reviewer, readHeaders } of [...answers, later]) {
     expect(reviewer.email).toBe(ADA.email)
-    expect(readCookies()).toEqual([expect.stringContaining("HttpOnly")])
+    expect(readHeaders()).toEqual([["set-cookie", expect.stringContaining("HttpOnly")]])
   }
 
-  browser.keepCookies(new Response(null, { headers: { "set-cookie": later.readCookies()[0]! } }))
+  browser.keepCookies(new Response(null, { headers: { "set-cookie": later.readHeaders()[0]![1] } }))
 
-  expect((await readSession(browser.toRequest("/runs"), openSignIn())).readCookies()).toEqual([])
+  expect((await readSession(browser.toRequest("/runs"), openSignIn())).readHeaders()).toEqual([])
 })
 
 it("asks people to sign in again when they have left the organization that they came in with", async () => {

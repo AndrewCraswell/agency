@@ -165,7 +165,7 @@ function openDashboard() {
         const accounts = unconnected.has(name ?? "") ? new Map() : accountAt("forge.example", `@${name}`, name)
 
         return name
-          ? { reviewer: { id: people.get(name)!, name, email: emailOf(name), accounts }, readCookies: () => [] }
+          ? { reviewer: { id: people.get(name)!, name, email: emailOf(name), accounts }, readHeaders: () => [] }
           : null
       }
     },

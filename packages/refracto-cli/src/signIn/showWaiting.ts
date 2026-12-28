@@ -5,7 +5,7 @@ import type { Terminal } from "../terminal/terminal.ts"
 
 const FRAME_MS = 100
 
-type WaitingFacts = Pick<SignInView, "code" | "isBrowserOpen" | "link" | "page" | "secondsLeft">
+type WaitingFacts = Pick<SignInView, "code" | "isBrowserOpen" | "link" | "page" | "secondsLeft" | "title">
 
 /** Shows the code and the time that is left, until someone has answered. A file or another program gets it once. */
 export function showWaiting(facts: WaitingFacts, firstTerminal: Terminal, output: NodeJS.WriteStream) {

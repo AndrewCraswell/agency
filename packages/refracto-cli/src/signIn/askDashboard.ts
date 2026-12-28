@@ -1,4 +1,5 @@
 import { CommandError } from "@better-apps/refracto/commandError"
+import { CONNECTIONS_HEADER } from "@better-apps/refracto/review/terminalSignIn"
 import type { z } from "zod"
 
 const TIMEOUT_MS = 15_000
@@ -6,6 +7,8 @@ const TIMEOUT_MS = 15_000
 export interface DashboardQuestion {
   method?: "DELETE" | "GET" | "POST"
   token?: string
+  /** The person's connections, as `CONNECTIONS_HEADER` wants them. */
+  connections?: string
   body?: Readonly<Record<string, string | null>>
   timeoutMs?: number
 }
@@ -14,7 +17,7 @@ export interface DashboardQuestion {
 export async function askDashboard(
   address: string,
   path: string,
-  { method = "GET", token, body, timeoutMs = TIMEOUT_MS }: DashboardQuestion = {}
+  { method = "GET", token, connections, body, timeoutMs = TIMEOUT_MS }: DashboardQuestion = {}
 ): Promise<Response> {
   const headers = new Headers()
 
@@ -24,6 +27,10 @@ export async function askDashboard(
 
   if (token) {
     headers.set("authorization", `Bearer ${token}`)
+  }
+
+  if (connections) {
+    headers.set(CONNECTIONS_HEADER, connections)
   }
 
   const response = await fetch(new URL(path, address), {

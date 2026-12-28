@@ -63,7 +63,7 @@ it("sends people to GitHub, and remembers them when they come back", async () =>
 
   expect(session.reviewer).toMatchObject({ id: expect.any(String), name: "Ada Kowalski", email: "ada@example.com" })
   expect(await session.reviewer.accounts.get("github.com")?.findToken()).toBe("token-of-ada")
-  expect(session.readCookies()).toEqual([])
+  expect(session.readHeaders()).toEqual([])
 })
 
 it("doesn't sign anyone in who didn't start here", async () => {

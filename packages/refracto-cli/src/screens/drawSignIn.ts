@@ -10,6 +10,8 @@ const LARGE_CODE_ROWS = 18
 const INDENT = "    "
 
 export interface SignInView {
+  /** What saying yes does, such as `Sign in` or `Connect GitHub`. */
+  title: string
   /** Such as `WDJB-MJHT`. */
   code: string
   /** Where people type the code. */
@@ -38,7 +40,7 @@ export function drawSignIn(view: SignInView, terminal: Terminal): string[] {
   const address = style.text(view.page.replace("https://", ""), "new")
 
   page.line()
-  page.heading("Sign in")
+  page.heading(view.title)
   page.line()
   page.sentence(
     isBrowserOpen

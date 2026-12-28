@@ -1,4 +1,4 @@
-import { readCode, type TerminalProblem, type WaitingTerminal } from "../src/review/terminalSignIn.ts"
+import { readCode, TERMINAL_PAGE, type TerminalProblem, type WaitingTerminal } from "../src/review/terminalSignIn.ts"
 import type { SignInAnswers } from "../src/review/withoutSignIn.ts"
 
 /** The code that the demo takes. Every other one is wrong. */
@@ -7,7 +7,12 @@ export const DEMO_CODE = "418203"
 /** The code that the terminal in the demo shows. */
 export const DEMO_TERMINAL_CODE = "WDJB-MJHT"
 
-const DEMO_TERMINAL: WaitingTerminal = { computer: "ALEX-LAPTOP", system: "windows", secondsLeft: 300 }
+export const DEMO_TERMINAL: WaitingTerminal = {
+  computer: "ALEX-LAPTOP",
+  system: "windows",
+  secondsLeft: 300,
+  connects: null
+}
 
 const DEMO_EMAIL = "alex@contoso.com"
 const HAS_NAME_AND_HOST = /^[^@\s]+@[^@\s]+$/
@@ -76,6 +81,14 @@ export const demoSignIn: SignInAnswers = async (request) => {
 
   if (pathname === "/auth/terminal/code") {
     return Response.json(DEMO_TERMINAL)
+  }
+
+  if (pathname === "/auth/terminal/connection/leave") {
+    return Response.json({ address: `${TERMINAL_PAGE}?connection=connecting` })
+  }
+
+  if (pathname === "/auth/terminal/connection/state") {
+    return Response.json({ state: "connected", account: CONNECTION.account, problem: null })
   }
 
   if (pathname === "/auth/code" && !HAS_NAME_AND_HOST.test(email ?? "")) {

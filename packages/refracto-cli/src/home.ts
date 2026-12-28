@@ -2,7 +2,8 @@ import { z } from "zod"
 import { findProject, type FoundProject } from "./project/findProject.ts"
 import { drawHome, type HomeRun, type HomeView } from "./screens/drawHome.ts"
 import { readAccount } from "./signIn/account.ts"
-import { askDashboard, readAnswer } from "./signIn/askDashboard.ts"
+import { askAs } from "./signIn/askAs.ts"
+import { readAnswer } from "./signIn/askDashboard.ts"
 import { systemKeys } from "./signIn/keyStore.ts"
 import { readSignIn, type SavedSignIn } from "./signIn/savedSignIn.ts"
 import { readTerminal } from "./terminal/readTerminal.ts"
@@ -51,7 +52,7 @@ async function readHome({ keys, now }: typeof PARTS): Promise<HomeView | null> {
     return null
   }
 
-  const [account, found] = await Promise.all([readAccount(signIn, TIMEOUT_MS), findWithRuns(signIn)])
+  const [account, found] = await Promise.all([readAccount(signIn, { timeoutMs: TIMEOUT_MS }), findWithRuns(signIn)])
 
   if (!found) {
     return null
@@ -81,9 +82,9 @@ async function findWithRuns(
     return null
   }
 
-  const { address, token } = signIn
+  const { address } = signIn
   const path = `/projects/${project.id}/api/runs`
-  const response = await askDashboard(address, path, { token, timeoutMs: TIMEOUT_MS })
+  const response = await askAs(signIn, path, { timeoutMs: TIMEOUT_MS })
 
   return { project, runs: await readAnswer(response, runsSchema, address) }
 }
