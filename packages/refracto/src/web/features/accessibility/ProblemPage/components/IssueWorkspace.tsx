@@ -1,5 +1,5 @@
 import { Badge, Body1, Button, Subtitle1 } from "@fluentui/react-components"
-import { ChevronLeft20Regular, ChevronRight20Regular, Copy20Regular } from "@fluentui/react-icons"
+import { ChevronDown20Regular, ChevronUp20Regular, Copy20Regular } from "@fluentui/react-icons"
 import { useClipboard } from "@mantine/hooks"
 import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
@@ -119,10 +119,10 @@ export function IssueWorkspace({ problems, problem, issue }: IssueWorkspaceProps
       >
         <IssueStage problem={problem} issue={issue} view={canCompare ? view : "side"}>
           <Hint label="Previous (K)">
-            <Button appearance="subtle" icon={<ChevronLeft20Regular />} onClick={() => move(-1)} />
+            <Button appearance="subtle" icon={<ChevronUp20Regular />} onClick={() => move(-1)} />
           </Hint>
           <Hint label="Next (J)">
-            <Button appearance="subtle" icon={<ChevronRight20Regular />} onClick={() => move(1)} />
+            <Button appearance="subtle" icon={<ChevronDown20Regular />} onClick={() => move(1)} />
           </Hint>
           <Button
             appearance="primary"
