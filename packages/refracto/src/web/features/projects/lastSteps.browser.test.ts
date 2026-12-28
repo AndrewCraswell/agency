@@ -31,6 +31,15 @@ describe("the last steps", () => {
     await expect.poll(pathOf(page)).toBe(PAGE)
   })
 
+  it("say so when their project didn’t load", async () => {
+    const { page } = await openApp(PAGE, {
+      source: { ...withSteps().source, loadProject: () => Promise.reject(new Error("The database is busy.")) }
+    })
+
+    await expect.poll(isShown(page.getByRole("heading", { name: "This project didn’t load" }))).toBe(true)
+    await expect.poll(isShown(page.getByRole("button", { name: "Try again" }))).toBe(true)
+  })
+
   it("lead to the pull request, and then to the branch rules", async () => {
     const { page } = await openApp(PAGE, withSteps())
     const rules = page.getByRole("link", { name: "Open branch rules" })

@@ -128,6 +128,14 @@ it("doesn’t count what waits because someone rejected another picture", async 
   expect((await read({ runs: [{ ...approvedRun, results }] }))?.approval).toBeNull()
 })
 
+it("doesn’t take a run of a few named stories for one after the first pictures", async () => {
+  const waiting = { ...run, results: run.results.map((result) => ({ ...result, baseline: null })) }
+  const named = { ...waiting, id: "2026-01-04", onlyStories: ["button"] }
+
+  expect((await read({ runs: [named, waiting] }))?.approval).toBeNull()
+  expect(await read({ runs: [named] })).toBeNull()
+})
+
 it("has no approval before someone approved, and nothing without a run", async () => {
   expect((await read({ runs: [run] }))?.approval).toBeNull()
   expect(await read({ runs: [] })).toBeNull()

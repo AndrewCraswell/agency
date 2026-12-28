@@ -14,7 +14,7 @@ import { describeCheck } from "./LastStepsPage.utils.ts"
 /** What makes Refracto count, once a project has its first pictures. */
 export function LastStepsPage() {
   const classes = useLastStepsPageStyles()
-  const { data: project } = useGetProjectQuery()
+  const project = useGetProjectQuery()
 
   // Someone comes back here from GitHub, where they did one of the steps.
   const {
@@ -26,7 +26,7 @@ export function LastStepsPage() {
     refetchOnMountOrArgChange: true
   })
 
-  useDocumentTitle(`Last steps${project ? ` of ${project.name}` : ""} - Refracto`)
+  useDocumentTitle(`Last steps${project.data ? ` of ${project.data.name}` : ""} - Refracto`)
 
   if (error && !steps) {
     return <SetupProblem error={error} isRetrying={isFetching} onRetry={refetch} />
@@ -37,7 +37,11 @@ export function LastStepsPage() {
     return <Navigate replace to="/runs" />
   }
 
-  if (!steps || !project) {
+  if (project.error && !project.data) {
+    return <SetupProblem error={project.error} isRetrying={project.isFetching} onRetry={project.refetch} />
+  }
+
+  if (!steps || !project.data) {
     return <LastStepsSkeleton />
   }
 
@@ -47,14 +51,14 @@ export function LastStepsPage() {
     <>
       <ProjectHeader
         back={BACK_TO_RUNS}
-        name={project.name}
+        name={project.data.name}
         need={check.isRequired ? "nothing" : "setup"}
         repository={{ name: steps.repository, url: steps.repositoryUrl }}
         folder={steps.folder}
         actions={<ProjectMenu />}
       />
       {check.isRequired ? (
-        <AllDone name={project.name} />
+        <AllDone name={project.data.name} />
       ) : (
         <div className={classes.page}>
           <StepList steps={steps} check={check} />

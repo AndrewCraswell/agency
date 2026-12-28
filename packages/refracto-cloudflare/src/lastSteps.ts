@@ -3,6 +3,7 @@ import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryH
 import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { isFirstRun } from "@better-apps/refracto/engine/firstRun"
 import { isOnMain } from "@better-apps/refracto/engine/mainBranch"
+import { listFullRuns } from "@better-apps/refracto/review/local/listFullRuns"
 import type { LastSteps, ProjectAudience } from "@better-apps/refracto/review/model"
 import { ReviewRefusedError } from "@better-apps/refracto/review/reviewRefused"
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
@@ -34,7 +35,7 @@ export async function readLastSteps(place: LastStepsPlace, reviewer: Reviewer): 
       : new Error(permission.message)
   }
 
-  const recent = await runs.listRuns(MOST_READ)
+  const recent = await listFullRuns(runs, MOST_READ)
   const token = await reviewer.accounts.get(host.address)?.findToken()
 
   if (!recent[0] || !token) {
