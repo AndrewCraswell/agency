@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { spyOn } from "storybook/test"
-import { DEMO_TERMINAL_CODE, demoSignIn, refuse, refuseTerminal } from "../../../../../demo/demoSignIn.ts"
+import {
+  DEMO_TERMINAL,
+  DEMO_TERMINAL_CODE,
+  demoSignIn,
+  refuse,
+  refuseTerminal
+} from "../../../../../demo/demoSignIn.ts"
+import type { TerminalConnectionState } from "../../../../review/terminalSignIn.ts"
 import type { SignInAnswers } from "../../../../review/withoutSignIn.ts"
 import { neverAnswers } from "../../../testing/sources.ts"
 import { forgetCode } from "./keptCode.ts"
@@ -28,6 +35,17 @@ const answering =
     answers[new URL(request.url).pathname]?.() ?? demoSignIn(request)
 
 const signedOut = { "/auth/account": () => refuse(401, "You’re signed out.") }
+
+/** The terminal wants to connect GitHub. */
+const connecting = { "/auth/terminal/code": () => Response.json({ ...DEMO_TERMINAL, connects: "github.com" }) }
+
+const connectUrl = `/terminal?connect=github.com#${DEMO_TERMINAL_CODE}`
+
+/** Someone who comes back from GitHub. */
+const backFromGitHub = (connection: string) => `/terminal?connection=${connection}#${DEMO_TERMINAL_CODE}`
+
+const connectionIs = (state: TerminalConnectionState) =>
+  answering({ ...connecting, "/auth/terminal/connection/state": () => Response.json(state) })
 
 const withoutCode = { url: "/terminal" }
 
@@ -176,5 +194,69 @@ export const TooManyTries: Story = {
   play: async (context) => {
     await typeCode("wdjbmjhl")(context)
     await context.canvas.findByRole("button", { name: "Try again in 0:42" })
+  }
+}
+
+export const ConnectGitHub: Story = { parameters: { url: connectUrl, signIn: answering(connecting) } }
+
+export const OpeningGitHub: Story = {
+  parameters: {
+    url: connectUrl,
+    signIn: answering({ ...connecting, "/auth/terminal/connection/leave": neverAnswers })
+  },
+  play: async (context) => {
+    await clickOn("Connect GitHub")(context)
+    await context.canvas.findByRole("button", { name: "Opening GitHub…" })
+  }
+}
+
+export const ConnectingGitHub: Story = {
+  parameters: {
+    url: backFromGitHub("connecting"),
+    signIn: connectionIs({ state: "connecting", account: null, problem: null })
+  }
+}
+
+export const GitHubConnected: Story = {
+  parameters: {
+    url: backFromGitHub("connecting"),
+    signIn: connectionIs({ state: "connected", account: "alexkim", problem: null })
+  }
+}
+
+export const GitHubSaidNo: Story = {
+  parameters: { url: backFromGitHub("declined"), signIn: answering(connecting) }
+}
+
+export const GitHubNotAnswering: Story = {
+  parameters: {
+    url: backFromGitHub("connecting"),
+    signIn: connectionIs({ state: "waiting", account: null, problem: "unavailable" })
+  }
+}
+
+export const TerminalOfSomeoneElse: Story = {
+  parameters: {
+    url: connectUrl,
+    signIn: answering({ ...connecting, "/auth/terminal/connection/leave": () => refuseTerminal(403, "otherPerson") })
+  },
+  play: async (context) => {
+    await clickOn("Connect GitHub")(context)
+    await context.canvas.findByText(/^Your terminal is signed in as someone else/)
+  }
+}
+
+export const GitHubCanceled: Story = {
+  parameters: { url: connectUrl, signIn: answering(connecting) },
+  play: async (context) => {
+    await clickOn("Cancel")(context)
+    await context.canvas.findByRole("heading", { name: "GitHub isn’t connected" })
+  }
+}
+
+export const ConnectCodeExpired: Story = {
+  parameters: {
+    url: connectUrl,
+    signIn: answering({ "/auth/terminal/code": () => refuseTerminal(404, "wrongCode") })
   }
 }

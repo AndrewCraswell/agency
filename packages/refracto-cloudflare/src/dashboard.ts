@@ -25,6 +25,7 @@ import {
   SIGNED_OUT,
   type Reviewer,
   type Session,
+  type SessionHeader,
   type SignIn
 } from "./signIn.ts"
 
@@ -158,9 +159,9 @@ export function createDashboard(options: DashboardOptions) {
 
   /** Everything that isn't a page. What belongs to no open project comes first. */
   async function answerData(look: Look, request: Request, session: Session): Promise<Response> {
-    const { reviewer, isFromTerminal } = session
+    const { reviewer, terminalId } = session
 
-    if (request.method !== "GET" && !isFromTerminal && !isSameSite(request)) {
+    if (request.method !== "GET" && !terminalId && !isSameSite(request)) {
       return refuse(403, "This request came from another website.")
     }
 
@@ -247,9 +248,9 @@ export function createDashboard(options: DashboardOptions) {
       ? await showPage(request, reviewer)
       : await answerData({ person: reviewer, openId: projectId, doLater }, data, session)
 
-    const cookies = session.readCookies()
+    const renewed = session.readHeaders()
 
-    return cookies.length > 0 ? renewSession(answer, cookies) : answer
+    return renewed.length > 0 ? renewSession(answer, renewed) : answer
   }
 }
 
@@ -281,11 +282,11 @@ function openPage(page: Response): Response {
   return new Response(page.body, { status: page.status, headers })
 }
 
-/** Nobody but this person may get the cookies, so no cache may keep the answer. */
-function renewSession(answer: Response, cookies: readonly string[]): Response {
+/** Nobody but this person may get these, so no cache may keep the answer. */
+function renewSession(answer: Response, renewed: readonly SessionHeader[]): Response {
   const headers = new Headers(answer.headers)
   headers.set("cache-control", "no-store")
-  cookies.forEach((cookie) => headers.append("set-cookie", cookie))
+  renewed.forEach(([name, value]) => headers.append(name, value))
 
   return new Response(answer.body, { status: answer.status, headers })
 }

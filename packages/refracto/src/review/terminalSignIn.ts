@@ -35,7 +35,19 @@ export const terminalSecretSchema = z.object({ secret: z.string().min(1) })
 
 export type TerminalComputer = z.infer<typeof terminalComputerSchema>
 
-/** What the command gets when it starts to sign in. */
+/** What a terminal sends to connect an account at a service, such as `github.com`. */
+export const terminalConnectionSchema = terminalComputerSchema.extend({ host: z.string().min(1) })
+
+/**
+ * Where a terminal keeps its connections, because it has no cookies: `github.com=…`, with a comma between them. Only the server
+ * can read them, and only from this terminal. An answer has the ones that are new.
+ */
+export const CONNECTIONS_HEADER = "refracto-connections"
+
+/** The page learns from it what the code is for, even after the code has ended. */
+export const CONNECT_PARAMETER = "connect"
+
+/** What the command gets when it starts to sign in, or to connect an account. */
 export interface TerminalStart {
   /** Only the command knows it, and never shows it. */
   secret: string
@@ -53,6 +65,25 @@ export interface TerminalStart {
 /** What the page shows next to the code. */
 export interface WaitingTerminal extends TerminalComputer {
   secondsLeft: number
+  /** The service where the terminal wants to connect an account, such as `github.com`. Null for a sign-in. */
+  connects: string | null
+}
+
+/** How far a connection is. The page asks until the terminal has it. */
+export interface TerminalConnectionState {
+  state: "waiting" | "connecting" | "connected"
+  /** What the connected account is called at the service. */
+  account: string | null
+  /** Why the last try didn't work. */
+  problem: "interrupted" | "unavailable" | null
+}
+
+/** What the terminal learns once it is connected. The connection itself is in the header. */
+export interface TerminalConnection {
+  host: string
+  /** The service's name, such as `GitHub`. */
+  service: string
+  account: string
 }
 
 export interface TerminalToken {
@@ -61,6 +92,14 @@ export interface TerminalToken {
 }
 
 /** Why a code or a secret didn't work. It is the `reason` of an error. */
-export const TERMINAL_PROBLEMS = ["wrongCode", "tooManyTries", "expired", "used", "declined", "stopped"] as const
+export const TERMINAL_PROBLEMS = [
+  "wrongCode",
+  "tooManyTries",
+  "expired",
+  "used",
+  "declined",
+  "stopped",
+  "otherPerson"
+] as const
 
 export type TerminalProblem = (typeof TERMINAL_PROBLEMS)[number]

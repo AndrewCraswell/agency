@@ -1,5 +1,5 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react"
-import type { WaitingTerminal } from "../../../review/terminalSignIn.ts"
+import type { TerminalConnectionState, WaitingTerminal } from "../../../review/terminalSignIn.ts"
 import { reviewApi } from "./reviewApi.ts"
 
 /** The ways to sign in that lead to another website and back. */
@@ -60,6 +60,14 @@ export const signInApi = createApi({
     answerTerminal: build.mutation<void, { code: string; isApproved: boolean }>({
       query: (body) => ({ url: "/terminal/answer", method: "POST", body })
     }),
+    /** Says yes to the terminal that wants to connect an account. Returns the service's own page, which comes next. */
+    leaveToConnect: build.mutation<{ address: string }, string>({
+      query: (code) => ({ url: "/terminal/connection/leave", method: "POST", body: { code } })
+    }),
+    /** Whether the terminal has its connection. */
+    getTerminalConnection: build.query<TerminalConnectionState, string>({
+      query: (code) => ({ url: "/terminal/connection/state", method: "POST", body: { code } })
+    }),
     signOut: build.mutation<void, void>({ query: () => ({ url: "/sign-out", method: "POST", body: {} }) })
   })
 })
@@ -70,10 +78,12 @@ export const {
   useDisconnectMutation,
   useGetAccountQuery,
   useGetSignInWaysQuery,
+  useGetTerminalConnectionQuery,
   useGetUnconfirmedEmailQuery,
   useFindTerminalQuery,
   useLazyFindTerminalQuery,
   useLazyGetAccountQuery,
+  useLeaveToConnectMutation,
   useSendCodeMutation,
   useSendConfirmationMutation,
   useSignInWithCodeMutation,

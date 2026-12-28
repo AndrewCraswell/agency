@@ -29,7 +29,27 @@ export const NoStoreForPasswords: Story = {
   args: { text: drawWelcome({ ...alex, file: "/home/alex/.config/refracto/sign-in.json" }, terminal) }
 }
 
-export const WhoAmI: Story = { args: { text: drawPerson({ ...alex, dashboard: "app.refracto.dev" }, terminal) } }
+export const WhoAmI: Story = {
+  args: { text: drawPerson({ ...alex, dashboard: "app.refracto.dev", accounts: [] }, terminal) }
+}
+
+export const WhoAmIWithGitHub: Story = {
+  args: { text: drawPerson({ ...alex, dashboard: "app.refracto.dev", accounts: ["alexkim at github.com"] }, terminal) }
+}
+
+export const WhoAmIWithExpiredGitHub: Story = {
+  args: {
+    text: drawPerson({ ...alex, dashboard: "app.refracto.dev", accounts: ["alexkim at github.com, expired"] }, terminal)
+  }
+}
+
+export const GitHubConnected: Story = { args: { text: drawDone("GitHub is connected as alexkim", null, terminal) } }
+
+export const GitHubDisconnected: Story = {
+  args: {
+    text: drawDone("GitHub is disconnected", "This also counts for your browser and your other terminals.", terminal)
+  }
+}
 
 export const SignedOut: Story = { args: { text: drawDone("You're signed out", null, terminal) } }
 

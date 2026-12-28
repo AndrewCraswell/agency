@@ -12,7 +12,7 @@ import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { image, picture, run } from "./fixtures/shopRun.ts"
 import { openProject } from "./projectPages.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
-import type { Session, SignIn } from "./signIn.ts"
+import type { Session, SessionHeader, SignIn } from "./signIn.ts"
 
 const ORIGIN = "https://refracto.example.com"
 
@@ -131,7 +131,7 @@ async function openDashboardOf(
                 email: `${name}@example.com`,
                 accounts: accountAt("github.com", name, `token-of-${name}`)
               },
-              readCookies: () => []
+              readHeaders: () => []
             }
           : null
       },
@@ -478,7 +478,13 @@ describe("signing in on a page of the app", () => {
   it("sends a renewed session along, and lets no cache keep it", async () => {
     const accounts = accountAt("github.com", "ada", "token-of-ada")
     const reviewer = { id: "ada", name: "ada", email: "ada@example.com", accounts }
-    const findSession = async () => ({ reviewer, readCookies: () => ["session=new; HttpOnly", "account=new"] })
+
+    const renewed: readonly SessionHeader[] = [
+      ["set-cookie", "session=new; HttpOnly"],
+      ["set-cookie", "account=new"]
+    ]
+
+    const findSession = async () => ({ reviewer, readHeaders: () => renewed })
     const { send } = await openDashboard({ signIn: { findSession } })
     const answer = await send(`/api/pictures/${image}`)
 

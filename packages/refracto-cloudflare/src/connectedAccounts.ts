@@ -3,6 +3,7 @@ import { TERMINAL_PAGE } from "@better-apps/refracto/review/terminalSignIn"
 import { attempted } from "./attempted.ts"
 import { readCookie, writeCookie } from "./cookies.ts"
 import { createMemory } from "./memory.ts"
+import type { D1Database } from "./organizationRecords.ts"
 import { notAnswering } from "./projectAccess.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
 import { sealWith } from "./sealed.ts"
@@ -14,9 +15,12 @@ import {
   type ConnectedAccount,
   type Reviewer,
   type Session,
+  type SessionHeader,
   type SignIn
 } from "./signIn.ts"
 import { findPage } from "./signInProblem.ts"
+import { createSecret } from "./terminalCodes.ts"
+import { terminalConnections, type TerminalPerson } from "./terminalConnections.ts"
 
 const ATTEMPT = "__Host-refracto-connecting"
 const ATTEMPT_SECONDS = 10 * 60
@@ -38,16 +42,21 @@ const ACCOUNT = "/auth/account"
 /** The service's address, then whether someone comes back from it, or only gets the offer to connect. */
 const CONNECTION = /^\/auth\/connections\/([a-z\d.-]+)(?:\/(callback|offer))?$/
 
+/** Where a terminal starts to connect an account, and then asks for it. */
+const TERMINAL_CONNECTION = "/auth/terminal/connection"
+
 /** What has to survive the way to the service and back. */
 interface Attempt {
   host: string
   page: string
+  /** A fingerprint of the code that a terminal shows, when the connection is for that terminal. */
+  terminalCode?: string
   state: string
   codeVerifier: string
 }
 
 /** What the page learns when someone comes back. */
-type Outcome = "connected" | "declined" | "interrupted" | "unavailable"
+type Outcome = "connected" | "connecting" | "declined" | "interrupted" | "unavailable"
 
 export interface ConnectedAccountsOptions {
   signIn: SignIn
@@ -56,6 +65,7 @@ export interface ConnectedAccountsOptions {
   /** The services where people can connect an account, by their address, such as `github.com`. */
   services: ReadonlyMap<string, HostAccounts>
   renewOnce: RenewOnce
+  database: D1Database
   /** Any random text with at least 32 characters. It encrypts the cookies. */
   secret: string
 }
@@ -67,10 +77,11 @@ export function offerConnection(address: string, host: string, page: string): st
 
 /**
  * Adds people's accounts at other services to their sign-in. An account stays in this browser, in an encrypted cookie that
- * only works together with the session of the same person.
+ * only works together with the session of the same person. A terminal keeps its own, which only works from that terminal.
  */
 export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn {
   const { signIn, address, services, renewOnce, secret } = options
+  const terminals = terminalConnections(options)
   const box = sealWith(secret, "connected accounts")
   const renewals = createMemory<Promise<HostAccount | null>>({ lifeMs: RENEWAL_LIFE_MS })
 
@@ -80,8 +91,21 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
   const keep = async (host: string, account: HostAccount, { id }: Reviewer) =>
     writeCookie(cookieOf(host), await box.seal(JSON.stringify(account), id), { seconds: CONNECTION_SECONDS })
 
-  async function readAccount(request: Request, host: string, { id }: Reviewer): Promise<HostAccount | null> {
-    return JSON.parse((await box.open(readCookie(request, cookieOf(host)), id)) ?? "null")
+  const toHeader = async (host: string, account: HostAccount, { reviewer, terminalId }: Session) =>
+    terminalId === undefined
+      ? (["set-cookie", await keep(host, account, reviewer)] as const)
+      : terminals.toHeader(host, account, { reviewer, terminalId })
+
+  async function readAccount(request: Request, host: string, { reviewer, terminalId }: Session) {
+    if (terminalId !== undefined) {
+      return terminals.open(request, host, { reviewer, terminalId })
+    }
+
+    const account: HostAccount | null = JSON.parse(
+      (await box.open(readCookie(request, cookieOf(host)), reviewer.id)) ?? "null"
+    )
+
+    return account
   }
 
   async function readAttempt(request: Request, { id }: Reviewer): Promise<Attempt | null> {
@@ -107,8 +131,8 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
     host: string,
     service: HostAccounts,
     account: HostAccount,
-    reviewer: Reviewer,
-    cookies: string[]
+    session: Session,
+    renewed: SessionHeader[]
   ): ConnectedAccount {
     let current = account
 
@@ -126,7 +150,7 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
         }
 
         current = next
-        cookies.push(await keep(host, next, reviewer))
+        renewed.push(await toHeader(host, next, session))
 
         return next.token
       }
@@ -141,21 +165,21 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
     }
 
     const { reviewer } = session
-    const cookies: string[] = []
+    const renewed: SessionHeader[] = []
     const accounts = new Map(reviewer.accounts)
 
     for (const [host, service] of services) {
-      const account = await readAccount(request, host, reviewer)
+      const account = await readAccount(request, host, session)
 
       if (account) {
-        accounts.set(host, connect(host, service, account, reviewer, cookies))
+        accounts.set(host, connect(host, service, account, session, renewed))
       }
     }
 
     return {
       ...session,
       reviewer: { ...reviewer, accounts },
-      readCookies: () => [...session.readCookies(), ...cookies]
+      readHeaders: () => [...session.readHeaders(), ...renewed]
     }
   }
 
@@ -170,6 +194,36 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
 
     return redirect(startPage, [writeCookie(ATTEMPT, sealed, { seconds: ATTEMPT_SECONDS })])
   }
+
+  /** Our own page asks for this after someone has clicked, so no link can connect an account to a terminal. */
+  const leaveForTerminal = (request: Request, reviewer: Reviewer): Promise<Response> =>
+    terminals.leave(request, reviewer, async (host, terminalCode) => {
+      const service = services.get(host)
+
+      if (!service) {
+        return refuse(404, `This dashboard can’t connect accounts at ${host}.`)
+      }
+
+      const page = `${address}${TERMINAL_PAGE}`
+      const attempt = { host, page, terminalCode, state: createSecret(), codeVerifier: createSecret() }
+
+      const startPage = await attempted(
+        // Whoever approves from this terminal does it with the account that they choose now.
+        service.findStartPage({ ...attempt, choosesAccount: true, returnAddress: toReturnAddress(host) })
+      )
+
+      if (startPage instanceof Error) {
+        report(service, startPage)
+
+        return refuse(503, notAnswering(service.name))
+      }
+
+      const sealed = await box.seal(JSON.stringify(attempt), reviewer.id)
+
+      return withCookies(Response.json({ address: startPage }), [
+        writeCookie(ATTEMPT, sealed, { seconds: ATTEMPT_SECONDS })
+      ])
+    })
 
   /** Asks once in each browser, and again when connecting didn't work. Everyone else gets to their page. */
   function offer(host: string, request: Request, { id, accounts }: Reviewer): Response {
@@ -207,7 +261,14 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
   }
 
   async function finish(service: HostAccounts, code: string, attempt: Attempt, reviewer: Reviewer): Promise<Response> {
-    const { host, page, codeVerifier } = attempt
+    const { host, page, codeVerifier, terminalCode } = attempt
+
+    if (terminalCode !== undefined) {
+      await terminals.allow(terminalCode, reviewer, { code, codeVerifier, returnAddress: toReturnAddress(host) })
+
+      return leadTo(page, "connecting")
+    }
+
     const account = await attempted(service.connect(code, { codeVerifier, returnAddress: toReturnAddress(host) }))
 
     if (account instanceof Error) {
@@ -228,8 +289,10 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
     return redirect(url.href, [...cookies, forget(ATTEMPT)])
   }
 
-  async function disconnect(host: string, service: HostAccounts, request: Request, reviewer: Reviewer) {
-    if (!isSameSite(request)) {
+  async function disconnect(host: string, service: HostAccounts, request: Request, session: Session) {
+    const { reviewer, terminalId } = session
+
+    if (terminalId === undefined && !isSameSite(request)) {
       return refuse(403, "This request came from another website.")
     }
 
@@ -251,7 +314,8 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
       return refuse(503, notAnswering(service.name))
     }
 
-    return withCookies(new Response(null, { status: 204 }), [forget(cookieOf(host))])
+    // A terminal forgets its own connection.
+    return withCookies(new Response(null, { status: 204 }), terminalId === undefined ? [forget(cookieOf(host))] : [])
   }
 
   async function describe({ id, name, email, accounts }: Reviewer): Promise<Response> {
@@ -267,18 +331,39 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
     return Response.json({ id, name, email, connections })
   }
 
+  /** Our own page sends these. */
+  const forPage =
+    (request: Request, answer: (request: Request, reviewer: Reviewer) => Promise<Response>) =>
+    async ({ reviewer }: Session) =>
+      isSameSite(request) ? answer(request, reviewer) : refuse(403, "This request came from another website.")
+
+  const forTerminal =
+    (request: Request, answer: (request: Request, person: TerminalPerson) => Promise<Response>) =>
+    async ({ reviewer, terminalId }: Session) =>
+      terminalId === undefined ? refuse(403, "Only a terminal can do this.") : answer(request, { reviewer, terminalId })
+
   /** Returns null for an address that isn't about accounts. */
-  function findAnswer(request: Request): ((reviewer: Reviewer) => Promise<Response>) | null {
+  function findAnswer(request: Request): ((session: Session) => Promise<Response>) | null {
     const { pathname } = new URL(request.url)
+
+    switch (`${request.method} ${pathname}`) {
+      case `GET ${ACCOUNT}`:
+        return ({ reviewer }) => describe(reviewer)
+      case `POST ${TERMINAL_CONNECTION}`:
+        return forTerminal(request, terminals.start)
+      case `POST ${TERMINAL_CONNECTION}/result`:
+        return forTerminal(request, terminals.handOver)
+      case `POST ${TERMINAL_CONNECTION}/leave`:
+        return forPage(request, leaveForTerminal)
+      case `POST ${TERMINAL_CONNECTION}/state`:
+        return forPage(request, terminals.describe)
+    }
+
     const [, host = "", step] = CONNECTION.exec(pathname) ?? []
     const service = services.get(host)
 
-    if (pathname === ACCOUNT && request.method === "GET") {
-      return describe
-    }
-
     if (service && request.method === "GET") {
-      return async (reviewer) => {
+      return async ({ reviewer }) => {
         if (step === "offer") {
           return offer(host, request, reviewer)
         }
@@ -288,7 +373,7 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
     }
 
     return service && !step && request.method === "DELETE"
-      ? (reviewer) => disconnect(host, service, request, reviewer)
+      ? (session) => disconnect(host, service, request, session)
       : null
   }
 
@@ -314,16 +399,25 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
           : refuse(401, SIGNED_OUT)
       }
 
-      const response = await answer(session.reviewer)
+      const response = await attempted(answer(session))
+
+      if (response instanceof Error) {
+        console.error("Connecting an account failed.", response)
+
+        return refuse(503, NOT_WORKING)
+      }
 
       // The answer's own cookies come last, because the last one of a name counts.
-      return withCookies(response, [...session.readCookies(), ...response.headers.getSetCookie()])
+      const cookies = response.headers.getSetCookie()
+      const complete = withCookies(response, [])
+      session.readHeaders().forEach(([name, value]) => complete.headers.append(name, value))
+      cookies.forEach((cookie) => complete.headers.append("set-cookie", cookie))
+
+      return complete
     },
     findSession
   }
 }
-
-const createSecret = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url")
 
 const report = ({ name }: HostAccounts, error: Error) => console.error(`${name} didn’t answer as expected.`, error)
 

@@ -1,3 +1,5 @@
+import type { CONNECTIONS_HEADER } from "@better-apps/refracto/review/terminalSignIn"
+
 /** Someone's account at a service that keeps repositories, such as GitHub. */
 export interface ConnectedAccount {
   /** What it is called there. */
@@ -20,12 +22,21 @@ export interface Reviewer {
   accounts: ReadonlyMap<string, ConnectedAccount>
 }
 
+/** The name and the value of a header. */
+export type SessionHeader = readonly [name: "set-cookie" | typeof CONNECTIONS_HEADER, value: string]
+
 export interface Session {
   reviewer: Reviewer
-  /** It came with a token, and not with cookies. Another website can't make someone's browser send that. */
-  isFromTerminal?: true
-  /** What has to go back to the browser with the answer, because the old ones have run out. Ask for them last. */
-  readCookies(this: void): readonly string[]
+  /**
+   * A fingerprint of its token, when it came with one and not with cookies. Another website can't make someone's browser send
+   * that.
+   */
+  terminalId?: string
+  /**
+   * What has to go back with the answer, because the old ones have run out: cookies for a browser, and connections for a
+   * terminal. Ask for them last.
+   */
+  readHeaders(this: void): readonly SessionHeader[]
 }
 
 /** How someone can sign in: with an account of these services, or with a code by email. */

@@ -431,7 +431,7 @@ export function workosSignIn({ address, workos, secret, onSignIn, afterGithub }:
 
       return {
         reviewer: { id: user.id, name: nameOf(user), email: user.email, accounts: new Map() },
-        readCookies: () => (renewedCookie ? [renewedCookie] : [])
+        readHeaders: () => (renewedCookie ? [["set-cookie", renewedCookie]] : [])
       }
     }
   }

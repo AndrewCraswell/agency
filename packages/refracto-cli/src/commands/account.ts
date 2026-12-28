@@ -13,6 +13,19 @@ export const login = defineCommand({
   }
 })
 
+export const connect = defineCommand({
+  description: "Connect your GitHub account, so you can approve",
+  args: {
+    off: { type: "boolean", description: "Disconnect it, also in your browser and your other terminals" },
+    browser: { type: "boolean", default: true, negativeDescription: "Show the address and the code without opening it" }
+  },
+  run: async ({ args: { browser, json, off } }) => {
+    const command = await import("../signIn/connect.ts")
+
+    return command.connect({ browser, json, off })
+  }
+})
+
 export const logout = defineCommand({
   description: "Sign out on this computer",
   args: {

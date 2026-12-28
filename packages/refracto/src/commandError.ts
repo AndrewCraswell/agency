@@ -11,6 +11,7 @@ export type ErrorCode =
   | "reasonNeeded"
   | "runNotFinished"
   | "signInCanceled"
+  | "connectionCanceled"
   | "signInNeeded"
   | "storyNotFound"
   | "terminalNeeded"
@@ -30,6 +31,7 @@ const EXIT_CODES: Partial<Record<ErrorCode, number>> = {
   codeExpired: EXIT_NO_ACCESS,
   runNotFinished: EXIT_NOT_FINISHED,
   signInCanceled: EXIT_NO_ACCESS,
+  connectionCanceled: EXIT_NO_ACCESS,
   signInNeeded: EXIT_NO_ACCESS
 }
 

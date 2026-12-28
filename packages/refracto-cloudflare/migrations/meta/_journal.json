@@ -43,6 +43,13 @@
       "when": 1798478227722,
       "tag": "0005_new_people_role",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798486739404,
+      "tag": "0006_terminal_connections",
+      "breakpoints": true
     }
   ]
 }
