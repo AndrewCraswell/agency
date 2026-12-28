@@ -127,6 +127,17 @@ export function companyRecords(database: D1Database) {
       )
     )
 
+  /** Whether they haven't answered an invitation to this company. It also counts after its last day. */
+  const isInvitedTo = (organizationId: AnySQLiteColumn, { email }: Person) =>
+    isTrue(
+      exists(
+        orm
+          .select({ id: invitations.id })
+          .from(invitations)
+          .where(and(eq(invitations.organizationId, organizationId), eq(invitations.email, inSmallLetters(email))))
+      )
+    )
+
   const isInvitationOf = ({ email }: Person) =>
     and(eq(guests.projectId, projects.id), eq(guests.email, inSmallLetters(email)))
 
@@ -147,6 +158,7 @@ export function companyRecords(database: D1Database) {
 
     return {
       isRemoved: isRemovedFrom(projects.organizationId, person),
+      isInvited: isInvitedTo(projects.organizationId, person),
       isOpenToEveryone: projects.isOpenToEveryone,
       isInAudience: isTrue(sql`${projects.isOpenToEveryone} or ${exists(team)}`),
       guestRole: guests.role
@@ -185,11 +197,15 @@ export function companyRecords(database: D1Database) {
       return added?.id ?? null
     },
 
-    /** Reads the companies with these IDs at WorkOS, except for those that removed this person, and all of their teams. */
+    /**
+     * Reads the companies with these IDs at WorkOS, and all of their teams. Leaves out those that removed this person, and those
+     * whose invitation they haven't answered.
+     */
     async findEmployers(person: Person, workosIds: readonly string[]) {
       const isEmployer = and(
         isOneOf(organizations.workosId, workosIds),
-        sql`not ${isRemovedFrom(organizations.id, person)}`
+        sql`not ${isRemovedFrom(organizations.id, person)}`,
+        sql`not ${isInvitedTo(organizations.id, person)}`
       )
 
       const [companies, itsTeams] = await orm.batch([
@@ -383,7 +399,7 @@ export function companyRecords(database: D1Database) {
      * they can't open, with what decides their role there. Everything comes from one trip to the database.
      */
     async findCompanies(person: Person, workosIds: readonly string[]) {
-      const invitations = orm
+      const guestProjects = orm
         .select({ id: guests.projectId })
         .from(guests)
         .where(eq(guests.email, inSmallLetters(person.email)))
@@ -396,7 +412,7 @@ export function companyRecords(database: D1Database) {
       const inviting = orm
         .select({ id: projects.organizationId })
         .from(projects)
-        .where(inArray(projects.id, invitations))
+        .where(inArray(projects.id, guestProjects))
 
       // The first few people of each team, by name.
       const ranked = orm
@@ -421,7 +437,8 @@ export function companyRecords(database: D1Database) {
             id: organizations.id,
             workosId: organizations.workosId,
             name: organizations.name,
-            isRemoved: isRemovedFrom(organizations.id, person)
+            isRemoved: isRemovedFrom(organizations.id, person),
+            isInvited: isInvitedTo(organizations.id, person)
           })
           .from(organizations)
           .where(or(inArray(organizations.id, employers), inArray(organizations.id, inviting)))
@@ -441,7 +458,7 @@ export function companyRecords(database: D1Database) {
           .from(projects)
           .leftJoin(guests, isInvitationOf(person))
           .leftJoin(projectStates, eq(projectStates.projectId, projects.id))
-          .where(or(inArray(projects.organizationId, employers), inArray(projects.id, invitations)))
+          .where(or(inArray(projects.organizationId, employers), inArray(projects.id, guestProjects)))
           .orderBy(byName(projects.name), projects.id),
         // Someone who can open every project doesn't work on all of them, so a team with all projects isn't here.
         orm

@@ -8,6 +8,8 @@ import { readCompanyTeams, type CompanyLook, type VisibleTeams } from "./company
 import type { Members } from "./members.ts"
 import { notBuilt } from "./notBuilt.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
+import { readPart } from "./readPart.ts"
+import { decideCompanyRole } from "./role.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 
@@ -36,7 +38,7 @@ export interface CompanyPages {
 export function companyPages({ workos, records, members }: CompanyPagesOptions): CompanyPages {
   const people = companyPeople({ workos, records })
 
-  /** Guests, and people who come through the repository, aren't in the company. */
+  /** Guests, people who come through the repository, and people who haven't joined yet aren't in the company. */
   async function findLook(projectId: string, person: Reviewer): Promise<CompanyLook | null> {
     const company = await records.findProject(projectId)
 
@@ -44,12 +46,14 @@ export function companyPages({ workos, records, members }: CompanyPagesOptions):
       return null
     }
 
-    const [grants, role] = await Promise.all([
+    const [grants, workosRole] = await Promise.all([
       records.findGrants(projectId, person),
       members.findRole(person.id, company.workosOrganizationId)
     ])
 
-    return role && role !== "inactive" && grants && !grants.isRemoved ? { company, person, role } : null
+    const role = grants && decideCompanyRole(workosRole === "inactive" ? null : workosRole, grants)
+
+    return role ? { company, person, role } : null
   }
 
   async function loadCompany({ company }: CompanyLook): Promise<CompanyDetails> {
@@ -78,10 +82,12 @@ export function companyPages({ workos, records, members }: CompanyPagesOptions):
   /** Returns null for what this doesn't answer. */
   function find(request: Request): ((look: CompanyLook) => Promise<Response>) | null {
     const { pathname } = new URL(request.url)
-    const [isPeople, id, isEmail] = PEOPLE.exec(pathname) ?? []
+    const [isPeople, part, isEmail] = PEOPLE.exec(pathname) ?? []
 
     if (isPeople) {
-      return answerPeople(request, id && decodeURIComponent(id), Boolean(isEmail))
+      const id = part && readPart(part)
+
+      return id === null ? null : answerPeople(request, id, Boolean(isEmail))
     }
 
     if (request.method !== "GET") {

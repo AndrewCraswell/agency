@@ -9,6 +9,8 @@ export type Role = (typeof ROLES)[number]
 export interface ProjectGrants {
   /** An admin removed them from the company, and nobody has invited them again. */
   isRemoved: boolean
+  /** An admin invited them to the company, and they haven't joined yet. */
+  isInvited: boolean
   /** Nobody limited the project to some teams. */
   isOpenToEveryone: boolean
   /** The project is open to everyone in the company, or one of their teams has it. */
@@ -18,15 +20,23 @@ export interface ProjectGrants {
 }
 
 /**
+ * Decides which role someone has in their company. WorkOS says more than counts here: it lets people with the company's address
+ * join again after an admin removed them, and it puts someone in who has only signed in with an invitation.
+ */
+export function decideCompanyRole(
+  workosRole: Role | null,
+  { isRemoved, isInvited }: Pick<ProjectGrants, "isRemoved" | "isInvited">
+): Role | null {
+  return isRemoved || isInvited ? null : workosRole
+}
+
+/**
  * Decides which role someone has in a project, or none. Everything about a project asks this one function: its pages, its
  * pictures, and its Storybooks.
  */
-export function decideRole(
-  companyRole: Role | null,
-  { isRemoved, isInAudience, guestRole }: ProjectGrants
-): Role | null {
-  // Being removed outlasts the company role, because WorkOS lets people with the company's address join again.
-  const memberRole = isRemoved ? null : companyRole
+export function decideRole(workosRole: Role | null, grants: ProjectGrants): Role | null {
+  const { isInAudience, guestRole } = grants
+  const memberRole = decideCompanyRole(workosRole, grants)
   const asMember = memberRole === "admin" || isInAudience ? memberRole : null
 
   return ROLES.find((role) => role === asMember || role === guestRole) ?? null
@@ -36,8 +46,8 @@ export function decideRole(
  * Decides whether someone can set up a project. That takes a role in the company, so it leaves out guests, and people who only
  * come through the repository.
  */
-export function decideSetupRole(companyRole: Role | null, grants: ProjectGrants): Role | null {
-  return decideRole(companyRole, { ...grants, guestRole: null })
+export function decideSetupRole(workosRole: Role | null, grants: ProjectGrants): Role | null {
+  return decideRole(workosRole, { ...grants, guestRole: null })
 }
 
 /**

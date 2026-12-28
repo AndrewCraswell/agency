@@ -424,6 +424,30 @@ describe("an invitation that was sent", () => {
     expect(await findInvited(later, "kim")).toMatchObject({ expiresAt: null, teams: [{ name: "Design" }] })
   })
 
+  it("stops working after a week for someone who has signed in with it, and can be sent again after that", async () => {
+    const ada = await signInAs("ada")
+    await invite(ada, ["kim"], { teamIds: [design] })
+    const [token, before] = [await readToken("kim"), await findInvited(ada, "kim")]
+    // WorkOS counts it as accepted from here on, and no longer says when it ends.
+    await signIn(openBrowser(), emailOf("kim"), linkOf(token))
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 8 * DAY_MS })
+    const later = await signInAs("ada")
+    const kim = await signInAs("kim")
+
+    expect(await readOptions(kim, token)).toMatchObject({ invitation: { state: "expired" } })
+    expect((await accept(kim, token)).status).toBe(410)
+    expect((await send(kim, inShop("/company"))).status).toBe(404)
+
+    expect((await send(later, inShop(`/company/people/${before.id}/invitation`), "POST")).status).toBe(200)
+    const after = await findInvited(later, "kim")
+    const again = await readToken("kim")
+    expect(Date.parse(after.expiresAt!) - Date.now()).toBeGreaterThan(6.9 * DAY_MS)
+    // The old email stays without effect.
+    expect((await accept(kim, token)).status).toBe(410)
+    expect((await accept(kim, again)).status).toBe(200)
+    expect(await findInvited(later, "kim")).toMatchObject({ expiresAt: null, teams: [{ name: "Design" }] })
+  })
+
   it("lets nobody in after an admin took it back, even if they have signed in with it", async () => {
     const ada = await signInAs("ada")
     await invite(ada, ["kim", "zoe"])
@@ -457,6 +481,18 @@ describe("an invitation that was sent", () => {
     expect((await send(eve, `${path}/invitation`, "POST")).status).toBe(404)
     expect((await findInvited(ada, "kim")).id).toBe(id)
   })
+})
+
+it("answers a broken address as one that doesn't exist", async () => {
+  const ada = await signInAs("ada")
+
+  const answers = [
+    await send(ada, inShop("/company/people/%zz"), "DELETE"),
+    await send(ada, inShop("/company/people/%zz/invitation"), "POST"),
+    await send(ada, "/api/invitations/%zz/accept", "POST")
+  ]
+
+  expect(answers.map(({ status }) => status)).toEqual([404, 404, 404])
 })
 
 it("says that changing someone in the company isn't there yet", async () => {

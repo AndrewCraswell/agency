@@ -6,6 +6,7 @@ import { answerPage, INVITATION_LINK, readInvitationToken } from "./invitationLi
 import { invitations, type InvitationsOptions } from "./invitations.ts"
 import { notBuilt } from "./notBuilt.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
+import { readPart } from "./readPart.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 
@@ -71,10 +72,11 @@ export function newCompanies({ workos, records }: NewCompaniesOptions): NewCompa
         return create(request, reviewer)
       }
 
-      const [, token] = ACCEPTING.exec(pathname) ?? []
+      const [, part] = ACCEPTING.exec(pathname) ?? []
+      const token = part && readPart(part)
 
       if (request.method === "POST" && token) {
-        return orNotAnswering(links.accept(decodeURIComponent(token), reviewer))
+        return orNotAnswering(links.accept(token, reviewer))
       }
 
       return request.method === "POST" && JOINING.test(pathname) ? notBuilt("joiningCompanies") : null

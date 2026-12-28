@@ -28,8 +28,10 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
     const invitation = await findInvitation(workos, token)
     const invited = invitation && (await records.findInvitation(invitation.id))
 
-    // Signing in can accept it at WorkOS. It is open here until the person has joined.
-    if (!invited || invitation.state === "expired" || invitation.state === "revoked") {
+    // Signing in can accept it at WorkOS, which then forgets its last day. It is open here until the person has joined.
+    const isOver = !invited || invited.expiresAt.getTime() <= Date.now()
+
+    if (isOver || invitation.state === "expired" || invitation.state === "revoked") {
       return { state: "expired" }
     }
 
