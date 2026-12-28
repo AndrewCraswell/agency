@@ -67,6 +67,10 @@ export interface StoryView {
   needsFix: boolean
   /** The review app has this story. */
   canOpen: boolean
+  /** The options that name the run again in the next command, with a space in front. Empty for the newest one here. */
+  options: string
+  /** Where the dashboard shows this story, if the run is from there. */
+  address: string | null
 }
 
 /** The part of a large picture that people see up close, next to a small one of the whole page. */
@@ -134,6 +138,7 @@ export function drawStory(view: StoryView, terminal: Terminal): string {
   drawProblems(below, view)
   drawIssues(below, view)
   drawChecks(below, view)
+  drawAddress(below, view)
   below.next(listNext(view, { hasPictures, closeUp }))
 
   if (hasPictures) {
@@ -593,12 +598,19 @@ function drawChecks(page: Page, view: StoryView): void {
   }
 }
 
+function drawAddress(page: Page, { address }: StoryView): void {
+  if (address !== null) {
+    page.sentence(`See it in the dashboard: ${address}`)
+    page.line()
+  }
+}
+
 /** Says what someone can do now. */
 function listNext(
   view: StoryView,
   { closeUp, hasPictures }: { closeUp: CloseUpPlan | null; hasPictures: boolean }
 ): NextCommand[] {
-  const { areas, canOpen, id, name, needsFix, toDecide } = view
+  const { areas, canOpen, id, name, needsFix, options, toDecide } = view
   const number = closeUp?.number ?? areas.length
   const hasMore = number < areas.length
   const isLarge = closeUp !== null
@@ -606,7 +618,7 @@ function listNext(
   const open = canOpen && (isLarge || !hasPictures) ? [{ command: `refracto open ${id}`, reason }] : []
 
   if (hasMore) {
-    return [{ command: `refracto show ${name} --area ${number + 1}`, reason: "See the next change" }, ...open]
+    return [{ command: `refracto show ${name}${options} --area ${number + 1}`, reason: "See the next change" }, ...open]
   }
 
   return [

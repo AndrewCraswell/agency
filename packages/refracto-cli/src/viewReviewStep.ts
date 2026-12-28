@@ -30,7 +30,7 @@ export async function viewStep(
 
 async function viewPicture(run: RunRecord, result: StoryResult, blobs: BlobStore): Promise<PictureStep> {
   const { areas, share, sizeChanged } = measureDifference(findComparison(result))
-  const { isBeforeMissing, ...pictures } = await readPictures(run.id, result, blobs)
+  const { isBeforeMissing, ...pictures } = await readPictures(result, { blobs, folder: pictureFolder(run.id) })
 
   return {
     ...pictures,

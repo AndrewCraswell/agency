@@ -71,6 +71,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | `refracto status --run <run>`    | Says how [a run in the dashboard](#see-one-run-of-the-dashboard) stands                 |
 | `refracto runs`                  | Lists [the runs in the dashboard](#see-the-runs-in-the-dashboard)                       |
 | `refracto show <story>`          | Shows [everything about one story](#see-one-story)                                      |
+| `refracto pictures [stories]`    | Saves [the pictures of a run](#save-the-pictures-of-a-run) as files                     |
 | `refracto review`                | Goes through the newest run in the terminal                                             |
 | `refracto approve <stories>`     | Approves images without asking. Use story IDs, such as `button--primary`, or `--all`    |
 | `refracto reject <stories>`      | Rejects images and new accessibility issues without asking                              |
@@ -269,6 +270,24 @@ story in [`refracto status --json`](#see-how-the-latest-run-stands), and the exa
 | `failure` | The `error`, with the `expected` and `received` values, the `stack`, and the `line` in the story's file. `null` when the test passed or ran out of time |
 
 The command ends with 0 when the story passed and 1 when it didn't.
+
+Add `--run 142` to see a story of [a run in the dashboard](#see-one-run-of-the-dashboard). Then `run` also has the
+fields `state`, `pullRequest`, `replacedBy`, and `address`, as in `refracto status --run 142 --json`.
+
+## Save the pictures of a run
+
+`refracto pictures` saves the pictures of every story that changed in the newest run: before, after, and the difference.
+It says which ones there are, and in which folder. Name stories to get only theirs, also if they didn't change:
+
+```sh
+refracto pictures button--primary card--default/dark
+```
+
+`--all` saves those of every story, and `--run 142` those of a run in the dashboard. With `--json`, `folder` is where
+the pictures are, and `pictures` has one entry for each story and mode, with its `id`, its `mode`, and the paths
+`before`, `after`, and `difference`. A path is `null` when there is no such picture.
+
+The folder is inside `.refracto/cache`, which Git ignores.
 
 ## Fields of an accessibility issue
 

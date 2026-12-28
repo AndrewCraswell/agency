@@ -18,26 +18,28 @@ export const status = defineCommand({
       return command.status({ json, all })
     }
 
-    const command = await import("../statusOfRun.ts")
+    const [{ readOtherRun }, { reportOtherRun }] = await Promise.all([import("../otherRun.ts"), import("../status.ts")])
 
-    return command.statusOfRun({ json, all, run, project })
+    return readOtherRun({ run, project }, (other) => reportOtherRun(other, { json, all }))
   }
 })
 
 export const show = defineCommand({
-  description: "See one story of the newest run: its pictures, its test, and its accessibility issues",
+  description: "See one story: its pictures, its test, and its accessibility issues",
   args: {
     story: {
       type: "positional",
       required: true,
       description: "A story ID, or one with a mode, such as button--primary/dark"
     },
-    area: { type: "string", valueHint: "number", description: "In a large picture, show another part that changed" }
+    area: { type: "string", valueHint: "number", description: "In a large picture, show another part that changed" },
+    run: RUN,
+    project: PROJECT
   },
-  run: async ({ args: { area, json, story } }) => {
+  run: async ({ args: { area, json, project, run, story } }) => {
     const command = await import("../show.ts")
 
-    return command.show(story, { json, area: readCount("area", area) })
+    return command.show(story, { json, area: readCount("area", area), run, project })
   }
 })
 

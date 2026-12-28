@@ -2,7 +2,7 @@ import { defineCommand } from "citty"
 import { connect, login, logout, whoami } from "./account.ts"
 import { run } from "./capture.ts"
 import { failures } from "./failures.ts"
-import { diff, open, runs } from "./looking.ts"
+import { diff, open, pictures, runs } from "./looking.ts"
 import { approve, ignore, reject, review, show, status } from "./reviewing.ts"
 import { init } from "./setup.ts"
 import { ci } from "./workflows.ts"
@@ -11,7 +11,7 @@ import { ci } from "./workflows.ts"
 export const COMMAND_GROUPS = {
   Capture: { run, init },
   Review: { status, show, review, approve, reject, ignore },
-  "Look around": { runs, open, diff },
+  "Look around": { runs, open, pictures, diff },
   "Set up": { login, logout, whoami, connect, failures },
   "For workflows": { ci }
 }
@@ -28,6 +28,7 @@ export const refracto = defineCommand({
     ignore,
     runs,
     open,
+    pictures,
     diff,
     login,
     logout,

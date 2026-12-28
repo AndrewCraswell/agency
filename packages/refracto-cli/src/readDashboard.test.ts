@@ -8,8 +8,9 @@ import { hashBytes } from "@better-apps/refracto/hash"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
 import { expect, it } from "vite-plus/test"
 import { prepareProject } from "./fixtures/dashboard.ts"
+import { readOtherRun } from "./otherRun.ts"
 import { listRuns, type RunsFlags } from "./runs.ts"
-import { statusOfRun } from "./statusOfRun.ts"
+import { reportOtherRun } from "./status.ts"
 
 const picture = Buffer.from("a new picture")
 const now = () => new Date("2026-03-02T12:00:00Z")
@@ -72,7 +73,7 @@ async function prepare() {
   const readStatus = async (name: string) => {
     clearOutput()
 
-    return { code: await statusOfRun({ run: name }, keys), text: readOutput() }
+    return { code: await readOtherRun({ run: name }, (other) => reportOtherRun(other, {}), keys), text: readOutput() }
   }
 
   return { readRuns, readStatus }

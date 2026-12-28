@@ -74,7 +74,9 @@ export async function loadExampleStoryViews(): Promise<ExampleStories> {
     wasChecked: true,
     toDecide: { image: true, violations: false },
     needsFix: false,
-    canOpen: true
+    canOpen: true,
+    options: "",
+    address: null
   }
 
   const large: StoryView = {

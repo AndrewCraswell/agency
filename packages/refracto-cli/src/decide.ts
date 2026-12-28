@@ -207,7 +207,11 @@ function isUnstableAndNew({ outcome }: StoryResult): boolean {
 }
 
 /** Finds results by story ID, which covers every mode, or by story ID and mode. */
-export function findByName(results: readonly StoryResult[], names: readonly string[]): StoryResult[] {
+export function findByName(
+  results: readonly StoryResult[],
+  names: readonly string[],
+  { run, options } = { run: "The newest run", options: "" }
+): StoryResult[] {
   const unknown = names.filter((name) => !results.some((result) => isNamed(result, [name])))
 
   if (unknown.length > 0) {
@@ -216,9 +220,9 @@ export function findByName(results: readonly StoryResult[], names: readonly stri
     const [closest] = unknown.length === 1 ? findClosestNames(unknown[0]!, known) : []
     const hint = closest ? `Did you mean ${closest}?` : "Use a story ID, such as button--primary."
 
-    throw new CommandError(`The newest run has no story named ${unknown.join(", ")}. ${hint}`, {
+    throw new CommandError(`${run} has no story named ${unknown.join(", ")}. ${hint}`, {
       code: "storyNotFound",
-      next: "refracto status --json"
+      next: `refracto status${options} --json`
     })
   }
 

@@ -4,7 +4,7 @@ import { openProject } from "../openProject.ts"
 import { print, printJson } from "../output.ts"
 import { RUN_STATES } from "../project/searchRuns.ts"
 import { readChoice, readCount } from "../readOption.ts"
-import { PROJECT } from "./sharedArguments.ts"
+import { PROJECT, RUN, STORIES } from "./sharedArguments.ts"
 
 const DEFAULT_PORT = 6116
 
@@ -60,6 +60,20 @@ export const runs = defineCommand({
       state: readChoice("state", state, RUN_STATES),
       limit: readCount("limit", limit, MOST_LISTED)
     })
+  }
+})
+
+export const pictures = defineCommand({
+  description: "Save pictures as files: before, after, and the difference",
+  args: {
+    stories: STORIES,
+    all: { type: "boolean", description: "Every story, and not only those that changed" },
+    run: RUN,
+    project: PROJECT
+  },
+  run: async ({ args }) => {
+    const command = await import("../pictures.ts")
+    await command.savePictures(args._, args)
   }
 })
 

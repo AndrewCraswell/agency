@@ -3,13 +3,18 @@ import path from "node:path"
 import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import { hashBytes } from "@better-apps/refracto/hash"
+import { PNG } from "pngjs"
 import { expect, it, onTestFinished } from "vite-plus/test"
 import { createKeyStore, prepareProject } from "./fixtures/dashboard.ts"
-import { statusOfRun, type OtherRunFlags } from "./statusOfRun.ts"
+import { readOtherRun, type OtherRunFlags } from "./otherRun.ts"
+import { savePictures } from "./pictures.ts"
+import { show } from "./show.ts"
+import type { KeyStore } from "./signIn/keyStore.ts"
+import { reportOtherRun, type StatusFlags } from "./status.ts"
 
 const API = "/projects/shop/api"
 const NEWEST = `${API}/runs?limit=1`
-const picture = Buffer.from("a new picture")
+const picture = PNG.sync.write(new PNG({ width: 4, height: 2 }))
 
 const added = createResult({
   key: "button--primary/default",
@@ -42,6 +47,9 @@ const listed = (id: string, outcome = "review") => ({
   counts: { changed: 1, approved: 0, rejected: 0, open: 1 }
 })
 
+const statusOfRun = ({ json, all, ...flags }: OtherRunFlags & StatusFlags, keys: KeyStore) =>
+  readOtherRun(flags, (other) => reportOtherRun(other, { json, all }), keys)
+
 async function prepare() {
   const { dashboard, keys, readOutput, clearOutput } = await prepareProject()
   // Copies of pictures go into the folder that the command runs in.
@@ -54,14 +62,14 @@ async function prepare() {
   dashboard.answers.set(`${API}/runs/run-142/record`, { body: { run: saved, outcome: "review", replacedBy: null } })
   dashboard.answers.set(`${API}/pictures/${hashBytes(picture)}`, { body: picture })
 
-  const read = async (flags: OtherRunFlags) => {
+  const read = async (flags: OtherRunFlags & StatusFlags) => {
     clearOutput()
     const code = await statusOfRun(flags, keys)
 
     return { code, text: readOutput() }
   }
 
-  return { dashboard, folder, read }
+  return { dashboard, folder, keys, read, readOutput, clearOutput }
 }
 
 it("says how the run of a pull request stands, and where to review it", async () => {
@@ -157,4 +165,48 @@ it("only leaves the dashboard out for a pull request, because GitHub has the pic
   await expect(statusOfRun({ run: "142", project: "Shop" }, keys)).rejects.toMatchObject({ code: "signInNeeded" })
   // This one gets as far as the project's own Refracto, which this folder doesn't have.
   await expect(statusOfRun({ run: "142" }, keys)).rejects.not.toMatchObject({ code: "signInNeeded" })
+})
+
+it("shows one story of such a run, and suggests nothing that only works here", async () => {
+  const { dashboard, keys, readOutput, clearOutput } = await prepare()
+  const project = "shop"
+  dashboard.lists.set("/api/projects?text=shop", [
+    { name: "Contoso", projects: [{ id: "shop", name: "Shop", folder: "" }], teams: [] }
+  ])
+
+  dashboard.lists.set(`${NEWEST}&branch=buttons`, [listed("run-142")])
+  expect(await show("button--primary", { run: "buttons", project }, keys)).toBe(1)
+  const text = readOutput()
+  expect(text).toContain(`${dashboard.address}/projects/shop/runs/run-142/button--primary`)
+  expect(text).not.toContain("refracto approve")
+  expect(text).not.toContain("refracto open")
+
+  clearOutput()
+  await show("button--primary", { run: "buttons", project, json: true }, keys)
+  expect(JSON.parse(readOutput())).toMatchObject({
+    run: { id: "run-142", state: "review", pullRequest: { number: 142 } },
+    pictures: [{ after: ".refracto/cache/run-run-142/button--primary/default/after.png" }]
+  })
+
+  await expect(show("button--primry", { run: "buttons", project }, keys)).rejects.toMatchObject({
+    code: "storyNotFound",
+    next: "refracto status --run buttons --project shop --json"
+  })
+})
+
+it("saves the pictures that changed", async () => {
+  const { dashboard, folder, keys, readOutput, clearOutput } = await prepare()
+  dashboard.lists.set(`${NEWEST}&branch=buttons`, [listed("run-142")])
+  const after = ".refracto/cache/run-run-142/button--primary/default/after.png"
+
+  await savePictures([], { run: "buttons" }, keys)
+  expect(readOutput()).toContain("1 picture in .refracto/cache/run-run-142")
+  expect(await readFile(path.join(folder, after))).toEqual(picture)
+
+  clearOutput()
+  await savePictures(["button--primary"], { run: "buttons", json: true }, keys)
+  expect(JSON.parse(readOutput())).toMatchObject({
+    folder: ".refracto/cache/run-run-142",
+    pictures: [{ id: "button--primary", mode: "default", before: null, after, difference: null }]
+  })
 })

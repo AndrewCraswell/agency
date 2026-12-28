@@ -59,9 +59,9 @@ project of the organization to find them.
 | See one run | `GET runs/:id/record` | Works | `status`, and `status --run 142` | The same |
 | Search | `GET search` | Works in one project | None | `search <text>` |
 | Start a run or run one again | `POST runs`, `POST runs/:id/again` | No server yet | None | `runs start`, `runs again` |
-| See one changed story | `GET runs/:id` | Works | `status --json` | `show <story>` |
-| Get the pictures | `GET pictures/:hash` | Works | `status --json`, `fetch` | `show <story>`, `pictures [stories]` |
-| See the difference | `GET pictures/:hash` | Works | `diff`, for two files | `show <story>`, `diff <before> <after>` |
+| See one changed story | `GET runs/:id` | Works | `show <story>`, and `show <story> --run 142` | The same |
+| Get the pictures | `GET pictures/:hash` | Works | `show <story>`, `pictures [stories]` | The same |
+| See the difference | `GET pictures/:hash` | Works | `show <story>`, `diff <before> <after>` | The same |
 | Open the Storybook of a run | `/storybooks/<run>/` | Works | None | `open <story> --storybook` |
 | Open the page | None needed | Works | `open`, on this computer | `open [story] --run 142` |
 
@@ -389,7 +389,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built. In a project, `refracto` shows its runs, and comments follow with number 9 |
 | 4 | The server part of signing in from a terminal, and its pages | Built |
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built |
-| 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | The server's part, `runs`, and `status` are built. The others are next |
+| 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | The server's part, `runs`, `status`, `show`, and `pictures` are built. The others are next |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 6 |
 | 8 | `projects`, `organizations`, `teams`, and `people` | Waits for 6. The server parts for teams and people are built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |

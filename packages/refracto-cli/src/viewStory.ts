@@ -13,9 +13,12 @@ import {
 } from "@better-apps/refracto/engine/gate"
 import { findComparison } from "@better-apps/refracto/review/local/describeChanges"
 import { findLooks } from "@better-apps/refracto/review/local/findPictures"
+import { runAddress, storyAddress } from "@better-apps/refracto/reviewAddress"
 import { sortBy, uniq } from "es-toolkit"
+import type { PicturePlaces } from "./exportPicture.ts"
 import { listBlockingIssues } from "./issues.ts"
 import { measureDifference } from "./measureDifference.ts"
+import type { OtherRun } from "./otherRun.ts"
 import { readPictures } from "./readPictures.ts"
 import type { ModeOfStory, StoryProblem, StoryView } from "./screens/drawStory.ts"
 import { hasStoryPage } from "./storyPage.ts"
@@ -47,14 +50,17 @@ const MOST_URGENT: readonly ((result: StoryResult) => boolean)[] = [
 export async function viewStory(
   run: RunRecord,
   name: string,
-  { blobs, now }: { blobs: BlobStore; now: Date }
+  { places, now, other = null }: { places: PicturePlaces; now: Date; other?: OtherRun | null }
 ): Promise<Omit<StoryView, "area">> {
   const named = run.results.filter(({ key, storyId }) => key === name || storyId === name)
   const shown = findShown(named)
   const modes = run.results.filter(({ storyId }) => storyId === shown.storyId)
   const { areas } = measureDifference(findComparison(shown))
   const withOpenIssues = named.filter((result) => listReasons(result).includes("accessibility"))
-  const { isBeforeMissing, ...pictures } = await readPictures(run.id, shown, blobs)
+  const hasPage = hasStoryPage(run, shown.storyId)
+  // The commands for that are about the newest run of this computer.
+  const canDecide = other === null
+  const { isBeforeMissing, ...pictures } = await readPictures(shown, places)
 
   return {
     ...pictures,
@@ -63,9 +69,11 @@ export async function viewStory(
     file: shown.file && firstLine(shown.file),
     age: describeAge(run.startedAt, now),
     states: findStates(named),
-    modes: await Promise.all(modes.map((result) => viewMode(run, result, { blobs, isShown: result === shown }))),
+    modes: await Promise.all(
+      modes.map((result) => viewMode(run, result, { blobs: places.blobs, isShown: result === shown }))
+    ),
     areas: sortBy(areas ?? [], [([, , width, height]) => -width * height]),
-    note: isBeforeMissing ? "The approved picture isn't on this computer." : findNote(shown),
+    note: isBeforeMissing ? `The approved picture isn't ${findPlace(other)}.` : findNote(shown),
     problems: listProblems(named),
     hasPassedTest: named.some(({ hasTest, outcome }) => hasTest && outcome.status === "captured"),
     issues: viewIssues(shown, withOpenIssues, listBlockingIssues).map(({ issue }) => issue),
@@ -75,12 +83,25 @@ export async function viewStory(
       ({ outcome }) => outcome.status === "captured" && outcome.accessibility.status === "checked"
     ),
     toDecide: {
-      image: named.some((result) => isUndecided(result, "image")),
-      violations: named.some((result) => isUndecided(result, "violations"))
+      image: canDecide && named.some((result) => isUndecided(result, "image")),
+      violations: canDecide && named.some((result) => isUndecided(result, "violations"))
     },
-    needsFix: named.some((result) => !passes(result) && needsFix(result)),
-    canOpen: hasStoryPage(run, shown.storyId)
+    needsFix: canDecide && named.some((result) => !passes(result) && needsFix(result)),
+    canOpen: canDecide && hasPage,
+    options: other?.options ?? "",
+    address:
+      other?.dashboard && hasPage
+        ? storyAddress(runAddress(other.dashboard.projectAddress, run.id), shown.storyId)
+        : null
   }
+}
+
+function findPlace(other: OtherRun | null): string {
+  if (!other) {
+    return "on this computer"
+  }
+
+  return other.dashboard ? "in the dashboard" : "on GitHub"
 }
 
 function findShown(results: readonly StoryResult[]): StoryResult {
