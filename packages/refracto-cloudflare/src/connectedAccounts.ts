@@ -135,7 +135,11 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
       }
     }
 
-    return { reviewer: { ...reviewer, accounts }, readCookies: () => [...session.readCookies(), ...cookies] }
+    return {
+      ...session,
+      reviewer: { ...reviewer, accounts },
+      readCookies: () => [...session.readCookies(), ...cookies]
+    }
   }
 
   async function leave(host: string, service: HostAccounts, request: Request, reviewer: Reviewer): Promise<Response> {

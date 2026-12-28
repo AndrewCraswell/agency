@@ -7,7 +7,7 @@ says what is missing, how signing in works, what each command is called, how it 
 ## What exists today
 
 The command line covers runs on your own computer: take pictures, see what changed, approve, reject, and ignore
-accessibility issues. It can't sign in, and it knows nothing about the dashboard, except for `status --run`, which gets the
+accessibility issues. It can sign in, but it doesn't know the dashboard's runs yet, except for `status --run`, which gets the
 pictures of a pull request through the `gh` command.
 
 Many actions of the dashboard have no server behind them yet. A command can't do more than the server does, so those
@@ -23,9 +23,9 @@ commands come once their server part is there. The table marks them.
 
 | Action | Address | Server | Today | Planned command |
 |---|---|---|---|---|
-| Sign in | `/auth/github`, `/auth/google`, `/auth/email` | Works for browsers, needs new addresses for a terminal | None | `login` |
-| Sign out | `POST /auth/sign-out` | Works | None | `logout` |
-| See who is signed in | `GET /auth/account` | Works | None | `whoami` |
+| Sign in | `/auth/github`, `/auth/google`, `/auth/email` | Works | `login` | `login` |
+| Sign out | `POST /auth/sign-out` | Works | `logout` | `logout` |
+| See who is signed in | `GET /auth/account` | Works | `whoami` | `whoami` |
 | Connect or disconnect GitHub | `/auth/connections/github.com` | Works for browsers | None | `connect`, `connect --off` |
 
 ### Companies, projects, teams, and people
@@ -40,11 +40,15 @@ commands come once their server part is there. The table marks them.
 | See usage | `GET projects/:id/usage` | Works | None | `projects usage` |
 | Delete a project without runs | `DELETE projects/:id` | Works | None | `projects delete <project>` |
 | Change its name, folder, or teams | In work | In work | None | `projects edit` |
-| See, create, and delete a team | `GET team` | No address yet | None | `teams`, `teams show`, `teams create`, `teams delete` |
-| Rename a team, add or remove a person | None | No function yet | None | `teams rename`, `teams add`, `teams remove` |
-| See people | `GET people`, `GET people/:id` | No server yet | None | `people`, `--find`, `people show` |
-| Invite someone | `POST invitations` | No server yet | None | `people invite <email>` |
-| Remove someone or let them in again | None | No address yet | None | `people remove`, `people readmit` |
+| See, create, rename, and delete a team | `GET teams`, `POST teams`, `GET`, `PATCH`, and `DELETE teams/:id` | Works | None | `teams`, `teams show`, `teams create`, `teams rename`, `teams delete` |
+| Add people to a team, or take one out | `POST teams/:id/people`, `DELETE teams/:id/people/:person` | Works | None | `teams add`, `teams remove` |
+| Give a team a project, or take it away | `POST teams/:id/projects`, `DELETE teams/:id/projects/:project` | Works | None | `projects edit --team` |
+| See people | `GET company/people`, `GET people?text=` | Works | None | `people`, `--find`, `people show` |
+| Invite someone, or send the email again | `POST company/people`, `POST company/people/:id/invitation` | Works | None | `people invite <email>` |
+| Change someone's role and teams, or remove them | `PATCH` and `DELETE company/people/:id` | Works | None | `people edit`, `people remove` |
+
+The addresses of teams and people start with the project, such as `/projects/<id>/api/teams`. So a command needs one
+project of the company to find them.
 
 ### Runs
 
@@ -104,9 +108,7 @@ These gaps are in addresses that already work.
 | Runs have no pages and no filters | Only the newest 30 can be found | `before`, `limit`, `branch`, `author`, `state`, `pullRequest`, and `commit` |
 | No way from a repository and a folder to its project | A command should find its project without a question | `GET projects?repository=&folder=`. The two together are unique |
 | The number of the pull request is missing from runs | People type `--run 142` | Fill in `pullRequest` |
-| Only cookies let someone in, and changes need the header of a browser | A terminal has neither | Accept the session in the `Authorization` header. Such a request can't be forged by another site, so it needs no check of the origin |
 | Most errors have a sentence, but no code | An agent must not read sentences | A fixed `code` for each error |
-| Teams and people have no addresses | See the table above | Admin-only addresses for `addTeam`, `deleteTeam`, `inviteGuest`, `removePerson`, and `readmitPerson` |
 | Neither side knows the other's version | An old command line would fail in odd ways | The server names the oldest version that it supports, and the command line says how to update |
 
 Story IDs, such as `button--primary`, and mode IDs, such as `light-desktop`, are stable already. So
@@ -134,20 +136,44 @@ It works through SSH and in a container, too: open the address on any other devi
 WorkOS still checks who someone is in both. For our own page, these rules keep the code safe:
 
 - A code works once, for 5 minutes. After 5 wrong tries, a person has to wait.
-- The command also holds a long secret that is never shown. Without it, nobody can fetch the session.
-- The server keeps the waiting sign-in for those 5 minutes only, and encrypts the session so that only this command can
-  read it.
+- The command also holds a long secret that is never shown. Without it, nobody can fetch the token.
+- The waiting sign-in ends after those 5 minutes.
 - The page asks to continue only if the terminal shows the same code. Nothing happens without a click.
 
-Two points still need a test before this is built: that a terminal gets its own session when the browser is already
-signed in, and that signing out in one place leaves the other alone.
+The terminal doesn't get a session of WorkOS. It gets a token that the server makes itself, at the moment when the
+command fetches it:
+
+- The database has a fingerprint of the token, and never the token. It's the same for the code and the secret.
+- A token ends after 90 days, or when someone takes it back. That works from the terminal itself, and for all terminals
+  of a person at once from any place where they are signed in.
+- A token only says who someone is. What they may do is decided for each request, by the same rules as in the browser. So
+  someone who loses their role loses it in the terminal, too.
+- A request with a token goes in the `Authorization` header, and its cookies don't count. Another website can't send
+  that, so it needs no check of the origin.
+- A token can't say yes to another terminal. That takes the browser.
+
+This also settles two questions. A terminal is on its own when the browser is already signed in, and signing out in one
+place leaves the other alone. Tests cover both.
+
+| Address | Who asks | What it does |
+|---|---|---|
+| `POST /auth/terminal` | The command | Starts with the name of the computer, and gets the code and the secret |
+| `POST /auth/terminal/token` | The command | Gets the token once someone has said yes. Until then, the answer is 202 |
+| `POST /auth/terminal/stop` | The command | Says that it doesn't wait any more |
+| `POST /auth/terminal/code` | The page | Finds the computer that belongs to a code |
+| `POST /auth/terminal/answer` | The page | Says yes or no |
+| `DELETE /auth/terminal` | The command | Takes back its own token |
+| `DELETE /auth/terminals` | Both | Takes back every token of this person |
+
+When one of them says no, `reason` names why: `wrongCode`, `tooManyTries`, `expired`, `used`, `declined`, or `stopped`.
 
 **Approving needs GitHub.** An approval is a commit in the person's own name, so `refracto connect` connects their account
 in the same way. As in the browser, the server doesn't store that connection. The command line keeps it.
 
-**Where the session is kept.** Windows Credential Manager, the macOS Keychain, or the Secret Service on Linux keeps a
-small key. The session is in a file that only this key opens, because Windows allows too few characters for a whole
-session. Without such a store, as in many containers, it is in a file that only the user can read, and `login` says so.
+**Where the token is kept.** Windows Credential Manager, the macOS Keychain, or the Secret Service on Linux keeps a small
+key. The token and the connection to GitHub are in a file that only this key opens, because Windows allows too few
+characters for both. Without such a store, as in many containers, they are in a file that only the user can read, and
+`login` says so.
 
 **On a build server.** `REFRACTO_TOKEN` holds a key of the company that can only read. It comes later, and needs a page
 to make it and take it back. Nothing approves without a person. Saving a run from a workflow stays as it is, without any
@@ -330,11 +356,11 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 1 | citty instead of commander, the new names, JSON for every command, and exit codes. Changes the workflows and the action | Built |
 | 2 | [A package of its own](design.md#a-package-of-its-own), `@better-apps/refracto-cli`, which installs without Playwright and the engine | Built |
 | 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built, except for `refracto` in a project |
-| 4 | The server part of signing in from a terminal, and its pages | Waits for the two tests above |
-| 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Waits for 4 |
+| 4 | The server part of signing in from a terminal, and its pages | Built |
+| 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Started: `login`, `logout`, and `whoami` |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Waits for 5 |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 6 |
-| 8 | `projects`, `companies`, `teams`, and `people` | Waits for the server parts that the onboarding work builds |
+| 8 | `projects`, `companies`, `teams`, and `people` | Waits for 5. The server parts for teams and people are built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
 
 After number 7, a person or an agent can do a whole review without the browser. Numbers 8 and 9 can come one command at a

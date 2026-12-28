@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Show a page where people check the code from their terminal and let it sign in.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

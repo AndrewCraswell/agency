@@ -2,6 +2,7 @@ import { githubAccounts } from "@better-apps/refracto/adapters/github/accounts"
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import { accessByRepository } from "./accessByRepository.ts"
+import { companyPages } from "./companyPages.ts"
 import { companyRecords, type D1Database } from "./companyRecords.ts"
 import { withConnectedAccounts } from "./connectedAccounts.ts"
 import { connectWorkos } from "./connectWorkos.ts"
@@ -18,6 +19,7 @@ import { projectSetups } from "./projectSetups.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
 import { sharedRenewals } from "./sharedRenewals.ts"
 import { storybookSite, type StorybookSite, type StorybookSiteOptions } from "./storybookSite.ts"
+import { withTerminals } from "./terminalSignIn.ts"
 import { workosMembers } from "./workosMembers.ts"
 import { workosSignIn } from "./workosSignIn.ts"
 
@@ -180,7 +182,13 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
     signIn: withConnectedAccounts({
       address,
       secret,
-      signIn: workosSignIn({ address, secret, workos, onSignIn: (person) => records.savePerson(person) }),
+      signIn: withTerminals({
+        address,
+        secret,
+        workos,
+        database: environment.DATABASE,
+        signIn: workosSignIn({ address, secret, workos, onSignIn: (person) => records.savePerson(person) })
+      }),
       renewOnce: sharedRenewals(environment.DATABASE),
       services: new Map([
         [
@@ -212,6 +220,7 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
     }),
     details: projectDetails({ records, members, hosts, onChange: projects.forget }),
     companies: newCompanies({ workos, records }),
+    company: companyPages({ workos, records, members }),
     async findProject(asked) {
       const id = asked ?? firstProject
 

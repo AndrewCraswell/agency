@@ -25,7 +25,10 @@ type Site = Pick<StorybookSite, "forProject">
 export interface HostedProjectsOptions {
   /** The files of all projects. */
   objects: ObjectStore
-  records: Pick<CompanyRecords, "findGrants" | "findProject" | "findState" | "saveState" | "takeUnchecked">
+  records: Pick<
+    CompanyRecords,
+    "findGrants" | "findProject" | "findRemoved" | "findState" | "saveState" | "takeUnchecked"
+  >
   members: Members
   /** The services that keep repositories, by the name that the database has for them. */
   hosts: ReadonlyMap<string, RepositoryHost>
@@ -62,6 +65,7 @@ export function hostedProjects({ objects, records, members, hosts }: HostedProje
       objects: projectObjects(objects, place),
       access: accessByRole({ project, host, members, records }),
       storybooks: site.forProject(place),
+      findRemoved: (emails) => records.findRemoved(project.organizationId, emails),
       states: {
         find: () => records.findState(project.id),
         save: (state) => records.saveState(project.id, state)

@@ -7,7 +7,9 @@ import {
   type CardSample
 } from "@better-apps/refracto/adapters/commentCard"
 import { COMMENT_PICTURES } from "@better-apps/refracto/adapters/commentPicture"
+import { TERMINAL_PAGE } from "@better-apps/refracto/review/terminalSignIn"
 import { attempted } from "./attempted.ts"
+import type { CompanyPages } from "./companyPages.ts"
 import type { NewCompanies } from "./newCompanies.ts"
 import type { NewProjects } from "./newProjects.ts"
 import { NO_PROJECT, NOT_ANSWERING } from "./projectAccess.ts"
@@ -16,7 +18,15 @@ import type { DoLater, Look, ProjectLists } from "./projectLists.ts"
 import { STORYBOOKS, type ProjectPages } from "./projectPages.ts"
 import type { ProjectSetups } from "./projectSetups.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
-import { NOT_WORKING, SIGN_IN_PAGE, SIGN_IN_WAYS, SIGNED_OUT, type Reviewer, type SignIn } from "./signIn.ts"
+import {
+  NOT_WORKING,
+  SIGN_IN_PAGE,
+  SIGN_IN_WAYS,
+  SIGNED_OUT,
+  type Reviewer,
+  type Session,
+  type SignIn
+} from "./signIn.ts"
 
 /** The images in Refracto's comments on pull requests. GitHub loads them without signing in. */
 const COMMENT_IMAGES = "/comment/"
@@ -57,11 +67,13 @@ export interface DashboardOptions {
   details?: ProjectDetailsPages
   /** Only a dashboard for several companies can get another one. */
   companies?: NewCompanies
+  /** Only there, a project's company has people to show and invite. */
+  company?: CompanyPages
 }
 
 /** Answers every request to the dashboard. Who someone is comes first, then the project, then what they may do there. */
 export function createDashboard(options: DashboardOptions) {
-  const { assets, signIn, findProject, lists, newProjects, setups, details, companies } = options
+  const { assets, signIn, findProject, lists, newProjects, setups, details, companies, company } = options
 
   async function tryToFind(projectId: string | null): Promise<ProjectPages | "unknown" | null> {
     const project = await attempted(findProject(projectId))
@@ -142,8 +154,10 @@ export function createDashboard(options: DashboardOptions) {
   }
 
   /** Everything that isn't a page. What belongs to no open project comes first. */
-  async function answerData(look: Look, request: Request, reviewer: Reviewer): Promise<Response> {
-    if (request.method !== "GET" && !isSameSite(request)) {
+  async function answerData(look: Look, request: Request, session: Session): Promise<Response> {
+    const { reviewer, isFromTerminal } = session
+
+    if (request.method !== "GET" && !isFromTerminal && !isSameSite(request)) {
       return refuse(403, "This request came from another website.")
     }
 
@@ -153,18 +167,27 @@ export function createDashboard(options: DashboardOptions) {
       return answerProject(asked, new Request(new URL(`${DATA}review-access`, request.url), request), reviewer)
     }
 
+    const answerInProject = async (openId: string) =>
+      (await details?.answer(request, reviewer, openId)) ?? company?.answer(request, reviewer, openId) ?? null
+
     return (
       (await answerList(look, request)) ??
       (await newProjects?.answer(request, reviewer, look.openId)) ??
       (await setups?.answer(request, reviewer, look.doLater)) ??
       (await companies?.answer(request, reviewer)) ??
-      (look.openId === null ? null : await details?.answer(request, reviewer, look.openId)) ??
+      (look.openId === null ? null : await answerInProject(look.openId)) ??
       (await answerProject(look.openId, request, reviewer))
     )
   }
 
-  async function showPage(request: Request): Promise<Response> {
-    const { pathname, origin } = new URL(request.url)
+  async function showPage(request: Request, reviewer: Reviewer): Promise<Response> {
+    const url = new URL(request.url)
+    const { pathname, origin } = url
+    const next = await companies?.findPage(url, reviewer)
+
+    if (next) {
+      return new Response(null, { status: 302, headers: { location: `${origin}${next}` } })
+    }
 
     // The app starts with the runs, and those belong to a project that nobody has chosen yet.
     return lists && pathname === "/"
@@ -195,7 +218,7 @@ export function createDashboard(options: DashboardOptions) {
       return openCommentCard(inProject)
     }
 
-    const isForSigningIn = path === SIGN_IN_PAGE || path.startsWith(APP_CODE)
+    const isForSigningIn = path === SIGN_IN_PAGE || path === TERMINAL_PAGE || path.startsWith(APP_CODE)
 
     if (path.startsWith(COMMENT_IMAGES) || isForSigningIn) {
       return openPage(await assets.fetch(new Request(inProject, request)))
@@ -218,8 +241,8 @@ export function createDashboard(options: DashboardOptions) {
     const data = new Request(inProject, request)
 
     const answer = isPage
-      ? await showPage(request)
-      : await answerData({ person: reviewer, openId: projectId, doLater }, data, reviewer)
+      ? await showPage(request, reviewer)
+      : await answerData({ person: reviewer, openId: projectId, doLater }, data, session)
 
     const cookies = session.readCookies()
 

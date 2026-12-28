@@ -1,5 +1,5 @@
-import { orderBy, uniq } from "es-toolkit"
-import type { ProjectSummary, TeamProjects } from "./model.ts"
+import { orderBy, sortBy, uniq, uniqBy } from "es-toolkit"
+import type { Picture, ProjectChoice, ProjectSummary, TeamProjects } from "./model.ts"
 
 /** What a project needs from people. Everything can only need one thing at a time, and the first in this order counts. */
 export const PROJECT_NEEDS = ["review", "fix", "setup", "nothing"] as const
@@ -8,6 +8,8 @@ export type ProjectNeed = (typeof PROJECT_NEEDS)[number]
 
 /** How many projects of a team people see before they ask for all of them. */
 const MOST_AT_FIRST = 3
+
+const MOST_TEAM_PICTURES = 4
 
 export function findNeed({ waiting, newestRun }: Pick<ProjectSummary, "newestRun" | "waiting">): ProjectNeed {
   if (waiting) {
@@ -62,6 +64,23 @@ export function describeTeam(
     projectCount: found.length,
     projects: showsAll ? found : found.slice(0, MOST_AT_FIRST)
   }
+}
+
+export function describeChoice({ id, name, repository, folder, pictures }: ProjectSummary): ProjectChoice {
+  return { id, name, repository, folder, picture: pictures[0] ?? null }
+}
+
+/** For a team. The clearest picture of each project comes before the second one of any. */
+export function pickPictures(projects: readonly ProjectSummary[]): Picture[] {
+  const ranked = sortBy(
+    projects.flatMap(({ pictures }) => pictures.map((picture, rank) => ({ picture, rank }))),
+    [({ rank }) => rank]
+  )
+
+  return uniqBy(
+    ranked.map(({ picture }) => picture),
+    ({ url }) => url
+  ).slice(0, MOST_TEAM_PICTURES)
 }
 
 /** Whether a name has this text. Every name has an empty one. */

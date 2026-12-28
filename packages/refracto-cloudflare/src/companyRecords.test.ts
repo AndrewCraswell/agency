@@ -4,7 +4,7 @@ import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 
 const ADA = { id: "user_ada", email: "ada@contoso.example" }
 const PLACE = { host: "github.com", repositoryId: "1", repository: "contoso/shop", folder: "apps/shop" }
-const NOBODY = { isRemoved: false, isOpenToEveryone: false, isInAudience: false, guestRole: null }
+const NOBODY = { isRemoved: false, isInvited: false, isOpenToEveryone: false, isInAudience: false, guestRole: null }
 const THEIR_TEAM = { ...NOBODY, isInAudience: true }
 const EVERYONE = { ...THEIR_TEAM, isOpenToEveryone: true }
 
@@ -161,14 +161,27 @@ describe("teams", () => {
     expect(await records.findGrants(theirs, ADA)).toEqual(NOBODY)
   })
 
-  it("can't be given the project of another company", async () => {
+  it("never gets the project of another company", async () => {
     const theirs = await addShop({ organizationId: "fabrikam", isOpenToEveryone: false })
     const team = { organizationId: "contoso", name: "Thieves", people: [ADA.id], projects: [theirs] }
 
-    await expect(records.addTeam(team)).rejects.toThrow("FOREIGN KEY constraint failed")
+    const thieves = await records.addTeam(team)
+    await records.addTeamProjects("contoso", thieves, [theirs])
     expect(await records.findGrants(theirs, ADA)).toEqual(NOBODY)
-    // Nothing of the team is left behind, so its name is free.
-    await expect(records.addTeam({ ...team, projects: [] })).resolves.toMatch(/^[a-z\d]{20}$/)
+  })
+
+  it("stays as it is when another company tries to change it", async () => {
+    const id = await addShop({ isOpenToEveryone: false })
+    const team = await records.addTeam({ organizationId: "contoso", name: "Shop", people: [ADA.id], projects: [id] })
+
+    await records.renameTeam("fabrikam", team, "Ours")
+    await records.addTeamPeople("fabrikam", team, ["user_eve"])
+    await records.removeTeamPerson("fabrikam", team, ADA.id)
+    await records.removeTeamProject("fabrikam", team, id)
+    await records.deleteTeam("fabrikam", team, "everyone")
+
+    expect(await records.listTeams("contoso", ADA.id)).toMatchObject([{ id: team, name: "Shop", userIds: [ADA.id] }])
+    expect(await records.findGrants(id, ADA)).toEqual(THEIR_TEAM)
   })
 })
 
@@ -214,8 +227,13 @@ describe("someone who was removed", () => {
       isRemoved: true
     })
 
+    const emails = ["ADA@contoso.example", "bob@contoso.example"]
+    expect(await records.findRemoved("contoso", emails)).toEqual(new Set(["ADA@contoso.example"]))
+    expect(await records.findRemoved("fabrikam", emails)).toEqual(new Set())
+
     await records.readmitPerson("contoso", ADA.email)
 
     expect(await records.findGrants(id, ADA)).toEqual(EVERYONE)
+    expect(await records.findRemoved("contoso", emails)).toEqual(new Set())
   })
 })

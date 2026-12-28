@@ -10,14 +10,17 @@ export interface SignInLayoutProps {
   /** Null while nobody knows yet which step comes next. */
   title: string | null
   intro?: ReactNode
+  /** Stands above the title, and says the same without words. */
+  icon?: ReactNode
   /** The picture beside the words. It never says how it goes, because the words already do. */
   scene: ReactNode
   footer?: ReactNode
-  children: ReactNode
+  /** Left out where there is nothing to do but wait. */
+  children?: ReactNode
 }
 
 /** Every step until someone can start: what to do on one side, and a picture on the other. */
-export function SignInLayout({ title, intro, scene, footer, children }: SignInLayoutProps) {
+export function SignInLayout({ title, intro, icon, scene, footer, children }: SignInLayoutProps) {
   const classes = useSignInLayoutStyles()
   useDocumentTitle(title ? `${title} - Refracto` : "Refracto")
 
@@ -27,6 +30,7 @@ export function SignInLayout({ title, intro, scene, footer, children }: SignInLa
         <Brand />
         <div className={classes.middle}>
           <div className={classes.words}>
+            {icon && <span className={classes.icon}>{icon}</span>}
             {title ? (
               <Title1 as="h1" className={classes.title}>
                 {title}
@@ -38,7 +42,7 @@ export function SignInLayout({ title, intro, scene, footer, children }: SignInLa
             )}
             {intro && <Body1 className={classes.intro}>{intro}</Body1>}
           </div>
-          <div className={classes.content}>{children}</div>
+          {children && <div className={classes.content}>{children}</div>}
         </div>
         {footer && <Caption1 className={classes.footer}>{footer}</Caption1>}
       </main>

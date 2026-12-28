@@ -4,9 +4,6 @@ import { isForkBranch } from "../../forkBranch.ts"
 import { checkAnswer, githubApi, type GithubApiOptions } from "./api.ts"
 import { drawComment } from "./drawComment.ts"
 
-/** Refracto finds its own comment by this line, which GitHub doesn't show. */
-const MARK = "<!-- refracto -->"
-
 /** Who writes with the token that GitHub gives to a workflow. */
 const AUTHOR = "github-actions[bot]"
 const PAGE_SIZE = 100
@@ -21,9 +18,19 @@ const commentsSchema = z.array(
   })
 )
 
+export interface GithubPullRequestsOptions extends GithubApiOptions {
+  /**
+   * The project's folder, when the repository has several projects on the dashboard. Each then has a comment and statuses of
+   * its own.
+   */
+  folder?: string | undefined
+}
+
 /** Writes on pull requests on GitHub. The token needs to be allowed to write to pull requests and commit statuses. */
-export function githubPullRequests(options: GithubApiOptions): PullRequests {
+export function githubPullRequests({ folder, ...options }: GithubPullRequestsOptions): PullRequests {
   const send = githubApi(options)
+  /** Refracto finds its own comment by this line, which GitHub doesn't show. */
+  const mark = folder ? `<!-- refracto ${folder} -->` : "<!-- refracto -->"
 
   async function read<T>(path: string, schema: z.ZodType<T>): Promise<T> {
     const response = await send(path)
@@ -36,7 +43,7 @@ export function githubPullRequests(options: GithubApiOptions): PullRequests {
     for (let page = 1; ; page += 1) {
       const path = `issues/${pullRequest}/comments?per_page=${PAGE_SIZE}&page=${page}`
       const comments = await read(path, commentsSchema)
-      const own = comments.find(({ body, user }) => user?.login === AUTHOR && body?.startsWith(MARK))
+      const own = comments.find(({ body, user }) => user?.login === AUTHOR && body?.startsWith(mark))
 
       if (own || comments.length < PAGE_SIZE) {
         return own?.id ?? null
@@ -46,14 +53,20 @@ export function githubPullRequests(options: GithubApiOptions): PullRequests {
 
   return {
     async showStatus(commit, { name, state, description, url }) {
-      const body = JSON.stringify({ context: name, state, description, target_url: url })
+      const body = JSON.stringify({
+        context: folder ? `${name} (${folder})` : name,
+        state,
+        description,
+        target_url: url
+      })
+
       await checkAnswer(await send(`statuses/${commit}`, { method: "POST", body }))
     },
     async comment({ branch, commit }, content, { isOnlyUpdate }) {
       const owner = options.repository.split("/")[0]!
       const head = isForkBranch(branch) ? branch : `${owner}:${branch}`
       const pullRequests = await read(`pulls?state=open&head=${encodeURIComponent(head)}`, pullRequestsSchema)
-      const body = JSON.stringify({ body: `${MARK}\n${drawComment(content)}` })
+      const body = JSON.stringify({ body: `${mark}\n${drawComment(content)}` })
 
       // Someone can push again while a run is captured. The newer run then writes the comment.
       for (const { number } of pullRequests.filter(({ head: { sha } }) => sha === commit)) {

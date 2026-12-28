@@ -1,4 +1,5 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react"
+import type { WaitingTerminal } from "../../../review/terminalSignIn.ts"
 import { reviewApi } from "./reviewApi.ts"
 
 /** The ways to sign in that lead to another website and back. */
@@ -36,7 +37,8 @@ export const signInApi = createApi({
         }
       }
     }),
-    sendCode: build.mutation<void, { email: string }>({
+    /** The page can belong to an invitation, which lets someone without an account in. */
+    sendCode: build.mutation<void, { email: string; page: string }>({
       query: (body) => ({ url: "/code", method: "POST", body })
     }),
     signInWithCode: build.mutation<void, { email: string; code: string }>({
@@ -50,22 +52,36 @@ export const signInApi = createApi({
     sendConfirmation: build.mutation<void, void>({
       query: () => ({ url: "/email/code", method: "POST", body: {} })
     }),
+    /** The computer whose terminal shows this code. */
+    findTerminal: build.query<WaitingTerminal, string>({
+      query: (code) => ({ url: "/terminal/code", method: "POST", body: { code } }),
+      transformErrorResponse: (error, meta) => ({ ...error, waitSeconds: readWait(meta?.response) })
+    }),
+    answerTerminal: build.mutation<void, { code: string; isApproved: boolean }>({
+      query: (body) => ({ url: "/terminal/answer", method: "POST", body })
+    }),
     signOut: build.mutation<void, void>({ query: () => ({ url: "/sign-out", method: "POST", body: {} }) })
   })
 })
 
 export const {
+  useAnswerTerminalMutation,
   useConfirmEmailMutation,
   useDisconnectMutation,
   useGetAccountQuery,
   useGetSignInWaysQuery,
   useGetUnconfirmedEmailQuery,
+  useFindTerminalQuery,
+  useLazyFindTerminalQuery,
   useLazyGetAccountQuery,
   useSendCodeMutation,
   useSendConfirmationMutation,
   useSignInWithCodeMutation,
   useSignOutMutation
 } = signInApi
+
+/** How long the server wants someone to wait after too many tries. */
+const readWait = (response?: Response) => Number(response?.headers.get("retry-after") ?? 0)
 
 /** Leads to the provider, and back to a page of the app. */
 export function signInUrl(provider: SignInProvider, page: string): string {

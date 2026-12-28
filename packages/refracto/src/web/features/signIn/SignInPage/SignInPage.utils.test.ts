@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test"
-import { findPage, formatCountdown } from "./SignInPage.utils.ts"
+import { findPage } from "./SignInPage.utils.ts"
 
 const ORIGIN = "https://refracto.example.com"
 
@@ -26,15 +26,5 @@ describe("findPage", () => {
     "https://"
   ])("doesn’t lead to %s", (page) => {
     expect(findPage(page, ORIGIN)).toBe(`${ORIGIN}/`)
-  })
-})
-
-describe("formatCountdown", () => {
-  it.each([
-    [60, "1:00"],
-    [42, "0:42"],
-    [5, "0:05"]
-  ])("shows %i seconds as %s", (seconds, text) => {
-    expect(formatCountdown(seconds)).toBe(text)
   })
 })

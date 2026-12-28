@@ -12,7 +12,7 @@ import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { capturedOutcome, contrast, createResult, createRun } from "../../fixtures/results.ts"
 import { createTemporaryFolder } from "../../fixtures/temporaryFolder.ts"
 import { NotImplementedError } from "../notImplemented.ts"
-import { createLocalSource } from "./createLocalSource.ts"
+import { createLocalSource, type LocalSourceOptions } from "./createLocalSource.ts"
 
 /** Opens a project with one saved run. Unless a test says otherwise, the run's own branch is checked out. */
 async function openRun(run: RunRecord, checkout: Checkout = run, mostRuns?: number) {
@@ -712,6 +712,46 @@ describe("what a search can find", () => {
 
     expect(await withGit.source.listRuns()).toMatchObject([{ commit: { id: commit, title: "Round the corners" } }])
     expect(await withoutGit.source.listRuns()).toMatchObject([{ commit: { id: null, title: "Run on unknown" } }])
+  })
+})
+
+describe("the people to ask for an approval", () => {
+  const review = (name: string, day: number) => ({
+    reviewer: { name, email: `${name}@example.com` },
+    submittedAt: `2026-01-0${day}T00:00:00.000Z`,
+    note: ""
+  })
+
+  it("are the last few who approved something, without those who can't anymore", async () => {
+    const records = memoryRecords()
+    const accepted = createResult({ decisions: { image: "accepted", violations: null } })
+
+    for (const [index, name] of ["ada", "bob", "cleo", "dan", "eve"].entries()) {
+      await records.saveRun({ ...createRun([accepted]), id: `run-${index}`, review: review(name, index + 1) })
+    }
+
+    const open = (keepApprovers?: LocalSourceOptions["keepApprovers"]) =>
+      createLocalSource({
+        project: "shop",
+        projectDir: "shop",
+        configFile: null,
+        blobs: imagesIn(memoryObjects()),
+        records,
+        readCheckout: async (run) => run,
+        me: null,
+        findStorybook: async () => ({ state: "missing" }),
+        keepApprovers
+      })
+
+    const namesFrom = async (source: ReturnType<typeof open>) =>
+      (await source.listApprovers()).map(({ person }) => person.name)
+
+    expect(await namesFrom(open())).toEqual(["eve", "dan", "cleo"])
+    expect(await namesFrom(open(async (all) => all.filter(({ person }) => person.name !== "eve")))).toEqual([
+      "dan",
+      "cleo",
+      "bob"
+    ])
   })
 })
 

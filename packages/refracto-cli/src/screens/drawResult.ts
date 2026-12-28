@@ -164,18 +164,24 @@ export function drawState({ style }: Page, state: StoryState): string {
 }
 
 /** Draws a bar that is filled up to a share, from 0 to 1. */
-export function drawBar({ style }: Page, columns: number, share: number, tone: Tone | "spectrum"): string {
+export function drawBar(
+  { style }: Page,
+  columns: number,
+  share: number,
+  tone: Tone | "spectrum",
+  { isThin = tone !== "spectrum" } = {}
+): string {
   const filled = Math.min(columns, Math.max(share > 0 ? 1 : 0, Math.round(columns * share)))
-  const isThin = tone !== "spectrum"
   const character = isThin ? style.symbols.line : style.symbols.area
 
   if (character === "#") {
     return `[${"#".repeat(Math.round((filled * (columns - 2)) / columns))}`.padEnd(columns - 1, ".") + "]"
   }
 
-  const bar = isThin
-    ? style.area(character.repeat(filled), tone)
-    : Array.from({ length: filled }, (_column, index) => style.spectrum(character, index / columns)).join("")
+  const bar =
+    tone === "spectrum"
+      ? Array.from({ length: filled }, (_column, index) => style.spectrum(character, index / columns)).join("")
+      : style.area(character.repeat(filled), tone)
 
   const rest = style.hasColor ? character : style.symbols.rule
 

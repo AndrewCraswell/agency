@@ -1,11 +1,12 @@
-import { Input, mergeClasses } from "@fluentui/react-components"
+import { Input } from "@fluentui/react-components"
 import { useRef, type KeyboardEvent } from "react"
-import { CODE_LENGTH, enterDigits, readTyped, removeDigit, type CodeEdit } from "../code.ts"
+import { enterText, readTyped, removeFrom, type CodeEdit, type CodeKind } from "../code.ts"
 import { useCodeInputStyles } from "./CodeInput.styles.ts"
 
 export interface CodeInputProps {
+  kind: CodeKind
   code: string
-  /** The server didn't take this code. The next digit starts a new one. */
+  /** The server didn't take this code. What someone types next starts a new one. */
   isWrong: boolean
   isDisabled: boolean
   /** The boxes keep the focus while the server checks the code, so that typing goes on after a wrong one. */
@@ -14,12 +15,13 @@ export interface CodeInputProps {
   onChange: (code: string) => void
 }
 
-const BOXES = Array.from({ length: CODE_LENGTH }, (_, index) => index)
-
-/** One box for each digit. A code from the clipboard, or one that the phone offers, fills them all. */
-export function CodeInput({ code, isWrong, isDisabled, isReadOnly, describedBy, onChange }: CodeInputProps) {
+/** One box for each digit or letter. A code from the clipboard, or one that the phone offers, fills them all. */
+export function CodeInput({ kind, code, isWrong, isDisabled, isReadOnly, describedBy, onChange }: CodeInputProps) {
   const classes = useCodeInputStyles()
   const boxes = useRef<(HTMLInputElement | null)[]>([])
+  const { length, unit, inputMode } = kind
+  const half = length / 2
+  const oneHalf = `repeat(${half}, minmax(0, 1fr))`
 
   function apply(edit: CodeEdit) {
     onChange(edit.code)
@@ -31,7 +33,7 @@ export function CodeInput({ code, isWrong, isDisabled, isReadOnly, describedBy, 
       event.preventDefault()
 
       if (!isReadOnly) {
-        apply(removeDigit(code, index))
+        apply(removeFrom(code, index))
       }
     } else if (event.key === "ArrowLeft") {
       event.preventDefault()
@@ -43,21 +45,27 @@ export function CodeInput({ code, isWrong, isDisabled, isReadOnly, describedBy, 
   }
 
   return (
-    <fieldset className={classes.boxes} aria-label="Code">
-      {BOXES.map((index) => (
+    <fieldset
+      className={classes.boxes}
+      // The gap in the middle splits the code in two, which is easier to read.
+      style={{ gridTemplateColumns: `${oneHalf} 4px ${oneHalf}` }}
+      aria-label="Code"
+    >
+      {Array.from({ length }, (_, index) => (
         <Input
           key={index}
           ref={(box) => {
             boxes.current[index] = box
           }}
           size="large"
-          className={mergeClasses(classes.box, index === CODE_LENGTH / 2 && classes.second)}
-          input={{ className: classes.digit }}
-          inputMode="numeric"
+          className={classes.box}
+          style={index === half ? { gridColumnStart: half + 2 } : undefined}
+          input={{ className: classes.sign }}
+          inputMode={inputMode}
           autoComplete={index === 0 ? "one-time-code" : "off"}
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- Someone just asked for this code, and only it is missing.
           autoFocus={index === 0}
-          aria-label={`Digit ${index + 1} of ${CODE_LENGTH}`}
+          aria-label={`${unit} ${index + 1} of ${length}`}
           aria-invalid={isWrong}
           aria-describedby={describedBy}
           disabled={isDisabled}
@@ -66,7 +74,7 @@ export function CodeInput({ code, isWrong, isDisabled, isReadOnly, describedBy, 
           onFocus={(event) => event.currentTarget.select()}
           onKeyDown={(event) => handleKeyDown(event, index)}
           onChange={(_, { value }) =>
-            apply(enterDigits(isWrong ? "" : code, index, readTyped(value, code[index] ?? "")))
+            apply(enterText(kind, isWrong ? "" : code, index, readTyped(value, code[index] ?? "")))
           }
         />
       ))}

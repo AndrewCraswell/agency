@@ -8,7 +8,7 @@ import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
-import type { ProjectAudience, ReviewAccess, RunStorybook } from "@better-apps/refracto/review/model"
+import type { Approver, ProjectAudience, ReviewAccess, RunStorybook } from "@better-apps/refracto/review/model"
 import { attempted } from "./attempted.ts"
 import type { SavedState } from "./database/schema.ts"
 import { readLastSteps } from "./lastSteps.ts"
@@ -43,6 +43,8 @@ export interface ProjectOptions {
   folder: string
   /** Who can open it. Left out where everyone comes through the repository. */
   audience?: ProjectAudience
+  /** Finds out which of these addresses belong to people whom the company removed. */
+  findRemoved?: (emails: readonly string[]) => Promise<ReadonlySet<string>>
   /** Where a list of several projects finds how this one is doing. */
   states?: StateStore
 }
@@ -59,7 +61,20 @@ export interface ProjectPages {
 
 /** What it remembers is about this project alone. */
 export function openProject(options: ProjectOptions): ProjectPages {
-  const { id, name: project, objects, access, storybooks, host, repository, folder, audience, states } = options
+  const {
+    id,
+    name: project,
+    objects,
+    access,
+    storybooks,
+    host,
+    repository,
+    folder,
+    audience,
+    states,
+    findRemoved
+  } = options
+
   // Cloudflare keeps a Worker running between requests, so these save reading the same files again.
   const blobs = rememberStarts(imagesIn(objects))
   const address = `/projects/${id}`
@@ -72,6 +87,13 @@ export function openProject(options: ProjectOptions): ProjectPages {
     const isReady = canOpenStorybook(run.branch) && (await storybooks.has(run.id))
 
     return isReady ? { state: "ready", url: `${address}${STORYBOOKS}${run.id}` } : { state: "missing" }
+  }
+
+  /** A saved run still names people who are gone since. */
+  async function keepApprovers(approvers: readonly Approver[]): Promise<readonly Approver[]> {
+    const removed = await findRemoved?.(approvers.flatMap(({ person }) => person.email ?? []))
+
+    return approvers.filter(({ person }) => !removed?.has(person.email ?? ""))
   }
 
   function openSource(reviewer: Reviewer) {
@@ -90,7 +112,8 @@ export function openProject(options: ProjectOptions): ProjectPages {
       // An approval goes to the branch that the run is from.
       readCheckout: async ({ branch, commit }) => ({ branch, commit }),
       me: { name, email },
-      findStorybook
+      findStorybook,
+      keepApprovers
     })
   }
 

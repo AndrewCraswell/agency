@@ -132,7 +132,7 @@ it("takes a folder where it found no Storybook", async () => {
   expect(createProject.mock.calls).toMatchObject([[{ folder: "packages/tokens", name: "tokens" }]])
 })
 
-it("says when another company has the project, and goes back to the choice", async () => {
+it("says when the folder already is a project, and goes back to the choice", async () => {
   const { page } = await openApp(`${PAGE}?repository=contoso/brand-assets`)
 
   await button(page, "Create project").click()

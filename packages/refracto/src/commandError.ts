@@ -1,6 +1,8 @@
 /** What a script can act on. These names are part of what the command line promises, so they don't change. */
 export type ErrorCode =
+  | "codeExpired"
   | "commandNeeded"
+  | "dashboardNotAnswering"
   | "failed"
   | "invalidOption"
   | "namesNeeded"
@@ -8,8 +10,11 @@ export type ErrorCode =
   | "projectNeeded"
   | "reasonNeeded"
   | "runNotFinished"
+  | "signInCanceled"
+  | "signInNeeded"
   | "storyNotFound"
   | "terminalNeeded"
+  | "tooManyTries"
   | "unexpectedName"
   | "unknownCommand"
   | "unknownOption"
@@ -18,12 +23,22 @@ export type ErrorCode =
 
 /** Wrong use, or Refracto itself failed. Codes 0 and 1 report how a run stands. */
 const EXIT_FAILED = 2
+const EXIT_NO_ACCESS = 3
 const EXIT_NOT_FINISHED = 4
+
+const EXIT_CODES: Partial<Record<ErrorCode, number>> = {
+  codeExpired: EXIT_NO_ACCESS,
+  runNotFinished: EXIT_NOT_FINISHED,
+  signInCanceled: EXIT_NO_ACCESS,
+  signInNeeded: EXIT_NO_ACCESS
+}
 
 interface ErrorDetails {
   code: ErrorCode
   /** The command that helps, when there is one. */
   next?: string
+  /** What that command is good for, in a few words. */
+  nextReason?: string
 }
 
 /**
@@ -33,12 +48,14 @@ interface ErrorDetails {
 export class CommandError extends Error {
   readonly code: ErrorCode
   readonly next: string | null
+  readonly nextReason: string | null
 
-  constructor(message: string, { code, next }: ErrorDetails) {
+  constructor(message: string, { code, next, nextReason }: ErrorDetails) {
     super(message)
     this.name = "CommandError"
     this.code = code
     this.next = next ?? null
+    this.nextReason = nextReason ?? null
   }
 }
 
@@ -50,7 +67,9 @@ export function describeError<Thrown>(thrown: Thrown) {
 
   return {
     error: { code, message, next: isExpected ? thrown.next : null },
-    exitCode: code === "runNotFinished" ? EXIT_NOT_FINISHED : EXIT_FAILED
+    /** Only for people. A script knows what it wants. */
+    nextReason: isExpected ? thrown.nextReason : null,
+    exitCode: EXIT_CODES[code] ?? EXIT_FAILED
   }
 }
 
