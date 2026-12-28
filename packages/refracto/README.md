@@ -12,11 +12,11 @@ comes next, and the [benchmark](docs/benchmark.md) shows how fast it is.
 
 Refracto isn't on npm yet. Until it is, only this repository can use it, with `"workspace:*"` as the version.
 
-Install it with [`@better-apps/refracto-container`](../refracto-container/README.md), which gives everyone on the team
-the same pixels:
+Install it with its command line, [`@better-apps/refracto-cli`](../refracto-cli/README.md), and with
+[`@better-apps/refracto-container`](../refracto-container/README.md), which gives everyone on the team the same pixels:
 
 ```sh
-pnpm add --save-dev @better-apps/refracto @better-apps/refracto-container playwright@~1.62.0
+pnpm add --save-dev @better-apps/refracto @better-apps/refracto-cli @better-apps/refracto-container playwright@~1.62.0
 ```
 
 Add `refracto.config.ts` next to the project's `package.json`:
@@ -53,7 +53,7 @@ To try it on a project in this repository without adding the dependency, build t
 `pnpm --filter @better-apps/refracto build`, then run it from the root:
 
 ```sh
-node packages/refracto/src/cli/main.ts run --cwd apps/blog-writer
+node packages/refracto-cli/src/main.ts run --cwd apps/blog-writer
 ```
 
 Without the container package, Refracto uses the Chromium on your own computer. Install it with

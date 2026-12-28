@@ -2,8 +2,8 @@ import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test"
-import { runCommand } from "../src/cli/processes.ts"
 import { initTestRepository } from "../src/fixtures/gitRepository.ts"
+import { runCommand } from "../src/project/processes.ts"
 import { PUBLIC_FILES, publishAction } from "./publishAction.ts"
 
 // Every step starts git, which takes seconds in total on a busy machine. So the tests share the first version, and run at
