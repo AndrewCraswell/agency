@@ -19,7 +19,7 @@ import { drawReview, type ReviewView, type StepDecision } from "./screens/drawRe
 import { drawReviewEnd, type ReviewEndView } from "./screens/drawReviewEnd.ts"
 import { openKeyboard, type Keyboard } from "./terminal/keyboard.ts"
 import { openScreen } from "./terminal/openScreen.ts"
-import { readTerminal } from "./terminal/readTerminal.ts"
+import { readSize, readTerminal } from "./terminal/readTerminal.ts"
 import { viewStep } from "./viewReviewStep.ts"
 import { describeOrigin, firstLine } from "./viewRun.ts"
 
@@ -71,7 +71,7 @@ export async function review({ json = false }: { json?: boolean }): Promise<numb
 
   checkBranch(run, await readGitDetails(process.cwd()))
   const { choices, run: reviewed } = await askAboutSteps(config, run, steps, terminal)
-  print(drawReviewEnd(viewEnd(reviewed, steps, choices), terminal))
+  print(drawReviewEnd(viewEnd(reviewed, steps, choices), { ...terminal, ...readSize(findTextStream()) }))
 
   return summarizeRun(reviewed).passed ? 0 : 1
 }
@@ -105,13 +105,7 @@ async function askAboutSteps(
     if (view) {
       view = { ...view, ...changes }
       // The window can have another size by now.
-      screen.draw(
-        drawReview(view, {
-          ...terminal,
-          columns: output.columns || terminal.columns,
-          rows: output.rows || terminal.rows
-        })
-      )
+      screen.draw(drawReview(view, { ...terminal, ...readSize(output) }))
     }
   }
 
