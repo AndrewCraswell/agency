@@ -7,7 +7,7 @@ import {
   refuse,
   refuseTerminal
 } from "../../../../../demo/demoSignIn.ts"
-import type { TerminalConnectionState } from "../../../../review/terminalSignIn.ts"
+import type { TerminalConnectionState, WaitingTerminal } from "../../../../review/terminalSignIn.ts"
 import type { SignInAnswers } from "../../../../review/withoutSignIn.ts"
 import { neverAnswers } from "../../../testing/sources.ts"
 import { forgetCode } from "./keptCode.ts"
@@ -81,8 +81,9 @@ export const LongComputerName: Story = {
         Response.json({
           computer: "build-machine-of-the-design-systems-team-in-amsterdam",
           system: null,
-          secondsLeft: 300
-        })
+          secondsLeft: 300,
+          connects: null
+        } satisfies WaitingTerminal)
     })
   }
 }
