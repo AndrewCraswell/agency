@@ -61,7 +61,7 @@ export function WhatChanged({ change: { id, status, failure }, shot }: WhatChang
             {" "}
             To approve the story without comparing it, run{" "}
             <Text font="monospace">
-              refracto accept <span className={classes.storyId}>{id}</span>
+              refracto approve <span className={classes.storyId}>{id}</span>
             </Text>{" "}
             in the terminal.
           </>

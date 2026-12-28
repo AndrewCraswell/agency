@@ -1,6 +1,7 @@
 import { z } from "zod"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { nameForkBranch } from "../forkBranch.ts"
+import { CommandError } from "./commandError.ts"
 import { runCommand } from "./processes.ts"
 
 const pullRequestSchema = z.object({
@@ -73,7 +74,7 @@ export async function findPullRequestRun(
   const run = runs.find(({ hasPictures }) => hasPictures)
 
   if (!run) {
-    throw new Error(describeMissingRun(pullRequest, commit, runs))
+    throw describeMissingRun(pullRequest, commit, runs)
   }
 
   return {
@@ -86,24 +87,29 @@ export async function findPullRequestRun(
   }
 }
 
-export function describeUnfinishedRun(pullRequest: number): string {
-  return `GitHub is still working on pull request ${pullRequest}, and doesn't have its pictures yet. Try again when its checks have finished.`
+export function describeUnfinishedRun(pullRequest: number): CommandError {
+  return new CommandError(
+    `GitHub is still working on pull request ${pullRequest}, and doesn't have its pictures yet. Try again when its checks have finished.`,
+    { code: "runNotFinished", next: `refracto status --run ${pullRequest}` }
+  )
 }
 
 function describeMissingRun(
   pullRequest: number,
   commit: string,
   runs: readonly { isFinished: boolean; hasExpired: boolean }[]
-): string {
+): Error {
   if (runs.some(({ isFinished }) => !isFinished)) {
     return describeUnfinishedRun(pullRequest)
   }
 
   const subject = `the newest commit of pull request ${pullRequest} (${commit.slice(0, 7)})`
 
-  return runs.some(({ hasExpired }) => hasExpired)
-    ? `GitHub has deleted the pictures of ${subject}, because it keeps them for only a few days. Start its Refracto check again to get new ones.`
-    : `GitHub has no pictures of this project for ${subject}. Either nothing in the project changed, or its Refracto check hasn't taken any.`
+  return new Error(
+    runs.some(({ hasExpired }) => hasExpired)
+      ? `GitHub has deleted the pictures of ${subject}, because it keeps them for only a few days. Start its Refracto check again to get new ones.`
+      : `GitHub has no pictures of this project for ${subject}. Either nothing in the project changed, or its Refracto check hasn't taken any.`
+  )
 }
 
 async function read<T>(args: readonly string[], schema: z.ZodType<T>, ask: AskGithub): Promise<T> {

@@ -31,7 +31,7 @@ For building publishable TypeScript libraries.
 
 For building command-line tools.
 
-- ✅ **commander** — command / argument framework.
+- ✅ **citty** — command / argument framework. `apps/legislation-ingestion` still uses commander.
 - ✅ **@clack/prompts** — interactive prompts.
 - ✅ **picocolors** — terminal colors (tiny, fast).
 - ◻️ **ink** — React for the terminal, for rich interactive CLIs.

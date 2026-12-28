@@ -163,7 +163,7 @@ jobs:
             if [ -n "$IMAGE" ]; then docker load --input "$IMAGE"; fi
             if command -v refracto-container > /dev/null; then refracto-container fetch; fi
           } &
-          refracto build
+          refracto ci build
           wait
       # Holds what the main branch captured, and its accessibility results, which Refracto uses again when a story's
       # picture and page, and the rules, are exactly the same.
@@ -178,7 +178,7 @@ jobs:
       - name: Divide the stories
         id: parts
         working-directory: ${{ inputs.folder }}
-        run: echo "parts=$(refracto parts --build-dir .refracto/storybook $ONLY_CHANGED)" >> "$GITHUB_OUTPUT"
+        run: echo "parts=$(refracto ci parts --build-dir .refracto/storybook $ONLY_CHANGED)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
           name: refracto-storybook-${{ steps.project.outputs.id }}
@@ -213,7 +213,7 @@ jobs:
       - name: Compare with the approved images
         if: steps.parts.outputs.parts == '["1/1"]'
         working-directory: ${{ inputs.folder }}
-        run: refracto merge
+        run: refracto ci merge
       - name: Keep the approved images for pull requests
         if: always() && steps.parts.outputs.parts == '["1/1"]' && github.event_name == 'push'
         uses: actions/cache/save@v6
@@ -325,7 +325,7 @@ jobs:
       # When a machine failed, this says which stories are missing.
       - name: Compare with the approved images
         working-directory: ${{ inputs.folder }}
-        run: refracto merge
+        run: refracto ci merge
       - name: Keep the approved images for pull requests
         if: always() && github.event_name == 'push'
         uses: actions/cache/save@v6

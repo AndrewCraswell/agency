@@ -1,5 +1,5 @@
 import type { BlobStore } from "../contracts/blobStore.ts"
-import type { CaptureMode, CaptureModes } from "../contracts/captureMode.ts"
+import type { CaptureMode, CaptureModes, Viewport } from "../contracts/captureMode.ts"
 import type { CaptureSession } from "../contracts/captureRunner.ts"
 import type {
   AccessibilityResult,
@@ -31,7 +31,7 @@ import type { ReadFile } from "./siteServer.ts"
 import type { StepClock } from "./stepTimes.ts"
 import type { StoredLook } from "./storedLook.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
-import { openStoryPage, type StoryCapture, type StoryPage } from "./storyPage.ts"
+import { openStoryPage, type Patience, type StoryCapture, type StoryPage } from "./storyPage.ts"
 import type { TraceLog } from "./storyTrace.ts"
 import { summarizeTest } from "./summarizeTest.ts"
 
@@ -90,13 +90,13 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
   async function openAndCapture(
     identity: StoryIdentity,
     mode: CaptureMode,
-    options?: { settle: boolean }
+    patience?: Patience
   ): Promise<StoryCapture> {
     let problem = ""
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        return await storyPage.capture(identity, mode, options)
+        return await storyPage.capture(identity, mode, patience)
       } catch (error) {
         problem = describeError(error)
         await replacePage()
@@ -110,7 +110,8 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
       image: null,
       content: null,
       test: null,
-      lateHosts: []
+      lateHosts: [],
+      viewport: null
     }
   }
 
@@ -167,7 +168,7 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
   async function captureOutcome(
     identity: StoryIdentity,
     { baseline, previous, acceptedViolations, knownFailure }: StoryBaseline
-  ): Promise<StoryOutcome> {
+  ): Promise<{ outcome: StoryOutcome; viewport: Viewport | null }> {
     const mode = modes[identity.mode]!
     const isKnown = (failure: StoryFailure) => knownFailure !== null && isSameFailure(knownFailure, failure)
     let first = await openAndCapture(identity, mode)
@@ -175,7 +176,7 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
 
     // On a busy computer, a play function can give up too early. `openAndCapture` has already tried again if the browser failed.
     if (first.status === "failed" && first.reason !== "browser" && !isKnown(first)) {
-      const second = await openAndCapture(identity, mode, { settle: true })
+      const second = await openAndCapture(identity, mode, { settle: true, takeTime: true })
 
       if (second.status === "captured") {
         unstable = true
@@ -185,9 +186,9 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
 
     if (first.status === "failed") {
       noteLateHosts(first)
-      const { status, reason, message, image, content } = first
+      const { status, reason, message, image, content, viewport } = first
 
-      return {
+      const outcome: StoryOutcome = {
         status,
         reason,
         message,
@@ -197,6 +198,8 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
         ...(!baseline && (previous || knownFailure) && { hasEarlierBaseline: true }),
         ...(await describeTest(identity, first))
       }
+
+      return { outcome, viewport }
     }
 
     /** Describes a capture. Its story has to be open still, because axe reads the page. */
@@ -244,10 +247,11 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
     noteLateHosts(counted)
 
     /** Saves the images that belong to a result. */
-    const describe = async (visual: VisualResult, ignored = look.stored.ignored): Promise<StoryOutcome> => {
+    const describe = async (visual: VisualResult, ignored = look.stored.ignored) => {
       await clock.time("save", writeLook(blobs, look, { image: visual.image, ignored }))
+      const outcome: StoryOutcome = { status: "captured", visual, ...details, ...(ignored && { ignored }) }
 
-      return { status: "captured", visual, ...details, ...(ignored && { ignored }) }
+      return { outcome, viewport: counted.viewport }
     }
 
     const { image } = look.stored
@@ -284,11 +288,12 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
       }
 
       currentKey = identity.key
-      const outcome = await captureOutcome(identity, known)
+      const { outcome, viewport } = await captureOutcome(identity, known)
 
       return {
         ...identity,
         durationMs: Math.round(performance.now() - startedAt),
+        ...(viewport && { viewport }),
         baseline: known.baseline,
         acceptedViolations: known.acceptedViolations,
         ...(known.isFlaky && { isFlaky: true }),

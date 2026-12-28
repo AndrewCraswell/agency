@@ -31,7 +31,7 @@ it(
 
     expect(first.output).toContain("Capturing every story, because no earlier run")
     expect(first.output).toContain("3 results: 3 new.")
-    await project.refracto("accept", "--all")
+    await project.refracto("approve", "--all")
 
     const second = await capture({ card: heading("Bigger card") }, "--only-changed")
 
@@ -79,7 +79,7 @@ it("captures only what can have changed in a build from webpack or Rspack", { ti
   }
 
   expect(await capture("Card", "red")).toContain("3 results: 3 new.")
-  await project.refracto("accept", "--all")
+  await project.refracto("approve", "--all")
 
   // Both modules are in the same file.
   const afterLabel = await capture("Bigger card", "red")
@@ -99,7 +99,7 @@ it("captures every story of a build that it can't read, and says why", { timeout
   const build = await createFakeStorybook(stories)
 
   await project.refracto("run", "--build-dir", build)
-  await project.refracto("accept", "--all")
+  await project.refracto("approve", "--all")
   const { code, output } = await project.refracto("run", "--build-dir", build, "--only-changed")
 
   expect(output).toContain(
@@ -116,7 +116,7 @@ it(
     const project = await createRunProject()
     const build = await createFakeViteStorybook(stories)
     await project.refracto("run", "--build-dir", build)
-    await project.refracto("accept", "--all")
+    await project.refracto("approve", "--all")
     const { output } = await project.refracto("run", "--build-dir", build, "--only-changed")
 
     expect(output).toContain("Capturing every story, because only a container")

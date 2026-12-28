@@ -39,7 +39,7 @@ export interface RefractoConfig {
   /** Where pictures are. Leave it out with a farm, which keeps them itself. */
   blobs?: BlobStore
   records?: RecordStore
-  /** Where `refracto follow` saves the Storybook of each run. Without it, a dashboard can't open them. */
+  /** Where `refracto ci follow` saves the Storybook of each run. Without it, a dashboard can't open them. */
   storybooks?: StorybookStore
   reporters?: readonly Reporter[]
 }

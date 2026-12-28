@@ -6,7 +6,7 @@ name: Refracto dashboard
 #
 # This runs for pull requests from forks too, and it has secrets. That is safe because GitHub always takes the workflow and the
 # code from the main branch. What the pull request built and captured is only data here: nothing from it runs, and
-# `refracto follow` checks it before it saves it.
+# `refracto ci follow` checks it before it saves it.
 #
 # The job that calls this has to allow `actions: read`, `contents: read`, `pull-requests: write`, and `statuses: write`.
 on:
@@ -94,4 +94,4 @@ jobs:
           while IFS= read -r line; do
             if [[ $line == *=?* ]]; then export "${line?}"; fi
           done <<< "$VARIABLES"$'\n'"$SECRETS"
-          refracto follow
+          refracto ci follow

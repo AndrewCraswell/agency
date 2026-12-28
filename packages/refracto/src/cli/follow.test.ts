@@ -490,7 +490,7 @@ it("says on the pull request when the config can't open the storage", async () =
 
   Object.entries(environment).forEach(([name, value]) => vi.stubEnv(name, value))
 
-  await expect(follow()).rejects.toThrow("R2_SECRET_ACCESS_KEY is missing.")
+  await expect(follow({})).rejects.toThrow("R2_SECRET_ACCESS_KEY is missing.")
   expect(github.statuses).toEqual({
     "Refracto dashboard": "error, Refracto couldn’t save this run. Open the log to see why."
   })

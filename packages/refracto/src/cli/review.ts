@@ -6,6 +6,7 @@ import { describeEnvironmentChange } from "../engine/environmentChange.ts"
 import { needsReview, summarizeRun, type ReviewPart } from "../engine/gate.ts"
 import { plural } from "../plural.ts"
 import { IGNORE_REASONS } from "../review/ignoreReasons.ts"
+import { CommandError } from "./commandError.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { loadLatestRun } from "./decide.ts"
 import { exportPicture, pictureFolder } from "./exportPicture.ts"
@@ -31,10 +32,11 @@ interface IssuesStep {
 type ReviewStep = ImageStep | IssuesStep
 
 /** Steps through the latest run's results, saving each decision as it is made. Returns the exit code. */
-export async function review(): Promise<number> {
-  if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    throw new Error(
-      "Review needs an interactive terminal. Use `refracto accept`, `refracto ignore`, or `refracto reject` instead."
+export async function review({ json = false }: { json?: boolean }): Promise<number> {
+  if (json || !process.stdin.isTTY || !process.stdout.isTTY) {
+    throw new CommandError(
+      "A review asks questions, so it needs an interactive terminal and has no JSON. Use `refracto approve`, `refracto ignore`, or `refracto reject` instead.",
+      { code: "terminalNeeded", next: "refracto status --json" }
     )
   }
 
@@ -88,7 +90,7 @@ export async function review(): Promise<number> {
 
   if (matching.length > 0) {
     const accepted = await confirm({
-      message: `Accept the ${plural(matching.length, "story", "stories")} that ${
+      message: `Approve the ${plural(matching.length, "story", "stories")} that ${
         matching.length === 1 ? "looks" : "look"
       } the same as before?`
     })
@@ -168,9 +170,9 @@ async function askAboutImage(
   while (true) {
     const answer = await select<"accepted" | "rejected" | "open" | "skip" | "stop">({
       showInstructions: false,
-      message: "Accept this image?",
+      message: "Approve this image?",
       options: [
-        { value: "accepted", label: "Accept" },
+        { value: "accepted", label: "Approve" },
         { value: "rejected", label: "Reject" },
         ...(images.length > 0
           ? [{ value: "open" as const, label: images.length === 1 ? "Open image" : "Open images" }]
@@ -239,7 +241,7 @@ async function askAboutIssues(results: readonly StoryResult[], position: string)
 
 function describeImage({ outcome }: StoryResult): string[] {
   if (outcome.status === "removed") {
-    return ["This story is no longer in the Storybook. Accept to delete its baseline."]
+    return ["This story is no longer in the Storybook. Approve to delete its baseline."]
   }
 
   if (outcome.status !== "captured") {

@@ -84,18 +84,20 @@ const checks = new Map(
       expected: [lime, white, lime, white, white, white]
     },
     timers: {
-      story: `setTimeout(() => { document.body.style.background = "lime" }, 300)`,
+      // Close to the longest that it waits for, so that a busy computer has its picture before that when it is off.
+      story: `setTimeout(() => { document.body.style.background = "lime" }, 900)`,
       look: colorAt(20, 20),
       expected: lime
     },
     canvases: {
+      // Long enough that a busy computer has its picture before the end when it is off.
       story: `
       document.body.style.margin = 0
       root.innerHTML = "<canvas width='100' height='100'></canvas>"
       const context = root.firstChild.getContext("2d")
       const start = performance.now()
       const draw = () => {
-        const isOver = performance.now() - start > 500
+        const isOver = performance.now() - start > 2000
         context.fillStyle = isOver ? "lime" : "red"
         context.fillRect(0, 0, 100, 100)
         if (!isOver) requestAnimationFrame(draw)
