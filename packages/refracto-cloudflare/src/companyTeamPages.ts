@@ -6,6 +6,7 @@ import {
   projectIdsSchema,
   teamNameSchema
 } from "@better-apps/refracto/review/schemas"
+import { holdCompany, type ClaimRecords } from "./claims.ts"
 import { companyMembers, type CompanyMembersOptions } from "./companyMembers.ts"
 import type { CompanyRecords } from "./companyRecords.ts"
 import { readCompanyTeams, type CompanyLook } from "./companyTeams.ts"
@@ -21,7 +22,8 @@ const ONLY_YOURSELF = "Only admins can take someone else out of a team."
 const MOST_PEOPLE = 20
 
 export interface CompanyTeamPagesOptions extends CompanyMembersOptions {
-  records: CompanyMembersOptions["records"] &
+  records: ClaimRecords &
+    CompanyMembersOptions["records"] &
     Pick<
       CompanyRecords,
       | "addTeam"
@@ -89,12 +91,23 @@ export function companyTeamPages({ workos, records }: CompanyTeamPagesOptions) {
     return Response.json(answer)
   }
 
-  /** Returns the answer for a name that another team has. Capital letters make no difference. */
-  async function refuseTaken({ company, person }: CompanyLook, name: string, ownId?: string): Promise<Response | null> {
-    const teams = await records.listTeams(company.organizationId, person.id)
-    const isTaken = teams.some((team) => team.id !== ownId && team.name.toLowerCase() === name.toLowerCase())
+  /** Only changes something when no other team has the name. Capital letters make no difference. */
+  function holdName(
+    { company, person }: CompanyLook,
+    { name, ownId }: { name: string; ownId?: string },
+    work: () => Promise<Response>
+  ): Promise<Response> {
+    return holdCompany(records, company.organizationId, async (keep) => {
+      const teams = await records.listTeams(company.organizationId, person.id)
 
-    return isTaken ? refuse(409, `There is already a team called ${name}.`) : null
+      if (teams.some((team) => team.id !== ownId && team.name.toLowerCase() === name.toLowerCase())) {
+        return refuse(409, `There is already a team called ${name}.`)
+      }
+
+      await keep()
+
+      return work()
+    })
   }
 
   /** Returns null when one of them isn't in the company. */
@@ -120,15 +133,7 @@ export function companyTeamPages({ workos, records }: CompanyTeamPagesOptions) {
 
     const { name, personIds, projectIds } = asked
 
-    const [taken, people, isComplete] = await Promise.all([
-      refuseTaken(look, name),
-      findPeople(look, personIds),
-      hasProjects(look, projectIds)
-    ])
-
-    if (taken) {
-      return taken
-    }
+    const [people, isComplete] = await Promise.all([findPeople(look, personIds), hasProjects(look, projectIds)])
 
     if (!people) {
       return refuse(409, PERSON_GONE)
@@ -138,16 +143,18 @@ export function companyTeamPages({ workos, records }: CompanyTeamPagesOptions) {
       return refuse(409, PROJECT_GONE)
     }
 
-    await records.savePeople(people)
+    return holdName(look, { name }, async () => {
+      await records.savePeople(people)
 
-    const teamId = await records.addTeam({
-      organizationId: look.company.organizationId,
-      name,
-      people: people.map(({ id }) => id),
-      projects: projectIds
+      const teamId = await records.addTeam({
+        organizationId: look.company.organizationId,
+        name,
+        people: people.map(({ id }) => id),
+        projects: projectIds
+      })
+
+      return Response.json({ teamId })
     })
-
-    return Response.json({ teamId })
   }
 
   async function rename(look: CompanyLook, id: string, request: Request): Promise<Response> {
@@ -157,9 +164,9 @@ export function companyTeamPages({ workos, records }: CompanyTeamPagesOptions) {
       return refuse(400, NO_NAME)
     }
 
-    const taken = await refuseTaken(look, asked.name, id)
-
-    return taken ?? changed(records.renameTeam(look.company.organizationId, id, asked.name))
+    return holdName(look, { name: asked.name, ownId: id }, () =>
+      changed(records.renameTeam(look.company.organizationId, id, asked.name))
+    )
   }
 
   async function remove(look: CompanyLook, id: string, request: Request): Promise<Response> {
