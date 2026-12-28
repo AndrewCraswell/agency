@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add refracto connect, which connects your GitHub account so you can approve from the terminal.",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

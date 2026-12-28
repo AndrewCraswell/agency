@@ -26,7 +26,7 @@ commands come once their server part is there. The table marks them.
 | Sign in | `/auth/github`, `/auth/google`, `/auth/email` | Works | `login` | `login` |
 | Sign out | `POST /auth/sign-out` | Works | `logout` | `logout` |
 | See who is signed in | `GET /auth/account` | Works | `whoami` | `whoami` |
-| Connect or disconnect GitHub | `/auth/connections/github.com` | Works for browsers | None | `connect`, `connect --off` |
+| Connect or disconnect GitHub | `/auth/connections/github.com`, `POST /auth/terminal/connection` | Works | `connect`, `connect --off` | `connect`, `connect --off` |
 
 ### Organizations, projects, teams, and people
 
@@ -166,11 +166,35 @@ place leaves the other alone. Tests cover both.
 | `POST /auth/terminal/answer` | The page | Says yes or no |
 | `DELETE /auth/terminal` | The command | Takes back its own token |
 | `DELETE /auth/terminals` | Both | Takes back every token of this person |
+| `POST /auth/terminal/connection` | The command | Starts to connect an account at `host`, and gets a code and a secret |
+| `POST /auth/terminal/connection/result` | The command | Gets the connection once GitHub has said yes. Until then, the answer is 202 |
+| `POST /auth/terminal/connection/leave` | The page | Says yes, and gets the address of GitHub |
+| `POST /auth/terminal/connection/state` | The page | Finds out whether the terminal has its connection |
 
-When one of them says no, `reason` names why: `wrongCode`, `tooManyTries`, `expired`, `used`, `declined`, or `stopped`.
+When one of them says no, `reason` names why: `wrongCode`, `tooManyTries`, `expired`, `used`, `declined`, `stopped`, or
+`otherPerson`.
 
 **Approving needs GitHub.** An approval is a commit in the person's own name, so `refracto connect` connects their account
-in the same way. As in the browser, the server doesn't store that connection. The command line keeps it.
+with the same kind of code. Only the person who is signed in at the terminal can say yes to it.
+
+```text
+Terminal                     Server                       Browser and GitHub
+refracto connect  ─────────> makes a code
+shows the code    <─────────
+                             checks who it is     <────── "Connect GitHub" at /terminal
+                                                  ──────> GitHub asks
+                             keeps GitHub's code, <────── GitHub sends a code that works once
+                             encrypted
+asks again        ─────────> deletes that code, and swaps it at GitHub
+keeps the         <───────── sends the connection, encrypted, and forgets it
+connection
+```
+
+- **The server doesn't store the connection,** as with the browser. It only has GitHub's code, for at most five minutes.
+- **The connection is no use to anyone else.** Only the server can read it, and only together with the token of the same
+  terminal. So signing out ends it too.
+- **The command sends it in the header `refracto-connections`.** GitHub's tokens end after eight hours. When the server
+  renews one, its answer has the new connection in the same header, and the command saves it at once.
 
 **Where the token is kept.** Windows Credential Manager, the macOS Keychain, or the Secret Service on Linux keeps a small
 key. The token and the connection to GitHub are in a file that only this key opens, because Windows allows too few
@@ -363,10 +387,10 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 2 | [A package of its own](design.md#a-package-of-its-own), `@better-apps/refracto-cli`, which installs without Playwright and the engine | Built |
 | 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built. In a project, `refracto` shows its runs, and comments follow with number 9 |
 | 4 | The server part of signing in from a terminal, and its pages | Built |
-| 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built, except for `connect` |
-| 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Waits for 5 |
+| 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built |
+| 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Next |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 6 |
-| 8 | `projects`, `organizations`, `teams`, and `people` | Waits for 5. The server parts for teams and people are built |
+| 8 | `projects`, `organizations`, `teams`, and `people` | Waits for 6. The server parts for teams and people are built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
 
 `init` came with the onboarding, and is built.

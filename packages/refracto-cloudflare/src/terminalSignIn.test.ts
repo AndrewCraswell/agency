@@ -80,6 +80,7 @@ function openDashboard(secret = SECRET) {
     signIn: withConnectedAccounts({
       address: ADDRESS,
       secret,
+      database,
       renewOnce: sharedRenewals(database),
       services: new Map(),
       signIn: withTerminals({
@@ -226,7 +227,7 @@ describe("signing in from a terminal", () => {
     expect((await fetchToken(secret)).status).toBe(202)
 
     const described = await describeCode(code)
-    expect(await described.json()).toEqual({ ...LAPTOP, secondsLeft: 300 })
+    expect(await described.json()).toEqual({ ...LAPTOP, secondsLeft: 300, connects: null })
 
     const browser = await signInWithBrowser("ada")
     expect((await fetchToken(secret)).status).toBe(202)

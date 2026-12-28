@@ -112,7 +112,8 @@ its own repositories. A connected account stays in the person's browser, encrypt
 secret disconnects everyone.
 
 People can also sign in from a terminal with `refracto login`. The terminal gets a token that works for 90 days, and the
-database only has a fingerprint of it. A new `SIGN_IN_SECRET` signs out every terminal.
+database only has a fingerprint of it. `refracto connect` connects a GitHub account to a terminal, which keeps the
+connection itself, encrypted with `SIGN_IN_SECRET`. A new `SIGN_IN_SECRET` signs out every terminal.
 [The plan of the command line](../refracto/docs/cli.md#signing-in) says how this works.
 
 In WorkOS:

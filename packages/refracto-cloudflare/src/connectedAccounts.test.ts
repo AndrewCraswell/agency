@@ -1,8 +1,8 @@
-import type { HostAccount, HostAccounts } from "@better-apps/refracto/contracts/hostAccounts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { withConnectedAccounts } from "./connectedAccounts.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import { openBrowser as openBrowserAt } from "./fixtures/openBrowser.ts"
+import { openForge } from "./fixtures/openForge.ts"
 import { sharedRenewals } from "./sharedRenewals.ts"
 import type { Session, SignIn } from "./signIn.ts"
 
@@ -19,56 +19,12 @@ let database: Awaited<ReturnType<typeof memoryDatabase>>
 let person: typeof ADA | "unknown" | null
 let sessionCookies: string[]
 
-/** Stands in for a service with accounts. Each code and each renewal key works once. */
-function openForge() {
-  let round = 0
-  const used = new Set<string>()
-  const disconnected: string[] = []
-  const trouble = { isSilent: false, isOver: false }
-
-  function next(name: string): HostAccount {
-    round += 1
-
-    return { name, token: `token-${round}`, expiresAt: Date.now() + 8 * HOUR, renewalKey: `next-${round}` }
-  }
-
-  async function takeOnce(key: string, name: string): Promise<HostAccount | null> {
-    if (trouble.isSilent) {
-      throw new Error("Forge is down")
-    }
-
-    if (used.has(key) || trouble.isOver) {
-      return null
-    }
-
-    used.add(key)
-
-    return next(name)
-  }
-
-  const accounts: HostAccounts = {
-    name: "Forge",
-    findStartPage: async ({ returnAddress, state, choosesAccount }) =>
-      `https://forge.example/${choosesAccount ? "choose" : "agree"}?back=${returnAddress}&state=${state}`,
-    connect: (code) => takeOnce(code, "ada-on-forge"),
-    renew: ({ name, renewalKey }) => takeOnce(renewalKey!, name),
-    async disconnect(token) {
-      if (trouble.isSilent) {
-        throw new Error("Forge is down")
-      }
-
-      disconnected.push(token)
-    }
-  }
-
-  return { accounts, disconnected, trouble, renewals: () => round - 1 }
-}
-
 /** Each has its own memory, as each of the computers that the Worker runs on. */
 const openAccounts = (secret = "a-long-secret-that-only-this-test-knows") =>
   withConnectedAccounts({
     address: ADDRESS,
     secret,
+    database,
     renewOnce: sharedRenewals(database),
     services: new Map([
       ["forge.example", forge.accounts],
@@ -80,7 +36,10 @@ const openAccounts = (secret = "a-long-secret-that-only-this-test-knows") =>
       finish: async () => new Response("another address"),
       async findSession() {
         return person && person !== "unknown"
-          ? { reviewer: { ...person, accounts: new Map() }, readCookies: () => sessionCookies }
+          ? {
+              reviewer: { ...person, accounts: new Map() },
+              readHeaders: () => sessionCookies.map((cookie) => ["set-cookie", cookie] as const)
+            }
           : person
       }
     }
@@ -318,8 +277,8 @@ describe("a token that has ended", () => {
     expect(await (await findAccount(browser))!.findToken()).toBe("token-2")
     expect(forge.renewals()).toBe(1)
 
-    const [cookie = ""] = sessions[0]!.readCookies()
-    browser.keepCookies(new Response(null, { headers: { "set-cookie": cookie } }))
+    const [[, cookie] = []] = sessions[0]!.readHeaders()
+    browser.keepCookies(new Response(null, { headers: { "set-cookie": cookie! } }))
 
     // Another computer that the Worker runs on only knows the cookie.
     expect(await (await findAccount(browser, openAccounts()))!.findToken()).toBe("token-2")

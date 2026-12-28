@@ -11,13 +11,13 @@ import { formatCountdown } from "../../formatCountdown.ts"
 import { useCountdown } from "../../hooks/useCountdown.ts"
 import { useTerminalPageStyles } from "../TerminalPage.styles.ts"
 import { findProblem } from "../terminalProblem.ts"
-import type { TerminalEnd } from "./TerminalEnded.tsx"
+import type { TerminalAnswer } from "./ConfirmTerminal.tsx"
 
 export interface EnterTerminalCodeProps {
   /** Someone already tried too many codes. */
   waitSeconds?: number
   onFound: (code: string) => void
-  onEnd: (end: TerminalEnd) => void
+  onEnd: (answer: TerminalAnswer) => void
 }
 
 /** For a terminal without a browser. People open this page on another device, and type the code there. */
@@ -43,7 +43,7 @@ export function EnterTerminalCode({ waitSeconds, onFound, onEnd }: EnterTerminal
       const { reason, waitSeconds: seconds } = findProblem(error)
 
       if (reason === "used" || reason === "stopped") {
-        onEnd(reason)
+        onEnd({ name: "ended", end: reason, isConnection: false })
       } else if (reason === "tooManyTries") {
         setCode("")
         pause.begin(seconds)

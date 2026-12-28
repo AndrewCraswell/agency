@@ -3,14 +3,14 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { stripVTControlCharacters } from "node:util"
-import type { TerminalProblem } from "@better-apps/refracto/review/terminalSignIn"
+import { CONNECTIONS_HEADER, type TerminalProblem } from "@better-apps/refracto/review/terminalSignIn"
 import { onTestFinished, vi } from "vite-plus/test"
 import { z } from "zod"
 import type { KeyStore } from "../signIn/keyStore.ts"
 
 export const CODE = "WDJB-MJHT"
 const SECRET = "only-the-command-knows-this"
-const ALEX = { id: "alex", name: "Alex Kim", email: "alex@contoso.com", connections: [] }
+const ALEX = { id: "alex", name: "Alex Kim", email: "alex@contoso.com" }
 
 interface FakeDashboard {
   address: string
@@ -24,11 +24,15 @@ interface FakeDashboard {
   secondsLeft: number
   /** Another website that the link leads to. */
   linkTo: string
+  /** What the commands sent along to use an account at GitHub. */
+  connections: string[]
+  /** The connection has run out, so the next answer brings a new one. */
+  renewsConnection: boolean
   /** What the lists of projects and runs answer, by the address that asks. */
   lists: Map<string, readonly object[]>
 }
 
-type Answer = Readonly<Record<string, number | string | readonly string[]>> | readonly object[]
+type Answer = Readonly<Record<string, number | string | readonly object[] | readonly string[]>> | readonly object[]
 
 /** Answers the way the dashboard does. A test says what happens in the browser. */
 export async function openDashboard() {
@@ -40,15 +44,29 @@ export async function openDashboard() {
     isDown: false,
     secondsLeft: 60,
     linkTo: "",
+    connections: [],
+    renewsConnection: false,
     lists: new Map()
   }
 
   let made = 0
+  let sealed = 0
 
   async function answer(request: IncomingMessage, response: ServerResponse) {
     const name = `${request.method} ${request.url}`
     const token = request.headers.authorization?.replace("Bearer ", "") ?? ""
     dashboard.requests.push(name)
+
+    const connection = String(request.headers[CONNECTIONS_HEADER] ?? "")
+
+    if (connection) {
+      dashboard.connections.push(connection)
+    }
+
+    const sendConnection = () => {
+      sealed += 1
+      response.setHeader(CONNECTIONS_HEADER, `github.com=sealed-${sealed}`)
+    }
 
     const send = (status: number, body?: Answer) =>
       response.writeHead(status, { "content-type": "application/json" }).end(body && JSON.stringify(body))
@@ -84,12 +102,48 @@ export async function openDashboard() {
         return send(200, { token: `refracto_${made}`, endsAt: "2027-03-28T10:00:00.000Z" })
       }
 
+      case "POST /auth/terminal/connection":
+        return dashboard.tokens.has(token)
+          ? send(200, {
+              secret: SECRET,
+              code: CODE,
+              page: `${dashboard.address}/terminal`,
+              link: `${dashboard.address}/terminal?connect=github.com#${CODE}`,
+              secondsLeft: dashboard.secondsLeft,
+              pollSeconds: 0.01
+            })
+          : send(401, { message: "You're signed out." })
+      case "POST /auth/terminal/connection/result":
+        if (dashboard.state === "waiting") {
+          return send(202, {})
+        }
+
+        if (dashboard.state !== "approved") {
+          return send(410, { message: "No.", reason: dashboard.state })
+        }
+
+        sendConnection()
+
+        return send(200, { host: "github.com", service: "GitHub", account: "alexkim" })
+      case "DELETE /auth/connections/github.com":
+        return send(204)
       case "POST /auth/terminal/stop":
         dashboard.state = "stopped"
 
         return send(204)
       case "GET /auth/account":
-        return dashboard.tokens.has(token) ? send(200, ALEX) : send(401, { message: "You're signed out." })
+        if (!dashboard.tokens.has(token)) {
+          return send(401, { message: "You're signed out." })
+        }
+
+        if (connection && dashboard.renewsConnection) {
+          sendConnection()
+        }
+
+        return send(200, {
+          ...ALEX,
+          connections: connection ? [{ host: "github.com", account: "alexkim", state: "connected" }] : []
+        })
       case "DELETE /auth/terminal":
         dashboard.tokens.delete(token)
 

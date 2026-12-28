@@ -1,6 +1,13 @@
 import type { Page } from "playwright"
 import { describe, expect, it } from "vite-plus/test"
-import { DEMO_CODE, DEMO_TERMINAL_CODE, demoSignIn, refuse, refuseTerminal } from "../../../../demo/demoSignIn.ts"
+import {
+  DEMO_CODE,
+  DEMO_TERMINAL,
+  DEMO_TERMINAL_CODE,
+  demoSignIn,
+  refuse,
+  refuseTerminal
+} from "../../../../demo/demoSignIn.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
 
 const openApp = prepareApp()
@@ -137,7 +144,7 @@ describe("signing in from a terminal", () => {
     const { page } = await openApp(LINK, {
       signIn: async (request) =>
         new URL(request.url).pathname === "/auth/terminal/code"
-          ? Response.json({ computer: "ALEX-LAPTOP", system: "windows", secondsLeft: 2 })
+          ? Response.json({ computer: "ALEX-LAPTOP", system: "windows", secondsLeft: 2, connects: null })
           : demoSignIn(request)
     })
 
@@ -155,5 +162,91 @@ describe("signing in from a terminal", () => {
     await page.getByRole("button", { name: "Sign in", exact: true }).click()
 
     await expect.poll(isShown(heading(page, "Your terminal stopped waiting"))).toBe(true)
+  })
+})
+
+/** Stands in for the server, GitHub, and the terminal. `states` says how far the terminal is, one after the other. */
+function createConnection(states: readonly object[] = []) {
+  const left = [...states]
+  const requests = Array.of<string>()
+
+  const signIn = async (request: Request) => {
+    const { pathname } = new URL(request.url)
+    requests.push(pathname)
+
+    switch (pathname) {
+      case "/auth/terminal/code":
+        return Response.json({ ...DEMO_TERMINAL, connects: "github.com" })
+      case "/auth/terminal/connection/state":
+        return Response.json({ account: null, problem: null, ...(left.length > 1 ? left.shift() : left[0]) })
+      default:
+        return demoSignIn(request)
+    }
+  }
+
+  return { signIn, requests }
+}
+
+const CONNECT_LINK = `/terminal?connect=github.com#${DEMO_TERMINAL_CODE}`
+const askToConnect = (page: Page) => heading(page, "Connect GitHub to your terminal?").waitFor()
+
+describe("connecting GitHub from a terminal", () => {
+  it("leaves for GitHub only after a click, and waits for the terminal afterwards", async () => {
+    const { signIn, requests } = createConnection([
+      { state: "connecting" },
+      { state: "connecting" },
+      { state: "connected", account: "alexkim" }
+    ])
+
+    const { page, goTo } = await openApp(CONNECT_LINK, { signIn })
+    await askToConnect(page)
+    expect(requests).not.toContain("/auth/terminal/connection/leave")
+
+    await page.getByRole("button", { name: "Connect GitHub" }).click()
+    await heading(page, "GitHub is connected").waitFor()
+    await page.getByText("You can approve there as alexkim.").waitFor()
+
+    // The code is used up.
+    await goTo("/terminal")
+    await expect.poll(isShown(heading(page, "Enter the code from your terminal"))).toBe(true)
+  })
+
+  it("asks again with the same code after GitHub said no", async () => {
+    const { signIn } = createConnection([{ state: "connected", account: "alexkim" }])
+    const { page, goTo } = await openApp(CONNECT_LINK, { signIn })
+    await askToConnect(page)
+    await goTo("/terminal?connection=declined")
+    await page.getByText("GitHub didn’t connect. Try again.").waitFor()
+    await page.getByRole("button", { name: "Connect GitHub" }).click()
+
+    await expect.poll(isShown(heading(page, "GitHub is connected"))).toBe(true)
+  })
+
+  it("asks again when the terminal got nothing for GitHub’s code", async () => {
+    const { signIn } = createConnection([{ state: "waiting", problem: "interrupted" }])
+    const { page } = await openApp(`/terminal?connection=connecting#${DEMO_TERMINAL_CODE}`, { signIn })
+    await askToConnect(page)
+
+    await expect.poll(isShown(page.getByText("GitHub didn’t connect. Try again."))).toBe(true)
+  })
+
+  it("lets people try again when GitHub isn’t answering", async () => {
+    const { signIn } = createConnection([{ state: "waiting", problem: "unavailable" }])
+    const { page } = await openApp(`/terminal?connection=connecting#${DEMO_TERMINAL_CODE}`, { signIn })
+    await heading(page, "GitHub isn’t answering").waitFor()
+    await page.getByRole("button", { name: "Try again" }).click()
+
+    await expect.poll(isShown(heading(page, "Connect GitHub to your terminal?"))).toBe(true)
+  })
+
+  it("leads to the right command after the code has ended", async () => {
+    const { page } = await openApp(CONNECT_LINK, {
+      signIn: async (request) =>
+        new URL(request.url).pathname === "/auth/terminal/code" ? refuseTerminal(404, "wrongCode") : demoSignIn(request)
+    })
+
+    await heading(page, "This code has expired").waitFor()
+
+    await expect.poll(isShown(page.getByText("refracto connect"))).toBe(true)
   })
 })
