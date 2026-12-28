@@ -125,6 +125,59 @@ describe("the first pictures of a project", () => {
     await expect.poll(pathOf(page)).toBe("/runs")
   })
 
+  it("ask for their project again when it didn’t load", async () => {
+    const demo = createDemoSource()
+    let isBroken = true
+    let loads = 0
+
+    const { page } = await openPictures({
+      async loadProject() {
+        loads += 1
+
+        if (isBroken) {
+          throw new Error("The database is busy.")
+        }
+
+        return demo.loadProject()
+      }
+    })
+
+    // The page also asks by itself, so the button is tried while no answer can make it go away.
+    const retry = page.getByRole("button", { name: "Try again" })
+    await expect.poll(isShown(page.getByRole("heading", { name: "This project didn’t load" }))).toBe(true)
+    await retry.waitFor()
+    const before = loads
+    await retry.click()
+    await expect.poll(() => loads).toBeGreaterThan(before)
+
+    isBroken = false
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+    await expect.poll(() => cards(page).count()).toBe(COMPONENTS)
+  })
+
+  it("open their Storybook once it is uploaded, also when one of the questions in between fails", async () => {
+    const demo = createDemoSource()
+    let loads = 0
+
+    const { page } = await openPictures({
+      async loadRun(id) {
+        const run = await demo.loadRun(id)
+        loads += 1
+
+        if (loads === 2) {
+          throw new Error("The database is busy.")
+        }
+
+        return run && loads < 4 ? { ...run, storybook: { state: "uploading" } } : run
+      }
+    })
+
+    await expect.poll(() => loads, { timeout: 20_000 }).toBeGreaterThanOrEqual(4)
+    expect(pathOf(page)()).toBe(PAGE)
+    await page.getByRole("button", { name: "More for these pictures" }).click()
+    await expect.poll(() => page.getByRole("menuitem", { name: "Open Storybook" }).isEnabled()).toBe(true)
+  })
+
   it("wait for the usual review once someone turned one down", async () => {
     const { page } = await openPictures()
     await page.getByRole("button", { name: "Avatar", exact: true }).click()
