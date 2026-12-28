@@ -12,21 +12,22 @@ export const status = defineCommand({
       type: "string",
       valueHint: "number",
       description: "Get the pictures of a pull request, and see how its run stands instead"
-    }
+    },
+    all: { type: "boolean", description: "List every story to look at, and not only as many as fit" }
   },
-  run: async ({ args: { run, json } }) => {
+  run: async ({ args: { run, all, json } }) => {
     const pullRequest = readCount("run", run)
 
     const command = await import("../status.ts")
 
     if (pullRequest === undefined) {
-      return command.status({ json })
+      return command.status({ json, all })
     }
 
     const project = await openProject()
 
     return project.fetchRun(pullRequest, ({ run: fetched, ...places }) =>
-      command.reportFetchedRun(fetched, places, { json })
+      command.reportFetchedRun(fetched, places, { json, all, run: pullRequest })
     )
   }
 })

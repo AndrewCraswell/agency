@@ -1343,6 +1343,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.0.5(@vitest/browser@5.0.5)(vitest@5.0.5)
+      '@xterm/addon-image':
+        specifier: ^0.9.0
+        version: 0.9.0
       '@xterm/addon-webgl':
         specifier: ^0.19.0
         version: 0.19.0
@@ -10086,6 +10089,9 @@ packages:
     resolution: {integrity: sha512-TfFLxL7QuS17G2iAqjznjTM4PMugwkE+UmRnjL3gMx24wuxUjqApvbU/txLAkq48b4ZxP+l5J+zhHSCudocAEA==}
     engines: {node: '>=22.11'}
     hasBin: true
+
+  '@xterm/addon-image@0.9.0':
+    resolution: {integrity: sha512-oYWA8/QAr5/Emwl1xL7WCoOqeG3IZfpzEz/OVq1j4Oi9934TQmHiyubClikRf0D/jL3JNiNuz/Lsqx0kXQ02BA==}
 
   '@xterm/addon-webgl@0.19.0':
     resolution: {integrity: sha512-b3fMOsyLVuCeNJWxolACEUED0vm7qC0cy4wRvf3oURSzDTYVQiGPhTnhWZwIHdvC48Y+oLhvYXnY4XDXPoJo6A==}
@@ -26945,6 +26951,8 @@ snapshots:
       hono: 4.13.1
       semver: 7.8.6
       yaml: 2.9.0
+
+  '@xterm/addon-image@0.9.0': {}
 
   '@xterm/addon-webgl@0.19.0': {}
 

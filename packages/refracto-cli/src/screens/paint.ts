@@ -28,9 +28,17 @@ export function mixSpectrum(place: number): string {
   return `#${mixed.map((part) => part.toString(16).padStart(2, "0")).join("")}`
 }
 
+interface PaintOptions {
+  bold?: boolean
+  /** The color of the area behind the text. */
+  behind?: string
+}
+
 /** Colors a piece of text. */
-export function paint(text: string, color: string, { bold = false } = {}): string {
-  return `\u001B[${bold ? "1;" : ""}38;2;${readColor(color).join(";")}m${text}${RESET}`
+export function paint(text: string, color: string, { bold = false, behind }: PaintOptions = {}): string {
+  const area = behind ? `48;2;${readColor(behind).join(";")};` : ""
+
+  return `\u001B[${bold ? "1;" : ""}${area}38;2;${readColor(color).join(";")}m${text}${RESET}`
 }
 
 /** Draws pixels as lines of text. A character is twice as high as it's wide, so each holds two pixels, one above the other. */
@@ -51,7 +59,7 @@ function paintPair(upper: Pixel, lower: Pixel): string {
     return paint("█", upper)
   }
 
-  return lower === null ? paint("▀", upper) : `\u001B[48;2;${readColor(lower).join(";")}m${paint("▀", upper)}`
+  return paint("▀", upper, lower === null ? {} : { behind: lower })
 }
 
 function readColor(color: string): number[] {
