@@ -50,6 +50,8 @@ interface Options {
   takesForks?: boolean
   /** What the bucket refuses to do. The saves of the started run have a number. */
   refused?: "find the run" | "find the Storybook" | "save 1" | "save 2" | "save 3"
+  /** Someone started it from the dashboard, which shows it already. */
+  isFromDashboard?: boolean
 }
 
 /** Starts to follow a run of a pull request, in a project that keeps its runs in a bucket. */
@@ -61,7 +63,8 @@ async function startFollowing({
   hasStorybook = false,
   savedRun,
   takesForks,
-  refused
+  refused,
+  isFromDashboard = false
 }: Options = {}) {
   const startFolder = process.cwd()
   const project = await createTemporaryFolder()
@@ -74,6 +77,11 @@ async function startFollowing({
 
   if (savedRun) {
     await runs.saveRun(savedRun)
+  }
+
+  if (isFromDashboard) {
+    const run = { id: ID, project: "shop", branch, commit, title: null, author: null, startedAt: NOW }
+    await runs.started.save({ ...run, isUploadingStorybook: true, hasStopped: false })
   }
 
   const save = vi.fn<StorybookStore["save"]>(saveStorybook)
@@ -333,6 +341,17 @@ it.each([
   expect(comments[0]?.body).toContain(text)
   expect(comments[0]?.body).not.toContain(`/runs/${ID}`)
 })
+
+it.each(["cancelled", "success"])(
+  "stops waiting for a run from the dashboard without results (%s)",
+  async (conclusion) => {
+    const { finish, following, runs } = await startFollowing({ isFromDashboard: true })
+    finish(conclusion)
+    await following
+
+    expect(await runs.started.load(ID)).toMatchObject({ isUploadingStorybook: false, hasStopped: true })
+  }
+)
 
 it("never publishes the Storybook of a fork", async () => {
   const { addStorybook, comments, finishWith, following, runs, save, statuses } = await startFollowing({

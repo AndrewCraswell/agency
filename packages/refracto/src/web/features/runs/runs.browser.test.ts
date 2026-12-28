@@ -139,3 +139,53 @@ it("puts the runs that need someone first when it’s sorted by status", async (
   await page.getByRole("columnheader", { name: "Status" }).getByRole("button").click()
   await expect.poll(async () => [...new Set(await listStatuses())]).toEqual(STATUSES)
 })
+
+it("starts a run for a branch that someone looks for, and shows it on top of the list", async () => {
+  const { page } = await openApp("/runs")
+  await page.getByRole("button", { name: "Start a run" }).click()
+  const dialog = page.getByRole("dialog", { name: "Start a run" })
+  const branch = dialog.getByRole("combobox", { name: "Branch" })
+  await expect.poll(() => branch.inputValue()).toBe("main")
+
+  // The second click closes the list again.
+  await branch.click()
+  await branch.click()
+  await page.keyboard.press("End")
+  await page.keyboard.type("toolbar")
+  await expect.poll(() => page.getByRole("option").count()).toBe(1)
+  await page.getByRole("option", { name: "user/kat/toolbar-icons" }).click()
+  await expect.poll(() => branch.inputValue()).toBe("user/kat/toolbar-icons")
+  await dialog.getByRole("button", { name: "Start run" }).click()
+
+  await expect.poll(() => dialog.count()).toBe(0)
+  await expect.poll(() => page.getByRole("row").nth(1).textContent()).toContain("Swap the icons in the toolbar")
+  expect(await page.getByRole("row").nth(1).textContent()).toContain("Capturing")
+  expect(pathOf(page)()).toBe("/runs")
+})
+
+it("opens the run that a branch has going already", async () => {
+  const { page } = await openApp("/runs")
+  await page.getByRole("button", { name: "Start a run" }).click()
+  await page.getByRole("link", { name: "Open run" }).click()
+
+  await expect.poll(pathOf(page)).toBe("/runs/1044")
+})
+
+it("opens a pull request when nobody can start the workflow yet, and forgets that for another branch", async () => {
+  const source = { startRun: async () => ({ kind: "needsTrigger" as const, pullRequest: null }) }
+  const { page } = await openApp("/runs", { source })
+  await page.getByRole("button", { name: "Start a run" }).click()
+  const dialog = page.getByRole("dialog", { name: "Start a run" })
+  const branch = dialog.getByRole("combobox", { name: "Branch" })
+  await branch.click()
+  await page.getByRole("option", { name: "user/kat/toolbar-icons" }).click()
+  await dialog.getByRole("button", { name: "Start run" }).click()
+  await dialog.getByRole("button", { name: "Open pull request" }).click()
+
+  const link = dialog.getByRole("link", { name: "View pull request" })
+  await expect.poll(() => link.getAttribute("href")).toContain("/pull/")
+
+  await branch.click()
+  await page.getByRole("option", { name: "user/kat/toast-text" }).click()
+  await expect.poll(() => dialog.getByRole("button", { name: "Start run" }).count()).toBe(1)
+})

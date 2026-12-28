@@ -58,7 +58,9 @@ project of the organization to find them.
 | See the runs | `GET runs` | Works, with filters and pages | `runs`, with `--branch`, `--author`, `--state`, `--before`, `--limit` | The same |
 | See one run | `GET runs/:id/record` | Works | `status`, and `status --run 142` | The same |
 | Search | `GET search` | Works in one project | None | `search <text>` |
-| Start a run or run one again | `POST runs`, `POST runs/:id/again` | No server yet | None | `runs start`, `runs again` |
+| Find a branch to start a run for | `GET branches?text=` | Works | None | `runs start` |
+| Start a run or run one again | `POST runs`, `POST runs/:id/again` | Works | None | `runs start`, `runs again` |
+| Let people start the workflow by hand, in a pull request | `POST branches/pull-request` | Works | None | `runs start` |
 | See one changed story | `GET runs/:id` | Works | `status --json` | `show <story>` |
 | Get the pictures | `GET pictures/:hash` | Works | `status --json`, `fetch` | `show <story>`, `pictures [stories]` |
 | See the difference | `GET pictures/:hash` | Works | `diff`, for two files | `show <story>`, `diff <before> <after>` |

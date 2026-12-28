@@ -1,6 +1,7 @@
 import { match, P } from "ts-pattern"
 import { z } from "zod"
 import { NotImplementedError } from "./notImplemented.ts"
+import { NotStartedError } from "./notStartedError.ts"
 import { ProjectTakenError } from "./projectTaken.ts"
 import { ReplacedRunError } from "./replacedRunError.ts"
 import { ReviewRefusedError } from "./reviewRefused.ts"
@@ -184,6 +185,8 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 
         return Response.json(await source.startRun(branch))
       })
+      .with(["GET", "branches"], async () => Response.json(await source.findBranches(searchParams.get("text") ?? "")))
+      .with(["POST", "branches", "pull-request"], async () => Response.json(await source.openStartPullRequest()))
       .with(["GET", "runs", P.string], async ([, , id]) => jsonOrMissing(await source.loadRun(id)))
       .with(["GET", "runs", P.string, "record"], async ([, , id]) => jsonOrMissing(await source.loadSavedRun(id)))
       .with(["POST", "runs", P.string, "again"], async ([, , id]) => Response.json(await source.runAgain(id)))
@@ -268,6 +271,10 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 
     if (error instanceof ReplacedRunError) {
       return sendProblem(409, error.message, { code: "runReplaced" })
+    }
+
+    if (error instanceof NotStartedError) {
+      return sendProblem(409, error.message, { code: "notStarted" })
     }
 
     return sendProblem(500, error instanceof Error ? error.message : String(error))

@@ -17,7 +17,7 @@ export function RunStatus({ run }: RunStatusProps) {
 
   return (
     <span className={classes.root}>
-      <OutcomeBadge outcome={run.outcome} />
+      <OutcomeBadge outcome={run.outcome} hasSpinner={false} />
       {details && (
         <Quiet isSmall isTruncated className={classes.details}>
           {details}

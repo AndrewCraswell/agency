@@ -1,6 +1,7 @@
 import { limitAsync } from "es-toolkit"
 import { z } from "zod"
 import type { RepositoryFiles, RepositoryList } from "../../contracts/repositoryList.ts"
+import { activitySchema, isPush } from "./activity.ts"
 import { checkAnswer, type GithubAccess, githubApi, githubRequest } from "./api.ts"
 
 const PAGE_SIZE = 100
@@ -14,9 +15,6 @@ const LISTS_AT_ONCE = 4
 
 /** Each page waits for the one before it, so this many can take a quarter of a minute. */
 const MOST_ACTIVITY_PAGES = 50
-
-/** While pull requests wait in a merge queue, GitHub tries them on branches of its own. */
-const QUEUE_BRANCHES = "refs/heads/gh-readonly-queue/"
 
 const countSchema = z.object({ total_count: z.number() })
 
@@ -66,8 +64,6 @@ const rulesSchema = z.array(
 const branchSchema = z.object({
   protection: z.object({ required_status_checks: z.object({ contexts: z.array(z.string()) }).optional() }).optional()
 })
-
-const activitySchema = z.array(z.object({ activity_type: z.string(), ref: z.string() }))
 
 const treeSchema = z.object({
   truncated: z.boolean(),
@@ -192,9 +188,6 @@ export function githubRepositories(access: GithubAccess): RepositoryList {
     }
   }
 }
-
-const isPush = ({ activity_type: type, ref }: z.infer<typeof activitySchema>[number]) =>
-  type !== "branch_deletion" && ref.startsWith("refs/heads/") && !ref.startsWith(QUEUE_BRANCHES)
 
 /** GitHub only says where the next page starts in the address of that page. */
 function findNextPage({ headers }: Response): string | null {

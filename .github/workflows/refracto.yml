@@ -7,6 +7,8 @@ on:
     branches: [main]
   # No path filter. A required check would wait forever for a workflow that never starts, so the first job decides.
   pull_request:
+  # People start it from the dashboard. It then captures every package, because there is nothing to compare with.
+  workflow_dispatch:
 
 concurrency:
   group: refracto-${{ github.ref }}
@@ -46,7 +48,7 @@ jobs:
           BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
         run: |
           folders=$(git ls-files 'refracto.config.ts' '*/refracto.config.ts' | xargs --no-run-if-empty dirname)
-          if git diff --quiet "$BASE" HEAD -- pnpm-lock.yaml packages/refracto-cli packages/refracto-container \
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git diff --quiet "$BASE" HEAD -- pnpm-lock.yaml packages/refracto-cli packages/refracto-container \
             .github/workflows/refracto.yml .github/workflows/refracto-review.yml; then
             changed=$(pnpm --filter "...[$BASE]" list --depth -1 --json | jq --raw-output '.[].path')
           else
