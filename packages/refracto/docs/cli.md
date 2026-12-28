@@ -356,7 +356,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 |---|---|---|
 | 1 | citty instead of commander, the new names, JSON for every command, and exit codes. Changes the workflows and the action | Built |
 | 2 | [A package of its own](design.md#a-package-of-its-own), `@better-apps/refracto-cli`, which installs without Playwright and the engine | Built |
-| 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built, except for `refracto` in a project and `show` |
+| 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built, except for `refracto` in a project |
 | 4 | The server part of signing in from a terminal, and its pages | Built |
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Started: `login`, `logout`, and `whoami` |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Waits for 5 |

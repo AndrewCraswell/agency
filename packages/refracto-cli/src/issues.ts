@@ -4,9 +4,17 @@ import { listNewViolations } from "@better-apps/refracto/engine/gate"
 import { plural } from "@better-apps/refracto/plural"
 import { uniqBy } from "es-toolkit"
 
-/** Lists what is new in a story. A rule is one issue, however many of the story's modes and elements break it. */
+/** Lists what is new in a story. */
 export function listNewIssues(results: readonly StoryResult[]): Violation[] {
-  const byRule = Map.groupBy(results.flatMap(listNewViolations), ({ rule }) => rule)
+  return joinIssues(results, listNewViolations)
+}
+
+/** Joins the issues of a story. A rule is one issue, however many of the story's modes and elements break it. */
+export function joinIssues(
+  results: readonly StoryResult[],
+  listIssues: (result: StoryResult) => Violation[]
+): Violation[] {
+  const byRule = Map.groupBy(results.flatMap(listIssues), ({ rule }) => rule)
 
   return [...byRule.values()].map((violations) => ({
     ...violations[0]!,

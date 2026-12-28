@@ -36,14 +36,15 @@ export function organizationMembers({ workos, records }: OrganizationMembersOpti
 
     const members = memberships.flatMap((membership) => {
       const account = accountOf.get(membership.userId)
+      const role = readRole(membership)
 
-      return account
+      return account && role
         ? [
             {
               id: account.id,
               name: nameOf(account),
               email: account.email,
-              role: readRole(membership),
+              role,
               membershipId: membership.id
             }
           ]

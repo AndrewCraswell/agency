@@ -120,7 +120,9 @@ In WorkOS:
 - Turn on GitHub, Google, and Magic Auth, and require people to confirm their email address. An invitation to a project
   goes to an address, so nobody may sign in with one that isn't theirs.
 - Let access tokens last 5 minutes. Someone who loses their access keeps their pages for as long as that.
-- Add the roles `admin`, `reviewer`, and `viewer`. Someone with any other role can only look.
+- Add the roles `admin`, `reviewer`, and `viewer`, and keep `member` as the role for everyone without another one.
+  WorkOS gives it to people whom it adds by itself. Refracto replaces it with the role that the organization chose for
+  new people. Someone with any other role can only look.
 - Set the address for invitations to `<ADDRESS>/invitation`. The emails lead there. Without it, people still get in, but
   not into the teams that an admin chose, and the list keeps calling them invited.
 
@@ -144,6 +146,9 @@ In a dashboard of several organizations:
 - Admins can open and review every project of their organization.
 - Reviewers can review, and viewers can only look. They see the projects that are open to everyone in the organization,
   and those of their teams. A team decides which projects someone sees, and not what they may do there.
+- Everyone with an address at a verified email domain of the organization joins when they sign in. Its admins choose
+  whether new people can review or only look. When several organizations have the same domain, people choose one.
+  Someone who is a guest or was invited only gets what an admin chose for them.
 - A guest only has the projects that they were invited to, as a reviewer or a viewer.
 - People without any of these roles can still get in through the repository, once they have connected their account.
   Whoever can push to it can review, and whoever can read a private repository can look. This only counts for projects

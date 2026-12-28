@@ -25,6 +25,10 @@ export const organizations = sqliteTable("organizations", {
   id: text().primaryKey(),
   workosId: text().notNull().unique("organizations_workos_id"),
   name: text().notNull(),
+  /** What someone can do who joins with an address at one of the organization's domains. */
+  newPeopleRole: text({ enum: ["reviewer", "viewer"] })
+    .notNull()
+    .default("reviewer"),
   createdAt: createdAt(),
   /** While one request changes its people, so that someone always stays admin. */
   busyUntil: integer({ mode: "timestamp_ms" })

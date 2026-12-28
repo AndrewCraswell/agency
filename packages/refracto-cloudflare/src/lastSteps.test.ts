@@ -57,7 +57,7 @@ function read({ runs = [approvedRun], repositories, files, permission = { isGran
       folder: "apps/shop",
       host,
       access: { canReview: async () => permission },
-      audience: ORGANIZATION,
+      audience: async () => ORGANIZATION,
       runs: { listRuns: async (limit) => runs.slice(0, limit) }
     },
     ada

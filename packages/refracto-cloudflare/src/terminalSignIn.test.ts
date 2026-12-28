@@ -55,7 +55,14 @@ const forge: RepositoryHost = {
 function openDashboard(secret = SECRET) {
   const objects = r2Binding(bucket)
   const members = workosMembers(workos)
-  const projects = hostedProjects({ objects, records, members, hosts: new Map([[forge.address, forge]]) })
+
+  const projects = hostedProjects({
+    objects,
+    records,
+    members,
+    hosts: new Map([[forge.address, forge]]),
+    findDomain: async () => null
+  })
 
   const site = storybookSite({
     objects,

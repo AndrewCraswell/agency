@@ -37,7 +37,7 @@ export interface StatusFlags {
 }
 
 /** What `--json` prints for a story in one mode. The README explains every field. */
-interface StoryStatus extends MeasuredDifference {
+export interface StoryStatus extends MeasuredDifference {
   id: string
   mode: string
   file: string | null
@@ -148,50 +148,56 @@ async function describeStories(
   places: PicturePlaces
 ): Promise<StoryStatus[]> {
   const listed = run.onlyStories ? [...new Set([...open, ...stories])] : open
-  // Only the workflow that saves runs for the dashboard has this address.
-  const dashboardUrl = process.env.REFRACTO_ADDRESS
 
-  const describe = limitAsync(async (result: StoryResult): Promise<StoryStatus | null> => {
-    const status = listReasons(result)
-
-    if (status.length === 0 && !run.onlyStories) {
-      return null
-    }
-
-    const looks = findLooks(result)
-    const comparison = findComparison(result)
-    const diffImage = comparison?.status === "different" ? comparison.diffImage : null
-
-    const copy = async (name: "before" | "after" | "difference", image: string | null = null) =>
-      image && exportPicture(places, result, name, image)
-
-    const [before, after, difference] = await Promise.all([
-      copy("before", looks.before?.image),
-      copy("after", looks.after?.image),
-      copy("difference", diffImage)
-    ])
-
-    return {
-      id: result.storyId,
-      mode: result.mode,
-      file: result.file,
-      status,
-      rejected: status.filter((reason) => isRejected(result, reason)),
-      capturesDisagreed: isUnstable(result),
-      markedFlaky: result.isFlaky ?? false,
-      error: findError(result),
-      issues: status.includes("accessibility") ? listBlockingIssues(result).map(describeIssue) : [],
-      ...measureDifference(comparison),
-      review: dashboardUrl ? storyAddress(runAddress(dashboardUrl, run.id), result.storyId) : null,
-      before,
-      after,
-      difference
-    }
-  }, STORIES_AT_ONCE)
+  const describe = limitAsync(
+    async (result: StoryResult): Promise<StoryStatus | null> =>
+      listReasons(result).length === 0 && !run.onlyStories ? null : describeForScripts(run, result, places),
+    STORIES_AT_ONCE
+  )
 
   const described = await Promise.all(listed.flat().map(describe))
 
   return described.filter((story) => story !== null)
+}
+
+/** Describes a story in one mode, and copies its pictures to where it says. */
+export async function describeForScripts(
+  run: RunRecord,
+  result: StoryResult,
+  places: PicturePlaces
+): Promise<StoryStatus> {
+  // Only the workflow that saves runs for the dashboard has this address.
+  const dashboardUrl = process.env.REFRACTO_ADDRESS
+  const status = listReasons(result)
+  const looks = findLooks(result)
+  const comparison = findComparison(result)
+  const diffImage = comparison?.status === "different" ? comparison.diffImage : null
+
+  const copy = async (name: "before" | "after" | "difference", image: string | null = null) =>
+    image && exportPicture(places, result, name, image)
+
+  const [before, after, difference] = await Promise.all([
+    copy("before", looks.before?.image),
+    copy("after", looks.after?.image),
+    copy("difference", diffImage)
+  ])
+
+  return {
+    id: result.storyId,
+    mode: result.mode,
+    file: result.file,
+    status,
+    rejected: status.filter((reason) => isRejected(result, reason)),
+    capturesDisagreed: isUnstable(result),
+    markedFlaky: result.isFlaky ?? false,
+    error: findError(result),
+    issues: status.includes("accessibility") ? listBlockingIssues(result).map(describeIssue) : [],
+    ...measureDifference(comparison),
+    review: dashboardUrl ? storyAddress(runAddress(dashboardUrl, run.id), result.storyId) : null,
+    before,
+    after,
+    difference
+  }
 }
 
 /** Says why the story failed, or why its accessibility check didn't finish. */

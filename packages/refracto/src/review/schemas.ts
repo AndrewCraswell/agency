@@ -56,7 +56,7 @@ export const workflowChoiceSchema = z.object({
 })
 
 export const organizationChangeSchema = z
-  .object({ name: z.string().trim().min(1), newPeopleRole: z.enum(["reviewer", "viewer"]) })
+  .object({ ...newOrganizationSchema.shape, newPeopleRole: z.enum(["reviewer", "viewer"]) })
   .partial()
 
 /** People can also type an email address or a link, but the app only sends the domain in it. */

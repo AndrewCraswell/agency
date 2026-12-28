@@ -353,9 +353,23 @@ export const reviewApi = createApi({
         }
       }
     }),
-    checkDomain: build.mutation<void, string>({
+    checkDomain: build.mutation<OrganizationDomain, string>({
       query: (name) => ({ url: `/organization/domains/${encodeURIComponent(name)}/check`, method: "POST", body: {} }),
-      invalidatesTags: ["Organization"]
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          const { data: checked } = await queryFulfilled
+
+          // The dialog shows the new record right away.
+          dispatch(
+            reviewApi.util.updateQueryData("getOrganization", undefined, (organization) => ({
+              ...organization,
+              domains: organization.domains.map((domain) => (domain.name === checked.name ? checked : domain))
+            }))
+          )
+        } catch {
+          // The page says what went wrong.
+        }
+      }
     }),
     removeDomain: build.mutation<void, string>({
       query: (name) => ({ url: `/organization/domains/${encodeURIComponent(name)}`, method: "DELETE", body: {} }),

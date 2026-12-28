@@ -87,7 +87,9 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 
         return Response.json(await source.addDomain(name))
       })
-      .with(["POST", "organization", "domains", P.string, "check"], ([, , , name]) => done(source.checkDomain(name)))
+      .with(["POST", "organization", "domains", P.string, "check"], async ([, , , name]) =>
+        Response.json(await source.checkDomain(name))
+      )
       .with(["DELETE", "organization", "domains", P.string], ([, , , name]) => done(source.removeDomain(name)))
       .with(["GET", "organization", "projects"], async () => Response.json(await source.listOrganizationProjects()))
       .with(["GET", "organization", "people"], async () => Response.json(await source.listOrganizationPeople()))

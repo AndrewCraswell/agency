@@ -1,10 +1,12 @@
 import type { Box } from "@better-apps/refracto/contracts/runRecord"
 import { plural } from "@better-apps/refracto/plural"
-import { cropPicture, findCloseUp, outlineAreas, type CloseUp } from "../terminal/cropPicture.ts"
-import { findShownHeight, type Pixels } from "../terminal/scalePicture.ts"
+import { cropPicture, findCloseUp, type CloseUp } from "../terminal/cropPicture.ts"
+import { countPictureRows, FEWEST_PICTURE_ROWS, findShownHeight, type Pixels } from "../terminal/scalePicture.ts"
 import type { Terminal } from "../terminal/terminal.ts"
+import { drawIssuePicture, listIssueLines, type IssueLine, type IssueOnScreen } from "./drawIssue.ts"
 import { formatPercent, STATES } from "./drawResult.ts"
-import { createPage, cut, measure, wrap, type Page } from "./page.ts"
+import { listFileNames, listPictureFiles } from "./listFiles.ts"
+import { createPage, measure, wrap, wrapParts, type Page } from "./page.ts"
 import { scrollBlocks } from "./scrollBlocks.ts"
 import type { Tone } from "./style.ts"
 
@@ -30,21 +32,6 @@ export interface PictureStep {
   note: string | null
 }
 
-export interface IssueInReview {
-  title: string
-  rule: string
-  /** Such as "1.4.3 AA". */
-  standard: string | null
-  impact: string
-  /** The first element that breaks the rule. */
-  html: string
-  elements: number
-  /** Where they are in the picture of the step. */
-  boxes: readonly Box[]
-  /** The modes that have it, or null when it is in the picture of the step. */
-  onlyIn: string | null
-}
-
 /** The new accessibility issues of a story, in all of its modes. */
 export interface IssuesStep {
   kind: "issues"
@@ -52,7 +39,7 @@ export interface IssuesStep {
   modes: readonly string[]
   picture: Pixels | null
   files: readonly string[]
-  issues: readonly IssueInReview[]
+  issues: readonly IssueOnScreen[]
 }
 
 /** Stories that look the same as before a browser upgrade. */
@@ -90,36 +77,21 @@ interface LabelledPicture {
   picture: Pixels
 }
 
-type Impact = "critical" | "moderate" | "serious"
-
 const DECISIONS: Readonly<Record<StepDecision, { label: string; tone: Tone }>> = {
   approved: { label: "Approved", tone: "good" },
   ignored: { label: "Ignored", tone: "good" },
   rejected: { label: "Rejected", tone: "failed" }
 }
 
-const IMPACTS: Readonly<Record<Impact, { label: string; tone: Tone; color: [number, number, number] }>> = {
-  critical: { label: "Critical", tone: "failed", color: [226, 44, 70] },
-  serious: { label: "Serious", tone: "changed", color: [214, 140, 0] },
-  moderate: { label: "Moderate", tone: "new", color: [17, 140, 220] }
-}
-
 /** With fewer rows, there is only room for text. */
 const LOW_ROWS = 18
 
-const FEWEST_PICTURE_ROWS = 4
 const MOST_ISSUE_PICTURE_ROWS = 10
 const PICTURE_GAP = 2
 const KEY_GAP = "  "
 
-/** The columns of the impact, in front of an issue. */
-const IMPACT_COLUMNS = 12
-
 /** With this many rows or fewer, the line that counts the other issues has no empty line above it. */
 const FEW_ISSUE_ROWS = 4
-
-/** How wide a line is on the screen, however large its picture is. */
-const LINE_WIDTH = 3
 
 /** Where the arrows up and down lead from here, counted in lines of the issues. Null where there is nothing more. */
 export interface IssueScroll {
@@ -291,7 +263,7 @@ function drawPictureStep(
       `${tag}  ${step.share === null ? "" : `${style.bold(formatPercent(step.share))} ${style.text("in ", "dim")}`}${style.text(step.mode, "dim")}`
     )
 
-    const files = listFiles(page, step.files)
+    const files = listFileNames(page, step.files)
 
     // A note says more than the names of the files.
     if (files.length > 0 && terminal.rows - page.height - below > files.length) {
@@ -389,7 +361,7 @@ function drawPictures(
   const closeUp = findCloseUp(whole, areas, place)
   // Both pictures have the same part and the same size, so that people can compare them.
   const [left, top, ...size] = closeUp?.part ?? [0, 0, whole.width, whole.height]
-  const rows = Math.min(mostRows, countRows({ width: size[0], height: size[1] }, columns, character))
+  const rows = Math.min(mostRows, countPictureRows({ width: size[0], height: size[1] }, columns, character))
   const isWhole = pictures.length > 1
   const isCut = !isWhole && findShownHeight(whole, place.width, place.height) < whole.height
   const part = describePart(closeUp, areas.length, isCut)
@@ -438,17 +410,6 @@ function drawPictures(
   return true
 }
 
-/** How many rows a picture needs, when it isn't made larger. */
-function countRows(
-  picture: { width: number; height: number },
-  columns: number,
-  character: Terminal["character"]
-): number {
-  const scale = Math.min(1, (columns * character.width) / picture.width)
-
-  return Math.max(FEWEST_PICTURE_ROWS, Math.ceil((picture.height * scale) / character.height))
-}
-
 function describePart(closeUp: CloseUp | null, areas: number, isCut: boolean): string {
   if (closeUp) {
     return closeUp.hasEveryArea ? "Up close" : `Largest of ${areas} areas`
@@ -474,22 +435,12 @@ function drawFacts(page: Page, { areas, files, share, sizeChanged, state }: Pict
     page.sentence("This story has no approved picture yet.")
   }
 
-  const names = listFiles(page, files)
+  const lines = listPictureFiles(page, files)
 
-  if (names.length > 0 && page.height + 3 + names.length <= mostRows) {
+  if (lines.length > 0 && page.height + 1 + lines.length <= mostRows) {
     page.line()
-    page.line(style.bold("Pictures"))
-    page.line(style.text(`${files[0]!.split("/").slice(0, -1).join("/")}/`, "dim"))
-    names.forEach((line) => page.line(line))
+    lines.forEach((line) => page.line(line))
   }
-}
-
-function listFiles({ style, width }: Page, files: readonly string[]): string[] {
-  return wrapParts(
-    files.map((file) => style.text(file.split("/").at(-1)!, "new")),
-    width,
-    "   "
-  )
 }
 
 function drawIssuesStep(
@@ -523,7 +474,7 @@ function drawIssuesStep(
 }
 
 /** Draws the issues that fit, and offers the arrows to see the others. */
-function drawIssues(page: Page, blocks: readonly Line[][], firstLine: number, rows: number): IssueScroll {
+function drawIssues(page: Page, blocks: readonly IssueLine[][], firstLine: number, rows: number): IssueScroll {
   const { style } = page
   const fitsAll = blocks.flat().length + blocks.length - 1 <= rows
   const hasGap = rows > FEW_ISSUE_ROWS
@@ -552,7 +503,7 @@ function drawIssues(page: Page, blocks: readonly Line[][], firstLine: number, ro
 }
 
 /** How many rows the issues get at least: for all that fit into half, or the first one and the line that counts the rest. */
-function countIssueRows(blocks: readonly Line[][], half: number): number {
+function countIssueRows(blocks: readonly IssueLine[][], half: number): number {
   let rows = -1
 
   for (const { length } of blocks) {
@@ -564,78 +515,6 @@ function countIssueRows(blocks: readonly Line[][], half: number): number {
   }
 
   return Math.max(rows, (blocks[0]?.length ?? 0) + (blocks.length > 1 ? 2 : 0))
-}
-
-function drawIssuePicture(
-  page: Page,
-  picture: Pixels,
-  issues: readonly IssueInReview[],
-  { character }: Terminal,
-  rows: number
-): void {
-  const place = { width: page.width * character.width, height: rows * character.height }
-
-  const areas = issues.flatMap(({ boxes, impact }) =>
-    boxes.map((box) => ({ box, color: IMPACTS[toImpact(impact)].color }))
-  )
-
-  const closeUp = findCloseUp(
-    picture,
-    areas.map(({ box }) => box),
-    place
-  )
-
-  const [left, top, width, height] = closeUp?.part ?? [0, 0, picture.width, picture.height]
-  const scale = Math.min(1, place.width / width, place.height / height)
-  const shown = closeUp ? cropPicture(picture, closeUp.part) : picture
-
-  const outlined = outlineAreas(
-    shown,
-    areas.map(({ box: [x, y, ...size], color }) => ({ box: [x - left, y - top, ...size] as const, color })),
-    Math.max(1, Math.round(LINE_WIDTH / scale))
-  )
-
-  page.pictures([
-    {
-      column: 0,
-      columns: page.width,
-      rows: Math.min(rows, countRows({ width, height }, page.width, character)),
-      picture: outlined,
-      hasBorder: true,
-      isWhole: true
-    }
-  ])
-}
-
-/** What is at the left and at the right end of a line. */
-type Line = [left: string, right?: string]
-
-/** Says everything about an issue. Only the code of the element can be cut, because it can be very long. */
-function listIssueLines(page: Page, { elements, html, impact, onlyIn, rule, standard, title }: IssueInReview): Line[] {
-  const { style, width } = page
-  const { label, tone } = IMPACTS[toImpact(impact)]
-  const tag = style.tag(label, tone)
-  const isNarrow = page.size === "narrow"
-  const space = " ".repeat(Math.max(1, IMPACT_COLUMNS - measure(tag)))
-  const source = isNarrow ? "" : style.text(standard ? `${rule}, ${standard}` : rule, "dim")
-  const indent = isNarrow ? "" : " ".repeat(IMPACT_COLUMNS)
-  const [first = "", ...others] = wrap(title, width - IMPACT_COLUMNS - (isNarrow ? 0 : measure(source) + 2))
-  const places = onlyIn ? wrap(`Only in ${onlyIn}`, width - indent.length) : []
-  const more = elements > 1 ? ` and ${plural(elements - 1, "more element")}` : ""
-  const element = cut(html, width - indent.length - measure(more), style.symbols.more)
-
-  return [
-    [`${tag}${space}${style.bold(first)}`, source],
-    ...others.map((part): Line => [`${" ".repeat(IMPACT_COLUMNS)}${style.bold(part)}`]),
-    ...places.map((part): Line => [`${indent}${style.text(part, "dim")}`]),
-    // Cutting ends the color, so each part needs its own.
-    [`${indent}${style.text(element, "dim")}${more === "" ? "" : style.text(more, "dim")}`]
-  ]
-}
-
-/** Axe also has minor issues. They look like moderate ones. */
-function toImpact(impact: string): Impact {
-  return impact === "critical" || impact === "serious" ? impact : "moderate"
 }
 
 /** Lists the keys, the most important first. Those that don't fit are behind `?`. */
@@ -663,23 +542,6 @@ function drawKeys(page: Page, view: ReviewView, terminal: Terminal): string[] {
   return view.offer === "more"
     ? wrapParts([...rest, { name: "?", label: "Back to the others" }].map(draw), width, KEY_GAP)
     : [[...first, more].map(draw).join(KEY_GAP)]
-}
-
-/** Puts parts next to each other, on as many lines as they need. */
-function wrapParts(parts: readonly string[], width: number, gap: string): string[] {
-  const lines: string[] = []
-
-  for (const part of parts) {
-    const line = lines.at(-1)
-
-    if (line !== undefined && measure(line) + gap.length + measure(part) <= width) {
-      lines[lines.length - 1] = `${line}${gap}${part}`
-    } else {
-      lines.push(part)
-    }
-  }
-
-  return lines
 }
 
 function listKeys({ showsDifference, step }: ReviewView, { pictures, rows }: Terminal, { style }: Page): OfferedKey[] {
