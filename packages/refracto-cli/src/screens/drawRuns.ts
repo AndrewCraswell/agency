@@ -12,12 +12,14 @@ export interface RunsView {
   done: readonly ListedRun[]
   /** What there is to say when the list is empty. */
   empty: string
+  /** Says that the search stopped before it had enough runs. Empty when it didn't. */
+  note: string
   next: readonly NextCommand[]
 }
 
 /** Draws the runs of a project, sorted by what they need. */
 export function drawRuns(view: RunsView, terminal: Terminal): string {
-  const { project, waiting, capturing, done, empty, next } = view
+  const { project, waiting, capturing, done, empty, note, next } = view
   const page = createPage(terminal)
   const { style } = page
 
@@ -43,6 +45,11 @@ export function drawRuns(view: RunsView, terminal: Terminal): string {
 
   if (sections.every(({ runs }) => runs.length === 0)) {
     page.line(style.bold(empty))
+    page.line()
+  }
+
+  if (note !== "") {
+    page.sentence(note)
     page.line()
   }
 

@@ -29,6 +29,7 @@ const view: RunsView = {
     { name: "#135", title: "Faster tests", author: "Alex Kim", age: "2 days ago", state: nameState("unchanged") }
   ],
   empty: "No runs yet",
+  note: "",
   next: [
     { command: "refracto status --run 142", reason: "See what changed" },
     { command: "refracto runs --before 135", reason: "See older ones" }

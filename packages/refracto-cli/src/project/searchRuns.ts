@@ -1,5 +1,6 @@
 import { CommandError } from "@better-apps/refracto/commandError"
 import type { RunOutcome } from "@better-apps/refracto/review/model"
+import { MOST_FOUND_RUNS } from "@better-apps/refracto/review/schemas"
 import { z } from "zod"
 import type { DashboardProject } from "./openDashboard.ts"
 
@@ -57,7 +58,12 @@ export async function searchRuns(dashboard: DashboardProject, question: RunQuest
   let { before } = question
 
   for (let asked = 0; asked < MOST_QUESTIONS; asked += 1) {
-    const path = describeQuestion({ ...question, before, limit: question.limit - runs.length })
+    const path = describeQuestion({
+      ...question,
+      before,
+      limit: Math.min(MOST_FOUND_RUNS, question.limit - runs.length)
+    })
+
     const response = await dashboard.ask(path)
 
     if (!response) {

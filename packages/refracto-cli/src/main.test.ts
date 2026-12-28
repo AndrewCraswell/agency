@@ -229,6 +229,16 @@ it.each(["approve", "reject"])("doesn't %s stories from a branch that isn't chec
   expect(await project.readRun()).toEqual(run)
 })
 
+it("stays with the run on this computer when a variable only names the project", async () => {
+  vi.stubEnv("REFRACTO_PROJECT", "shop")
+  onTestFinished(() => void vi.unstubAllEnvs())
+  const project = await createRepository(createRun([newStory("button")]))
+  const { code, output } = await project.refracto("status", "--json")
+
+  expect(code).toBe(1)
+  expect(JSON.parse(output)).toMatchObject({ left: 1, stories: [{ id: "button" }] })
+})
+
 it("says how the run stands without colors for another program, and ends with the code that fits", async () => {
   // In a terminal and in CI, the output has colors.
   vi.stubEnv("CI", "")
