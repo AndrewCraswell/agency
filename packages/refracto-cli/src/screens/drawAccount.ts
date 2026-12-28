@@ -18,8 +18,14 @@ export function drawWelcome({ name, email, file }: Person & { file: string | nul
   return drawHeading(`Welcome, ${firstName}`, [email], terminal, notes)
 }
 
-export function drawPerson({ name, email, dashboard }: Person & { dashboard: string }, terminal: Terminal): string {
-  return drawHeading(name, [email, dashboard], terminal)
+interface SignedInPerson extends Person {
+  dashboard: string
+  /** Such as `alexkim at github.com`. */
+  accounts: readonly string[]
+}
+
+export function drawPerson({ name, email, dashboard, accounts }: SignedInPerson, terminal: Terminal): string {
+  return drawHeading(name, [email, dashboard, ...accounts], terminal)
 }
 
 /** Says that something worked. */

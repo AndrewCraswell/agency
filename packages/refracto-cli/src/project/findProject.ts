@@ -1,7 +1,8 @@
 import { readProjectFolder } from "@better-apps/refracto/project/processes"
 import { uniqBy } from "es-toolkit"
 import { z } from "zod"
-import { askDashboard, readAnswer } from "../signIn/askDashboard.ts"
+import { askAs } from "../signIn/askAs.ts"
+import { readAnswer } from "../signIn/askDashboard.ts"
 import type { SavedSignIn } from "../signIn/savedSignIn.ts"
 import { readRemotes, type Remote } from "./readRemotes.ts"
 
@@ -49,7 +50,7 @@ export async function findProject(
 }
 
 async function listProjects(
-  { address, token }: SavedSignIn,
+  signIn: SavedSignIn,
   { host, path }: Remote,
   timeoutMs: number
 ): Promise<readonly FoundProject[]> {
@@ -59,8 +60,8 @@ async function listProjects(
     question.set("host", host)
   }
 
-  const response = await askDashboard(address, `/api/projects?${question}`, { token, timeoutMs })
-  const organizations = await readAnswer(response, organizationsSchema, address)
+  const response = await askAs(signIn, `/api/projects?${question}`, { timeoutMs })
+  const organizations = await readAnswer(response, organizationsSchema, signIn.address)
 
   const found = organizations.flatMap(({ name: organization, projects, teams }) =>
     [...projects, ...teams.flatMap((team) => team.projects)].map((project) => ({ ...project, organization }))

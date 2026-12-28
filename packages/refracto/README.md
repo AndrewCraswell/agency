@@ -80,6 +80,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | `refracto login`                 | [Signs in to the dashboard](#sign-in-from-a-terminal) with your browser                 |
 | `refracto logout`                | Signs out on this computer                                                              |
 | `refracto whoami`                | Says who is signed in                                                                   |
+| `refracto connect`               | [Connects your GitHub account](#connect-github), so you can approve                     |
 | `refracto failures`              | Lists the stories that [already fail on main](#stories-that-already-fail-on-main)       |
 | `refracto failures record`       | Records them, so that they don't block other branches                                   |
 | `refracto ci build`              | Only builds the Storybook, into `.refracto/storybook`                                   |
@@ -331,6 +332,22 @@ You only need this for the dashboard. Everything that works on your own computer
 you to sign in. So far, only `refracto` itself uses the dashboard. [The plan](docs/cli.md#order) says which commands
 come next.
 
+### Connect GitHub
+
+```sh
+refracto connect
+```
+
+An approval is a commit in your own name, so Refracto needs your GitHub account for it. The command shows a code and
+opens the dashboard, as signing in does. Confirm the code there, and let Refracto use your account on GitHub. Only you
+can confirm it, with the account that your terminal is signed in with.
+
+The connection belongs to this terminal, and your browser has its own. The dashboard doesn't store it. It ends when you
+sign out here, and after 90 days together with your sign-in. `refracto whoami` shows it.
+
+`refracto connect --off` takes the permission back on GitHub. This also disconnects your browser and your other
+terminals.
+
 ### See what waits in your project
 
 Once you are signed in, `refracto` without a command shows which runs of your project need a review, and which are still
@@ -400,8 +417,8 @@ When a command can't do what you asked, the document only has an `error`:
 | `dashboardNotAnswering`               | The dashboard is away, or the address is wrong                                                         |
 | `failed`                              | Anything else. The message says what                                                                   |
 
-Only a person can confirm a sign-in. So an agent runs `refracto login`, passes on the address and the code that it
-prints on standard error, and waits until the command ends.
+Only a person can confirm a sign-in or connect GitHub. So an agent runs `refracto login` or `refracto connect`, passes
+on the address and the code that it prints on standard error, and waits until the command ends.
 
 Every command ends with one of these exit codes:
 

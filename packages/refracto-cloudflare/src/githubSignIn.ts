@@ -90,7 +90,7 @@ export function githubSignIn({ address, clientId, clientSecret, secret }: Github
           email: session.user.email,
           accounts: new Map([["github.com", { name: session.user.name, findToken: async () => accessToken }]])
         },
-        readCookies: () => []
+        readHeaders: () => []
       }
     }
   }
