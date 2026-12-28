@@ -22,8 +22,9 @@ export function projectObjects(objects: ObjectStore, place: ProjectPlace): Objec
     has: async (key) => objects.has(folder + checkKey(key)),
     read: async (key, length) => objects.read(folder + checkKey(key), length),
     write: async (key, bytes, options) => objects.write(folder + checkKey(key), bytes, options),
-    async list(prefix, limit) {
-      const found = await objects.list(folder + checkKey(prefix), limit)
+    async list(prefix, limit, after) {
+      const start = after === undefined ? undefined : folder + checkKey(after)
+      const found = await objects.list(folder + checkKey(prefix), limit, start)
 
       return found.map(({ key, version }) => ({ key: key.slice(folder.length), version }))
     }

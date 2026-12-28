@@ -3,6 +3,7 @@ import path from "node:path"
 import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
+import { isIncluded } from "../runFilter.ts"
 import { fileExists, isMissing, withFileLock, writeFileSafely } from "./files.ts"
 import { changeManifest, formatManifest, parseManifest, pickPreviousManifests } from "./manifests.ts"
 
@@ -89,10 +90,30 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
 
       return latest ? readRun(latest) : null
     },
-    async listRuns(limit) {
-      const found = await Promise.all((await listRunIds()).slice(0, limit).map(readRun))
+    async listRuns(limit, { before, branch, pullRequest } = {}) {
+      const ids = (await listRunIds()).filter((id) => before === undefined || id < before)
 
-      return found.filter((run) => run !== null)
+      if (branch === undefined && pullRequest === undefined) {
+        const found = await Promise.all(ids.slice(0, limit).map(readRun))
+
+        return found.filter((run) => run !== null)
+      }
+
+      const found: RunRecord[] = []
+
+      for (const id of ids) {
+        const run = await readRun(id)
+
+        if (run && isIncluded(run, { branch, pullRequest })) {
+          found.push(run)
+        }
+
+        if (found.length === limit) {
+          break
+        }
+      }
+
+      return found
     },
     async findNewestRun(branch) {
       for (const id of await listRunIds()) {

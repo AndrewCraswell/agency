@@ -46,7 +46,12 @@ export async function startFakeGithub(label: string, comments: FakeComment[] = [
     } else if (trouble.status) {
       send(trouble.status, { message: "Try again later" })
     } else if (route === "GET pulls") {
-      send(200, searchParams.get("head") === label ? [{ number: 7, head: { sha: "new" } }] : [])
+      send(
+        200,
+        searchParams.get("head") === label
+          ? [{ number: 7, html_url: "https://github.com/ada/shop/pull/7", head: { sha: "new" } }]
+          : []
+      )
     } else if (route === "GET issues/7/comments") {
       const [size, page] = [Number(searchParams.get("per_page")), Number(searchParams.get("page"))]
       send(200, comments.slice((page - 1) * size, page * size))

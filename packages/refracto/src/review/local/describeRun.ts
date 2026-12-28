@@ -39,7 +39,7 @@ export async function summarizeForReview(run: RunRecord, me: Person, findPicture
     title: titleOf(run),
     branch: run.branch,
     isOnMain: isOnMain(run),
-    pullRequest: null,
+    pullRequest: run.pullRequest ?? null,
     commit: describeCommit(run),
     author: run.author && describePerson(run.author),
     // Runs on this computer wait for the person who uses it, and for nobody else.

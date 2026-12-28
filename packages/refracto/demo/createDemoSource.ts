@@ -354,6 +354,9 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       details = { ...details, ...change }
     },
     listRuns: async () => toNow(listRuns()),
+    // The demo has no saved runs, only what the pages show of them.
+    findRuns: async () => ({ runs: toNow(listRuns()), next: null }),
+    loadSavedRun: async () => null,
     loadReviewAccess: firstPictures.loadReviewAccess,
     async loadAccessTo(id) {
       const access = await firstPictures.loadReviewAccess()

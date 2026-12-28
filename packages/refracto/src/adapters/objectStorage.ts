@@ -1,6 +1,6 @@
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { ObjectStore, ObjectVersion } from "../contracts/objectStore.ts"
-import type { RunStore } from "../contracts/recordStore.ts"
+import type { RunFilter, RunStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import type { StartedRun, StartedRunStore } from "../contracts/startedRun.ts"
 
@@ -12,6 +12,9 @@ const STARTED = "started/"
  * reading those of the others.
  */
 const BRANCHES = "branches/"
+
+/** The same by the number of the pull request. */
+const PULL_REQUESTS = "pull-requests/"
 
 /** Keeps a project's images in an object store. An image's name comes from its content. */
 export function imagesIn(objects: Omit<ObjectStore, "list">): Required<BlobStore> {
@@ -56,6 +59,7 @@ export interface StoredRuns extends RunStore {
 export function runsIn(objects: ObjectStore): StoredRuns {
   const keyFor = (id: string) => RUNS + nameFor(id)
   const branchFolder = (branch: string) => `${BRANCHES}${encodeURIComponent(branch)}/`
+  const pullRequestFolder = (number: number) => `${PULL_REQUESTS}${number}/`
   const parse = (bytes: Uint8Array): RunRecord => JSON.parse(new TextDecoder().decode(bytes))
   const format = (run: RunRecord) => new TextEncoder().encode(JSON.stringify(run))
   const contentType = "application/json"
@@ -75,7 +79,30 @@ export function runsIn(objects: ObjectStore): StoredRuns {
     return run
   }
 
-  async function listRuns(limit: number): Promise<RunRecord[]> {
+  /** Finds older runs, or those of one branch or pull request. It doesn't remember them, because there is no end to them. */
+  async function findRuns(limit: number, { before, branch, pullRequest }: RunFilter): Promise<RunRecord[]> {
+    let folder = RUNS
+
+    if (pullRequest !== undefined) {
+      folder = pullRequestFolder(pullRequest)
+    } else if (branch !== undefined) {
+      folder = branchFolder(branch)
+    }
+
+    const found = await objects.list(folder, limit, before === undefined ? undefined : folder + nameFor(before))
+
+    const runs = await Promise.all(
+      found.map(async ({ key }) => {
+        const stored = await objects.read(RUNS + key.slice(folder.length))
+
+        return stored && parse(stored.bytes)
+      })
+    )
+
+    return runs.filter((run) => run !== null)
+  }
+
+  async function listNewestRuns(limit: number): Promise<RunRecord[]> {
     const versions = await objects.list(RUNS, limit)
 
     const runs = await Promise.all(
@@ -94,9 +121,18 @@ export function runsIn(objects: ObjectStore): StoredRuns {
     async saveRun(run) {
       await objects.write(keyFor(run.id), format(run), { contentType })
 
-      if (!run.onlyStories) {
-        await objects.write(branchFolder(run.branch) + nameFor(run.id), new Uint8Array(), { contentType })
+      if (run.onlyStories) {
+        return
       }
+
+      const folders = [
+        branchFolder(run.branch),
+        ...(run.pullRequest ? [pullRequestFolder(run.pullRequest.number)] : [])
+      ]
+
+      await Promise.all(
+        folders.map((folder) => objects.write(folder + nameFor(run.id), new Uint8Array(), { contentType }))
+      )
     },
     async updateRun(id, change) {
       const key = keyFor(id)
@@ -117,9 +153,9 @@ export function runsIn(objects: ObjectStore): StoredRuns {
       }
     },
     async loadRun(id) {
-      return id === undefined ? ((await listRuns(1))[0] ?? null) : readRun(keyFor(id))
+      return id === undefined ? ((await listNewestRuns(1))[0] ?? null) : readRun(keyFor(id))
     },
-    listRuns,
+    listRuns: async (limit, filter) => (filter ? findRuns(limit, filter) : listNewestRuns(limit)),
     async findNewestRun(branch) {
       const folder = branchFolder(branch)
       const [newest] = await objects.list(folder, 1)

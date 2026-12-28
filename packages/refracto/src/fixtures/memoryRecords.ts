@@ -2,6 +2,7 @@ import { isEqual } from "es-toolkit"
 import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
+import { isIncluded } from "../runFilter.ts"
 
 interface MemoryRecords extends RecordStore {
   /** Starts another store with the same runs and baselines. */
@@ -42,7 +43,10 @@ export function memoryRecords(
       return changed
     },
     loadRun: async (id) => (id === undefined ? listRuns()[0] : savedRuns.get(id)) ?? null,
-    listRuns: async (limit) => listRuns().slice(0, limit),
+    listRuns: async (limit, filter = {}) =>
+      listRuns()
+        .filter((run) => isIncluded(run, filter))
+        .slice(0, limit),
     findNewestRun: async (branch) => listRuns().find((run) => run.branch === branch && !run.onlyStories) ?? null,
     loadBaselines: async ({ environment }) => savedManifests.get(environment.id) ?? null,
     findPreviousBaselines: async ({ environment: { id, os, browser } }) =>

@@ -1,4 +1,5 @@
 import path from "node:path"
+import { filterAsync } from "es-toolkit"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author, RunRecord } from "../../contracts/runRecord.ts"
@@ -31,6 +32,7 @@ import { describeStories } from "./describeStories.ts"
 import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
 import { findReplacedRuns } from "./findReplacedRuns.ts"
+import { findRuns, matches } from "./findRuns.ts"
 import { listFullRuns } from "./listFullRuns.ts"
 import { listPastApprovers } from "./listPastApprovers.ts"
 import { createPictureFinder } from "./pictures.ts"
@@ -174,6 +176,19 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return findReplacedRuns([{ ...run, outcome }, ...others]).get(run.id) ?? null
   }
 
+  async function loadRun(id: string): Promise<RunDetails | null> {
+    const run = await findRun(id)
+
+    if (!run) {
+      return loadStartedRun(id)
+    }
+
+    const [details, storybook] = await Promise.all([describeRun(run, me, findPicture), describeStorybook(run)])
+    const replacedBy = await findReplacement(run, details.outcome)
+
+    return { ...details, ...(replacedBy && { outcome: "replaced" }), replacedBy, storybook }
+  }
+
   /** A page can be older than the newest run, so it can still offer decisions that are too late. */
   async function refuseReplaced(run: RunRecord, outcome: RunOutcome) {
     const id = await findReplacement(run, outcome)
@@ -267,17 +282,53 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       }
     },
     listRuns: async () => describeRuns(await loadRuns()),
-    async loadRun(id) {
-      const run = await findRun(id)
+    loadRun,
+    async findRuns(search) {
+      const newest = new Map<string, Promise<RunRecord | null>>()
 
-      if (!run) {
-        return loadStartedRun(id)
+      /** A search can go back further than the list of runs, so the branch says which run is its newest. */
+      async function describe(run: RunRecord): Promise<RunSummary> {
+        learnSizes(run)
+        const summary = await summarizeForReview(run, me, findPicture)
+
+        if (summary.outcome !== "review") {
+          return summary
+        }
+
+        const finding = newest.get(run.branch) ?? records.findNewestRun(run.branch)
+        newest.set(run.branch, finding)
+        const other = await finding
+        const isReplaced = other !== null && other.id !== run.id && other.startedAt > run.startedAt
+
+        return isReplaced ? { ...summary, outcome: "replaced" } : summary
       }
 
-      const [details, storybook] = await Promise.all([describeRun(run, me, findPicture), describeStorybook(run)])
-      const replacedBy = await findReplacement(run, details.outcome)
+      const read = new Set<string>()
 
-      return { ...details, ...(replacedBy && { outcome: "replaced" }), replacedBy, storybook }
+      const found = await findRuns(search, {
+        async list(limit, filter) {
+          const runs = await records.listRuns(limit, filter)
+          runs.forEach(({ id }) => read.add(id))
+
+          return runs
+        },
+        describe
+      })
+
+      const isWanted = search.before === undefined && (search.states?.includes("capturing") ?? true)
+      const started = isWanted ? ((await records.started?.list(MOST_STARTED_RUNS)) ?? []) : []
+
+      const capturing = await filterAsync(
+        started.filter((run) => !read.has(run.id) && isCapturing(run) && matches(run, search)),
+        async ({ id }) => (await records.loadRun(id)) === null
+      )
+
+      return { ...found, runs: [...capturing.map(describeStartedRun), ...found.runs] }
+    },
+    async loadSavedRun(id) {
+      const [details, run] = await Promise.all([loadRun(id), findRun(id)])
+
+      return details && { run, outcome: details.outcome, replacedBy: details.replacedBy }
     },
     async listComponents() {
       return listComponents(await loadApprovedState(), findPicture)

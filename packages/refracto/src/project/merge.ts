@@ -40,7 +40,7 @@ export async function merge(report: ReportProgress): Promise<MergedRun> {
  */
 export async function saveJoinedRun(
   config: ResolvedConfig,
-  origin: Pick<RunRecord, "id"> & Partial<Pick<RunRecord, "branch" | "commit">>,
+  origin: Pick<RunRecord, "id"> & Partial<Pick<RunRecord, "branch" | "commit" | "pullRequest">>,
   report: ReportProgress
 ): Promise<{ run: RunRecord; parts: readonly FinishedPart[] }> {
   const parts = await collectParts(DATA_DIR, config.blobs)

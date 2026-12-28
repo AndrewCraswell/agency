@@ -109,7 +109,7 @@ export function r2({ accountId, bucket, accessKeyId, secretAccessKey, ...options
         throw error
       }
     },
-    async list(prefix, limit) {
+    async list(prefix, limit, after) {
       const found: ObjectVersion[] = []
       let next: string | undefined
 
@@ -119,7 +119,8 @@ export function r2({ accountId, bucket, accessKeyId, secretAccessKey, ...options
             Bucket: bucket,
             Prefix: prefix,
             MaxKeys: Math.min(limit - found.length, PAGE_SIZE),
-            ContinuationToken: next
+            ContinuationToken: next,
+            StartAfter: after
           })
         )
 

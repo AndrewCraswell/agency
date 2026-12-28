@@ -49,5 +49,21 @@ export function testObjectStore(name: string, createStore: () => Promise<ObjectS
       expect((await store.list("runs/", 2)).map(({ key }) => key)).toEqual(["runs/1.txt", "runs/2.txt"])
       expect(listed[0]?.version).toBe((await store.read("runs/1.txt"))?.version)
     })
+
+    it("lists what comes after a name, whether there is such an object or not", async () => {
+      const store = await createStore()
+
+      for (const key of ["runs/1.txt", "runs/2.txt", "runs/3.txt", "runs/5.txt", "steps/1.txt"]) {
+        await store.write(key, encode(key), { contentType })
+      }
+
+      const listAfter = async (after: string, limit = 5) =>
+        (await store.list("runs/", limit, after)).map(({ key }) => key)
+
+      expect(await listAfter("runs/2.txt")).toEqual(["runs/3.txt", "runs/5.txt"])
+      expect(await listAfter("runs/2.txt", 1)).toEqual(["runs/3.txt"])
+      expect(await listAfter("runs/4.txt")).toEqual(["runs/5.txt"])
+      expect(await listAfter("runs/5.txt")).toEqual([])
+    })
   })
 }
