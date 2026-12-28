@@ -77,8 +77,6 @@
       "ignoreDependencies": [
         "@axe-core/playwright",
         "@playwright/test",
-        "@storybook/addon-a11y",
-        "@storybook/addon-vitest",
         "@chromatic-com/storybook",
         "@shopify/api-codegen-preset",
         "@t3-oss/env-core",
@@ -108,10 +106,11 @@
         "src/fixtures/testStorybook/*.{ts,tsx}",
         ".storybook/{main,preview}.ts{,x}"
       ],
-      "ignoreDependencies": ["@chromatic-com/storybook", "@storybook/addon-a11y", "@storybook/addon-vitest"]
+      "ignoreDependencies": ["@chromatic-com/storybook"]
     },
     "packages/refracto-cli": {
-      "ignoreDependencies": ["pixelmatch"]
+      "entry": ["refracto.config.ts", "src/screens/*.stories.tsx", ".storybook/{main,preview}.ts"],
+      "ignoreDependencies": ["pixelmatch", "@storybook/addon-a11y", "@storybook/addon-vitest"]
     },
     "packages/refracto-cloudflare": {
       "entry": ["src/farm/farmWorker.ts!", "src/worker.ts!"],

@@ -394,3 +394,12 @@ it("explains a command that is part of a group with everything that people type 
   expect(output).toContain("--no-accessibility")
   expect(code).toBe(0)
 })
+
+it("keeps the command that only our own workflow uses out of the help and the suggestions", async () => {
+  const project = await createRunProject()
+  const [help, typo] = await Promise.all([project.refracto("ci", "--help"), project.refracto("ci", "folow")])
+
+  expect(help.output).toContain("merge")
+  expect(help.output).not.toContain("follow")
+  expect(typo.output).not.toContain("follow")
+})

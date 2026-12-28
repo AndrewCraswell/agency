@@ -5,9 +5,10 @@ import { checkOptions } from "./checkOptions.ts"
 import { colors } from "./colors.ts"
 import { COMMAND_GROUPS, refracto } from "./commands/refracto.ts"
 import { sharedOptions } from "./defineCommand.ts"
+import { describeRefracto } from "./describeRefracto.ts"
 import { findCommand, resolve } from "./findCommand.ts"
 import { describeCommand, describeCommands } from "./help.ts"
-import { keepOutputForJson, print, printJson } from "./output.ts"
+import { findTextStream, keepOutputForJson, print, printJson } from "./output.ts"
 
 const args = process.argv.slice(2)
 
@@ -40,7 +41,7 @@ async function start(): Promise<number> {
   const wantsHelp = options.includes("--help") || options.includes("-h")
 
   if (command === refracto && (wantsHelp || rest.length === 0)) {
-    print(await describeCommands(COMMAND_GROUPS))
+    print(await describeCommands(COMMAND_GROUPS, await describeRefracto(findTextStream())))
 
     return 0
   }
