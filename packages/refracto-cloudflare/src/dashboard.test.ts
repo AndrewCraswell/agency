@@ -269,6 +269,20 @@ it("stops asking for a review once the pull request is merged, and takes no more
   expect(commits).toEqual([])
 })
 
+it("marks no story as flaky from a page that was open before the merge", async () => {
+  const { commits, pullRequests, send } = await openDashboard()
+  pullRequests.push({ state: "MERGED", closedAt: "2026-01-02T00:00:00Z" })
+
+  const refused = await send(`/api/runs/${run.id}/flaky-stories`, "ada", {
+    method: "PUT",
+    headers: { "content-type": "application/json", origin: ORIGIN },
+    body: JSON.stringify({ storyIds: ["button--primary"], isFlaky: true })
+  })
+
+  expect(refused.status).toBe(409)
+  expect(commits).toEqual([])
+})
+
 it.each([429, 502])("doesn't lock anyone out when GitHub answers with %i", async (status) => {
   const { send, trouble } = await openDashboard()
   const review = { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN }, body: "{}" }

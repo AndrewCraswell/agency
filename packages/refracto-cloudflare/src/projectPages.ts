@@ -195,6 +195,10 @@ export function openProject(options: ProjectOptions): ProjectPages {
           await checkRun(id)
           await source.submitReview(id, submission)
         },
+        async setFlaky(id, storyIds, isFlaky) {
+          await checkRun(id)
+          await source.setFlaky(id, storyIds, isFlaky)
+        },
         loadReviewAccess: () => readReviewAccess(reviewer),
         // Without an organization, someone set the project up by hand, and its workflow says nothing about this
         // address.
