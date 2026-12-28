@@ -44,6 +44,8 @@ export interface DemoProjects {
 
 export interface DemoProjectsOptions {
   name: string
+  /** The company's name. */
+  company: string
   /** The folder of the demo's own project, and who can open it. */
   folder: string
   teamIds: readonly string[]
@@ -202,7 +204,18 @@ const OUTLINES: readonly DemoProjectOutline[] = [
 
 /** The demo's own project, and others that only have a card, in a company with teams. */
 export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
-  const { isCrowded, created, deleted, folder, teamIds: ownTeamIds, isOpenToEveryone, teams: company, places } = options
+  const {
+    isCrowded,
+    created,
+    deleted,
+    folder,
+    teamIds: ownTeamIds,
+    isOpenToEveryone,
+    teams: demoTeams,
+    company,
+    places
+  } = options
+
   const own = pick(options, ["components", "name", "runs", "storyCount"])
   const outlines = [...created, ...OUTLINES, ...(isCrowded ? createCrowd() : [])]
 
@@ -220,9 +233,9 @@ export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
     }))
   ].filter(({ project }) => !deleted.has(project.id))
 
-  const teams = company.list().map((team: DemoTeam) => ({
+  const teams = demoTeams.list().map((team: DemoTeam) => ({
     ...team,
-    isMine: company.isMine(team),
+    isMine: demoTeams.isMine(team),
     people: team.people.map(findPerson).map(({ id, name }) => ({ id, name }))
   }))
 
@@ -255,7 +268,7 @@ export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
     list: (text) => [
       {
         id: "contoso",
-        name: "Contoso",
+        name: company,
         canCreate: true,
         teams: [...ownFirst, NO_TEAM].map((team) => describe(team, { text })),
         projects: []

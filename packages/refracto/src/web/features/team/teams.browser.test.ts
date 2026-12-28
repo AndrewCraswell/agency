@@ -78,7 +78,7 @@ describe("a company's teams", () => {
 
     await expect.poll(isShown(page.getByRole("heading", { level: 1, name: "Travel" }))).toBe(true)
 
-    expect(await namesIn(source, pathOf(page).split("/").at(-1) ?? "")).toEqual({
+    expect(await namesIn(source, pathOf(page)().split("/").at(-1) ?? "")).toEqual({
       people: ["Ada Kowalski", "Mona Kane"],
       projects: ["Contoso miles"]
     })

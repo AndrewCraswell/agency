@@ -37,12 +37,18 @@ export interface DemoNewProjects {
 
 export interface DemoNewProjectsOptions {
   isCrowded: boolean
+  readCompany: () => string
   listTeams: () => readonly CompanyTeam[]
   listProjects: () => readonly ProjectSummary[]
 }
 
 /** Lets someone create projects in the demo's company, and set them up. */
-export function createDemoNewProjects({ isCrowded, listTeams, listProjects }: DemoNewProjectsOptions): DemoNewProjects {
+export function createDemoNewProjects({
+  isCrowded,
+  readCompany,
+  listTeams,
+  listProjects
+}: DemoNewProjectsOptions): DemoNewProjects {
   let created: readonly DemoProjectOutline[] = []
   const deleted = new Set<string>()
   /** How often someone asked for the first run of a project. */
@@ -59,7 +65,7 @@ export function createDemoNewProjects({ isCrowded, listTeams, listProjects }: De
         companies: [
           {
             id: "contoso",
-            name: "Contoso",
+            name: readCompany(),
             canCreate: true,
             teams: listTeams()
           }

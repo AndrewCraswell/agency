@@ -120,6 +120,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
   const newProjects = createDemoNewProjects({
     isCrowded,
+    readCompany: company.readName,
     listTeams,
     listProjects: () =>
       describeProjects()
@@ -262,6 +263,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       runs: runs.map(describe),
       components: components.map(summarizeComponent),
       isCrowded,
+      company: company.readName(),
       teams,
       places,
       created: newProjects.listCreated(),

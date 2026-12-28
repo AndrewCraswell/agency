@@ -270,7 +270,7 @@ describe("the company", () => {
   })
 
   it("can have another name, also in its projects", async () => {
-    const { page } = await openApp("/settings?tab=company")
+    const { page, source } = await openApp("/settings?tab=company")
     await page.getByRole("button", { name: "Rename the company" }).click()
     await page.getByRole("textbox", { name: "Name" }).fill("Contoso Group")
     await page.getByRole("dialog").getByRole("button", { name: "Rename" }).click()
@@ -279,6 +279,10 @@ describe("the company", () => {
     await page.getByRole("link", { name: "Project", exact: true }).click()
     await page.getByRole("combobox", { name: "Who can open it" }).click()
     await expect.poll(isShown(page.getByText("Everyone at Contoso Group"))).toBe(true)
+
+    const [listed] = await source.listProjects("")
+    const [offered] = (await source.loadNewProjectOptions()).companies
+    expect([listed?.name, offered?.name]).toEqual(["Contoso Group", "Contoso Group"])
   })
 
   it("shows the record of a new domain until it is found", async () => {
