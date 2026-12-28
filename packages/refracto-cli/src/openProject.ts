@@ -11,7 +11,7 @@ export type { Progress, ResolvedConfig } from "@better-apps/refracto/project"
 const ENTRY = "@better-apps/refracto/project"
 
 /** The version of `ENTRY` that this command line works with. Refracto says there when it has to change. */
-const PROJECT_API = 1
+const PROJECT_API = 2
 
 /**
  * Loads the Refracto that the project has installed. It captures and compares, so everyone who works on the project gets the
@@ -56,7 +56,7 @@ function findEntry(from: string): string | null {
 }
 
 /** Stops before a command does half of its work with a Refracto that it doesn't fit. */
-export function checkVersion(version: number): void {
+function checkVersion(version: number): void {
   if (version !== PROJECT_API) {
     throw new CommandError(
       version < PROJECT_API
