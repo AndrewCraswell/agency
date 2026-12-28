@@ -50,7 +50,8 @@ const issues: IssuesStep = {
     impact: "minor",
     html: "<button>",
     elements: 1,
-    boxes: [[10, 10, 50, 20]]
+    boxes: [[10, 10, 50, 20]],
+    onlyIn: null
   }))
 }
 

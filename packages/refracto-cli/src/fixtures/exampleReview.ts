@@ -116,7 +116,8 @@ export async function loadExampleSteps(): Promise<ExampleSteps> {
           impact: "critical",
           html: '<button class="send">',
           elements: 1,
-          boxes: [[127, 44, 32, 32]]
+          boxes: [[127, 44, 32, 32]],
+          onlyIn: null
         },
         {
           title: "Elements must meet minimum color contrast ratio thresholds",
@@ -125,7 +126,8 @@ export async function loadExampleSteps(): Promise<ExampleSteps> {
           impact: "serious",
           html: '<button class="save">Save draft</button>',
           elements: 3,
-          boxes: [[337, 44, 94, 32]]
+          boxes: [[337, 44, 94, 32]],
+          onlyIn: null
         },
         {
           title: "All touch targets must be 24px large, or leave sufficient space",
@@ -134,7 +136,8 @@ export async function loadExampleSteps(): Promise<ExampleSteps> {
           impact: "moderate",
           html: '<input type="checkbox" role="switch">',
           elements: 1,
-          boxes: [[193, 50, 39, 20]]
+          boxes: [[193, 50, 39, 20]],
+          onlyIn: null
         }
       ]
     },

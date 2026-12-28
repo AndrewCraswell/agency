@@ -2,7 +2,7 @@ import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
 import { readBlob } from "@better-apps/refracto/engine/blobs"
 import { describeEnvironmentChange } from "@better-apps/refracto/engine/environmentChange"
-import { needsReview } from "@better-apps/refracto/engine/gate"
+import { listNewViolations, needsReview } from "@better-apps/refracto/engine/gate"
 import { readPng } from "@better-apps/refracto/engine/pngFiles"
 import { findComparison } from "@better-apps/refracto/review/local/describeChanges"
 import { readStandard } from "@better-apps/refracto/review/local/describeIssues"
@@ -108,18 +108,37 @@ function describePicture({ outcome }: StoryResult): string | null {
     : null
 }
 
+/** The picture is of the first mode. Issues that only other modes have are named, because their places can differ. */
 async function viewIssues(run: RunRecord, results: readonly StoryResult[], blobs: BlobStore): Promise<IssuesStep> {
-  const [first] = results
-  const { after } = findLooks(first!)
-  const file = after && (await exportPicture({ blobs, folder: pictureFolder(run.id) }, first!, "after", after.image))
+  const first = results[0]!
+  const places = { blobs, folder: pictureFolder(run.id) }
+  const found = results.map((result) => ({ result, violations: listNewViolations(result) }))
+
+  const issues = listNewIssues(results).map((issue) => {
+    const having = found.filter(({ violations }) => violations.some(({ rule }) => rule === issue.rule))
+    const inPicture = found[0]!.violations.find(({ rule }) => rule === issue.rule)
+
+    return { ...issue, inPicture, having: having.map(({ result }) => result) }
+  })
+
+  // Each issue is in at least one of these.
+  const pictured = new Set([first, ...issues.flatMap(({ inPicture, having }) => (inPicture ? [] : having.slice(0, 1)))])
+
+  const files = await Promise.all(
+    Array.from(pictured, async (result) => {
+      const { after } = findLooks(result)
+
+      return after && exportPicture(places, result, "after", after.image)
+    })
+  )
 
   return {
     kind: "issues",
-    id: firstLine(first!.storyId),
+    id: firstLine(first.storyId),
     modes: results.map(({ mode }) => firstLine(mode)),
-    picture: await readPicture(first!, blobs),
-    files: file ? [file] : [],
-    issues: listNewIssues(results).map(({ elements, help, impact, rule, tags }) => {
+    picture: await readPicture(first, blobs),
+    files: files.filter((file) => file !== null),
+    issues: issues.map(({ elements, having, help, impact, inPicture, rule, tags }) => {
       const { criterion, level } = readStandard(tags)
 
       return {
@@ -129,7 +148,8 @@ async function viewIssues(run: RunRecord, results: readonly StoryResult[], blobs
         impact,
         html: firstLine(elements[0]?.html ?? ""),
         elements: elements.length,
-        boxes: elements.flatMap(({ box }) => (box ? [box] : []))
+        boxes: (inPicture?.elements ?? []).flatMap(({ box }) => (box ? [box] : [])),
+        onlyIn: inPicture ? null : having.map(({ mode }) => firstLine(mode)).join(", ")
       }
     })
   }

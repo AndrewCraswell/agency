@@ -38,7 +38,10 @@ export interface IssueInReview {
   /** The first element that breaks the rule. */
   html: string
   elements: number
+  /** Where they are in the picture of the step. */
   boxes: readonly Box[]
+  /** The modes that have it, or null when it is in the picture of the step. */
+  onlyIn: string | null
 }
 
 /** The new accessibility issues of a story, in all of its modes. */
@@ -512,16 +515,17 @@ function drawIssuePicture(
   ])
 }
 
-function drawIssue(page: Page, { elements, html, impact, rule, standard, title }: IssueInReview): void {
+function drawIssue(page: Page, { elements, html, impact, onlyIn, rule, standard, title }: IssueInReview): void {
   const { style } = page
   const { label, tone } = IMPACTS[toImpact(impact)]
   const tag = style.tag(label, tone)
   const isNarrow = page.size === "narrow"
   const space = " ".repeat(Math.max(1, IMPACT_COLUMNS - measure(tag)))
   const source = isNarrow ? "" : style.text(standard ? `${rule}, ${standard}` : rule, "dim")
+  const place = onlyIn ? `Only in ${onlyIn}: ` : ""
   const more = elements > 1 ? ` and ${plural(elements - 1, "more element")}` : ""
   page.line(`${tag}${space}${style.bold(title)}`, source)
-  page.line(`${isNarrow ? "" : " ".repeat(IMPACT_COLUMNS)}${style.text(`${html}${more}`, "dim")}`)
+  page.line(`${isNarrow ? "" : " ".repeat(IMPACT_COLUMNS)}${style.text(`${place}${html}${more}`, "dim")}`)
 }
 
 /** Axe also has minor issues. They look like moderate ones. */
