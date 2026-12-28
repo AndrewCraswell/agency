@@ -9,9 +9,15 @@ export const animations: BuiltInStabilizer = {
     }
 
     // Storybook waits a fixed 100 ms for animations unless it sees the name of its own test runner. With the name, it
-    // pauses them instead.
-    const userAgent = `${navigator.userAgent} (StorybookTestRunner@refracto)`
-    Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => userAgent })
+    // pauses them instead. A project can look for that name, too, and then shows something else than people see. So it is
+    // only there while Storybook decides.
+    const { userAgent } = navigator
+    const testRunner = `${userAgent} (StorybookTestRunner@refracto)`
+
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      get: () => (globalThis.__REFRACTO__?.isCompleting ? testRunner : userAgent)
+    })
 
     // With reduced motion, Fluent slides a panel in within 1 ms. The browser still shows how that starts for one frame, and
     // a play function can open a menu in that frame. The menu is then placed beside a panel that hasn't arrived, and stays

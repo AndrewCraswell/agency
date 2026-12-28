@@ -49,6 +49,8 @@ describe("repeatable pages", () => {
           return [first.toISOString(), new Date().toISOString(), new Date(0).getTime(), first instanceof Date, Date().slice(0, 15)]`,
         ["2026-01-01T12:00:00.000Z", "2026-01-01T12:00:00.000Z", 0, true, "Thu Jan 01 2026"]
       ),
+      // Projects look for this name to show something else in their tests than people see.
+      "test-runner": expectInPage(`return navigator.userAgent.includes("StorybookTestRunner")`, false),
       // Popular debounce helpers call Date.now() to see how much time has passed. This one runs before the story is drawn.
       debounce: expectInPage(
         `

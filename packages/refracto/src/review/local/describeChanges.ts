@@ -153,7 +153,7 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
     id: result.mode,
     storyId: result.storyId,
     file: result.file,
-    ...describeModeOf(run, result.mode),
+    ...describeModeOf(run, result),
     example: null,
     before: show(whole.before ?? compared.before),
     after: show(whole.after),

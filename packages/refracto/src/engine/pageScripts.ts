@@ -1,4 +1,5 @@
 import type { AxeReporter, AxeResults, ContextProp, NodeResult, RunOptions, Spec } from "axe-core"
+import type { Viewport } from "../contracts/captureMode.ts"
 import type { Box, FailureReason, Violation, ViolationElement } from "../contracts/runRecord.ts"
 import type { BrowserClock } from "./browserClock.ts"
 import type { PageStabilizers } from "./pageStabilizers.ts"
@@ -15,6 +16,13 @@ export type StoryReadiness =
   | { status: "failed"; reason: FailureReason; message: string; test: RecordedTest | null }
   /** The browser shows another page by now, so there is no story to wait for. */
   | { status: "left" }
+  | ResizedStory
+
+/** The story chose another screen, so it has to be opened again on that one. */
+interface ResizedStory {
+  status: "resized"
+  viewport: Viewport
+}
 
 export interface PageFingerprint {
   hash: string
@@ -50,6 +58,11 @@ interface StorybookChannel {
   on(event: string, listener: (payload: never) => void): void
 }
 
+/** A screen in Storybook's toolbar. Its sizes are CSS, such as `375px` or `100%`. */
+interface StorybookScreen {
+  styles?: { width?: string; height?: string } | null
+}
+
 type StoryFailure = Omit<Extract<StoryReadiness, { status: "failed" }>, "test">
 
 declare global {
@@ -59,9 +72,12 @@ declare global {
     | {
         currentRender?: {
           story?: {
-            parameters?: { a11y?: AccessibilityParameters }
+            parameters?: {
+              a11y?: AccessibilityParameters
+              viewport?: { disable?: boolean; options?: Readonly<Record<string, StorybookScreen>> }
+            }
             playFunction?: (...args: never[]) => void | Promise<void>
-            storyGlobals?: { a11y?: { manual?: boolean } }
+            storyGlobals?: { a11y?: { manual?: boolean }; viewport?: string | { value?: string; isRotated?: boolean } }
           }
         }
       }
@@ -73,13 +89,19 @@ declare global {
         started: Promise<number>
         /** Resolves once the story was drawn for the first time, and before its play function runs. */
         drawn: Promise<void>
+        /** Resolves only when the story chose another screen than the one it is drawn on. */
+        otherScreen: Promise<ResizedStory>
         finished: Promise<StoryFailure | null>
         /** What went wrong so far. A story can still break after it finished. */
         failure: StoryFailure | null
+        /** Storybook is about to wait for the story's animations. Never set for a story that gets the time for them. */
+        isCompleting: boolean
         url: string
       }
     | undefined
 
+  /** Set for a story that gets as much time as people's own Storybook gives it. */
+  var __REFRACTO_TAKES_TIME__: boolean | undefined
   var __REFRACTO_STABILIZERS__: PageStabilizers | undefined
   var __REFRACTO_VIDEOS__: StillVideos | undefined
 
@@ -105,13 +127,16 @@ export function preparePage() {
   const { promise: finished, resolve: finish } = Promise.withResolvers<StoryFailure | null>()
   const { promise: started, resolve: start } = Promise.withResolvers<number>()
   const { promise: drawn, resolve: finishDrawing } = Promise.withResolvers<void>()
+  const { promise: otherScreen, resolve: chooseScreen } = Promise.withResolvers<ResizedStory>()
   const phasesUntilDrawn = new Set(["preparing", "loading", "beforeEach", "rendering"])
 
   const refracto: NonNullable<typeof globalThis.__REFRACTO__> = {
     started,
     drawn,
+    otherScreen,
     finished,
     failure: null,
+    isCompleting: false,
     url: location.href
   }
 
@@ -122,6 +147,32 @@ export function preparePage() {
   const describe = (error: { message?: string; name?: string } | undefined) =>
     error?.message ?? error?.name ?? "The story gave no details."
 
+  /** A size in percent, or in another unit that depends on the window, says nothing about it. */
+  const readPixels = (size: string | undefined) => Number(/^(\d+)(?:\.\d+)?(?:px)?$/.exec(size ?? "")?.[1]) || null
+
+  /** Follows the story's own choice, like Storybook's toolbar and its own tests do. The project's default changes nothing. */
+  function findOtherScreen(): Viewport | null {
+    const { parameters, storyGlobals } = globalThis.__STORYBOOK_PREVIEW__?.currentRender?.story ?? {}
+    const choice = storyGlobals?.viewport
+    const { value = "", isRotated = false } = choice instanceof Object ? choice : { value: choice }
+
+    // Storybook has these when a project lists none.
+    const screens: Readonly<Record<string, StorybookScreen>> = parameters?.viewport?.options ?? {
+      mobile1: { styles: { width: "320px", height: "568px" } },
+      mobile2: { styles: { width: "414px", height: "896px" } },
+      tablet: { styles: { width: "834px", height: "1112px" } },
+      desktop: { styles: { width: "1280px", height: "1024px" } }
+    }
+
+    const { width: across, height: down } = screens[value]?.styles ?? {}
+    const { innerWidth, innerHeight } = window
+    const width = readPixels(isRotated ? down : across) ?? innerWidth
+    const height = readPixels(isRotated ? across : down) ?? innerHeight
+    const isSame = width === innerWidth && height === innerHeight
+
+    return isSame || parameters?.viewport?.disable ? null : { width, height }
+  }
+
   function listen(channel: StorybookChannel) {
     const fail = (reason: FailureReason, message: string) => {
       refracto.failure ??= { status: "failed", reason, message }
@@ -130,6 +181,14 @@ export function preparePage() {
 
     channel.on("storyPrepared", () => start(globalThis.__REFRACTO_CLOCK__.now()))
     channel.on("storyRenderPhaseChanged", ({ newPhase }: { newPhase: string }) => {
+      refracto.isCompleting = newPhase === "completing" && !globalThis.__REFRACTO_TAKES_TIME__
+      // Until then, Storybook still loads the story. After it, the story starts to draw.
+      const viewport = newPhase === "loading" ? findOtherScreen() : null
+
+      if (viewport) {
+        chooseScreen({ status: "resized", viewport })
+      }
+
       if (!phasesUntilDrawn.has(newPhase)) {
         finishDrawing()
       }
@@ -192,7 +251,7 @@ export async function waitForStory({
     return { readiness: { status: "left" }, startedMs: null }
   }
 
-  const { finished, started } = refracto
+  const { finished, otherScreen, started } = refracto
   let startedMs: number | null = null
 
   const failAfter = async (ms: number, message: string): Promise<StoryFailure> => {
@@ -217,7 +276,15 @@ export async function waitForStory({
           failAfter(startLimitMs, "The code of the Storybook and the story didn't load")
         ])
 
-  const failure = lateStart ?? (await Promise.race([finished, failAfter(timeoutMs, "The story didn't finish")]))
+  const failure =
+    lateStart ??
+    // A quick story can have finished by now, so what it chose comes first.
+    (await Promise.race([otherScreen, finished, failAfter(timeoutMs, "The story didn't finish")]))
+
+  if (failure?.status === "resized") {
+    return { readiness: failure, startedMs }
+  }
+
   const test = globalThis.__REFRACTO_TEST__?.read() ?? null
 
   if (failure) {

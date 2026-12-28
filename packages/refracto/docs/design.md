@@ -28,6 +28,12 @@ For a pull request, a second workflow also publishes the build as soon as it is 
 A mode is a named combination of viewport, color scheme, and Storybook globals, such as `dark-mobile`. The review app
 shows that one as "Dark Mobile". A name that has spaces or capitals stays as written.
 
+A story can choose its own screen in Storybook, with `globals: { viewport: { value: "mobile1" } }`. It then gets that one in
+every mode, because it looks that way for everyone who opens it, and its test can look for something that a wide screen hides.
+Storybook only says so once the story is there, so Refracto opens it a second time on the right screen. The result has the
+size, and the review app shows it. The project's own default, in `initialGlobals`, changes nothing: that is what modes are
+for.
+
 Local and cloud runs use this same pipeline. They differ only in the adapters named in the config:
 
 ```ts
@@ -466,6 +472,8 @@ environment.
   Storybook also waits a fixed 100 ms per story unless the browser's name includes `StorybookTestRunner`. Refracto adds that
   name inside the page, so Storybook pauses animations instead. That cut each capture by about a third. It also plays them
   backwards, so once finished, they would show their first frame. Refracto gives them their own direction back first.
+  A project can look for the same name, for example to be stricter in its tests, and would then show something else than
+  people see. So the name is only there at the moment when Storybook looks for it.
 - **Isolation:** every story gets its own page load and clean browser storage.
 - **Network:** requests to other hosts are allowed and listed in the report, since they can make captures unrepeatable. When
   one fails, the report and the review app say so, because the changes in that run may not be real. The same goes for a host
@@ -485,7 +493,9 @@ captured again, because that image has already shown up twice.
 
 A story that fails also gets a second try, unless it already fails the same way on main. Testing Library gives up on an
 element after one second, which a busy computer can need for the page alone. The second try waits for the page to settle too.
-If it works, its picture counts, and the story is listed as unstable.
+It also leaves Storybook its 100 ms. A story that changes its own args with `useArgs` draws itself again shortly after it was
+drawn, and without that time, Storybook has already closed its hooks. If the second try works, its picture counts, and the
+story is listed as unstable.
 
 **A story can still break after it finished.** Storybook says that a story finished as soon as it is on the page, but a part
 of it can load later, such as a video player. If that part breaks, Storybook shows its error in place of the story. So
