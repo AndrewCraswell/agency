@@ -1,5 +1,5 @@
 import type { Browser, Page, Request } from "playwright"
-import type { CaptureMode } from "../contracts/captureMode.ts"
+import type { CaptureMode, Viewport } from "../contracts/captureMode.ts"
 import type { Box, StoryIdentity } from "../contracts/runRecord.ts"
 import { keepBrowserClock } from "./browserClock.ts"
 import { createAnswerReader, type ReceivedAnswers } from "./externalFiles.ts"
@@ -56,6 +56,8 @@ const LEFT_PAGE = /Execution context was destroyed|interrupted by another naviga
 export type StoryCapture = {
   /** Other hosts that had enough time to answer, and still hadn't when the picture was taken. */
   lateHosts: readonly string[]
+  /** The screen that the story chose, when it isn't the one of its mode. */
+  viewport: Viewport | null
 } & (
   | {
       status: "captured"
@@ -73,9 +75,25 @@ export type StoryCapture = {
 /** One browser page that captures stories one after another. */
 export interface StoryPage {
   page: Page
-  /** With `settle`, it also waits for changes that a story makes after it has finished, such as a list that opens late. */
-  capture(this: void, identity: StoryIdentity, mode: CaptureMode, options?: { settle?: boolean }): Promise<StoryCapture>
+  capture(this: void, identity: StoryIdentity, mode: CaptureMode, patience?: Patience): Promise<StoryCapture>
   close(): Promise<void>
+}
+
+interface OpenedStory {
+  readiness: Extract<StoryReadiness, { status: "ready" | "failed" }>
+  /** The screen that the story chose, or null for the one of its mode. */
+  viewport: Viewport | null
+}
+
+/** What to wait for that most stories don't need. */
+export interface Patience {
+  /** Changes that a story makes after it has finished, such as a list that opens late. */
+  settle?: boolean
+  /**
+   * What Storybook itself waits for animations. A story that draws itself again in that time, for example because it changes
+   * its own args, breaks without it.
+   */
+  takeTime?: boolean
 }
 
 export interface RequestWatcher {
@@ -164,8 +182,11 @@ export async function openStoryPage(
     }
   }
 
-  /** Opens a story, then waits for it to finish and to stop changing. */
-  async function openStory(url: string, stillness: Stillness): Promise<Exclude<StoryReadiness, { status: "left" }>> {
+  /**
+   * Opens a story, then waits for it to finish and to stop changing. One that chose another screen is opened again on that
+   * one, because it has started to draw on the first by the time anyone can tell.
+   */
+  async function openStory(url: string, stillness: Stillness, viewport: Viewport | null = null): Promise<OpenedStory> {
     const startLimitMs = isFirst ? timeoutMs * START_FACTOR : null
     const limitMs = timeoutMs + (startLimitMs ?? 0)
     isFirst = false
@@ -188,12 +209,27 @@ export async function openStoryPage(
         if (!rest.isStill) {
           const message = describeTimeout(rest.waitingFor, timeoutMs)
 
-          return { status: "failed", reason: "timeout", message, test: readiness.test }
+          return { readiness: { status: "failed", reason: "timeout", message, test: readiness.test }, viewport }
         }
       }
 
+      if (readiness.status === "resized") {
+        if (viewport) {
+          throw new Error("The story chose a different screen each time it was opened.")
+        }
+
+        // The next story gets the screen of its mode again.
+        currentMode = undefined
+        await page.setViewportSize(readiness.viewport)
+        // It can have saved something by now, such as that someone closed a message.
+        await withLimit(clearStorage(), timeoutMs)
+        requests.reset()
+
+        return await openStory(url, stillness, readiness.viewport)
+      }
+
       if (readiness.status !== "left") {
-        return readiness
+        return { readiness, viewport }
       }
     } catch (error) {
       if (!(error instanceof Error && LEFT_PAGE.test(error.message))) {
@@ -204,29 +240,31 @@ export async function openStoryPage(
     throw new Error("The story left or reloaded its page.")
   }
 
-  async function fail(failure: Extract<StoryReadiness, { status: "failed" }>) {
+  async function fail(failure: Extract<StoryReadiness, { status: "failed" }>, viewport: Viewport | null) {
     const lateHosts = requests.lateHosts()
 
-    return { ...failure, lateHosts, ...(await takeLastLook({ page, devTools }, stabilizers.screenshot)) }
+    return { ...failure, lateHosts, viewport, ...(await takeLastLook({ page, devTools }, stabilizers.screenshot)) }
   }
 
   return {
     page,
-    async capture(identity, mode, { settle = false } = {}) {
+    async capture(identity, mode, { settle = false, takeTime = false } = {}) {
       // The story before this one can be stuck by now.
       await clock.time("reset", withLimit(applyMode(mode).then(clearStorage), timeoutMs))
       requests.reset()
-      const readiness = await openStory(storyUrl(siteUrl, identity, mode), settle ? SETTLED : STILL)
+      const extraTime = takeTime ? await page.addInitScript(allowTime) : null
+      const { readiness, viewport } = await openStory(storyUrl(siteUrl, identity, mode), settle ? SETTLED : STILL)
+      await extraTime?.dispose()
 
       if (readiness.status === "failed") {
-        return fail(readiness)
+        return fail(readiness, viewport)
       }
 
       await clock.time("draw", draw())
       const lateFailure = await withLimit(page.evaluate(readFailure), timeoutMs)
 
       if (lateFailure) {
-        return fail({ ...lateFailure, test: readiness.test })
+        return fail({ ...lateFailure, test: readiness.test }, viewport)
       }
 
       const lateHosts = requests.lateHosts()
@@ -244,10 +282,15 @@ export async function openStoryPage(
 
       const { accessibility, test } = readiness
 
-      return { status: "captured", image, content, ignored, accessibility, test, lateHosts }
+      return { status: "captured", image, content, ignored, accessibility, test, lateHosts, viewport }
     },
     close: () => context.close()
   }
+}
+
+/** Runs in the browser. */
+function allowTime() {
+  globalThis.__REFRACTO_TAKES_TIME__ = true
 }
 
 function describeTimeout(stabilizer: string | null, timeoutMs: number): string {

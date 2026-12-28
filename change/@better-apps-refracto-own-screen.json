@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Capture a story on the screen that it chooses in Storybook with the global `viewport`, such as a phone.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
