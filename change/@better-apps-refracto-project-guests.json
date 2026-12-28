@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Show the guests of a project in its settings, and invite them there.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

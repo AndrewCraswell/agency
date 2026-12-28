@@ -163,6 +163,101 @@ describe("connected accounts", () => {
   })
 })
 
+describe("the guests of a project", () => {
+  it("can be invited, and taken back", async () => {
+    const { page, source } = await openApp("/settings?tab=project")
+    await page.getByRole("button", { name: "Invite guest" }).click()
+    const dialog = page.getByRole("dialog", { name: "Invite a guest to Contoso design system" })
+    await dialog.getByRole("button", { name: "Invite" }).click()
+    await expect.poll(isShown(dialog.getByText("Enter an email address"))).toBe(true)
+
+    await dialog.getByRole("textbox", { name: "Email address" }).fill("lee@fabrikam.com")
+    await dialog.getByRole("combobox", { name: "Role" }).click()
+    await page.getByRole("option", { name: "Viewer", exact: true }).click()
+    await dialog.getByRole("button", { name: "Invite" }).click()
+
+    const lee = page.getByRole("listitem").filter({ hasText: "lee@fabrikam.com" })
+    await expect.poll(() => lee.innerText()).toContain("Invited, 7 days left")
+    expect(await lee.innerText()).toContain("Viewer")
+
+    const { people } = await source.listCompanyPeople()
+    expect(people.find(({ email }) => email === "lee@fabrikam.com")?.guestOf?.name).toBe("Contoso design system")
+
+    await page.getByRole("button", { name: "More for lee@fabrikam.com" }).click()
+    await page.getByRole("menuitem", { name: "Take back invitation" }).click()
+    await expect.poll(() => lee.count()).toBe(0)
+  })
+
+  it("aren’t invited before the company’s domains are there", async () => {
+    const demo = createDemoSource()
+    const sent: string[] = []
+    let isBroken = true
+
+    const { page } = await openApp("/settings?tab=project", {
+      source: {
+        async loadCompany() {
+          if (isBroken) {
+            return failsToAnswer()
+          }
+
+          const company = await demo.loadCompany()
+
+          return {
+            ...company,
+            domains: ["contoso.com", "contoso.dev"].map((name) => ({
+              name,
+              state: "verified" as const,
+              checkedAt: null,
+              record: null,
+              isShared: false
+            }))
+          }
+        },
+        async invitePeople({ emails }) {
+          sent.push(...emails)
+        }
+      }
+    })
+
+    await page.getByRole("button", { name: "Invite guest" }).click()
+    const dialog = page.getByRole("dialog", { name: "Invite a guest to Contoso design system" })
+    await dialog.getByText("The company’s domains didn’t load").waitFor()
+    await dialog.getByRole("textbox", { name: "Email address" }).fill("lee@contoso.dev")
+    await page.keyboard.press("Enter")
+    expect(await dialog.getByRole("button", { name: "Invite" }).getAttribute("aria-disabled")).toBe("true")
+
+    isBroken = false
+    await dialog.getByRole("button", { name: "Try again" }).click()
+    await expect.poll(() => dialog.getByRole("button", { name: "Try again" }).count()).toBe(0)
+    await dialog.getByRole("button", { name: "Invite" }).click()
+    await expect.poll(isShown(dialog.getByText("People at Contoso can’t be guests."))).toBe(true)
+    expect(sent).toEqual([])
+  })
+
+  it("leave the list when they are removed or become members", async () => {
+    const { page } = await openApp("/settings?tab=project")
+    const cecil = page.getByRole("listitem").filter({ hasText: "Cecil Folk" })
+    await expect.poll(() => cecil.innerText()).toContain("Joined ")
+
+    await page.getByRole("button", { name: "More for Cecil Folk" }).click()
+    await page.getByRole("menuitem", { name: "Make member" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Make member" }).click()
+    await expect.poll(() => cecil.count()).toBe(0)
+  })
+
+  it("can only be looked at by people who can’t invite", async () => {
+    const demo = createDemoSource()
+
+    const { page } = await openApp("/settings?tab=project", {
+      source: { listCompanyPeople: async () => ({ ...(await demo.listCompanyPeople()), canChange: false }) }
+    })
+
+    await expect.poll(isShown(page.getByText("Cecil Folk"))).toBe(true)
+    expect(await page.getByRole("button", { name: "Invite guest" }).count()).toBe(0)
+    expect(await page.getByRole("button", { name: "More for Cecil Folk" }).count()).toBe(0)
+  })
+})
+
 describe("the project", () => {
   it("can have another name, everywhere", async () => {
     const { page } = await openApp("/settings?tab=project")

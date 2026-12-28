@@ -392,6 +392,8 @@ export interface CompanyPerson {
   teams: readonly NamedPlace[]
   /** The only project that a guest can open. Null for everyone else. */
   guestOf: NamedPlace | null
+  /** When they accepted their invitation. Null before that, and where nobody knows it. */
+  joinedAt: string | null
   /** When their invitation stops working. Null once they accepted it. */
   expiresAt: string | null
 }

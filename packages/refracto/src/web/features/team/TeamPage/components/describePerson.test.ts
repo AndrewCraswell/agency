@@ -9,6 +9,7 @@ const kat: CompanyPerson = {
   role: "reviewer",
   teams: [],
   guestOf: null,
+  joinedAt: null,
   expiresAt: null
 }
 
