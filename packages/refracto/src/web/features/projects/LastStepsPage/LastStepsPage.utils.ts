@@ -1,6 +1,6 @@
+import { findJob, listJobIds } from "../../../../review/findJob.ts"
 import type { LastSteps } from "../../../../review/model.ts"
-import { nameJob } from "../SetupPage/workflow/writeWorkflow.ts"
-import { findJob, listJobIds } from "./findJob.ts"
+import { nameJob } from "../../../../review/writeWorkflow.ts"
 
 /** The last job of Refracto's own workflow. It fails while something waits for a review. */
 const RESULT = "Result"

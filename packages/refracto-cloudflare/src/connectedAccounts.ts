@@ -1,4 +1,5 @@
 import type { HostAccount, HostAccounts } from "@better-apps/refracto/contracts/hostAccounts"
+import { TERMINAL_PAGE } from "@better-apps/refracto/review/terminalSignIn"
 import { attempted } from "./attempted.ts"
 import { readCookie, writeCookie } from "./cookies.ts"
 import { createMemory } from "./memory.ts"
@@ -6,11 +7,22 @@ import { notAnswering } from "./projectAccess.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
 import { sealWith } from "./sealed.ts"
 import type { RenewOnce } from "./sharedRenewals.ts"
-import { NOT_WORKING, SIGNED_OUT, type ConnectedAccount, type Reviewer, type Session, type SignIn } from "./signIn.ts"
+import {
+  NOT_WORKING,
+  SIGN_IN_PAGE,
+  SIGNED_OUT,
+  type ConnectedAccount,
+  type Reviewer,
+  type Session,
+  type SignIn
+} from "./signIn.ts"
 import { findPage } from "./signInProblem.ts"
 
 const ATTEMPT = "__Host-refracto-connecting"
 const ATTEMPT_SECONDS = 10 * 60
+
+/** Remembers in this browser who has seen the offer to connect an account. */
+const OFFERED = "__Host-refracto-offered"
 
 /** GitHub ends a connection that nobody has used for six months. */
 const CONNECTION_SECONDS = 180 * 24 * 60 * 60
@@ -23,8 +35,8 @@ const RENEWAL_LIFE_MS = 10 * 60_000
 
 const ACCOUNT = "/auth/account"
 
-/** The service's address, then whether someone comes back from it. */
-const CONNECTION = /^\/auth\/connections\/([a-z\d.-]+)(\/callback)?$/
+/** The service's address, then whether someone comes back from it, or only gets the offer to connect. */
+const CONNECTION = /^\/auth\/connections\/([a-z\d.-]+)(?:\/(callback|offer))?$/
 
 /** What has to survive the way to the service and back. */
 interface Attempt {
@@ -46,6 +58,11 @@ export interface ConnectedAccountsOptions {
   renewOnce: RenewOnce
   /** Any random text with at least 32 characters. It encrypts the cookies. */
   secret: string
+}
+
+/** Where someone goes right after signing in, before they get to `page`. It only stops there if an account is missing. */
+export function offerConnection(address: string, host: string, page: string): string {
+  return `${address}/auth/connections/${host}/offer?${new URLSearchParams({ page }).toString()}`
 }
 
 /**
@@ -154,6 +171,26 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
     return redirect(startPage, [writeCookie(ATTEMPT, sealed, { seconds: ATTEMPT_SECONDS })])
   }
 
+  /** Asks once in each browser, and again when connecting didn't work. Everyone else gets to their page. */
+  function offer(host: string, request: Request, { id, accounts }: Reviewer): Response {
+    const { searchParams } = new URL(request.url)
+    const page = findPage(searchParams.get("page"), address)
+    const outcome = searchParams.get("connection")
+    const isConnected = accounts.has(host)
+    const isAsked = readCookie(request, OFFERED) === id && outcome === null
+    // Someone who signs in to their terminal isn't here to review.
+    const isInTheWay = new URL(page).pathname === TERMINAL_PAGE
+
+    if (isConnected || isAsked || isInTheWay) {
+      return redirect(page, [])
+    }
+
+    const step = new URL(SIGN_IN_PAGE, address)
+    step.search = new URLSearchParams({ connect: host, page, ...(outcome && { connection: outcome }) }).toString()
+
+    return redirect(step.href, [writeCookie(OFFERED, id, { seconds: CONNECTION_SECONDS })])
+  }
+
   async function comeBack(host: string, service: HostAccounts, request: Request, reviewer: Reviewer) {
     const { searchParams } = new URL(request.url)
     const attempt = await readAttempt(request, reviewer)
@@ -233,7 +270,7 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
   /** Returns null for an address that isn't about accounts. */
   function findAnswer(request: Request): ((reviewer: Reviewer) => Promise<Response>) | null {
     const { pathname } = new URL(request.url)
-    const [, host = "", isBack] = CONNECTION.exec(pathname) ?? []
+    const [, host = "", step] = CONNECTION.exec(pathname) ?? []
     const service = services.get(host)
 
     if (pathname === ACCOUNT && request.method === "GET") {
@@ -241,10 +278,16 @@ export function withConnectedAccounts(options: ConnectedAccountsOptions): SignIn
     }
 
     if (service && request.method === "GET") {
-      return (reviewer) => (isBack ? comeBack : leave)(host, service, request, reviewer)
+      return async (reviewer) => {
+        if (step === "offer") {
+          return offer(host, request, reviewer)
+        }
+
+        return (step === "callback" ? comeBack : leave)(host, service, request, reviewer)
+      }
     }
 
-    return service && !isBack && request.method === "DELETE"
+    return service && !step && request.method === "DELETE"
       ? (reviewer) => disconnect(host, service, request, reviewer)
       : null
   }

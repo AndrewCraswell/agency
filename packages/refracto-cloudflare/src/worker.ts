@@ -2,7 +2,7 @@ import { githubAccounts } from "@better-apps/refracto/adapters/github/accounts"
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import { accessByRepository } from "./accessByRepository.ts"
-import { withConnectedAccounts } from "./connectedAccounts.ts"
+import { offerConnection, withConnectedAccounts } from "./connectedAccounts.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createDashboard, type DashboardOptions } from "./dashboard.ts"
 import { deletedFiles } from "./deletedFiles.ts"
@@ -202,7 +202,13 @@ function connectOrganizations(environment: Environment & Settings & Organization
         secret,
         workos,
         database: environment.DATABASE,
-        signIn: workosSignIn({ address, secret, workos, onSignIn })
+        signIn: workosSignIn({
+          address,
+          secret,
+          workos,
+          onSignIn,
+          afterGithub: (page) => offerConnection(address, github.address, page)
+        })
       }),
       renewOnce: sharedRenewals(environment.DATABASE),
       services: new Map([

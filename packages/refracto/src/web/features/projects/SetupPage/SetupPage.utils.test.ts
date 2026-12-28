@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test"
+import { joinLines } from "../../../../review/writeWorkflow.ts"
 import { describeWorkflow, isComplete, workflowEditorUrl } from "./SetupPage.utils.ts"
-import { joinLines } from "./workflow/writeWorkflow.ts"
 
 const SETUP = {
   id: "booking",
@@ -10,7 +10,9 @@ const SETUP = {
   folder: "apps/booking",
   mainBranch: "release/next",
   dashboardUrl: "https://refracto.example",
-  workflowFile: null
+  workflowFile: null,
+  pullRequest: null,
+  canPush: true
 }
 
 const OWN = { place: "own", cloud: "cloudflare", address: "https://capture.contoso.com" } as const

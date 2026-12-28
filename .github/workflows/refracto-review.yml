@@ -54,6 +54,10 @@ jobs:
       # Refracto reads the commit's title and author, which the second level of history has.
       - &checkout
         uses: actions/checkout@v7
+        env:
+          # A download that stalls would wait until the job's time is up. Now git gives up, and the action tries again.
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 60
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -70,7 +74,7 @@ jobs:
           folder=$(realpath --relative-to . "$FOLDER")
           root=$folder
           find_lockfile() {
-            for name in pnpm-lock.yaml package-lock.json yarn.lock bun.lock; do
+            for name in pnpm-lock.yaml package-lock.json npm-shrinkwrap.json yarn.lock bun.lock; do
               if [ -e "$root/$name" ]; then echo "$name"; fi
             done | head -n 1
           }
@@ -121,7 +125,7 @@ jobs:
             bash -euo pipefail -c "$INSTALL"
           elif [ "$LOCKFILE" = pnpm-lock.yaml ]; then
             pnpm install --frozen-lockfile
-          elif [ "$LOCKFILE" = package-lock.json ]; then
+          elif [ "$LOCKFILE" = package-lock.json ] || [ "$LOCKFILE" = npm-shrinkwrap.json ]; then
             npm ci
           else
             echo "::error::Refracto can't install from $LOCKFILE by itself. Give the workflow an \`install\` command."

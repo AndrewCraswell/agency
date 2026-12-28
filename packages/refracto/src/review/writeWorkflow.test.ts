@@ -1,5 +1,5 @@
-import { expect, it } from "vite-plus/test"
-import { joinLines, writeWorkflow, type WorkflowOptions } from "./writeWorkflow.ts"
+import { describe, expect, it } from "vite-plus/test"
+import { joinLines, updateWorkflow, writeWorkflow, type WorkflowOptions } from "./writeWorkflow.ts"
 
 const OPTIONS: WorkflowOptions = {
   folder: "packages/design-system",
@@ -114,4 +114,53 @@ jobs:
 env:
     CI: 1
 `)
+})
+
+describe("a file that has the project's job already", () => {
+  const update = (existing: string | null, captureOn: string | null = "https://capture.example") =>
+    updateWorkflow({ ...OPTIONS, captureOn, existing })
+
+  const EDITED = write().replace(
+    "      dashboard:",
+    "      before-build: |\n        pnpm build\n\n        pnpm tokens\n      dashboard:"
+  )
+
+  it("only changes where the pictures are taken", () => {
+    expect(update(EDITED)).toBe(EDITED.replace("capture-on: refracto", "capture-on: https://capture.example"))
+    expect(update(EDITED, "refracto")).toBe(EDITED)
+  })
+
+  it("takes the place out for GitHub's machines, and puts it back", () => {
+    const without = EDITED.replace("      capture-on: refracto\n", "")
+
+    expect(update(EDITED, null)).toBe(without)
+    expect(update(without, null)).toBe(without)
+    expect(update(without, "refracto")).toBe(EDITED)
+  })
+
+  it("finds the place behind a comment, wherever that stands", () => {
+    const file = EDITED.replace("      capture-on:", "# Ask Ada first\n    # Not on GitHub\n      capture-on:")
+
+    expect(update(file)).toBe(file.replace("capture-on: refracto", "capture-on: https://capture.example"))
+  })
+
+  it("leaves the jobs of other projects alone", () => {
+    const other = `  blog:\n    uses: some/workflow\n    with:\n      dashboard: "https://refracto.example/blog"\n      capture-on: refracto\n`
+    const file = write({ captureOn: null }).replace("jobs:\n", `jobs:\n${other}`)
+
+    expect(update(`${file}${other.replace("blog:", "docs:")}`)).toBe(
+      `${file}      capture-on: https://capture.example\n${other.replace("blog:", "docs:")}`
+    )
+  })
+
+  it("keeps the file's line breaks", () => {
+    const windows = EDITED.replaceAll("\n", "\r\n")
+
+    expect(update(windows, "refracto")).toBe(windows)
+  })
+
+  it("gets the job when it has none", () => {
+    expect(update(null, "refracto")).toBe(write())
+    expect(update("jobs:\n  blog:\n    uses: some/workflow\n")).toContain("\n  design-system:\n")
+  })
 })

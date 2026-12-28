@@ -24,6 +24,9 @@ export const ADA_ACCOUNT = {
   connections: [{ ...CONNECTION, account: "adakowalski" }]
 }
 
+/** Where the server asks for a connection. In the demo, everyone has one. */
+const OFFER = "/offer"
+
 /** Remembers whether GitHub is connected, for as long as the demo is open. */
 export function createDemoSignIn(account = DEMO_ACCOUNT): SignInAnswers {
   let isConnected = true
@@ -35,7 +38,7 @@ export function createDemoSignIn(account = DEMO_ACCOUNT): SignInAnswers {
       return Response.json({ ...account, connections: isConnected ? account.connections : [] })
     }
 
-    if (pathname.startsWith("/auth/connections/")) {
+    if (pathname.startsWith("/auth/connections/") && !pathname.endsWith(OFFER)) {
       isConnected = request.method !== "DELETE"
     }
 
@@ -58,7 +61,10 @@ export const demoSignIn: SignInAnswers = async (request) => {
       case "/auth/email":
         return Response.json({ email: DEMO_EMAIL })
       default:
-        return leadBack(searchParams.get("page") ?? "/", pathname.startsWith("/auth/connections/"))
+        return leadBack(
+          searchParams.get("page") ?? "/",
+          pathname.startsWith("/auth/connections/") && !pathname.endsWith(OFFER)
+        )
     }
   }
 

@@ -2,7 +2,7 @@ import { listFolders } from "../src/review/listFolders.ts"
 import type { OrganizationTeam, ProjectSummary } from "../src/review/model.ts"
 import { ProjectTakenError } from "../src/review/projectTaken.ts"
 import type { ReviewSource } from "../src/review/source.ts"
-import { demoFirstRun, WAITING_FOR_GITHUB } from "./demoFirstRun.ts"
+import { demoFirstRun, PULL_REQUEST, WAITING_FOR_GITHUB } from "./demoFirstRun.ts"
 import type { DemoProjectOutline } from "./demoProjects.ts"
 import { findDemoStorybooks, listDemoFiles, listDemoRepositories, TAKEN_REPOSITORY } from "./demoRepositories.ts"
 
@@ -32,6 +32,7 @@ export interface DemoNewProjects {
     | "loadFirstRun"
     | "loadProjectSetup"
     | "loadProjectUsage"
+    | "openSetupPullRequest"
   >
 }
 
@@ -51,6 +52,8 @@ export function createDemoNewProjects({
 }: DemoNewProjectsOptions): DemoNewProjects {
   let created: readonly DemoProjectOutline[] = []
   const deleted = new Set<string>()
+  /** The projects whose workflow is in a pull request. */
+  const proposed = new Set<string>()
   /** How often someone asked for the first run of a project. */
   const asked = new Map<string, number>()
 
@@ -121,8 +124,15 @@ export function createDemoNewProjects({
           folder: folder ?? "",
           mainBranch: "main",
           dashboardUrl: DASHBOARD_URL,
-          workflowFile: neighbor ? describeWorkflow(neighbor.folder ?? "") : null
+          workflowFile: neighbor ? describeWorkflow(neighbor.folder ?? "") : null,
+          pullRequest: proposed.has(id) ? PULL_REQUEST : null,
+          canPush: true
         }
+      },
+      async openSetupPullRequest(id) {
+        proposed.add(id)
+
+        return { kind: "opened", pullRequest: PULL_REQUEST }
       },
       async loadFirstRun(id) {
         const project = listProjects().find((candidate) => candidate.id === id && candidate.isSettingUp)

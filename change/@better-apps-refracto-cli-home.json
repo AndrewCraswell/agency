@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "In a project of the dashboard, `refracto` shows which runs need a review, once you are signed in.",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

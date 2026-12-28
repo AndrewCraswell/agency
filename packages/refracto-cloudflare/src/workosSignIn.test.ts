@@ -2,7 +2,7 @@ import { createEmulator, type Emulator, type EmulatorSeedConfig } from "@workos/
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { connectWorkos } from "./connectWorkos.ts"
 import { openBrowser as openBrowserAt } from "./fixtures/openBrowser.ts"
-import { workosSignIn } from "./workosSignIn.ts"
+import { workosSignIn, type WorkosSignInOptions } from "./workosSignIn.ts"
 
 const ADDRESS = "https://refracto.example.com"
 const CLIENT = "client_refracto"
@@ -31,8 +31,9 @@ async function startWorkos(seed: EmulatorSeedConfig = { users: [ADA] }) {
 }
 
 /** Each has its own memory, as each of the computers that the Worker runs on. */
-const openSignIn = (secret = SECRET) =>
+const openSignIn = (secret = SECRET, options: Partial<WorkosSignInOptions> = {}) =>
   workosSignIn({
+    ...options,
     address: ADDRESS,
     secret,
     onSignIn,
@@ -126,6 +127,14 @@ it.each([
     accounts: new Map()
   })
   expect(session.readCookies()).toEqual([])
+})
+
+it("leads only people from GitHub somewhere else first", async () => {
+  signIn = openSignIn(SECRET, { afterGithub: (page) => `${ADDRESS}/first?${new URLSearchParams({ page }).toString()}` })
+  const page = encodeURIComponent(`${ADDRESS}/runs/7`)
+
+  expect(readLocation((await comeBack(openBrowser(), "/runs/7", "github")).back)).toBe(`${ADDRESS}/first?page=${page}`)
+  expect(readLocation((await comeBack(openBrowser(), "/runs/7", "google")).back)).toBe(`${ADDRESS}/runs/7`)
 })
 
 it("asks people to sign in on the app's page", async () => {
@@ -230,6 +239,7 @@ it("says when someone without an account needs an invitation", async () => {
 it("asks for a code when WorkOS doesn't know yet whose address it is", async () => {
   await workos.close()
   await startWorkos({ users: [{ ...ADA, email_verified: false }] })
+  signIn = openSignIn(SECRET, { afterGithub: (page) => page })
   const browser = openBrowser()
 
   // The stand-in only checks this for a password. So its answer to one becomes the answer to GitHub.
@@ -256,7 +266,7 @@ it("asks for a code when WorkOS doesn't know yet whose address it is", async () 
 
   const { back } = await comeBack(browser, "/runs/7")
 
-  expect(readLocation(back)).toBe(`${ADDRESS}/sign-in?confirm=email&page=%2Fruns%2F7`)
+  expect(readLocation(back)).toBe(`${ADDRESS}/sign-in?confirm=email&from=github&page=%2Fruns%2F7`)
   expect(await signIn.findSession(browser.toRequest("/runs/7"))).toBeNull()
 
   const shown = await signIn.finish(browser.toRequest("/auth/email"))

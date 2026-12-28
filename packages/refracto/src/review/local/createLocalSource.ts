@@ -224,6 +224,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     createProject: async () => notImplemented("newProjects"),
     loadProjectSetup: async () => notImplemented("newProjects"),
     loadFirstRun: async () => notImplemented("newProjects"),
+    openSetupPullRequest: async () => notImplemented("newProjects"),
     loadProjectUsage: async () => notImplemented("newProjects"),
     deleteProject: async () => notImplemented("newProjects"),
     checkCaptureService: async () => notImplemented("newProjects"),

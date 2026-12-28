@@ -95,6 +95,10 @@ export interface ConnectOptions {
   choosesAccount?: boolean
 }
 
+/** Where someone who signed in with GitHub goes first. The server only stops them there if an account is missing. */
+export const connectOfferUrl = (page: string) =>
+  `/auth/connections/${GITHUB}/offer?${new URLSearchParams({ page }).toString()}`
+
 /** Leads to GitHub to connect someone's account, and back to a page of the app. */
 export function connectUrl(page: string, { choosesAccount = false }: ConnectOptions = {}): string {
   const params = new URLSearchParams({ page, ...(choosesAccount && { choose: "account" }) })

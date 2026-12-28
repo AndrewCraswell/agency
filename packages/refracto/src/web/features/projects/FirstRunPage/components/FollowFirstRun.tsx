@@ -1,5 +1,5 @@
 import type { FirstRun, ProjectSetup } from "../../../../../review/model.ts"
-import type { WorkflowLine } from "../../SetupPage/workflow/writeWorkflow.ts"
+import type { WorkflowLine } from "../../../../../review/writeWorkflow.ts"
 import { useFirstRunPageStyles } from "../FirstRunPage.styles.ts"
 import { BuildProblem } from "./BuildProblem.tsx"
 import { FirstRunPictures } from "./FirstRunPictures.tsx"

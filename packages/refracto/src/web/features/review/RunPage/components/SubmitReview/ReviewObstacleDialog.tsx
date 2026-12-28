@@ -136,9 +136,9 @@ function describe(obstacle: Exclude<ReviewObstacle, { kind: "cannotPush" | "view
       return { title: "GitHub is connected", text: "Your review is on its way." }
     case "notConnected":
       return {
-        title: isRejecting ? "Connect GitHub to request changes" : "Connect GitHub to approve",
-        text: `Your ${isRejecting ? "answer" : "approval"} is saved in the pull request, under your name.`,
-        connect: "Connect GitHub"
+        title: `Let Refracto save your ${isRejecting ? "answer" : "approval"}`,
+        text: "Signing in only showed Refracto who you are. Saving to the pull request needs your permission.",
+        connect: "Continue to GitHub"
       }
   }
 }

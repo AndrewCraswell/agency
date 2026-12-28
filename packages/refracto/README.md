@@ -61,29 +61,30 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 
 ## Commands
 
-| Command                          | What it does                                                                           |
-| -------------------------------- | -------------------------------------------------------------------------------------- |
-| `refracto`                       | Lists every command                                                                    |
-| `refracto run`                   | Builds the Storybook, captures every story, and compares it with its baseline          |
-| `refracto run <stories>`         | Captures [only the stories you name](#capture-only-the-stories-you-name)               |
-| `refracto status`                | Says how the newest run stands                                                         |
-| `refracto status --run <number>` | Gets [the pictures of a pull request](#get-the-pictures-of-a-pull-request) from GitHub |
-| `refracto show <story>`          | Shows [everything about one story](#see-one-story)                                     |
-| `refracto review`                | Goes through the newest run in the terminal                                            |
-| `refracto approve <stories>`     | Approves images without asking. Use story IDs, such as `button--primary`, or `--all`   |
-| `refracto reject <stories>`      | Rejects images and new accessibility issues without asking                             |
-| `refracto ignore <stories>`      | Ignores new accessibility issues without asking. Needs a `--reason`                    |
-| `refracto open`                  | Opens the review app in the browser                                                    |
-| `refracto open <story>`          | Opens it with a story of the newest run                                                |
-| `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red                |
-| `refracto login`                 | [Signs in to the dashboard](#sign-in-from-a-terminal) with your browser                |
-| `refracto logout`                | Signs out on this computer                                                             |
-| `refracto whoami`                | Says who is signed in                                                                  |
-| `refracto failures`              | Lists the stories that [already fail on main](#stories-that-already-fail-on-main)      |
-| `refracto failures record`       | Records them, so that they don't block other branches                                  |
-| `refracto ci build`              | Only builds the Storybook, into `.refracto/storybook`                                  |
-| `refracto ci parts`              | Says how to share a run between [several machines](#use-it-in-ci)                      |
-| `refracto ci merge`              | Joins what these machines captured                                                     |
+| Command                          | What it does                                                                            |
+| -------------------------------- | --------------------------------------------------------------------------------------- |
+| `refracto`                       | Lists every command, or [what waits in your project](#see-what-waits-in-your-project)   |
+| `refracto init`                  | [Adds Refracto to a repository](../refracto-cli/README.md#add-refracto-to-a-repository) |
+| `refracto run`                   | Builds the Storybook, captures every story, and compares it with its baseline           |
+| `refracto run <stories>`         | Captures [only the stories you name](#capture-only-the-stories-you-name)                |
+| `refracto status`                | Says how the newest run stands                                                          |
+| `refracto status --run <number>` | Gets [the pictures of a pull request](#get-the-pictures-of-a-pull-request) from GitHub  |
+| `refracto show <story>`          | Shows [everything about one story](#see-one-story)                                      |
+| `refracto review`                | Goes through the newest run in the terminal                                             |
+| `refracto approve <stories>`     | Approves images without asking. Use story IDs, such as `button--primary`, or `--all`    |
+| `refracto reject <stories>`      | Rejects images and new accessibility issues without asking                              |
+| `refracto ignore <stories>`      | Ignores new accessibility issues without asking. Needs a `--reason`                     |
+| `refracto open`                  | Opens the review app in the browser                                                     |
+| `refracto open <story>`          | Opens it with a story of the newest run                                                 |
+| `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red                 |
+| `refracto login`                 | [Signs in to the dashboard](#sign-in-from-a-terminal) with your browser                 |
+| `refracto logout`                | Signs out on this computer                                                              |
+| `refracto whoami`                | Says who is signed in                                                                   |
+| `refracto failures`              | Lists the stories that [already fail on main](#stories-that-already-fail-on-main)       |
+| `refracto failures record`       | Records them, so that they don't block other branches                                   |
+| `refracto ci build`              | Only builds the Storybook, into `.refracto/storybook`                                   |
+| `refracto ci parts`              | Says how to share a run between [several machines](#use-it-in-ci)                       |
+| `refracto ci merge`              | Joins what these machines captured                                                      |
 
 - `run --build-dir <folder>` uses a Storybook that is already built.
 - `run --workers <count>` sets how many stories to capture at once.
@@ -327,7 +328,17 @@ Linux. A computer without any of these, such as a container, keeps it in a file 
 `refracto login` says so.
 
 You only need this for the dashboard. Everything that works on your own computer, such as `run` and `review`, never asks
-you to sign in. So far, no other command uses the dashboard. [The plan](docs/cli.md#order) says which ones come next.
+you to sign in. So far, only `refracto` itself uses the dashboard. [The plan](docs/cli.md#order) says which commands
+come next.
+
+### See what waits in your project
+
+Once you are signed in, `refracto` without a command shows which runs of your project need a review, and which are still
+taking pictures. It finds the project by the remotes of your git repository and by the folder you are in. At the top of
+a repository with several projects, it can't tell which one you mean, so go to the folder of one.
+
+It lists the commands instead when you aren't signed in, when there is no such project in the dashboard, and when the
+dashboard doesn't answer. `refracto --help` always lists them, and so does `refracto` for a script or an agent.
 
 ## Use it from a script
 
@@ -368,22 +379,26 @@ When a command can't do what you asked, the document only has an `error`:
 
 `next` is a command that helps, or `null`. Act on `code`, because the message can change:
 
-| Code                              | What happened                                               |
-| --------------------------------- | ----------------------------------------------------------- |
-| `unknownCommand`, `commandNeeded` | There is no such command, or only the name of a group       |
-| `unknownOption`, `invalidOption`  | There is no such option, or its value doesn't fit           |
-| `unexpectedName`, `valueNeeded`   | There is a name too many, or something is missing           |
-| `namesNeeded`                     | Name the stories, or use `--all`                            |
-| `reasonNeeded`                    | Ignoring an issue needs a `--reason`                        |
-| `terminalNeeded`                  | `review` asks questions, so it only works for a person      |
-| `noRun`                           | There is no run on this computer yet                        |
-| `storyNotFound`                   | The run has no story with this name. Nothing was saved      |
-| `runNotFinished`                  | The run of the pull request is still going. Try again later |
-| `signInNeeded`                    | Nobody is signed in, or the sign-in has ended               |
-| `codeExpired`, `signInCanceled`   | Nobody confirmed the code in time, or someone said no       |
-| `tooManyTries`                    | Wait a minute before you sign in again                      |
-| `dashboardNotAnswering`           | The dashboard is away, or the address is wrong              |
-| `failed`                          | Anything else. The message says what                        |
+| Code                                  | What happened                                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `unknownCommand`, `commandNeeded`     | There is no such command, or only the name of a group                                                  |
+| `unknownOption`, `invalidOption`      | There is no such option, or its value doesn't fit                                                      |
+| `unexpectedName`, `valueNeeded`       | There is a name too many, or something is missing                                                      |
+| `namesNeeded`                         | Name the stories, or use `--all`                                                                       |
+| `reasonNeeded`                        | Ignoring an issue needs a `--reason`                                                                   |
+| `terminalNeeded`                      | `review` asks questions, so it only works for a person. `init` works with `--yes`                      |
+| `repositoryNeeded`, `storybookNeeded` | `init` needs a Git repository with a Storybook in it                                                   |
+| `folderNeeded`                        | There are several Storybooks. Name the folder of one with `--cwd`                                      |
+| `installFailed`                       | `init` couldn't add the packages. It added no files                                                    |
+| `nodeModulesNeeded`                   | The project uses Yarn without a `node_modules` folder. Add `nodeLinker: node-modules` to `.yarnrc.yml` |
+| `noRun`                               | There is no run on this computer yet                                                                   |
+| `storyNotFound`                       | The run has no story with this name. Nothing was saved                                                 |
+| `runNotFinished`                      | The run of the pull request is still going. Try again later                                            |
+| `signInNeeded`                        | Nobody is signed in, or the sign-in has ended                                                          |
+| `codeExpired`, `signInCanceled`       | Nobody confirmed the code in time, or someone said no                                                  |
+| `tooManyTries`                        | Wait a minute before you sign in again                                                                 |
+| `dashboardNotAnswering`               | The dashboard is away, or the address is wrong                                                         |
+| `failed`                              | Anything else. The message says what                                                                   |
 
 Only a person can confirm a sign-in. So an agent runs `refracto login`, passes on the address and the code that it
 prints on standard error, and waits until the command ends.

@@ -28,7 +28,7 @@ export function needOf({ problem }: Pick<FirstRun, "problem">): ProjectNeed {
 }
 
 export function describeSteps(run: FirstRun): DescribedStep[] {
-  const current = run.step === null ? STEPS.length : STEPS.indexOf(run.step)
+  const current = findCurrent(run)
 
   return STEPS.map((step, index) => {
     if (index < current) {
@@ -43,6 +43,15 @@ export function describeSteps(run: FirstRun): DescribedStep[] {
       ? { step, state: "failed", detail: `Stopped after ${describeSeconds(run.problem.afterSeconds)}` }
       : { step, state: run.problem ? "failed" : "now", detail: null }
   })
+}
+
+/** An open pull request is done, also before anything is known about its run. */
+function findCurrent({ step, pullRequest }: FirstRun): number {
+  if (step === null) {
+    return STEPS.length
+  }
+
+  return step === "pullRequest" && pullRequest ? 1 : STEPS.indexOf(step)
 }
 
 function describeDone(step: FirstRunStep, { pullRequest, buildSeconds, componentCount }: FirstRun): string | null {

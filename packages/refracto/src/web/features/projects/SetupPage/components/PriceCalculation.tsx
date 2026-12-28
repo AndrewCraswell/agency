@@ -18,14 +18,14 @@ import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { useNow } from "../../../../shared/hooks/useNow.ts"
 import { arePricesRecent, type Comparison, type Usage } from "../prices/estimatePrices.ts"
 import { formatDollarRange } from "../prices/formatPrices.ts"
-import { CHROMATIC_PRICES_READ_AT, CHROMATIC_PRICES_URL } from "../prices/prices.ts"
+import { CHROMATIC_FREE_PLAN_URL, CHROMATIC_PRICES_READ_AT, CHROMATIC_PRICES_URL } from "../prices/prices.ts"
 import { BillRows } from "./BillRows.tsx"
 import { usePriceCalculationStyles } from "./PriceCalculation.styles.ts"
 
 export interface PriceCalculationProps {
   usage: Usage
   comparison: Comparison
-  /** Chromatic has another plan for public code, so there is nothing to compare with. */
+  /** Some of the projects with public code get Chromatic for free. */
   isPublic: boolean
 }
 
@@ -41,15 +41,14 @@ export function PriceCalculation({ usage, comparison, isPublic }: PriceCalculati
   const { pictures, usual, all } = comparison
   const factors = [plural(runs, "run"), plural(stories, "story", "stories"), ...(sizes > 1 ? [`${sizes} sizes`] : [])]
   const isRecent = arePricesRecent(now.getTime())
-  const hasChromatic = !isPublic && isRecent
 
   return (
     <Accordion collapsible className={classes.card} onToggle={(_, { openItems }) => setIsOpen(openItems.length > 0)}>
       <AccordionItem value="calculation">
         <AccordionHeader as="h3">
           <span className={classes.header}>
-            {hasChromatic ? "The same on Chromatic" : "How it’s calculated"}
-            {hasChromatic && !isOpen && (
+            {isRecent ? "The same on Chromatic" : "How it’s calculated"}
+            {isRecent && !isOpen && (
               <span className={classes.amount}>
                 <Body1Strong wrap={false}>{formatDollarRange(usual.chromatic.price, all.chromatic.price)}</Body1Strong>
                 <Quiet isSmall>a month</Quiet>
@@ -73,7 +72,7 @@ export function PriceCalculation({ usage, comparison, isPublic }: PriceCalculati
               </TableRow>
             </TableHeader>
             <TableBody>
-              {hasChromatic && (
+              {isRecent && (
                 <BillRows
                   name="Chromatic"
                   rule="Unchanged ones count as a fifth"
@@ -84,12 +83,17 @@ export function PriceCalculation({ usage, comparison, isPublic }: PriceCalculati
             </TableBody>
           </Table>
           <span className={classes.sources}>
-            {!isPublic && (
+            <Caption1>
+              <Link href={CHROMATIC_PRICES_URL} target="_blank" rel="noreferrer">
+                Chromatic’s prices
+              </Link>
+              {isRecent && ` from ${DATE.format(new Date(CHROMATIC_PRICES_READ_AT))}`}
+            </Caption1>
+            {isPublic && (
               <Caption1>
-                <Link href={CHROMATIC_PRICES_URL} target="_blank" rel="noreferrer">
-                  Chromatic’s prices
+                <Link href={CHROMATIC_FREE_PLAN_URL} target="_blank" rel="noreferrer">
+                  Chromatic’s free plan for open source
                 </Link>
-                {isRecent && ` from ${DATE.format(new Date(CHROMATIC_PRICES_READ_AT))}`}
               </Caption1>
             )}
             <Caption1>

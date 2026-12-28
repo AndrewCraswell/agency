@@ -1082,6 +1082,10 @@ to connect to it.
   other services, to any `SignIn`. So someone who signs in with their organization's own sign-in can still approve in
   their own name. A project knows the address of its service, such as `github.com`, and only that account counts.
   Looking at a run needs none, because each run names its approved pictures.
+- **Someone who signs in with GitHub is asked right away whether Refracto may save their approvals.** Signing in only says who
+  they are. The question comes once in each browser, and "Not now" skips it. Then the first approval asks again. Whoever signs
+  in for their terminal gets no question. GitHub's way back leads through the same address,
+  `/auth/connections/github.com/offer`, so the server knows whether to go on or to say what went wrong.
 - **A connected account stays in the browser**, in an encrypted cookie that only works for the person who connected it. So a
   stolen database holds no key to anybody's code. The price is that people connect once in each browser. A token is renewed only
   when an approval needs it. When GitHub isn't answering, nobody loses their connection. The key for that works once, and a
@@ -1168,8 +1172,8 @@ whether they can open the repository.
 
 ## Setting up a project
 
-A project without any run leads to `/projects/setup/<id>`, where someone gets its workflow. When they open GitHub from there,
-the page goes on to `/projects/setup/<id>/first-run`, which asks every few seconds how far the first run is, and opens its
+A project without any run leads to `/projects/setup/<id>`, where someone gets its workflow. Once its pull request is open, or
+someone opened GitHub's own editor, the page goes on to `/projects/setup/<id>/first-run`, which asks every few seconds how far the first run is, and opens its
 pictures once they are there. Someone who comes back later gets there too. With `file=open` in its address, the first page
 stays, so that they can still change the workflow.
 [`projectSetups.ts`](../../refracto-cloudflare/src/projectSetups.ts) answers that page.
@@ -1178,6 +1182,13 @@ stays, so that they can still change the workflow.
   who only come through the repository can't. For them, the card opens the empty list of runs.
 - **Everything from the repository is read with the person's own account.** Nobody sees more of it in Refracto than there. The
   permission to read contents is enough for all of it.
+- **"Open pull request" adds the workflow in the person's name**, on the branch `refracto-setup-<id>`. The page only sends
+  where the pictures are taken. The server writes the file, so nobody can use this to put anything else into a repository.
+  The branch's name is all that Refracto needs to find the pull request again, so the database doesn't know about it. A
+  second click brings the open one up to date, and no commit on that branch gets lost.
+- **The GitHub App needs "Contents", "Pull requests", and "Workflows" for that, each with "Read and write".** An
+  organization that let Refracto in before it asked for them has to agree first. Until then, and where the repository's
+  rules don't allow the branch, the page offers GitHub's own editor instead.
 - **The number of runs is a guess from last month's activity**: pushes, merges, and new branches. GitHub doesn't say which
   branches had a pull request without another permission, so it can be too high. Each page of that list leads to the
   next, so counting takes a while where a lot happens: Storybook's own repository had 2,511 in a month, on 27 pages. After

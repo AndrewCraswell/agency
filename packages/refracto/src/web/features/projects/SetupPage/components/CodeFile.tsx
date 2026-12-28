@@ -1,7 +1,7 @@
 import { Body1, Body1Strong, mergeClasses } from "@fluentui/react-components"
 import { Copy20Regular } from "@fluentui/react-icons"
+import type { WorkflowLine } from "../../../../../review/writeWorkflow.ts"
 import { CopyButton } from "../../../../shared/components/CopyButton/CopyButton.tsx"
-import type { WorkflowLine } from "../workflow/writeWorkflow.ts"
 import { useCodeFileStyles } from "./CodeFile.styles.ts"
 
 export interface CodeFileProps {

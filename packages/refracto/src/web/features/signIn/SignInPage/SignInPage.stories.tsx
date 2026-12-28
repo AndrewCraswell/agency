@@ -165,3 +165,19 @@ export const TooManyTries: Story = {
 }
 
 export const ConfirmEmail: Story = { parameters: { url: "/sign-in?confirm=email" } }
+
+export const ConnectGitHub: Story = { parameters: { url: "/sign-in?connect=github.com" } }
+
+export const ConnectGitHubDeclined: Story = {
+  parameters: { url: "/sign-in?connect=github.com&connection=declined" }
+}
+
+export const OpeningGitHub: Story = {
+  ...ConnectGitHub,
+  play: async ({ canvas, userEvent }) => {
+    const link = await canvas.findByRole("link", { name: "Continue to GitHub" })
+    // The story stays, although the link leads away.
+    link.addEventListener("click", (event) => event.preventDefault())
+    await userEvent.click(link)
+  }
+}
