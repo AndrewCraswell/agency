@@ -36,14 +36,14 @@ it("reports the parts as one run, and fails until every part is there", async ()
   }
 
   await savePart(1, button)
-  const incomplete = await project.refracto("merge")
+  const incomplete = await project.refracto("ci", "merge")
 
   expect(incomplete.code).toBe(2)
   expect(incomplete.output).toContain("missing: 2")
   expect(await project.loadLatestRun()).toBeNull()
 
   await savePart(2, card)
-  const complete = await project.refracto("merge")
+  const complete = await project.refracto("ci", "merge")
 
   expect(complete.code).toBe(1)
   expect(complete.output).toContain("2 results: 1 unchanged, 1 new.")
@@ -58,7 +58,7 @@ it("saves a run from another version of Refracto without the fields that only th
   const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))
   await part.save({ ...createRun([button]), ...newField }, [button.key], null)
 
-  expect((await project.refracto("merge")).code).toBe(0)
+  expect((await project.refracto("ci", "merge")).code).toBe(0)
 
   const saved = await project.loadLatestRun()
 
@@ -89,7 +89,7 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
     const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))
     await part.save(run, [button.key], captures)
 
-    return project.refracto("merge")
+    return project.refracto("ci", "merge")
   }
 
   vi.stubEnv("GITHUB_ACTIONS", undefined)
@@ -123,7 +123,7 @@ it("saves the size of each picture with the run, so that the review doesn't read
   await part.blobs.write(hashBytes(png), png)
   await part.save(createRun([button]), [button.key], null)
 
-  expect((await project.refracto("merge")).code).toBe(1)
+  expect((await project.refracto("ci", "merge")).code).toBe(1)
   expect((await project.loadLatestRun())?.pictureSizes).toEqual({ [hashBytes(png)]: [12, 8] })
 })
 

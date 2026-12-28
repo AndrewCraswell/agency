@@ -21,7 +21,7 @@ import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
 import { downloadArtifact, nameInArtifacts } from "./downloadArtifact.ts"
 import { saveJoinedRun } from "./merge.ts"
-import { print } from "./output.ts"
+import { print, printJson } from "./output.ts"
 import { hasAllParts, measureParts, partsDirectory } from "./partFiles.ts"
 import { reportRun } from "./reportRun.ts"
 
@@ -48,13 +48,13 @@ type Stage =
   | { name: "stopped"; reason: string; logUrl: string }
 
 /** Follows the run that GitHub started this workflow for, with the settings that GitHub puts in the environment. */
-export async function follow(): Promise<void> {
+export async function follow({ json = false }: { json?: boolean }): Promise<void> {
   const read = (name: string) => {
     const value = process.env[name]
 
     if (!value) {
       throw new Error(
-        `\`refracto follow\` needs ${name}. It runs in a GitHub workflow that starts on \`workflow_run\`.`
+        `\`refracto ci follow\` needs ${name}. It runs in a GitHub workflow that starts on \`workflow_run\`.`
       )
     }
 
@@ -83,6 +83,10 @@ export async function follow(): Promise<void> {
     artifactId: nameInArtifacts(folder),
     dashboardUrl: read("REFRACTO_ADDRESS")
   })
+
+  if (json) {
+    printJson({ run: place.run.id })
+  }
 }
 
 /**

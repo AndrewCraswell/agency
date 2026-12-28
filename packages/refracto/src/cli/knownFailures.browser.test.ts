@@ -24,11 +24,11 @@ it("blocks a branch only for failures that aren't on main yet", { timeout: 240_0
   const onMain = await capture({ card: heading, broken: hidden("_16o2x99d") })
 
   expect(onMain.output).toContain("2 results: 1 new, 1 failed.")
-  expect(onMain.output).toContain("refracto accept --failures --all")
+  expect(onMain.output).toContain("refracto failures record --all")
   expect(onMain.code).toBe(1)
 
-  await project.refracto("accept", "--all")
-  await project.refracto("accept", "--failures", "--all")
+  await project.refracto("approve", "--all")
+  await project.refracto("failures", "record", "--all")
   await git("switch", "--create", "cards")
   // CI starts from a fresh clone, so it has only the committed baselines.
   await Promise.all(

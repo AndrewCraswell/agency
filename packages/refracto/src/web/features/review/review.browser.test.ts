@@ -677,7 +677,7 @@ describe("a story that nobody can approve", () => {
     await expect
       .poll(isShown(page.getByText(/^The approved picture isn’t on this computer\. To get it back, run/)))
       .toBe(true)
-    await expect.poll(isShown(page.getByText("refracto accept button--primary", { exact: true }))).toBe(true)
+    await expect.poll(isShown(page.getByText("refracto approve button--primary", { exact: true }))).toBe(true)
     expect(await stageOf(page).getByText("New", { exact: true }).count()).toBe(0)
     expect(await stageOf(page).getByText("After", { exact: true }).count()).toBe(1)
 

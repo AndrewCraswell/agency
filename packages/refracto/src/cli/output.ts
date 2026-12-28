@@ -23,8 +23,24 @@ import { listBlockingIssues } from "./issues.ts"
 /** How many stories to list under one heading. The report files hold the full list. */
 const LIST_LIMIT = 20
 
+let isStdoutForJson = false
+
+/** Sends everything for people to standard error, so that a script finds nothing but JSON on standard output. */
+export function keepOutputForJson(): void {
+  isStdoutForJson = true
+}
+
+/** Where everything for people goes. */
+export function findTextStream(): NodeJS.WriteStream {
+  return isStdoutForJson ? process.stderr : process.stdout
+}
+
 export function print(text = ""): void {
-  process.stdout.write(`${text}\n`)
+  findTextStream().write(`${text}\n`)
+}
+
+export function printJson<Value>(value: Value): void {
+  process.stdout.write(`${JSON.stringify(value, null, 2)}\n`)
 }
 
 export function formatSeconds(ms: number): string {
@@ -113,11 +129,6 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
   if (environmentChange) {
     print(`\n${environmentChange}`)
   }
-
-  const describeFailures = (results: readonly StoryResult[]) =>
-    results.flatMap((result) =>
-      result.outcome.status === "failed" ? [`${storyLabel(result)}\n    ${firstLines(result.outcome.message)}`] : []
-    )
 
   printList(colors.red("Failed"), describeFailures(run.results.filter(hasNewFailure)))
   printList(
@@ -223,7 +234,7 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
 
   if (outdated.length > 0) {
     print(
-      `Run ${colors.bold("refracto accept --failures --all")} to ${
+      `Run ${colors.bold("refracto failures record --all")} to ${
         outdated.some(({ outcome }) => outcome.status === "failed")
           ? "record what fails on main, so that it doesn't block other branches."
           : "take the stories that no longer fail on main off the list."
@@ -250,7 +261,13 @@ function describeSetAside({ outcome }: StoryResult): string {
     : "has no approved image here"
 }
 
-function printList(heading: string, items: readonly string[]): void {
+export function describeFailures(results: readonly StoryResult[]): string[] {
+  return results.flatMap((result) =>
+    result.outcome.status === "failed" ? [`${storyLabel(result)}\n    ${firstLines(result.outcome.message)}`] : []
+  )
+}
+
+export function printList(heading: string, items: readonly string[]): void {
   if (items.length === 0) {
     return
   }

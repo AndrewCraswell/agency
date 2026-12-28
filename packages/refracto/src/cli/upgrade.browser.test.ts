@@ -33,7 +33,7 @@ it(
     }
 
     await capture({ same: heading("Same"), edited: heading("Before"), faint: faint("Before") })
-    await project.refracto("accept", "--all")
+    await project.refracto("approve", "--all")
     await project.refracto("ignore", "--all", "--reason", "Fix is planned")
     await upgradeChromium(baselines)
 
@@ -43,7 +43,7 @@ it(
     expect(first.output).toContain("Chromium changed from 100.0 to")
     expect(first.output).toContain("1 story looks the same as before. 2 stories look different.")
     expect(first.code).toBe(1)
-    expect((await project.refracto("accept", "--all")).output).toContain("2 stories look different")
+    expect((await project.refracto("approve", "--all")).output).toContain("2 stories look different")
     expect(Object.keys(await readApproved())).toEqual(["same/default"])
 
     // The new browser has baselines now, and the project has a story that the old one never saw.
@@ -54,13 +54,13 @@ it(
     expect(second.output).not.toContain("color-contrast")
     expect(second.code).toBe(1)
 
-    const { output } = await project.refracto("accept", "--all")
+    const { output } = await project.refracto("approve", "--all")
 
-    expect(output).toContain("Accepted 1 image.")
+    expect(output).toContain("Approved 1 image.")
     expect(output).toContain("2 stories look different")
     expect(Object.keys(await readApproved())).toEqual(["added/default", "same/default"])
 
-    await project.refracto("accept", "edited", "faint")
+    await project.refracto("approve", "edited", "faint")
     const last = await capture({ ...after, added: heading("Added") })
 
     expect(last.output).not.toContain("Chromium changed")

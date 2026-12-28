@@ -19,7 +19,7 @@ export interface Github {
 /**
  * Gets the newest run of a pull request from GitHub, and says how it stands. Returns the exit code.
  *
- * The run stays out of the list of runs. It would be the latest one there, and `refracto accept` would then approve the
+ * The run stays out of the list of runs. It would be the latest one there, and `refracto approve` would then approve the
  * pictures of someone else's branch.
  */
 export async function fetchRun(
@@ -46,7 +46,7 @@ export async function fetchRun(
     })
 
     if (!source.isFinished && !(await hasAllParts(downloads))) {
-      throw new Error(describeUnfinishedRun(pullRequest))
+      throw describeUnfinishedRun(pullRequest)
     }
 
     // A part can come from a stranger's fork, so GitHub says which change this is.

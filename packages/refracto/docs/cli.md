@@ -1,8 +1,8 @@
 # Plan for the command line
 
-A plan, not built yet. Everything that people can do in the dashboard should also work in the terminal, for a person and
-for an agent. This page says what is missing, how signing in works, what each command is called, and in which order to
-build it.
+Everything that people can do in the dashboard should also work in the terminal, for a person and for an agent. This page
+says what is missing, how signing in works, what each command is called, how it looks, and in which order to build it. The
+[last table](#order) says which steps are built.
 
 ## What exists today
 
@@ -168,7 +168,7 @@ address, or the ID of a run.
 
 ## Commands
 
-Without a command, `refracto` shows this overview. Today it starts a build, so a typing mistake starts one, too.
+Without a command, `refracto` shows an overview like this one. It lists only what is built.
 
 ```
 Capture
@@ -196,17 +196,16 @@ For workflows
 A plural noun lists: `runs`, `projects`, `teams`. A verb after it does something: `projects create`. A word that isn't a
 verb is an error, so lists are searched with `--find`. The daily work has plain verbs.
 
-| Today | Then | Why |
+| Before | Now | Why |
 |---|---|---|
-| `refracto` starts a run | Shows the overview | A typing mistake shouldn't start a build |
+| `refracto` started a run | Shows the overview | A typing mistake shouldn't start a build |
 | `accept` | `approve` | The dashboard says Approve |
 | `accept --failures` | `failures record` | It has nothing to do with approving a picture |
 | `reject --issues` | `reject` | Rejects the story with its pictures and its issues |
 | `fetch 142` | `status --run 142` | The same question about another run |
 | `build`, `parts`, `merge`, `follow` | `ci build` and so on | Only workflows need them |
 
-Nothing is released, so the old names go away. The workflows in this repository and the action change in the same pull
-request.
+Nothing was released, so the old names are gone.
 
 ## Agents
 
@@ -245,73 +244,97 @@ An error looks like this:
 
 ## How it looks
 
-- The approved look of `status` leads: words in color as headings, then stories, then what is left, then one sentence with
-  the next command. Story IDs replace titles, so they can be copied into the next command. `status` also names the first
-  changed stories.
-- Only the 16 colors that the person's own theme sets, so it works on light and dark.
+The drawings are on the page "Command line" of the design file, for a wide, a normal, a narrow, and a small window.
+
+- `refracto` greets with the logo, the version, the project, and what is waiting. A run shows its pictures as they are taken.
+- `show` and `review` draw the pictures in the terminal: before, after, and the difference next to each other.
+- A very large picture shows the part that changed up close, with a small view of the whole page. `--area 2` goes to the
+  next part.
 - Color never carries the meaning alone. Without color, every word is still there.
-- Two spaces at the left, and an empty line between groups. No boxes and no lines around tables.
-- Below 60 columns, tables become a list.
 - A problem says what happened, what it means, and what to run.
-- A picture's name is a link in terminals that support it.
+- A setting turns the pictures off.
+
+### When the terminal can do less
+
+| The terminal | What people see |
+|---|---|
+| 100 columns or more | The full design |
+| 80 columns | Smaller pictures |
+| Below 60 columns | Everything below each other |
+| A low window | What fits, then "9 more". The keys are behind `?`. A very low one has no pictures |
+| No pictures, but many colors | Pictures made of colored half blocks |
+| 16 colors or fewer | No pictures. Their paths and how much changed instead |
+| No color | Words instead of colors |
+| No block characters | Plain letters and signs, such as `[####....]` |
+| Not a terminal | Plain text, or JSON with `--json` |
+
+### Which way to draw a picture
+
+Refracto asks the terminal and waits for at most 1.5 seconds. The answers took 9 to 142 milliseconds. It takes the first of
+these that works:
+
+1. The Kitty protocol, when the terminal says that it has it.
+2. Half blocks, when the answer can't be trusted.
+3. The way of iTerm2, in iTerm2.
+4. Sixel, when the terminal says that it has it.
+5. Half blocks.
+
+Tried on real terminals in December 2026:
+
+| Terminal | Result |
+|---|---|
+| Windows Terminal 1.25 | Sixel is sharp and in the right place |
+| VS Code, with `terminal.integrated.enableImages` | Kitty works |
+| VS Code, without that setting | It still says that it has Sixel, but draws nothing. So in VS Code only the answer about Kitty counts |
+| Git Bash in its own window | Pictures land in the wrong place, and late answers show up as text. So Refracto doesn't ask there, and uses half blocks |
 
 ## Libraries
 
-citty for the commands and @clack/prompts for questions, spinners, and progress are decided. The others need a yes:
+All of these are approved, except for the last one:
 
-| Library | For | Recommendation | Cost |
-|---|---|---|---|
-| picocolors | Colors | Keep. The best practices name it | Here already, tiny |
-| zod | Checking the files and the answers of the server | Keep. The best practices name it | Here already |
-| lilconfig | The configuration file | Keep. The best practices name c12, whose newest version isn't final and brings 6 dependencies | Here already, 18 kB, no dependencies |
-| @napi-rs/keyring | The safe store of each system | **Add** | New. One ready-made file for each system. Node can't reach these stores by itself. On Linux it has to be told to use the Secret Service, because its other store is empty after a restart |
-| @bomb.sh/tab | Completing commands with Tab | Later, and ask then | New, and not at version 1 yet. It has a part for citty |
+| Library | For | Cost |
+|---|---|---|
+| citty | Commands and options | 34 kB, no dependencies |
+| @clack/prompts | Questions, spinners, and progress | Here already |
+| picocolors | Colors | Here already, tiny |
+| zod | Checking the files and the answers of the server | Here already |
+| lilconfig | The configuration file | Here already, 18 kB, no dependencies |
+| pngjs | Reading the pictures to draw them | Here already |
+| @napi-rs/keyring | The safe store of each system | One ready-made file for each system. On Linux it has to be told to use the Secret Service, because its other store is empty after a restart |
+| @bomb.sh/tab | Completing commands with Tab. Not approved, ask first | Not at version 1 yet. It has a part for citty |
+
+Ink isn't used. It would bring React into the command line, and it can't draw pictures either.
 
 Tables need no library.
 
-### citty and the commands of this plan
-
-Tried with citty 0.2.2 and a small copy of the commands.
+### What citty leaves to us
 
 | Need | citty | What we add |
 |---|---|---|
-| Commands inside commands | Yes, and it loads each one only when it's used | Nothing. The list behind a plural noun has to be its `default` command. With a `run` of its own, it would also run after every other verb |
-| Several names, such as `approve a b` | Yes, but `args` only has the first one by name | Read them from `args._` |
-| Unknown command | Stops | Our own suggestion of the closest name, which Refracto has already |
-| Unknown option | **Ignores it.** `approve a --al` approves | A check before every command, about 10 lines around `parseArgs` of Node. It worked in the trial |
+| Several names, such as `approve a b` | `args` only has the first one by name | The commands read `args._` |
+| Unknown command | Stops | `findCommand.ts` suggests the closest name |
+| Unknown option | **Ignores it.** `approve a --al` would approve | `checkOptions.ts` stops |
 | An option without its value, or given twice | **Takes an empty text, or the last one** | The same check |
-| `--cwd` and `--project` before or after the command | Only before it | Define them once, and give them to every command |
-| Help | Yes, but it leaves out `refracto` in front of a command inside another, and has its own look | Our own help, written from the same definitions |
-| Exit codes | Always 1 for a problem | Our own few lines that start the command and choose the code |
-| Completion with Tab | No | @bomb.sh/tab, later |
+| `--cwd` and `--json` before or after the command | Only before it | `defineCommand.ts` gives them to every command |
+| Help | Leaves out `refracto` in front of a command in a group | `help.ts` writes it from the same definitions |
+| Exit codes | Always 1 for a problem | `main.ts` chooses the code |
 
-### Moving away from commander
-
-Small. In Refracto, only `src/cli/main.ts` uses it, with 183 lines. The commands themselves are in their own files and
-stay. The 13 tests of `main.test.ts` start the real program, so they show whether something was lost.
-
-- Write `main.ts` again with citty, one small file for each group of commands.
-- Add the check for options, the help, and the exit codes from the table above, each with tests.
-- Remove commander from the package, and name citty in `docs/tech-stack.md`, which still says commander.
-
-The new names cost more than the library. They change about 20 lines in the workflows and the action, and about 100
-mentions in the README and the other pages. Doing both in one pull request means changing `main.ts` only once.
-
-`apps/legislation-ingestion` uses commander too, in 23 files. This plan leaves it alone.
+`apps/legislation-ingestion` still uses commander. This plan leaves it alone.
 
 ## Order
 
 Each row is one pull request. Every one brings its tests, its part of the README, and the instructions for agents.
 
-| # | What | Waits for |
+| # | What | State |
 |---|---|---|
-| 1 | citty instead of commander, the new names, one style for all output, JSON errors, and exit codes. Changes the workflows and the action | The open pull request that changes `runRecord.ts`, `partSchema.ts`, and `config.ts` |
-| 2 | The server part of signing in from a terminal, and its pages | The two tests above |
-| 3 | `login`, `logout`, `whoami`, `connect`, and finding the project | 2 |
-| 4 | Pages, filters, and codes for errors on the server, then `runs`, `status --run`, `show`, `pictures`, `accessibility`, `components`, and `search` | 3 |
-| 5 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | 4 |
-| 6 | `projects`, `companies`, `teams`, and `people` | The server parts that the onboarding work builds |
-| 7 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Their server parts, which nobody has started |
+| 1 | citty instead of commander, the new names, JSON for every command, and exit codes. Changes the workflows and the action | Built |
+| 2 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, and `show` for a run on this computer | Next |
+| 3 | The server part of signing in from a terminal, and its pages | Waits for the two tests above |
+| 4 | `login`, `logout`, `whoami`, `connect`, and finding the project | Waits for 3 |
+| 5 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Waits for 4 |
+| 6 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 5 |
+| 7 | `projects`, `companies`, `teams`, and `people` | Waits for the server parts that the onboarding work builds |
+| 8 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
 
-After number 5, a person or an agent can do a whole review without the browser. Numbers 6 and 7 can come one command at a
+After number 6, a person or an agent can do a whole review without the browser. Numbers 7 and 8 can come one command at a
 time.

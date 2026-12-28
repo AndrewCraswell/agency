@@ -223,7 +223,11 @@ it("waits for new pictures while a run is busy, and says when GitHub has deleted
   const github = createGithub({ runs: [busy] })
   await github.capture([], 2)
 
-  await expect(fetchFrom(github)).rejects.toThrow("Try again when its checks have finished.")
+  await expect(fetchFrom(github)).rejects.toMatchObject({
+    code: "runNotFinished",
+    message: expect.stringContaining("Try again when its checks have finished."),
+    next: "refracto status --run 12"
+  })
 })
 
 it("says which machines are missing once the run has ended", async () => {
