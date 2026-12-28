@@ -6,6 +6,8 @@ import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 import { readRole } from "./workosMembers.ts"
 
+const EXPIRED = "This invitation has expired. An admin can send you a new one."
+
 export interface InvitationsOptions {
   workos: Pick<WorkOS, "userManagement">
   records: Pick<CompanyRecords, "acceptInvitation" | "findInvitation">
@@ -43,31 +45,48 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
       : { state: "forSomeoneElse", invited }
   }
 
-  /** WorkOS gives the role that the email was sent with, and an admin can have chosen another one since. */
-  async function givePlace({ workosOrganizationId: organizationId, role }: Invited, userId: string): Promise<void> {
+  /**
+   * WorkOS gives the role that the email was sent with, and an admin can have chosen another one since. Returns the ID of the
+   * place when this made it.
+   */
+  async function givePlace({ workosOrganizationId, role }: Invited, userId: string): Promise<string | null> {
+    const organizationId = workosOrganizationId
     const { data } = await users.listOrganizationMemberships({ organizationId, userId, statuses: ["active"] })
     const [membership] = data
 
     if (!membership) {
-      await users.createOrganizationMembership({ organizationId, userId, roleSlug: role })
-    } else if (readRole(membership) !== role) {
+      return (await users.createOrganizationMembership({ organizationId, userId, roleSlug: role })).id
+    }
+
+    if (readRole(membership) !== role) {
       await users.updateOrganizationMembership(membership.id, { roleSlug: role })
     }
+
+    return null
   }
 
-  /** An admin can choose another role while this gives the old one. Nobody is in the company before it has the newest one. */
-  async function join(invited: Invited, person: Reviewer): Promise<void> {
-    await givePlace(invited, person.id)
+  /**
+   * An admin can choose another role while this gives the old one, or take the invitation back. Nobody is in the company before
+   * they have the newest role. Returns false when the invitation is gone, without leaving the place that this made.
+   */
+  async function join(invited: Invited, person: Reviewer, madeBefore: string | null = null): Promise<boolean> {
+    const made = (await givePlace(invited, person.id)) ?? madeBefore
 
     if (await records.acceptInvitation(invited, person)) {
-      return
+      return true
     }
 
     const newest = await records.findInvitation(invited.id)
 
     if (newest) {
-      await join(newest, person)
+      return join(newest, person, made)
     }
+
+    if (made) {
+      await users.deleteOrganizationMembership(made)
+    }
+
+    return false
   }
 
   return {
@@ -88,7 +107,7 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
       const found = await find(token, person)
 
       if (found.state === "expired") {
-        return refuse(410, "This invitation has expired. An admin can send you a new one.")
+        return refuse(410, EXPIRED)
       }
 
       const { invited } = found
@@ -101,9 +120,7 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
         await users.acceptInvitation(invited.id)
       }
 
-      await join(invited, person)
-
-      return Response.json({})
+      return (await join(invited, person)) ? Response.json({}) : refuse(410, EXPIRED)
     },
     async findPage(token, person) {
       const invitation = await findInvitation(workos, token)

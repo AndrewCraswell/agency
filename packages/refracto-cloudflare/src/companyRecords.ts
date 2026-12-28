@@ -606,8 +606,11 @@ export function companyRecords(database: D1Database) {
       return changed.length > 0
     },
 
-    async deleteInvitation(id: string) {
-      await orm.delete(invitations).where(eq(invitations.id, id))
+    /** Returns false when it is gone already, for example because the person has joined. */
+    async deleteInvitation(id: string): Promise<boolean> {
+      const deleted = await orm.delete(invitations).where(eq(invitations.id, id)).returning({ id: invitations.id })
+
+      return deleted.length > 0
     },
 
     /**

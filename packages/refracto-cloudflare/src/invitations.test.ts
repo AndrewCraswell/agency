@@ -582,6 +582,43 @@ describe("changing people", () => {
     expect(await findInvited(ada, "kim")).toMatchObject({ role: "viewer", teams: [{ id: payments }], expiresAt: null })
   })
 
+  it("lets nobody in whose invitation an admin takes back while they are joining", async () => {
+    const ada = await signInAs("ada")
+    await invite(ada, ["kim"], { role: "admin" })
+    const token = await readToken("kim")
+    const kim = await signIn(openBrowser(), emailOf("kim"), linkOf(token))
+    const { id } = await findInvited(ada, "kim")
+    const find = records.findInvitation.bind(records)
+
+    vi.spyOn(records, "findInvitation").mockImplementationOnce(async (asked) => {
+      const invited = await find(asked)
+      expect((await remove(ada, id)).status).toBe(200)
+
+      return invited
+    })
+
+    expect((await accept(kim, token)).status).toBe(410)
+    expect((await send(kim, inShop("/company"))).status).toBe(404)
+    expect(namesIn(await listPeople(ada))).toEqual(["ada", "bob"])
+  })
+
+  it("says so when someone has joined before an admin could take the invitation back", async () => {
+    const ada = await signInAs("ada")
+    await invite(ada, ["kim"])
+    const token = await readToken("kim")
+    const kim = await signIn(openBrowser(), emailOf("kim"), linkOf(token))
+    const forget = records.deleteInvitation.bind(records)
+
+    vi.spyOn(records, "deleteInvitation").mockImplementationOnce(async (asked) => {
+      expect((await accept(kim, token)).status).toBe(200)
+
+      return forget(asked)
+    })
+
+    expect((await remove(ada, (await findInvited(ada, "kim")).id)).status).toBe(404)
+    expect(await findInvited(ada, "kim")).toMatchObject({ role: "reviewer", expiresAt: null })
+  })
+
   it("gives the role back when nobody can say who is still an admin", async () => {
     const ada = await signInAs("ada")
     const { id } = await findInvited(ada, "ada")
