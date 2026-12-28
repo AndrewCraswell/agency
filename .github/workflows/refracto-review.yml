@@ -179,6 +179,16 @@ jobs:
           path: ${{ inputs.folder }}/.refracto/cache
           key: &results-key refracto-results-${{ steps.project.outputs.id }}-${{ github.sha }}
           restore-keys: refracto-results-${{ steps.project.outputs.id }}-
+      # Says which stories were unstable in the last runs. For a pull request, it is one of the results above.
+      - &get-history
+        name: Get the unstable stories of earlier runs
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ inputs.folder }}/.refracto/cache/unstable.json
+          key:
+            &history-key refracto-unstable-${{ steps.project.outputs.id }}-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: refracto-unstable-${{ steps.project.outputs.id }}-
       - name: Divide the stories
         id: parts
         working-directory: ${{ inputs.folder }}
@@ -189,12 +199,11 @@ jobs:
           path: ${{ inputs.folder }}/.refracto/storybook
           include-hidden-files: true
           retention-days: 3
-      # The main branch starts without its old images, so that the cache it saves holds no outdated ones.
+      # The main branch needs them, too. When a project ignores small changes, nothing draws the approved image anymore.
       - &get-images
         name: Get the approved images
-        if: github.event_name == 'pull_request'
         uses: actions/cache/restore@v6
-        with:
+        with: &images
           path: ${{ inputs.folder }}/.refracto/images
           key: &images-key >-
             refracto-images-${{ steps.project.outputs.id }}-${{ hashFiles(format('{0}/.refracto/baselines/*.json',
@@ -218,6 +227,19 @@ jobs:
         if: steps.parts.outputs.parts == '["1/1"]'
         working-directory: ${{ inputs.folder }}
         run: refracto ci merge
+      # Otherwise, the cache would grow with each image that anyone ever approved.
+      - name: Leave out images that nothing needs anymore
+        if: always() && steps.parts.outputs.parts == '["1/1"]' && github.event_name == 'push'
+        working-directory: ${{ inputs.folder }}/.refracto
+        run: &leave-out-old-images |
+          mkdir -p images
+          # The approved images, the results, and the run name the ones they need.
+          { grep --recursive --no-filename --only-matching --extended-regexp '[0-9a-f]{64}' baselines cache runs || true; } |
+            sort --unique > "$RUNNER_TEMP/needed-images"
+          if [ -s "$RUNNER_TEMP/needed-images" ]; then
+            find images -type f | { grep --invert-match --fixed-strings --file "$RUNNER_TEMP/needed-images" || true; } |
+              xargs --no-run-if-empty rm
+          fi
       - name: Keep the approved images for pull requests
         if: always() && steps.parts.outputs.parts == '["1/1"]' && github.event_name == 'push'
         uses: actions/cache/save@v6
@@ -230,6 +252,12 @@ jobs:
         with: &results-to-keep
           path: ${{ inputs.folder }}/.refracto/cache
           key: *results-key
+      - name: Keep the unstable stories for later runs
+        if: always() && steps.parts.outputs.parts == '["1/1"]' && github.event_name == 'push'
+        uses: actions/cache/save@v6
+        with: &history-to-keep
+          path: ${{ inputs.folder }}/.refracto/cache/unstable.json
+          key: *history-key
 
   capture-part:
     name: Capture ${{ matrix.part }}
@@ -270,6 +298,7 @@ jobs:
         with:
           path: ${{ inputs.folder }}/.refracto/cache
           key: ${{ needs.capture.outputs.results }}
+      - *get-history
       - name: Capture the stories
         working-directory: ${{ inputs.folder }}
         env:
@@ -316,6 +345,12 @@ jobs:
         with:
           pattern: refracto-part-*-of-${{ needs.capture.outputs.id }}
           path: ${{ inputs.folder }}/.refracto/parts
+      # The parts only have the images that are new, and this machine saves all of them.
+      - name: Get the approved images
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@v6
+        with: *images
+      - *get-history
       # Comparing deletes the parts, so this comes first. There are no results when accessibility checks are off.
       - name: Join the accessibility results
         if: github.event_name == 'push'
@@ -330,6 +365,10 @@ jobs:
       - name: Compare with the approved images
         working-directory: ${{ inputs.folder }}
         run: refracto ci merge
+      - name: Leave out images that nothing needs anymore
+        if: always() && github.event_name == 'push'
+        working-directory: ${{ inputs.folder }}/.refracto
+        run: *leave-out-old-images
       - name: Keep the approved images for pull requests
         if: always() && github.event_name == 'push'
         uses: actions/cache/save@v6
@@ -338,3 +377,7 @@ jobs:
         if: always() && github.event_name == 'push'
         uses: actions/cache/save@v6
         with: *results-to-keep
+      - name: Keep the unstable stories for later runs
+        if: always() && github.event_name == 'push'
+        uses: actions/cache/save@v6
+        with: *history-to-keep

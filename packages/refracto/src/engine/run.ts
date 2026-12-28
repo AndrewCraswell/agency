@@ -1,4 +1,5 @@
 import { once } from "es-toolkit"
+import { DEFAULT_CHECKS, type Checks } from "../checks.ts"
 import type { BaselineManifest, BaselineScope } from "../contracts/baselines.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { FarmSession } from "../contracts/captureFarm.ts"
@@ -8,6 +9,7 @@ import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import type { StabilizerSettings } from "../contracts/stabilizer.ts"
 import { describeRules } from "./accessibility.ts"
+import { applyChecks, type UnstableRun } from "./applyChecks.ts"
 import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
 import { identifySettings } from "./captureSettings.ts"
 import type { PlannedStory } from "./captureStories.ts"
@@ -71,6 +73,10 @@ export interface RunOptions {
   farm?: FarmSession
   blobs: BlobStore
   records: RecordStore
+  /** What the project's settings let pass. Nothing when left out. */
+  checks?: Checks
+  /** The runs before this one, the newest first, to find stories that are often unstable. */
+  unstableRuns?: readonly UnstableRun[]
   onStart?(plan: RunPlan): void
   /** Receives each result as it finishes, before the run looks for stories that earlier runs found unstable. */
   onResult?(this: void, result: StoryResult): void
@@ -97,7 +103,11 @@ export interface RunPlan {
 
 /** Captures the stories, compares each one with its baseline, and saves the run. */
 export async function runStorybook(options: RunOptions): Promise<RunRecord> {
-  const { buildDir, modes, onlyChangedSince: since, onlyStories, part, records } = options
+  const { buildDir, modes, onlyChangedSince: since, onlyStories, part, records, onResult } = options
+
+  const letPass = (results: readonly StoryResult[]) =>
+    applyChecks(results, options.checks ?? DEFAULT_CHECKS, options.unstableRuns)
+
   const startedAt = new Date()
   const everyStory = planCaptures(await readStories(buildDir), modes)
 
@@ -187,7 +197,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
 
     const captured = await crew.capture(planStories(selection.toCapture), {
       rest: selection.rest && starting.then(({ rest }) => rest),
-      ...(options.onResult && { onResult: options.onResult })
+      ...(onResult && { onResult: (result) => letPass([result]).forEach((passed) => onResult(passed)) })
     })
 
     const { unaffected, workers } = await starting
@@ -204,7 +214,12 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       ...(!onlyStories && (!part || part.index === 1) ? findRemovedStories(manifest, wholePlan) : [])
     ]
 
-    const allResults = [...results, ...others].map(leaveOutDetails).toSorted((a, b) => compareText(a.key, b.key))
+    const compared = [...results, ...others]
+
+    const allResults = letPass(compared)
+      .map(leaveOutDetails)
+      .toSorted((a, b) => compareText(a.key, b.key))
+
     const traces = [...captured.traces.values()]
 
     const run: RunRecord = {
@@ -235,7 +250,8 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const captures =
       unaffected.length === 0 && !onlyStories
         ? saveCaptures({
-            run,
+            // A later run can have other settings, so it needs to know what the stories really looked like.
+            run: { ...run, results: compared },
             conditions,
             fingerprints: (await readCode()).fingerprints,
             requestedFiles: await readFiles(captured.requestedFiles, buildDir),
