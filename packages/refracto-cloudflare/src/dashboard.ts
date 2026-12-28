@@ -140,7 +140,10 @@ export function createDashboard(options: DashboardOptions) {
       return null
     }
 
-    const read = async () => (teamId ? lists.loadTeam(look, teamId) : lists.list(look, searchParams.get("text") ?? ""))
+    const path = searchParams.get("repository")
+    const repository = path === null ? null : { host: searchParams.get("host"), path }
+    const filter = { text: searchParams.get("text") ?? "", repository }
+    const read = async () => (teamId ? lists.loadTeam(look, teamId) : lists.list(look, filter))
 
     const answer = await attempted(read())
 

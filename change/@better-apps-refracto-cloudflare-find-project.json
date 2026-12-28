@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "The list of projects can be asked for those of one repository.",
+  "packageName": "@better-apps/refracto-cloudflare",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

@@ -8,8 +8,8 @@ const accountSchema = z.object({ id: z.string(), name: z.string(), email: z.stri
 export type Account = z.infer<typeof accountSchema>
 
 /** Asks the dashboard whose sign-in this is. Fails when it doesn't count any more. */
-export async function readAccount({ address, token }: SavedSignIn): Promise<Account> {
-  const response = await askDashboard(address, "/auth/account", { token })
+export async function readAccount({ address, token }: SavedSignIn, timeoutMs?: number): Promise<Account> {
+  const response = await askDashboard(address, "/auth/account", { token, timeoutMs })
 
   if (response.status === 401) {
     throw new CommandError("Your sign-in has ended.", {

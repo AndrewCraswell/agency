@@ -27,9 +27,9 @@ beforeEach(async () => {
   await records.addOrganization({ id: "fabrikam", workosId: "org_fabrikam", name: "Fabrikam" })
 })
 
-async function addProject(name: string, state: Partial<ProjectState> = {}, organizationId = "contoso") {
-  const place = { host: "github.com", repositoryId: name, repository: `${organizationId}/${name}`, folder: "" }
-  const id = (await records.addProject({ organizationId, name, ...place, isOpenToEveryone: true }))!
+async function addProject(name: string, state: Partial<ProjectState> = {}, organizationId = "contoso", place = {}) {
+  const usual = { host: "github.com", repositoryId: name, repository: `${organizationId}/${name}`, folder: "" }
+  const id = (await records.addProject({ organizationId, name, ...usual, isOpenToEveryone: true, ...place }))!
   await records.saveState(id, { ...NO_RUNS, ...state })
 
   return id
@@ -56,7 +56,7 @@ it("shows the first three projects of each team, by what they need", async () =>
   ]
 
   const team = await records.addTeam({ organizationId: "contoso", name: "Cards", projects: cards })
-  const [organization] = await lists.list(LOOK, "")
+  const [organization] = await lists.list(LOOK)
 
   expect(organization!.teams.map(namesIn)).toEqual([["Cards", 5, ["open", "broken", "new"]]])
   expect(namesIn((await lists.loadTeam(LOOK, team))!)).toEqual(["Cards", 5, ["open", "broken", "new", "recent", "old"]])
@@ -66,7 +66,7 @@ it("starts with someone's own teams, and ends with what is in no team", async ()
   const [cart, search, blog] = [await addProject("cart"), await addProject("search"), await addProject("blog")]
   await records.addTeam({ organizationId: "contoso", name: "Cart", projects: [cart] })
   await records.addTeam({ organizationId: "contoso", name: "Search", projects: [search, cart], people: [ADA.id] })
-  const [organization] = await lists.list({ ...LOOK, openId: blog }, "")
+  const [organization] = await lists.list({ ...LOOK, openId: blog })
 
   expect(organization!.teams.map(namesIn)).toEqual([
     ["Search", 2, ["cart", "search"]],
@@ -86,7 +86,7 @@ it("tells what is in no team apart when someone works in two organizations", asy
     await addProject(`${organization} blog`, {}, organization)
   }
 
-  const organizations = await lists.list(LOOK, "")
+  const organizations = await lists.list(LOOK)
   const [ofContoso, ofFabrikam] = organizations.map(({ teams }) => teams.at(-1)!.id)
 
   expect(await lists.loadTeam(LOOK, ofContoso!)).toMatchObject({
@@ -103,7 +103,7 @@ it("searches in the names of projects, repositories, and teams", async () => {
   const [cart, search] = [await addProject("cart"), await addProject("search")]
   await records.addTeam({ organizationId: "contoso", name: "Checkout", projects: [cart, search] })
 
-  const find = async (text: string) => (await lists.list(LOOK, text))[0]!.teams.map(namesIn)
+  const find = async (text: string) => (await lists.list(LOOK, { text }))[0]!.teams.map(namesIn)
 
   expect(await find("CART")).toEqual([["Checkout", 1, ["cart"]]])
   expect(await find("contoso/sea")).toEqual([["Checkout", 1, ["search"]]])
@@ -112,7 +112,7 @@ it("searches in the names of projects, repositories, and teams", async () => {
 })
 
 it("leads whoever can create projects to the setup of one that nobody has run", async () => {
-  const isSettingUp = async () => (await lists.list(LOOK, ""))[0]!.projects.map((project) => project.isSettingUp)
+  const isSettingUp = async () => (await lists.list(LOOK))[0]!.projects.map((project) => project.isSettingUp)
   const id = await addProject("counted", { isSettingUp: true })
 
   expect(await isSettingUp()).toEqual([true])
@@ -135,5 +135,35 @@ it("leads nobody to the setup of a project that they were only invited to", asyn
   await records.saveState(id, { ...NO_RUNS, isSettingUp: true })
   await records.inviteGuest(id, ADA.email, "reviewer")
 
-  expect((await lists.list(LOOK, ""))[0]!.projects).toMatchObject([{ name: "secret", isSettingUp: false }])
+  expect((await lists.list(LOOK))[0]!.projects).toMatchObject([{ name: "secret", isSettingUp: false }])
+})
+
+it("finds every project of a repository, and only those that the person can open", async () => {
+  const inShop = (folder: string) => ({ repositoryId: "shop", repository: "Contoso/shop", folder })
+  const projects: string[] = []
+
+  for (const name of ["app", "blog", "cart", "docs"]) {
+    projects.push(await addProject(name, {}, "contoso", inShop(name)))
+  }
+
+  roles.set("org_contoso", "viewer")
+  await addProject("shopping")
+  await addProject("secret", {}, "contoso", { ...inShop("secret"), isOpenToEveryone: false })
+  await addProject("elsewhere", {}, "contoso", { ...inShop("app"), host: "git.contoso.example" })
+
+  const find = async (host: string | null) => {
+    const [organization] = await lists.list(LOOK, { repository: { host, path: "contoso/Shop" } })
+
+    return [...organization!.projects, ...organization!.teams.flatMap((team) => team.projects)]
+      .map(({ name, folder }) => `${name} in ${folder}`)
+      .toSorted((first, second) => first.localeCompare(second))
+  }
+
+  const all = ["app in app", "blog in blog", "cart in cart", "docs in docs"]
+  expect(await find("GitHub.com")).toEqual(all)
+  expect(await find("gitlab.com")).toEqual([])
+  expect(await find(null)).toEqual([...all, "elsewhere in app"])
+
+  await records.addTeam({ organizationId: "contoso", name: "Shop", projects })
+  expect(await find("github.com")).toEqual(all)
 })
