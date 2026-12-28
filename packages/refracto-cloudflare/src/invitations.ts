@@ -1,10 +1,10 @@
 import type { CompanyInvitation } from "@better-apps/refracto/review/model"
 import type { WorkOS } from "@workos-inc/node"
 import type { CompanyRecords, Invited } from "./companyRecords.ts"
+import { givePlace } from "./givePlace.ts"
 import { answerPage, findInvitation } from "./invitationLink.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
-import { readRole } from "./workosMembers.ts"
 
 export interface InvitationsOptions {
   workos: Pick<WorkOS, "userManagement">
@@ -43,21 +43,16 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
       : { state: "forSomeoneElse", invited }
   }
 
-  /** WorkOS gives the role that the email was sent with, and an admin can have chosen another one since. */
-  async function givePlace({ workosOrganizationId: organizationId, role }: Invited, userId: string): Promise<void> {
-    const { data } = await users.listOrganizationMemberships({ organizationId, userId, statuses: ["active"] })
-    const [membership] = data
-
-    if (!membership) {
-      await users.createOrganizationMembership({ organizationId, userId, roleSlug: role })
-    } else if (readRole(membership) !== role) {
-      await users.updateOrganizationMembership(membership.id, { roleSlug: role })
-    }
-  }
-
-  /** An admin can choose another role while this gives the old one. Nobody is in the company before it has the newest one. */
+  /**
+   * WorkOS gives the role that the email was sent with, and an admin can have chosen another one since, or choose it during this.
+   * Nobody is in the company before they have the newest one. A guest gets no place in it.
+   */
   async function join(invited: Invited, person: Reviewer): Promise<void> {
-    await givePlace(invited, person.id)
+    const { workosOrganizationId: organizationId, role, projectId } = invited
+
+    if (projectId === null) {
+      await givePlace(workos, { organizationId, userId: person.id, role })
+    }
 
     if (await records.acceptInvitation(invited, person)) {
       return

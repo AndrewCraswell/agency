@@ -15,6 +15,13 @@
       "when": 1798461046349,
       "tag": "0001_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798464552672,
+      "tag": "0002_guests",
+      "breakpoints": true
     }
   ]
 }
