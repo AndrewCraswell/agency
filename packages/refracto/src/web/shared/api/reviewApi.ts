@@ -197,7 +197,10 @@ export const reviewApi = createApi({
       query: () => "/settings/reviews",
       providesTags: ["ReviewSettings"]
     }),
-    findPeople: build.query<PeopleSearch, string>({ query: (text) => ({ url: "/people", params: { text } }) }),
+    findPeople: build.query<PeopleSearch, string>({
+      query: (text) => ({ url: "/people", params: { text } }),
+      providesTags: ["CompanyPeople"]
+    }),
     getPerson: build.query<SomeoneDetails, string>({ query: (id) => `/people/${encodeURIComponent(id)}` }),
     getGroup: build.query<PeopleGroupDetails, string>({ query: (id) => `/groups/${encodeURIComponent(id)}` }),
     search: build.query<SearchResults, SearchQuery>({

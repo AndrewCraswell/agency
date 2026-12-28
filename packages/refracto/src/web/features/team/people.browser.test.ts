@@ -153,6 +153,32 @@ describe("a guest", () => {
     await expect.poll(async () => (await findIn(source, "cecil@fabrikam.com"))?.guestOf).toBeNull()
   })
 
+  it("can be found for a team right after that", async () => {
+    const { page } = await openApp("/team/booking")
+    const dialog = page.getByRole("dialog")
+
+    async function findCecil() {
+      await page.getByRole("button", { name: "Add people" }).click()
+      await dialog.getByRole("searchbox", { name: "Find a person" }).fill("cecil")
+    }
+
+    await findCecil()
+    await expect.poll(isShown(dialog.getByText("Nothing is called “cecil”"))).toBe(true)
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+
+    await page.getByRole("button", { name: "Back to teams" }).click()
+    await page.getByRole("tab", { name: "People" }).click()
+    await page.getByRole("button", { name: "More for Cecil Folk" }).click()
+    await page.getByRole("menuitem", { name: "Make member" }).click()
+    await dialog.getByRole("button", { name: "Make member" }).click()
+    await expect.poll(() => dialog.count()).toBe(0)
+
+    await page.getByRole("tab", { name: "Teams" }).click()
+    await page.getByRole("button", { name: "Booking" }).click()
+    await findCecil()
+    await expect.poll(isShown(dialog.getByRole("checkbox", { name: "Cecil Folk" }))).toBe(true)
+  })
+
   it("counts as a member after that, in teams and as an admin", async () => {
     const source = createDemoSource()
     await source.changeCompanyPerson("cecil", { isGuest: false })
