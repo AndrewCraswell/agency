@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonItem } from "@fluentui/react-components"
+import { mergeClasses, Skeleton, SkeletonItem } from "@fluentui/react-components"
 import { ProjectHeaderSkeleton } from "../../../../shared/components/ProjectHeader/ProjectHeader.tsx"
 import { CardsSkeleton } from "../../../../shared/components/skeletons/CardsSkeleton.tsx"
 import { SkeletonLine } from "../../../../shared/components/skeletons/SkeletonLine.tsx"
@@ -14,7 +14,7 @@ export function FirstPicturesSkeleton() {
   return (
     <>
       <ProjectHeaderSkeleton back={BACK_TO_RUNS} />
-      <div className={classes.page}>
+      <div className={mergeClasses(classes.page, classes.still)}>
         <Skeleton aria-hidden className={classes.top}>
           <span className={classes.loadingWords}>
             <SkeletonLine width="160px" height={28} />
