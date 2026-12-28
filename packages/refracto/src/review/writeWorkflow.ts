@@ -55,6 +55,48 @@ export function writeWorkflow(options: WorkflowOptions): WorkflowLine[] {
   ]
 }
 
+/**
+ * The whole file as it should be. When it has this project's job already, only the place where its pictures are taken
+ * changes, so nobody loses what they added to the job.
+ */
+export function updateWorkflow(options: WorkflowOptions): string {
+  const { existing } = options
+  const text = (existing && changeCaptureOn(existing, options)) ?? joinLines(writeWorkflow(options))
+
+  // Otherwise, a pull request would change each line of the file.
+  return existing?.includes("\r\n") ? text.replaceAll(/\r?\n/g, "\r\n") : text
+}
+
+/** Returns null when no job belongs to the project. */
+function changeCaptureOn(file: string, { dashboardUrl, captureOn }: WorkflowOptions): string | null {
+  const lines = file.split(/\r?\n/)
+  const at = lines.findIndex((line) => dashboardUrl !== null && readSetting(line, "dashboard") === dashboardUrl)
+  const indent = /^\s+/.exec(lines[at] ?? "")?.[0]
+
+  if (indent === undefined) {
+    return null
+  }
+
+  // The settings of a job stand together. A longer one goes on in lines that are further in.
+  const isOutside = (line: string) => line.trim() !== "" && !line.startsWith(indent)
+  const start = lines.findLastIndex((line, index) => index < at && isOutside(line)) + 1
+  const next = lines.findIndex((line, index) => index > at && isOutside(line))
+  const end = next === -1 ? lines.length : next
+
+  const old = lines.findIndex((line, index) => index >= start && index < end && line.startsWith(`${indent}capture-on:`))
+
+  const setting = captureOn === null ? [] : [`${indent}capture-on: ${quote(captureOn)}`]
+
+  return (old === -1 ? lines.toSpliced(at + 1, 0, ...setting) : lines.toSpliced(old, 1, ...setting)).join("\n")
+}
+
+/** Reads a setting that fits on its line, with or without quotes. */
+function readSetting(line: string, name: string): string | null {
+  const [, key, , value = null] = /^\s+([\w-]+):\s*(["']?)(.*?)\2\s*(?:\s#.*)?$/.exec(line) ?? []
+
+  return key === name ? value : null
+}
+
 export function joinLines(lines: readonly WorkflowLine[]): string {
   return `${lines.map(({ text }) => text).join("\n")}\n`
 }

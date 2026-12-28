@@ -11,7 +11,8 @@ export interface Proposal {
   branch: string
   mainBranch: string
   path: string
-  text: string
+  /** Gets the file as it is on the branch, where people may have changed it. Null when there is none. */
+  write(this: void, existing: string | null): string
   /** Of the pull request, and of the commit. */
   title: string
   description: string

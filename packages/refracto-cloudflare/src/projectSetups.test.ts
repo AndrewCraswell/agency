@@ -167,8 +167,9 @@ describe("the pull request", () => {
       path: ".github/workflows/refracto.yml",
       title: "Add Refracto"
     })
-    expect(proposal?.text).toContain("      capture-on: refracto\n")
-    expect(proposal?.text).toContain(`dashboard: ${ADDRESS}/projects/${shop}`)
+    const text = proposal?.write(null)
+    expect(text).toContain("      capture-on: refracto\n")
+    expect(text).toContain(`dashboard: ${ADDRESS}/projects/${shop}`)
   })
 
   it("adds a job to the file that another project has, and keeps its line breaks", async () => {
@@ -177,7 +178,7 @@ describe("the pull request", () => {
 
     await openPullRequest("ada", null)
 
-    const text = proposed[0]?.[2].text ?? ""
+    const text = proposed[0]?.[2].write(file) ?? ""
     expect(proposed[0]?.[2].title).toBe("Add Shop to Refracto")
     expect(text.startsWith(file)).toBe(true)
     expect(text).toContain("\r\n  shop:\r\n")

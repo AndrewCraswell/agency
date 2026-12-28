@@ -15,7 +15,7 @@ import type {
 } from "@better-apps/refracto/review/model"
 import { workflowChoiceSchema } from "@better-apps/refracto/review/schemas"
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
-import { joinLines, writeWorkflow } from "@better-apps/refracto/review/writeWorkflow"
+import { updateWorkflow } from "@better-apps/refracto/review/writeWorkflow"
 import { attempted } from "./attempted.ts"
 import { isCaptureService } from "./captureService.ts"
 import type { Members } from "./members.ts"
@@ -175,14 +175,12 @@ export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
     const { project, repositories, proposals } = opened
     const setup = await readSetup(opened)
     const { name, repository, workflowFile: existing, mainBranch, dashboardUrl } = setup
-    const text = joinLines(writeWorkflow({ ...setup, ...choice, existing }))
 
     const result = await proposals.open({
       branch: branchOf(project),
       mainBranch,
       path: WORKFLOW_PATH,
-      // Otherwise, the pull request would change each line of the file.
-      text: existing?.includes("\r\n") ? text.replaceAll("\n", "\r\n") : text,
+      write: (current) => updateWorkflow({ ...setup, ...choice, existing: current }),
       title: existing === null ? "Add Refracto" : `Add ${name} to Refracto`,
       description: `Refracto takes a picture of each story in every pull request, and shows what changed.\n\n[Open the project](${dashboardUrl})`
     })

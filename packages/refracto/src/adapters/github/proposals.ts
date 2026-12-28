@@ -123,7 +123,7 @@ export function githubProposals(options: GithubApiOptions): Proposals {
     }
   }
 
-  async function saveFile({ branch, path, text, title }: Proposal): Promise<void> {
+  async function saveFile({ branch, path, write, title }: Proposal): Promise<void> {
     const response = await send(`contents/${addressOf(path)}?ref=${encodeURIComponent(branch)}`)
     const isNew = response.status === NOT_FOUND
 
@@ -133,7 +133,10 @@ export function githubProposals(options: GithubApiOptions): Proposals {
 
     const before = isNew ? null : fileSchema.parse(await response.json())
 
-    if (before && Buffer.from(before.content, "base64").toString("utf8") === text) {
+    const existing = before && Buffer.from(before.content, "base64").toString("utf8")
+    const text = write(existing)
+
+    if (existing === text) {
       return
     }
 

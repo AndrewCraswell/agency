@@ -10,11 +10,13 @@ const HEAD = "/repos/ada/shop"
 const PULL_REQUEST = { title: "Add Refracto", number: 412, html_url: "https://github.example/ada/shop/pull/412" }
 const LINK = { title: "Add Refracto", number: 412, url: PULL_REQUEST.html_url }
 
+const TEXT = "name: Refracto – new\n"
+
 const PROPOSAL: Proposal = {
   branch: "refracto-setup-1",
   mainBranch: "release/next",
   path: FILE,
-  text: "name: Refracto – new\n",
+  write: () => TEXT,
   title: "Add Refracto",
   description: "Takes pictures."
 }
@@ -83,7 +85,7 @@ describe("opening a pull request", () => {
     expect(await github.open(PROPOSAL)).toEqual({ kind: "opened", pullRequest: LINK })
     expect(changes).toEqual([
       [ADD_BRANCH, { ref: "refs/heads/refracto-setup-1", sha: "sha-of-main" }],
-      [SAVE, { message: "Add Refracto", content: base64(PROPOSAL.text), branch: "refracto-setup-1" }],
+      [SAVE, { message: "Add Refracto", content: base64(TEXT), branch: "refracto-setup-1" }],
       [OPEN, { title: "Add Refracto", body: "Takes pictures.", head: "refracto-setup-1", base: "release/next" }]
     ])
   })
@@ -97,6 +99,16 @@ describe("opening a pull request", () => {
     expect(changes[1]).toMatchObject([SAVE, { sha: "sha-of-file" }])
   })
 
+  it("starts from what the branch has, where someone may have changed the file", async () => {
+    answers[FIND] = { body: [PULL_REQUEST] }
+    answers[READ] = { body: { sha: "sha-of-file", content: base64("name: Ada’s\n") } }
+    const github = await openGithub()
+
+    await github.open({ ...PROPOSAL, write: (existing) => `${existing}on: push\n` })
+
+    expect(changes[0]).toMatchObject([SAVE, { content: base64("name: Ada’s\non: push\n") }])
+  })
+
   it("brings an open one up to date, and leaves its branch where it is", async () => {
     answers[FIND] = { body: [PULL_REQUEST] }
     answers[READ] = { body: { sha: "sha-of-file", content: base64("name: Refracto\n") } }
@@ -108,7 +120,7 @@ describe("opening a pull request", () => {
 
   it("changes nothing when the open one has the same file", async () => {
     answers[FIND] = { body: [PULL_REQUEST] }
-    answers[READ] = { body: { sha: "sha-of-file", content: base64(PROPOSAL.text) } }
+    answers[READ] = { body: { sha: "sha-of-file", content: base64(TEXT) } }
     const github = await openGithub()
 
     expect(await github.open(PROPOSAL)).toEqual({ kind: "opened", pullRequest: LINK })
