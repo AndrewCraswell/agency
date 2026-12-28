@@ -1,7 +1,7 @@
 import { plural } from "@better-apps/refracto/plural"
 import type { Terminal } from "../terminal/terminal.ts"
 import { LOGO_PIXELS } from "./drawIntro.ts"
-import { createPage, type NextCommand } from "./page.ts"
+import { createPage, wrap, type NextCommand } from "./page.ts"
 import { mixSpectrum, paintPixels, type Pixel } from "./paint.ts"
 
 export interface ReviewEndView {
@@ -58,12 +58,12 @@ export function drawReviewEnd(view: ReviewEndView, terminal: Terminal): string {
   }
 
   for (const { id, reason } of ignored) {
-    const text = `${done} Ignored the accessibility issues of ${style.bold(id)}`
+    const text = `Ignored the accessibility issues of ${style.bold(id)}`
 
     if (page.size === "narrow") {
-      page.sentence(text)
+      wrap(text, page.width - 2).forEach((part, index) => page.line(`${index === 0 ? done : " "} ${part}`))
     } else {
-      page.line(text, style.text(reason, "dim"))
+      page.line(`${done} ${text}`, style.text(reason, "dim"))
     }
   }
 

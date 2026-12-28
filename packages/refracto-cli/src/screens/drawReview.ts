@@ -506,7 +506,7 @@ function drawIssue(page: Page, { elements, html, impact, rule, standard, title }
   const { label, tone } = IMPACTS[toImpact(impact)]
   const tag = style.tag(label, tone)
   const isNarrow = page.size === "narrow"
-  const space = isNarrow ? "  " : " ".repeat(Math.max(1, IMPACT_COLUMNS - measure(tag)))
+  const space = " ".repeat(Math.max(1, IMPACT_COLUMNS - measure(tag)))
   const source = isNarrow ? "" : style.text(standard ? `${rule}, ${standard}` : rule, "dim")
   const more = elements > 1 ? ` and ${plural(elements - 1, "more element")}` : ""
   page.line(`${tag}${space}${style.bold(title)}`, source)
