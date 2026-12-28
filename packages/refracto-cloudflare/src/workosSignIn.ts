@@ -27,8 +27,10 @@ const SESSION_SECONDS = 30 * 24 * 60 * 60
 /** As long as WorkOS's codes work. */
 const ATTEMPT_SECONDS = 10 * 60
 
+const GITHUB = "GitHubOAuth"
+
 const PROVIDERS = new Map([
-  ["/auth/github", "GitHubOAuth"],
+  ["/auth/github", GITHUB],
   ["/auth/google", "GoogleOAuth"]
 ])
 
@@ -77,6 +79,8 @@ export interface WorkosSignInOptions {
   secret: string
   /** Hears who has just signed in, with the name that they have now. */
   onSignIn?(this: void, person: { id: string; name: string; email: string }): Promise<void>
+  /** Where someone who signed in with GitHub goes first, on their way to `page`. */
+  afterGithub?(this: void, page: string): string
 }
 
 interface OpenSession {
@@ -88,7 +92,7 @@ interface OpenSession {
  * Signs people in with GitHub, Google, or a code by email. WorkOS knows the people, and the app shows the pages. The session
  * is an encrypted cookie. It holds a pass that works for a few minutes, and a key to ask WorkOS for the next one.
  */
-export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignInOptions): SignIn {
+export function workosSignIn({ address, workos, secret, onSignIn, afterGithub }: WorkosSignInOptions): SignIn {
   const { userManagement: users } = workos
   const session = { sealSession: true, cookiePassword: secret }
   /** Requests that left with the old cookie can use what an earlier one got. */
@@ -112,7 +116,7 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
       redirectUri: `${address}/auth/callback`
     })
 
-    return redirect(url, [writeAttempt({ page, state, codeVerifier })])
+    return redirect(url, [writeAttempt({ page, provider, state, codeVerifier })])
   }
 
   async function comeBack(request: Request, { searchParams }: URL): Promise<Response> {
@@ -120,6 +124,7 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
     const page = findPage(attempt.get("page"), address)
     const code = searchParams.get("code")
     const codeVerifier = attempt.get("codeVerifier")
+    const goFirst = attempt.get("provider") === GITHUB ? afterGithub : undefined
 
     if (searchParams.get("error") === SIGN_UP_NOT_ALLOWED) {
       return redirect(signInPage(page, { problem: "no-account" }), [forget(ATTEMPT)])
@@ -134,11 +139,11 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
     )
 
     if (!(answer instanceof Error)) {
-      return redirect(page, [keepSession(answer), forget(ATTEMPT)])
+      return redirect(goFirst?.(page) ?? page, [keepSession(answer), forget(ATTEMPT)])
     }
 
     if (answer instanceof AuthenticationException && answer.code === "email_verification_required") {
-      return askToConfirm(page, answer)
+      return askToConfirm(page, answer, goFirst !== undefined)
     }
 
     if (needsInvitation(answer)) {
@@ -156,7 +161,11 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
   }
 
   /** WorkOS has just sent a code to the address that GitHub or Google named. */
-  async function askToConfirm(page: string, { rawData }: AuthenticationException): Promise<Response> {
+  async function askToConfirm(
+    page: string,
+    { rawData }: AuthenticationException,
+    isFromGithub: boolean
+  ): Promise<Response> {
     const verification = await attempted(users.getEmailVerification(String(rawData.email_verification_id)))
 
     if (verification instanceof Error) {
@@ -168,7 +177,9 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
     const { email, userId } = verification
     const pendingToken = rawData.pending_authentication_token ?? ""
 
-    return redirect(signInPage(page, { confirm: "email" }), [writeAttempt({ page, pendingToken, email, userId })])
+    const details = { confirm: "email", ...(isFromGithub && { from: "github" }) }
+
+    return redirect(signInPage(page, details), [writeAttempt({ page, pendingToken, email, userId })])
   }
 
   async function enter(authenticate: () => Promise<AuthenticationResponse>): Promise<AuthenticationResponse> {
