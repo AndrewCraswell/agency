@@ -76,8 +76,12 @@ const ID_LENGTH = 20
 /** How many people the list of projects shows of each team. */
 const MOST_FACES = 3
 
-/** Longer than anything that a request does with an invitation or with someone in a company. */
+/** Longer than one change at WorkOS takes. A claim only gets this old when a request ends without giving it back. */
 const LONGEST_CLAIM_MS = 60_000
+
+const claimable = { invitation: invitations, people: organizations }
+
+type ClaimOf = keyof typeof claimable
 
 /** Can be part of a file's name and of a host's name, and nobody can guess it. */
 export function createId(): string {
@@ -237,7 +241,18 @@ export function companyRecords(database: D1Database) {
   /** Whether no request works on something. */
   const isFree = (busyUntil: AnySQLiteColumn<{ data: Date }>) => or(isNull(busyUntil), lte(busyUntil, new Date()))
 
-  const endOfClaim = () => new Date(Date.now() + LONGEST_CLAIM_MS)
+  async function setClaim(of: ClaimOf, id: string, condition: SQL | undefined): Promise<Date | null> {
+    const table = claimable[of]
+    const until = new Date(Date.now() + LONGEST_CLAIM_MS)
+
+    const claimed = await orm
+      .update(table)
+      .set({ busyUntil: until })
+      .where(and(eq(table.id, id), condition))
+      .returning({ id: table.id })
+
+    return claimed.length > 0 ? until : null
+  }
 
   return {
     async addOrganization(organization: { id: string; workosId: string; name: string }) {
@@ -711,38 +726,26 @@ export function companyRecords(database: D1Database) {
     },
 
     /**
-     * Keeps every other request away from an invitation, because WorkOS and this database can't change in one step. Returns null
-     * when it is gone, and "busy" while another request has it. The time only matters when a request ends without giving it back.
+     * Keeps every other request away from the people of a company, or from an invitation. Returns null when it is gone, or while
+     * another request has it. What it returns belongs to this claim alone, and is needed to renew it or to end it.
      */
-    async claimInvitation(id: string): Promise<Invited | "busy" | null> {
-      const claimed = await orm
-        .update(invitations)
-        .set({ busyUntil: endOfClaim() })
-        .where(and(eq(invitations.id, id), isFree(invitations.busyUntil)))
-        .returning({ id: invitations.id })
+    async claim(of: ClaimOf, id: string): Promise<Date | null> {
+      const { busyUntil } = claimable[of]
 
-      const invited = await findInvitation(id)
-
-      return invited && claimed.length === 0 ? "busy" : invited
+      return setClaim(of, id, isFree(busyUntil))
     },
 
-    /** Keeps every other request away from the people of a company. Returns false while another one has them. */
-    async claimPeople(organizationId: string): Promise<boolean> {
-      const claimed = await orm
-        .update(organizations)
-        .set({ busyUntil: endOfClaim() })
-        .where(and(eq(organizations.id, organizationId), isFree(organizations.busyUntil)))
-        .returning({ id: organizations.id })
-
-      return claimed.length > 0
+    /** Returns null when another request has taken over, because the time was up. */
+    async renewClaim(of: ClaimOf, id: string, until: Date): Promise<Date | null> {
+      return setClaim(of, id, eq(claimable[of].busyUntil, until))
     },
 
-    async releasePeople(organizationId: string) {
-      await orm.update(organizations).set({ busyUntil: null }).where(eq(organizations.id, organizationId))
-    },
-
-    async releaseInvitation(id: string) {
-      await orm.update(invitations).set({ busyUntil: null }).where(eq(invitations.id, id))
+    async endClaim(of: ClaimOf, id: string, until: Date) {
+      const table = claimable[of]
+      await orm
+        .update(table)
+        .set({ busyUntil: null })
+        .where(and(eq(table.id, id), eq(table.busyUntil, until)))
     },
 
     /** Puts someone into the teams that are still there. They can come back after an admin removed them. */

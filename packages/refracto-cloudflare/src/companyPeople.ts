@@ -2,11 +2,10 @@ import type { CompanyPeople, CompanyPerson } from "@better-apps/refracto/review/
 import { companyPersonChangeSchema, newInvitationsSchema } from "@better-apps/refracto/review/schemas"
 import { GenericServerException, NotFoundException, type Invitation, type WorkOS } from "@workos-inc/node"
 import { attempted } from "./attempted.ts"
+import { holdInvitation, holdPeople, INVITATION_BUSY, type ClaimRecords, type Keep } from "./claims.ts"
 import { companyMembers, type CompanyMembersOptions, type Member } from "./companyMembers.ts"
 import type { CompanyRecords, Invited } from "./companyRecords.ts"
 import { readCompanyTeams, type CompanyLook } from "./companyTeams.ts"
-import { holdInvitation, INVITATION_BUSY } from "./holdInvitation.ts"
-import { holdPeople } from "./holdPeople.ts"
 import { notBuilt } from "./notBuilt.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
 import { refuse } from "./sameSite.ts"
@@ -29,20 +28,17 @@ type Choice = Pick<Invited, "email" | "role" | "teamIds">
 
 export interface CompanyPeopleOptions {
   workos: Pick<WorkOS, "userManagement">
-  records: CompanyMembersOptions["records"] &
+  records: ClaimRecords &
+    CompanyMembersOptions["records"] &
     Pick<
       CompanyRecords,
       | "changeInvitation"
       | "changeTeamsOf"
-      | "claimInvitation"
-      | "claimPeople"
       | "deleteInvitation"
       | "findCompanies"
       | "findInvitation"
       | "listTeams"
       | "prolongInvitation"
-      | "releaseInvitation"
-      | "releasePeople"
       | "removePerson"
       | "saveInvitation"
     >
@@ -138,17 +134,20 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
   }
 
   /** WorkOS sends the email. */
-  async function send(look: CompanyLook, choice: Choice): Promise<void> {
+  async function send(look: CompanyLook, choice: Choice, keep: Keep = noClaim): Promise<void> {
     const { company, person } = look
 
-    const ask = () =>
-      users.sendInvitation({
+    async function ask() {
+      await keep()
+
+      return users.sendInvitation({
         email: choice.email,
         organizationId: company.workosOrganizationId,
         roleSlug: choice.role,
         inviterUserId: person.id,
         expiresInDays: DAYS_TO_ANSWER
       })
+    }
 
     const invitation = await ask().catch(async (error: Error) => {
       if (!(error instanceof GenericServerException) || !HAS_PLACE.has(error.code ?? "")) {
@@ -156,7 +155,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       }
 
       // They aren't on the list, so WorkOS only kept what is left of an older invitation, or of someone who was removed.
-      await withdraw(look, choice.email)
+      await withdraw(look, choice.email, keep)
 
       return ask()
     })
@@ -182,12 +181,13 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
   }
 
   /** WorkOS keeps a place in the company for everyone who is invited, and doesn't take it away with the invitation. */
-  async function withdraw({ company }: CompanyLook, email: string): Promise<void> {
+  async function withdraw({ company }: CompanyLook, email: string, keep: Keep = noClaim): Promise<void> {
     const organizationId = company.workosOrganizationId
     const sent = await users.listInvitations({ organizationId, email })
 
     for (const { id, state } of sent.data) {
       if (state === "pending") {
+        await keep()
         await users.revokeInvitation(id)
       }
     }
@@ -202,6 +202,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       })
 
       for (const { id } of places.data) {
+        await keep()
         await users.deleteOrganizationMembership(id)
       }
     }
@@ -211,7 +212,11 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     (await records.findInvitation(id))?.organizationId === company.organizationId
 
   /** Only works on an invitation to the company of the open project. */
-  async function holdOwn(look: CompanyLook, id: string, work: (invited: Invited) => Promise<void>): Promise<Response> {
+  async function holdOwn(
+    look: CompanyLook,
+    id: string,
+    work: (invited: Invited, keep: Keep) => Promise<void>
+  ): Promise<Response> {
     const refuseGone = () => refuse(404, NO_INVITATION)
 
     if (!(await isOwn(look, id))) {
@@ -221,8 +226,8 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     return holdInvitation(records, {
       id,
       refuseGone,
-      async work(invited) {
-        await work(invited)
+      async work(invited, keep) {
+        await work(invited, keep)
 
         return Response.json({})
       }
@@ -231,22 +236,24 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
 
   /** Gives the person the whole time to answer again. */
   const sendAgain = (look: CompanyLook, id: string) =>
-    holdOwn(look, id, async (invited) => {
+    holdOwn(look, id, async (invited, keep) => {
       const invitation = await users.getInvitation(id).catch(nullIfMissing)
 
       if (invitation?.state === "pending") {
+        await keep()
         const { expiresAt } = await users.resendInvitation(id)
         await records.prolongInvitation(id, new Date(expiresAt))
       } else {
         // WorkOS only sends an email once more while the invitation works.
-        await withdraw(look, invited.email)
-        await send(look, invited)
+        await withdraw(look, invited.email, keep)
+        await send(look, invited, keep)
       }
     })
 
   const takeBack = (look: CompanyLook, id: string) =>
-    holdOwn(look, id, async ({ email }) => {
-      await withdraw(look, email)
+    holdOwn(look, id, async ({ email }, keep) => {
+      await withdraw(look, email, keep)
+      await keep()
       await records.deleteInvitation(id)
     })
 
@@ -296,7 +303,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       return changeInvited(look, id, { role, teamIds })
     }
 
-    return holdPeople(records, look.company.organizationId, async () => {
+    return holdPeople(records, look.company.organizationId, async (keep) => {
       const member = await findMember(look, id)
 
       if (!member) {
@@ -308,10 +315,12 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
           return refuse(409, LAST_ADMIN)
         }
 
+        await keep()
         await users.updateOrganizationMembership(member.membershipId, { roleSlug: role })
       }
 
       if (teamIds) {
+        await keep()
         await records.changeTeamsOf(look.company.organizationId, member, teamIds)
       }
 
@@ -324,7 +333,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       return takeBack(look, id)
     }
 
-    return holdPeople(records, look.company.organizationId, async () => {
+    return holdPeople(records, look.company.organizationId, async (keep) => {
       const member = await findMember(look, id)
 
       if (!member) {
@@ -335,6 +344,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
         return refuse(409, LAST_ADMIN)
       }
 
+      await keep()
       // This alone keeps them out. Their place at WorkOS only matters for the next invitation, which clears it.
       await records.removePerson(look.company.organizationId, member)
       const left = await attempted(users.deleteOrganizationMembership(member.membershipId))
@@ -349,6 +359,9 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
 
   return { list, invite, sendAgain, change, remove }
 }
+
+/** For something new, which no other request can know yet. */
+const noClaim: Keep = () => Promise.resolve()
 
 /** WorkOS starts every ID with what it is for. */
 const isInvitation = (id: string) => id.startsWith("invitation_")
