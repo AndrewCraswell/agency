@@ -206,7 +206,7 @@ describe("reviewing a run", () => {
 
   it("opens at the first screenshot to decide on, and goes back to where someone came from", async () => {
     const { page } = await openApp("/runs")
-    await page.getByRole("button", { name: "Continue review" }).first().click()
+    await page.getByRole("link", { name: "Continue review" }).first().click()
     await waitForPictures(page)
 
     expect(pathOf(page)()).toMatch(/^\/runs\/\d+\/[\w-]+$/)
@@ -275,6 +275,25 @@ describe("reviewing a run", () => {
         ]
       })
     )
+  })
+
+  it("has no scrollbar around the note on a screen at 150%", async () => {
+    const { page } = await openApp("/runs/1041", { isScaled: true })
+    await approveAll(page)
+    const note = page.getByRole("textbox", { name: "Note (optional)" })
+    await note.focus()
+
+    const scrollbars = await note.evaluate(async (field) => {
+      const dialog = field.closest('[role="dialog"]')!
+      // The line below the note grows for a moment, and only its full width can be too much.
+      await Promise.all(dialog.getAnimations({ subtree: true }).map(({ finished }) => finished))
+
+      return [...dialog.querySelectorAll<HTMLElement>("*")].flatMap((part) =>
+        getComputedStyle(part).overflowX === "auto" ? [part.offsetHeight - part.clientHeight] : []
+      )
+    })
+
+    expect(scrollbars).toEqual([0])
   })
 
   it("invites someone from the note once the review is sent, even if the dialog was closed in between", async () => {

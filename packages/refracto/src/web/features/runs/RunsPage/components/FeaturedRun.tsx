@@ -4,13 +4,16 @@ import {
   Button,
   Card,
   FluentProvider,
+  mergeClasses,
   ProgressBar,
   Title2,
   webDarkTheme,
   webLightTheme
 } from "@fluentui/react-components"
 import { ArrowRight20Regular } from "@fluentui/react-icons"
+import { useId } from "react"
 import type { RunSummary } from "../../../../../review/model.ts"
+import { useCoverLinkStyles } from "../../../../shared/components/CoverLink/CoverLink.styles.ts"
 import { sheetsOf } from "../../../../shared/components/PictureSheet/PictureSheet.tsx"
 import { PictureSpread } from "../../../../shared/components/PictureSpread/PictureSpread.tsx"
 import { useAge } from "../../../../shared/hooks/useAge.ts"
@@ -34,13 +37,15 @@ const FEWEST_WAITING = 3
 /** The review to do first, led by its real pictures. */
 export function FeaturedRun({ run }: FeaturedRunProps) {
   const classes = useFeaturedRunStyles()
+  const cover = useCoverLinkStyles()
+  const titleId = useId()
   const ageOf = useAge()
-  const { changed, decided, waiting, openRun } = useOpenReview(run)
+  const { changed, decided, waiting, link } = useOpenReview(run)
   const shown = waiting.length >= FEWEST_WAITING ? waiting : run.preview
 
   return (
     <FluentProvider theme={webDarkTheme} className={classes.provider}>
-      <Card aria-label={run.title} focusMode="off" className={classes.card} onClick={openRun}>
+      <Card aria-label={run.title} focusMode="off" className={classes.card}>
         <div className={classes.words}>
           {run.author && (
             <span className={classes.author}>
@@ -49,7 +54,7 @@ export function FeaturedRun({ run }: FeaturedRunProps) {
               <Body1 className={classes.age}>{ageOf(run.startedAt)}</Body1>
             </span>
           )}
-          <Title2 as="h3" className={classes.title}>
+          <Title2 as="h3" id={titleId} className={classes.title}>
             {run.title}
           </Title2>
           <span className={classes.space} />
@@ -68,14 +73,13 @@ export function FeaturedRun({ run }: FeaturedRunProps) {
           )}
           <FluentProvider theme={webLightTheme} className={classes.provider}>
             <Button
+              as="a"
+              {...link}
+              aria-describedby={titleId}
               size="large"
               icon={<ArrowRight20Regular />}
               iconPosition="after"
-              className={classes.action}
-              onClick={(event) => {
-                event.stopPropagation()
-                void openRun()
-              }}
+              className={mergeClasses(classes.action, cover.button)}
             >
               {decided > 0 ? "Continue review" : "Start review"}
             </Button>

@@ -107,7 +107,9 @@ describe("every page", () => {
 async function findProblems(page: Page): Promise<string[]> {
   await page.getByRole("heading", { level: 1 }).waitFor()
   await expect
-    .poll(() => page.locator(".fui-Skeleton, .fui-Spinner:not([data-part=steps] *)").count(), { timeout: 10_000 })
+    .poll(() => page.locator(".fui-Skeleton, .fui-Spinner:not([data-part=steps] *, .fui-Badge *)").count(), {
+      timeout: 10_000
+    })
     .toBe(0)
   await page.waitForLoadState("networkidle")
 

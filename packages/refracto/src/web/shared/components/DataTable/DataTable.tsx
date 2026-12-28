@@ -30,12 +30,11 @@ export interface DataTableProps<Row> {
   rows: readonly Row[]
   columns: readonly DataTableColumn<Row>[]
   getId: (row: Row) => string
-  onOpen?: (row: Row) => void
   sort?: { sortColumn: string; sortDirection: "ascending" | "descending" }
 }
 
-/** A list with columns that people can sort, and rows that open what they describe. */
-export function DataTable<Row>({ label, rows, columns, getId, onOpen, sort }: DataTableProps<Row>) {
+/** A list with columns that people can sort. A `CoverLink` in the first one covers its whole row. */
+export function DataTable<Row>({ label, rows, columns, getId, sort }: DataTableProps<Row>) {
   const classes = useDataTableStyles()
 
   const tableColumns = columns.map(({ id, label: heading, compare, render }) =>
@@ -63,7 +62,6 @@ export function DataTable<Row>({ label, rows, columns, getId, onOpen, sort }: Da
       sortable
       defaultSortState={sort}
       getRowId={getId}
-      focusMode={onOpen ? "row_unstable" : "composite"}
       aria-label={label}
       className={classes.table}
     >
@@ -76,17 +74,13 @@ export function DataTable<Row>({ label, rows, columns, getId, onOpen, sort }: Da
       </DataGridHeader>
       <DataGridBody<Row>>
         {({ item, rowId }) => (
-          <DataGridRow<Row>
-            key={rowId}
-            className={mergeClasses(classes.row, onOpen && classes.link)}
-            onClick={() => onOpen?.(item)}
-            onKeyDown={(event: React.KeyboardEvent) => {
-              if (event.key === "Enter" && event.target === event.currentTarget) {
-                onOpen?.(item)
-              }
-            }}
-          >
-            {({ renderCell, columnId }) => <DataGridCell {...cellOf(columnId)}>{renderCell(item)}</DataGridCell>}
+          <DataGridRow<Row> key={rowId} className={classes.row}>
+            {({ renderCell, columnId }) => (
+              // The arrow keys go to the link itself, and not to the cell around it.
+              <DataGridCell {...cellOf(columnId)} focusMode={columnId === columns[0]?.id ? "none" : "group"}>
+                {renderCell(item)}
+              </DataGridCell>
+            )}
           </DataGridRow>
         )}
       </DataGridBody>

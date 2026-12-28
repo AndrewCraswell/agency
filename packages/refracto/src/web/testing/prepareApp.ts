@@ -17,9 +17,20 @@ export interface OpenAppOptions {
   signIn?: SignInAnswers
   theme?: "dark" | "light"
   width?: number
+  /**
+   * Shows everything at 150%, as many people have it in Windows, and also the scrollbars that tests don't have otherwise.
+   * Only a Chromium of its own draws thin lines as such a screen does.
+   */
+  isScaled?: boolean
 }
 
 const inPackage = (location: string) => fileURLToPath(new URL(`../../../${location}`, import.meta.url))
+
+const launchScaled = (width: number) =>
+  chromium.launch({
+    ignoreDefaultArgs: ["--hide-scrollbars"],
+    args: ["--force-device-scale-factor=1.5", `--window-size=${width},900`]
+  })
 
 /** Builds the app once for a test file, and opens it in Chromium with its own demo project for each test. */
 export function prepareApp() {
@@ -45,12 +56,19 @@ export function prepareApp() {
   }, 60_000)
 
   return async function openApp(url: string, options: OpenAppOptions = {}) {
-    const { theme = "light", width = 1440, signIn = createDemoSignIn() } = options
+    const { theme = "light", width = 1440, isScaled = false, signIn = createDemoSignIn() } = options
     const source: ReviewSource = { ...createDemoSource(), ...options.source }
     const server = await serveReview({ source, signIn, appDir, port: 0 })
-    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" })
+    const scaledBrowser = isScaled ? await launchScaled(width) : null
+
+    const context = await (scaledBrowser ?? browser).newContext({
+      viewport: scaledBrowser ? null : { width, height: 900 },
+      reducedMotion: "reduce"
+    })
+
     onTestFinished(async () => {
       await context.close()
+      await scaledBrowser?.close()
       await server.close()
     })
     const preferences = JSON.stringify({ theme })

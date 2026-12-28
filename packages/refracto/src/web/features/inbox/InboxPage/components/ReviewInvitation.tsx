@@ -25,7 +25,7 @@ const PLACES = [
 /** A run that waits for this person, led by its pictures. One press starts the review. */
 export function ReviewInvitation({ run, heading }: ReviewInvitationProps) {
   const classes = useReviewInvitationStyles()
-  const { decided, openRun } = useOpenReview(run)
+  const { decided, link } = useOpenReview(run)
   const isWaiting = useMyAnswer(run) === null && run.outcome === "review"
   const continueLabel = decided > 0 ? "Continue review" : "Start review"
 
@@ -56,7 +56,7 @@ export function ReviewInvitation({ run, heading }: ReviewInvitationProps) {
             </span>
           </span>
           <FluentProvider theme={webLightTheme} className={classes.action}>
-            <Button size="large" icon={<ArrowRight20Regular />} iconPosition="after" onClick={openRun}>
+            <Button as="a" {...link} size="large" icon={<ArrowRight20Regular />} iconPosition="after">
               {isWaiting ? continueLabel : "Open the run"}
             </Button>
           </FluentProvider>

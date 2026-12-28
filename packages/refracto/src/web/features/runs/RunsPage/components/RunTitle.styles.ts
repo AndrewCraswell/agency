@@ -23,7 +23,8 @@ export const useRunTitleStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
     [PHONE]: { display: "none" }
   },
-  pullRequest: { flex: "none" },
+  // Above the link that covers the row.
+  pullRequest: { position: "relative", zIndex: "1", flex: "none" },
   branch: { display: "flex", alignItems: "center", gap: "4px", minWidth: "0" },
   branchIcon: { flex: "none" }
 })
