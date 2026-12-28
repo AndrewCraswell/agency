@@ -19,8 +19,10 @@ import { attempted } from "./attempted.ts"
 import { closedRuns, type OpenRun } from "./closedRuns.ts"
 import type { SavedState } from "./database/schema.ts"
 import { readLastSteps } from "./lastSteps.ts"
-import { manualRuns, refuseStart, startsRuns } from "./manualRuns.ts"
+import { manualRuns, STARTING, startsRuns } from "./manualRuns.ts"
+import { refuseTask, type Task } from "./ownAccount.ts"
 import { refuseWith, type ProjectAccess } from "./projectAccess.ts"
+import { changesChecks, CHANGING_CHECKS, projectChecks } from "./projectChecks.ts"
 import { correctState, fingerprint, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
 import type { Reviewer } from "./signIn.ts"
@@ -160,7 +162,9 @@ export function openProject(options: ProjectOptions): ProjectPages {
     const permission = await (request.method === "GET" ? access.canOpen(reviewer) : access.canReview(reviewer))
 
     if (!permission.isGranted) {
-      return refuseWith(startsRuns(request) ? refuseStart(permission, { host, repository }) : permission)
+      const task = findTask(request)
+
+      return refuseWith(task ? refuseTask(permission, task, { host, repository }) : permission)
     }
 
     const source = openSource(reviewer)
@@ -190,6 +194,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
       {
         ...source,
         ...manualRuns({ project, repository, host, access, runs }, reviewer),
+        ...projectChecks({ id, project, repository, folder, host, access }, reviewer),
         listRuns,
         loadRun,
         async submitReview(id, submission) {
@@ -274,6 +279,15 @@ function toOpenRun({ id, branch, commit, startedAt, outcome }: RunSummary): Open
   return outcome === "review" || outcome === "closed"
     ? [{ id, branch, commit: commit.id, startedAt, isClosed: outcome === "closed" }]
     : []
+}
+
+/** What someone wants to do, when it isn't a review. */
+function findTask(request: Request): Task | null {
+  if (startsRuns(request)) {
+    return STARTING
+  }
+
+  return changesChecks(request) ? CHANGING_CHECKS : null
 }
 
 /** Remembers the first bytes of each image. The app needs its size on every page, and an image never changes. */

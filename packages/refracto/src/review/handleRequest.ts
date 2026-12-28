@@ -1,5 +1,6 @@
 import { match, P } from "ts-pattern"
 import { z } from "zod"
+import { ChecksFileError, checksSchema } from "../checks.ts"
 import { ClosedRunError } from "./closedRunError.ts"
 import { NotImplementedError } from "./notImplemented.ts"
 import { NotStartedError } from "./notStartedError.ts"
@@ -27,7 +28,6 @@ import {
   reviewerSchema,
   reviewSettingsChangeSchema,
   ruleSchema,
-  settingsSchema,
   submissionSchema,
   teamApprovalSchema,
   teamNameSchema,
@@ -155,7 +155,10 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["GET", "project"], async () => Response.json(await source.loadProject()))
       .with(["GET", "project", "details"], async () => Response.json(await source.loadProjectDetails()))
       .with(["PATCH", "project"], async () => done(source.updateProject(await readBody(projectChangeSchema))))
-      .with(["PUT", "settings"], async () => done(source.saveSettings(await readBody(settingsSchema))))
+      .with(["GET", "checks"], async () => Response.json(await source.loadChecks()))
+      .with(["POST", "checks", "pull-request"], async () =>
+        Response.json(await source.openChecksPullRequest(await readBody(checksSchema)))
+      )
       .with(["GET", "settings", "email"], async () => Response.json(await source.loadEmailSettings()))
       .with(["PUT", "settings", "email"], async () =>
         done(source.saveEmailSettings(await readBody(emailSettingsSchema)))
@@ -265,7 +268,12 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       return sendProblem(400, z.prettifyError(error))
     }
 
-    if (error instanceof ClosedRunError || error instanceof NotStartedError || error instanceof ReplacedRunError) {
+    if (
+      error instanceof ChecksFileError ||
+      error instanceof ClosedRunError ||
+      error instanceof NotStartedError ||
+      error instanceof ReplacedRunError
+    ) {
       return sendProblem(409, error.message)
     }
 
