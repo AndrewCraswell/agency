@@ -3,7 +3,8 @@
 Status: the local path, the review app, the shared image for screenshots, and the check for pull requests are built. Storage in
 Cloudflare R2, the hosted dashboard, and the published Storybooks are built too. The dashboard is online, but nobody can sign in
 yet, so those parts have only run against stand-ins.
-[What is left to build](remaining-work.md) lists the rest. "Refracto" is a working name.
+[What is left to build](remaining-work.md) lists the rest, and [the plan for the command line](cli.md) says how everything in
+the dashboard will work in a terminal. "Refracto" is a working name.
 
 Refracto takes a screenshot of every story in a Storybook, compares each one with an approved baseline, lets a person
 accept or reject the differences, and tells CI whether the change can merge. It can also publish the Storybook to a link the
