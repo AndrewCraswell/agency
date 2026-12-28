@@ -309,6 +309,6 @@ describe("someone who can’t approve the first pictures", () => {
     })
 
     await approve(page)
-    await expect.poll(isShown(page.getByRole("dialog", { name: "Connect GitHub to approve" }))).toBe(true)
+    await expect.poll(isShown(page.getByRole("dialog", { name: "Let Refracto save your approval" }))).toBe(true)
   })
 })

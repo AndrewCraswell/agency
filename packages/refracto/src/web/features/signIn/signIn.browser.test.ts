@@ -20,6 +20,60 @@ async function askForCode(page: Page) {
   await page.getByRole("heading", { name: "Check your email" }).waitFor()
 }
 
+/** Remembers where the page leads to, instead of leaving for GitHub. */
+function rememberAddresses() {
+  const asked: URL[] = []
+
+  const signIn: SignInAnswers = async (request) => {
+    asked.push(new URL(request.url))
+
+    return demoSignIn(request)
+  }
+
+  return { asked, signIn }
+}
+
+describe("the step after signing in with GitHub", () => {
+  it("leads to GitHub, and then to the page that someone asked for", async () => {
+    const { asked, signIn } = rememberAddresses()
+    const { page } = await openApp("/sign-in?connect=github.com&page=/library", { signIn })
+    await page.getByRole("link", { name: "Continue to GitHub" }).click()
+
+    await expect.poll(pathOf(page)).toBe("/library")
+    const { searchParams } = asked.find(({ pathname }) => pathname === "/auth/connections/github.com")!
+    const next = new URL(searchParams.get("page")!, "https://refracto.example.com")
+
+    expect(next.pathname).toBe("/auth/connections/github.com/offer")
+    expect(new URL(next.searchParams.get("page")!).pathname).toBe("/library")
+  })
+
+  it("can be skipped", async () => {
+    const { asked, signIn } = rememberAddresses()
+    const { page } = await openApp("/sign-in?connect=github.com&page=/library", { signIn })
+    await page.getByRole("link", { name: "Not now" }).click()
+
+    await expect.poll(pathOf(page)).toBe("/library")
+    expect(asked.some(({ pathname }) => pathname.startsWith("/auth/connections/"))).toBe(false)
+  })
+
+  it("says when GitHub didn’t connect", async () => {
+    const { page } = await openApp("/sign-in?connect=github.com&connection=declined")
+
+    await expect.poll(isShown(page.getByText("GitHub didn’t connect. Try again."))).toBe(true)
+  })
+
+  it("comes after confirming an address, for someone from GitHub", async () => {
+    const { asked, signIn } = rememberAddresses()
+    const { page } = await openApp("/sign-in?confirm=email&from=github&page=/library", { signIn })
+    await page.getByRole("heading", { name: "Confirm your email" }).waitFor()
+    await page.getByText(EMAIL).waitFor()
+    await page.keyboard.type(DEMO_CODE)
+
+    await expect.poll(pathOf(page)).toBe("/library")
+    expect(asked.map(({ pathname }) => pathname)).toContain("/auth/connections/github.com/offer")
+  })
+})
+
 describe("signing in", () => {
   it("leads to the page that someone asked for, with GitHub", async () => {
     const { page } = await openApp("/sign-in?page=/library")

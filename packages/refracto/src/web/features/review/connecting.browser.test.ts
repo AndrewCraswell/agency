@@ -50,12 +50,12 @@ async function approveUnconnected(connection = "connected") {
   await page.getByRole("button", { name: "Approve all" }).click()
   await page.getByRole("dialog").getByRole("button", { name: "Approve all" }).click()
   await page.getByRole("button", { name: "Approve run" }).click()
-  await page.getByRole("dialog", { name: "Connect GitHub to approve" }).waitFor()
+  await page.getByRole("dialog", { name: "Let Refracto save your approval" }).waitFor()
 
   return { page, goTo, submitReview }
 }
 
-const connect = (page: Page) => page.getByRole("link", { name: "Connect GitHub" }).click()
+const connect = (page: Page) => page.getByRole("link", { name: "Continue to GitHub" }).click()
 
 describe("a review that needs a connected account", () => {
   it("is sent by itself after connecting", async () => {
