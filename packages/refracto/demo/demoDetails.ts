@@ -1,10 +1,11 @@
+import { OWN_PROJECT } from "../src/review/local/describeOwnProject.ts"
 import type { ProjectDetails } from "../src/review/model.ts"
 import { DEMO_TEAMS, OWN_REPOSITORY, OWN_TEAM } from "./demoProjects.ts"
 
 /** Where the demo's own project is, and who can open it. */
 export function createDemoDetails(name: string): ProjectDetails {
   return {
-    id: "contoso",
+    id: OWN_PROJECT,
     name,
     repository: OWN_REPOSITORY,
     isPrivate: true,
