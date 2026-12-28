@@ -1,34 +1,26 @@
 import { defineCommand } from "../defineCommand.ts"
-import { openProject } from "../openProject.ts"
 import { readCount } from "../readOption.ts"
-import { STORIES } from "./stories.ts"
+import { PROJECT, RUN, STORIES } from "./sharedArguments.ts"
 
 const ALL = { type: "boolean", description: "Decide on every story" } as const
 
 export const status = defineCommand({
   description: "See how the newest run stands, and what is left to review",
   args: {
-    run: {
-      type: "string",
-      valueHint: "number",
-      description: "Get the pictures of a pull request, and see how its run stands instead"
-    },
-    all: { type: "boolean", description: "List every story to look at, and not only as many as fit" }
+    run: RUN,
+    all: { type: "boolean", description: "List every story to look at, and not only as many as fit" },
+    project: PROJECT
   },
-  run: async ({ args: { run, all, json } }) => {
-    const pullRequest = readCount("run", run)
+  run: async ({ args: { run, all, json, project } }) => {
+    if (run === undefined && project === undefined) {
+      const command = await import("../status.ts")
 
-    const command = await import("../status.ts")
-
-    if (pullRequest === undefined) {
       return command.status({ json, all })
     }
 
-    const project = await openProject()
+    const command = await import("../statusOfRun.ts")
 
-    return project.fetchRun(pullRequest, ({ run: fetched, ...places }) =>
-      command.reportFetchedRun(fetched, places, { json, all, run: pullRequest })
-    )
+    return command.statusOfRun({ json, all, run, project })
   }
 })
 

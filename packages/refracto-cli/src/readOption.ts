@@ -2,18 +2,37 @@ import { CommandError } from "@better-apps/refracto/commandError"
 import type { RunPart } from "@better-apps/refracto/engine/runParts"
 
 /** Reads the number that someone typed for an option, or returns nothing when they left the option out. */
-export function readCount(option: string, value: string | undefined): number | undefined {
+export function readCount(option: string, value: string | undefined, most = Infinity): number | undefined {
   if (value === undefined) {
     return undefined
   }
 
   const count = Number(value)
 
+  if (count > most) {
+    throw new CommandError(`--${option} can't be more than ${most}.`, { code: "invalidOption" })
+  }
+
   if (!Number.isInteger(count) || count < 1) {
     throw new CommandError(`--${option} needs a whole number above 0, not ${value}.`, { code: "invalidOption" })
   }
 
   return count
+}
+
+/** Reads one of a few words. */
+export function readChoice<const Choice extends string>(
+  option: string,
+  value: string | undefined,
+  choices: readonly Choice[]
+): Choice | undefined {
+  const choice = choices.find((name) => name === value)
+
+  if (value !== undefined && choice === undefined) {
+    throw new CommandError(`--${option} takes one of these: ${choices.join(", ")}.`, { code: "invalidOption" })
+  }
+
+  return choice
 }
 
 export function readPart(value: string | undefined): RunPart | undefined {

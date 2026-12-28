@@ -298,7 +298,7 @@ it("asks for a code when WorkOS doesn't know yet whose address it is", async () 
   const used = await signIn.finish(copy)
 
   expect(used.status).toBe(401)
-  expect(await used.json()).toEqual({ message: "This took too long. Sign in again." })
+  expect(await used.json()).toEqual({ message: "This took too long. Sign in again.", code: "signedOut" })
 })
 
 it("lets nobody in whose address WorkOS hasn't checked", async () => {

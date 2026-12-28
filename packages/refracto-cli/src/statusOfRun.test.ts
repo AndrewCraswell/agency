@@ -1,0 +1,160 @@
+import { readFile, realpath } from "node:fs/promises"
+import path from "node:path"
+import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
+import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
+import { hashBytes } from "@better-apps/refracto/hash"
+import { expect, it, onTestFinished } from "vite-plus/test"
+import { createKeyStore, prepareProject } from "./fixtures/dashboard.ts"
+import { statusOfRun, type OtherRunFlags } from "./statusOfRun.ts"
+
+const API = "/projects/shop/api"
+const NEWEST = `${API}/runs?limit=1`
+const picture = Buffer.from("a new picture")
+
+const added = createResult({
+  key: "button--primary/default",
+  storyId: "button--primary",
+  baseline: null,
+  outcome: {
+    status: "captured",
+    visual: { status: "new", image: hashBytes(picture), previous: null },
+    accessibility: { status: "off" },
+    content: null
+  }
+})
+
+const saved: RunRecord = {
+  ...createRun([added]),
+  id: "run-142",
+  branch: "buttons",
+  pullRequest: { number: 142, url: "https://github.com/contoso/shop/pull/142" }
+}
+
+const listed = (id: string, outcome = "review") => ({
+  id,
+  outcome,
+  title: "New buttons",
+  branch: "buttons",
+  pullRequest: null,
+  commit: { id: null },
+  author: null,
+  startedAt: saved.startedAt,
+  counts: { changed: 1, approved: 0, rejected: 0, open: 1 }
+})
+
+async function prepare() {
+  const { dashboard, keys, readOutput, clearOutput } = await prepareProject()
+  // Copies of pictures go into the folder that the command runs in.
+  const before = process.cwd()
+  const folder = await realpath(before)
+  const start = import.meta.dirname
+  process.chdir(folder)
+  onTestFinished(() => process.chdir(start))
+
+  dashboard.answers.set(`${API}/runs/run-142/record`, { body: { run: saved, outcome: "review", replacedBy: null } })
+  dashboard.answers.set(`${API}/pictures/${hashBytes(picture)}`, { body: picture })
+
+  const read = async (flags: OtherRunFlags) => {
+    clearOutput()
+    const code = await statusOfRun(flags, keys)
+
+    return { code, text: readOutput() }
+  }
+
+  return { dashboard, folder, read }
+}
+
+it("says how the run of a pull request stands, and where to review it", async () => {
+  const { dashboard, read } = await prepare()
+  dashboard.lists.set(`${NEWEST}&pullRequest=142`, [listed("run-142")])
+
+  const { code, text } = await read({ run: "142" })
+
+  expect(code).toBe(1)
+  expect(text).toContain("1 new")
+  expect(text).toContain(`Review it in the dashboard: ${dashboard.address}/projects/shop/runs/run-142`)
+  // This command can't decide on a run of the dashboard yet.
+  expect(text).not.toContain("refracto review")
+})
+
+it("gives a script the pictures and the address of each story", async () => {
+  const { dashboard, folder, read } = await prepare()
+  dashboard.lists.set("/api/projects?text=shop", [
+    { name: "Contoso", projects: [{ id: "shop", name: "Shop", folder: "" }], teams: [] }
+  ])
+  const { code, text } = await read({ run: `${dashboard.address}/projects/shop/runs/run-142`, json: true })
+  const address = `${dashboard.address}/projects/shop/runs/run-142`
+  const after = ".refracto/cache/run-run-142/button--primary/default/after.png"
+
+  expect(code).toBe(1)
+  expect(JSON.parse(text)).toMatchObject({
+    id: "run-142",
+    state: "review",
+    pullRequest: { number: 142 },
+    replacedBy: null,
+    address,
+    passed: false,
+    stories: [{ id: "button--primary", status: ["new"], before: null, after, review: `${address}/button--primary` }]
+  })
+  expect(await readFile(path.join(folder, after))).toEqual(picture)
+  expect(await readFile(path.join(folder, ".refracto", ".gitignore"), "utf8")).toContain("cache/")
+})
+
+it("takes a branch, a commit, or the newest run of a project", async () => {
+  const { dashboard, read } = await prepare()
+  dashboard.lists.set(`${NEWEST}&branch=buttons`, [listed("run-142")])
+  dashboard.lists.set(`${NEWEST}&branch=9b1f0c4`, [])
+  dashboard.lists.set(`${NEWEST}&commit=9b1f0c4`, [listed("run-142")])
+  dashboard.lists.set(NEWEST, [listed("run-142")])
+  dashboard.lists.set("/api/projects?text=Shop", [
+    { name: "Contoso", projects: [{ id: "shop", name: "Shop", folder: "" }], teams: [] }
+  ])
+
+  for (const flags of [{ run: "buttons" }, { run: "9b1f0c4" }, { project: "Shop" }]) {
+    expect((await read(flags)).text).toContain("1 new")
+  }
+})
+
+it("points to the run that replaced this one", async () => {
+  const { dashboard, read } = await prepare()
+  dashboard.answers.set(`${API}/runs/run-142/record`, {
+    body: { run: saved, outcome: "replaced", replacedBy: "run-150" }
+  })
+  dashboard.lists.set(`${NEWEST}&branch=buttons`, [listed("run-142")])
+
+  const { text } = await read({ run: "buttons" })
+  expect(text).toContain("A newer run of this branch replaced this one.")
+  expect(text).toContain("refracto status --run run-150")
+})
+
+it("says when there is nothing to show yet", async () => {
+  const { dashboard, read } = await prepare()
+  dashboard.lists.set(`${NEWEST}&branch=new`, [listed("run-151", "capturing")])
+  dashboard.answers.set(`${API}/runs/run-151/record`, {
+    body: { run: null, outcome: "capturing", replacedBy: null }
+  })
+  await expect(read({ run: "new" })).rejects.toMatchObject({ code: "runNotFinished" })
+
+  dashboard.lists.set(`${NEWEST}&pullRequest=7`, [])
+  await expect(read({ run: "7" })).rejects.toMatchObject({ code: "noRun", message: "The dashboard has no run of #7." })
+})
+
+it("never lets the ID of a run lead to another folder", async () => {
+  const { dashboard, read } = await prepare()
+  dashboard.lists.set(`${NEWEST}&branch=buttons`, [listed("run-142")])
+  dashboard.answers.set(`${API}/runs/run-142/record`, {
+    body: { run: { ...saved, id: "/../../elsewhere" }, outcome: "review", replacedBy: null }
+  })
+
+  await expect(read({ run: "buttons", json: true })).rejects.toMatchObject({ code: "dashboardNotAnswering" })
+})
+
+it("only leaves the dashboard out for a pull request, because GitHub has the pictures of those", async () => {
+  await prepare()
+  const { keys } = createKeyStore()
+
+  await expect(statusOfRun({ run: "buttons" }, keys)).rejects.toMatchObject({ code: "signInNeeded" })
+  await expect(statusOfRun({ run: "142", project: "Shop" }, keys)).rejects.toMatchObject({ code: "signInNeeded" })
+  // This one gets as far as the project's own Refracto, which this folder doesn't have.
+  await expect(statusOfRun({ run: "142" }, keys)).rejects.not.toMatchObject({ code: "signInNeeded" })
+})

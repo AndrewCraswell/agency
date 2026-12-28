@@ -1,33 +1,18 @@
 import type { Terminal } from "../terminal/terminal.ts"
-import { createPage, cut, measure, type Page } from "./page.ts"
+import { createPage } from "./page.ts"
+import { drawRunLine, measureColumns, type ListedRun } from "./runLines.ts"
 
 /** The newest ones. The dashboard has the others. */
 const MOST_RUNS = 5
-
-/** A longer branch would leave no room for the title. */
-const MOST_NAME_COLUMNS = 24
-
-const GAP = "  "
-
-/** A run in the dashboard. */
-export interface HomeRun {
-  /** The number of its pull request, such as `#142`, or else its branch. */
-  name: string
-  title: string
-  /** Empty when nobody knows. */
-  author: string
-  /** Such as "2 hours ago". */
-  age: string
-}
 
 export interface HomeView {
   project: string
   /** The person and their organization. */
   person: string
   /** The runs that need a review, the newest first. */
-  waiting: readonly HomeRun[]
+  waiting: readonly ListedRun[]
   /** The runs that are still taking pictures. */
-  capturing: readonly HomeRun[]
+  capturing: readonly ListedRun[]
   hasRuns: boolean
   /** Where the dashboard shows all runs. */
   address: string
@@ -72,7 +57,7 @@ export function drawHome(view: HomeView, terminal: Terminal): string {
     if (runs.length > 0) {
       page.line(style.bold(style.text(title, tone)))
       page.line()
-      runs.forEach((run) => drawRun(page, run, columns))
+      runs.forEach((run) => drawRunLine(page, run, columns))
       page.line()
     }
   }
@@ -87,52 +72,4 @@ export function drawHome(view: HomeView, terminal: Terminal): string {
   page.next([{ command: "refracto --help", reason: "See every command" }])
 
   return page.lines.join("\n")
-}
-
-interface Columns {
-  name: number
-  title: number
-  author: number
-}
-
-/** The title gives way when a line is too long. */
-function measureColumns(runs: readonly HomeRun[], width: number): Columns {
-  const longest = (read: (run: HomeRun) => string) => Math.max(0, ...runs.map((run) => measure(read(run))))
-
-  const name = Math.min(
-    MOST_NAME_COLUMNS,
-    longest((run) => run.name)
-  )
-
-  const author = longest((run) => run.author)
-  const others = name + author + longest((run) => run.age) + GAP.length * 3
-
-  return {
-    name,
-    title: Math.min(
-      longest((run) => run.title),
-      width - others
-    ),
-    author
-  }
-}
-
-function drawRun({ style, size, line }: Page, { name, title, author, age }: HomeRun, columns: Columns): void {
-  const fit = (text: string, room: number) => {
-    const shown = cut(text, room, style.symbols.more)
-
-    return shown + " ".repeat(Math.max(0, room - measure(shown)))
-  }
-
-  const start = `${style.bold(fit(name, columns.name))}${GAP}`
-
-  if (size === "narrow") {
-    line(`${start}${style.bold(title)}`)
-    line(`${" ".repeat(columns.name)}${GAP}${style.text([author, age].filter(Boolean).join(", "), "dim")}`)
-
-    return
-  }
-
-  const details = style.text(`${fit(author, columns.author)}${GAP}${age}`, "dim")
-  line(`${start}${style.bold(fit(title, columns.title))}${GAP}${details}`)
 }

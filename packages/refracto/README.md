@@ -68,7 +68,8 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | `refracto run`                   | Builds the Storybook, captures every story, and compares it with its baseline           |
 | `refracto run <stories>`         | Captures [only the stories you name](#capture-only-the-stories-you-name)                |
 | `refracto status`                | Says how the newest run stands                                                          |
-| `refracto status --run <number>` | Gets [the pictures of a pull request](#get-the-pictures-of-a-pull-request) from GitHub  |
+| `refracto status --run <run>`    | Says how [a run in the dashboard](#see-one-run-of-the-dashboard) stands                 |
+| `refracto runs`                  | Lists [the runs in the dashboard](#see-the-runs-in-the-dashboard)                       |
 | `refracto show <story>`          | Shows [everything about one story](#see-one-story)                                      |
 | `refracto review`                | Goes through the newest run in the terminal                                             |
 | `refracto approve <stories>`     | Approves images without asking. Use story IDs, such as `button--primary`, or `--all`    |
@@ -285,6 +286,7 @@ The command ends with 0 when the story passed and 1 when it didn't.
 
 ## Get the pictures of a pull request
 
+Without [signing in to the dashboard](#sign-in-from-a-terminal), or when your project isn't there,
 `refracto status --run` gets what [the workflow on GitHub](#use-it-in-ci) captured for a pull request. Run it in the
 project's folder, with the pull request's number:
 
@@ -357,6 +359,54 @@ a repository with several projects, it can't tell which one you mean, so go to t
 It lists the commands instead when you aren't signed in, when there is no such project in the dashboard, and when the
 dashboard doesn't answer. `refracto --help` always lists them, and so does `refracto` for a script or an agent.
 
+### See the runs in the dashboard
+
+`refracto runs` lists the newest runs of your project: first those that need a review, then those that are still taking
+pictures, then all others. A run without a pull request has the name of its branch.
+
+```sh
+refracto runs --author Lydia --state review
+```
+
+| Option                | What it does                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| `--branch <branch>`   | Only runs of this branch                                                                         |
+| `--author <name>`     | Only runs of this person, by a part of their name or their email address                         |
+| `--state <state>`     | Only runs that are `review`, `capturing`, `approved`, `rejected`, `unchanged`, or `replaced`     |
+| `--before <run>`      | Only runs that are older than this one                                                           |
+| `--limit <number>`    | How many to list, up to 200. Without it, 20                                                      |
+| `--project <project>` | Another project than the one of this folder, by its name or ID. `REFRACTO_PROJECT` does the same |
+
+A run is `replaced` when it needed a review, and its branch has a newer one with results. The list leaves these out
+unless you ask for them. With a filter, one command looks through a few hundred runs. If there can be more, it says how
+to go on.
+
+### See one run of the dashboard
+
+`refracto status --run` says how a run stands, the same way as for [the latest run](#see-how-the-latest-run-stands) on
+your computer. It takes the number of a pull request, a branch, a commit, or the address or ID of a run:
+
+```sh
+refracto status --run 153
+refracto status --run https://app.refracto.dev/projects/k3v9x2m7q4w8r1t6y5z0/runs/2026-03-02T10-00-00-5123-1Z
+```
+
+For a pull request, a branch, or a commit, it takes the newest run. With `--project` and without `--run`, it takes the
+newest one of that project. You can't decide on such a run in the terminal yet, so it shows where to review it.
+
+With `--json`, it prints the same fields as [`refracto status --json`](#see-how-the-latest-run-stands), and these:
+
+| Field         | Meaning                                                                    |
+| ------------- | -------------------------------------------------------------------------- |
+| `id`          | The ID of the run                                                          |
+| `state`       | How it stands, with the words that `--state` takes                         |
+| `pullRequest` | Its `number` and `url`, or `null`                                          |
+| `replacedBy`  | The ID of the newest run of the same branch, if that one replaced this one |
+| `address`     | Where to review it                                                         |
+
+It copies the pictures into `.refracto/cache`, in the folder that you are in, and `before`, `after`, and `difference`
+lead there.
+
 ## Use it from a script
 
 With `--json`, every command prints one JSON document on standard output. What it tells people, such as the progress of
@@ -365,6 +415,7 @@ a run, goes to standard error. A script or an agent is never asked anything.
 | Command                     | What the document has                                                                    |
 | --------------------------- | ---------------------------------------------------------------------------------------- |
 | `status`, `run`, `ci merge` | [How the run stands](#see-how-the-latest-run-stands). For one part of a run, only `part` |
+| `runs`                      | The `project`, its `runs`, and `next`, the run to go on with after `--before`, or `null` |
 | `show`                      | [Everything about one story](#see-one-story)                                             |
 | `approve`                   | `approved`, `skipped` with the `reason` for each, and the `openIssues` of these stories  |
 | `reject`                    | `rejected`, and the `issues` that it also rejected                                       |
@@ -408,9 +459,11 @@ When a command can't do what you asked, the document only has an `error`:
 | `folderNeeded`                        | There are several Storybooks. Name the folder of one with `--cwd`                                      |
 | `installFailed`                       | `init` couldn't add the packages. It added no files                                                    |
 | `nodeModulesNeeded`                   | The project uses Yarn without a `node_modules` folder. Add `nodeLinker: node-modules` to `.yarnrc.yml` |
-| `noRun`                               | There is no run on this computer yet                                                                   |
+| `noRun`                               | There is no such run                                                                                   |
 | `storyNotFound`                       | The run has no story with this name. Nothing was saved                                                 |
-| `runNotFinished`                      | The run of the pull request is still going. Try again later                                            |
+| `runNotFinished`                      | The run is still going. Try again later                                                                |
+| `projectNotFound`                     | The dashboard has no such project, or this person can't open it. Name one with `--project`             |
+| `notAllowed`                          | This person may not do that. The message says why                                                      |
 | `signInNeeded`                        | Nobody is signed in, or the sign-in has ended                                                          |
 | `codeExpired`, `signInCanceled`       | Nobody confirmed the code in time, or someone said no                                                  |
 | `tooManyTries`                        | Wait a minute before you sign in again                                                                 |
@@ -427,7 +480,7 @@ Every command ends with one of these exit codes:
 | 0         | All good, or the change is saved                    |
 | 1         | Something is left to review, or two pictures differ |
 | 2         | Refracto couldn't do it. `error` says why           |
-| 3         | Sign in first                                       |
+| 3         | Sign in first, or this person may not do that       |
 | 4         | The run isn't finished yet                          |
 
 ## Compare any two pictures

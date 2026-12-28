@@ -1,16 +1,28 @@
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { stripVTControlCharacters } from "node:util"
+import { initTestRepository } from "@better-apps/refracto/fixtures/gitRepository"
+import { createTemporaryFolder } from "@better-apps/refracto/fixtures/temporaryFolder"
+import { runOrFail } from "@better-apps/refracto/project/processes"
+import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
+import type { ReviewSource } from "@better-apps/refracto/review/source"
 import { CONNECTIONS_HEADER, type TerminalProblem } from "@better-apps/refracto/review/terminalSignIn"
 import { onTestFinished, vi } from "vite-plus/test"
 import { z } from "zod"
 import type { KeyStore } from "../signIn/keyStore.ts"
+import { saveSignIn } from "../signIn/savedSignIn.ts"
 
 export const CODE = "WDJB-MJHT"
 const SECRET = "only-the-command-knows-this"
 const ALEX = { id: "alex", name: "Alex Kim", email: "alex@contoso.com" }
+
+interface FakeAnswer {
+  status?: number
+  headers?: Readonly<Record<string, string>>
+  body: object | Uint8Array
+}
 
 interface FakeDashboard {
   address: string
@@ -30,6 +42,10 @@ interface FakeDashboard {
   renewsConnection: boolean
   /** What the lists of projects and runs answer, by the address that asks. */
   lists: Map<string, readonly object[]>
+  /** What else a project answers, by the address that asks. */
+  answers: Map<string, FakeAnswer>
+  /** Answers everything about the project "Shop" the way the real server does. */
+  source: ReviewSource | null
 }
 
 type Answer = Readonly<Record<string, number | string | readonly object[] | readonly string[]>> | readonly object[]
@@ -46,7 +62,9 @@ export async function openDashboard() {
     linkTo: "",
     connections: [],
     renewsConnection: false,
-    lists: new Map()
+    lists: new Map(),
+    answers: new Map(),
+    source: null
   }
 
   let made = 0
@@ -157,7 +175,31 @@ export async function openDashboard() {
 
         return send(204)
       default: {
-        const list = dashboard.tokens.has(token) && dashboard.lists.get(`${request.url}`)
+        if (!dashboard.tokens.has(token)) {
+          return send(401, { message: "You're signed out." })
+        }
+
+        const [, path] = /^\/projects\/shop(\/api\/.+)$/.exec(`${request.url}`) ?? []
+
+        if (dashboard.source && path) {
+          const answered = await handleReviewRequest(dashboard.source, new Request(new URL(path, dashboard.address)))
+
+          return response
+            .writeHead(answered.status, Object.fromEntries(answered.headers))
+            .end(Buffer.from(await answered.arrayBuffer()))
+        }
+
+        const special = dashboard.answers.get(`${request.url}`)
+
+        if (special) {
+          const { status = 200, headers, body } = special
+
+          return response
+            .writeHead(status, { "content-type": "application/json", ...headers })
+            .end(body instanceof Uint8Array ? body : JSON.stringify(body))
+        }
+
+        const list = dashboard.lists.get(`${request.url}`)
 
         return list ? send(200, list) : send(404, { message: "Nothing is here." })
       }
@@ -200,6 +242,31 @@ export function createKeyStore({ isMissing = false } = {}) {
   }
 
   return { keys, saved }
+}
+
+/** Signs someone in, in a folder of a repository that has the project "Shop" in the dashboard. */
+export async function prepareProject() {
+  const computer = await prepareComputer()
+  const dashboard = await openDashboard()
+  const { keys } = createKeyStore()
+  const signIn = { address: dashboard.address, token: "refracto_alex", endsAt: "2027-03-28T10:00:00.000Z" }
+  dashboard.tokens.add(signIn.token)
+  await saveSignIn(signIn, keys)
+  const shop = { id: "shop", name: "Shop", folder: "packages/web" }
+
+  dashboard.lists.set("/api/projects?repository=contoso%2Fshop&host=github.com", [
+    { name: "Contoso", projects: [], teams: [{ projects: [shop] }, { projects: [shop] }] }
+  ])
+
+  const root = await createTemporaryFolder()
+  initTestRepository(root)
+  await runOrFail("git", ["remote", "add", "origin", "git@github.com:contoso/shop.git"], root)
+  const folder = path.join(root, "packages", "web", "src")
+  await mkdir(folder, { recursive: true })
+  const cwd = vi.spyOn(process, "cwd").mockReturnValue(folder)
+  onTestFinished(() => cwd.mockRestore())
+
+  return { ...computer, dashboard, keys }
 }
 
 /** Gives the commands an empty folder for the sign-in, and reads what they print. */

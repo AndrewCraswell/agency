@@ -1,6 +1,6 @@
 import { defineCommand } from "../defineCommand.ts"
 import { readCount, readPart } from "../readOption.ts"
-import { STORIES } from "./stories.ts"
+import { STORIES } from "./sharedArguments.ts"
 
 export const run = defineCommand({
   description: "Take pictures of every story, or only the ones you name, and compare them",

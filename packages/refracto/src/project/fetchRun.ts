@@ -4,12 +4,11 @@ import { localFolder } from "../adapters/localFolder.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { joinParts } from "../engine/runParts.ts"
-import { DATA_DIR } from "./dataDir.ts"
+import { DATA_DIR, ignoreLocalData } from "./dataDir.ts"
 import { downloadArtifact, nameInArtifacts } from "./downloadArtifact.ts"
 import { collectParts, hasAllParts, partsDirectory } from "./partFiles.ts"
 import { readProjectFolder } from "./processes.ts"
 import { describeUnfinishedRun, findPullRequestRun, type AskGithub } from "./pullRequestRun.ts"
-import { ignoreLocalData } from "./run.ts"
 
 interface Github {
   ask?: AskGithub

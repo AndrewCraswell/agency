@@ -1,29 +1,18 @@
 import { z } from "zod"
 import { findProject, type FoundProject } from "./project/findProject.ts"
-import { drawHome, type HomeRun, type HomeView } from "./screens/drawHome.ts"
+import { runSchema, type DashboardRun } from "./project/searchRuns.ts"
+import { describeListedRun } from "./runs.ts"
+import { drawHome, type HomeView } from "./screens/drawHome.ts"
 import { readAccount } from "./signIn/account.ts"
 import { askAs } from "./signIn/askAs.ts"
 import { readAnswer } from "./signIn/askDashboard.ts"
 import { systemKeys } from "./signIn/keyStore.ts"
 import { readSignIn, type SavedSignIn } from "./signIn/savedSignIn.ts"
 import { readTerminal } from "./terminal/readTerminal.ts"
-import { describeAge, firstLine } from "./viewRun.ts"
+import { firstLine } from "./viewRun.ts"
 
 /** Someone who only typed `refracto` doesn't wait long. */
 const TIMEOUT_MS = 5000
-
-const runsSchema = z.array(
-  z.object({
-    title: z.string(),
-    branch: z.string(),
-    pullRequest: z.object({ number: z.number() }).nullable(),
-    author: z.object({ name: z.string() }).nullable(),
-    outcome: z.string(),
-    startedAt: z.string()
-  })
-)
-
-type DashboardRun = z.infer<typeof runsSchema>[number]
 
 /** What tests replace. */
 const PARTS = { keys: systemKeys, now: () => new Date() }
@@ -61,7 +50,7 @@ async function readHome({ keys, now }: typeof PARTS): Promise<HomeView | null> {
   const { project, runs } = found
 
   const describe = (outcome: string) =>
-    runs.flatMap((run) => (run.outcome === outcome ? [describeRun(run, now())] : []))
+    runs.flatMap((run) => (run.outcome === outcome ? [describeListedRun(run, now())] : []))
 
   return {
     project: firstLine(project.name),
@@ -86,14 +75,5 @@ async function findWithRuns(
   const path = `/projects/${project.id}/api/runs`
   const response = await askAs(signIn, path, { timeoutMs: TIMEOUT_MS })
 
-  return { project, runs: await readAnswer(response, runsSchema, address) }
-}
-
-function describeRun({ title, branch, pullRequest, author, startedAt }: DashboardRun, now: Date): HomeRun {
-  return {
-    name: pullRequest ? `#${pullRequest.number}` : firstLine(branch),
-    title: firstLine(title),
-    author: firstLine(author?.name ?? ""),
-    age: describeAge(startedAt, now)
-  }
+  return { project, runs: await readAnswer(response, z.array(runSchema), address) }
 }

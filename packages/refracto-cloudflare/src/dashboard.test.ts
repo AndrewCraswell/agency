@@ -245,7 +245,10 @@ it.each([429, 502])("doesn't lock anyone out when GitHub answers with %i", async
   const refused = await send("/api/runs", "bob")
 
   expect(refused.status).toBe(503)
-  expect(await refused.json()).toEqual({ message: "GitHub isn’t answering right now. Try again in a minute." })
+  expect(await refused.json()).toEqual({
+    message: "GitHub isn’t answering right now. Try again in a minute.",
+    code: "notAnswering"
+  })
   expect((await send("/storybooks/2026-01-07T12-00-00-000Z/", "bob")).status).toBe(503)
   expect((await send(`/api/runs/${run.id}/review`, "ada", review)).status).toBe(503)
 

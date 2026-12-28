@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "List objects from any key on, which finding older runs needs, and give every error a fixed code.",
+  "packageName": "@better-apps/refracto-cloudflare",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

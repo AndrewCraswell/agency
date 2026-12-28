@@ -9,8 +9,10 @@ export type ErrorCode =
   | "invalidOption"
   | "namesNeeded"
   | "nodeModulesNeeded"
+  | "notAllowed"
   | "noRun"
   | "projectNeeded"
+  | "projectNotFound"
   | "reasonNeeded"
   | "repositoryNeeded"
   | "runNotFinished"
@@ -34,6 +36,7 @@ const EXIT_NOT_FINISHED = 4
 
 const EXIT_CODES: Partial<Record<ErrorCode, number>> = {
   codeExpired: EXIT_NO_ACCESS,
+  notAllowed: EXIT_NO_ACCESS,
   runNotFinished: EXIT_NOT_FINISHED,
   signInCanceled: EXIT_NO_ACCESS,
   connectionCanceled: EXIT_NO_ACCESS,

@@ -8,7 +8,11 @@ import { projectDetails, type ProjectDetailsPages } from "./projectDetails.ts"
 import type { Role } from "./role.ts"
 
 const ORIGIN = "https://refracto.example.com"
-const NO_PROJECT = { status: 404, body: { message: "There is no such project, or you can’t open it." } }
+
+const NO_PROJECT = {
+  status: 404,
+  body: { message: "There is no such project, or you can’t open it.", code: "notFound" }
+}
 
 let records: OrganizationRecords
 let roles: Map<string, Role | "inactive">
@@ -159,7 +163,7 @@ describe("changing a project", () => {
   it("is only for admins", async () => {
     expect(await ask("bob", { name: "Mine" })).toEqual({
       status: 403,
-      body: { message: "Only admins can change a project." }
+      body: { message: "Only admins can change a project.", code: "notAllowed" }
     })
     expect(await ask("kim", { name: "Mine" })).toEqual(NO_PROJECT)
     expect(await ask("ada")).toMatchObject({ body: { name: "Shop" } })

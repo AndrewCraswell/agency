@@ -13,7 +13,16 @@ const accountSchema = z.object({
   connections: z.array(z.object({ host: z.string(), account: z.string(), state: z.enum(["connected", "expired"]) }))
 })
 
+const problemSchema = z.object({ message: z.string() })
+
 export type Account = z.infer<typeof accountSchema>
+
+const signInEnded = () =>
+  new CommandError("Your sign-in has ended.", {
+    code: "signInNeeded",
+    next: "refracto login",
+    nextReason: "Sign in again"
+  })
 
 /** Asks the dashboard whose sign-in this is. Fails when it doesn't count any more. */
 export async function readAccount(
@@ -22,13 +31,21 @@ export async function readAccount(
 ): Promise<Account> {
   const response = await askAs(signIn, "/auth/account", { timeoutMs }, keys)
 
-  if (response.status === 401) {
-    throw new CommandError("Your sign-in has ended.", {
-      code: "signInNeeded",
-      next: "refracto login",
-      nextReason: "Sign in again"
-    })
-  }
+  await checkAccess(signIn, response)
 
   return readAnswer(response, accountSchema, signIn.address)
+}
+
+/** Fails unless the dashboard has answered the question. Someone can lose their access at any time, and it says why. */
+export async function checkAccess({ address }: SavedSignIn, response: Response): Promise<void> {
+  if (response.ok) {
+    return
+  }
+
+  if (response.status === 401) {
+    throw signInEnded()
+  }
+
+  const { message } = await readAnswer(response, problemSchema, address)
+  throw new CommandError(message, { code: response.status === 403 ? "notAllowed" : "failed" })
 }

@@ -55,8 +55,8 @@ project of the organization to find them.
 
 | Action | Address | Server | Today | Planned command |
 |---|---|---|---|---|
-| See the runs | `GET runs` | Works, but only the newest 30 and without filters | None | `runs`, with `--branch`, `--author`, `--state`, `--before` |
-| See one run | `GET runs/:id` | Works | `status`, on this computer | `status --run 142` |
+| See the runs | `GET runs` | Works, with filters and pages | `runs`, with `--branch`, `--author`, `--state`, `--before`, `--limit` | The same |
+| See one run | `GET runs/:id/record` | Works | `status`, and `status --run 142` | The same |
 | Search | `GET search` | Works in one project | None | `search <text>` |
 | Start a run or run one again | `POST runs`, `POST runs/:id/again` | No server yet | None | `runs start`, `runs again` |
 | See one changed story | `GET runs/:id` | Works | `status --json` | `show <story>` |
@@ -106,9 +106,9 @@ These gaps are in addresses that already work.
 
 | Gap | Why a terminal needs it | Change |
 |---|---|---|
-| Runs have no pages and no filters | Only the newest 30 can be found | `before`, `limit`, `branch`, `author`, `state`, `pullRequest`, and `commit` |
-| The number of the pull request is missing from runs | People type `--run 142` | Fill in `pullRequest` |
-| Most errors have a sentence, but no code | An agent must not read sentences | A fixed `code` for each error |
+| Runs had no pages and no filters | Only the newest 30 could be found | Built: `before`, `limit`, `branch`, `author`, `state`, `pullRequest`, and `commit` |
+| The number of the pull request was missing from runs | People type `--run 142` | Built, for every run that starts from now on |
+| Most errors had a sentence, but no code | An agent must not read sentences | Built: each error has a fixed `code` |
 | Neither side knows the other's version | An old command line would fail in odd ways | The server names the oldest version that it supports, and the command line says how to update |
 
 Story IDs, such as `button--primary`, and mode IDs, such as `light-desktop`, are stable already. So
@@ -212,12 +212,15 @@ The command looks at the repository and the folder, and finds the project. There
 save. It asks for `GET projects?host=github.com&repository=contoso/shop`, which has every project of this repository that
 the person can open, and takes the one whose folder is the closest. For a fork, it goes on with the other remotes.
 
-`--project` or `REFRACTO_PROJECT` will name another one, starting with the first command that needs it. The organization
-follows from the project, so only `projects create` and `organizations` ever ask for it.
+`--project` or `REFRACTO_PROJECT` names another one. The organization follows from the project, so only `projects create`
+and `organizations` ever ask for it.
 
-Without `--run`, a command takes the newest run of this branch on this computer, and otherwise the newest one in the
-dashboard. The first lines always say which run it is. `--run` takes the number of a pull request, a branch, a commit, an
-address, or the ID of a run.
+Without `--run` and `--project`, a command takes the newest run on this computer. With only `--project`, it takes the
+newest one in the dashboard. The first lines always say which run it is. `--run` takes the number of a pull request, a
+branch, a commit, an address, or the ID of a run.
+
+GitHub has the pictures of a pull request, too. So `status --run 142` gets them there for someone who isn't signed in, or
+whose project isn't in the dashboard.
 
 ## Commands
 
@@ -386,7 +389,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built. In a project, `refracto` shows its runs, and comments follow with number 9 |
 | 4 | The server part of signing in from a terminal, and its pages | Built |
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built |
-| 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Next |
+| 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | The server's part, `runs`, and `status` are built. The others are next |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 6 |
 | 8 | `projects`, `organizations`, `teams`, and `people` | Waits for 6. The server parts for teams and people are built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |

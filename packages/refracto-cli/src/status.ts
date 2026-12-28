@@ -1,6 +1,6 @@
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { ReviewReason } from "@better-apps/refracto/contracts/reporter"
-import type { Box, RunRecord, StoryResult, Violation } from "@better-apps/refracto/contracts/runRecord"
+import type { Box, PullRequestLink, RunRecord, StoryResult, Violation } from "@better-apps/refracto/contracts/runRecord"
 import { isUnstable, listReasons, summarizeRun } from "@better-apps/refracto/engine/gate"
 import {
   findComparison,
@@ -17,6 +17,7 @@ import { listBlockingIssues } from "./issues.ts"
 import { measureDifference, type MeasuredDifference } from "./measureDifference.ts"
 import { loadProjectConfig, type ResolvedConfig } from "./openProject.ts"
 import { findTextStream, print, printJson } from "./output.ts"
+import type { DashboardRunRecord } from "./project/loadDashboardRun.ts"
 import { listSteps } from "./review.ts"
 import { drawStatus, type StatusView } from "./screens/drawStatus.ts"
 import type { NextCommand } from "./screens/page.ts"
@@ -107,18 +108,76 @@ export async function reportFetchedRun(
   return standing.passed ? 0 : 1
 }
 
+interface DashboardFlags extends Pick<StatusFlags, "all" | "json"> {
+  /** The project's own address. */
+  address: string
+  /** The option that names the project again in the next command. Empty for the one of this folder. */
+  place: string
+  /** The option that names this run again. Empty for the newest one of the project. */
+  name: string
+}
+
+/** Says how a run in the dashboard stands. Its pictures are only copied for scripts. Returns the exit code. */
+export async function reportDashboardRun(
+  { run, outcome, replacedBy }: DashboardRunRecord,
+  places: PicturePlaces,
+  { json = false, all = false, address, place, name }: DashboardFlags
+): Promise<number> {
+  const standing = findStanding(run)
+
+  if (json) {
+    await printForScripts(run, standing, places, {
+      dashboardUrl: address,
+      details: {
+        id: run.id,
+        state: outcome,
+        pullRequest: run.pullRequest ?? null,
+        replacedBy,
+        address: runAddress(address, run.id)
+      }
+    })
+  } else {
+    const newer = { command: `refracto status --run ${replacedBy}${place}`, reason: "See the newest one" }
+    const link = `${standing.passed ? "See it" : "Review it"} in the dashboard: ${runAddress(address, run.id)}`
+
+    await printStatus(run, {
+      blobs: places.blobs,
+      showAll: all,
+      notes: [...(replacedBy === null ? [] : ["A newer run of this branch replaced this one."]), link],
+      next: replacedBy === null ? [] : [newer],
+      listCommand: `refracto status${name}${place} --all`
+    })
+  }
+
+  return standing.passed ? 0 : 1
+}
+
 /** Prints a run of this computer for scripts, the same way after `refracto run` and for `refracto status`. */
 export async function printRunForScripts(run: RunRecord, { blobs }: Pick<ResolvedConfig, "blobs">): Promise<void> {
   await printForScripts(run, findStanding(run), { blobs, folder: pictureFolder(run.id) })
 }
 
-async function printForScripts(run: RunRecord, standing: Standing, places: PicturePlaces): Promise<void> {
+/** What only a run in the dashboard has. */
+interface DashboardDetails {
+  id: string
+  state: string
+  pullRequest: PullRequestLink | null
+  replacedBy: string | null
+  address: string
+}
+
+async function printForScripts(
+  run: RunRecord,
+  standing: Standing,
+  places: PicturePlaces,
+  { dashboardUrl, details }: { dashboardUrl?: string; details?: DashboardDetails } = {}
+): Promise<void> {
   const { left } = standing
   const { branch, commit, startedAt, unreachableHosts, onlyStories = null } = run
   // A script that only reads `passed` must not take a few stories for the whole project.
   const passed = onlyStories ? null : standing.passed
-  const stories = await describeStories(run, standing, places)
-  const report = { branch, commit, startedAt, onlyStories, passed, left, unreachableHosts, stories }
+  const stories = await describeStories(run, standing, places, dashboardUrl)
+  const report = { ...details, branch, commit, startedAt, onlyStories, passed, left, unreachableHosts, stories }
   printJson(report)
 }
 
@@ -145,13 +204,16 @@ function findStanding(run: RunRecord): Standing {
 async function describeStories(
   run: RunRecord,
   { open, stories }: Standing,
-  places: PicturePlaces
+  places: PicturePlaces,
+  dashboardUrl?: string
 ): Promise<StoryStatus[]> {
   const listed = run.onlyStories ? [...new Set([...open, ...stories])] : open
 
   const describe = limitAsync(
     async (result: StoryResult): Promise<StoryStatus | null> =>
-      listReasons(result).length === 0 && !run.onlyStories ? null : describeForScripts(run, result, places),
+      listReasons(result).length === 0 && !run.onlyStories
+        ? null
+        : describeForScripts(run, result, places, dashboardUrl),
     STORIES_AT_ONCE
   )
 
@@ -164,10 +226,10 @@ async function describeStories(
 export async function describeForScripts(
   run: RunRecord,
   result: StoryResult,
-  places: PicturePlaces
+  places: PicturePlaces,
+  // For a run that isn't from the dashboard, only the workflow that saves it there has the address.
+  dashboardUrl = process.env.REFRACTO_ADDRESS
 ): Promise<StoryStatus> {
-  // Only the workflow that saves runs for the dashboard has this address.
-  const dashboardUrl = process.env.REFRACTO_ADDRESS
   const status = listReasons(result)
   const looks = findLooks(result)
   const comparison = findComparison(result)

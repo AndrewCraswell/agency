@@ -1,55 +1,35 @@
-import { mkdir } from "node:fs/promises"
-import path from "node:path"
 import { stripVTControlCharacters } from "node:util"
-import { initTestRepository } from "@better-apps/refracto/fixtures/gitRepository"
-import { createTemporaryFolder } from "@better-apps/refracto/fixtures/temporaryFolder"
 import { runOrFail } from "@better-apps/refracto/project/processes"
-import { expect, it, onTestFinished, vi } from "vite-plus/test"
-import { createKeyStore, openDashboard, prepareComputer } from "./fixtures/dashboard.ts"
+import { expect, it } from "vite-plus/test"
+import { createKeyStore, prepareProject } from "./fixtures/dashboard.ts"
 import { openHome } from "./home.ts"
-import { saveSignIn } from "./signIn/savedSignIn.ts"
 
 const PROJECTS = "/api/projects?repository=contoso%2Fshop&host=github.com"
 const RUNS = "/projects/shop/api/runs"
 const now = () => new Date("2026-03-02T12:00:00Z")
 const output = { isTTY: true, columns: 100, rows: 40, getColorDepth: () => 4, write: () => true }
 
-const shop = { id: "shop", name: "Shop", folder: "packages/web" }
-
 const run = (outcome: string, title: string, number: number | null) => ({
+  id: "run-1",
   title,
   outcome,
   branch: "user/lydia/buttons",
-  pullRequest: number === null ? null : { number },
+  pullRequest: number === null ? null : { number, url: null },
+  commit: { id: "9b1f0c4" },
+  counts: { changed: 1, approved: 0, rejected: 0, open: 1 },
   author: { name: "Lydia Bauer" },
   startedAt: "2026-03-02T10:00:00Z"
 })
 
 /** Someone who is signed in, in a folder of a repository that has a project. */
 async function prepare() {
-  await prepareComputer()
-  const dashboard = await openDashboard()
-  const { keys } = createKeyStore()
-  const signIn = { address: dashboard.address, token: "refracto_alex", endsAt: "2027-03-28T10:00:00.000Z" }
-  dashboard.tokens.add(signIn.token)
-  await saveSignIn(signIn, keys)
+  const { dashboard, keys } = await prepareProject()
 
-  dashboard.lists.set(PROJECTS, [
-    { name: "Contoso", projects: [], teams: [{ projects: [shop] }, { projects: [shop] }] }
-  ])
   dashboard.lists.set(RUNS, [
     run("capturing", "Taller header", null),
     run("review", "New buttons", 142),
     run("approved", "Old news", 7)
   ])
-
-  const root = await createTemporaryFolder()
-  initTestRepository(root)
-  await runOrFail("git", ["remote", "add", "origin", "git@github.com:contoso/shop.git"], root)
-  const folder = path.join(root, "packages", "web", "src")
-  await mkdir(folder, { recursive: true })
-  const cwd = vi.spyOn(process, "cwd").mockReturnValue(folder)
-  onTestFinished(() => cwd.mockRestore())
 
   const read = async (changes: Partial<typeof output> = {}) => {
     const text = await openHome({ ...output, ...changes }, { keys, now })
