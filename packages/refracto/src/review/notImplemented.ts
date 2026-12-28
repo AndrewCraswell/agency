@@ -27,6 +27,7 @@ export const remainingFeatures = {
   runAgain: "Running again from here isn’t available yet",
   signIn: "Signing in isn’t available yet",
   startRun: "Starting a run from here isn’t available yet",
+  teamApprovals: "Requiring a team’s approval isn’t available yet",
   team: "The team page isn’t available yet"
 } as const
 

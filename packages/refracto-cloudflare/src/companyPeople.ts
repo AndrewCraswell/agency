@@ -2,15 +2,13 @@ import type { CompanyPeople, CompanyPerson } from "@better-apps/refracto/review/
 import { companyPersonChangeSchema, newInvitationsSchema } from "@better-apps/refracto/review/schemas"
 import { GenericServerException, NotFoundException, type Invitation, type WorkOS } from "@workos-inc/node"
 import { attempted } from "./attempted.ts"
-import { holdInvitation, holdPeople, INVITATION_BUSY, type ClaimRecords, type Keep } from "./claims.ts"
+import { holdInvitation, holdCompany, INVITATION_BUSY, type ClaimRecords, type Keep } from "./claims.ts"
+import { companyMembers, type CompanyMembersOptions, type Member } from "./companyMembers.ts"
 import type { CompanyRecords, Invited } from "./companyRecords.ts"
 import { readCompanyTeams, type CompanyLook } from "./companyTeams.ts"
 import { notBuilt } from "./notBuilt.ts"
-import { nameOf } from "./personName.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
-import type { Role } from "./role.ts"
 import { refuse } from "./sameSite.ts"
-import { readRole } from "./workosMembers.ts"
 
 const DAYS_TO_ANSWER = 7
 
@@ -28,29 +26,19 @@ const HAS_PLACE = new Set(["email_already_invited_to_organization", "user_alread
 
 type Choice = Pick<Invited, "email" | "role" | "teamIds">
 
-interface Member {
-  id: string
-  name: string
-  email: string
-  role: Role
-  /** Their place in the company at WorkOS. */
-  membershipId: string
-}
-
 export interface CompanyPeopleOptions {
   workos: Pick<WorkOS, "userManagement">
   records: ClaimRecords &
+    CompanyMembersOptions["records"] &
     Pick<
       CompanyRecords,
       | "changeInvitation"
-      | "prolongInvitation"
       | "changeTeamsOf"
       | "deleteInvitation"
       | "findCompanies"
       | "findInvitation"
-      | "findRemoved"
-      | "listInvitations"
       | "listTeams"
+      | "prolongInvitation"
       | "removePerson"
       | "saveInvitation"
     >
@@ -59,53 +47,7 @@ export interface CompanyPeopleOptions {
 /** The people of a company, and who is invited. WorkOS knows them, and sends the emails. */
 export function companyPeople({ workos, records }: CompanyPeopleOptions) {
   const { userManagement: users } = workos
-
-  /** Everyone who works there now. */
-  async function readMembers({ company }: CompanyLook): Promise<Member[]> {
-    const organizationId = company.workosOrganizationId
-
-    const [memberships, accounts] = await Promise.all([
-      users.listOrganizationMemberships({ organizationId, statuses: ["active"] }).then((list) => list.autoPagination()),
-      users.listUsers({ organizationId }).then((list) => list.autoPagination())
-    ])
-
-    const accountOf = new Map(accounts.map((account) => [account.id, account]))
-
-    const members = memberships.flatMap((membership) => {
-      const account = accountOf.get(membership.userId)
-
-      return account
-        ? [
-            {
-              id: account.id,
-              name: nameOf(account),
-              email: account.email,
-              role: readRole(membership),
-              membershipId: membership.id
-            }
-          ]
-        : []
-    })
-
-    const removed = await records.findRemoved(
-      company.organizationId,
-      members.map(({ email }) => email)
-    )
-
-    return members.filter(({ email }) => !removed.has(email))
-  }
-
-  /** Someone can have accepted at WorkOS already. They count as invited until they have joined. */
-  async function readEveryone(look: CompanyLook) {
-    const [invited, members] = await Promise.all([
-      records.listInvitations(look.company.organizationId),
-      readMembers(look)
-    ])
-
-    const addresses = new Set(invited.map(({ email }) => email))
-
-    return { invited, members: members.filter(({ email }) => !addresses.has(email.toLowerCase())) }
-  }
+  const { readEveryone } = companyMembers({ workos, records })
 
   async function list(look: CompanyLook): Promise<Response> {
     const [{ invited, members }, { teams }] = await Promise.all([readEveryone(look), readCompanyTeams(records, look)])
@@ -361,7 +303,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       return changeInvited(look, id, { role, teamIds })
     }
 
-    return holdPeople(records, look.company.organizationId, async (keep) => {
+    return holdCompany(records, look.company.organizationId, async (keep) => {
       const member = await findMember(look, id)
 
       if (!member) {
@@ -391,7 +333,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       return takeBack(look, id)
     }
 
-    return holdPeople(records, look.company.organizationId, async (keep) => {
+    return holdCompany(records, look.company.organizationId, async (keep) => {
       const member = await findMember(look, id)
 
       if (!member) {

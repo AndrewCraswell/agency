@@ -369,7 +369,7 @@ export interface TeamProject extends ProjectChoice {
 export interface CompanyTeamDetails extends Pick<TeamSummary, "id" | "isMine" | "name" | "position"> {
   company: string
   people: readonly { person: Person; role: CompanyRole }[]
-  /** Also those that come later. Then `projects` is empty. */
+  /** Also those that come later. */
   hasAllProjects: boolean
   projects: readonly TeamProject[]
   /** Whether the person who is looking can change any of it. Everyone can leave their own teams. */
