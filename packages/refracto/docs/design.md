@@ -1056,7 +1056,8 @@ to connect to it.
 - **A review that needs a connected account is kept in the tab, and sent once.** Connecting leaves the page. `pendingReview.ts`
   keeps the review for ten minutes with its run and its person, and takes it out before it is sent. So a link that says
   "connected" approves nothing, and nothing is sent twice. The server says why it refuses a review with a `reason` from
-  `reviewRefused.ts`, and the page offers what helps: connecting, or someone else who can approve.
+  `reviewRefused.ts`, and the page offers what helps: connecting, or someone else who can approve. Those people come from the
+  saved runs: the last few who approved something, so nobody has to ask the repository who works in it.
 - **Who someone is and what they may do are two separate parts.** `SignIn` answers the first question and `ProjectAccess` the
   second, and the dashboard doesn't know how. Today the second one asks the repository: people who can see it can open the
   dashboard, and people who can push to it can review. A dashboard for several companies asks for the person's role instead, and

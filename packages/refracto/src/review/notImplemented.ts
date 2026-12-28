@@ -1,6 +1,5 @@
 /** What the review app offers but Refracto can't do yet. docs/remaining-work.md says what each one needs. */
 export const remainingFeatures = {
-  approvers: "Finding people who can approve isn’t available yet",
   azureDevOps: "Azure DevOps isn’t available yet",
   captureOnAws: "Taking pictures in your own AWS isn’t available yet",
   captureOnAzure: "Taking pictures in your own Azure isn’t available yet",

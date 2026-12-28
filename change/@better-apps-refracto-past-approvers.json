@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Name people who can approve to someone who can only look.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

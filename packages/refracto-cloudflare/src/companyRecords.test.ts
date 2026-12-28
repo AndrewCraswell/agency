@@ -214,8 +214,13 @@ describe("someone who was removed", () => {
       isRemoved: true
     })
 
+    const emails = ["ADA@contoso.example", "bob@contoso.example"]
+    expect(await records.findRemoved("contoso", emails)).toEqual(new Set(["ADA@contoso.example"]))
+    expect(await records.findRemoved("fabrikam", emails)).toEqual(new Set())
+
     await records.readmitPerson("contoso", ADA.email)
 
     expect(await records.findGrants(id, ADA)).toEqual(EVERYONE)
+    expect(await records.findRemoved("contoso", emails)).toEqual(new Set())
   })
 })
