@@ -55,9 +55,10 @@ export async function readCompanyTeams(
       pictures: pickPictures(visible)
     }
 
-    const itsProjects = hasAllProjects
-      ? []
-      : visible.map((project) => ({ ...describeChoice(project), isOnlyHere: isOnlyIn(team.id, project.id) }))
+    const itsProjects = visible.map((project) => ({
+      ...describeChoice(project),
+      isOnlyHere: isOnlyIn(team.id, project.id)
+    }))
 
     return { summary, userIds, projects: itsProjects, isVisible: role === "admin" || team.isMine || visible.length > 0 }
   })

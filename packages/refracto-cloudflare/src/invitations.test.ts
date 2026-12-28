@@ -887,6 +887,23 @@ describe("teams", () => {
     expect(await open(shared)).toBe(false)
   })
 
+  it("also leaves the projects of a deleted team that could open every project", async () => {
+    const ada = await signInAs("ada")
+    const all = await records.addTeam({ organizationId: contoso, name: "All", hasAllProjects: true })
+    const secret = await addProject("secret", contoso, false)
+
+    expect(await readTeam(ada, all)).toMatchObject({
+      hasAllProjects: true,
+      projects: expect.arrayContaining([
+        expect.objectContaining({ id: secret, isOnlyHere: true }),
+        expect.objectContaining({ id: shop, isOnlyHere: false })
+      ])
+    })
+
+    await send(ada, inTeam(all), "DELETE", { opensTo: "everyone" })
+    expect(await records.findProject(secret)).toMatchObject({ isOpenToEveryone: true })
+  })
+
   it("finds people in the company by name", async () => {
     const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
     await invite(ada, ["bobby"])

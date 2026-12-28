@@ -598,14 +598,21 @@ export function companyRecords(database: D1Database) {
         .from(others)
         .where(and(eq(others.projectId, projects.id), ne(others.teamId, teamId)))
 
+      const withAll = and(eq(teams.organizationId, organizationId), eq(teams.hasAllProjects, true))
+
+      const itselfWithAll = orm
+        .select({ id: teams.id })
+        .from(teams)
+        .where(and(withAll, eq(teams.id, teamId)))
+
       const teamsWithAll = orm
         .select({ id: teams.id })
         .from(teams)
-        .where(and(eq(teams.organizationId, organizationId), eq(teams.hasAllProjects, true), ne(teams.id, teamId)))
+        .where(and(withAll, ne(teams.id, teamId)))
 
       const isLeftAlone = and(
         eq(projects.organizationId, organizationId),
-        inArray(projects.id, itsProjects),
+        or(inArray(projects.id, itsProjects), exists(itselfWithAll)),
         notExists(otherTeams),
         notExists(teamsWithAll)
       )
