@@ -194,7 +194,7 @@ export interface ReviewSource {
   findStorybooks(repository: string): Promise<readonly ProjectStorybook[]>
   /** The folders right inside another one. An empty parent is the top of the repository. */
   listFolders(repository: string, parent: string): Promise<readonly RepositoryFolder[]>
-  /** Throws a `ProjectTakenError` when another company has the project. */
+  /** Throws a `ProjectTakenError` when the folder already is a project, also one that the person can't open. */
   createProject(project: NewProject): Promise<{ projectId: string }>
   /** Null when there is no such project, or when the person can't open it. */
   loadProjectSetup(id: string): Promise<ProjectSetup | null>

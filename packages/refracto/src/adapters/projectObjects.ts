@@ -1,4 +1,4 @@
-import type { ObjectStore } from "../contracts/objectStore.ts"
+import type { DeletableObjects, ObjectStore } from "../contracts/objectStore.ts"
 
 /** Where everything of one project is kept. Both are IDs and not names, because names change, and two projects can share one. */
 export interface ProjectPlace {
@@ -14,8 +14,8 @@ const ID = /^[a-z\d]{1,20}$/
  * Limits an object store to one project. Whoever gets the result can't reach the files of another one, so this is what keeps
  * companies apart.
  */
-export function projectObjects(objects: ObjectStore, { organization, project }: ProjectPlace): ObjectStore {
-  const folder = `${checkId(organization)}/${checkId(project)}/`
+export function projectObjects(objects: ObjectStore, place: ProjectPlace): ObjectStore {
+  const folder = folderOf(place)
 
   return {
     name: objects.name,
@@ -29,6 +29,24 @@ export function projectObjects(objects: ObjectStore, { organization, project }: 
     }
   }
 }
+
+/** Deletes up to `most` files of a project, and nothing of another one. Returns whether there can be more. */
+export async function deleteProjectObjects(
+  objects: DeletableObjects,
+  place: ProjectPlace,
+  most: number
+): Promise<boolean> {
+  const found = await objects.list(folderOf(place), most)
+
+  if (found.length > 0) {
+    await objects.delete(found.map(({ key }) => key))
+  }
+
+  return found.length === most
+}
+
+/** It ends in a slash, so the folder of a project whose ID only starts the same is another one. */
+const folderOf = ({ organization, project }: ProjectPlace) => `${checkId(organization)}/${checkId(project)}/`
 
 /** Another ID is refused and not changed, because then two of them could end up in the same folder. */
 function checkId(id: string): string {

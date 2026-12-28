@@ -1,6 +1,6 @@
-import type { ObjectStore, ObjectVersion } from "@better-apps/refracto/contracts/objectStore"
+import type { DeletableObjects, ObjectVersion } from "@better-apps/refracto/contracts/objectStore"
 
-/** The most that R2 lists at once. */
+/** The most that R2 lists or deletes at once. */
 const PAGE_SIZE = 1000
 
 /** The parts of Cloudflare's own type for a bucket that Refracto uses. */
@@ -21,10 +21,11 @@ export interface R2Bucket {
     truncated: boolean
     cursor?: string
   }>
+  delete(keys: string[]): Promise<void>
 }
 
 /** Keeps files in the bucket that is connected to a Worker. That needs no keys, and is faster than R2's address. */
-export function r2Binding(bucket: R2Bucket): ObjectStore {
+export function r2Binding(bucket: R2Bucket): DeletableObjects {
   return {
     name: "Cloudflare R2",
     has: async (key) => (await bucket.head(key)) !== null,
@@ -52,6 +53,11 @@ export function r2Binding(bucket: R2Bucket): ObjectStore {
       } while (cursor && found.length < limit)
 
       return found
+    },
+    async delete(keys) {
+      for (let start = 0; start < keys.length; start += PAGE_SIZE) {
+        await bucket.delete(keys.slice(start, start + PAGE_SIZE))
+      }
     }
   }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test"
+import { ExpiredConnectionError } from "../../contracts/expiredConnection.ts"
 import { startHost } from "../../fixtures/startHost.ts"
 import { githubRepositories } from "./repositories.ts"
 
@@ -25,6 +26,12 @@ interface RepositoryChanges {
   archived?: boolean
   permissions?: { push: boolean } | undefined
 }
+
+it("says when GitHub doesn't take the person's token any more", async () => {
+  const github = await openGithub({ "/repos/contoso/shop": JSON.stringify({ message: "Bad credentials" }) }, 401)
+
+  await expect(github.findPlace("contoso/shop")).rejects.toThrow(ExpiredConnectionError)
+})
 
 it("lists the accounts that let Refracto in", async () => {
   const account = (login: string) => ({ login, avatar_url: `https://pictures.example/${login}` })
@@ -160,28 +167,38 @@ it("says why GitHub refused", async () => {
   await expect(files.read(["a.ts"])).rejects.toThrow("GitHub didn't send the files of contoso/shop.")
 })
 
-it("says where a repository is, and what its main branch is called", async () => {
+it("says which repository it is, where it is, and what its main branch is called", async () => {
   const github = await openGithub({
-    "/repos/contoso/shop": JSON.stringify({ html_url: "https://github.example/contoso/shop", default_branch: "trunk" })
+    "/repos/contoso/Shop": JSON.stringify({
+      id: 7,
+      full_name: "contoso/shop",
+      html_url: "https://github.example/contoso/shop",
+      default_branch: "trunk"
+    })
   })
 
-  expect(await github.findPlace("contoso/shop")).toEqual({
+  expect(await github.findPlace("contoso/Shop")).toEqual({
+    id: "7",
+    path: "contoso/shop",
     url: "https://github.example/contoso/shop",
     mainBranch: "trunk",
+    canPush: false,
     canAdminister: false
   })
 })
 
-it("says who can change the rules of a repository", async () => {
-  const place = { html_url: "https://github.example/contoso/shop", default_branch: "trunk" }
+it("says who can push to a repository, and who can change its rules", async () => {
+  const place = { id: 7, full_name: "a/b", html_url: "https://github.example/contoso/shop", default_branch: "trunk" }
 
   const github = await openGithub({
     "/repos/contoso/shop": JSON.stringify({ ...place, permissions: { admin: true, push: true } }),
-    "/repos/contoso/air": JSON.stringify({ ...place, permissions: { admin: false, push: true } })
+    "/repos/contoso/air": JSON.stringify({ ...place, permissions: { admin: false, push: true } }),
+    "/repos/contoso/sea": JSON.stringify({ ...place, permissions: { admin: false, push: false } })
   })
 
-  expect((await github.findPlace("contoso/shop")).canAdminister).toBe(true)
-  expect((await github.findPlace("contoso/air")).canAdminister).toBe(false)
+  expect(await github.findPlace("contoso/shop")).toMatchObject({ canPush: true, canAdminister: true })
+  expect(await github.findPlace("contoso/air")).toMatchObject({ canPush: true, canAdminister: false })
+  expect(await github.findPlace("contoso/sea")).toMatchObject({ canPush: false, canAdminister: false })
 })
 
 describe("the checks that a branch requires", () => {

@@ -9,6 +9,7 @@ import { companyRecords, type CompanyRecords } from "./companyRecords.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createCompany } from "./createCompany.ts"
 import { createDashboard } from "./dashboard.ts"
+import { deletedFiles } from "./deletedFiles.ts"
 import { accountAt } from "./fixtures/accounts.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
@@ -17,6 +18,7 @@ import { image, picture, run } from "./fixtures/shopRun.ts"
 import { hostedProjects } from "./hostedProjects.ts"
 import { listCompanies } from "./listCompanies.ts"
 import { newCompanies } from "./newCompanies.ts"
+import { newProjects } from "./newProjects.ts"
 import { projectDetails } from "./projectDetails.ts"
 import { projectLists } from "./projectLists.ts"
 import { projectSetups } from "./projectSetups.ts"
@@ -113,7 +115,7 @@ const forge: RepositoryHost = {
     }
 
     const answer = rights.get(`${name} at ${path}`)
-    const isTheSame = !takenOver.has(path) && path === `git/${id}`
+    const isTheSame = !takenOver.has(path) && (id === undefined || path === `git/${id}`)
 
     return answer === undefined || !isTheSame ? NO_ACCESS : answer
   },
@@ -137,6 +139,7 @@ function openDashboard() {
   const members = workosMembers(workos)
   const hosts = new Map([[forge.address, forge]])
   const projects = hostedProjects({ objects, records, members, hosts })
+  const cleanUp = deletedFiles({ objects, records })
 
   const site = storybookSite({
     objects,
@@ -162,8 +165,19 @@ function openDashboard() {
       }
     },
     findProject: async (id) => projects.findPages(id ?? shop, site),
-    lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site) }),
-    setups: projectSetups({ address: ORIGIN, objects, records, members, hosts }),
+    lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site), cleanUp }),
+    newProjects: newProjects({ host: forge, addAccountUrl: "https://forge.example/new", members, records }),
+    setups: projectSetups({
+      address: ORIGIN,
+      objects,
+      records,
+      members,
+      hosts,
+      async onDelete(id) {
+        projects.forget(id)
+        await cleanUp()
+      }
+    }),
     details: projectDetails({ records, members, hosts, onChange: projects.forget }),
     companies: newCompanies({ workos, records })
   })
@@ -892,6 +906,67 @@ describe("the settings of a project", () => {
 
     expect(answer.status).toBe(403)
     expect(await readName()).toBe("shop")
+  })
+})
+
+describe("a new project", () => {
+  const NEW = { companyId: "", repository: "git/kite", folder: "", name: "Kite", teamIds: [], isOpenToEveryone: true }
+
+  it("is in the list of its company, and in no other one", async () => {
+    rights.set("bob at git/kite", CAN_PUSH)
+    const answer = await send("bob", "/api/projects", "POST", { ...NEW, companyId: contoso })
+    const { projectId } = await answer.json()
+
+    expect((await ask("bob", `/api/projects/${projectId}/setup`)).status).toBe(200)
+    expect(await (await ask("ada", "/api/projects?text=kite")).text()).toContain(projectId)
+    expect(await (await ask("eve", "/api/projects?text=kite")).text()).not.toContain(projectId)
+  })
+
+  it("can't be created in someone else's company, or from another website", async () => {
+    rights.set("bob at git/kite", CAN_PUSH)
+    const foreign = { method: "POST", body: JSON.stringify({ ...NEW, companyId: contoso }) }
+
+    expect((await send("bob", "/api/projects", "POST", { ...NEW, companyId: fabrikam })).status).toBe(403)
+    expect((await send("cleo", "/api/projects", "POST", { ...NEW, companyId: contoso })).status).toBe(403)
+    expect((await ask("bob", "/api/projects", foreign)).status).toBe(403)
+  })
+})
+
+describe("a deleted project", () => {
+  const filesOf = (company: string, project: string) =>
+    projectObjects(r2Binding(bucket), { organization: company, project }).list("", 50)
+
+  const finishLater = () => Promise.all(later.splice(0))
+
+  it("is gone for everyone at once, and then its files go", async () => {
+    const [others, theirs] = await Promise.all([filesOf(contoso, plans), filesOf(fabrikam, rival)])
+
+    expect(await open("bob", shop)).toBe(200)
+    expect((await send("bob", `/api/projects/${shop}`, "DELETE")).status).toBe(403)
+    expect((await send("eve", `/api/projects/${shop}`, "DELETE")).status).toBe(404)
+    expect(await filesOf(contoso, shop)).not.toEqual([])
+
+    expect((await send("ada", `/api/projects/${shop}`, "DELETE")).status).toBe(204)
+    expect(await Promise.all(["ada", "bob"].map((name) => open(name, shop)))).toEqual([404, 404])
+
+    await finishLater()
+    expect(await filesOf(contoso, shop)).toEqual([])
+    expect(await filesOf(contoso, plans)).toEqual(others)
+    expect(await filesOf(fabrikam, rival)).toEqual(theirs)
+  })
+
+  it("loses what a workflow saves later, once anyone looks at a list", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    await send("ada", `/api/projects/${shop}`, "DELETE")
+    await finishLater()
+
+    const files = projectObjects(r2Binding(bucket), { organization: contoso, project: shop })
+    await runsIn(files).saveRun(run)
+    vi.advanceTimersByTime(24 * 60 * 60_000)
+    await ask("eve", "/api/projects")
+    await finishLater()
+
+    expect(await filesOf(contoso, shop)).toEqual([])
   })
 })
 

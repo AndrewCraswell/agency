@@ -55,6 +55,21 @@ export const projects = sqliteTable(
   ]
 )
 
+/**
+ * Projects that are gone, but whose files may still be there. They have no company here, because their files have to go even
+ * when the company goes.
+ */
+export const deletedProjects = sqliteTable(
+  "deleted_projects",
+  {
+    id: text().primaryKey(),
+    organizationId: text().notNull(),
+    /** A workflow that still runs can save new files, so this never ends. */
+    checkAt: integer({ mode: "timestamp_ms" }).notNull()
+  },
+  (table) => [index("deleted_projects_check").on(table.checkAt)]
+)
+
 /** What the list of projects shows of one, besides its name and place. */
 export type ProjectState = Pick<ProjectSummary, "isSettingUp" | "newestRun" | "pictures" | "storyCount" | "waiting">
 

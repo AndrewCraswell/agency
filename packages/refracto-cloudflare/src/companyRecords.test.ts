@@ -46,6 +46,19 @@ it("lets a folder of a repository belong to one project only, whichever company 
   expect(await addShop({ organizationId: "fabrikam", folder: "apps/other" })).not.toBeNull()
 })
 
+it("adds a project with teams of its own company only", async () => {
+  const own = await records.addTeam({ organizationId: "contoso", name: "Shop", people: [ADA.id] })
+  const theirs = await records.addTeam({ organizationId: "fabrikam", name: "Shop", people: ["user_eve"] })
+  const project = { organizationId: "contoso", name: "Shop", ...PLACE, isOpenToEveryone: false }
+  const id = (await records.addProject(project, [own, theirs, "gone"]))!
+
+  expect(await records.findGrants(id, ADA)).toEqual(THEIR_TEAM)
+  expect(await records.findGrants(id, { id: "user_eve", email: "eve@example.com" })).toEqual(NOBODY)
+  // The project that is there already keeps its teams.
+  expect(await records.addProject(project, [])).toBeNull()
+  expect(await records.findGrants(id, ADA)).toEqual(THEIR_TEAM)
+})
+
 /** A Storybook's address only names the project, so two companies with the same ID could open each other's. */
 it("has every project's ID only once in all companies", async () => {
   const id = await addShop()
@@ -80,6 +93,39 @@ it("deletes a project with everything about it, and nothing else", async () => {
   const again = await addShop({ isOpenToEveryone: false })
 
   expect(await records.findGrants(again, { id: "user_guest", email: "guest@example.com" })).toEqual(NOBODY)
+})
+
+describe("the files of a deleted project", () => {
+  const inAMinute = () => new Date(Date.now() + 60_000)
+
+  it("wait for one person at a time, until they are gone", async () => {
+    const [id, kept] = [await addShop(), await addShop({ folder: "apps/other" })]
+
+    expect(await records.takeDeleted(inAMinute())).toBeNull()
+
+    await records.deleteProject(id)
+
+    expect(await records.takeDeleted(inAMinute())).toEqual({ id, organizationId: "contoso" })
+    expect(await records.takeDeleted(inAMinute())).toBeNull()
+
+    await records.checkDeletedAgain(id, new Date())
+
+    expect(await records.takeDeleted(inAMinute())).toMatchObject({ id })
+    expect(await records.findProject(kept)).not.toBeNull()
+  })
+
+  it("stay when someone adds the project again with its old ID", async () => {
+    const id = await addShop()
+    await records.deleteProject(id)
+    const again = await addShop()
+    await database.prepare("update projects set id = ? where id = ?").bind(id, again).run()
+
+    expect(await records.takeDeleted(inAMinute())).toBeNull()
+
+    await records.deleteProject(id)
+
+    expect(await records.takeDeleted(inAMinute())).toMatchObject({ id })
+  })
 })
 
 describe("teams", () => {

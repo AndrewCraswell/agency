@@ -1,6 +1,7 @@
 import type { R2Bucket } from "../r2Binding.ts"
 
 const MOST_LISTED = 2
+const MOST_DELETED = 1000
 
 /** Stands in for a bucket that is connected to a Worker. It lists two objects at a time. */
 export function memoryBucket(): R2Bucket {
@@ -36,6 +37,13 @@ export function memoryBucket(): R2Bucket {
         truncated: keys.length < matching.length,
         cursor: keys.at(-1)
       }
+    },
+    async delete(keys) {
+      if (keys.length > MOST_DELETED) {
+        throw new Error("R2 deletes up to 1,000 objects at once.")
+      }
+
+      keys.forEach((key) => objects.delete(key))
     }
   }
 }

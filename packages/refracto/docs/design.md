@@ -1131,7 +1131,17 @@ own, four at a time, because these answers would fill the memory of a Cloudflare
 about 20 seconds.
 
 Where Refracto finds no Storybook, someone can point at its folder. `listFolders` makes the folders from the same list of
-files, one level at a time.
+files, one level at a time. The server keeps that list for a minute, for the same person only, and still asks each time
+whether they can open the repository.
+
+[`newProjects.ts`](../../refracto-cloudflare/src/newProjects.ts) answers the page on a hosted dashboard, and saves the project:
+
+- **It takes a role in the company and write access to the repository.** Admins and reviewers can create projects. Without write
+  access, nobody could add the workflow.
+- **Only admins can choose teams that they aren't in.** Others don't see those, because a team's name can tell about a project
+  that they shouldn't know. An admin can add more teams later.
+- **A folder is one project, in one company.** The database holds the repository's own ID for that, so a new name for the repository
+  changes nothing. When the project is there but closed to someone, they get the same answer as for another company's.
 
 ## Setting up a project
 
@@ -1149,8 +1159,12 @@ stays, so that they can still change the workflow.
   branches had a pull request without another permission, so it can be too high. Each page of that list leads to the
   next, so counting takes a while where a lot happens: Storybook's own repository had 2,511 in a month, on 27 pages. After
   50 pages, Refracto gives no number.
-- **A project can only be deleted before its first run starts.** After that, its runs and pictures would stay in the storage
-  without a project.
+- **A deleted project is gone at once, and its files follow.** A bucket deletes 1,000 files at a time, and one Storybook can
+  have more than that. So the server deletes them after its answer, for up to 20 seconds. If any are left, it goes on the next
+  time anyone opens a list of projects. Before a project's first run, everyone who can set it up can delete it. After that, only
+  admins can.
+- **A deleted project is never forgotten.** Its workflow can still save runs, until someone removes it from the repository. So
+  the server looks for new files of each deleted project once a day.
 - **A farm tells everyone what it is**, with a header on the answer that turns strangers away. That is how the page
   finds out whether an address leads to one. The dashboard only passes on yes or no, because anyone can type any address.
 

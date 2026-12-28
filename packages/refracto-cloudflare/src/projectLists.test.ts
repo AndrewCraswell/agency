@@ -17,7 +17,12 @@ let lists: ProjectLists
 beforeEach(async () => {
   records = companyRecords(await memoryDatabase())
   roles = new Map([["org_contoso", "reviewer"]])
-  lists = projectLists({ records, members: { listRoles: async () => roles }, checkRuns: async () => undefined })
+  lists = projectLists({
+    records,
+    members: { listRoles: async () => roles },
+    checkRuns: async () => undefined,
+    cleanUp: async () => undefined
+  })
   await records.addOrganization({ id: "contoso", workosId: "org_contoso", name: "Contoso" })
   await records.addOrganization({ id: "fabrikam", workosId: "org_fabrikam", name: "Fabrikam" })
 })

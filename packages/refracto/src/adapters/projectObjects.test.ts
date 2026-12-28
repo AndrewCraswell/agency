@@ -3,7 +3,7 @@ import { testObjectStore } from "../contract-tests/objectStoreContract.ts"
 import { memoryObjects } from "../fixtures/memoryObjects.ts"
 import { createRun } from "../fixtures/results.ts"
 import { imagesIn, runsIn } from "./objectStorage.ts"
-import { projectObjects } from "./projectObjects.ts"
+import { deleteProjectObjects, projectObjects } from "./projectObjects.ts"
 
 const contentType = "text/plain"
 const bytes = new Uint8Array([1])
@@ -40,6 +40,23 @@ it.each([
     "runs"
   ])
   await expect(runsIn(other).updateRun("2026-01-02", async (changed) => changed)).rejects.toThrow("doesn’t exist")
+})
+
+it("deletes a project's files bit by bit, and no other project's", async () => {
+  const objects = memoryObjects()
+  const others = ["contoso/shop2/runs/1.json", "contoso/blog/runs/1.json", "fabrikam/shop/runs/1.json"]
+  const own = ["contoso/shop/images/a.png", "contoso/shop/runs/1.json", "contoso/shop/runs/2.json"]
+
+  for (const key of [...others, ...own]) {
+    await objects.write(key, bytes, { contentType })
+  }
+
+  expect(await deleteProjectObjects(objects, contoso, 2)).toBe(true)
+  expect(await projectObjects(objects, contoso).list("", 5)).toMatchObject([{ key: "runs/2.json" }])
+  expect(await deleteProjectObjects(objects, contoso, 2)).toBe(false)
+  expect(await deleteProjectObjects(objects, contoso, 2)).toBe(false)
+  expect((await objects.list("", 9)).map(({ key }) => key)).toEqual(others.toSorted())
+  await expect(deleteProjectObjects(objects, { ...contoso, project: "" }, 2)).rejects.toThrow("can’t be an ID")
 })
 
 it.each(["../blog/runs/1.json", "runs/../../blog/runs/1.json", "./runs/1.json", ".."])(

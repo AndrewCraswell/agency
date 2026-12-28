@@ -90,7 +90,8 @@ const bucket: R2Bucket = {
   head: async (key) => (key.startsWith("contoso/shop/files/") ? {} : null),
   get: () => Promise.resolve(null),
   put: () => Promise.resolve(null),
-  list: () => Promise.resolve({ objects: [], truncated: false })
+  list: () => Promise.resolve({ objects: [], truncated: false }),
+  delete: () => Promise.resolve()
 }
 
 const SHOP = { organization: "contoso", project: "shop" }

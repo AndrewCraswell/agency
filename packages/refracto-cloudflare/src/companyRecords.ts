@@ -2,6 +2,7 @@ import { and, eq, exists, inArray, isNull, lte, ne, notInArray, or, sql, type SQ
 import { drizzle } from "drizzle-orm/d1"
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
 import {
+  deletedProjects,
   guests,
   organizations,
   people,
@@ -146,20 +147,69 @@ export function companyRecords(database: D1Database) {
     }
   }
 
+  /** One row for each of these teams that is of the project's own company. */
+  const sharesOf = (projectId: string, teamIds: readonly string[]) =>
+    orm
+      .select({ organizationId: teams.organizationId, teamId: teams.id, projectId: projects.id })
+      .from(teams)
+      .innerJoin(projects, eq(projects.organizationId, teams.organizationId))
+      .where(and(eq(projects.id, projectId), isOneOf(teams.id, teamIds)))
+
   return {
     async addOrganization(organization: { id: string; workosId: string; name: string }) {
       await orm.insert(organizations).values(organization)
     },
 
-    /** Returns null when this folder of the repository already is a project, here or in another company. */
-    async addProject(project: NewProject): Promise<string | null> {
-      const [added] = await orm
-        .insert(projects)
-        .values({ ...project, id: createId() })
-        .onConflictDoNothing({ target: [projects.host, projects.repositoryId, projects.folder] })
-        .returning({ id: projects.id })
+    /**
+     * Returns null when this folder of the repository already is a project, here or in another company. Leaves out teams that
+     * belong to another one.
+     */
+    async addProject(project: NewProject, teamIds: readonly string[] = []): Promise<string | null> {
+      const id = createId()
+
+      const [[added]] = await orm.batch([
+        orm
+          .insert(projects)
+          .values({ ...project, id })
+          .onConflictDoNothing({ target: [projects.host, projects.repositoryId, projects.folder] })
+          .returning({ id: projects.id }),
+        orm.insert(teamProjects).select(sharesOf(id, teamIds))
+      ])
 
       return added?.id ?? null
+    },
+
+    /** Reads the companies with these IDs at WorkOS, except for those that removed this person, and all of their teams. */
+    async findEmployers(person: Person, workosIds: readonly string[]) {
+      const isEmployer = and(
+        isOneOf(organizations.workosId, workosIds),
+        sql`not ${isRemovedFrom(organizations.id, person)}`
+      )
+
+      const [companies, itsTeams] = await orm.batch([
+        orm
+          .select({ id: organizations.id, workosId: organizations.workosId, name: organizations.name })
+          .from(organizations)
+          .where(isEmployer)
+          .orderBy(byName(organizations.name), organizations.id),
+        orm
+          .select({
+            organizationId: teams.organizationId,
+            id: teams.id,
+            name: teams.name,
+            isMine: isTrue(sql`${teamPeople.userId} is not null`)
+          })
+          .from(teams)
+          .innerJoin(organizations, eq(organizations.id, teams.organizationId))
+          .leftJoin(teamPeople, and(eq(teamPeople.teamId, teams.id), eq(teamPeople.userId, person.id)))
+          .where(isEmployer)
+          .orderBy(byName(teams.name), teams.id)
+      ])
+
+      return companies.map((company) => ({
+        ...company,
+        teams: itsTeams.flatMap(({ organizationId, ...team }) => (organizationId === company.id ? [team] : []))
+      }))
     },
 
     async findProject(id: string): Promise<Project | null> {
@@ -200,22 +250,63 @@ export function companyRecords(database: D1Database) {
         return
       }
 
-      const chosen = orm
-        .select({ organizationId: teams.organizationId, teamId: teams.id, projectId: projects.id })
-        .from(teams)
-        .innerJoin(projects, eq(projects.organizationId, teams.organizationId))
-        .where(and(eq(projects.id, id), isOneOf(teams.id, teamIds)))
-
       await orm.batch([
         update,
         orm.delete(teamProjects).where(eq(teamProjects.projectId, id)),
-        orm.insert(teamProjects).select(chosen)
+        orm.insert(teamProjects).select(sharesOf(id, teamIds))
       ])
     },
 
-    /** Also deletes how it is doing, its place in teams, and its invitations. */
+    /** Also deletes how it is doing, its place in teams, and its invitations. Its files wait for `takeDeleted`. */
     async deleteProject(id: string) {
-      await orm.delete(projects).where(eq(projects.id, id))
+      const checkAt = new Date()
+
+      const itsPlace = orm
+        .select({
+          id: projects.id,
+          organizationId: projects.organizationId,
+          checkAt: sql`${checkAt.getTime()}`.as("check_at")
+        })
+        .from(projects)
+        .where(eq(projects.id, id))
+
+      await orm.batch([
+        orm
+          .insert(deletedProjects)
+          .select(itsPlace)
+          .onConflictDoUpdate({ target: deletedProjects.id, set: { checkAt } }),
+        orm.delete(projects).where(eq(projects.id, id))
+      ])
+    },
+
+    /**
+     * Picks the deleted project whose files have waited the longest. Until `checkAt`, nobody else gets it. Returns null when
+     * none is waiting. A project that someone added again with its old ID keeps its files.
+     */
+    async takeDeleted(checkAt: Date) {
+      const waiting = orm
+        .select({ id: deletedProjects.id })
+        .from(deletedProjects)
+        .where(
+          and(
+            lte(deletedProjects.checkAt, new Date()),
+            notInArray(deletedProjects.id, orm.select({ id: projects.id }).from(projects))
+          )
+        )
+        .orderBy(deletedProjects.checkAt)
+        .limit(1)
+
+      const [taken] = await orm
+        .update(deletedProjects)
+        .set({ checkAt })
+        .where(inArray(deletedProjects.id, waiting))
+        .returning({ id: deletedProjects.id, organizationId: deletedProjects.organizationId })
+
+      return taken ?? null
+    },
+
+    async checkDeletedAgain(id: string, checkAt: Date) {
+      await orm.update(deletedProjects).set({ checkAt }).where(eq(deletedProjects.id, id))
     },
 
     /**

@@ -1,3 +1,10 @@
+CREATE TABLE `deleted_projects` (
+	`id` text PRIMARY KEY NOT NULL,
+	`organization_id` text NOT NULL,
+	`check_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX `deleted_projects_check` ON `deleted_projects` (`check_at`);--> statement-breakpoint
 CREATE TABLE `guests` (
 	`project_id` text NOT NULL,
 	`email` text NOT NULL,
