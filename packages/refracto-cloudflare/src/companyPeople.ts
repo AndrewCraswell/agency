@@ -252,16 +252,26 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
 
   /**
    * Returns false when that would leave the company without an admin. Two admins can give up the role at the same moment, so
-   * this looks after the change, and takes it back then.
+   * this looks after the change, and takes it back then. It also does when nobody can say who is still an admin.
    */
   async function giveRole(look: CompanyLook, { membershipId, role: before }: Member, role: Role): Promise<boolean> {
     await users.updateOrganizationMembership(membershipId, { roleSlug: role })
 
-    if (before !== "admin" || role === "admin" || (await hasAdmin(look))) {
+    if (before !== "admin" || role === "admin") {
+      return true
+    }
+
+    const isSafe = await attempted(hasAdmin(look))
+
+    if (isSafe === true) {
       return true
     }
 
     await users.updateOrganizationMembership(membershipId, { roleSlug: before })
+
+    if (isSafe instanceof Error) {
+      throw isSafe
+    }
 
     return false
   }

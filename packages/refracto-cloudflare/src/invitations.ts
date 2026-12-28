@@ -55,6 +55,21 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
     }
   }
 
+  /** An admin can choose another role while this gives the old one. Nobody is in the company before it has the newest one. */
+  async function join(invited: Invited, person: Reviewer): Promise<void> {
+    await givePlace(invited, person.id)
+
+    if (await records.acceptInvitation(invited, person)) {
+      return
+    }
+
+    const newest = await records.findInvitation(invited.id)
+
+    if (newest) {
+      await join(newest, person)
+    }
+  }
+
   return {
     async describe(token, person) {
       const found = await find(token, person)
@@ -86,9 +101,7 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
         await users.acceptInvitation(invited.id)
       }
 
-      await givePlace(invited, person.id)
-
-      await records.acceptInvitation(invited, person)
+      await join(invited, person)
 
       return Response.json({})
     },

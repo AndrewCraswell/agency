@@ -564,6 +564,42 @@ describe("changing people", () => {
     expect((await change(ada, id, { role: "admin" })).status).toBe(404)
   })
 
+  it("keeps a change that an admin makes while the person is joining", async () => {
+    const ada = await signInAs("ada")
+    await invite(ada, ["kim"], { role: "admin", teamIds: [design] })
+    const token = await readToken("kim")
+    const kim = await signIn(openBrowser(), emailOf("kim"), linkOf(token))
+    const { id } = await findInvited(ada, "kim")
+    const finish = records.acceptInvitation.bind(records)
+
+    vi.spyOn(records, "acceptInvitation").mockImplementationOnce(async (...options) => {
+      expect((await change(ada, id, { role: "viewer", teamIds: [payments] })).status).toBe(200)
+
+      return finish(...options)
+    })
+
+    expect((await accept(kim, token)).status).toBe(200)
+    expect(await findInvited(ada, "kim")).toMatchObject({ role: "viewer", teams: [{ id: payments }], expiresAt: null })
+  })
+
+  it("gives the role back when nobody can say who is still an admin", async () => {
+    const ada = await signInAs("ada")
+    const { id } = await findInvited(ada, "ada")
+    const { userManagement: users } = workos
+    const update = users.updateOrganizationMembership.bind(users)
+    vi.spyOn(console, "error").mockReturnValue()
+
+    vi.spyOn(users, "updateOrganizationMembership").mockImplementationOnce(async (...options) => {
+      const updated = await update(...options)
+      vi.spyOn(users, "listUsers").mockRejectedValueOnce(new TypeError("fetch failed"))
+
+      return updated
+    })
+
+    expect((await change(ada, id, { role: "viewer" })).status).toBe(503)
+    expect(await findInvited(ada, "ada")).toMatchObject({ role: "admin" })
+  })
+
   it("removes someone until they are invited again", async () => {
     const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
     const { id } = await findInvited(ada, "bob")

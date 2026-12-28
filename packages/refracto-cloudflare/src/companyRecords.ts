@@ -693,24 +693,39 @@ export function companyRecords(database: D1Database) {
       await orm.delete(invitations).where(eq(invitations.id, id))
     },
 
-    /** Puts someone into the teams that are still there. They can come back after an admin removed them. */
-    async acceptInvitation({ id, organizationId, teamIds }: NewInvitation, person: Person & { name: string }) {
-      await orm.batch([
+    /**
+     * Puts someone into the teams that are still there. They can come back after an admin removed them. Returns false and changes
+     * nothing when the invitation is gone, or when an admin has chosen another role since it was read.
+     */
+    async acceptInvitation(
+      { id, organizationId, role }: Pick<NewInvitation, "id" | "organizationId" | "role">,
+      person: Person & { name: string }
+    ): Promise<boolean> {
+      const isUnchanged = and(eq(invitations.id, id), eq(invitations.role, role))
+      const unchanged = orm.select({ id: invitations.id }).from(invitations).where(isUnchanged)
+
+      const itsTeams = orm
+        .select({ teamId: teams.id, userId: sql`${person.id}`.as("user_id") })
+        .from(invitations)
+        .innerJoin(teams, eq(teams.organizationId, invitations.organizationId))
+        .where(and(isUnchanged, sql`${teams.id} in (select value from json_each(${invitations.teamIds}))`))
+
+      const [, , , accepted] = await orm.batch([
         orm
           .delete(removedPeople)
           .where(
             and(
               eq(removedPeople.organizationId, organizationId),
-              or(eq(removedPeople.userId, person.id), eq(removedPeople.email, inSmallLetters(person.email)))
+              or(eq(removedPeople.userId, person.id), eq(removedPeople.email, inSmallLetters(person.email))),
+              exists(unchanged)
             )
           ),
-        orm
-          .insert(teamPeople)
-          .select(placesIn(organizationId, person.id, teamIds))
-          .onConflictDoNothing(),
+        orm.insert(teamPeople).select(itsTeams).onConflictDoNothing(),
         nameOf(person),
-        orm.delete(invitations).where(eq(invitations.id, id))
+        orm.delete(invitations).where(isUnchanged).returning({ id: invitations.id })
       ])
+
+      return accepted.length > 0
     },
 
     async inviteGuest(projectId: string, email: string, role: "reviewer" | "viewer") {
