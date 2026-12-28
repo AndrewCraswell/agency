@@ -27,6 +27,7 @@ export function ConversationBundle({ run, conversations, startsOpen, onOpen }: C
   return (
     <>
       <ListItem
+        tabIndex={0}
         aria-expanded={isOpen}
         className={mergeClasses(classes.row, classes.middle)}
         onAction={() => setChoice(!isOpen)}

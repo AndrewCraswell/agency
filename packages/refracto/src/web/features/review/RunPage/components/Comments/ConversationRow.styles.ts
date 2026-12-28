@@ -6,6 +6,7 @@ export const useConversationRowStyles = makeStyles({
     alignItems: "start",
     gap: "12px",
     padding: "10px",
+    position: "relative",
     borderRadius: tokens.borderRadiusLarge,
     cursor: "pointer",
     ":hover": { background: tokens.colorNeutralBackground1Hover }

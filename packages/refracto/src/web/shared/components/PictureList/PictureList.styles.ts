@@ -22,7 +22,8 @@ export const usePictureListStyles = makeStyles({
   /** Until something is selected, a checkbox only shows on the item that someone points at or moves to. */
   quiet: {
     [`& .${checkmark}`]: { opacity: 0 },
-    [`& .${item}:hover .${checkmark}, & .${item}:focus-visible .${checkmark}`]: { opacity: 1 },
+    [`& .${item}:hover .${checkmark}, & .${item}:focus-visible .${checkmark}, & .${item}:has(:focus-visible) .${checkmark}`]:
+      { opacity: 1 },
     "@media (hover: none)": { [`& .${checkmark}`]: { opacity: 1 } }
   },
   end: { paddingTop: "12px" },

@@ -51,11 +51,11 @@ describe("moving between the settings", () => {
 
   it("is one click away from the inbox and from the team", async () => {
     const { page, goTo } = await openApp("/inbox")
-    await page.getByRole("button", { name: "Choose what reaches you" }).click()
+    await page.getByRole("link", { name: "Choose what reaches you" }).click()
     await expect.poll(isShown(page.getByRole("heading", { level: 2, name: "Email me when" }))).toBe(true)
 
     await goTo("/team")
-    await page.getByRole("button", { name: "Review rules" }).click()
+    await page.getByRole("link", { name: "Review rules" }).click()
     await expect.poll(isShown(page.getByRole("heading", { level: 2, name: "Who reviews" }))).toBe(true)
   })
 })

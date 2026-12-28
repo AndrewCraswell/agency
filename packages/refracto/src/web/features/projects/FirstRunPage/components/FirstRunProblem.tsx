@@ -10,7 +10,6 @@ import {
   PlayCircle48Regular,
   Server24Regular
 } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { match } from "ts-pattern"
 import { plural } from "../../../../../plural.ts"
@@ -21,6 +20,7 @@ import { DeleteProjectDialog } from "../../../../shared/components/DeleteProject
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 import { StorybookLogo } from "../../../../shared/components/StorybookLogo/StorybookLogo.tsx"
 import { useNotify } from "../../../../shared/hooks/useNotify.tsx"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { workflowEditorUrl } from "../../SetupPage/SetupPage.utils.ts"
 import type { StepProblem } from "../FirstRunPage.utils.ts"
 import { BackToFile } from "./BackToFile.tsx"
@@ -39,10 +39,15 @@ export interface FirstRunProblemProps {
 
 /** Says why the first run doesn't go on, with what helps. */
 export function FirstRunProblem({ setup, run, lines, problem, onRetry }: FirstRunProblemProps) {
-  const navigate = useNavigate()
   const notify = useNotify()
   const [isDeleting, setIsDeleting] = useState(false)
   const { id, repository, folder } = setup
+
+  const machinesLink = usePageLink({
+    to: "/projects/setup/$projectId",
+    params: { projectId: id },
+    search: { on: "refracto", file: "open" }
+  })
 
   const handleFolder = () => notify({ title: remainingFeatures.nameAndFolder, intent: "info" })
 
@@ -153,15 +158,7 @@ export function FirstRunProblem({ setup, run, lines, problem, onRetry }: FirstRu
             <LinkButton appearance="primary" href={SERVICE_GUIDE}>
               Show the setting
             </LinkButton>
-            <Button
-              onClick={() =>
-                navigate({
-                  to: "/projects/setup/$projectId",
-                  params: { projectId: id },
-                  search: { on: "refracto", file: "open" }
-                })
-              }
-            >
+            <Button as="a" {...machinesLink}>
               Use Refracto’s machines
             </Button>
           </>

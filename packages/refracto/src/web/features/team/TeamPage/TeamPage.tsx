@@ -1,11 +1,11 @@
 import { Button, Tab, TabList } from "@fluentui/react-components"
 import { PeopleCheckmark20Regular } from "@fluentui/react-icons"
 import { useDocumentTitle } from "@mantine/hooks"
-import { useNavigate } from "@tanstack/react-router"
 import { parseAsStringLiteral, useQueryState } from "nuqs"
 import { plural } from "../../../../plural.ts"
 import { useGetOrganizationTeamsQuery, useGetTeamQuery } from "../../../shared/api/reviewApi.ts"
 import { Page } from "../../../shared/components/Page/Page.tsx"
+import { usePageLink } from "../../../shared/hooks/usePageLink.ts"
 import { InviteDialog } from "./components/InviteDialog.tsx"
 import { PeopleTab } from "./components/PeopleTab.tsx"
 import { ReviewsTab } from "./components/ReviewsTab.tsx"
@@ -17,7 +17,7 @@ const TABS = ["reviews", "people", "teams"] as const
 /** The people around a project: who reviews what, everyone in the organization, and its teams. */
 export function TeamPage() {
   const classes = useTeamPageStyles()
-  const navigate = useNavigate()
+  const reviewRulesLink = usePageLink({ to: "/settings", search: { tab: "reviews" } })
   const { data: organization } = useGetOrganizationTeamsQuery()
   const { data: members, isError } = useGetTeamQuery()
 
@@ -40,11 +40,7 @@ export function TeamPage() {
       actions={
         <>
           {isReviews && hasReviewActions && (
-            <Button
-              appearance="subtle"
-              icon={<PeopleCheckmark20Regular />}
-              onClick={() => navigate({ to: "/settings", search: { tab: "reviews" } })}
-            >
+            <Button as="a" appearance="subtle" icon={<PeopleCheckmark20Regular />} {...reviewRulesLink}>
               Review rules
             </Button>
           )}

@@ -52,10 +52,10 @@ export function PictureList(props: PictureListProps) {
   const isSelecting = items.some(({ selection }) => selection?.isSelected)
 
   useEffect(() => {
-    const item = list.current?.querySelector("[aria-current=true]")
+    const link = list.current?.querySelector("[aria-current=page]")
 
-    if (list.current && item) {
-      scrollInto(list.current, item)
+    if (list.current && link) {
+      scrollInto(list.current, link.closest("li") ?? link)
     }
   }, [currentId])
 

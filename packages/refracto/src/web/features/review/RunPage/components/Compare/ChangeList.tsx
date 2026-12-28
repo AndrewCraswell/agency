@@ -50,7 +50,7 @@ export function ChangeList({ run, review, current, selection, actions }: ChangeL
         </span>
       ),
       selection: selection.describe(change),
-      onOpen: () => actions.open(change)
+      address: actions.addressOf(change)
     }
   }
 

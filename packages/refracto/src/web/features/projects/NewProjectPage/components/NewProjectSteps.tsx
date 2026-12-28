@@ -1,11 +1,11 @@
 import { Body1Strong, Button, Subtitle1 } from "@fluentui/react-components"
 import { useMediaQuery } from "@mantine/hooks"
-import { useNavigate } from "@tanstack/react-router"
 import { useRef } from "react"
 import type { CodeAccount, ProjectOrganization } from "../../../../../review/model.ts"
 import { useGetRepositoriesQuery } from "../../../../shared/api/reviewApi.ts"
 import { GitHubLogo } from "../../../../shared/components/GitHubLogo/GitHubLogo.tsx"
 import { LoadError } from "../../../../shared/components/LoadError/LoadError.tsx"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { useNewProjectChoice } from "../useNewProjectChoice.ts"
 import { FormActions } from "./FormActions.tsx"
 import { StorybooksSkeleton } from "./NewProjectSkeleton.tsx"
@@ -23,7 +23,7 @@ export interface NewProjectStepsProps {
 /** The repositories, and beside them what is in the chosen one. A narrow window shows one after the other. */
 export function NewProjectSteps({ account, accounts, organizations }: NewProjectStepsProps) {
   const classes = useNewProjectStepsStyles()
-  const navigate = useNavigate()
+  const projectsLink = usePageLink({ to: "/projects" })
   const search = useRef<HTMLInputElement>(null)
   const isNarrow = useMediaQuery(STEPS_QUERY, false, { getInitialValueInEffect: false })
   const { repositoryPath, step, chooseAccount, chooseRepository, goTo } = useNewProjectChoice()
@@ -77,7 +77,9 @@ export function NewProjectSteps({ account, accounts, organizations }: NewProject
               <Button appearance="primary" onClick={() => goTo("storybook")}>
                 Next
               </Button>
-              <Button onClick={() => navigate({ to: "/projects" })}>Cancel</Button>
+              <Button as="a" {...projectsLink}>
+                Cancel
+              </Button>
             </FormActions>
           )}
         </section>

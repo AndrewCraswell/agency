@@ -1,8 +1,8 @@
 import { Button } from "@fluentui/react-components"
 import { PersonClock24Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import { CopyButton } from "../../../../shared/components/CopyButton/CopyButton.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 
 export interface AskAdminProps {
   organization: string | null
@@ -10,7 +10,7 @@ export interface AskAdminProps {
 
 /** For someone who can look at projects, but not create any. */
 export function AskAdmin({ organization }: AskAdminProps) {
-  const navigate = useNavigate()
+  const projectsLink = usePageLink({ to: "/projects" })
 
   return (
     <Placeholder
@@ -23,7 +23,9 @@ export function AskAdmin({ organization }: AskAdminProps) {
             label="Copy a message"
             text={`Could you create a project for us in Refracto? ${globalThis.location.href}`}
           />
-          <Button onClick={() => navigate({ to: "/projects" })}>All projects</Button>
+          <Button as="a" {...projectsLink}>
+            All projects
+          </Button>
         </>
       }
     >

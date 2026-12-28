@@ -1,6 +1,5 @@
 import { Body1, Button, mergeClasses, ProgressBar, SearchBox, Title2 } from "@fluentui/react-components"
 import { Link20Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import { sortBy } from "es-toolkit"
 import { parseAsStringLiteral, useQueryState } from "nuqs"
 import { useState } from "react"
@@ -9,6 +8,7 @@ import type { ReviewAccess, RunDetails } from "../../../../../review/model.ts"
 import { sizeOf } from "../../../../../review/verdicts.ts"
 import { InlineMessage } from "../../../../shared/components/InlineMessage/InlineMessage.tsx"
 import { useCopyLink } from "../../../../shared/hooks/useCopyLink.ts"
+import { usePageLink, type PageAddress } from "../../../../shared/hooks/usePageLink.ts"
 import { groupByComponent } from "../../changeGroups.ts"
 import { ReviewObstacleDialog } from "../../RunPage/components/SubmitReview/ReviewObstacleDialog.tsx"
 import { useSendReview } from "../../RunPage/components/SubmitReview/useSendReview.ts"
@@ -39,9 +39,15 @@ const VIEWS = ["broken"] as const
 
 export function FirstPictures({ run, access }: FirstPicturesProps) {
   const classes = useFirstPicturesStyles()
-  const navigate = useNavigate()
   const copyLink = useCopyLink()
   const review = useReview(run)
+  const [firstToReview] = review.ordered
+
+  const reviewAddress: PageAddress = firstToReview
+    ? { to: "/runs/$runId/$changeId", params: { runId: run.id, changeId: firstToReview.id } }
+    : { to: "/runs/$runId", params: { runId: run.id } }
+
+  const reviewLink = usePageLink(reviewAddress)
   const [choices, setChoices] = useState<FirstChoices>({ acceptsFailures: true, ignoresIssues: true })
   const [filter, setFilter] = useState("")
   const [view, setView] = useQueryState("show", parseAsStringLiteral(VIEWS).withOptions({ history: "push" }))
@@ -75,14 +81,6 @@ export function FirstPictures({ run, access }: FirstPicturesProps) {
   const isUnderReview = review.counts.rejected > 0 || review.holding.length > 0
   const components = sortBy([...groupByComponent(run.changes)], [({ title }) => title.toLowerCase()])
   const shown = components.filter(({ title }) => title.toLowerCase().includes(filter.trim().toLowerCase()))
-
-  function handleReviewEach() {
-    const [first] = review.ordered
-
-    if (first) {
-      void navigate({ to: "/runs/$runId/$changeId", params: { runId: run.id, changeId: first.id } })
-    }
-  }
 
   if (view === "broken" && broken.length > 0) {
     return (
@@ -132,7 +130,7 @@ export function FirstPictures({ run, access }: FirstPicturesProps) {
                 </Button>
               )}
               {canReview && isUnderReview && (
-                <Button appearance="primary" onClick={handleReviewEach}>
+                <Button as="a" {...reviewLink} appearance="primary">
                   Continue review
                 </Button>
               )}
@@ -147,7 +145,7 @@ export function FirstPictures({ run, access }: FirstPicturesProps) {
                   onConfirm={() => void sending.send()}
                 />
               )}
-              <PicturesMenu runId={run.id} onReviewEach={handleReviewEach} />
+              <PicturesMenu runId={run.id} reviewAddress={reviewAddress} />
             </div>
           </>
         )}

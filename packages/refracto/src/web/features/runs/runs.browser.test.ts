@@ -1,17 +1,10 @@
-import type { Locator } from "playwright"
 import { expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import { clickAt, openInTab } from "../../testing/clickAt.ts"
 import { pathOf, prepareApp } from "../../testing/prepareApp.ts"
 import { withManyWaiting } from "../../testing/sources.ts"
 
 const openApp = prepareApp()
-
-/** Clicks where someone sees it. A link lies above it, so Playwright's own click would wait for the link to go away. */
-async function clickAt(place: Locator, button?: "middle") {
-  await place.scrollIntoViewIfNeeded()
-  const { x, y, width, height } = (await place.boundingBox())!
-  await place.page().mouse.click(x + width / 2, y + height / 2, { button })
-}
 
 /** In the order in which they need someone. */
 const STATUSES = [
@@ -81,10 +74,7 @@ it("opens a run in a new tab with a middle click anywhere on its row or its card
   const card = page.getByRole("region", { name: "Waiting for you" }).locator(".fui-Card").last()
 
   for (const place of [row.getByRole("gridcell").nth(1), row.getByRole("gridcell").last(), card]) {
-    const [tab] = await Promise.all([page.context().waitForEvent("page"), clickAt(place, "middle")])
-    // On a busy computer, Playwright can keep saying "about:blank" for a tab that has loaded. The tab itself knows better.
-    await expect.poll(() => tab.evaluate(() => location.pathname)).toMatch(/^\/runs\/\d+/)
-    await tab.close()
+    expect(await openInTab(place)).toMatch(/^\/runs\/\d+/)
   }
 
   expect(pathOf(page)()).toBe("/runs")

@@ -25,9 +25,9 @@ describe("the last steps", () => {
     await expect.poll(isShown(page.getByRole("heading", { name: "Almost done" }))).toBe(true)
     await expect.poll(isShown(step(page, "First pictures approved").getByLabel("Done"))).toBe(true)
 
-    await page.getByRole("button", { name: "Go to runs" }).click()
+    await page.getByRole("link", { name: "Go to runs" }).click()
     await expect.poll(isShown(page.getByText(BAR))).toBe(true)
-    await page.getByRole("button", { name: "Finish setup" }).click()
+    await page.getByRole("link", { name: "Finish setup" }).click()
     await expect.poll(pathOf(page)).toBe(PAGE)
   })
 
@@ -69,7 +69,7 @@ describe("the last steps", () => {
     const { page } = await openApp(PAGE, withSteps({ ...MERGED, requiredChecks: [CHECK] }))
 
     await expect.poll(isShown(page.getByRole("heading", { name: "Contoso design system is ready" }))).toBe(true)
-    await page.getByRole("button", { name: "Go to runs" }).click()
+    await page.getByRole("link", { name: "Go to runs" }).click()
     await expect.poll(pathOf(page)).toBe("/runs")
     await expect.poll(isShown(page.getByRole("heading", { name: "Runs", exact: true }))).toBe(true)
     expect(await page.getByText(BAR).count()).toBe(0)
@@ -77,7 +77,7 @@ describe("the last steps", () => {
 
   it("offer the next Storybook of the repository", async () => {
     const { page } = await openApp(PAGE, withSteps())
-    await page.getByRole("button", { name: "Add as a project" }).click()
+    await page.getByRole("link", { name: "Add as a project" }).click()
 
     await expect.poll(pathOf(page)).toBe("/projects/new")
     expect(new URL(page.url()).searchParams.get("repository")).toBe("contoso/web-ui")

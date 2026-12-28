@@ -1,12 +1,12 @@
 import { Button } from "@fluentui/react-components"
 import { Image48Regular, Search48Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import { describeError } from "../../../../shared/api/describeError.ts"
 import { connectUrl } from "../../../../shared/api/signInApi.ts"
 import { ConnectionPicture } from "../../../../shared/components/ConnectionPicture/ConnectionPicture.tsx"
 import { LoadError, type LoadErrorProps } from "../../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 import { useConnectionProblem } from "../../../../shared/hooks/useConnectionProblem.ts"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { useSetupProblemStyles } from "./SetupProblem.styles.ts"
 
 export type SetupProblemProps = Pick<LoadErrorProps, "error" | "isRetrying" | "onRetry">
@@ -14,10 +14,15 @@ export type SetupProblemProps = Pick<LoadErrorProps, "error" | "isRetrying" | "o
 /** Says why someone can't set up this project, and what helps. */
 export function SetupProblem({ error, isRetrying, onRetry }: SetupProblemProps) {
   const classes = useSetupProblemStyles()
-  const navigate = useNavigate()
+  const projectsLink = usePageLink({ to: "/projects" })
   const connectionProblem = useConnectionProblem()
   const { isMissing, isNotImplemented, message, reason } = describeError(error)
-  const allProjects = <Button onClick={() => navigate({ to: "/projects" })}>All projects</Button>
+
+  const allProjects = (
+    <Button as="a" {...projectsLink}>
+      All projects
+    </Button>
+  )
 
   if (isMissing) {
     return <Placeholder icon={<Search48Regular />} title="This project doesn’t exist" actions={allProjects} />

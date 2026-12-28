@@ -77,7 +77,7 @@ it("shows a new project in the block of its team", async () => {
   await page.keyboard.press("Escape")
   await button(page, "Create project").click()
 
-  await button(page, "Back to projects").click()
+  await page.getByRole("link", { name: "Back to projects" }).click()
   await page.getByRole("tab", { name: "All teams" }).click()
   const team = page.getByRole("region", { name: "Loyalty" })
   await expect.poll(isShown(team.getByRole("group", { name: "Contoso data grid" }))).toBe(true)

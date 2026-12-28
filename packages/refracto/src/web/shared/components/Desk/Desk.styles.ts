@@ -9,6 +9,8 @@ export const useDeskStyles = makeStyles({
     padding: "0 20px",
     overflow: "hidden",
     position: "relative",
+    // A link that covers the card lies above everything on the desk.
+    isolation: "isolate",
     flex: "none"
   }
 })
