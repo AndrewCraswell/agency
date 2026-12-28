@@ -19,8 +19,15 @@
     {
       "idx": 2,
       "version": "6",
-      "when": 1798465823099,
-      "tag": "0002_terminals",
+      "when": 1798465498694,
+      "tag": "0002_claims",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798467575186,
+      "tag": "0003_terminals",
       "breakpoints": true
     }
   ]
