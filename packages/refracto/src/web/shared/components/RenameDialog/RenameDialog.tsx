@@ -11,8 +11,8 @@ import {
   Input
 } from "@fluentui/react-components"
 import { useState } from "react"
-import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
-import { useSettingsDialogStyles } from "./settingsDialog.styles.ts"
+import { useAttempt } from "../../hooks/useAttempt.ts"
+import { useRenameDialogStyles } from "./RenameDialog.styles.ts"
 
 export interface RenameDialogProps {
   title: string
@@ -23,7 +23,7 @@ export interface RenameDialogProps {
 }
 
 export function RenameDialog({ title, name, isSaving, onRename, onClose }: RenameDialogProps) {
-  const classes = useSettingsDialogStyles()
+  const classes = useRenameDialogStyles()
   const attempt = useAttempt()
   const [text, setText] = useState(name)
   const next = text.trim()

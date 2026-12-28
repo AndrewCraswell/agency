@@ -1,9 +1,9 @@
 import { listFolders } from "../src/review/listFolders.ts"
-import type { ProjectSummary } from "../src/review/model.ts"
+import type { CompanyTeam, ProjectSummary } from "../src/review/model.ts"
 import { ProjectTakenError } from "../src/review/projectTaken.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { demoFirstRun, WAITING_FOR_GITHUB } from "./demoFirstRun.ts"
-import { DEMO_TEAMS, type DemoProjectOutline } from "./demoProjects.ts"
+import type { DemoProjectOutline } from "./demoProjects.ts"
 import { findDemoStorybooks, listDemoFiles, listDemoRepositories, TAKEN_REPOSITORY } from "./demoRepositories.ts"
 
 const ACCOUNTS = [
@@ -37,11 +37,12 @@ export interface DemoNewProjects {
 
 export interface DemoNewProjectsOptions {
   isCrowded: boolean
+  listTeams: () => readonly CompanyTeam[]
   listProjects: () => readonly ProjectSummary[]
 }
 
 /** Lets someone create projects in the demo's company, and set them up. */
-export function createDemoNewProjects({ isCrowded, listProjects }: DemoNewProjectsOptions): DemoNewProjects {
+export function createDemoNewProjects({ isCrowded, listTeams, listProjects }: DemoNewProjectsOptions): DemoNewProjects {
   let created: readonly DemoProjectOutline[] = []
   const deleted = new Set<string>()
   /** How often someone asked for the first run of a project. */
@@ -60,7 +61,7 @@ export function createDemoNewProjects({ isCrowded, listProjects }: DemoNewProjec
             id: "contoso",
             name: "Contoso",
             canCreate: true,
-            teams: DEMO_TEAMS.map(({ id, name, isMine }) => ({ id, name, isMine }))
+            teams: listTeams()
           }
         ],
         isConnected: true,

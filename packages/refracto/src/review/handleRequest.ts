@@ -8,19 +8,25 @@ import {
   companyChangeSchema,
   conversationChangeSchema,
   conversationSchema,
+  deletedTeamSchema,
   emailSettingsSchema,
   messageChangeSchema,
   messageSchema,
   newCompanySchema,
   newDomainSchema,
   newProjectSchema,
-  projectChangeSchema,
+  newTeamSchema,
   noticesSchema,
+  personIdsSchema,
+  projectChangeSchema,
+  projectIdsSchema,
   reviewerSchema,
   reviewSettingsChangeSchema,
   ruleSchema,
   settingsSchema,
-  submissionSchema
+  submissionSchema,
+  teamApprovalSchema,
+  teamNameSchema
 } from "./schemas.ts"
 import { SEARCH_KINDS } from "./search/kinds.ts"
 import { search } from "./search/search.ts"
@@ -75,6 +81,41 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       })
       .with(["POST", "company", "domains", P.string, "check"], ([, , , name]) => done(source.checkDomain(name)))
       .with(["DELETE", "company", "domains", P.string], ([, , , name]) => done(source.removeDomain(name)))
+      .with(["GET", "company", "projects"], async () => Response.json(await source.listCompanyProjects()))
+      .with(["GET", "teams"], async () => Response.json(await source.listCompanyTeams()))
+      .with(["POST", "teams"], async () => Response.json(await source.createTeam(await readBody(newTeamSchema))))
+      .with(["GET", "teams", P.string], async ([, , id]) => jsonOrMissing(await source.loadCompanyTeam(id)))
+      .with(["PATCH", "teams", P.string], async ([, , id]) => {
+        const { name } = await readBody(teamNameSchema)
+
+        return done(source.renameTeam(id, name))
+      })
+      .with(["DELETE", "teams", P.string], async ([, , id]) => {
+        const { opensTo } = await readBody(deletedTeamSchema)
+
+        return done(source.deleteTeam(id, opensTo))
+      })
+      .with(["POST", "teams", P.string, "people"], async ([, , id]) => {
+        const { personIds } = await readBody(personIdsSchema)
+
+        return done(source.addTeamPeople(id, personIds))
+      })
+      .with(["DELETE", "teams", P.string, "people", P.string], ([, , id, , personId]) =>
+        done(source.removeTeamPerson(id, personId))
+      )
+      .with(["POST", "teams", P.string, "projects"], async ([, , id]) => {
+        const { projectIds } = await readBody(projectIdsSchema)
+
+        return done(source.addTeamProjects(id, projectIds))
+      })
+      .with(["PATCH", "teams", P.string, "projects", P.string], async ([, , id, , projectId]) => {
+        const { approval } = await readBody(teamApprovalSchema)
+
+        return done(source.setTeamApproval(id, projectId, approval))
+      })
+      .with(["DELETE", "teams", P.string, "projects", P.string], ([, , id, , projectId]) =>
+        done(source.removeTeamProject(id, projectId))
+      )
       .with(["POST", "invitations", P.string, "accept"], ([, , id]) => done(source.acceptInvitation(id)))
       .with(["GET", "new-project"], async () => Response.json(await source.loadNewProjectOptions()))
       .with(["GET", "accounts", P.string, "repositories"], async ([, , id]) =>
