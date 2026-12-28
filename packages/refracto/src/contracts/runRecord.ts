@@ -125,6 +125,8 @@ export type StoryOutcome =
       content: Box | null
       /** The baselines say that the story already fails this way on the main branch. Older runs don't say. */
       isKnown?: boolean
+      /** An earlier environment has something approved for the story, although this one doesn't. Older runs don't say. */
+      hasEarlierBaseline?: boolean
       /** Set when the story's test had started. Older runs don't have it. */
       test?: TestRecord
     }

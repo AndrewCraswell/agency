@@ -3,6 +3,7 @@ import { Navigate, useParams } from "@tanstack/react-router"
 import { describeError } from "../../../shared/api/describeError.ts"
 import { useGetProjectQuery, useGetReviewAccessQuery } from "../../../shared/api/reviewApi.ts"
 import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
+import { useEarlierDraft } from "../useEarlierDraft.ts"
 import { useRun } from "../useRun.ts"
 import { FirstPictures } from "./components/FirstPictures.tsx"
 import { FirstPicturesHeader } from "./components/FirstPicturesHeader.tsx"
@@ -15,6 +16,7 @@ export function FirstPicturesPage() {
   const { currentData: run, error, isFetching, refetch } = useRun(runId)
   const project = useGetProjectQuery()
   const access = useGetReviewAccessQuery()
+  const isBringingDraft = useEarlierDraft(run)
   useDocumentTitle(`First pictures${project.data ? ` of ${project.data.name}` : ""} - Refracto`)
 
   if (error && !run && !describeError(error).isMissing) {
@@ -37,7 +39,7 @@ export function FirstPicturesPage() {
     )
   }
 
-  if (!run || !project.data || access.isLoading) {
+  if (!run || !project.data || access.isLoading || isBringingDraft) {
     return <FirstPicturesSkeleton />
   }
 

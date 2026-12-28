@@ -151,8 +151,14 @@ describe("the first pictures of a project", () => {
     await expect.poll(() => loads).toBeGreaterThan(before)
 
     isBroken = false
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")))
-    await expect.poll(() => cards(page).count()).toBe(COMPONENTS)
+    await expect
+      .poll(async () => {
+        // It doesn't ask again while the click still waits for its answer.
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+
+        return cards(page).count()
+      })
+      .toBe(COMPONENTS)
   })
 
   it("open their Storybook once it is uploaded, also when one of the questions in between fails", async () => {
@@ -187,6 +193,49 @@ describe("the first pictures of a project", () => {
       .click()
     await page.getByRole("button", { name: "Back to the first pictures" }).click()
 
+    await expect.poll(isShown(page.getByRole("button", { name: "Continue review" }))).toBe(true)
+    expect(await page.getByRole("button", { name: "Approve all" }).isVisible()).toBe(false)
+  })
+
+  it("keep what someone decided before a newer run replaced the one they looked at", async () => {
+    const demo = createDemoSource()
+    let hasNewer = false
+
+    const loadRun: ReviewSource["loadRun"] = async (id) => {
+      const run = await demo.loadRun(id === "901" ? "900" : id)
+
+      if (!run || !hasNewer) {
+        return run
+      }
+
+      return id === "901" ? { ...run, id } : { ...run, outcome: "replaced", replacedBy: "901" }
+    }
+
+    const { page } = await openPictures({
+      loadRun,
+      async listRuns() {
+        const [[anyRun], run] = await Promise.all([demo.listRuns(), demo.loadRun("900")])
+        const first = { ...anyRun!, id: "900", branch: run!.branch, outcome: "review" } as const
+
+        return hasNewer
+          ? [
+              { ...first, id: "901" },
+              { ...first, outcome: "replaced" }
+            ]
+          : [first]
+      }
+    })
+
+    await page.getByRole("button", { name: "Avatar", exact: true }).click()
+    await page
+      .getByRole("button", { name: /^Request changes|^Reject/ })
+      .first()
+      .click()
+    await page.getByRole("button", { name: "Back to the first pictures" }).click()
+    await expect.poll(isShown(page.getByRole("button", { name: "Continue review" }))).toBe(true)
+
+    hasNewer = true
+    await page.goto(new URL("/runs/901/first-pictures", page.url()).href)
     await expect.poll(isShown(page.getByRole("button", { name: "Continue review" }))).toBe(true)
     expect(await page.getByRole("button", { name: "Approve all" }).isVisible()).toBe(false)
   })

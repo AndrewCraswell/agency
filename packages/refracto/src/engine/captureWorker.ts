@@ -194,6 +194,7 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
         image: image && (await writeBlob(blobs, image)),
         content,
         isKnown: isKnown(first),
+        ...(!baseline && (previous || knownFailure) && { hasEarlierBaseline: true }),
         ...(await describeTest(identity, first))
       }
     }
