@@ -112,6 +112,30 @@ describe("a company's teams", () => {
     await page.getByRole("button", { name: "Leave Travel" }).click()
     await expect.poll(async () => (await namesIn(source, id)).people).toEqual([])
   })
+
+  it("waits with a new one until it knows who makes it", async () => {
+    const demo = asHosted()
+    let isAway = true
+
+    const { page } = await openApp("/team?tab=teams", {
+      source: {
+        ...demo,
+        listCompanyPeople: async () => (isAway ? Promise.reject(new Error("Not now")) : demo.listCompanyPeople())
+      }
+    })
+
+    await page.getByRole("button", { name: "New team" }).click()
+    await page.getByRole("textbox", { name: "Name" }).fill("Travel")
+    const create = page.getByRole("button", { name: "Create team" })
+    await expect.poll(isShown(page.getByText("The names didn’t load."))).toBe(true)
+    expect(await create.getAttribute("aria-disabled")).toBe("true")
+
+    isAway = false
+    await page.getByRole("button", { name: "Try again" }).click()
+    await expect.poll(isShown(page.getByRole("dialog").getByText("You", { exact: true }))).toBe(true)
+    await create.click()
+    await expect.poll(isShown(page.getByRole("heading", { level: 1, name: "Travel" }))).toBe(true)
+  })
 })
 
 describe("one team", () => {
