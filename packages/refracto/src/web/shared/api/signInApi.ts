@@ -1,4 +1,5 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react"
+import { reviewApi } from "./reviewApi.ts"
 
 /** The ways to sign in that lead to another website and back. */
 export type SignInProvider = "github" | "google"
@@ -24,7 +25,16 @@ export const signInApi = createApi({
     getAccount: build.query<Account, void>({ query: () => "/account", providesTags: ["Account"] }),
     disconnect: build.mutation<void, string>({
       query: (host) => ({ url: `/connections/${host}`, method: "DELETE", body: {} }),
-      invalidatesTags: (_, error) => (error ? [] : ["Account"])
+      invalidatesTags: (_, error) => (error ? [] : ["Account"]),
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled
+          // The page for a new project lists what the account can reach.
+          dispatch(reviewApi.util.invalidateTags(["NewProject"]))
+        } catch {
+          // The account is still connected, and the dialog says why.
+        }
+      }
     }),
     sendCode: build.mutation<void, { email: string }>({
       query: (body) => ({ url: "/code", method: "POST", body })
