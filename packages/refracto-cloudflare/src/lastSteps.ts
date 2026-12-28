@@ -20,7 +20,7 @@ export interface LastStepsPlace {
   folder: string
   host: Pick<RepositoryHost, "address" | "repositories">
   access: Pick<ProjectAccess, "canReview">
-  audience: ProjectAudience
+  audience: () => Promise<ProjectAudience>
   runs: Pick<RunStore, "listRuns">
 }
 
@@ -45,9 +45,10 @@ export async function readLastSteps(place: LastStepsPlace, reviewer: Reviewer): 
   const repositories = host.repositories(token)
   const { url, mainBranch, canAdminister } = await repositories.findPlace(repository)
 
-  const [[workflowFile = null], requiredChecks] = await Promise.all([
+  const [[workflowFile = null], requiredChecks, whoCanOpen] = await Promise.all([
     repositories.openFiles(repository).read([WORKFLOW_PATH]),
-    repositories.listRequiredChecks(repository, mainBranch)
+    repositories.listRequiredChecks(repository, mainBranch),
+    audience()
   ])
 
   const start = recent.findLast(hasFirstPictures)
@@ -66,7 +67,7 @@ export async function readLastSteps(place: LastStepsPlace, reviewer: Reviewer): 
     hasRunOnMain: recent.some(isOnMain),
     requiredChecks,
     canRequireChecks: canAdminister,
-    audience
+    audience: whoCanOpen
   }
 }
 

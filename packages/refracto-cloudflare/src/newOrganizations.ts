@@ -4,7 +4,7 @@ import { attempted } from "./attempted.ts"
 import { createOrganization, type CreateOrganizationOptions } from "./createOrganization.ts"
 import { answerPage, INVITATION_LINK, readInvitationToken } from "./invitationLink.ts"
 import { invitations, type InvitationsOptions } from "./invitations.ts"
-import { notBuilt } from "./notBuilt.ts"
+import { newPeople, type NewPeopleOptions } from "./newPeople.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
 import { readPart } from "./readPart.ts"
 import { refuse } from "./sameSite.ts"
@@ -13,15 +13,12 @@ import type { Reviewer } from "./signIn.ts"
 const OPTIONS = "/api/new-organization"
 const ORGANIZATIONS = "/api/organizations"
 
-const JOINING = /^\/api\/organizations\/[^/]+\/join$/
+const JOINING = /^\/api\/organizations\/([^/]+)\/join$/
 const ACCEPTING = /^\/api\/invitations\/([^/]+)\/accept$/
-
-/** Refracto can't offer any by itself, because no organization has proven that an email domain is its own. */
-const NO_ORGANIZATIONS: NewOrganizationOptions["organizations"] = []
 
 export interface NewOrganizationsOptions {
   workos: CreateOrganizationOptions["workos"]
-  records: CreateOrganizationOptions["records"] & InvitationsOptions["records"]
+  records: CreateOrganizationOptions["records"] & InvitationsOptions["records"] & NewPeopleOptions["records"]
 }
 
 /** Answers the page for someone who isn't in an organization yet. */
@@ -34,10 +31,15 @@ export interface NewOrganizations {
 
 export function newOrganizations({ workos, records }: NewOrganizationsOptions): NewOrganizations {
   const links = invitations({ workos, records })
+  const people = newPeople({ workos, records })
 
   async function describeOptions(token: string | null, person: Reviewer): Promise<Response> {
-    const invitation = token ? await links.describe(token, person) : null
-    const options: NewOrganizationOptions = { invitation, organizations: NO_ORGANIZATIONS }
+    const [invitation, organizations] = await Promise.all([
+      token ? links.describe(token, person) : null,
+      people.listOffers(person)
+    ])
+
+    const options: NewOrganizationOptions = { invitation, organizations }
 
     return Response.json(options)
   }
@@ -74,14 +76,19 @@ export function newOrganizations({ workos, records }: NewOrganizationsOptions): 
         return create(request, reviewer)
       }
 
-      const [, part] = ACCEPTING.exec(pathname) ?? []
-      const token = part && readPart(part)
+      if (request.method !== "POST") {
+        return null
+      }
 
-      if (request.method === "POST" && token) {
+      const token = readPart(ACCEPTING.exec(pathname)?.[1] ?? "")
+
+      if (token) {
         return orNotAnswering(links.accept(token, reviewer))
       }
 
-      return request.method === "POST" && JOINING.test(pathname) ? notBuilt("joiningOrganizations") : null
+      const id = readPart(JOINING.exec(pathname)?.[1] ?? "")
+
+      return id ? orNotAnswering(people.join(reviewer, id)) : null
     },
     async findPage(url, reviewer) {
       const token = url.pathname === INVITATION_LINK ? readInvitationToken(url) : null
@@ -102,7 +109,7 @@ async function orNotAnswering(answer: Promise<Response>): Promise<Response> {
   const found = await attempted(answer)
 
   if (found instanceof Error) {
-    console.error("Nobody could read or accept an invitation.", found)
+    console.error("Nobody could read what someone can join, or join it.", found)
 
     return refuse(503, NOT_ANSWERING)
   }

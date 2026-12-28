@@ -72,8 +72,6 @@ team: [`projectLists.ts`](../../refracto-cloudflare/src/projectLists.ts) answers
 | Taking pictures in someone's own Azure or AWS | A message says that it isn't available | See the farms on Azure and AWS above |
 | Organizations | The page shows the organizations of someone who has more than one | The sign-in of an organization that has its own |
 | Searching in other projects | It finds their names, but only the pull requests, commits, components, and stories of the open one. What someone opened recently is also only from there | An index of every project that someone can open |
-| Letting everyone from an organization in | Left out of the page without projects | Proof that a domain belongs to the organization |
-| The menu while no project is open | "Runs", "Library", and the other pages of a project say that they can't load, and the search doesn't work | A menu and a search with only what works without a project |
 | Forgetting the name of someone who left | An admin who removes them from the organization deletes it. Someone who deletes their account at WorkOS keeps it | WorkOS has to tell the server, through a webhook |
 | A new run from CI | The Projects page shows it the second time that someone opens it, because the first time only starts the check. With more than 200 projects, it can take more than two | Let the page ask again after a moment, or let CI tell the dashboard that a run is ready |
 | A project whose runs can't finish anymore | Its badge stays as it was after the last results | Save such a run with its error |
@@ -86,13 +84,10 @@ arrive with the hosted record store.
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Joining an organization without an invitation | Only the demo offers any | An organization first has to prove that an email domain belongs to it. Someone who was removed has to stay out |
 | Limit how many organizations someone can set up | Anyone who can sign in can set up as many as they like, and each is also one at WorkOS | A limit for each person, before the dashboard is open to everyone |
-| An organization's name, and what new people can do | The settings show them, but only the demo can change them | `PATCH /api/organization`, only for admins, in [`organizationPages.ts`](../../refracto-cloudflare/src/organizationPages.ts). What new people can do needs a place in the database |
-| The email domains of an organization | The settings show those that are verified at WorkOS. Only the demo can add and remove them | WorkOS gives out the record of a domain and looks for it. The server has to refuse the domains where anyone can get an address, as `readDomain` does, and say whether another organization has the same one |
+| Joining with the organization's email address while sign-ups are closed | WorkOS only makes an account for someone who was invited, so nobody else can join yet | Open the sign-ups in WorkOS, once the limits in this table are there |
 | Requiring a team's approval | Only the demo can choose "Must approve". The server says that it isn't available, and shows "Can approve" for every team | A place in the database for each project that needs a team. The statuses of a run have to wait for one of its people, and so do the workflow and the command line. The last one who can approve then has to stay in the team, and removing them from the organization or making them a viewer has to be refused too |
 | Guests who already have an account | A message says that inviting them isn't available. This is also so for a guest who was removed, or whose invitation ended after they signed in | WorkOS only sends an invitation for an organization or for a new account. So Refracto has to send that email itself, and needs a service for it |
-| Access for everyone with the organization's email address | Only people with a role, guests, and people who work in the repository can open a project | Let WorkOS add people by their address. Someone who was removed has to stay out |
 | Limit who can ask for codes by email | WorkOS allows three codes a minute for each address, but one computer can ask for many addresses | Turn on WorkOS Radar, or limit the requests of each computer in Cloudflare, before the dashboard is open to everyone |
 | Someone who was removed from their organization, or is invited as a guest | Nothing yet | The server says why someone can't come in, or who invited them, and the page shows it |
 | Suggest people who can approve | The last three who approved something in the newest runs, without people whom their organization removed. A new project has no names | People who can push to the repository but haven't approved anything yet, and leaving out those who lost their access at GitHub. That needs another permission of the GitHub App |

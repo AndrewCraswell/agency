@@ -4,6 +4,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify, stripVTControlCharacters } from "node:util"
 import type { ImageComparison, RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
+import type { TestRecord } from "@better-apps/refracto/contracts/testRecord"
 import { initTestRepository } from "@better-apps/refracto/fixtures/gitRepository"
 import { newStory, unstable, upgradedRun } from "@better-apps/refracto/fixtures/newStories"
 import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
@@ -251,9 +252,82 @@ it("says how the run stands without colors for another program, and ends with th
   })
 })
 
+it("shows one story to people and to scripts, and ends with the code that fits", async () => {
+  const button = newStory("button")
+  const passing = createResult({ key: "card/default", storyId: "card", hasTest: true })
+  const project = await createRunProject(createRun([button, { ...button, key: "button/dark", mode: "dark" }, passing]))
+
+  const [text, everyMode, oneMode, card] = await Promise.all([
+    project.refracto("show", "button"),
+    project.refracto("show", "button", "--json"),
+    project.refracto("show", "button/dark", "--json"),
+    project.refracto("show", "card", "--json")
+  ])
+
+  expect(stripVTControlCharacters(text.output)).toContain("Text must have enough contrast")
+  expect(text.code).toBe(1)
+  expect(JSON.parse(everyMode.output)).toMatchObject({
+    run: { id: "run-1", branch: "main", commit: "abc", startedAt: "2026-01-01T00:00:00.000Z" },
+    story: "button",
+    passed: false,
+    pictures: [
+      { mode: "default", status: ["accessibility", "new"], issues: [{ rule: "color-contrast" }], test: null },
+      { mode: "dark" }
+    ]
+  })
+  expect(everyMode.code).toBe(1)
+  expect(JSON.parse(oneMode.output)).toMatchObject({ pictures: [{ mode: "dark" }] })
+  expect(JSON.parse(card.output)).toMatchObject({
+    passed: true,
+    pictures: [{ status: [], test: { status: "passed", steps: null, failure: null } }]
+  })
+  expect(card.code).toBe(0)
+})
+
+it("tells scripts whether the test failed, or the page after it", async () => {
+  const timedOut = (mode: string, test: Partial<TestRecord>): StoryResult =>
+    createResult({
+      key: `button/${mode}`,
+      storyId: "button",
+      mode,
+      hasTest: true,
+      outcome: {
+        status: "failed",
+        reason: "timeout",
+        message: "The story didn't finish within 30 seconds.",
+        image: null,
+        content: null,
+        test: {
+          durationMs: 20,
+          renderMs: 10,
+          steps: [{ name: "Open the menu", status: "passed", durationMs: 5 }],
+          ...test
+        }
+      }
+    })
+
+  const project = await createRunProject(createRun([timedOut("page", {}), timedOut("test", { isUnfinished: true })]))
+
+  const { code, output } = await project.refracto("show", "button", "--json")
+
+  expect(JSON.parse(output)).toMatchObject({
+    passed: false,
+    pictures: [
+      { mode: "page", test: { status: "passed" } },
+      { mode: "test", test: { status: "failed" } }
+    ]
+  })
+  expect(code).toBe(1)
+})
+
 it.each([
   ["no story and no --all", ["approve"], "Name the stories"],
   ["a story that isn't in the run", ["reject", "typo"], "no story named typo"],
+  ["a mistyped story", ["show", "buton"], "Did you mean button?"],
+  ["no story to show", ["show"], "also needs <story>"],
+  ["an area of a picture without a change", ["show", "button", "--area", "1"], "Nothing changed in this picture"],
+  ["an area for a script", ["show", "button", "--area", "1", "--json"], "leave --area out"],
+  ["a page of a story that isn't in the run", ["open", "typo"], "no story named typo"],
   ["an unknown option", ["run", "--fast"], "There is no option --fast."],
   ["a mistyped option", ["approve", "button", "--al"], "Did you mean --all?"],
   ["an option without its value", ["ignore", "button", "--reason", "--all"], "--reason needs a value."],

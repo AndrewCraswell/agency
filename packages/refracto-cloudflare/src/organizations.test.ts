@@ -78,7 +78,7 @@ async function addPerson(name: string): Promise<string> {
   return id
 }
 
-async function hire(name: string, organization: string, roleSlug: Role | "member") {
+async function hire(name: string, organization: string, roleSlug: Role | "auditor") {
   const { data } = await workos.organizations.listOrganizations()
   const organizationId = data.find(({ externalId }) => externalId === organization)!.id
   await workos.userManagement.createOrganizationMembership({ organizationId, userId: await addPerson(name), roleSlug })
@@ -141,7 +141,7 @@ function openDashboard() {
 
   const members = workosMembers(workos)
   const hosts = new Map([[forge.address, forge]])
-  const projects = hostedProjects({ objects, records, members, hosts })
+  const projects = hostedProjects({ objects, records, members, hosts, findDomain: async () => null })
   const cleanUp = deletedFiles({ objects, records })
 
   const site = storybookSite({
@@ -222,7 +222,7 @@ async function askWhyNot(name: string, project: string) {
 }
 
 beforeEach(async () => {
-  const roles = ["admin", "reviewer", "viewer", "member"].map((slug) => ({ slug, name: slug }))
+  const roles = ["admin", "reviewer", "viewer", "auditor"].map((slug) => ({ slug, name: slug }))
   emulator = await createEmulator({ port: 0, seed: { roles } })
   workos = connectWorkos({
     clientId: "client",
@@ -698,7 +698,7 @@ it("shows nothing while the database isn't answering", async () => {
 })
 
 it("lets people with a role that Refracto doesn't know only look", async () => {
-  await hire("dan", contoso, "member")
+  await hire("dan", contoso, "auditor")
 
   expect(await open("dan", shop)).toBe(200)
   expect(await approve("dan", shop)).toBe(403)
@@ -1158,7 +1158,7 @@ describe("setting up an organization", () => {
       send("kim", "/api/invitations/one/accept", "POST")
     ])
 
-    expect(answers.map(({ status }) => status)).toEqual([200, 501, 410])
+    expect(answers.map(({ status }) => status)).toEqual([200, 403, 410])
     expect(await answers[0].json()).toEqual({ invitation: { state: "expired" }, organizations: [] })
     expect(await (await ask("kim", "/api/projects")).json()).toEqual([])
   })

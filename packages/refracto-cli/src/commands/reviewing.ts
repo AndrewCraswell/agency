@@ -32,6 +32,23 @@ export const status = defineCommand({
   }
 })
 
+export const show = defineCommand({
+  description: "See one story of the newest run: its pictures, its test, and its accessibility issues",
+  args: {
+    story: {
+      type: "positional",
+      required: true,
+      description: "A story ID, or one with a mode, such as button--primary/dark"
+    },
+    area: { type: "string", valueHint: "number", description: "In a large picture, show another part that changed" }
+  },
+  run: async ({ args: { area, json, story } }) => {
+    const command = await import("../show.ts")
+
+    return command.show(story, { json, area: readCount("area", area) })
+  }
+})
+
 export const review = defineCommand({
   description: "Go through everything that is open in the newest run",
   args: {},

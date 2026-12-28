@@ -40,6 +40,7 @@ const test: TestRecord = {
     { name: "Reset the form", status: "skipped", durationMs: null }
   ],
   leftOut: 3,
+  isUnfinished: true,
   failure: {
     error: "AssertionError",
     expected: "Success",

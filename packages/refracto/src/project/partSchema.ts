@@ -105,6 +105,7 @@ const test = z.object({
     )
     .max(TEST_LIMITS.steps),
   leftOut: z.int().positive().optional(),
+  isUnfinished: z.literal(true).optional(),
   failure: z
     .object({
       error: z.string().max(TEST_LIMITS.name),
