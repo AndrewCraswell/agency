@@ -15,7 +15,7 @@ as `build-storybook`. You need Node 24 or later.
 1. Install Refracto. Playwright has to be this version, because it talks to the browser in the image:
 
    ```sh
-   pnpm add --save-dev @better-apps/refracto @better-apps/refracto-container playwright@~1.62.0
+   pnpm add --save-dev @better-apps/refracto @better-apps/refracto-cli @better-apps/refracto-container playwright@~1.62.0
    ```
 
 2. Add `refracto.config.ts` next to the project's `package.json`:

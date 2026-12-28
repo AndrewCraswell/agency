@@ -18,33 +18,56 @@
     "url": "git+https://github.com/AndrewCraswell/agency.git",
     "directory": "packages/refracto"
   },
-  "bin": {
-    "refracto": "./src/cli/main.ts"
-  },
   "exports": {
     ".": "./src/config.ts",
     "./adapters/*": "./src/adapters/*.ts",
     "./adapters/ciProviders": null,
-    "./adapters/files": null,
+    "./adapters/files": "./src/adapters/files.ts",
     "./adapters/github/*": null,
     "./adapters/github/accounts": "./src/adapters/github/accounts.ts",
     "./adapters/github/host": "./src/adapters/github/host.ts",
     "./adapters/manifests": null,
     "./adapters/signedNote": null,
+    "./closestNames": "./src/closestNames.ts",
+    "./commandError": "./src/commandError.ts",
     "./contract-tests/*": "./src/contract-tests/*.ts",
     "./contracts/*": "./src/contracts/*.ts",
+    "./engine/blobs": "./src/engine/blobs.ts",
+    "./engine/captureSettings": "./src/engine/captureSettings.ts",
     "./engine/contentTypes": "./src/engine/contentTypes.ts",
+    "./engine/decisions": "./src/engine/decisions.ts",
+    "./engine/environmentChange": "./src/engine/environmentChange.ts",
+    "./engine/finishedFiles/fingerprintStories": "./src/engine/finishedFiles/fingerprintStories.ts",
     "./engine/firstRun": "./src/engine/firstRun.ts",
+    "./engine/gate": "./src/engine/gate.ts",
+    "./engine/imageComparison": "./src/engine/imageComparison.ts",
+    "./engine/knownFailures": "./src/engine/knownFailures.ts",
     "./engine/mainBranch": "./src/engine/mainBranch.ts",
+    "./engine/namedStories": "./src/engine/namedStories.ts",
+    "./engine/pngFiles": "./src/engine/pngFiles.ts",
+    "./engine/runParts": "./src/engine/runParts.ts",
+    "./engine/storySelection": "./src/engine/storySelection.ts",
+    "./engine/unreachableHosts": "./src/engine/unreachableHosts.ts",
     "./farm/answerObject": "./src/farm/answerObject.ts",
     "./farm/coordinator": "./src/farm/coordinator.ts",
     "./farm/farmAt": "./src/farm/farmAt.ts",
     "./farm/projectPath": "./src/farm/projectPath.ts",
     "./farm/waitForObject": "./src/farm/waitForObject.ts",
+    "./fixtures/*": "./src/fixtures/*.ts",
     "./forkBranch": "./src/forkBranch.ts",
+    "./formatShare": "./src/formatShare.ts",
     "./hash": "./src/hash.ts",
+    "./plural": "./src/plural.ts",
+    "./project": "./src/project.ts",
+    "./project/capturesFile": "./src/project/capturesFile.ts",
+    "./project/dataDir": "./src/project/dataDir.ts",
+    "./project/fetchRun": "./src/project/fetchRun.ts",
+    "./project/partFiles": "./src/project/partFiles.ts",
+    "./project/processes": "./src/project/processes.ts",
     "./review/*": "./src/review/*.ts",
-    "./story": "./src/story.ts"
+    "./reviewAddress": "./src/reviewAddress.ts",
+    "./story": "./src/story.ts",
+    "./unchangedResults": "./src/unchangedResults.ts"
   },
   "files": [
     "dist"
@@ -68,12 +91,9 @@
     "verify": "vp run check:types && vp run lint && vp run check:format && vp run check:unused && vp run test && vp run test:browser"
   },
   "dependencies": {
-    "@clack/prompts": "^1.9.0",
     "axe-core": "^4.12.1",
-    "citty": "^0.2.2",
     "es-toolkit": "1.53.0",
     "lilconfig": "^3.1.5",
-    "picocolors": "^1.1.1",
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",
     "ts-pattern": "^5.9.0",
@@ -117,9 +137,6 @@
   },
   "publishConfig": {
     "access": "public",
-    "bin": {
-      "refracto": "./dist/cli/main.js"
-    },
     "exports": {
       ".": {
         "types": "./dist/config.d.ts",
@@ -153,6 +170,10 @@
       "./hash": {
         "types": "./dist/hash.d.ts",
         "default": "./dist/hash.js"
+      },
+      "./project": {
+        "types": "./dist/project.d.ts",
+        "default": "./dist/project.js"
       },
       "./story": {
         "types": "./dist/story.d.ts",

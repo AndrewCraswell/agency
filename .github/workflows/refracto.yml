@@ -46,7 +46,7 @@ jobs:
           BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
         run: |
           folders=$(git ls-files 'refracto.config.ts' '*/refracto.config.ts' | xargs --no-run-if-empty dirname)
-          if git diff --quiet "$BASE" HEAD -- pnpm-lock.yaml packages/refracto-container \
+          if git diff --quiet "$BASE" HEAD -- pnpm-lock.yaml packages/refracto-cli packages/refracto-container \
             .github/workflows/refracto.yml .github/workflows/refracto-review.yml; then
             changed=$(pnpm --filter "...[$BASE]" list --depth -1 --json | jq --raw-output '.[].path')
           else
@@ -96,8 +96,9 @@ jobs:
       image-cache: ${{ needs.prepare.outputs.image }}
       # Refracto runs from its source here. It isn't a dependency of its own review app, so its commands need a link.
       install: |
-        pnpm install --frozen-lockfile --filter "@better-apps/refracto-container..." --filter "./$FOLDER..."
-        ln -sf ../../packages/refracto/src/cli/main.ts node_modules/.bin/refracto
+        pnpm install --frozen-lockfile --filter "@better-apps/refracto-cli..." \
+          --filter "@better-apps/refracto-container..." --filter "./$FOLDER..."
+        ln -sf ../../packages/refracto-cli/src/main.ts node_modules/.bin/refracto
         ln -sf ../../packages/refracto-container/src/cli.ts node_modules/.bin/refracto-container
 
   # Make this check required to block merges. It always runs, because GitHub counts a skipped check as passed.

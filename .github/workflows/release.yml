@@ -54,10 +54,11 @@ jobs:
           pnpm exec tsc --project packages/refracto/tsconfig.build.json
           node packages/refracto/src/farm/buildMachineProgram.ts packages/refracto/dist/farm/machineProgram.json
           pnpm exec tsc --project packages/refracto-container/tsconfig.build.json
+          pnpm --filter @better-apps/refracto-cli run build
       - name: Try the packed packages in a project of their own
         run: |
           project=$(mktemp --directory)
-          for package in refracto refracto-container; do
+          for package in refracto refracto-cli refracto-container; do
             pnpm --dir "packages/$package" pack --pack-destination "$project"
           done
           cd "$project"

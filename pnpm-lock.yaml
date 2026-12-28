@@ -1173,24 +1173,15 @@ importers:
 
   packages/refracto:
     dependencies:
-      '@clack/prompts':
-        specifier: ^1.9.0
-        version: 1.9.0
       axe-core:
         specifier: ^4.12.1
         version: 4.12.1
-      citty:
-        specifier: ^0.2.2
-        version: 0.2.2
       es-toolkit:
         specifier: 1.53.0
         version: 1.53.0
       lilconfig:
         specifier: ^3.1.5
         version: 3.1.5
-      picocolors:
-        specifier: ^1.1.1
-        version: 1.1.1
       pixelmatch:
         specifier: ^8.0.0
         version: 8.0.0
@@ -1297,6 +1288,52 @@ importers:
       zustand:
         specifier: ~5.1.0
         version: 5.1.0(@types/react@19.2.17)(immer@11.2.16)(react@19.2.7)(use-sync-external-store@1.6.0(react@19.2.7))
+
+  packages/refracto-cli:
+    dependencies:
+      '@clack/prompts':
+        specifier: ^1.9.0
+        version: 1.9.0
+      citty:
+        specifier: ^0.2.2
+        version: 0.2.2
+      es-toolkit:
+        specifier: 1.53.0
+        version: 1.53.0
+      picocolors:
+        specifier: ^1.1.1
+        version: 1.1.1
+      pixelmatch:
+        specifier: ^8.0.0
+        version: 8.0.0
+      pngjs:
+        specifier: ^7.0.0
+        version: 7.0.0
+    devDependencies:
+      '@better-apps/refracto':
+        specifier: workspace:*
+        version: link:../refracto
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.2
+      '@types/pngjs':
+        specifier: ^6.0.5
+        version: 6.0.5
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 5.0.5(@vitest/browser@5.0.5)(vitest@5.0.5)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.1-rc
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.4.0(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/browser-playwright@5.0.5)(@vitest/coverage-v8@5.0.5)(@vitest/ui@5.0.5)(esbuild@0.28.1)(happy-dom@20.11.2)(jiti@2.7.0)(msw@2.15.0(@types/node@24.13.2)(typescript@7.0.1-rc))(playwright@1.66.0)(sass-embedded@1.100.0)(sass@1.100.0)(terser@5.51.4)(tsx@4.23.0)(typescript@7.0.1-rc)(yaml@2.9.0)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.5(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/browser-playwright@5.0.5)(@vitest/browser-preview@5.0.5)(@vitest/coverage-v8@5.0.5)(@vitest/ui@5.0.5)(@voidzero-dev/vite-plus-core@1.4.0(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.100.0)(sass@1.100.0)(terser@5.51.4)(tsx@4.23.0)(typescript@7.0.1-rc)(yaml@2.9.0))(esbuild@0.28.1)(happy-dom@20.11.2)(jiti@2.7.0)(msw@2.15.0(@types/node@24.13.2)(typescript@7.0.1-rc))(sass-embedded@1.100.0)(sass@1.100.0)(terser@5.51.4)(tsx@4.23.0)(typescript@7.0.1-rc)(yaml@2.9.0)
 
   packages/refracto-cloudflare:
     dependencies:
@@ -17261,7 +17298,7 @@ snapshots:
   '@clack/core@1.6.0':
     dependencies:
       fast-string-width: 3.0.2
-      fast-wrap-ansi: 0.2.2
+      fast-wrap-ansi: 0.2.4
       sisteransi: 2.0.1
 
   '@clack/prompts@0.11.0':
@@ -17281,7 +17318,7 @@ snapshots:
     dependencies:
       '@clack/core': 1.6.0
       fast-string-width: 3.0.2
-      fast-wrap-ansi: 0.2.2
+      fast-wrap-ansi: 0.2.4
       sisteransi: 2.0.1
 
   '@cloudflare/build-output-utils@1.0.2':

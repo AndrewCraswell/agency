@@ -155,7 +155,7 @@ jobs:
           pnpm_config_verify_deps_before_run: "false"
         run: |
           if ! command -v refracto > /dev/null; then
-            echo "::error::This project doesn't have Refracto. Add \`@better-apps/refracto\` to its \`devDependencies\`."
+            echo "::error::This project doesn't have Refracto. Add \`@better-apps/refracto\` and \`@better-apps/refracto-cli\` to its \`devDependencies\`."
             exit 1
           fi
           # The image for screenshots arrives in the meantime. If it doesn't, the next step tries again and says why.

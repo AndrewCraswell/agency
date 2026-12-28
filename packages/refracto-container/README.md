@@ -21,7 +21,7 @@ It makes no difference which one each person has. The browser, the fonts, and th
 Add three development dependencies. `playwright` has to be the version that drives the browser in the image:
 
 ```sh
-pnpm add --save-dev @better-apps/refracto @better-apps/refracto-container playwright@~1.62.0
+pnpm add --save-dev @better-apps/refracto @better-apps/refracto-cli @better-apps/refracto-container playwright@~1.62.0
 ```
 
 Neither package is on npm yet. Until they are, only this repository can use them, with `"workspace:*"` as the version.

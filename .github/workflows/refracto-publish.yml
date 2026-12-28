@@ -25,9 +25,9 @@ jobs:
       folder: packages/refracto
       # Refracto runs from its source here. It isn't a dependency of its own review app, so its command needs a link.
       install: |
-        pnpm install --frozen-lockfile --filter "@better-apps/refracto-container..." \
-          --filter "@repo/refracto-cloudflare..."
-        ln -sf ../../packages/refracto/src/cli/main.ts node_modules/.bin/refracto
+        pnpm install --frozen-lockfile --filter "@better-apps/refracto-cli..." \
+          --filter "@better-apps/refracto-container..." --filter "@repo/refracto-cloudflare..."
+        ln -sf ../../packages/refracto-cli/src/main.ts node_modules/.bin/refracto
       variables: |
         R2_BUCKET=${{ vars.REFRACTO_R2_BUCKET }}
         FORK_STORYBOOKS=${{ vars.REFRACTO_FORK_STORYBOOKS }}

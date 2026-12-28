@@ -39,7 +39,7 @@ jobs:
       - bash: |
           set -euo pipefail
           if ! command -v refracto > /dev/null; then
-            echo "##vso[task.logissue type=error]This project doesn't have Refracto. Add \`@better-apps/refracto\` to its \`devDependencies\`."
+            echo "##vso[task.logissue type=error]This project doesn't have Refracto. Add \`@better-apps/refracto\` and \`@better-apps/refracto-cli\` to its \`devDependencies\`."
             exit 1
           fi
           bash -euo pipefail -c "$BEFORE_BUILD"
