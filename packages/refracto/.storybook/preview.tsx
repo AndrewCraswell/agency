@@ -1,7 +1,7 @@
 import { definePreview } from "@repo/storybook-config/preview"
 import { configure } from "storybook/test"
 import { createDemoSource } from "../demo/createDemoSource.ts"
-import { demoSignIn } from "../demo/demoSignIn.ts"
+import { createDemoSignIn } from "../demo/demoSignIn.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { useDrafts } from "../src/web/shared/state/drafts.ts"
 import { preferences } from "../src/web/shared/state/preferences.ts"
@@ -43,7 +43,7 @@ export default definePreview({
     const demo = createDemoSource({ isCrowded: parameters.isCrowded === true })
     // A story can replace part of the demo project to show a state that the demo isn't in.
     const change: ((demo: ReviewSource) => Partial<ReviewSource>) | undefined = parameters.source
-    serve({ ...demo, ...change?.(demo) }, parameters.signIn ?? demoSignIn)
+    serve({ ...demo, ...change?.(demo) }, parameters.signIn ?? createDemoSignIn())
     useDrafts.setState({ drafts: {} })
     useRecentlyOpened.setState({ opened: {} })
     preferences.resetAll()

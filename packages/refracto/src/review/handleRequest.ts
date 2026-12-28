@@ -12,6 +12,7 @@ import {
   messageSchema,
   newCompanySchema,
   newProjectSchema,
+  projectChangeSchema,
   noticesSchema,
   reviewerSchema,
   reviewSettingsChangeSchema,
@@ -47,6 +48,9 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["GET", "projects", P.string, "usage"], async ([, , id]) =>
         Response.json(await source.loadProjectUsage(id))
       )
+      .with(["GET", "projects", P.string, "review-access"], async ([, , id]) =>
+        jsonOrMissing(await source.loadAccessTo(id))
+      )
       .with(["DELETE", "projects", P.string], ([, , id]) => done(source.deleteProject(id)))
       .with(["GET", "capture-service"], async () =>
         Response.json(await source.checkCaptureService(searchParams.get("address") ?? ""))
@@ -74,6 +78,8 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["GET", "review-access"], async () => Response.json(await source.loadReviewAccess()))
       .with(["GET", "last-steps"], async () => Response.json(await source.loadLastSteps()))
       .with(["GET", "project"], async () => Response.json(await source.loadProject()))
+      .with(["GET", "project", "details"], async () => Response.json(await source.loadProjectDetails()))
+      .with(["PATCH", "project"], async () => done(source.updateProject(await readBody(projectChangeSchema))))
       .with(["PUT", "settings"], async () => done(source.saveSettings(await readBody(settingsSchema))))
       .with(["GET", "settings", "email"], async () => Response.json(await source.loadEmailSettings()))
       .with(["PUT", "settings", "email"], async () =>

@@ -204,6 +204,11 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     loadLastSteps: async () => null,
     // Whoever has the files can approve.
     loadReviewAccess: async () => ({ repository: null, folder: null, refusal: null }),
+    // A server with several projects sends the question to the right one before it gets here.
+    loadAccessTo: async () => null,
+    // The config and the folder on this computer say all of it.
+    loadProjectDetails: async () => notImplemented("projectDetails"),
+    updateProject: async () => notImplemented("projectDetails"),
     async loadProject() {
       const run = findMainRun(await loadRuns())
       const results = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []

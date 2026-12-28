@@ -127,6 +127,8 @@ export interface ReviewAccess {
   folder: string | null
   /** Null for someone who can review, and while nobody can tell. */
   refusal: { reason: RefusalReason; message: string } | null
+  /** The service that has the repository isn't answering, so nobody can tell. */
+  isUnknown?: boolean
 }
 
 /** What people see of a project before they open it. */
@@ -333,6 +335,25 @@ export interface ProjectCompany {
   canCreate: boolean
   teams: readonly CompanyTeam[]
 }
+
+/** What a project is called, where it is, and who can open it. */
+export interface ProjectDetails {
+  id: string
+  name: string
+  repository: string
+  isPrivate: boolean
+  /** Empty for the top of the repository. */
+  folder: string
+  company: Pick<ProjectCompany, "name" | "teams">
+  /** The teams that it belongs to. */
+  teamIds: readonly string[]
+  /** Whether everyone in the company can open it, or only its teams. Admins always can. */
+  isOpenToEveryone: boolean
+  /** Whether the person who is looking can change any of it. */
+  canChange: boolean
+}
+
+export type ProjectChange = Partial<Pick<ProjectDetails, "folder" | "isOpenToEveryone" | "name" | "teamIds">>
 
 export interface CodeAccount extends RepositoryAccount {
   /** An owner of the account still has to let Refracto in. */

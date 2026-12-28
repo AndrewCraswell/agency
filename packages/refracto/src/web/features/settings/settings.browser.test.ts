@@ -1,9 +1,11 @@
 import type { Page } from "playwright"
 import { describe, expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import { demoSignIn, refuse } from "../../../../demo/demoSignIn.ts"
 import { notImplemented } from "../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../review/source.ts"
-import { isShown, prepareApp } from "../../testing/prepareApp.ts"
+import { withoutSignIn, type SignInAnswers } from "../../../review/withoutSignIn.ts"
+import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
 import { failsToAnswer, neverAnswers } from "../../testing/sources.ts"
 
 const openApp = prepareApp()
@@ -73,6 +75,188 @@ describe("someone’s own preferences", () => {
 
     await choose(page, "Open code in", "VS Code for the web")
     await expect.poll(() => folder.count()).toBe(0)
+  })
+})
+
+describe("connected accounts", () => {
+  it("say where the account can approve", async () => {
+    const { page } = await openApp("/settings?tab=accounts")
+    const card = (name: string) => page.getByRole("group", { name })
+    await expect.poll(isShown(card("Contoso forms").getByText("Can approve"))).toBe(true)
+    await expect.poll(isShown(card("Contoso Air booking").getByText("Can look"))).toBe(true)
+
+    await page.getByRole("link", { name: "See all" }).click()
+    await expect.poll(pathOf(page)).toBe("/projects")
+  })
+
+  it("can be disconnected, and connected again from the same page", async () => {
+    const { page } = await openApp("/settings?tab=accounts")
+    await page.getByRole("button", { name: "More for GitHub" }).click()
+    await page.getByRole("menuitem", { name: "Disconnect" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click()
+
+    await expect.poll(isShown(page.getByText("GitHub is disconnected"))).toBe(true)
+    await expect.poll(() => page.getByRole("dialog").count()).toBe(0)
+
+    await page.getByRole("link", { name: "Connect GitHub" }).click()
+    await expect.poll(isShown(page.getByText("Connected", { exact: true }))).toBe(true)
+    expect(new URL(page.url()).searchParams.get("tab")).toBe("accounts")
+  })
+
+  it("are asked for again on the page for a new project after disconnecting", async () => {
+    let isConnected = true
+    const demo = createDemoSource()
+
+    const { page } = await openApp("/projects/new", {
+      source: {
+        loadNewProjectOptions: async () => ({ ...(await demo.loadNewProjectOptions()), isConnected })
+      },
+      signIn: async (request) => {
+        isConnected &&= request.method !== "DELETE"
+
+        return demoSignIn(request)
+      }
+    })
+
+    const connect = page.getByRole("link", { name: "Connect GitHub" })
+    await page.getByRole("searchbox", { name: "Find a repository" }).waitFor()
+    await page.getByRole("link", { name: "Settings" }).click()
+    await page.getByRole("link", { name: "Connected accounts" }).click()
+    await page.getByRole("button", { name: "More for GitHub" }).click()
+    await page.getByRole("menuitem", { name: "Disconnect" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click()
+    await expect.poll(isShown(page.getByText("GitHub is disconnected"))).toBe(true)
+
+    await page.goBack()
+    await page.goBack()
+    await expect.poll(pathOf(page)).toBe("/projects/new")
+    await expect.poll(isShown(connect)).toBe(true)
+  })
+
+  it("stay connected while GitHub isn’t answering", async () => {
+    const signIn: SignInAnswers = async (request) =>
+      request.method === "DELETE" ? refuse(503, "GitHub isn’t answering right now.") : demoSignIn(request)
+
+    const { page } = await openApp("/settings?tab=accounts", { signIn })
+    await page.getByRole("button", { name: "More for GitHub" }).click()
+    await page.getByRole("menuitem", { name: "Disconnect" }).click()
+    const dialog = page.getByRole("dialog")
+    await dialog.getByRole("button", { name: "Disconnect" }).click()
+    await expect.poll(isShown(dialog.getByText("GitHub isn’t answering right now."))).toBe(true)
+
+    await dialog.getByRole("button", { name: "Cancel" }).click()
+    await expect.poll(isShown(page.getByText("Connected", { exact: true }))).toBe(true)
+  })
+
+  it("let someone choose which GitHub account to use", async () => {
+    const { page } = await openApp("/settings?tab=accounts")
+    await page.getByRole("button", { name: "More for GitHub" }).click()
+    const href = await page.getByRole("menuitem", { name: "Use another account" }).getAttribute("href")
+
+    expect(href).toBe("/auth/connections/github.com?page=%2Fsettings%3Ftab%3Daccounts&choose=account")
+  })
+
+  it("aren’t needed on someone’s own computer", async () => {
+    const { page } = await openApp("/settings?tab=accounts", { signIn: withoutSignIn })
+
+    await expect.poll(isShown(page.getByText("You don’t need an account here"))).toBe(true)
+  })
+})
+
+describe("the project", () => {
+  it("can have another name, everywhere", async () => {
+    const { page } = await openApp("/settings?tab=project")
+    await page.getByRole("button", { name: "Rename the project" }).click()
+    await page.getByRole("textbox", { name: "Name" }).fill("Contoso UI")
+    await page.getByRole("dialog").getByRole("button", { name: "Rename" }).click()
+
+    await expect.poll(() => page.getByRole("dialog").count()).toBe(0)
+    await expect.poll(isShown(page.getByRole("main").getByText("Contoso UI").first())).toBe(true)
+    await expect.poll(() => page.getByText("Contoso design system").count()).toBe(0)
+  })
+
+  it("can move to another folder", async () => {
+    const { page } = await openApp("/settings?tab=project")
+    await page.getByRole("button", { name: "Change the folder" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Choose" }).click()
+
+    await expect.poll(isShown(page.getByText("Top of the repository"))).toBe(true)
+  })
+
+  it("asks before everyone in the company can open it", async () => {
+    const { page } = await openApp("/settings?tab=project")
+    const audience = page.getByRole("combobox", { name: "Who can open it" })
+    await audience.click()
+    await page.getByRole("menuitemcheckbox", { name: "Booking" }).click()
+    await expect.poll(async () => audience.textContent()).toBe("Booking, Design systems")
+
+    await page.getByRole("menuitemcheckbox", { name: "Everyone at Contoso" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click()
+    await expect.poll(async () => audience.textContent()).toBe("Booking, Design systems")
+
+    await audience.click()
+    await page.getByRole("menuitemcheckbox", { name: "Everyone at Contoso" }).click()
+    await page.getByRole("button", { name: "Open to everyone" }).click()
+    await expect.poll(async () => audience.textContent()).toBe("Everyone at Contoso")
+  })
+
+  it("shows what is saved when an earlier change fails after a later one", async () => {
+    const demo = createDemoSource()
+    const first = Promise.withResolvers<void>()
+    let saved = 0
+
+    const { page } = await openApp("/settings?tab=project", {
+      source: {
+        loadProjectDetails: () => demo.loadProjectDetails(),
+        async updateProject(change) {
+          if (change.teamIds?.length === 2) {
+            await first.promise
+          }
+
+          await demo.updateProject(change)
+          saved += 1
+        }
+      }
+    })
+
+    const audience = page.getByRole("combobox", { name: "Who can open it" })
+    await audience.click()
+    await page.getByRole("menuitemcheckbox", { name: "Booking" }).click()
+    await page.getByRole("menuitemcheckbox", { name: "Loyalty" }).click()
+    await expect.poll(() => saved).toBe(1)
+
+    first.reject(new Error("The server stopped."))
+    await expect.poll(isShown(page.getByText("The change wasn’t saved"))).toBe(true)
+    await expect.poll(async () => audience.textContent()).toBe("Booking, Design systems, Loyalty")
+  })
+
+  it("is gone from the projects after deleting it", async () => {
+    const { page } = await openApp("/settings?tab=project")
+    const card = (name: string) => page.getByRole("group", { name })
+    await page.getByRole("button", { name: "Delete" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click()
+
+    await expect.poll(pathOf(page)).toBe("/projects")
+    await expect.poll(isShown(card("Contoso forms"))).toBe(true)
+    expect(await card("Contoso design system").count()).toBe(0)
+  })
+
+  it("can only be looked at by people who can’t change it", async () => {
+    const demo = createDemoSource()
+    const loadProjectDetails = async () => ({ ...(await demo.loadProjectDetails()), canChange: false })
+    const { page } = await openApp("/settings?tab=project", { source: { loadProjectDetails } })
+
+    await expect.poll(isShown(page.getByText("packages/design-system"))).toBe(true)
+    expect(await page.getByRole("button", { name: /Rename|Change|Delete/ }).count()).toBe(0)
+  })
+
+  it("leaves out what the files on someone’s own computer say", async () => {
+    const { page } = await openApp("/settings?tab=project", {
+      source: { loadProjectDetails: async () => notImplemented("projectDetails") }
+    })
+
+    await expect.poll(isShown(page.getByText("Block new accessibility issues"))).toBe(true)
+    expect(await page.getByText("Who can open it").count()).toBe(0)
   })
 })
 

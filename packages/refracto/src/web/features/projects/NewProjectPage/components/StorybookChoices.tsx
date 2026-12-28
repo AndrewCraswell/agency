@@ -6,8 +6,8 @@ import { ChoiceCard } from "../../../../shared/components/ChoiceCard/ChoiceCard.
 import { ChoiceLabel } from "../../../../shared/components/ChoiceCard/ChoiceLabel.tsx"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { StorybookLogo } from "../../../../shared/components/StorybookLogo/StorybookLogo.tsx"
+import { describeFolder } from "../../../../shared/folders.ts"
 import { useOpenProject } from "../../../../shared/hooks/useOpenProject.ts"
-import { describeFolder } from "../NewProjectPage.utils.ts"
 import { useStorybookChoicesStyles } from "./StorybookChoices.styles.ts"
 
 export interface StorybookChoicesProps {

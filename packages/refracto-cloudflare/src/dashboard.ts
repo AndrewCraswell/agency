@@ -27,6 +27,9 @@ const DATA = "/api/"
 /** The lists of someone's projects, which belong to no single project. */
 const PROJECT_LISTS = /^\/api\/projects(?:\/teams\/([\w-]+))?$/
 
+/** What someone may do in a project that isn't the open one. */
+const ACCESS = /^\/api\/projects\/([a-z\d]{1,20})\/review-access$/
+
 const PROJECTS_PAGE = "/projects"
 
 const NO_TEAM = "There is no such team, or none of its projects is open to you."
@@ -135,6 +138,12 @@ export function createDashboard({ assets, signIn, findProject, lists, setups, co
   async function answerData(look: Look, request: Request, reviewer: Reviewer): Promise<Response> {
     if (request.method !== "GET" && !isSameSite(request)) {
       return refuse(403, "This request came from another website.")
+    }
+
+    const [, asked] = ACCESS.exec(new URL(request.url).pathname) ?? []
+
+    if (asked && request.method === "GET") {
+      return answerProject(asked, new Request(new URL(`${DATA}review-access`, request.url), request), reviewer)
     }
 
     return (

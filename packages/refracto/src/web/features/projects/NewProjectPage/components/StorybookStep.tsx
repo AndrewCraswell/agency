@@ -1,12 +1,12 @@
 import { Button } from "@fluentui/react-components"
-import { FolderSearch24Regular, Open20Regular } from "@fluentui/react-icons"
+import { Folder20Regular, FolderSearch24Regular, Open20Regular } from "@fluentui/react-icons"
 import { useState } from "react"
 import type { ProjectCompany, ProjectStorybook, ListedRepository } from "../../../../../review/model.ts"
 import { useFindStorybooksQuery } from "../../../../shared/api/reviewApi.ts"
+import { FolderDialog } from "../../../../shared/components/FolderDialog/FolderDialog.tsx"
 import { LoadError } from "../../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 import { storybookIn } from "../NewProjectPage.utils.ts"
-import { FolderDialog } from "./FolderDialog.tsx"
 import { StorybooksSkeleton } from "./NewProjectSkeleton.tsx"
 import { ProjectForm } from "./ProjectForm.tsx"
 
@@ -64,11 +64,15 @@ export function StorybookStep({ repository, companies, onChooseOther }: Storyboo
   const storybooks = added && !isKnown ? [...found, added] : found
 
   const folderDialog = (
-    <FolderDialog
-      repository={path}
-      isMain={storybooks.length === 0}
-      onChoose={(folder) => setAdded(storybookIn(folder, path))}
-    />
+    <FolderDialog repository={path} onChoose={(folder) => setAdded(storybookIn(folder, path))}>
+      {storybooks.length === 0 ? (
+        <Button>Choose a folder</Button>
+      ) : (
+        <Button appearance="subtle" icon={<Folder20Regular />}>
+          Choose another folder
+        </Button>
+      )}
+    </FolderDialog>
   )
 
   if (storybooks.length === 0) {

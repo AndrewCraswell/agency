@@ -60,7 +60,7 @@ A dashboard with one project shows one card. The server of a dashboard for sever
 | Creating a project | The page says that it isn't available. The demo has all of it | An address that saves the project, and a source that uses `RepositoryList` and `findStorybooks`, which [exist already](design.md#finding-the-storybooks-in-a-repository). The database for projects, their teams, and who can open them is there |
 | Waiting for an owner on GitHub | Only in the demo | GitHub has to tell Refracto when an owner still has to agree |
 | Connecting Azure DevOps | Its button says that it isn't available | An adapter for `RepositoryList`, and one for its pull requests |
-| Deleting a project that has runs | Only a project without any can be deleted, while someone sets it up | Its settings, and something that deletes its files. An `ObjectStore` can't delete yet |
+| Deleting a project that has runs | Only a project without any can be deleted, while someone sets it up. The settings have the button, but only in the demo | Something that deletes its files. An `ObjectStore` can't delete yet |
 | The workflow that the app writes | The page shows it, but the action doesn't take it yet | `refracto-action` needs the inputs `folder`, `dashboard`, and `capture-on`, and has to do both of its workflows in one |
 | `refracto init` | The page names the command, but it doesn't exist yet | A command that writes the same file. `writeWorkflow` has no other dependencies, so both can use it |
 | Following the first run of a project | The page is there. The server knows when Storybook is built, when the pictures are there, and when a run stopped without any. Before that it says "Waiting for GitHub", and the pictures don't arrive one by one | `refracto follow` has to save the pull request, how long the build took, and how many components there are. While the machines work, they have to save how far they are |
@@ -69,7 +69,7 @@ A dashboard with one project shows one card. The server of a dashboard for sever
 | Inviting the team from the last steps | A message says that it isn't available | The same invitations as on the team page |
 | Offering the next Storybook of a repository | Only in the demo | The dashboard has to answer `/api/repositories/<name>/storybooks`, as for creating a project |
 | Approving the first pictures of a run on main | The review says that it can't commit to that branch | Open a pull request with the approvals, or start the first run from a pull request, as the app's own setup does |
-| Changing the name or the folder of a project | A message says that it isn't available | The settings of a project |
+| Changing the name or the folder of a project, and who can open it | Only the demo shows it. The settings leave it out elsewhere | Addresses for `loadProjectDetails` and `updateProject`, only for people who can set up the project. The database has all of it. A new folder has to be free, and its approved pictures are in the old one |
 | Taking pictures in someone's own Azure or AWS | A message says that it isn't available | See the farms on Azure and AWS above |
 | Companies | The page shows the companies of someone who has more than one | The sign-in of a company that has its own |
 | Searching in other projects | It finds their names, but only the pull requests, commits, components, and stories of the open one. What someone opened recently is also only from there | An index of every project that someone can open |
@@ -88,7 +88,6 @@ arrive with the hosted record store.
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Seeing and disconnecting a connected GitHub account | A refused review offers to connect one. Nothing shows which one is connected | The server's part is there: [`connectedAccounts.ts`](../../refracto-cloudflare/src/connectedAccounts.ts) answers `/auth/account`, and removes a connection. The settings have to show it |
 | Joining a company | The page for it is there, and only the demo has something to join. On the server, a link with an invitation says that joining isn't available | Send invitations through WorkOS, find one by the ID in its link, and compare its address with the person's own. To offer companies without an invitation, a company first has to prove that an email domain belongs to it. Someone who was removed has to stay out |
 | Limit how many companies someone can set up | Anyone who can sign in can set up as many as they like, and each is an organization at WorkOS | A limit for each person, before the dashboard is open to everyone |
 | Changing a company, and its teams, guests, and roles | Not in the app | The server's part is there: [`companyRecords.ts`](../../refracto-cloudflare/src/companyRecords.ts). It needs addresses under `/api/` that only admins can use, and the screens |

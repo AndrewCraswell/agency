@@ -163,3 +163,7 @@ it("shows nothing on the problem page that a link could add", async () => {
   expect(await response.text()).not.toMatch(/<script|<b>/)
   expect(response.headers.get("content-security-policy")).toContain("default-src 'none'")
 })
+
+it("has no accounts to connect, because everyone signs in with theirs", async () => {
+  expect((await signIn.finish(openBrowser().toRequest("/auth/account"))).status).toBe(404)
+})

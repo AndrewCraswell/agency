@@ -1068,6 +1068,10 @@ to connect to it.
   when an approval needs it. When GitHub isn't answering, nobody loses their connection. The key for that works once, and a
   Worker runs on many computers. So the database lets one of them renew it, and hands the result to the others for ten minutes.
   The result is encrypted with the old key, which only the cookie has.
+- **The settings show which account is connected, and what it can do.** They ask each of the three newest projects whether the
+  person can push there, because the dashboard doesn't keep that anywhere. While GitHub isn't answering, a project says nothing
+  instead of guessing. "Use another account" has GitHub ask which one, because it otherwise takes the one that is signed in
+  there.
 - **Its database has only what WorkOS doesn't know about companies**: projects, teams, guests, and who was removed. Who works at a company, and
   as what, stays in WorkOS, so there is one place to change it. One function, `decideRole`, turns both into a role. The pages,
   the pictures, and the Storybooks all ask it.

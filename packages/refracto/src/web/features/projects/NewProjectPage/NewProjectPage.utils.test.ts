@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test"
-import { describeTeamsOnly, firstTeams, pathTo, storybookIn } from "./NewProjectPage.utils.ts"
+import { pathTo } from "../../../shared/folders.ts"
+import { describeTeamsOnly, firstTeams, storybookIn } from "./NewProjectPage.utils.ts"
 
 it.each([
   ["Only its teams", []],

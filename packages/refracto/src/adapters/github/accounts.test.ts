@@ -87,7 +87,7 @@ async function openGithub({ tokensEnd = true } = {}) {
 
 it("sends someone to GitHub with a proof that only this browser can finish it", async () => {
   const accounts = githubAccounts({ clientId: "client", clientSecret: "client-secret" })
-  const page = new URL(await accounts.findStartPage({ ...ATTEMPT, state: "a state" }))
+  const page = new URL(await accounts.findStartPage({ ...ATTEMPT, state: "a state", choosesAccount: false }))
 
   expect(page.origin + page.pathname).toBe("https://github.com/login/oauth/authorize")
   expect(Object.fromEntries(page.searchParams)).toEqual({
@@ -97,6 +97,13 @@ it("sends someone to GitHub with a proof that only this browser can finish it", 
     code_challenge: createHash("sha256").update(ATTEMPT.codeVerifier).digest("base64url"),
     code_challenge_method: "S256"
   })
+})
+
+it("lets someone choose another account than the one that is signed in on GitHub", async () => {
+  const accounts = githubAccounts({ clientId: "client", clientSecret: "client-secret" })
+  const page = new URL(await accounts.findStartPage({ ...ATTEMPT, state: "a state", choosesAccount: true }))
+
+  expect(page.searchParams.get("prompt")).toBe("select_account")
 })
 
 it("connects an account, and renews its token as often as needed", async () => {

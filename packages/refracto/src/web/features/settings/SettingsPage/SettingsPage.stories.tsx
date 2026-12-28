@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { screen } from "storybook/test"
+import { ADA_ACCOUNT, createDemoSignIn, refuse } from "../../../../../demo/demoSignIn.ts"
 import { notImplemented } from "../../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
+import { withoutSignIn, type SignInAnswers } from "../../../../review/withoutSignIn.ts"
 import { failsToAnswer, neverAnswers, withManyModes } from "../../../testing/sources.ts"
 import { SettingsPage } from "./SettingsPage.tsx"
 
@@ -13,6 +16,49 @@ const meta = {
 export default meta
 
 type Story = StoryObj<typeof meta>
+
+type Play = NonNullable<Story["play"]>
+
+/** Forgets what happened after every answer, so that each story starts the same. */
+const signInAsAda: SignInAnswers = (request) => createDemoSignIn(ADA_ACCOUNT)(request)
+
+/** Answers one of the questions about the account differently from the demo. */
+const answering =
+  (method: string, address: string, answer: () => Promise<Response> | Response): SignInAnswers =>
+  async (request) =>
+    request.method === method && new URL(request.url).pathname === address ? answer() : signInAsAda(request)
+
+const accounts = { url: "/settings?tab=accounts", signIn: signInAsAda }
+
+const isExpired = answering("GET", "/auth/account", () =>
+  Response.json({
+    ...ADA_ACCOUNT,
+    connections: ADA_ACCOUNT.connections.map((connection) => ({ ...connection, state: "expired" }))
+  })
+)
+
+const isNotConnected = answering("GET", "/auth/account", () => Response.json({ ...ADA_ACCOUNT, connections: [] }))
+
+const openMenu: Play = async ({ canvas, userEvent }) => {
+  await userEvent.click(await canvas.findByRole("button", { name: "More for GitHub" }))
+}
+
+const askToDisconnect: Play = async (context) => {
+  await openMenu(context)
+  await context.userEvent.click(await screen.findByRole("menuitem", { name: "Disconnect" }))
+  await screen.findByRole("dialog", { name: "Disconnect GitHub?" })
+}
+
+const disconnect: Play = async (context) => {
+  await askToDisconnect(context)
+  await context.userEvent.click(screen.getByRole("button", { name: "Disconnect" }))
+}
+
+const projectPage = { url: "/settings?tab=project" }
+
+const openAudience: Play = async ({ canvas, userEvent }) => {
+  await userEvent.click(await canvas.findByRole("combobox", { name: "Who can open it" }))
+}
 
 export const Preferences: Story = {}
 
@@ -33,6 +79,66 @@ export const NotificationsNotAvailableYet: Story = {
   }
 }
 
+export const Accounts: Story = { parameters: accounts }
+
+export const AccountOptions: Story = {
+  parameters: accounts,
+  play: async (context) => {
+    await openMenu(context)
+    await screen.findByRole("menuitem", { name: "Use another account" })
+  }
+}
+
+export const ExpiredAccount: Story = { parameters: { ...accounts, signIn: isExpired } }
+
+export const NoAccountYet: Story = { parameters: { ...accounts, signIn: isNotConnected } }
+
+export const GitHubDidNotConnect: Story = {
+  parameters: { url: "/settings?tab=accounts&connection=declined", signIn: isNotConnected }
+}
+
+export const AccountWithoutProjects: Story = {
+  parameters: {
+    ...accounts,
+    source: () => ({
+      listProjects: async () => [{ id: "contoso", name: "Contoso", canCreate: true, teams: [], projects: [] }]
+    })
+  }
+}
+
+export const Disconnecting: Story = { parameters: accounts, play: askToDisconnect }
+
+export const NotDisconnected: Story = {
+  parameters: {
+    ...accounts,
+    signIn: answering("DELETE", "/auth/connections/github.com", () =>
+      refuse(503, "GitHub isn’t answering right now. Try again in a minute.")
+    )
+  },
+  play: async (context) => {
+    await disconnect(context)
+    await screen.findByText(/^GitHub isn’t answering/)
+  }
+}
+
+export const LoadingAccounts: Story = {
+  parameters: {
+    ...accounts,
+    signIn: answering("GET", "/auth/account", neverAnswers),
+    source: () => ({ listProjects: neverAnswers })
+  }
+}
+
+export const AccountsUnavailable: Story = {
+  parameters: { ...accounts, signIn: answering("GET", "/auth/account", () => Response.error()) }
+}
+
+export const OnlyGitHubSignIn: Story = {
+  parameters: { ...accounts, signIn: answering("GET", "/auth/account", () => refuse(404, "There are no accounts.")) }
+}
+
+export const AccountsOnYourComputer: Story = { parameters: { ...accounts, signIn: withoutSignIn } }
+
 export const Reviews: Story = { parameters: { url: "/settings?tab=reviews" } }
 
 export const ManyRules: Story = { parameters: { url: "/settings?tab=reviews", isCrowded: true } }
@@ -51,6 +157,48 @@ export const ReviewsNotAvailableYet: Story = {
 export const Project: Story = { parameters: { url: "/settings?tab=project" } }
 
 export const ManyModes: Story = { parameters: { url: "/settings?tab=project", source: withManyModes } }
+
+export const WhoCanOpenTheProject: Story = {
+  parameters: projectPage,
+  play: async (context) => {
+    await openAudience(context)
+    await screen.findByRole("menuitemcheckbox", { name: "Design systems" })
+  }
+}
+
+export const OpeningToEveryone: Story = {
+  parameters: projectPage,
+  play: async (context) => {
+    await openAudience(context)
+    await context.userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Everyone at Contoso" }))
+    await screen.findByRole("dialog", { name: "Open it to everyone at Contoso?" })
+  }
+}
+
+export const RenamingTheProject: Story = {
+  parameters: projectPage,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Rename the project" }))
+    await screen.findByRole("dialog", { name: "Rename the project" })
+  }
+}
+
+export const DeletingTheProject: Story = {
+  parameters: projectPage,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Delete" }))
+    await screen.findByRole("dialog", { name: "Delete Contoso design system?" })
+  }
+}
+
+export const ProjectToLookAt: Story = {
+  parameters: {
+    ...projectPage,
+    source: (demo: ReviewSource) => ({
+      loadProjectDetails: async () => ({ ...(await demo.loadProjectDetails()), canChange: false })
+    })
+  }
+}
 
 export const NoRunYet: Story = {
   parameters: {

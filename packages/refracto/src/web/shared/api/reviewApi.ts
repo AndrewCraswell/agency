@@ -14,6 +14,8 @@ import type {
   PeopleGroupDetails,
   PeopleSearch,
   Project,
+  ProjectChange,
+  ProjectDetails,
   ProjectSettings,
   FirstRun,
   LastSteps,
@@ -59,6 +61,7 @@ export const reviewApi = createApi({
     "NewProject",
     "Notices",
     "Project",
+    "ProjectDetails",
     "ReviewSettings",
     "Runs",
     "Team"
@@ -134,6 +137,10 @@ export const reviewApi = createApi({
     getReviewAccess: build.query<ReviewAccess, void>({
       query: () => "/review-access",
       // Someone who comes back can have another role by then, or an account that is connected.
+      keepUnusedDataFor: 0
+    }),
+    getAccessTo: build.query<ReviewAccess, string>({
+      query: (projectId) => `/projects/${encodeURIComponent(projectId)}/review-access`,
       keepUnusedDataFor: 0
     }),
     getLastSteps: build.query<LastSteps | null, void>({ query: () => "/last-steps", providesTags: ["Runs"] }),
@@ -259,6 +266,22 @@ export const reviewApi = createApi({
       query: (body) => ({ url: "/invitations", method: "POST", body }),
       invalidatesTags: ["Team"]
     }),
+    getProjectDetails: build.query<ProjectDetails, void>({
+      query: () => "/project/details",
+      providesTags: ["ProjectDetails"]
+    }),
+    // A choice changes on the page right away, and goes back when it can't be saved. So a second one builds on the first.
+    updateProject: build.mutation<void, ProjectChange>({
+      query: (body) => ({ url: "/project", method: "PATCH", body }),
+      async onQueryStarted(change, { dispatch, queryFulfilled }) {
+        const update = dispatch(
+          reviewApi.util.updateQueryData("getProjectDetails", undefined, (details) => ({ ...details, ...change }))
+        )
+
+        await queryFulfilled.catch(() => update.undo())
+      },
+      invalidatesTags: ["Project", "ProjectDetails", "Runs"]
+    }),
     saveSettings: build.mutation<void, ProjectSettings>({
       query: (body) => ({ url: "/settings", method: "PUT", body }),
       invalidatesTags: ["Project"]
@@ -338,6 +361,7 @@ export const {
   useFindPeopleQuery,
   useFindStorybooksQuery,
   useGetAccessibilityQuery,
+  useGetAccessToQuery,
   useGetApproversQuery,
   useGetComponentQuery,
   useGetComponentsQuery,
@@ -350,6 +374,7 @@ export const {
   useGetNewProjectOptionsQuery,
   useGetNoticesQuery,
   useGetPersonQuery,
+  useGetProjectDetailsQuery,
   useGetProjectQuery,
   useGetFirstRunQuery,
   useGetProjectSetupQuery,
@@ -371,6 +396,7 @@ export const {
   useRunAgainMutation,
   useSaveEmailSettingsMutation,
   useSaveSettingsMutation,
+  useUpdateProjectMutation,
   useSearchQuery,
   useSetFlakyMutation,
   useSetNoticesUnreadMutation,

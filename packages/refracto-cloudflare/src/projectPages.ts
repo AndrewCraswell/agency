@@ -155,12 +155,13 @@ export function openProject(options: ProjectOptions): ProjectPages {
   /** Asks before someone approves, so that nobody finds out only afterwards. */
   async function readReviewAccess(reviewer: Reviewer): Promise<ReviewAccess> {
     const permission = await access.canReview(reviewer)
-    const { reason = null, message = "" } = permission.isGranted ? {} : permission
+    const { reason = null, message = "", status } = permission.isGranted ? { status: 200 } : permission
 
     return {
       repository: { name: repository, url: `https://${host.address}/${repository}` },
       folder: folder || null,
-      refusal: reason && { reason, message }
+      refusal: reason && { reason, message },
+      isUnknown: status === 503
     }
   }
 

@@ -16,10 +16,10 @@ import { match } from "ts-pattern"
 import { plural } from "../../../../../plural.ts"
 import type { FirstRun, FirstRunProblem as Problem, ProjectSetup } from "../../../../../review/model.ts"
 import { remainingFeatures } from "../../../../../review/notImplemented.ts"
+import { DeleteProjectDialog } from "../../../../shared/components/DeleteProjectDialog/DeleteProjectDialog.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 import { StorybookLogo } from "../../../../shared/components/StorybookLogo/StorybookLogo.tsx"
 import { useNotify } from "../../../../shared/hooks/useNotify.tsx"
-import { DeleteProjectDialog } from "../../SetupPage/components/DeleteProjectDialog.tsx"
 import { workflowEditorUrl } from "../../SetupPage/SetupPage.utils.ts"
 import type { WorkflowLine } from "../../SetupPage/workflow/writeWorkflow.ts"
 import type { StepProblem } from "../FirstRunPage.utils.ts"
@@ -141,7 +141,7 @@ export function FirstRunProblem({ setup, run, lines, problem, onRetry }: FirstRu
         >
           It was taken out of the Refracto app on GitHub.
         </Placeholder>
-        {isDeleting && <DeleteProjectDialog setup={setup} onClose={() => setIsDeleting(false)} />}
+        {isDeleting && <DeleteProjectDialog project={setup} onClose={() => setIsDeleting(false)} />}
       </>
     ))
     .with({ kind: "serviceRefused" }, ({ address }) => (

@@ -3,8 +3,8 @@ import { Open20Regular, Search48Regular } from "@fluentui/react-icons"
 import { useState, type RefObject } from "react"
 import type { CodeAccount, ListedRepository } from "../../../../../review/model.ts"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
-import { nameOfRepository } from "../NewProjectPage.utils.ts"
-import { RepositoriesSkeleton } from "./NewProjectSkeleton.tsx"
+import { FolderRowsSkeleton } from "../../../../shared/components/skeletons/FolderRowsSkeleton.tsx"
+import { nameOfRepository } from "../../../../shared/folders.ts"
 import { RepositoryItem } from "./RepositoryItem.tsx"
 import { useRepositoryPickerStyles } from "./RepositoryPicker.styles.ts"
 
@@ -58,7 +58,7 @@ export function RepositoryPicker(props: RepositoryPickerProps) {
           }}
         />
       </div>
-      {!repositories && <RepositoriesSkeleton />}
+      {!repositories && <FolderRowsSkeleton label="Loading repositories" />}
       {repositories && matches.length === 0 && (
         <Placeholder
           icon={<Search48Regular />}

@@ -1,11 +1,11 @@
 import { Body1, Button, List, ListItem, mergeClasses } from "@fluentui/react-components"
 import { ChevronRight20Regular, Folder20Regular } from "@fluentui/react-icons"
-import { useGetFoldersQuery } from "../../../../shared/api/reviewApi.ts"
-import { LoadError } from "../../../../shared/components/LoadError/LoadError.tsx"
-import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
-import { StorybookLogo } from "../../../../shared/components/StorybookLogo/StorybookLogo.tsx"
+import { useGetFoldersQuery } from "../../api/reviewApi.ts"
+import { LoadError } from "../LoadError/LoadError.tsx"
+import { Quiet } from "../Quiet/Quiet.tsx"
+import { FolderRowsSkeleton } from "../skeletons/FolderRowsSkeleton.tsx"
+import { StorybookLogo } from "../StorybookLogo/StorybookLogo.tsx"
 import { useFolderDialogStyles } from "./FolderDialog.styles.ts"
-import { RepositoriesSkeleton } from "./NewProjectSkeleton.tsx"
 
 export interface FolderListProps {
   repository: string
@@ -26,7 +26,7 @@ export function FolderList({ repository, parent, chosen, onChoose, onOpen }: Fol
   }
 
   if (!folders) {
-    return <RepositoriesSkeleton />
+    return <FolderRowsSkeleton label="Loading folders" />
   }
 
   if (folders.length === 0) {

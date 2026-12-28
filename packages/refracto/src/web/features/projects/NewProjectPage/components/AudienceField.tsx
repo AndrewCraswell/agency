@@ -1,8 +1,8 @@
 import { Dropdown, Field, Option } from "@fluentui/react-components"
 import { Building20Regular, PeopleTeam20Regular } from "@fluentui/react-icons"
 import type { CompanyTeam } from "../../../../../review/model.ts"
+import { useOptionStyles } from "../../../../shared/components/option.styles.ts"
 import { describeTeamsOnly } from "../NewProjectPage.utils.ts"
-import { useOptionStyles } from "./option.styles.ts"
 
 export interface AudienceFieldProps {
   company: string

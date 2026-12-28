@@ -3,8 +3,8 @@ import { Checkmark20Regular } from "@fluentui/react-icons"
 import type { ListedRepository } from "../../../../../review/model.ts"
 import { GitHubLogo } from "../../../../shared/components/GitHubLogo/GitHubLogo.tsx"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
+import { nameOfRepository } from "../../../../shared/folders.ts"
 import { useAge } from "../../../../shared/hooks/useAge.ts"
-import { nameOfRepository } from "../NewProjectPage.utils.ts"
 import { useRepositoryPickerStyles } from "./RepositoryPicker.styles.ts"
 
 export interface RepositoryItemProps {

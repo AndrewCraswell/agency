@@ -20,6 +20,7 @@ import { createDemoClock } from "./demoClock.ts"
 import { describeDemoCommit } from "./demoCommits.ts"
 import { demoCompanies } from "./demoCompanies.ts"
 import { createDemoConversations } from "./demoConversations.ts"
+import { createDemoDetails } from "./demoDetails.ts"
 import { createDemoFirstPictures } from "./demoFirstPictures.ts"
 import { FIRST_RUN } from "./demoFirstRun.ts"
 import { createDemoNewProjects } from "./demoNewProjects.ts"
@@ -38,6 +39,9 @@ const RUN_IN_PROGRESS = "1044"
 
 /** The end of the ID of every mode with a desktop's width, which is where the parts were measured. */
 const DESKTOP = "-d"
+
+/** The projects whose repository the person can't push to. */
+const ONLY_TO_LOOK_AT = new Set(["booking", "brand", "emails", "storefront"])
 
 /** How many people the demo suggests to someone who can only look. */
 const APPROVERS = 3
@@ -91,6 +95,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   const evidence: Readonly<Record<string, string>> = data.flakyEvidence
   const flaky = new Set(Object.keys(evidence))
   let settings = project.settings
+  let details = createDemoDetails(project.name)
 
   const newProjects = createDemoNewProjects({
     isCrowded,
@@ -230,7 +235,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
   const describeProjects = () =>
     createDemoProjects({
-      name: project.name,
+      ...pick(details, ["name", "folder", "teamIds"]),
       storyCount: project.storyCount,
       runs: runs.map(describe),
       components: components.map(summarizeComponent),
@@ -293,9 +298,20 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     ...newProjects.actions,
     listRepositories: async (accountId) => toNow(await newProjects.actions.listRepositories(accountId)),
     findStorybooks: async (repository) => toNow(await newProjects.actions.findStorybooks(repository)),
-    loadProject: async () => ({ ...project, settings }),
+    loadProject: async () => ({ ...project, name: details.name, settings }),
+    loadProjectDetails: async () => details,
+    async updateProject(change) {
+      details = { ...details, ...change }
+    },
     listRuns: async () => toNow(listRuns()),
     loadReviewAccess: firstPictures.loadReviewAccess,
+    async loadAccessTo(id) {
+      const access = await firstPictures.loadReviewAccess()
+
+      return ONLY_TO_LOOK_AT.has(id)
+        ? { ...access, refusal: { reason: "cannotPush", message: "Only people who can push there can review." } }
+        : access
+    },
     loadLastSteps: firstPictures.loadLastSteps,
     async loadRun(id) {
       if (id === FIRST_RUN) {

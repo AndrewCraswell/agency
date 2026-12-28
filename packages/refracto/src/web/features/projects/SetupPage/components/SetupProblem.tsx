@@ -6,7 +6,7 @@ import { connectUrl } from "../../../../shared/api/signInApi.ts"
 import { ConnectionPicture } from "../../../../shared/components/ConnectionPicture/ConnectionPicture.tsx"
 import { LoadError, type LoadErrorProps } from "../../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
-import { useConnectionProblem } from "../../useConnectionProblem.ts"
+import { useConnectionProblem } from "../../../../shared/hooks/useConnectionProblem.ts"
 import { useSetupProblemStyles } from "./SetupProblem.styles.ts"
 
 export type SetupProblemProps = Pick<LoadErrorProps, "error" | "isRetrying" | "onRetry">
