@@ -212,6 +212,16 @@ describe("letting people start a workflow by hand", () => {
     )
   })
 
+  it.each([
+    ["on:\n  [push, pull_request] # Both", "on:\n  [workflow_dispatch, push, pull_request] # Both"],
+    ["on:\n  { push: {} }", "on:\n  { workflow_dispatch: {}, push: {} }"],
+    ["on:\n  push", "on:\n  [push, workflow_dispatch]"],
+    ["on:\n  # Each push\n  push:", "on:\n  # Each push\n  push:\n  workflow_dispatch:"]
+  ])("adds it to triggers that start on the next line: %s", (before, after) => {
+    expect(allowManualStart(`${before}\njobs:\n`)).toBe(`${after}\njobs:\n`)
+    expect(hasManualStart(after)).toBe(true)
+  })
+
   it("looks at the names of the triggers, not at their settings", () => {
     const file =
       "on:\n  push:\n    paths:\n      - .github/workflows/workflow_dispatch.yml\n      - workflow_dispatch\njobs:\n"
