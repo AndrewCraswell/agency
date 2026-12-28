@@ -39,7 +39,11 @@ export function SettingsNav({ page, onOpen }: SettingsNavProps) {
         ))}
         {(company || page === "company") && (
           <>
-            <SharedHeading name={company?.name} scope="Everyone in the company" icon={<Building20Regular />} />
+            <SharedHeading
+              name={company?.name ?? "Your company"}
+              scope="Everyone in the company"
+              icon={<Building20Regular />}
+            />
             {COMPANY_PAGES.map((name) => (
               <SettingsNavItem key={name} name={name} isOpen={name === page} onOpen={onOpen} />
             ))}

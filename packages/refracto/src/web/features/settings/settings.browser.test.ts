@@ -321,6 +321,28 @@ describe("the company", () => {
     expect(await main.getByRole("combobox").count()).toBe(0)
   })
 
+  it("says what didn’t load, and loads it again", async () => {
+    const demo = createDemoSource()
+    let isDown = true
+
+    const { page } = await openApp("/settings?tab=company", {
+      source: {
+        async loadCompany() {
+          if (isDown) {
+            throw new Error("The server is down.")
+          }
+
+          return demo.loadCompany()
+        }
+      }
+    })
+
+    await expect.poll(isShown(page.getByText("Your company’s settings didn’t load"))).toBe(true)
+    isDown = false
+    await page.getByRole("button", { name: "Try again" }).click()
+    await expect.poll(isShown(page.getByText("contoso-air.com"))).toBe(true)
+  })
+
   it("isn’t in the list where there is no company to set up", async () => {
     const { page } = await openApp("/settings", {
       source: { loadCompany: async () => notImplemented("companySettings") }

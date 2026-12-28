@@ -26,7 +26,13 @@ export function CompanySettings() {
 
   if (!company) {
     return error ? (
-      <SettingsProblem icon={<Building48Regular />} error={error} isRetrying={isFetching} onRetry={refetch} />
+      <SettingsProblem
+        icon={<Building48Regular />}
+        subject="Your company’s settings"
+        error={error}
+        isRetrying={isFetching}
+        onRetry={refetch}
+      />
     ) : (
       <CompanySkeleton />
     )
