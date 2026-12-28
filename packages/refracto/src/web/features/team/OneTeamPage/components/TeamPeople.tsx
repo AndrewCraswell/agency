@@ -23,10 +23,12 @@ export function TeamPeople({ team }: TeamPeopleProps) {
   const classes = useTeamRowsStyles()
   const attempt = useAttempt()
   const notify = useNotify()
-  const { me, isMe } = useMe()
+  const { isMe } = useMe()
   const [isAdding, adding] = useDisclosure()
   const [addPeople] = useAddTeamPeopleMutation()
   const [removePerson, { isLoading }] = useRemoveTeamPersonMutation()
+
+  const me = people.find(({ person }) => isMe(person))?.person
 
   async function handleRemove(person: Person) {
     if (await attempt(() => removePerson({ id, personId: person.id }).unwrap())) {

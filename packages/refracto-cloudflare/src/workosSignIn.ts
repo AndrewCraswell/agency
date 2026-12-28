@@ -45,6 +45,15 @@ interface Problem {
 }
 
 const WRONG_CODE: Problem = { status: 400, message: "This code isn’t right. Check the email." }
+
+/** WorkOS says this when only people who were invited may make an account. */
+const SIGN_UP_NOT_ALLOWED = "sign_up_not_allowed"
+
+const NO_ACCOUNT: Problem = {
+  status: 403,
+  message: "There’s no account for this email address. Ask your company’s admin to invite you."
+}
+
 const TOOK_TOO_LONG: Problem = { status: 401, message: "This took too long. Sign in again." }
 
 /** What WorkOS says about a code that it doesn't take. */
@@ -112,6 +121,10 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
     const code = searchParams.get("code")
     const codeVerifier = attempt.get("codeVerifier")
 
+    if (searchParams.get("error") === SIGN_UP_NOT_ALLOWED) {
+      return redirect(signInPage(page, { problem: "no-account" }), [forget(ATTEMPT)])
+    }
+
     if (!code || !codeVerifier || searchParams.get("state") !== attempt.get("state")) {
       return redirect(signInPage(page, { problem: "interrupted" }), [forget(ATTEMPT)])
     }
@@ -126,6 +139,10 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
 
     if (answer instanceof AuthenticationException && answer.code === "email_verification_required") {
       return askToConfirm(page, answer)
+    }
+
+    if (needsInvitation(answer)) {
+      return redirect(signInPage(page, { problem: "no-account" }), [forget(ATTEMPT)])
     }
 
     // The way back took too long, or someone used it twice.
@@ -192,6 +209,10 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
     await letIn(findPage(page, address))
 
     const answer = await attempted(users.createMagicAuth({ ...describe(request), email }))
+
+    if (answer instanceof Error && needsInvitation(answer)) {
+      return refuse(NO_ACCOUNT.status, NO_ACCOUNT.message)
+    }
 
     if (answer instanceof Error) {
       return isRefused(answer) ? refuse(400, "Enter a valid email address.") : explain(answer)
@@ -437,6 +458,8 @@ async function readBody(request: Request): Promise<Partial<Record<"code" | "emai
 
   return body ?? {}
 }
+
+const needsInvitation = (error: Error) => error instanceof OauthException && error.error === SIGN_UP_NOT_ALLOWED
 
 /** Whether WorkOS answered, and the answer was no. */
 function isRefused(error: Error): boolean {

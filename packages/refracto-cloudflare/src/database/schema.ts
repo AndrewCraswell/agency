@@ -25,7 +25,9 @@ export const organizations = sqliteTable("organizations", {
   id: text().primaryKey(),
   workosId: text().notNull().unique("organizations_workos_id"),
   name: text().notNull(),
-  createdAt: createdAt()
+  createdAt: createdAt(),
+  /** While one request changes its people, so that someone always stays admin. */
+  busyUntil: integer({ mode: "timestamp_ms" })
 })
 
 /** One folder in one repository. */
@@ -143,6 +145,8 @@ export const guests = sqliteTable(
     /** In small letters. */
     email: text().notNull(),
     role: text({ enum: ["reviewer", "viewer"] }).notNull(),
+    /** Their account at WorkOS. Null for someone who was only added by their address, and they aren't in any list. */
+    userId: text(),
     createdAt: createdAt()
   },
   (table) => [primaryKey({ columns: [table.projectId, table.email] }), index("guests_email").on(table.email)]
@@ -161,11 +165,15 @@ export const invitations = sqliteTable(
     /** In small letters. */
     email: text().notNull(),
     role: text({ enum: ["admin", "reviewer", "viewer"] }).notNull(),
+    /** The only project that they will be able to open. Null for someone who joins the company. */
+    projectId: text().references(() => projects.id, { onDelete: "cascade" }),
     /** A team can be gone by the time that they answer. */
     teamIds: text({ mode: "json" }).$type<readonly string[]>().notNull(),
     /** The name of the person who invited them, as it was then. */
     invitedBy: text().notNull(),
-    expiresAt: integer({ mode: "timestamp_ms" }).notNull()
+    expiresAt: integer({ mode: "timestamp_ms" }).notNull(),
+    /** While one request works on it, so that nobody joins with a role that an admin changes at the same moment. */
+    busyUntil: integer({ mode: "timestamp_ms" })
   },
   (table) => [unique("invitations_email").on(table.organizationId, table.email)]
 )

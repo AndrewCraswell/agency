@@ -1,31 +1,37 @@
-import type { CompanyDetails, CompanyTeams, ProjectChoice } from "@better-apps/refracto/review/model"
+import type { CompanyDetails, ProjectChoice } from "@better-apps/refracto/review/model"
 import { describeChoice } from "@better-apps/refracto/review/projects"
 import type { WorkOS } from "@workos-inc/node"
 import { attempted } from "./attempted.ts"
 import { companyPeople, type CompanyPeopleOptions } from "./companyPeople.ts"
 import type { CompanyRecords } from "./companyRecords.ts"
+import { companyTeamPages, type CompanyTeamPagesOptions } from "./companyTeamPages.ts"
 import { readCompanyTeams, type CompanyLook, type VisibleTeams } from "./companyTeams.ts"
 import type { Members } from "./members.ts"
 import { notBuilt } from "./notBuilt.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
 import { readPart } from "./readPart.ts"
-import { decideCompanyRole } from "./role.ts"
+import { decideCompanyRole, decideRole } from "./role.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 
 const COMPANY = "/api/company"
 const PROJECTS = "/api/company/projects"
-const TEAMS = "/api/teams"
+const SEARCH = "/api/people"
 
 /** Everyone, one person or invitation, and the email of an invitation. */
 const PEOPLE = /^\/api\/company\/people(?:\/([^/]+)(\/invitation)?)?$/
+
+/** All teams, one team, and one of its people or projects. */
+const TEAMS = /^\/api\/teams(?:\/([^/]+)(?:\/(people|projects)(?:\/([^/]+))?)?)?$/
 
 const NO_COMPANY = "There is no such project, or you aren’t in its company."
 const ONLY_ADMINS = "Only admins can do this."
 
 export interface CompanyPagesOptions {
   workos: Pick<WorkOS, "organizations" | "userManagement">
-  records: CompanyPeopleOptions["records"] & Pick<CompanyRecords, "findGrants" | "findProject">
+  records: CompanyPeopleOptions["records"] &
+    CompanyTeamPagesOptions["records"] &
+    Pick<CompanyRecords, "findGrants" | "findProject">
   members: Pick<Members, "findRole">
 }
 
@@ -37,6 +43,7 @@ export interface CompanyPages {
 
 export function companyPages({ workos, records, members }: CompanyPagesOptions): CompanyPages {
   const people = companyPeople({ workos, records })
+  const teams = companyTeamPages({ workos, records })
 
   /** Guests, people who come through the repository, and people who haven't joined yet aren't in the company. */
   async function findLook(projectId: string, person: Reviewer): Promise<CompanyLook | null> {
@@ -51,9 +58,11 @@ export function companyPages({ workos, records, members }: CompanyPagesOptions):
       members.findRole(person.id, company.workosOrganizationId)
     ])
 
-    const role = grants && decideCompanyRole(workosRole === "inactive" ? null : workosRole, grants)
+    const companyRole = workosRole === "inactive" ? null : workosRole
+    const role = grants && decideCompanyRole(companyRole, grants)
 
-    return role ? { company, person, role } : null
+    // A project that someone can't open looks as if it didn't exist, also when they are in its company.
+    return role && decideRole(companyRole, grants) ? { company, person, role } : null
   }
 
   async function loadCompany({ company }: CompanyLook): Promise<CompanyDetails> {
@@ -71,23 +80,25 @@ export function companyPages({ workos, records, members }: CompanyPagesOptions):
     }
   }
 
-  const listTeams = async (look: CompanyLook): Promise<CompanyTeams> => ({
-    company: look.company.organizationName,
-    teams: (await readCompanyTeams(records, look)).teams.map(({ summary }) => summary),
-    canChange: look.role === "admin"
-  })
-
   const listProjects = ({ projects }: VisibleTeams): readonly ProjectChoice[] => projects.map(describeChoice)
 
   /** Returns null for what this doesn't answer. */
   function find(request: Request): ((look: CompanyLook) => Promise<Response>) | null {
-    const { pathname } = new URL(request.url)
+    const { pathname, searchParams } = new URL(request.url)
     const [isPeople, part, isEmail] = PEOPLE.exec(pathname) ?? []
 
     if (isPeople) {
       const id = part && readPart(part)
 
       return id === null ? null : answerPeople(request, id, Boolean(isEmail))
+    }
+
+    const [isTeams, ...parts] = TEAMS.exec(pathname) ?? []
+
+    if (isTeams) {
+      const [id, kind, item] = parts.map((name) => name && readPart(name))
+
+      return id === null || item === null ? null : answerTeams(request, id, kind, item)
     }
 
     if (request.method !== "GET") {
@@ -97,7 +108,7 @@ export function companyPages({ workos, records, members }: CompanyPagesOptions):
     return (
       new Map<string, (look: CompanyLook) => Promise<Response>>([
         [COMPANY, async (look) => Response.json(await loadCompany(look))],
-        [TEAMS, async (look) => Response.json(await listTeams(look))],
+        [SEARCH, (look) => teams.search(look, searchParams.get("text") ?? "")],
         [PROJECTS, forAdmins(async (look) => Response.json(listProjects(await readCompanyTeams(records, look))))]
       ]).get(pathname) ?? null
     )
@@ -120,10 +131,45 @@ export function companyPages({ workos, records, members }: CompanyPagesOptions):
     }
 
     if (method === "DELETE") {
-      return forAdmins(async (look) => (await people.takeBack(look, id)) ?? notBuilt("changedPeople"))
+      return forAdmins((look) => people.remove(look, id))
     }
 
-    return method === "PATCH" ? forAdmins(async () => notBuilt("changedPeople")) : null
+    return method === "PATCH" ? forAdmins((look) => people.change(look, id, request)) : null
+  }
+
+  function answerTeams(request: Request, id?: string, kind?: string | null, item?: string) {
+    const { method } = request
+
+    if (!id) {
+      const all = new Map([
+        ["GET", teams.list],
+        ["POST", forAdmins((look) => teams.create(look, request))]
+      ])
+
+      return all.get(method) ?? null
+    }
+
+    const changes = new Map<string, (look: CompanyLook) => Promise<Response>>([
+      ["PATCH", (look) => teams.rename(look, id, request)],
+      ["DELETE", (look) => teams.remove(look, id, request)],
+      ["POST people", (look) => teams.addPeople(look, id, request)],
+      ["POST projects", (look) => teams.addProjects(look, id, request)],
+      ["PATCH projects item", async () => notBuilt("teamApprovals")],
+      ["DELETE projects item", (look) => teams.removeProject(look, id, item ?? "")]
+    ])
+
+    const what = [method, kind, item && "item"].filter(Boolean).join(" ")
+    const change = changes.get(what)
+
+    if (change) {
+      return forAdmins(teams.inTeam(id, change))
+    }
+
+    if (what === "DELETE people item") {
+      return teams.inTeam(id, (look) => teams.removePerson(look, id, item ?? ""))
+    }
+
+    return what === "GET" ? (look: CompanyLook) => teams.show(look, id) : null
   }
 
   return {
