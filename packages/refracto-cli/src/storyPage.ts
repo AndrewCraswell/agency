@@ -1,15 +1,15 @@
 import { CommandError } from "@better-apps/refracto/commandError"
 import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
-import { isSetAside } from "@better-apps/refracto/engine/gate"
-import { isChange } from "@better-apps/refracto/review/local/describeChanges"
+import { listChangedStories, listStoriesSetAside } from "@better-apps/refracto/review/local/describeChanges"
 import { runAddress, storyAddress } from "@better-apps/refracto/reviewAddress"
 import { findByName, loadLatestRun } from "./decide.ts"
 import { loadProjectConfig } from "./openProject.ts"
 
 /** Whether the review app has a page for the story. It leaves out runs of only a few stories, and stories without a change. */
-export function hasStoryPage({ onlyStories, results }: RunRecord, storyId: string): boolean {
+export function hasStoryPage(run: RunRecord, storyId: string): boolean {
   return (
-    !onlyStories && results.some((result) => result.storyId === storyId && (isChange(result) || isSetAside(result)))
+    !run.onlyStories &&
+    [...listChangedStories(run), ...listStoriesSetAside(run)].some(([result]) => result?.storyId === storyId)
   )
 }
 

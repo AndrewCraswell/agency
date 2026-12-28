@@ -149,12 +149,10 @@ function listProblems(results: readonly StoryResult[]): StoryProblem[] {
     return problem ? [{ mode: firstLine(result.mode), problem }] : []
   })
 
-  return [...Map.groupBy(found, ({ problem }) => JSON.stringify([problem.title, problem.message])).values()].map(
-    (same) => ({
-      ...same[0]!.problem,
-      modes: same.length === results.length ? [] : same.map(({ mode }) => mode)
-    })
-  )
+  return [...Map.groupBy(found, ({ problem }) => JSON.stringify(problem)).values()].map((same) => ({
+    ...same[0]!.problem,
+    modes: same.length === results.length ? [] : same.map(({ mode }) => mode)
+  }))
 }
 
 function findProblem({ file, outcome }: StoryResult): Omit<StoryProblem, "modes"> | null {

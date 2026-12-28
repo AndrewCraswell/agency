@@ -39,7 +39,7 @@ function changedIn(mode: string, differentPixels: number): StoryResult {
   })
 }
 
-function failedIn(mode: string, message: string): StoryResult {
+function failedIn(mode: string, message: string, { isKnown = false, received = "Open" } = {}): StoryResult {
   return createResult({
     key: `button/${mode}`,
     storyId: "button",
@@ -49,6 +49,7 @@ function failedIn(mode: string, message: string): StoryResult {
       status: "failed",
       reason: "play",
       message,
+      isKnown,
       image: null,
       content: null,
       test: {
@@ -58,7 +59,7 @@ function failedIn(mode: string, message: string): StoryResult {
           { name: "Open the menu", status: "passed", durationMs: 5 },
           { name: "Choose an item", status: "failed", durationMs: 5 }
         ],
-        failure: { error: "AssertionError", expected: "Saved", received: "Open", stack: [], line: 42 }
+        failure: { error: "AssertionError", expected: "Saved", received, stack: [], line: 42 }
       }
     }
   })
@@ -118,6 +119,23 @@ it("says once why a test failed, with only what its message leaves out", async (
       modes: ["light", "dark"]
     }
   ])
+})
+
+it("keeps the reasons apart when two modes fail in the same place with other values", async () => {
+  const message = "expect(received).toBe(expected)\n\nExpected and received are below."
+  const run = createRun([failedIn("light", message), failedIn("dark", message, { received: "Closed" })])
+  const { problems } = await viewStory(run, "button", options)
+
+  expect(problems.map(({ facts, modes }) => [modes, facts.at(-1)])).toEqual([
+    [["light"], { label: "Received", value: "Open" }],
+    [["dark"], { label: "Received", value: "Closed" }]
+  ])
+})
+
+it("has a page for a story that already fails on main", async () => {
+  const run = createRun([failedIn("light", "The menu says Open.", { isKnown: true })])
+
+  expect(await viewStory(run, "button", options)).toMatchObject({ needsFix: false, canOpen: true })
 })
 
 it("asks for nothing after a decision, and counts what is ignored", async () => {
