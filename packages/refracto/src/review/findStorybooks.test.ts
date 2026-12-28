@@ -122,6 +122,23 @@ it("leaves out settings that other Storybooks build on", async () => {
   expect(found).toEqual([{ folder: "apps/shop", name: "Shop", storyFiles: 0 }])
 })
 
+it("leaves out the templates that a generator copies", async () => {
+  const settings = `export default { stories: ["../src/**/*.stories.tsx"] }`
+
+  const found = await findIn({
+    "apps/shop/.storybook/main.ts": settings,
+    "apps/shop/package.json": `{ "name": "shop" }`,
+    "turbo/generators/templates/app/.storybook/main.ts": settings,
+    "turbo/generators/templates/app/package.json": `{ "name": "__PACKAGE_NAME__" }`,
+    "templates/service/.storybook/main.ts": settings,
+    "templates/service/package.json": `{ "name": "{{name}}", {{dependencies}} }`,
+    "templates/library/.storybook/main.ts": settings,
+    "templates/library/package.json.hbs": `{ "name": "{{ name }}" }`
+  })
+
+  expect(found.map(({ folder }) => folder)).toEqual(["apps/shop"])
+})
+
 it("finds nothing in a repository without a Storybook", async () => {
   expect(await findIn({ "src/index.ts": "", "docs/storybook.md": "" })).toEqual([])
 })

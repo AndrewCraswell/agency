@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { userEvent } from "storybook/test"
-import type { ProjectUsage } from "../../../../review/model.ts"
+import { PULL_REQUEST } from "../../../../../demo/demoFirstRun.ts"
+import type { ProjectSetup, ProjectUsage, SetupPullRequest } from "../../../../review/model.ts"
 import { notImplemented } from "../../../../review/notImplemented.ts"
 import { ReviewRefusedError } from "../../../../review/reviewRefused.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
@@ -19,6 +20,14 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
+const withSetup = (change: Partial<ProjectSetup>) => (demo: ReviewSource) => ({
+  async loadProjectSetup(id: string) {
+    const setup = await demo.loadProjectSetup(id)
+
+    return setup && { ...setup, ...change }
+  }
+})
+
 const withUsage = (change: Partial<ProjectUsage>) => ({
   source: (demo: ReviewSource) => ({
     loadProjectUsage: async (id: string) => ({ ...(await demo.loadProjectUsage(id)), ...change })
@@ -28,16 +37,35 @@ const withUsage = (change: Partial<ProjectUsage>) => ({
 /** The repository has a workflow already, from another project. */
 export const AnotherJob: Story = {}
 
-export const NewFile: Story = {
-  parameters: {
-    source: (demo: ReviewSource) => ({
-      async loadProjectSetup(id: string) {
-        const setup = await demo.loadProjectSetup(id)
+export const NewFile: Story = { parameters: { source: withSetup({ workflowFile: null }) } }
 
-        return setup && { ...setup, workflowFile: null }
-      }
-    })
+/** Someone clicks the button, and this is what comes back. */
+const afterOpening = (openSetupPullRequest: () => Promise<SetupPullRequest>): Story => ({
+  parameters: {
+    source: (demo: ReviewSource) => ({ ...withSetup({ workflowFile: null })(demo), openSetupPullRequest })
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Open pull request" }))
   }
+})
+
+export const OpeningThePullRequest: Story = afterOpening(neverAnswers)
+
+export const OpenPullRequest: Story = {
+  parameters: { source: withSetup({ workflowFile: null, pullRequest: PULL_REQUEST }) }
+}
+
+export const NotAllowedByTheOrganization: Story = afterOpening(async () => ({
+  kind: "notAllowed",
+  settingsUrl: "https://github.com/organizations/contoso/settings/installations/1"
+}))
+
+export const NoNewBranches: Story = afterOpening(async () => ({ kind: "branchRefused" }))
+
+export const NoPullRequestFromGitHub: Story = afterOpening(failsToAnswer)
+
+export const SomeoneWhoCannotPush: Story = {
+  parameters: { source: withSetup({ workflowFile: null, canPush: false }) }
 }
 
 export const ChromaticCalculation: Story = {

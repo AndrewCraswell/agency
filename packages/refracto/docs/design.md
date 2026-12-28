@@ -1172,8 +1172,8 @@ whether they can open the repository.
 
 ## Setting up a project
 
-A project without any run leads to `/projects/setup/<id>`, where someone gets its workflow. When they open GitHub from there,
-the page goes on to `/projects/setup/<id>/first-run`, which asks every few seconds how far the first run is, and opens its
+A project without any run leads to `/projects/setup/<id>`, where someone gets its workflow. Once its pull request is open, or
+someone opened GitHub's own editor, the page goes on to `/projects/setup/<id>/first-run`, which asks every few seconds how far the first run is, and opens its
 pictures once they are there. Someone who comes back later gets there too. With `file=open` in its address, the first page
 stays, so that they can still change the workflow.
 [`projectSetups.ts`](../../refracto-cloudflare/src/projectSetups.ts) answers that page.
@@ -1182,6 +1182,13 @@ stays, so that they can still change the workflow.
   who only come through the repository can't. For them, the card opens the empty list of runs.
 - **Everything from the repository is read with the person's own account.** Nobody sees more of it in Refracto than there. The
   permission to read contents is enough for all of it.
+- **"Open pull request" adds the workflow in the person's name**, on the branch `refracto-setup-<id>`. The page only sends
+  where the pictures are taken. The server writes the file, so nobody can use this to put anything else into a repository.
+  The branch's name is all that Refracto needs to find the pull request again, so the database doesn't know about it. A
+  second click brings the open one up to date, and no commit on that branch gets lost.
+- **The GitHub App needs "Contents", "Pull requests", and "Workflows" for that, each with "Read and write".** An
+  organization that let Refracto in before it asked for them has to agree first. Until then, and where the repository's
+  rules don't allow the branch, the page offers GitHub's own editor instead.
 - **The number of runs is a guess from last month's activity**: pushes, merges, and new branches. GitHub doesn't say which
   branches had a pull request without another permission, so it can be too high. Each page of that list leads to the
   next, so counting takes a while where a lot happens: Storybook's own repository had 2,511 in a month, on 27 pages. After

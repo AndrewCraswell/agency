@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test"
-import { writeWorkflow, joinLines } from "../SetupPage/workflow/writeWorkflow.ts"
 import { findJob, listJobIds } from "./findJob.ts"
+import { writeWorkflow, joinLines } from "./writeWorkflow.ts"
 
 const options = {
   folder: "packages/shop",

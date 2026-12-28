@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add Refracto to a repository with `refracto init`: its packages, its settings, and the workflow for GitHub.",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

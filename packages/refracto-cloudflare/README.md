@@ -105,8 +105,9 @@ cf d1 migrations apply <database-id> --dir packages/refracto-cloudflare/migratio
 ```
 
 Looking at runs takes no GitHub account. To approve changes, people connect theirs, because an approval is a commit in
-their name. The GitHub App for this needs read and write access to **Contents**, and nothing else. Its callback address
-is `<ADDRESS>/auth/connections/github.com/callback`. Each organization installs it on its own repositories. A connected
+their name. The GitHub App for this needs read and write access to **Contents**. To open the pull request with a new
+project's workflow, it also needs it to **Pull requests** and **Workflows**, and nothing else. Its callback address is
+`<ADDRESS>/auth/connections/github.com/callback`. Each organization installs it on its own repositories. A connected
 account stays in the person's browser, encrypted with `SIGN_IN_SECRET`, so a new secret disconnects everyone.
 
 People can also sign in from a terminal with `refracto login`. The terminal gets a token that works for 90 days, and the

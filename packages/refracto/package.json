@@ -62,6 +62,7 @@
     "./project/capturesFile": "./src/project/capturesFile.ts",
     "./project/dataDir": "./src/project/dataDir.ts",
     "./project/fetchRun": "./src/project/fetchRun.ts",
+    "./project/packageManager": "./src/project/packageManager.ts",
     "./project/partFiles": "./src/project/partFiles.ts",
     "./project/processes": "./src/project/processes.ts",
     "./review/*": "./src/review/*.ts",

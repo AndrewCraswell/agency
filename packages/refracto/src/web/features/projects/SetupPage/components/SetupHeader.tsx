@@ -1,7 +1,7 @@
 import type { ProjectSetup } from "../../../../../review/model.ts"
 import type { ProjectNeed } from "../../../../../review/projects.ts"
+import type { WorkflowLine } from "../../../../../review/writeWorkflow.ts"
 import { ProjectHeader, ProjectHeaderSkeleton } from "../../../../shared/components/ProjectHeader/ProjectHeader.tsx"
-import type { WorkflowLine } from "../workflow/writeWorkflow.ts"
 import { SetupMenu } from "./SetupMenu.tsx"
 
 const BACK = { to: "/projects", label: "Back to projects" } as const

@@ -132,6 +132,7 @@ const forge: RepositoryHost = {
       return { isSaved: true }
     }
   }),
+  proposals: () => ({ find: async () => null, open: async () => ({ kind: "branchRefused" }) }),
   repositories: () => repositoriesWith()
 }
 
