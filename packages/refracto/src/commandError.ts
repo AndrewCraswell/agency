@@ -8,6 +8,7 @@ export type ErrorCode =
   | "installFailed"
   | "invalidOption"
   | "namesNeeded"
+  | "nodeModulesNeeded"
   | "noRun"
   | "projectNeeded"
   | "reasonNeeded"

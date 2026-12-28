@@ -317,25 +317,26 @@ When a command can't do what you asked, the document only has an `error`:
 
 `next` is a command that helps, or `null`. Act on `code`, because the message can change:
 
-| Code                                  | What happened                                                                     |
-| ------------------------------------- | --------------------------------------------------------------------------------- |
-| `unknownCommand`, `commandNeeded`     | There is no such command, or only the name of a group                             |
-| `unknownOption`, `invalidOption`      | There is no such option, or its value doesn't fit                                 |
-| `unexpectedName`, `valueNeeded`       | There is a name too many, or something is missing                                 |
-| `namesNeeded`                         | Name the stories, or use `--all`                                                  |
-| `reasonNeeded`                        | Ignoring an issue needs a `--reason`                                              |
-| `terminalNeeded`                      | `review` asks questions, so it only works for a person. `init` works with `--yes` |
-| `repositoryNeeded`, `storybookNeeded` | `init` needs a Git repository with a Storybook in it                              |
-| `folderNeeded`                        | There are several Storybooks. Name the folder of one with `--cwd`                 |
-| `installFailed`                       | `init` couldn't add the packages. It added no files                               |
-| `noRun`                               | There is no run on this computer yet                                              |
-| `storyNotFound`                       | The run has no story with this name. Nothing was saved                            |
-| `runNotFinished`                      | The run of the pull request is still going. Try again later                       |
-| `signInNeeded`                        | Nobody is signed in, or the sign-in has ended                                     |
-| `codeExpired`, `signInCanceled`       | Nobody confirmed the code in time, or someone said no                             |
-| `tooManyTries`                        | Wait a minute before you sign in again                                            |
-| `dashboardNotAnswering`               | The dashboard is away, or the address is wrong                                    |
-| `failed`                              | Anything else. The message says what                                              |
+| Code                                  | What happened                                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `unknownCommand`, `commandNeeded`     | There is no such command, or only the name of a group                                                  |
+| `unknownOption`, `invalidOption`      | There is no such option, or its value doesn't fit                                                      |
+| `unexpectedName`, `valueNeeded`       | There is a name too many, or something is missing                                                      |
+| `namesNeeded`                         | Name the stories, or use `--all`                                                                       |
+| `reasonNeeded`                        | Ignoring an issue needs a `--reason`                                                                   |
+| `terminalNeeded`                      | `review` asks questions, so it only works for a person. `init` works with `--yes`                      |
+| `repositoryNeeded`, `storybookNeeded` | `init` needs a Git repository with a Storybook in it                                                   |
+| `folderNeeded`                        | There are several Storybooks. Name the folder of one with `--cwd`                                      |
+| `installFailed`                       | `init` couldn't add the packages. It added no files                                                    |
+| `nodeModulesNeeded`                   | The project uses Yarn without a `node_modules` folder. Add `nodeLinker: node-modules` to `.yarnrc.yml` |
+| `noRun`                               | There is no run on this computer yet                                                                   |
+| `storyNotFound`                       | The run has no story with this name. Nothing was saved                                                 |
+| `runNotFinished`                      | The run of the pull request is still going. Try again later                                            |
+| `signInNeeded`                        | Nobody is signed in, or the sign-in has ended                                                          |
+| `codeExpired`, `signInCanceled`       | Nobody confirmed the code in time, or someone said no                                                  |
+| `tooManyTries`                        | Wait a minute before you sign in again                                                                 |
+| `dashboardNotAnswering`               | The dashboard is away, or the address is wrong                                                         |
+| `failed`                              | Anything else. The message says what                                                                   |
 
 Only a person can confirm a sign-in. So an agent runs `refracto login`, passes on the address and the code that it
 prints on standard error, and waits until the command ends.

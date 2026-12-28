@@ -164,7 +164,12 @@ jobs:
       null
     ],
     ["Yarn 1", { "yarn.lock": "" }, "yarn add --dev @", "install: yarn install --frozen-lockfile"],
-    ["a later Yarn", { "yarn.lock": "", ".yarnrc.yml": "" }, "yarn add --dev @", "before-build: corepack enable"],
+    [
+      "a later Yarn",
+      { "yarn.lock": "", ".yarnrc.yml": "nodeLinker: node-modules" },
+      "yarn add --dev @",
+      "before-build: corepack enable"
+    ],
     ["Bun", { "bun.lock": "" }, "bun add --dev @", "install: bun install --frozen-lockfile"]
   ])("uses the package manager of the project: %s", async (_name, files, command, line) => {
     const { read } = await prepare({ ...storybook(""), ...files })
@@ -228,7 +233,8 @@ describe("a project that installs its own packages", () => {
     const { read } = await prepare({
       ...own,
       "docs/package.json": `{ "packageManager": "yarn@4.9.0" }`,
-      "docs/yarn.lock": ""
+      "docs/yarn.lock": "",
+      "docs/.yarnrc.yml": "nodeLinker: node-modules"
     })
 
     await init({ yes: true })
@@ -294,6 +300,13 @@ describe("which Storybook", () => {
 })
 
 describe("when it can't go on", () => {
+  it("needs the folder with the packages, which a later Yarn leaves out", async () => {
+    await prepare({ ...storybook(""), "yarn.lock": "", ".yarnrc.yml": "nodeLinker: pnp" })
+
+    await expect(init({ yes: true })).rejects.toMatchObject({ code: "nodeModulesNeeded" })
+    expect(installed).toEqual([])
+  })
+
   it("changes nothing when someone cancels", async () => {
     const { root } = await prepare(shop)
     press("x", "escape")
