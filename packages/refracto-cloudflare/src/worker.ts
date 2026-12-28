@@ -6,12 +6,14 @@ import { withConnectedAccounts } from "./connectedAccounts.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createDashboard, type DashboardOptions } from "./dashboard.ts"
 import { deletedFiles } from "./deletedFiles.ts"
+import { findOwnDomain } from "./emailDomains.ts"
 import { githubSignIn } from "./githubSignIn.ts"
 import { hostedProjects } from "./hostedProjects.ts"
 import { newOrganizations } from "./newOrganizations.ts"
+import { newPeople } from "./newPeople.ts"
 import { newProjects } from "./newProjects.ts"
 import { organizationPages } from "./organizationPages.ts"
-import { organizationRecords, type D1Database } from "./organizationRecords.ts"
+import { organizationRecords, type D1Database, type Person } from "./organizationRecords.ts"
 import { projectDetails } from "./projectDetails.ts"
 import { projectLists, type DoLater } from "./projectLists.ts"
 import { openProject } from "./projectPages.ts"
@@ -172,7 +174,20 @@ function connectOrganizations(environment: Environment & Settings & Organization
   const objects = r2Binding(environment.BUCKET)
   const hosts = new Map([github].map((host) => [host.address, host]))
 
-  const projects = hostedProjects({ objects, records, members, hosts })
+  const people = newPeople({ workos, records })
+
+  const projects = hostedProjects({
+    objects,
+    records,
+    members,
+    hosts,
+    findDomain: (organizationId) => findOwnDomain(workos, organizationId)
+  })
+
+  async function onSignIn(person: Person & { name: string }) {
+    await Promise.all([records.savePerson(person), people.letIn(person)])
+  }
+
   const cleanUp = deletedFiles({ objects, records })
 
   const site = openSite(environment, projects.findPlace)
@@ -187,7 +202,7 @@ function connectOrganizations(environment: Environment & Settings & Organization
         secret,
         workos,
         database: environment.DATABASE,
-        signIn: workosSignIn({ address, secret, workos, onSignIn: (person) => records.savePerson(person) })
+        signIn: workosSignIn({ address, secret, workos, onSignIn })
       }),
       renewOnce: sharedRenewals(environment.DATABASE),
       services: new Map([

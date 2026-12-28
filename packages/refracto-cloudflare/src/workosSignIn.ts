@@ -76,7 +76,7 @@ export interface WorkosSignInOptions {
   /** Any random text with at least 32 characters. It encrypts the cookies. */
   secret: string
   /** Hears who has just signed in, with the name that they have now. */
-  onSignIn?(this: void, person: { id: string; name: string }): Promise<void>
+  onSignIn?(this: void, person: { id: string; name: string; email: string }): Promise<void>
 }
 
 interface OpenSession {
@@ -173,7 +173,7 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
 
   async function enter(authenticate: () => Promise<AuthenticationResponse>): Promise<AuthenticationResponse> {
     const answer = checkEmail(await chooseOrganization(authenticate))
-    await onSignIn?.({ id: answer.user.id, name: nameOf(answer.user) }).catch(report)
+    await onSignIn?.({ id: answer.user.id, name: nameOf(answer.user), email: answer.user.email }).catch(report)
 
     return answer
   }

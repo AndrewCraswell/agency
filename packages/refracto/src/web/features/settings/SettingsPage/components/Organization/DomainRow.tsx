@@ -38,6 +38,13 @@ export function DomainRow({ domain, canChange, onShowRecord, onRemove }: DomainR
   const [checkDomain, { isLoading }] = useCheckDomainMutation()
   const { label, color } = LOOKS[state]
 
+  async function handleCheck() {
+    // Every new search is for a new record, so the one from before doesn't help anymore.
+    if (await attempt(() => checkDomain(name).unwrap())) {
+      onShowRecord()
+    }
+  }
+
   return (
     <SettingRow
       title={name}
@@ -56,11 +63,7 @@ export function DomainRow({ domain, canChange, onShowRecord, onRemove }: DomainR
             </Button>
           )}
           {state === "notFound" && (
-            <Button
-              aria-label={`Check ${name} again`}
-              disabledFocusable={isLoading}
-              onClick={() => void attempt(() => checkDomain(name).unwrap())}
-            >
+            <Button aria-label={`Check ${name} again`} disabledFocusable={isLoading} onClick={handleCheck}>
               Check again
             </Button>
           )}
