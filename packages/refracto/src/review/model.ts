@@ -205,6 +205,39 @@ export interface ProjectSetup {
   workflowFile: string | null
 }
 
+/** What is left once a project has its first pictures. Null stands for what nobody knows, or what hasn't happened yet. */
+export interface LastSteps {
+  /** When the first pictures were approved, and by whom. */
+  approval: { by: string | null; isMe: boolean; at: string | null } | null
+  repository: string
+  repositoryUrl: string
+  /** Empty for the top of the repository. */
+  folder: string
+  mainBranch: string
+  /** The branch with the first pictures. */
+  branch: string
+  pullRequest: { title: string; number: number; url: string } | null
+  merge: { by: string; at: string } | null
+  /** What the project's address ends with, such as `/projects/shop`. The workflow names it. */
+  address: string
+  /** The workflow file on the main branch. */
+  workflowFile: string | null
+  hasRunOnMain: boolean
+  /** The names of the checks that a change needs to get into the main branch. */
+  requiredChecks: readonly string[]
+  /** Whether the person can require one. */
+  canRequireChecks: boolean
+  audience: ProjectAudience
+}
+
+/** Who can open a project. */
+export interface ProjectAudience {
+  company: string
+  isOpenToEveryone: boolean
+  /** Everyone with an email address there can join the company, such as `contoso.com`. */
+  domain: string | null
+}
+
 /** What happens until a new project has its first pictures, in this order. */
 export type FirstRunStep = "pullRequest" | "storybook" | "stories" | "pictures"
 

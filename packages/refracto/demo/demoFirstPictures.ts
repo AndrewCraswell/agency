@@ -3,6 +3,7 @@ import type { Change, RunDetails, Shot, StoryFailure } from "../src/review/model
 import type { ReviewSource } from "../src/review/source.ts"
 import data from "./data.ts"
 import { FIRST_RUN, PULL_REQUEST } from "./demoFirstRun.ts"
+import { demoLastSteps } from "./demoLastSteps.ts"
 import type { DemoComponent } from "./fixtures.ts"
 
 const REPOSITORY = "contoso/web-ui"
@@ -46,18 +47,19 @@ const FAILURES = new Map<string, StoryFailure & { name: string }>([
 ])
 
 /** A project's first run, where every story is new. The demo keeps it apart, because its own project is older. */
-export function createDemoFirstPictures(): Pick<ReviewSource, "loadReviewAccess"> & {
+export function createDemoFirstPictures(): Pick<ReviewSource, "loadLastSteps" | "loadReviewAccess"> & {
   load: () => RunDetails
   approve: () => void
 } {
   const changes = data.components.flatMap(describeStories)
-  let isApproved = false
+  let approvedAt: string | null = null
 
   return {
-    load: () => describeRun(changes, isApproved),
+    load: () => describeRun(changes, approvedAt !== null),
     approve() {
-      isApproved = true
+      approvedAt = new Date().toISOString()
     },
+    loadLastSteps: async () => (approvedAt === null ? null : demoLastSteps(approvedAt)),
     loadReviewAccess: async () => ({
       repository: { name: REPOSITORY, url: `https://github.com/${REPOSITORY}` },
       folder: "packages/design-system",

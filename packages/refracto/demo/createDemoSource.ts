@@ -296,6 +296,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     loadProject: async () => ({ ...project, settings }),
     listRuns: async () => toNow(listRuns()),
     loadReviewAccess: firstPictures.loadReviewAccess,
+    loadLastSteps: firstPictures.loadLastSteps,
     async loadRun(id) {
       if (id === FIRST_RUN) {
         return toNow(firstPictures.load())

@@ -20,6 +20,7 @@ const PAGES = [
   "/runs/1042",
   "/runs/900/first-pictures",
   "/runs/900/first-pictures?show=broken",
+  "/runs/last-steps",
   "/runs/1042/button--primary",
   "/runs/1042/button--form",
   "/runs/1039/text",

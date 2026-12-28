@@ -5,6 +5,7 @@ import { InboxPage } from "../features/inbox/InboxPage/InboxPage.tsx"
 import { ComponentPage } from "../features/library/ComponentPage/ComponentPage.tsx"
 import { LibraryPage } from "../features/library/LibraryPage/LibraryPage.tsx"
 import { FirstRunPage } from "../features/projects/FirstRunPage/FirstRunPage.tsx"
+import { LastStepsPage } from "../features/projects/LastStepsPage/LastStepsPage.tsx"
 import { NewProjectPage } from "../features/projects/NewProjectPage/NewProjectPage.tsx"
 import { ProjectsPage } from "../features/projects/ProjectsPage/ProjectsPage.tsx"
 import { SetupPage } from "../features/projects/SetupPage/SetupPage.tsx"
@@ -55,6 +56,8 @@ const firstRunRoute = createRoute({
 const runsRoute = createRoute({ ...inFrame, path: "/runs", component: RunsPage })
 const runRoute = createRoute({ ...inFrame, path: "/runs/$runId", component: RunPage })
 
+const lastStepsRoute = createRoute({ ...inFrame, path: "/runs/last-steps", component: LastStepsPage })
+
 const firstPicturesRoute = createRoute({
   ...inFrame,
   path: "/runs/$runId/first-pictures",
@@ -84,6 +87,7 @@ const routeTree = rootRoute.addChildren([
     firstRunRoute,
     runsRoute,
     runRoute,
+    lastStepsRoute,
     firstPicturesRoute,
     changeRoute,
     inboxRoute,

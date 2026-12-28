@@ -1152,6 +1152,24 @@ are, so a run of named stories never counts.
   review itself meets. When GitHub doesn't answer, the page offers the button, and sending says what is wrong.
 - **Someone who turned a picture down goes on in the usual review**, because approving everything would skip what they said.
 
+## The last steps of a new project
+
+After someone approves the first pictures, `/runs/last-steps` says what is left: merging the pull request, requiring the check on the
+main branch, and inviting the team. Once the check is required, the page says that the project is ready.
+[`lastSteps.ts`](../../refracto-cloudflare/src/lastSteps.ts) reads it all with the person's own GitHub account.
+
+- **Nobody has to say that a step is done.** The pull request is merged once the workflow on the main branch names this
+  project's address, and the check counts once GitHub requires it.
+- **The name of the check comes from the workflow**, such as `shop / Result`, because someone can rename the job. Until the
+  workflow is merged, it is the name that Refracto wrote.
+- **A check can be required in two ways:** by a ruleset, or by the older branch protection. The page reads both. Neither needs
+  a permission that the GitHub App doesn't have. When one of them doesn't answer, the page says so, instead of calling the check
+  optional.
+- **"Refracto doesn't block anything yet" stays above the runs until then**, but not after 20 runs. Whoever left the check
+  out for that long meant it.
+- **Dashboards with one project don't have the page.** Their owner wrote the workflow by hand, and it doesn't say which
+  project it belongs to.
+
 ## Keeping the review app fast
 
 Lists show screenshots at the size of a stamp, but a page's PNG is often more than 100 KB. So the browser that captures a

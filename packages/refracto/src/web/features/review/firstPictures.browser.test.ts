@@ -44,6 +44,7 @@ describe("the first pictures of a project", () => {
       await expect.poll(isShown(page.getByRole("dialog", { name: "Approve 316 pictures?" }))).toBe(true)
     })
 
+    // This server has nothing left to set up.
     await expect.poll(pathOf(page)).toBe("/runs")
     await expect.poll(isShown(page.getByText("First pictures approved"))).toBe(true)
     expect(countApproved(submitReview)).toBe(316)

@@ -8,9 +8,10 @@ import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
-import type { ReviewAccess, RunStorybook } from "@better-apps/refracto/review/model"
+import type { ProjectAudience, ReviewAccess, RunStorybook } from "@better-apps/refracto/review/model"
 import { attempted } from "./attempted.ts"
 import type { SavedState } from "./database/schema.ts"
+import { readLastSteps } from "./lastSteps.ts"
 import type { ProjectAccess } from "./projectAccess.ts"
 import { correctState, fingerprint, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
@@ -40,6 +41,8 @@ export interface ProjectOptions {
   repository: string
   /** The project's folder in the repository. */
   folder: string
+  /** Who can open it. Left out where everyone comes through the repository. */
+  audience?: ProjectAudience
   /** Where a list of several projects finds how this one is doing. */
   states?: StateStore
 }
@@ -56,7 +59,7 @@ export interface ProjectPages {
 
 /** What it remembers is about this project alone. */
 export function openProject(options: ProjectOptions): ProjectPages {
-  const { id, name: project, objects, access, storybooks, host, repository, folder, states } = options
+  const { id, name: project, objects, access, storybooks, host, repository, folder, audience, states } = options
   // Cloudflare keeps a Worker running between requests, so these save reading the same files again.
   const blobs = rememberStarts(imagesIn(objects))
   const address = `/projects/${id}`
@@ -136,7 +139,17 @@ export function openProject(options: ProjectOptions): ProjectPages {
       return list
     }
 
-    return handleReviewRequest({ ...source, listRuns, loadReviewAccess: () => readReviewAccess(reviewer) }, request)
+    return handleReviewRequest(
+      {
+        ...source,
+        listRuns,
+        loadReviewAccess: () => readReviewAccess(reviewer),
+        // Without a company, someone set the project up by hand, and its workflow says nothing about this address.
+        loadLastSteps: async () =>
+          audience ? readLastSteps({ address, repository, folder, host, access, audience, runs }, reviewer) : null
+      },
+      request
+    )
   }
 
   /** Asks before someone approves, so that nobody finds out only afterwards. */

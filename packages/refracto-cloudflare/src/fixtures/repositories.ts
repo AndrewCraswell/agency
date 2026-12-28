@@ -12,7 +12,12 @@ export function repositoriesWith(
       list: async () => Object.keys(files),
       read: async (paths) => paths.map((path) => files[path] ?? null)
     }),
-    findPlace: async (repository) => ({ url: `https://forge.example/${repository}`, mainBranch: "trunk" }),
+    findPlace: async (repository) => ({
+      url: `https://forge.example/${repository}`,
+      mainBranch: "trunk",
+      canAdminister: false
+    }),
+    listRequiredChecks: async () => [],
     countPushes: async () => 40,
     ...changes
   }

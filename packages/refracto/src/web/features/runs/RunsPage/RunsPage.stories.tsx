@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { demoLastSteps } from "../../../../../demo/demoLastSteps.ts"
 import { failsToAnswer, neverAnswers, withManyWaiting, withNothingWaiting } from "../../../testing/sources.ts"
 import { RunsPage } from "./RunsPage.tsx"
 
@@ -27,6 +28,13 @@ export const OldestFirst: Story = {
 export const NothingWaiting: Story = { parameters: { source: withNothingWaiting } }
 
 export const NothingMatches: Story = { parameters: { url: "/runs?filter=navigation%20bar" } }
+
+/** Someone approved the first pictures, but nothing makes the check count yet. */
+export const BlocksNothing: Story = {
+  parameters: {
+    source: () => ({ loadLastSteps: async () => demoLastSteps(new Date().toISOString()) })
+  }
+}
 
 export const NoRunsYet: Story = { parameters: { source: () => ({ listRuns: async () => [] }) } }
 

@@ -8,6 +8,7 @@ import { plural } from "../../../../../plural.ts"
 import type { ReviewAccess, RunDetails } from "../../../../../review/model.ts"
 import { sizeOf } from "../../../../../review/verdicts.ts"
 import { InlineMessage } from "../../../../shared/components/InlineMessage/InlineMessage.tsx"
+import { useCopyLink } from "../../../../shared/hooks/useCopyLink.ts"
 import { groupByComponent } from "../../changeGroups.ts"
 import { ReviewObstacleDialog } from "../../RunPage/components/SubmitReview/ReviewObstacleDialog.tsx"
 import { useSendReview } from "../../RunPage/components/SubmitReview/useSendReview.ts"
@@ -21,7 +22,6 @@ import {
   listStartingIssues,
   sortScreenshots
 } from "../FirstPicturesPage.utils.ts"
-import { useCopyLink } from "../useCopyLink.ts"
 import { AccessMessage } from "./AccessMessage.tsx"
 import { ApproveFirst, type FirstChoices } from "./ApproveFirst.tsx"
 import { BrokenStories } from "./BrokenStories.tsx"
@@ -63,6 +63,7 @@ export function FirstPictures({ run, access }: FirstPicturesProps) {
 
   const sending = useSendReview(run, decided, {
     title: "First pictures approved",
+    ...(access?.repository && { to: "/runs/last-steps" }),
     ...(!(isComplete && approved.length === ready.length + withIssues.length) && {
       body: "What still needs a fix waits in this run."
     })
