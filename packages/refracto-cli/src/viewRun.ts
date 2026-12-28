@@ -183,7 +183,7 @@ export function firstLine(text: string): string {
     .replaceAll(/\p{Cc}/gu, "")
 }
 
-function describeAge(time: string, now: Date): string {
+export function describeAge(time: string, now: Date): string {
   const minutes = Math.floor((now.getTime() - Date.parse(time)) / MINUTE_MS)
   const hours = Math.floor(minutes / MINUTES_IN_HOUR)
 

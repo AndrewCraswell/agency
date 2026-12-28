@@ -79,7 +79,7 @@ const LEGEND_GAP = { narrow: 2, normal: 3, wide: 4 }
 const LABEL_COLUMNS = 18
 
 /** How far a difference fills its bar. Most are small, so a tenth of the picture fills it. */
-const FULL_DIFFERENCE = 0.1
+export const FULL_DIFFERENCE = 0.1
 
 const DIFFERENCE_COLUMNS = 30
 

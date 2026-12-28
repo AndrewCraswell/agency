@@ -29,6 +29,7 @@ export async function summarizeTest(test: RecordedTest, story: TestedStory): Pro
     renderMs: test.renderMs === null ? null : Math.round(test.renderMs),
     steps: kept,
     ...(leftOut > 0 && { leftOut }),
+    ...(story.hasFailed && !test.hasEnded && { isUnfinished: true }),
     ...(story.hasFailed && test.error && { failure: await describeFailure(test.error, test.code, story) })
   }
 }

@@ -1,9 +1,11 @@
 import type { Box } from "@better-apps/refracto/contracts/runRecord"
 import type { Pixels } from "./scalePicture.ts"
+import type { Terminal } from "./terminal.ts"
 
 type Color = readonly [red: number, green: number, blue: number]
 
-interface Size {
+/** In pixels. */
+export interface Size {
   width: number
   height: number
 }
@@ -19,6 +21,9 @@ const SPACE_AROUND = 24
 
 /** How many pixels are between a line and what it goes around. */
 const LINE_DISTANCE = 4
+
+/** How wide a line is on the screen. */
+const LINE_WIDTH = 3
 
 /** The part of a large picture that people see up close. */
 export interface CloseUp {
@@ -52,16 +57,16 @@ export function findCloseUp(picture: Size, areas: readonly Box[], place: Size): 
 
 /** Finds the part around these areas, or null when it would be about as small as in the whole picture. */
 function findPart(picture: Size, areas: readonly Box[], place: Size): Box | null {
-  const left = Math.min(...areas.map(([start]) => start)) - SPACE_AROUND
-  const top = Math.min(...areas.map(([, start]) => start)) - SPACE_AROUND
-  const right = Math.max(...areas.map(([start, , width]) => start + width)) + SPACE_AROUND
-  const bottom = Math.max(...areas.map(([, start, , height]) => start + height)) + SPACE_AROUND
   const scale = Math.min(place.width / picture.width, place.height / picture.height)
-  const zoom = Math.min(1, place.width / (right - left), place.height / (bottom - top))
 
-  if (zoom < scale * WORTH_IT) {
-    return null
-  }
+  return findZoom(surround(areas), place) < scale * WORTH_IT ? null : zoomIn(picture, areas, place)
+}
+
+/** Finds the part around these areas that fills the place. It is never larger than in the picture itself. */
+export function zoomIn(picture: Size, areas: readonly Box[], place: Size): Box {
+  const around = surround(areas)
+  const { left, top, right, bottom } = around
+  const zoom = findZoom(around, place)
 
   const width = Math.min(picture.width, Math.round(place.width / zoom))
   const height = Math.min(picture.height, Math.round(place.height / zoom))
@@ -71,6 +76,26 @@ function findPart(picture: Size, areas: readonly Box[], place: Size): Box | null
     Math.round(Math.min(Math.max(0, (from + to - size) / 2), limit - size))
 
   return [start(left, right, width, picture.width), start(top, bottom, height, picture.height), width, height]
+}
+
+interface Edges {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+function surround(areas: readonly Box[]): Edges {
+  return {
+    left: Math.min(...areas.map(([start]) => start)) - SPACE_AROUND,
+    top: Math.min(...areas.map(([, start]) => start)) - SPACE_AROUND,
+    right: Math.max(...areas.map(([start, , width]) => start + width)) + SPACE_AROUND,
+    bottom: Math.max(...areas.map(([, start, , height]) => start + height)) + SPACE_AROUND
+  }
+}
+
+function findZoom({ left, top, right, bottom }: Edges, place: Size): number {
+  return Math.min(1, place.width / (right - left), place.height / (bottom - top))
 }
 
 /** Cuts out a part. Outside the picture, it is empty. */
@@ -113,4 +138,15 @@ export function outlineAreas(picture: Pixels, areas: readonly { box: Box; color:
   }
 
   return { width, height, data }
+}
+
+/**
+ * Finds out how thick a line has to be in a picture that is shown at this scale. It is as wide on the screen as in any other
+ * picture. One made of blocks needs a whole block, or the line would be too faint to see.
+ */
+export function findLineWidth(
+  scale: number,
+  { character, pictures }: Pick<Terminal, "character" | "pictures">
+): number {
+  return Math.max(1, Math.round((pictures === "blocks" ? character.width : LINE_WIDTH) / scale))
 }

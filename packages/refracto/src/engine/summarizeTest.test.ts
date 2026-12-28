@@ -55,6 +55,13 @@ it("leaves out what only prepares a step", async () => {
   })
 })
 
+it("says when the test was still running, also when every step has passed", async () => {
+  const waiting = recorded([step("Send")], { hasEnded: false })
+
+  expect(await summarizeTest(waiting, failed)).toMatchObject({ steps: [{ status: "passed" }], isUnfinished: true })
+  expect(await summarizeTest(recorded([step("Send")]), failed)).not.toHaveProperty("isUnfinished")
+})
+
 it("doesn't blame a step whose error the test expected", async () => {
   const calls = [step("Fail on purpose", { failedCallId: "Fail on purpose" }), step("Send")]
   const { steps } = await summarizeTest(recorded(calls), passed)
