@@ -10,6 +10,7 @@ import { COMMENT_PICTURES } from "@better-apps/refracto/adapters/commentPicture"
 import { attempted } from "./attempted.ts"
 import type { NewCompanies } from "./newCompanies.ts"
 import { NO_PROJECT, NOT_ANSWERING } from "./projectAccess.ts"
+import type { ProjectDetailsPages } from "./projectDetails.ts"
 import type { DoLater, Look, ProjectLists } from "./projectLists.ts"
 import { STORYBOOKS, type ProjectPages } from "./projectPages.ts"
 import type { ProjectSetups } from "./projectSetups.ts"
@@ -50,12 +51,14 @@ export interface DashboardOptions {
   lists?: ProjectLists
   /** Only a dashboard with several projects can get another one. */
   setups?: ProjectSetups
+  /** Only a dashboard with several projects keeps their names, and who can open them. */
+  details?: ProjectDetailsPages
   /** Only a dashboard for several companies can get another one. */
   companies?: NewCompanies
 }
 
 /** Answers every request to the dashboard. Who someone is comes first, then the project, then what they may do there. */
-export function createDashboard({ assets, signIn, findProject, lists, setups, companies }: DashboardOptions) {
+export function createDashboard({ assets, signIn, findProject, lists, setups, details, companies }: DashboardOptions) {
   async function tryToFind(projectId: string | null): Promise<ProjectPages | "unknown" | null> {
     const project = await attempted(findProject(projectId))
 
@@ -150,6 +153,7 @@ export function createDashboard({ assets, signIn, findProject, lists, setups, co
       (await answerList(look, request)) ??
       (await setups?.answer(request, reviewer)) ??
       (await companies?.answer(request, reviewer)) ??
+      (look.openId === null ? null : await details?.answer(request, reviewer, look.openId)) ??
       (await answerProject(look.openId, request, reviewer))
     )
   }
