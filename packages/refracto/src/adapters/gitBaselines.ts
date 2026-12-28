@@ -1,6 +1,7 @@
 import type { BaselineChange, BaselineManifest } from "../contracts/baselines.ts"
 import type { BranchFile, BranchFiles } from "../contracts/branchFiles.ts"
 import type { BaselineStore } from "../contracts/recordStore.ts"
+import { DecisionRefusedError } from "../decisionRefused.ts"
 import { isForkBranch } from "../forkBranch.ts"
 import { plural } from "../plural.ts"
 import { changeManifest, formatManifest, parseManifest, pickPreviousManifests } from "./manifests.ts"
@@ -73,7 +74,7 @@ export function gitBaselines(files: BranchFiles, { folder, mainBranch = "main" }
         }
 
         if (attempt === ATTEMPTS) {
-          throw new Error(result.reason)
+          throw new DecisionRefusedError(result.reason)
         }
       }
     }
@@ -98,12 +99,14 @@ function describeCommit(changes: readonly BaselineChange[]): string {
 
 function checkBranch(branch: string, mainBranch: string): void {
   if (isForkBranch(branch)) {
-    throw new Error(
+    throw new DecisionRefusedError(
       "This pull request comes from a fork, so Refracto can’t commit to it. Review it on your computer, and push the baselines to the fork."
     )
   }
 
   if (branch === mainBranch) {
-    throw new Error("Refracto doesn’t commit to the main branch. Make this change in a pull request’s review.")
+    throw new DecisionRefusedError(
+      "Refracto doesn’t commit to the main branch. Make this change in a pull request’s review."
+    )
   }
 }

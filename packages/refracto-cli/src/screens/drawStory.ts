@@ -69,6 +69,8 @@ export interface StoryView {
   canOpen: boolean
   /** The options that name the run again in the next command, with a space in front. Empty for the newest one here. */
   options: string
+  /** The same for a decision, with the ID of the run. */
+  decideOptions: string
   /** Where the dashboard shows this story, if the run is from there. */
   address: string | null
 }
@@ -610,7 +612,7 @@ function listNext(
   view: StoryView,
   { closeUp, hasPictures }: { closeUp: CloseUpPlan | null; hasPictures: boolean }
 ): NextCommand[] {
-  const { areas, canOpen, id, name, needsFix, options, toDecide } = view
+  const { areas, canOpen, id, name, needsFix, options, decideOptions, toDecide } = view
   const number = closeUp?.number ?? areas.length
   const hasMore = number < areas.length
   const isLarge = closeUp !== null
@@ -623,9 +625,13 @@ function listNext(
 
   return [
     ...open,
-    ...(toDecide.image ? [{ command: `refracto approve ${name}`, reason: "" }] : []),
-    ...(toDecide.image || toDecide.violations ? [{ command: `refracto reject ${name}`, reason: "" }] : []),
-    ...(toDecide.violations ? [{ command: `refracto ignore ${name} --reason "Fix is planned"`, reason: "" }] : []),
+    ...(toDecide.image ? [{ command: `refracto approve ${name}${decideOptions}`, reason: "" }] : []),
+    ...(toDecide.image || toDecide.violations
+      ? [{ command: `refracto reject ${name}${decideOptions}`, reason: "" }]
+      : []),
+    ...(toDecide.violations
+      ? [{ command: `refracto ignore ${name}${decideOptions} --reason "Fix is planned"`, reason: "" }]
+      : []),
     ...(needsFix ? [{ command: `refracto run ${name}`, reason: "Check again after a fix" }] : [])
   ]
 }

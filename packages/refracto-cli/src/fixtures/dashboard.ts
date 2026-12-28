@@ -181,8 +181,17 @@ export async function openDashboard() {
 
         const [, path] = /^\/projects\/shop(\/api\/.+)$/.exec(`${request.url}`) ?? []
 
-        if (dashboard.source && path) {
-          const answered = await handleReviewRequest(dashboard.source, new Request(new URL(path, dashboard.address)))
+        if (dashboard.source && path && !dashboard.answers.has(`${request.url}`)) {
+          const { method = "GET" } = request
+          const body = method === "GET" ? undefined : Buffer.concat(await request.toArray())
+
+          const question = new Request(new URL(path, dashboard.address), {
+            method,
+            body,
+            headers: { "content-type": "application/json" }
+          })
+
+          const answered = await handleReviewRequest(dashboard.source, question)
 
           return response
             .writeHead(answered.status, Object.fromEntries(answered.headers))

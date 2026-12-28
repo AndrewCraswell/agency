@@ -79,6 +79,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | `refracto approve <stories>`     | Approves images without asking. Use story IDs, such as `button--primary`, or `--all`    |
 | `refracto reject <stories>`      | Rejects images and new accessibility issues without asking                              |
 | `refracto ignore <stories>`      | Ignores new accessibility issues without asking. Needs a `--reason`                     |
+| `refracto flaky <stories>`       | Marks stories as [flaky](#flaky-stories)                                                |
 | `refracto open`                  | Opens the review app in the browser                                                     |
 | `refracto open <story>`          | Opens it with a story of the newest run                                                 |
 | `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red                 |
@@ -97,7 +98,8 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 - `run --no-accessibility` skips accessibility checks.
 - `status --all` lists every story that needs something, however many fit into the window.
 - `show --area <number>` shows another part of a large picture.
-- `ignore --reason <text>` says why, and Refracto saves that with the run.
+- `ignore --reason <text>` says why, and Refracto saves that with the run. `--rule <rules>` names the rules you mean.
+- `flaky --off` takes the mark off again.
 - `open --port <number>` changes the port from 6116, and `open --no-browser` only prints the address.
 - `login --no-browser` only prints the address and the code, and `login --address <address>` signs in to your own
   dashboard.
@@ -363,7 +365,7 @@ Fetching the same pull request again replaces the folder.
 - `before` is `null` when GitHub didn't have the approved picture, or when the pull request uses a version of Refracto
   that doesn't save it with the run yet.
 - GitHub keeps the pictures for 3 days. After that, start the Refracto check again.
-- You can only look at the run. `refracto approve`, `refracto review`, and the review app still use your own latest run.
+- You can only look at the run. To decide on it in the terminal, [sign in](#sign-in-from-a-terminal) first.
 
 It ends with 0 when the run passed, 1 when something needs a review, and 4 while GitHub is still taking pictures.
 
@@ -451,7 +453,7 @@ refracto status --run https://app.refracto.dev/projects/k3v9x2m7q4w8r1t6y5z0/run
 
 For a pull request, a branch, or a commit, it takes the newest run. With `--project` and without `--run`, it takes the
 newest one of that project. `REFRACTO_PROJECT` only says which project, so without an option, `refracto status` is still
-about the run on your computer. You can't decide on such a run in the terminal yet, so it shows where to review it.
+about the run on your computer.
 
 With `--json`, it prints the same fields as [`refracto status --json`](#see-how-the-latest-run-stands), and these:
 
@@ -466,6 +468,41 @@ With `--json`, it prints the same fields as [`refracto status --json`](#see-how-
 It copies the pictures into `.refracto/cache`, in the folder that you are in, and `before`, `after`, and `difference`
 lead there.
 
+### Decide on a run of the dashboard
+
+With `--run`, these commands decide on a run in the dashboard:
+
+```sh
+refracto approve button--primary card--default --run 153
+refracto reject input--error --run 153 --note "The red border is gone"
+refracto ignore input--error --run 153 --rule label --reason "Fix is planned"
+refracto flaky chart--animated --run 153
+```
+
+They need the permission to push to the repository, and your GitHub account from [`refracto connect`](#connect-github).
+Each command adds one commit to the pull request's branch, in your name. So name all stories in one command.
+
+- `--run` takes the same names as [`refracto status --run`](#see-one-run-of-the-dashboard). A newer run can start while
+  you look at this one, so use the ID of the run to be sure which pictures you decide on. `refracto show` suggests
+  commands with it.
+- Name each story. `--all` only works for a run on your computer.
+- When one of the names is wrong, or nobody can approve one of the stories, nothing is saved.
+- Nobody can approve a story with a new accessibility issue. Ignore the issue first, or reject the story.
+- All new issues of a story are ignored together. With `--rule`, the command fails when the story has another new one.
+- While a story of the run is rejected or fails, approvals are saved, but they don't count yet.
+- Nobody can decide on a run that a newer one replaced, or whose pull request is merged or closed.
+
+With `--json`, they print the same fields as for a run on your computer, and these:
+
+| Field           | Meaning                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| `run`           | The `id`, `state`, `pullRequest`, `replacedBy`, and `address` of the run, after the decision |
+| `left`          | How many stories still need a decision or a fix                                              |
+| `approvalsWait` | Whether approvals don't count yet, because a story is rejected or fails                      |
+
+The decision is saved even when `state`, `left`, and `approvalsWait` are `null`. Then the dashboard only didn't answer
+how the run stands now.
+
 ## Use it from a script
 
 With `--json`, every command prints one JSON document on standard output. What it tells people, such as the progress of
@@ -479,6 +516,7 @@ a run, goes to standard error. A script or an agent is never asked anything.
 | `approve`                   | `approved`, `skipped` with the `reason` for each, and the `openIssues` of these stories  |
 | `reject`                    | `rejected`, and the `issues` that it also rejected                                       |
 | `ignore`                    | `ignored`, and the `reason`                                                              |
+| `flaky`                     | `stories`, and `flaky`, which is `false` with `--off`                                    |
 | `failures`                  | `failures`, each with its `message`                                                      |
 | `failures record`           | `recorded`, and what is `fixed` and no longer on the list                                |
 | `diff`                      | [How the pictures differ](#compare-any-two-pictures)                                     |
@@ -511,7 +549,7 @@ When a command can't do what you asked, the document only has an `error`:
 | `unknownCommand`, `commandNeeded`     | There is no such command, or only the name of a group                                                  |
 | `unknownOption`, `invalidOption`      | There is no such option, or its value doesn't fit                                                      |
 | `unexpectedName`, `valueNeeded`       | There is a name too many, or something is missing                                                      |
-| `namesNeeded`                         | Name the stories, or use `--all`                                                                       |
+| `namesNeeded`                         | Name the stories. For a run on this computer, `--all` works too                                        |
 | `reasonNeeded`                        | Ignoring an issue needs a `--reason`                                                                   |
 | `terminalNeeded`                      | `review` asks questions, so it only works for a person. `init` works with `--yes`                      |
 | `repositoryNeeded`, `storybookNeeded` | `init` needs a Git repository with a Storybook in it                                                   |
@@ -521,6 +559,11 @@ When a command can't do what you asked, the document only has an `error`:
 | `noRun`                               | There is no such run                                                                                   |
 | `storyNotFound`                       | The run has no story with this name. Nothing was saved                                                 |
 | `runNotFinished`                      | The run is still going. Try again later                                                                |
+| `runReplaced`                         | A newer run replaced this one, so nobody can decide on it. Look at the newest one                      |
+| `runClosed`                           | The pull request was merged or closed, so nobody can decide on its run                                 |
+| `decisionRefused`                     | Nobody can decide this. The message says why, such as a story that failed                              |
+| `notConnected`, `connectionExpired`   | Connect your GitHub account with `refracto connect`                                                    |
+| `cannotPush`                          | This person can't push to the repository, or to this branch                                            |
 | `componentNotFound`                   | The project has no component with this name or ID, or several with this name                           |
 | `projectNotFound`                     | The dashboard has no such project, or this person can't open it. Name one with `--project`             |
 | `notAllowed`                          | This person may not do that. The message says why                                                      |
@@ -618,8 +661,9 @@ to change more code. 2 means that the command couldn't finish. The `error` that 
 
 Leave every decision to a person:
 
-- Never run `refracto approve`, `refracto ignore`, `refracto reject`, `refracto failures record`, or `refracto review`,
-  even when Refracto suggests it, and never edit `.refracto/baselines`.
+- Never run `refracto approve`, `refracto ignore`, `refracto reject`, `refracto flaky`, `refracto failures record`, or
+  `refracto review`, even when Refracto suggests it, unless a person told you to do that for exactly these stories.
+  Never edit `.refracto/baselines`.
 - Never make a difference go away by skipping a story, marking it as flaky, ignoring an element, or changing Refracto's
   settings, unless someone asked you to.
 
@@ -700,7 +744,7 @@ off the list. Failures can only be recorded from a run on `main` or `master`.
 
 Some stories look different now and then, or fail now and then, although nobody changed them. Fix such a story if you
 can: [Keep captures repeatable](#keep-captures-repeatable) lists the usual causes. Until then, open it in the review app
-and choose **Flaky** in the bar over the picture.
+and choose **Flaky** in the bar over the picture, or run `refracto flaky <story>`.
 
 Refracto still captures a flaky story and lists it, but a changed picture or a failure in it doesn't block the merge.
 Its approved picture stays the same, unless you approve the new one in the review app. If you reject it, the run is sent
@@ -708,7 +752,8 @@ back like for any other story. New accessibility issues still need a decision, a
 the story or one of its modes. A story without an approved picture can't be flaky yet.
 
 The mark is saved with the baselines, so commit `.refracto/baselines` to share it. The hosted review app commits it to
-the pull request's branch. When the story is fixed, choose **Flaky** again to take the mark away.
+the pull request's branch. When the story is fixed, choose **Flaky** again to take the mark away, or run
+`refracto flaky <story> --off`.
 
 ## Choose what runs let pass
 

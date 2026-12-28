@@ -58,8 +58,8 @@ export async function viewStory(
   const { areas } = measureDifference(findComparison(shown))
   const withOpenIssues = named.filter((result) => listReasons(result).includes("accessibility"))
   const hasPage = hasStoryPage(run, shown.storyId)
-  // The commands for that are about the newest run of this computer.
-  const canDecide = other === null
+  const isHere = other === null
+  const canDecide = isHere || other.decideOptions !== null
   const { isBeforeMissing, ...pictures } = await readPictures(shown, places)
 
   return {
@@ -86,9 +86,10 @@ export async function viewStory(
       image: canDecide && named.some((result) => isUndecided(result, "image")),
       violations: canDecide && named.some((result) => isUndecided(result, "violations"))
     },
-    needsFix: canDecide && named.some((result) => !passes(result) && needsFix(result)),
-    canOpen: canDecide && hasPage,
+    needsFix: isHere && named.some((result) => !passes(result) && needsFix(result)),
+    canOpen: isHere && hasPage,
     options: other?.options ?? "",
+    decideOptions: other?.decideOptions ?? "",
     address:
       other?.dashboard && hasPage
         ? storyAddress(runAddress(other.dashboard.projectAddress, run.id), shown.storyId)

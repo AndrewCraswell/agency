@@ -178,7 +178,7 @@ it("only leaves the dashboard out for a pull request, because GitHub has the pic
   await expect(statusOfRun({ run: "142" }, keys)).rejects.not.toMatchObject({ code: "signInNeeded" })
 })
 
-it("shows one story of such a run, and suggests nothing that only works here", async () => {
+it("shows one story of such a run, and suggests to decide on exactly this run", async () => {
   const { dashboard, keys, readOutput, clearOutput } = await prepare()
   const project = "shop"
   dashboard.lists.set("/api/projects?text=shop", [
@@ -189,7 +189,7 @@ it("shows one story of such a run, and suggests nothing that only works here", a
   expect(await show("button--primary", { run: "buttons", project }, keys)).toBe(1)
   const text = readOutput()
   expect(text).toContain(`${dashboard.address}/projects/shop/runs/run-142/button--primary`)
-  expect(text).not.toContain("refracto approve")
+  expect(text).toContain("refracto approve button--primary --run run-142 --project shop")
   expect(text).not.toContain("refracto open")
 
   clearOutput()

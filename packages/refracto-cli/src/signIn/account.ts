@@ -1,4 +1,4 @@
-import { CommandError } from "@better-apps/refracto/commandError"
+import { CommandError, type ErrorDetails } from "@better-apps/refracto/commandError"
 import { z } from "zod"
 import { askAs } from "./askAs.ts"
 import { readAnswer } from "./askDashboard.ts"
@@ -13,7 +13,20 @@ const accountSchema = z.object({
   connections: z.array(z.object({ host: z.string(), account: z.string(), state: z.enum(["connected", "expired"]) }))
 })
 
-const problemSchema = z.object({ message: z.string() })
+const problemSchema = z.object({ message: z.string(), code: z.string().optional() })
+
+/** What the dashboard can say no with, and the command that helps. */
+const REFUSALS = new Map<string, ErrorDetails>([
+  ["cannotPush", { code: "cannotPush" }],
+  [
+    "connectionExpired",
+    { code: "connectionExpired", next: "refracto connect", nextReason: "Connect your account again" }
+  ],
+  ["decisionRefused", { code: "decisionRefused" }],
+  ["notConnected", { code: "notConnected", next: "refracto connect", nextReason: "Connect your account" }],
+  ["runClosed", { code: "runClosed" }],
+  ["runReplaced", { code: "runReplaced", next: "refracto runs", nextReason: "See the newest ones" }]
+])
 
 export type Account = z.infer<typeof accountSchema>
 
@@ -46,6 +59,7 @@ export async function checkAccess({ address }: SavedSignIn, response: Response):
     throw signInEnded()
   }
 
-  const { message } = await readAnswer(response, problemSchema, address)
-  throw new CommandError(message, { code: response.status === 403 ? "notAllowed" : "failed" })
+  const { message, code = "" } = await readAnswer(response, problemSchema, address)
+  const refusal = REFUSALS.get(code) ?? { code: response.status === 403 ? "notAllowed" : "failed" }
+  throw new CommandError(message, refusal)
 }

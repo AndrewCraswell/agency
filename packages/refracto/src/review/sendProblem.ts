@@ -7,6 +7,7 @@ const CODES = new Map([
   [409, "conflict"],
   [410, "expired"],
   [415, "invalidRequest"],
+  [422, "decisionRefused"],
   [429, "tooManyTries"],
   [501, "notBuilt"],
   [503, "notAnswering"]

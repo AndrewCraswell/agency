@@ -149,7 +149,6 @@ isn't available.
 | Which styles changed, such as "Corner radius 2px to 4px" | "Refracto can't say which styles changed yet" | Record computed styles during capture, and compare them |
 | Large runs grouped by what changed | Every story is listed on its own | Match the recorded style changes between stories. Two that look alike can still have different causes, so the app must not say that they belong together |
 | Marking a story as flaky from the library of the hosted dashboard | A message says to do it in a pull request's review, because the library shows the main branch | Open a pull request with the mark |
-| Marking a story as flaky in the terminal | Only the review app can | A command that saves the mark, like `refracto approve` |
 | Finding flaky stories, and the setting for how many runs it takes | "Never" is the only real value | Count how often a story changes and changes back |
 | Ignoring an element that nobody can mark, such as one from a library | Only marked elements are ignored | A setting with selectors. `captureWithoutIgnored` already takes them |
 | Recording what already fails on main | Such stories are listed apart, but recording them takes `refracto failures record` in the terminal | A button on runs from the main branch |

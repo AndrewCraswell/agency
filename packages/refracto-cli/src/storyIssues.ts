@@ -34,6 +34,7 @@ async function showIssuesIn(
   other: OtherRun | null
 ): Promise<number> {
   const options = other?.options ?? ""
+  const decideOptions = other ? other.decideOptions : ""
   const results = findByName(run.results, [name], other ? { run: "This run", options } : undefined)
   const violations = joinIssues(results, listViolations)
   const storyId = results[0]!.storyId
@@ -96,8 +97,9 @@ async function showIssuesIn(
       }
     }),
     next: [
-      // A run of somewhere else can't be decided on here.
-      ...(hasNew && !other ? [{ command: `refracto ignore ${name} --reason "Fix is planned"`, reason: "" }] : []),
+      ...(hasNew && decideOptions !== null
+        ? [{ command: `refracto ignore ${name}${decideOptions} --reason "Fix is planned"`, reason: "" }]
+        : []),
       { command: `refracto show ${name}${options}`, reason: "See the picture" }
     ]
   }

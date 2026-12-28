@@ -1,7 +1,7 @@
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { ReviewReason } from "@better-apps/refracto/contracts/reporter"
 import type { Box, RunRecord, StoryResult, Violation } from "@better-apps/refracto/contracts/runRecord"
-import { isUnstable, listReasons, summarizeRun } from "@better-apps/refracto/engine/gate"
+import { hasNewFailure, isUnstable, listReasons, summarizeRun } from "@better-apps/refracto/engine/gate"
 import {
   findComparison,
   findVerdict,
@@ -82,12 +82,9 @@ export async function status({ json = false, all = false }: StatusFlags): Promis
   return standing.passed ? 0 : 1
 }
 
-/**
- * Says how a run from somewhere else stands. Nobody can decide on such a run here, so this never suggests it. Returns the
- * exit code.
- */
+/** Says how a run from somewhere else stands. Returns the exit code. */
 export async function reportOtherRun(
-  { run, places, options, dashboard }: OtherRun,
+  { run, places, options, decideOptions, dashboard }: OtherRun,
   { json = false, all = false }: StatusFlags
 ): Promise<number> {
   const standing = findStanding(run)
@@ -110,11 +107,30 @@ export async function reportOtherRun(
           `${isOver ? "See it" : "Review it"} in the dashboard: ${runAddress(dashboard.projectAddress, run.id)}`
         ]
       : await listFolder(run, standing, places),
-    next: newer === null ? [] : [{ command: `refracto status --run ${newer}`, reason: "See the newest one" }],
+    next: suggestNext(standing, newer, decideOptions),
     listCommand: `refracto status${options} --all`
   })
 
   return standing.passed ? 0 : 1
+}
+
+function suggestNext(standing: Standing, newer: string | null, decideOptions: string | null): NextCommand[] {
+  if (newer !== null) {
+    return [{ command: `refracto status --run ${newer}`, reason: "See the newest one" }]
+  }
+
+  return decideOptions === null ? [] : suggestStory(standing, decideOptions)
+}
+
+/** Suggests to look at the first story that someone still has to decide on. That says how to decide, too. */
+export function suggestStory({ open }: Pick<Standing, "open">, options: string): NextCommand[] {
+  const first = open.find(
+    (modes) =>
+      modes.some((result) => listReasons(result).length > 0 && !hasNewFailure(result)) &&
+      !modes.some(({ decisions }) => Object.values(decisions).includes("rejected"))
+  )?.[0]
+
+  return first ? [{ command: `refracto show ${first.storyId}${options}`, reason: "See what changed" }] : []
 }
 
 /** Copies the pictures from GitHub, which has no page to see them on, and says where they are. */
@@ -166,7 +182,7 @@ async function printForScripts(
   printJson(report)
 }
 
-function findStanding(run: RunRecord): Standing {
+export function findStanding(run: RunRecord): Standing {
   const { passed, toReview } = summarizeRun(run)
   const stories = Map.groupBy(run.results, ({ storyId }) => storyId)
 

@@ -1,3 +1,4 @@
+import { CommandError } from "@better-apps/refracto/commandError"
 import type { StoryResult, Violation } from "@better-apps/refracto/contracts/runRecord"
 import type { ReviewDecision } from "@better-apps/refracto/engine/decisions"
 import { listNewViolations } from "@better-apps/refracto/engine/gate"
@@ -42,6 +43,31 @@ export function countNewIssues(results: readonly StoryResult[]): string {
   const count = stories.reduce((total, modes) => total + listNewIssues(modes).length, 0)
 
   return `${plural(count, "issue")} in ${plural(stories.length, "story", "stories")}`
+}
+
+/**
+ * Fails unless these rules are all that is new. The new issues of a story are decided together, so one that nobody meant
+ * would otherwise be ignored with the others.
+ */
+export function checkRules(results: readonly StoryResult[], rules: readonly string[]): void {
+  const found = [...Map.groupBy(results, ({ storyId }) => storyId)].flatMap(([story, modes]) =>
+    listNewIssues(modes).map(({ rule }) => ({ story, rule }))
+  )
+
+  const missing = rules.find((rule) => !found.some((issue) => issue.rule === rule))
+
+  if (missing !== undefined) {
+    throw new CommandError(`There is no new issue with the rule ${missing}.`, { code: "invalidOption" })
+  }
+
+  const other = found.find(({ rule }) => !rules.includes(rule))
+
+  if (other) {
+    throw new CommandError(
+      `${other.story} also has a new issue with the rule ${other.rule}. The new issues of a story are ignored together, so add that rule to --rule, or leave the story out.`,
+      { code: "invalidOption" }
+    )
+  }
 }
 
 /** Ignores every new issue in these results for the same reason. */

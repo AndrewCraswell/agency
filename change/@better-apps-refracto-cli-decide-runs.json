@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Approve, reject, and ignore with `--run` decide on a run in the dashboard, and `refracto flaky` marks stories as flaky.",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

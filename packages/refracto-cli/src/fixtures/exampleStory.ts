@@ -76,6 +76,7 @@ export async function loadExampleStoryViews(): Promise<ExampleStories> {
     needsFix: false,
     canOpen: true,
     options: "",
+    decideOptions: "",
     address: null
   }
 

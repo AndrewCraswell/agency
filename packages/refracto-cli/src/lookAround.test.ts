@@ -107,7 +107,7 @@ it("helps with a mistyped rule", async () => {
   })
 })
 
-it("shows what is wrong with each element of a story, and doesn't suggest what only works for a local run", async () => {
+it("shows what is wrong with each element of a story, and how to ignore it in exactly this run", async () => {
   const { keys, read } = await prepare()
   const flags = { run: "142" }
 
@@ -116,7 +116,7 @@ it("shows what is wrong with each element of a story, and doesn't suggest what o
   expect(text).toContain("1 new issue")
   expect(text).toContain(contrast.elements[0]!.html)
   expect(text).toContain("refracto show inputs-button--primary --run 142 | See the picture")
-  expect(text).not.toContain("refracto ignore")
+  expect(text).toContain("refracto ignore inputs-button--primary --run 2026-03-02T10-00-00-5123-1Z --reason")
 
   expect(await showStoryIssues("inputs-button--primary", { ...flags, json: true }, keys)).toBe(1)
 

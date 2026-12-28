@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test"
 import { createDemoSource } from "../../demo/createDemoSource.ts"
+import { DecisionRefusedError } from "../decisionRefused.ts"
 import { handleReviewRequest } from "./handleRequest.ts"
 import { notImplemented } from "./notImplemented.ts"
 import type { ReviewSource } from "./source.ts"
@@ -152,6 +153,16 @@ describe("answering the review app", () => {
       status: 400
     })
     expect(submitReview).not.toHaveBeenCalled()
+  })
+
+  it("says why it refuses a decision, in a way that a program can tell apart", async () => {
+    const submitReview = () => Promise.reject(new DecisionRefusedError("Button failed, so it can’t be approved."))
+    const body = { verdicts: {}, acceptedIssues: {}, note: "" }
+
+    expect(await ask("/api/runs/1042/review", { method: "POST", body, source: { submitReview } })).toMatchObject({
+      status: 422,
+      body: { code: "decisionRefused", message: "Button failed, so it can’t be approved." }
+    })
   })
 
   it("refuses decisions on a run that a newer one replaced", async () => {

@@ -218,7 +218,8 @@ the person can open, and takes the one whose folder is the closest. For a fork, 
 and `organizations` ever ask for it.
 
 Without `--run` and `--project`, a command takes the newest run on this computer. With only `--project`, it takes the
-newest one in the dashboard. The first lines always say which run it is. `--run` takes the number of a pull request, a
+newest one in the dashboard. A decision always needs `--run`, so that nobody decides on a run they didn't look at. The
+first lines always say which run it is. `--run` takes the number of a pull request, a
 branch, a commit, an address, or the ID of a run.
 
 GitHub has the pictures of a pull request, too. So `status --run 142` gets them there for someone who isn't signed in, or
@@ -392,7 +393,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 4 | The server part of signing in from a terminal, and its pages | Built |
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Built |
-| 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 6 |
+| 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Built. Taking a review back still has no server |
 | 8 | `projects`, `organizations`, `teams`, and `people` | Waits for 6. The server parts for teams and people are built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
 

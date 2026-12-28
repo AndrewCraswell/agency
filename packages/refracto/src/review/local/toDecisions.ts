@@ -1,8 +1,9 @@
 import { pick } from "es-toolkit"
 import type { IgnoreReasons, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
+import { DecisionRefusedError } from "../../decisionRefused.ts"
 import type { ReviewDecision } from "../../engine/decisions.ts"
 import { isFirstRun } from "../../engine/firstRun.ts"
-import { hasFailedAccessibility, hasNewFailure, listNewViolations, needsReview } from "../../engine/gate.ts"
+import { hasFailedAccessibility, hasNewFailure, listNewViolations } from "../../engine/gate.ts"
 import type { ReviewSubmission } from "../model.ts"
 import { isOpenIssue } from "../verdicts.ts"
 import { describeIssues } from "./describeIssues.ts"
@@ -20,7 +21,7 @@ export async function toDecisions(
   findPicture: FindPicture
 ): Promise<ReviewDecision[]> {
   if (acceptsFailures && !isFirstRun(run)) {
-    throw new Error("Only the first pictures of a project can be approved with stories that fail.")
+    throw new DecisionRefusedError("Only the first pictures of a project can be approved with stories that fail.")
   }
 
   const decided = Object.entries(verdicts).flatMap(([storyId, byMode]) =>
@@ -33,17 +34,12 @@ export async function toDecisions(
       .map(({ result }) => checkApproval(result, acceptedIssues[result.storyId] ?? {}, findPicture))
   )
 
-  // A picture that nobody has to approve needs no verdict once its new issues are all ignored, and isn't approved with
-  // them. That is one that looks the same, or a flaky one.
+  // Ignoring all new issues of a picture is a decision of its own. It doesn't approve the picture, which can look the same,
+  // be flaky, or still wait for someone.
   const settled = run.results.filter((result) => {
     const accepted = acceptedIssues[result.storyId]
 
-    return (
-      accepted &&
-      !verdicts[result.storyId]?.[result.mode] &&
-      !needsReview(result, "image") &&
-      !hasOpenIssue(result, accepted)
-    )
+    return accepted && !verdicts[result.storyId]?.[result.mode] && !hasOpenIssue(result, accepted)
   })
 
   const failures = acceptsFailures ? run.results.filter(hasNewFailure) : []
@@ -69,7 +65,7 @@ function findResult(run: RunRecord, storyId: string, mode: string): StoryResult 
   const result = run.results.find((candidate) => candidate.storyId === storyId && candidate.mode === mode)
 
   if (!result) {
-    throw new Error(`This run has no story called ${storyId} in the mode ${mode}.`)
+    throw new DecisionRefusedError(`This run has no story called ${storyId} in the mode ${mode}.`)
   }
 
   return result
@@ -94,14 +90,16 @@ async function checkApproval(
   const label = `${describeStory(result).component} ${result.name}`
 
   if (hasNewFailure(result) || hasFailedAccessibility(result)) {
-    throw new Error(`${label} failed, so it can’t be approved.`)
+    throw new DecisionRefusedError(`${label} failed, so it can’t be approved.`)
   }
 
   if (hasOpenIssue(result, accepted)) {
-    throw new Error(`${label} has a new accessibility issue. Ignore it with a reason, or reject the story.`)
+    throw new DecisionRefusedError(
+      `${label} has a new accessibility issue. Ignore it with a reason, or reject the story.`
+    )
   }
 
   if (await isUncompared(result, findPicture)) {
-    throw new Error(`${label} can’t be approved, because its approved picture isn’t on this computer.`)
+    throw new DecisionRefusedError(`${label} can’t be approved, because its approved picture isn’t on this computer.`)
   }
 }

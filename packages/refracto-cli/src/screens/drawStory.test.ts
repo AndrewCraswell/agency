@@ -64,6 +64,7 @@ const changed: StoryView = {
   needsFix: false,
   canOpen: true,
   options: "",
+  decideOptions: "",
   address: null
 }
 

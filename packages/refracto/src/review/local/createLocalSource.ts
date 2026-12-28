@@ -5,9 +5,11 @@ import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author, RunRecord } from "../../contracts/runRecord.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
+import { DecisionRefusedError } from "../../decisionRefused.ts"
 import { readBlob } from "../../engine/blobs.ts"
 import {
   applyDecisions,
+  holdsBackApprovals,
   saveDecisions,
   saveFlakyMark,
   saveReview,
@@ -405,7 +407,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const review = {
         reviewer: options.me,
         submittedAt: new Date().toISOString(),
-        note: submission.note
+        note: submission.note || keptNote(run, options.me)
       }
 
       // Looks for each approved picture itself, because one that a run has the size of can be gone by now.
@@ -433,7 +435,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const unknown = storyIds.find((id) => !run.results.some(({ storyId }) => storyId === id))
 
       if (unknown !== undefined) {
-        throw new Error(`This run has no story called ${unknown}.`)
+        throw new DecisionRefusedError(`This run has no story called ${unknown}.`)
       }
 
       await saveFlakyMark(records, run, { storyIds, isFlaky }, await readCheckout(run))
@@ -463,6 +465,13 @@ function leavesOpen(run: RunRecord, { verdicts }: ReviewSubmission, decisions: r
   const hasRejected = Object.values(verdicts).some((byMode) => Object.values(byMode).includes("rejected"))
 
   return isFirstRun(run) && !hasRejected && !applyDecisions(run, decisions).run.results.every(passes)
+}
+
+/** One person can answer in several steps. What they said about a rejected story then stays, until they say something else. */
+function keptNote(run: RunRecord, me: Author | null): string {
+  const isOwn = me !== null && run.review?.reviewer?.email === me.email
+
+  return isOwn && run.review && holdsBackApprovals(run) ? run.review.note : ""
 }
 
 function countStories(run: RunRecord | undefined): number {

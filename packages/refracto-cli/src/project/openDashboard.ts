@@ -3,7 +3,7 @@ import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import { z } from "zod"
 import { checkAccess } from "../signIn/account.ts"
 import { askAs } from "../signIn/askAs.ts"
-import { nameDashboard, readAnswer } from "../signIn/askDashboard.ts"
+import { nameDashboard, readAnswer, type DashboardQuestion } from "../signIn/askDashboard.ts"
 import { systemKeys, type KeyStore } from "../signIn/keyStore.ts"
 import { readSignIn, type SavedSignIn } from "../signIn/savedSignIn.ts"
 import { findProject, listProjects, type FoundProject } from "./findProject.ts"
@@ -13,13 +13,16 @@ const TIMEOUT_MS = 15_000
 /** Reading many runs or a large picture takes the dashboard a while. */
 const DATA_TIMEOUT_MS = 30_000
 
+/** Leave it out to read something. */
+export type ProjectQuestion = Pick<DashboardQuestion, "body" | "method">
+
 /** A project in the dashboard, and the way to ask about it as the person who is signed in. */
 export interface DashboardProject {
   project: FoundProject
   /** Where people find it, such as `https://app.refracto.dev/projects/k3v9x2m7q4w8r1t6y5z0`. */
   address: string
   /** Asks below the project's own address. Returns null when there is nothing. */
-  ask(this: void, path: string): Promise<Response | null>
+  ask(this: void, path: string, question?: ProjectQuestion): Promise<Response | null>
   read<Answer>(this: void, response: Response, schema: z.ZodType<Answer>): Promise<Answer>
 }
 
@@ -47,8 +50,8 @@ export async function openDashboard(
   return {
     project,
     address: signIn.address + place,
-    async ask(path) {
-      const response = await askAs(signIn, `${place}/api/${path}`, { timeoutMs: DATA_TIMEOUT_MS }, keys)
+    async ask(path, question) {
+      const response = await askAs(signIn, `${place}/api/${path}`, { ...question, timeoutMs: DATA_TIMEOUT_MS }, keys)
 
       if (response.status === 404) {
         return null

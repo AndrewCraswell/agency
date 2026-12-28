@@ -20,12 +20,17 @@ export interface OtherRunFlags {
   project?: string | undefined
 }
 
-/** A run that isn't one of this computer. Nobody can decide on it here. */
+/** A run that isn't one of this computer. */
 export interface OtherRun {
   run: RunRecord
   places: PicturePlaces
   /** The options that name it again in the next command, with a space in front. */
   options: string
+  /**
+   * The same with the ID of the run, for a decision. The number of a pull request can mean a newer run by then, with
+   * pictures that nobody has seen. Null when nobody can decide on this run.
+   */
+  decideOptions: string | null
   /** Null for a run that comes from the files on GitHub. */
   dashboard: RunInDashboard | null
 }
@@ -53,6 +58,13 @@ export function describeDashboardRun({ id, pullRequest = null }: RunRecord, dash
 
 export const isOtherRun = ({ run, project }: OtherRunFlags) => run !== undefined || project !== undefined
 
+/** Whether nobody has to decide on a run anymore, so that the dashboard refuses it. */
+export const isOver = ({ outcome }: Pick<RunInDashboard, "outcome">) => outcome === "closed" || outcome === "replaced"
+
+/** Names exactly this run in the next command. */
+export const repeatRun = (id: string, { run, project = run && readProjectOfRun(run) }: OtherRunFlags) =>
+  `${repeatOption("run", id)}${repeatProject(project)}`
+
 /** Gets a run that isn't on this computer. Its pictures only stay readable until `read` is done. */
 export async function readOtherRun<Result>(
   flags: OtherRunFlags,
@@ -67,7 +79,7 @@ export async function readOtherRun<Result>(
     const project = await openProject()
 
     return project.fetchRun(Number(name?.replace("#", "")), ({ run, ...places }) =>
-      read({ run, places, options, dashboard: null })
+      read({ run, places, options, decideOptions: null, dashboard: null })
     )
   }
 
@@ -81,6 +93,7 @@ export async function readOtherRun<Result>(
     run,
     places: { blobs: picturesIn(dashboard), folder },
     options,
+    decideOptions: isOver(rest) ? null : repeatRun(run.id, flags),
     dashboard: { ...rest, projectAddress: dashboard.address }
   })
 }

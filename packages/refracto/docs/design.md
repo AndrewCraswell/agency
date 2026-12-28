@@ -1640,6 +1640,8 @@ results matched fresh ones. With 16 and 24 workers, reusing them brought capture
 | `refracto review` | Step through changes in the terminal and decide on each one |
 | `refracto ignore` | Ignore new accessibility issues without prompts, for named stories or `--all`. It needs a `--reason` |
 | `refracto approve` and `refracto reject` | Decide on images without prompts, for named stories or `--all`. `reject` also rejects the new accessibility issues of these stories. `approve --all` skips changed stories whose approved image isn't on this machine, new stories that are unstable and, after a browser upgrade, stories that look different |
+| `refracto flaky` | Mark stories as flaky, or take the mark off with `--off` |
+| `approve`, `reject`, `ignore`, and `flaky` with `--run` | Send the decision to the dashboard, which checks it like one from the review app. They always need names, because `--all` would approve what nobody has seen. They suggest the ID of the run, because the number of a pull request can mean a newer run by then |
 
 | Exit code | Meaning |
 |---|---|
