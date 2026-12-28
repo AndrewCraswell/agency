@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
-import type { CompanyProjects, NewCompanyOptions } from "../../../review/model.ts"
+import type { CompanyInvitation, CompanyProjects, NewCompanyOptions } from "../../../review/model.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
 
@@ -96,6 +96,24 @@ it("accepts an invitation only after a yes", async () => {
   await page.getByRole("button", { name: "Join Contoso" }).click()
   await expect.poll(pathOf(page)).toBe("/projects")
   expect(acceptInvitation.mock.calls).toEqual([["contoso"]])
+})
+
+it("names the project that a guest is invited to, because they don't join the company", async () => {
+  const guest = { company: "Contoso", project: "Contoso storefront" }
+  let invitation: CompanyInvitation = { state: "open", id: "guest", invitedBy: "Mona Kane", role: "viewer", ...guest }
+
+  const { page, goTo } = await openApp(`${PAGE}?invitation=guest`, {
+    source: { loadNewCompanyOptions: async () => ({ invitation, companies: [] }) }
+  })
+
+  await page.getByRole("heading", { name: "Mona Kane invited you to Contoso storefront" }).waitFor()
+  await page.getByRole("button", { name: "Join Contoso storefront" }).waitFor()
+
+  invitation = { state: "forSomeoneElse", ...guest }
+  await goTo(`${PAGE}?invitation=guest`)
+  await expect
+    .poll(isShown(page.getByText("Sign in with the address that was invited to Contoso storefront.")))
+    .toBe(true)
 })
 
 it("comes back to the invitation after someone signed in with another account", async () => {

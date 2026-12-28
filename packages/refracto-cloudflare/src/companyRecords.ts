@@ -71,7 +71,12 @@ export interface Person {
 type NewInvitation = Omit<typeof invitations.$inferSelect, "busyUntil">
 
 /** Someone who was invited and hasn't joined yet. */
-export type Invited = NewInvitation & { organizationName: string; workosOrganizationId: string }
+export type Invited = NewInvitation & {
+  organizationName: string
+  workosOrganizationId: string
+  /** Of the one project that a guest is invited to. */
+  projectName: string | null
+}
 
 interface NewTeam {
   organizationId: string
@@ -93,7 +98,7 @@ const MOST_FACES = 3
 /** Longer than one change at WorkOS takes. A claim only gets this old when a request ends without giving it back. */
 const LONGEST_CLAIM_MS = 60_000
 
-const claimable = { invitation: invitations, people: organizations }
+const claimable = { company: organizations, invitation: invitations }
 
 type ClaimOf = keyof typeof claimable
 
@@ -245,10 +250,12 @@ export function companyRecords(database: D1Database) {
       .select({
         invitation: invitations,
         organizationName: organizations.name,
-        workosOrganizationId: organizations.workosId
+        workosOrganizationId: organizations.workosId,
+        projectName: projects.name
       })
       .from(invitations)
       .innerJoin(organizations, eq(organizations.id, invitations.organizationId))
+      .leftJoin(projects, eq(projects.id, invitations.projectId))
       .where(eq(invitations.id, id))
       .get()
 
@@ -256,9 +263,10 @@ export function companyRecords(database: D1Database) {
       return null
     }
 
-    const { busyUntil: _, ...invitation } = found.invitation
+    const { invitation, ...names } = found
+    const { busyUntil: _, ...invited } = invitation
 
-    return { ...invitation, organizationName: found.organizationName, workosOrganizationId: found.workosOrganizationId }
+    return { ...invited, ...names }
   }
 
   /** Whether no request works on something. */
@@ -756,7 +764,7 @@ export function companyRecords(database: D1Database) {
     },
 
     /**
-     * Keeps every other request away from the people of a company, or from an invitation. Returns null when it is gone, or while
+     * Keeps every other request away from what depends on the rest of a company, or from an invitation. Returns null when it is gone, or while
      * another request has it. What it returns belongs to this claim alone, and is needed to renew it or to end it.
      */
     async claim(of: ClaimOf, id: string): Promise<Date | null> {

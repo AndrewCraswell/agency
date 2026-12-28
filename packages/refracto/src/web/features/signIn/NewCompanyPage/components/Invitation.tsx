@@ -22,6 +22,8 @@ export interface InvitationProps {
 
 type OpenInvitationProps = Extract<CompanyInvitation, { state: "open" }>
 
+type WrongAccountProps = Pick<OpenInvitationProps, "company" | "project"> & Pick<InvitationProps, "email">
+
 /** For someone who opened the link from a company. */
 export function Invitation({ invitation, email }: InvitationProps) {
   const classes = useInvitationStyles()
@@ -32,14 +34,15 @@ export function Invitation({ invitation, email }: InvitationProps) {
       <Brand />
       {match(invitation)
         .with({ state: "open" }, (open) => <OpenInvitation {...open} />)
-        .with({ state: "forSomeoneElse" }, ({ company }) => <WrongAccount company={company} email={email} />)
+        .with({ state: "forSomeoneElse" }, (other) => <WrongAccount {...other} email={email} />)
         .with({ state: "expired" }, () => <ExpiredInvitation />)
         .exhaustive()}
     </main>
   )
 }
 
-function OpenInvitation({ id, company, invitedBy, role }: OpenInvitationProps) {
+function OpenInvitation({ id, company, project, invitedBy, role }: OpenInvitationProps) {
+  const place = project ?? company
   const navigate = useNavigate()
   const [accept, { error, isLoading }] = useAcceptInvitationMutation()
   const openProjects = () => navigate({ to: "/projects" })
@@ -56,12 +59,12 @@ function OpenInvitation({ id, company, invitedBy, role }: OpenInvitationProps) {
     <Placeholder
       isPageTitle
       icon={<Mail48Regular />}
-      title={`${invitedBy} invited you to ${company}`}
+      title={`${invitedBy} invited you to ${place}`}
       actions={
         <>
-          <Problem error={error}>You didn’t join {company}.</Problem>
+          <Problem error={error}>You didn’t join {place}.</Problem>
           <ActionButton
-            label={`Join ${company}`}
+            label={`Join ${place}`}
             busyLabel="Joining…"
             isBusy={isLoading}
             hasFailed={error !== undefined}
@@ -79,7 +82,7 @@ function OpenInvitation({ id, company, invitedBy, role }: OpenInvitationProps) {
   )
 }
 
-function WrongAccount({ company, email }: { company: string; email: string | null }) {
+function WrongAccount({ company, project, email }: WrongAccountProps) {
   const { switchAccount, isSwitching, error } = useOtherAccount()
 
   return (
@@ -99,7 +102,7 @@ function WrongAccount({ company, email }: { company: string; email: string | nul
         </>
       }
     >
-      Sign in with your {company} address.
+      {project ? `Sign in with the address that was invited to ${project}.` : `Sign in with your ${company} address.`}
     </Placeholder>
   )
 }

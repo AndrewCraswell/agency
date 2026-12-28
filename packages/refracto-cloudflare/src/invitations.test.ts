@@ -176,7 +176,7 @@ it("brings someone without an account from their email into the company and its 
 
   expect(opened.headers.get("location")).toBe(`${ADDRESS}/companies/new?invitation=${token}`)
   expect(await readOptions(kim, token)).toEqual({
-    invitation: { state: "open", id: token, company: "Contoso", invitedBy: "ada", role: "viewer" },
+    invitation: { state: "open", id: token, company: "Contoso", project: null, invitedBy: "ada", role: "viewer" },
     companies: []
   })
   // They haven't decided yet, so they are still on the list as invited.
@@ -648,7 +648,7 @@ describe("changing people", () => {
     expect((await change(ada, me.id, { role: "viewer" })).status).toBe(200)
     expect(meanwhile.map(({ status }) => status)).toEqual([409, 409])
     expect(await meanwhile[0]!.json()).toEqual({
-      message: "Someone else is changing people right now. Try again in a moment."
+      message: "Someone else is changing the company right now. Try again in a moment."
     })
     const last = await change(bob, other.id, { role: "viewer" })
     expect(await last.json()).toEqual({ message: "Make someone else an admin first." })
@@ -979,7 +979,9 @@ describe("guests", () => {
     const token = await readToken("kim")
     const kim = await signIn(openBrowser(), emailOf("kim"), linkOf(token))
     expect(await canOpen(plans, "kim")).toBeNull()
-    expect(await readOptions(kim, token)).toMatchObject({ invitation: { state: "open", company: "Contoso" } })
+    expect(await readOptions(kim, token)).toMatchObject({
+      invitation: { state: "open", company: "Contoso", project: "plans" }
+    })
     expect((await accept(kim, token)).status).toBe(200)
 
     expect(await canOpen(plans, "kim")).toBe("viewer")

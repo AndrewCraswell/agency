@@ -1063,6 +1063,10 @@ to connect to it.
   someone could join with a role that an admin has just changed. `claims.ts` does this with the column `busy_until`, and the
   same for changing roles, so that a company never ends up without an admin. A request renews its claim right before each
   change, and stops when it took so long that another request has taken over.
+- **A guest has no place in the company at WorkOS.** Their invitation there names no company, and the row in `invitations` says
+  which project it is for. Joining only adds a row to `guests`, so they are never in a list of the company's people at WorkOS.
+  Making them a member gives them a place in the company first and takes the row away after that, so they can always open the
+  project.
 - **A review that needs a connected account is kept in the tab, and sent once.** Connecting leaves the page. `pendingReview.ts`
   keeps the review for ten minutes with its run and its person, and takes it out before it is sent. So a link that says
   "connected" approves nothing, and nothing is sent twice. The server says why it refuses a review with a `reason` from

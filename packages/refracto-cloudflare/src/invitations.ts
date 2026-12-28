@@ -54,11 +54,11 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
         return found
       }
 
-      const { organizationName: company, invitedBy, role } = found.invited
+      const { organizationName: company, projectName: project, invitedBy, role } = found.invited
 
       return found.state === "open"
-        ? { state: "open", id: token, company, invitedBy, role }
-        : { state: "forSomeoneElse", company }
+        ? { state: "open", id: token, company, project, invitedBy, role }
+        : { state: "forSomeoneElse", company, project }
     },
     async accept(token, person) {
       const found = await find(token, person)

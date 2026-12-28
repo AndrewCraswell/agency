@@ -2,7 +2,7 @@ import type { CompanyPeople, CompanyPerson } from "@better-apps/refracto/review/
 import { companyPersonChangeSchema, newInvitationsSchema } from "@better-apps/refracto/review/schemas"
 import { GenericServerException, NotFoundException, type Invitation, type WorkOS } from "@workos-inc/node"
 import { attempted } from "./attempted.ts"
-import { holdInvitation, holdPeople, INVITATION_BUSY, type ClaimRecords, type Keep } from "./claims.ts"
+import { holdInvitation, holdCompany, INVITATION_BUSY, type ClaimRecords, type Keep } from "./claims.ts"
 import { companyMembers, type CompanyMembersOptions, type Member } from "./companyMembers.ts"
 import type { CompanyRecords, Invited } from "./companyRecords.ts"
 import { readCompanyTeams, type CompanyLook } from "./companyTeams.ts"
@@ -413,7 +413,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       return changeInvited(look, id, { role, teamIds, projectId: isGuest === false ? null : undefined })
     }
 
-    return holdPeople(records, look.company.organizationId, async (keep) => {
+    return holdCompany(records, look.company.organizationId, async (keep) => {
       const guest = await findGuest(look, id)
 
       if (guest && isGuest !== false) {
@@ -453,7 +453,7 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       return takeBack(look, id)
     }
 
-    return holdPeople(records, look.company.organizationId, async (keep) => {
+    return holdCompany(records, look.company.organizationId, async (keep) => {
       const guest = await findGuest(look, id)
 
       if (guest) {
