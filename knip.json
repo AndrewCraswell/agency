@@ -106,7 +106,7 @@
         "src/fixtures/testStorybook/*.{ts,tsx}",
         ".storybook/{main,preview}.ts{,x}"
       ],
-      "ignoreDependencies": ["@chromatic-com/storybook"]
+      "ignoreDependencies": ["@storybook/addon-a11y", "@storybook/addon-vitest"]
     },
     "packages/refracto-cli": {
       "entry": ["refracto.config.ts", "src/screens/*.stories.tsx", ".storybook/{main,preview}.ts"],
