@@ -17,6 +17,7 @@ export function repositoriesWith(
       path: repository,
       url: `https://forge.example/${repository}`,
       mainBranch: "trunk",
+      canPush: true,
       canAdminister: false
     }),
     listRequiredChecks: async () => [],

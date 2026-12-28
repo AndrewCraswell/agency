@@ -167,8 +167,19 @@ export function newProjects({ host, addAccountUrl, members, records }: NewProjec
       return refuseWith(found)
     }
 
+    const place = await askHost(reviewer, (repositories) => repositories.findPlace(path))
+
+    if (isRefusal(place)) {
+      return refuseWith(place)
+    }
+
+    // A project keeps the name that its repository had when someone created it, so only the ID says which ones are here.
+    const { id } = place.answer
     const companies = await listCompanies({ person: reviewer, members, records })
-    const projects = companies.flatMap((company) => company.projects.filter(({ repository }) => repository === path))
+
+    const projects = companies.flatMap((company) =>
+      company.projects.filter((project) => project.host === host.address && project.repositoryId === id)
+    )
 
     return Response.json(
       found.answer.storybooks.map((storybook): ProjectStorybook => {
@@ -219,7 +230,7 @@ export function newProjects({ host, addAccountUrl, members, records }: NewProjec
     }
 
     if (!access.canPush) {
-      return refuse(403, `You need write access to ${repository} to create a project.`)
+      return refuseWithoutPush(repository)
     }
 
     const place = await askHost(reviewer, (repositories) => repositories.findPlace(repository))
@@ -228,7 +239,12 @@ export function newProjects({ host, addAccountUrl, members, records }: NewProjec
       return refuseWith(place)
     }
 
-    const { id: repositoryId, path } = place.answer
+    const { id: repositoryId, path, canPush } = place.answer
+
+    // By now, the same name can lead to another repository. This right comes in one answer with the ID that is saved.
+    if (!canPush) {
+      return refuseWithoutPush(path)
+    }
 
     const projectId = await records.addProject(
       { organizationId: companyId, name, host: host.address, repositoryId, repository: path, folder, isOpenToEveryone },
@@ -285,6 +301,9 @@ export function newProjects({ host, addAccountUrl, members, records }: NewProjec
     }
   }
 }
+
+const refuseWithoutPush = (repository: string) =>
+  refuse(403, `You need write access to ${repository} to create a project.`)
 
 /** Two ways to write the same folder would make two projects of it. Empty means the top of the repository. */
 const isFolder = (folder: string) =>

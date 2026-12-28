@@ -67,6 +67,7 @@ A dashboard with one project shows one card. The server of a dashboard for sever
 | What the last steps say about the pull request | The page names its branch and searches GitHub for it. Once it is merged, the page doesn't say by whom | `refracto ci follow` has to save the number and the title. Asking GitHub who merged it needs the permission "Pull requests: read" for the GitHub App |
 | Inviting the team from the last steps | A message says that it isn't available | The same invitations as on the team page |
 | Approving the first pictures of a run on main | The review says that it can't commit to that branch | Open a pull request with the approvals, or start the first run from a pull request, as the app's own setup does |
+| What the page says when a folder is taken | "It belongs to another company in Refracto", but it can also be a project in the same company that the person can't open | A text that fits both, as the server's answer has |
 | Changing the folder of a project | The settings show it. Choosing another one says that it isn't available. The name, and who can open the project, can change | A new folder has to exist and be free, and the approved pictures stay in the old one until someone moves them |
 | Taking pictures in someone's own Azure or AWS | A message says that it isn't available | See the farms on Azure and AWS above |
 | Companies | The page shows the companies of someone who has more than one | The sign-in of a company that has its own |

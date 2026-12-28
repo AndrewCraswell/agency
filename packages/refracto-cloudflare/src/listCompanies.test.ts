@@ -71,6 +71,8 @@ it("lists a company's projects with their teams, by name", async () => {
         {
           id: ids.cart,
           name: "cart",
+          host: "github.com",
+          repositoryId: "shop",
           repository: "contoso/shop",
           folder: "apps/cart",
           role: "reviewer",
@@ -81,6 +83,8 @@ it("lists a company's projects with their teams, by name", async () => {
         {
           id: ids.checkout,
           name: "Checkout",
+          host: "github.com",
+          repositoryId: "shop",
           repository: "contoso/shop",
           folder: "apps/Checkout",
           role: "reviewer",
@@ -91,6 +95,8 @@ it("lists a company's projects with their teams, by name", async () => {
         {
           id: ids.website,
           name: "website",
+          host: "github.com",
+          repositoryId: "web",
           repository: "contoso/web",
           folder: "apps/website",
           role: "reviewer",
@@ -193,6 +199,8 @@ it("shows guests their projects only, and no teams", async () => {
         {
           id: ids.plans,
           name: "Plans",
+          host: "github.com",
+          repositoryId: "plans",
           repository: "contoso/plans",
           folder: "apps/Plans",
           role: "reviewer",

@@ -187,6 +187,19 @@ describe("the Storybooks of a repository", () => {
     })
   })
 
+  it("come with their project after the repository got another name, but not with one of its old name's new owner", async () => {
+    const id = await addShop(true)
+    const before = repositories
+    repositories = { ...before, findPlace: async (path) => ({ ...(await before.findPlace(path)), id: "shop" }) }
+
+    expect(await send("repositories/contoso%2Fstore/storybooks")).toMatchObject({
+      body: [{ project: null }, { folder: "apps/shop", project: { id } }]
+    })
+
+    repositories = { ...before, findPlace: async (path) => ({ ...(await before.findPlace(path)), id: "another" }) }
+    expect(await send(`${SHOP_FILES}/storybooks`)).toMatchObject({ body: [{ project: null }, { project: null }] })
+  })
+
   it("don't tell about a project that they can't open", async () => {
     await addShop(false)
 
@@ -252,7 +265,7 @@ describe("creating a project", () => {
 
     expect(await create({ companyId: "fabrikam" })).toEqual({
       status: 409,
-      body: { message: "Another company already has this project." }
+      body: { message: "This folder is already a project. It may be one that you can’t open." }
     })
     expect((await create({ folder: "apps/blog" }))?.status).toBe(200)
   })
@@ -271,6 +284,34 @@ describe("creating a project", () => {
       status: 403,
       body: { message: "You need write access to contoso/shop to create a project." }
     })
+  })
+
+  it("needs it for the very repository that is saved, when the name leads to another one in between", async () => {
+    const before = repositories
+    repositories = {
+      ...before,
+      findPlace: async (path) => ({ ...(await before.findPlace(path)), id: "another", canPush: false })
+    }
+
+    expect((await create())?.status).toBe(403)
+    repositories = before
+    expect((await create())?.status).toBe(200)
+  })
+
+  it("doesn't tell which project has the folder, when they can't open it", async () => {
+    await records.addProject({
+      organizationId: "contoso",
+      name: "Secret",
+      host: "forge.example",
+      repositoryId: "shop",
+      repository: "contoso/shop",
+      folder: "apps/shop",
+      isOpenToEveryone: false
+    })
+    const answer = await create()
+
+    expect(answer?.status).toBe(409)
+    expect(JSON.stringify(answer?.body)).not.toMatch(/Secret|company/)
   })
 
   it("only takes teams that they can choose", async () => {

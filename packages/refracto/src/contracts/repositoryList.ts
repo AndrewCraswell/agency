@@ -48,6 +48,8 @@ export interface RepositoryPlace {
   /** Its page at the service. */
   url: string
   mainBranch: string
+  /** Whether the person may change its files. */
+  canPush: boolean
   /** Whether the person can change what its branches need. */
   canAdminister: boolean
 }

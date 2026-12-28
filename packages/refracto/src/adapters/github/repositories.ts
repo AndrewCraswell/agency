@@ -50,7 +50,7 @@ const placeSchema = z.object({
   full_name: z.string(),
   html_url: z.string(),
   default_branch: z.string(),
-  permissions: z.object({ admin: z.boolean() }).optional()
+  permissions: z.object({ admin: z.boolean(), push: z.boolean() }).optional()
 })
 
 /** The newer way to require a check. Every other kind of rule leaves the list out. */
@@ -136,6 +136,7 @@ export function githubRepositories(access: GithubAccess): RepositoryList {
         path: place.full_name,
         url: place.html_url,
         mainBranch: place.default_branch,
+        canPush: place.permissions?.push === true,
         canAdminister: place.permissions?.admin === true
       }
     },

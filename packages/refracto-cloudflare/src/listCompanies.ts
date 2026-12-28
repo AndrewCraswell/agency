@@ -6,7 +6,11 @@ import { decideRole, decideSetupRole, type Role } from "./role.ts"
 export interface CompanyProject {
   id: string
   name: string
-  /** Such as `contoso/shop`. */
+  /** Where its repository is, such as `github.com`. */
+  host: string
+  /** The service's own ID, which stays when the repository gets another name. */
+  repositoryId: string
+  /** Such as `contoso/shop`. It can be an older name. */
   repository: string
   folder: string
   role: Role
@@ -68,13 +72,14 @@ export async function listCompanies(options: ListCompaniesOptions): Promise<read
         return []
       }
 
-      const { repository, folder, state } = project
+      const { id: projectId, name: projectName, host, repositoryId, repository, folder, state } = project
+      const place = { host, repositoryId, repository, folder }
       const setupRole = decideSetupRole(role, project)
       const canSetUp = setupRole === "admin" || setupRole === "reviewer"
       const itsTeams = new Set((teamIdsOf.get(project.id) ?? []).map(({ teamId }) => teamId))
       const teamIds = teams.map((team) => team.id).filter((team) => itsTeams.has(team))
 
-      return [{ id: project.id, name: project.name, repository, folder, role: projectRole, canSetUp, state, teamIds }]
+      return [{ id: projectId, name: projectName, ...place, role: projectRole, canSetUp, state, teamIds }]
     })
 
     const shown = new Set(projects.flatMap(({ teamIds }) => teamIds))

@@ -95,6 +95,7 @@ it("reads the workflow, the required checks, and who can change them", async () 
         path,
         url: "https://forge.example/ada/shop",
         mainBranch: "trunk",
+        canPush: true,
         canAdminister: true
       }),
       listRequiredChecks: async (...place) => {
