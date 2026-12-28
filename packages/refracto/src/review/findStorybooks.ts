@@ -1,8 +1,8 @@
 import path from "node:path"
-import { z } from "zod"
 import type { RepositoryFiles } from "../contracts/repositoryList.ts"
 import { isTemplate } from "./isTemplate.ts"
 import { pathPattern, TooMuchWorkError, type Work } from "./pathPattern.ts"
+import { readPackageName } from "./readPackageName.ts"
 
 export interface FoundStorybook {
   /** The folder that the settings folder is in, such as `packages/ui`. Empty for the top of the repository. */
@@ -34,8 +34,6 @@ const TEXT_OR_COMMENT =
 
 /** The largest of 20 real projects needs about a third of them. All of them take about two seconds. */
 const MOST_STEPS = 10_000_000
-
-const packageSchema = z.object({ name: z.string() })
 
 /** Finds every Storybook in a repository from its files, without running any of its code. Sorted by folder. */
 export async function findStorybooks(files: RepositoryFiles, repositoryName: string): Promise<FoundStorybook[]> {
@@ -242,12 +240,4 @@ function nameStorybook(folder: string, repositoryName: string, packageName: stri
     .join(" ")
 
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`
-}
-
-function readPackageName(packageJson: string | null): string | null {
-  try {
-    return packageSchema.parse(JSON.parse(packageJson ?? "")).name
-  } catch {
-    return null
-  }
 }

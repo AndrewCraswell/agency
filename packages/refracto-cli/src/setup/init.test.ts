@@ -1,4 +1,4 @@
-import { access, mkdir, readFile, writeFile } from "node:fs/promises"
+import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { createTemporaryFolder } from "@better-apps/refracto/fixtures/temporaryFolder"
 import type * as processes from "@better-apps/refracto/project/processes"
@@ -207,7 +207,47 @@ jobs:
   })
 })
 
+describe("a project that installs its own packages", () => {
+  const own = { ...storybook("docs"), "package-lock.json": "{}" }
+
+  it("adds the packages that only the folder above has", async () => {
+    const { root } = await prepare({
+      ...own,
+      "package.json": JSON.stringify({ devDependencies: { "@better-apps/refracto": "1.0.0" } }),
+      "docs/package-lock.json": "{}"
+    })
+
+    await init({ yes: true })
+
+    expect(installed).toEqual([
+      { command: `npm install --save-dev ${[...PACKAGES, PLAYWRIGHT].join(" ")}`, folder: path.join(root, "docs") }
+    ])
+  })
+
+  it("uses the version of Yarn that it has", async () => {
+    const { read } = await prepare({
+      ...own,
+      "docs/package.json": `{ "packageManager": "yarn@4.9.0" }`,
+      "docs/yarn.lock": ""
+    })
+
+    await init({ yes: true })
+
+    expect(await read(WORKFLOW_PATH)).toContain("corepack enable && yarn install --immutable")
+  })
+})
+
 describe("which Storybook", () => {
+  it("leaves out one that was just deleted", async () => {
+    const { root, read } = await prepare({ "package.json": "{}", ...storybook("old"), ...storybook("apps/web") })
+    await runOrFail("git", ["add", "."], root)
+    await rm(path.join(root, "old"), { recursive: true })
+
+    await init({ yes: true })
+
+    expect(await read("apps/web/refracto.config.ts")).toContain("containerRunner()")
+  })
+
   it("takes the one that the folder belongs to", async () => {
     const { read, clearOutput } = await prepare({ ...monorepo, "apps/web/src/index.ts": "" }, "apps/web/src")
     clearOutput()
@@ -242,7 +282,9 @@ describe("which Storybook", () => {
       ...storybook("apps/web"),
       ...storybook("vendor/library"),
       ...storybook("templates/app"),
-      "templates/app/package.json": `{ "name": "__PACKAGE_NAME__" }`
+      "templates/app/package.json": `{ "name": "__PACKAGE_NAME__" }`,
+      ...storybook("templates/library"),
+      "templates/library/package.json": `{ "name": "{{name}}", {{dependencies}} }`
     })
 
     await init({ yes: true })

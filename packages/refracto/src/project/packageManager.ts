@@ -56,17 +56,28 @@ const PACKAGE_MANAGERS = {
   }
 } satisfies Record<string, PackageManager>
 
-/** Finds the project's package manager by the nearest lockfile, in its folder or above it. Every computer with Node has npm. */
-export async function findPackageManager(projectDir: string): Promise<PackageManager> {
+export interface Lockfile {
+  /** The folder that it is in, where the packages are installed. */
+  folder: string
+  manager: PackageManager
+}
+
+/** Finds the nearest lockfile, in the project's folder or above it. */
+export async function findLockfile(projectDir: string): Promise<Lockfile | null> {
   for (const manager of Object.values(PACKAGE_MANAGERS)) {
     const found = await Promise.all(manager.lockfiles.map((name) => fileExists(path.join(projectDir, name))))
 
     if (found.includes(true)) {
-      return manager
+      return { folder: projectDir, manager }
     }
   }
 
   const parent = path.dirname(projectDir)
 
-  return parent === projectDir ? PACKAGE_MANAGERS.npm : findPackageManager(parent)
+  return parent === projectDir ? null : findLockfile(parent)
+}
+
+/** Finds the project's package manager by the nearest lockfile. Every computer with Node has npm. */
+export async function findPackageManager(projectDir: string): Promise<PackageManager> {
+  return (await findLockfile(projectDir))?.manager ?? PACKAGE_MANAGERS.npm
 }

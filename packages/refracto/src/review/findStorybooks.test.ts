@@ -130,6 +130,8 @@ it("leaves out the templates that a generator copies", async () => {
     "apps/shop/package.json": `{ "name": "shop" }`,
     "turbo/generators/templates/app/.storybook/main.ts": settings,
     "turbo/generators/templates/app/package.json": `{ "name": "__PACKAGE_NAME__" }`,
+    "templates/service/.storybook/main.ts": settings,
+    "templates/service/package.json": `{ "name": "{{name}}", {{dependencies}} }`,
     "templates/library/.storybook/main.ts": settings,
     "templates/library/package.json.hbs": `{ "name": "{{ name }}" }`
   })

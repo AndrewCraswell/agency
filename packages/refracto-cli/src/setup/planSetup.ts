@@ -2,10 +2,11 @@ import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import { fileExists } from "@better-apps/refracto/adapters/files"
 import { CommandError } from "@better-apps/refracto/commandError"
-import { findPackageManager, type PackageManager } from "@better-apps/refracto/project/packageManager"
+import { findLockfile, findPackageManager, type PackageManager } from "@better-apps/refracto/project/packageManager"
 import { runCommand } from "@better-apps/refracto/project/processes"
 import { hasJobFor } from "@better-apps/refracto/review/findJob"
 import { isTemplate } from "@better-apps/refracto/review/isTemplate"
+import { readPackageName } from "@better-apps/refracto/review/readPackageName"
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
 import { joinLines, writeWorkflow } from "@better-apps/refracto/review/writeWorkflow"
 import { z } from "zod"
@@ -32,7 +33,6 @@ export default defineConfig({
 `
 
 const packageSchema = z.object({
-  name: z.string().optional(),
   packageManager: z.string().optional(),
   workspaces: z.unknown().optional(),
   dependencies: z.record(z.string(), z.string()).default({}),
@@ -96,16 +96,20 @@ export async function findStorybooks(root: string): Promise<string[]> {
   )
 
   const paths = (files ?? "").split("\n").filter(Boolean)
-  const folders = [...new Set(paths.map((file) => file.replace(/\/?\.storybook\/main\.[^/]+$/, "")))].toSorted()
+
+  // Git still lists a file that someone deleted, until they stage that.
+  const exist = await Promise.all(paths.map((file) => fileExists(path.join(root, file))))
+  const settings = paths.filter((_, index) => exist[index])
+  const folders = [...new Set(settings.map((file) => file.replace(/\/?\.storybook\/main\.[^/]+$/, "")))].toSorted()
 
   const templates = await Promise.all(
     folders.map(async (folder) => {
-      const [own, fileNames] = await Promise.all([
-        readPackage(path.join(root, folder)),
+      const [packageJson, fileNames] = await Promise.all([
+        readText(path.join(root, folder, "package.json")),
         readdir(path.join(root, folder))
       ])
 
-      return isTemplate(own?.name ?? null, fileNames)
+      return isTemplate(readPackageName(packageJson), fileNames)
     })
   )
 
@@ -137,9 +141,11 @@ const isInside = (folder: string, parent: string) =>
 export async function planSetup(root: string, folder: string): Promise<SetupPlan> {
   const project = path.join(root, folder)
 
+  const installFolder = await findInstallFolder(root, project)
+
   const [own, top, manager, mainBranch, existing, configs] = await Promise.all([
     readPackage(project),
-    readPackage(root),
+    readPackage(installFolder),
     findPackageManager(project),
     findMainBranch(root),
     readText(path.join(root, WORKFLOW_PATH)),
@@ -154,7 +160,7 @@ export async function planSetup(root: string, folder: string): Promise<SetupPlan
 
   const installed = { ...top?.dependencies, ...top?.devDependencies, ...own.dependencies, ...own.devDependencies }
   const config = configs.find((name) => name !== null)
-  const hasModernYarn = manager.name === "yarn" && (await isModernYarn(root, top))
+  const hasModernYarn = manager.name === "yarn" && (await isModernYarn(installFolder, top))
   const playwright = installed["playwright"]
 
   return {
@@ -162,7 +168,7 @@ export async function planSetup(root: string, folder: string): Promise<SetupPlan
     folder,
     manager,
     packages: [...PACKAGES].flatMap(([name, wanted]) => (name in installed ? [] : [wanted])),
-    isWorkspaceRoot: folder === "" && !hasModernYarn && (await isWorkspace(root, own)),
+    isWorkspaceRoot: project === installFolder && !hasModernYarn && (await isWorkspace(project, own)),
     config: {
       path: path.posix.join(folder, config ?? CONFIG_FILES[0]!),
       content: config === undefined ? CONFIG : null
@@ -203,15 +209,29 @@ function describeInstall({ name }: PackageManager, hasModernYarn: boolean) {
     : { install: "yarn install --frozen-lockfile" }
 }
 
-/** From version 2 on, Yarn has other options. */
-async function isModernYarn(root: string, top: PackageFile | null): Promise<boolean> {
-  const [, version] = /^yarn@(\d+)/.exec(top?.packageManager ?? "") ?? []
+/**
+ * Returns the folder where the packages of a project are installed. The packages of a folder above that aren't there, so the
+ * project can't count on them.
+ */
+async function findInstallFolder(root: string, project: string): Promise<string> {
+  const lockfile = await findLockfile(project)
 
-  return version === undefined ? fileExists(path.join(root, ".yarnrc.yml")) : Number(version) > 1
+  if (lockfile && !path.relative(root, lockfile.folder).startsWith("..")) {
+    return lockfile.folder
+  }
+
+  return (await readPackage(root))?.workspaces === undefined ? project : root
 }
 
-async function isWorkspace(root: string, own: PackageFile): Promise<boolean> {
-  return own.workspaces !== undefined || (await fileExists(path.join(root, "pnpm-workspace.yaml")))
+/** From version 2 on, Yarn has other options. */
+async function isModernYarn(folder: string, top: PackageFile | null): Promise<boolean> {
+  const [, version] = /^yarn@(\d+)/.exec(top?.packageManager ?? "") ?? []
+
+  return version === undefined ? fileExists(path.join(folder, ".yarnrc.yml")) : Number(version) > 1
+}
+
+async function isWorkspace(folder: string, own: PackageFile): Promise<boolean> {
+  return own.workspaces !== undefined || (await fileExists(path.join(folder, "pnpm-workspace.yaml")))
 }
 
 /** A version that comes from somewhere else, such as `catalog:`, can't be checked here. */
