@@ -7,12 +7,12 @@ import { fileExists } from "../src/adapters/files.ts"
 import { localFiles } from "../src/adapters/localFiles.ts"
 import { localFolder } from "../src/adapters/localFolder.ts"
 import { localRunner } from "../src/adapters/localRunner.ts"
-import { runOrFail } from "../src/cli/processes.ts"
 import type { RecordStore } from "../src/contracts/recordStore.ts"
 import type { RunRecord } from "../src/contracts/runRecord.ts"
 import { applyDecisions } from "../src/engine/decisions.ts"
 import { summarizeRun } from "../src/engine/gate.ts"
 import { runStorybook } from "../src/engine/run.ts"
+import { runOrFail } from "../src/project/processes.ts"
 import { generateStorybook } from "./generate.ts"
 
 const CASES = {

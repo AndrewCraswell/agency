@@ -1,7 +1,7 @@
 import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { runCommand } from "../src/cli/processes.ts"
+import { runCommand } from "../src/project/processes.ts"
 
 const SOURCE = path.join(import.meta.dirname, "..", "..", "..")
 

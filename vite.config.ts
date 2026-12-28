@@ -174,7 +174,7 @@ export default defineConfig({
                   message: "Keep stories and test helpers outside the production import graph."
                 },
                 {
-                  group: ["**/adapters/**", "**/cli/**", "../config.ts"],
+                  group: ["**/adapters/**", "**/project/**", "../config.ts"],
                   message: "The engine depends on contracts only."
                 }
               ]
@@ -195,7 +195,7 @@ export default defineConfig({
                   message: "Keep stories and test helpers outside the production import graph."
                 },
                 {
-                  group: ["**/engine/**", "**/cli/**", "../config.ts"],
+                  group: ["**/engine/**", "**/project/**", "../config.ts"],
                   message: "Adapters depend on contracts only."
                 },
                 {
@@ -220,7 +220,7 @@ export default defineConfig({
                   message: "Keep stories and test helpers outside the production import graph."
                 },
                 {
-                  group: ["**/engine/**", "**/cli/**", "../config.ts"],
+                  group: ["**/engine/**", "**/project/**", "../config.ts"],
                   message: "Adapters depend on contracts only."
                 }
               ]
@@ -241,7 +241,7 @@ export default defineConfig({
                   message: "Keep stories and test helpers outside the production import graph."
                 },
                 {
-                  group: ["**/engine/**", "**/cli/**", "../../config.ts"],
+                  group: ["**/engine/**", "**/project/**", "../../config.ts"],
                   message: "Adapters depend on contracts only."
                 }
               ]
@@ -250,8 +250,8 @@ export default defineConfig({
         }
       },
       {
-        files: ["packages/refracto/src/cli/**"],
-        excludeFiles: ["packages/refracto/src/cli/follow.ts"],
+        files: ["packages/refracto/src/project/**", "packages/refracto/src/project.ts"],
+        excludeFiles: ["packages/refracto/src/project/follow.ts"],
         rules: {
           "no-restricted-imports": [
             "error",
@@ -310,7 +310,7 @@ export default defineConfig({
                   message: "Keep stories and test helpers outside the production import graph."
                 },
                 {
-                  group: ["**/cli/**", "**/web/**", "**/review/**", "../config.ts"],
+                  group: ["**/project/**", "**/web/**", "**/review/**", "../config.ts"],
                   message: "A farm depends on contracts, the engine, and adapters only."
                 },
                 {
@@ -335,7 +335,7 @@ export default defineConfig({
                   message: "Keep stories and test helpers outside the production import graph."
                 },
                 {
-                  group: ["**/web/**", "**/cli/**", "**/adapters/**"],
+                  group: ["**/web/**", "**/project/**", "**/adapters/**"],
                   message: "The review server depends on contracts and the engine only."
                 }
               ]
@@ -358,7 +358,6 @@ export default defineConfig({
                 {
                   group: [
                     "**/adapters/**",
-                    "**/cli/**",
                     "**/contracts/**",
                     "**/engine/**",
                     "**/demo/**",
@@ -369,6 +368,12 @@ export default defineConfig({
                     "**/review/server.ts",
                     "!nuqs/adapters/**"
                   ],
+                  message: "The app knows only what the review server sends it."
+                },
+                {
+                  // Folders of the app are called `Project`, too.
+                  regex: "[.][.]/project(/|[.]ts$)",
+                  caseSensitive: true,
                   message: "The app knows only what the review server sends it."
                 }
               ]

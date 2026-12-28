@@ -1,0 +1,31 @@
+# Refracto's command line
+
+The `refracto` command, for people, scripts, and agents. It captures and reviews the stories of a project with
+[Refracto](../refracto/README.md).
+
+## Install it
+
+It isn't on npm yet. In a project, install it next to Refracto:
+
+```sh
+pnpm add --save-dev @better-apps/refracto @better-apps/refracto-cli playwright
+```
+
+Then run `pnpm exec refracto` to see every command. The README of Refracto explains
+[each of them](../refracto/README.md#commands), and
+[how to use them from a script](../refracto/README.md#use-it-from-a-script).
+
+You can also install only this package, for example on a devbox. It then takes much less space, because it comes without
+Playwright and without the part that captures. These commands work there:
+
+| Command                          | What it does                                                            |
+| -------------------------------- | ----------------------------------------------------------------------- |
+| `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red |
+
+The others need a project with Refracto, and say so. Commands for signing in and for the dashboard's runs, which don't
+need a project, are [planned](../refracto/docs/cli.md).
+
+## Which Refracto it uses
+
+It uses the `@better-apps/refracto` that the project has installed, so everyone on the team gets the same pictures. If
+the two don't fit together, it says which one to update.

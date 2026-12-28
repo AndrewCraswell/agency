@@ -110,6 +110,9 @@
       ],
       "ignoreDependencies": ["@chromatic-com/storybook", "@storybook/addon-a11y", "@storybook/addon-vitest"]
     },
+    "packages/refracto-cli": {
+      "ignoreDependencies": ["pixelmatch"]
+    },
     "packages/refracto-cloudflare": {
       "entry": ["src/farm/farmWorker.ts!", "src/worker.ts!"],
       "ignoreDependencies": ["cloudflare"]

@@ -64,7 +64,8 @@ export default defineConfig({
 | `review/` | What the review app shows and can do, its web server, and `local/`, which reads saved runs | `contracts/`, and `engine/` for decisions |
 | `web/` | The review app, in React and Fluent UI v9 | The types in `review/` |
 | `farm/` | What a [farm](#capturing-on-a-farm) needs that is the same in every cloud: the program of its machines, the coordinator, and the connection to them | `contracts/`, `engine/`, `adapters/` |
-| `cli/` | Commands, config loading, [building the Storybook](#building-the-storybook), default adapters | Everything |
+| `project/` | What a command does in a project: config loading, [building the Storybook](#building-the-storybook), running, joining parts, and default adapters | Everything |
+| `@better-apps/refracto-cli` | The commands, and everything they print or ask | Small parts of `@better-apps/refracto`, and `project.ts` of the one in the project |
 | `@better-apps/refracto-container` | Runner that captures in one pinned Linux image, on any computer | `@better-apps/refracto/contracts` and `adapters/` |
 | `@repo/refracto-cloudflare` | R2 object store, a Worker with the hosted dashboard and the published Storybooks, and a Worker that is a farm | `@better-apps/refracto/contracts`, `adapters/`, `farm/`, and `review/` |
 
@@ -72,7 +73,7 @@ The first seven are folders in `@better-apps/refracto`, and `demo/` holds a made
 `engine/stabilizers/` holds what makes a picture [repeatable](#stabilizers), and `story.ts` is the one file that a
 project's stories may import. Lint rules enforce the import column, so an adapter can't reach into the
 engine and the engine can't depend on a particular adapter. Cloud SDKs stay in their own packages. Playwright is a peer
-dependency. `@better-apps/refracto` and `@better-apps/refracto-container` are ready for npm. In the monorepo they run from
+dependency. `@better-apps/refracto`, `@better-apps/refracto-cli`, and `@better-apps/refracto-container` are ready for npm. In the monorepo they run from
 their TypeScript source. Node doesn't do that inside `node_modules`, so the published packages hold JavaScript.
 
 ## Contracts
@@ -1556,8 +1557,22 @@ results matched fresh ones. With 16 and 24 workers, reusing them brought capture
 
 Every command takes `--json`. It then prints one document on standard output, also for an error, and everything for people
 goes to standard error. [The README](../README.md#use-it-from-a-script) lists the fields and the codes. The options are
-checked before a command starts, because citty ignores the ones it doesn't know. The definitions in `src/cli/commands`
+checked before a command starts, because citty ignores the ones it doesn't know. The definitions in `src/commands`
 load the code of a command only when someone uses it, so the help is there at once.
+
+### A package of its own
+
+The command line is in `@better-apps/refracto-cli`, so that a computer without the project, such as a devbox, can install
+it without Playwright and the engine. The few parts of Refracto that it needs itself, such as the comparison of two
+pictures, are inside its published files.
+
+For everything else it loads `@better-apps/refracto/project` from the project that it runs in. That way, everyone who works
+on a project captures with the same version of Refracto, whichever command line they have. If the project has none, it
+looks next to itself, which is where a monorepo and an install for the whole computer have it. `PROJECT_API` in
+`project.ts` is a number that both have to agree on. When they don't, the command line says which of the two to update.
+
+The project's Refracto never prints. It reports what happens as [events](../src/project/progress.ts), and the command line
+decides how they look.
 
 New stories count as needing review, so a story can't merge without an approved baseline.
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test"
 import type { AccessibilityResult, FailureReason, StoryResult } from "../../contracts/runRecord.ts"
 import type { TestRecord } from "../../contracts/testRecord.ts"
+import { newStory, unstable } from "../../fixtures/newStories.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
-import { newStory, unstable } from "../../fixtures/runProject.ts"
 import { describeChange } from "./describeChanges.ts"
 
 async function describeFailed(reason: FailureReason) {

@@ -11,10 +11,10 @@
   "include": [
     "src/config.ts",
     "src/adapters/*.ts",
-    "src/cli/main.ts",
     "src/contracts/*.ts",
     "src/engine/comparisonThread.ts",
     "src/farm/farmAt.ts",
+    "src/project.ts",
     "src/story.ts"
   ],
   "exclude": ["src/**/*.test.ts"]
