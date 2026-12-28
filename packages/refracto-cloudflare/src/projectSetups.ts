@@ -12,8 +12,8 @@ import { isCaptureService } from "./captureService.ts"
 import type { CompanyRecords, Project } from "./companyRecords.ts"
 import type { Members } from "./members.ts"
 import { needRepositoryAccess, NO_PROJECT, NOT_ANSWERING, notAnswering, type Refusal } from "./projectAccess.ts"
-import { decideSetupRole } from "./role.ts"
 import { refuse } from "./sameSite.ts"
+import { readSetupRole } from "./setupRole.ts"
 import type { Reviewer } from "./signIn.ts"
 
 const SETUPS = /^\/api\/projects\/([a-z\d]{1,20})(?:\/(first-run|setup|usage))?$/
@@ -59,12 +59,7 @@ export function projectSetups({ address, objects, records, members, hosts }: Pro
       return nothing
     }
 
-    const [grants, companyRole] = await Promise.all([
-      records.findGrants(id, reviewer),
-      members.findRole(reviewer.id, project.workosOrganizationId)
-    ])
-
-    const role = grants && decideSetupRole(companyRole === "inactive" ? null : companyRole, grants)
+    const role = await readSetupRole({ records, members }, project, reviewer)
 
     if (role === "viewer") {
       const message = "You can look at this project, but not set it up."

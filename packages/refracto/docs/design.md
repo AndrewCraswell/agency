@@ -1097,6 +1097,10 @@ to connect to it.
   guess. A project that someone can't open and one that doesn't exist get the same answer.
 - **The database refuses to mix companies too.** A team and its projects have to belong to the same one, so a mistake in the code
   can't give one company's project to the other's team.
+- **Only admins change what a project is called and who can open it.** Others in the company see both, but only the names of the
+  project's own teams, because another name could tell about a project that they shouldn't know. Guests, and people who come
+  through the repository, get neither. `projectDetails.ts` answers this. The computer that saves a change uses it right away,
+  and the others within a minute. Someone who loses the project this way can look for five more minutes, but can't review.
 - **The app loads again for another project**, instead of switching in place. So nothing of the first project is left in memory.
   What the browser keeps, such as an unfinished review, is saved for each project, because two projects can have a run of the
   same ID.

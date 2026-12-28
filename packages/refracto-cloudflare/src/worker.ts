@@ -9,6 +9,7 @@ import { createDashboard, type DashboardOptions } from "./dashboard.ts"
 import { githubSignIn } from "./githubSignIn.ts"
 import { hostedProjects } from "./hostedProjects.ts"
 import { newCompanies } from "./newCompanies.ts"
+import { projectDetails } from "./projectDetails.ts"
 import { projectLists, type DoLater } from "./projectLists.ts"
 import { openProject } from "./projectPages.ts"
 import { projectSetups } from "./projectSetups.ts"
@@ -188,6 +189,7 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
     }),
     lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site) }),
     setups: projectSetups({ address, objects, records, members, hosts }),
+    details: projectDetails({ records, members, hosts, onChange: projects.forget }),
     companies: newCompanies({ workos, records }),
     async findProject(asked) {
       const id = asked ?? firstProject
