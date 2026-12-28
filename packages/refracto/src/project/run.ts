@@ -8,6 +8,7 @@ import { runStorybook } from "../engine/run.ts"
 import type { RunPart } from "../engine/runParts.ts"
 import { buildStorybook } from "./buildStorybook.ts"
 import { readCaptures, writeCaptures } from "./capturesFile.ts"
+import { readChecks } from "./checksFile.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
 import { startPart } from "./partFiles.ts"
@@ -16,6 +17,7 @@ import type { ReportProgress } from "./progress.ts"
 import { reportRun } from "./reportRun.ts"
 import { saveStorybookRun } from "./savedStorybook.ts"
 import { startFarm } from "./startFarm.ts"
+import { addUnstableRun, readUnstableRuns } from "./unstableRuns.ts"
 
 /** How long the browsers can take to close before the person hears why nothing is happening. */
 const CLOSING_NOTICE_MS = 1000
@@ -99,6 +101,7 @@ async function captureStorybook(
   const part = flags.part && (await startPart(DATA_DIR, flags.part, config.blobs))
   const blobs = part?.blobs ?? config.blobs
   await ignoreLocalData()
+  const [checks, unstableRuns] = await Promise.all([readChecks(projectDir), readUnstableRuns(DATA_DIR)])
   report({ type: "started", project: config.project, branch: git.branch })
 
   const buildDir = path.resolve(flags.buildDir ?? STORYBOOK_DIR)
@@ -129,6 +132,8 @@ async function captureStorybook(
     farm: await farm,
     blobs,
     records: config.records,
+    checks,
+    unstableRuns,
     onStart: ({ keys, ...plan }) => {
       plannedKeys = keys
       report({ type: "capturing", ...plan })
@@ -150,6 +155,7 @@ async function captureStorybook(
           await writeCaptures(DATA_DIR, captures)
         }
 
+        await addUnstableRun(DATA_DIR, record)
         passed = await reportRun(record, config.reporters, ci, report)
         finished = record
       }

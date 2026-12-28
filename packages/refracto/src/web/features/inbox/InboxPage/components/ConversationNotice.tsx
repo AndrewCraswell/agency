@@ -1,12 +1,12 @@
 import { Button, Skeleton, SkeletonItem } from "@fluentui/react-components"
 import { ArrowRight20Regular, CommentDismiss24Regular, ImageSplit20Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
-import type { Notice } from "../../../../../review/model.ts"
+import type { Conversation, Notice } from "../../../../../review/model.ts"
 import { useGetConversationsQuery, useGetRunQuery } from "../../../../shared/api/reviewApi.ts"
 import { linkToConversation } from "../../../../shared/components/Conversation/Conversation.utils.ts"
 import { ConversationPanel } from "../../../../shared/components/Conversation/ConversationPanel.tsx"
 import { LoadError } from "../../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { useConversationNoticeStyles } from "./ConversationNotice.styles.ts"
 import { useNoticeDetailsStyles } from "./NoticeDetails.styles.ts"
 import { NoticeHeader } from "./NoticeHeader.tsx"
@@ -23,8 +23,8 @@ export interface ConversationNoticeProps {
 export function ConversationNotice({ notice, conversationId, isAlone }: ConversationNoticeProps) {
   const detailsClasses = useNoticeDetailsStyles()
   const classes = useConversationNoticeStyles()
-  const navigate = useNavigate()
   const runId = notice.run.id
+  const runLink = usePageLink({ to: "/runs/$runId", params: { runId } })
   const runQuery = useGetRunQuery(runId)
   const talkQuery = useGetConversationsQuery(runId)
   const { data: run } = runQuery
@@ -37,8 +37,6 @@ export function ConversationNotice({ notice, conversationId, isAlone }: Conversa
     void runQuery.refetch()
     void talkQuery.refetch()
   }
-
-  const openRun = () => navigate({ to: "/runs/$runId", params: { runId } })
 
   return (
     <>
@@ -56,13 +54,7 @@ export function ConversationNotice({ notice, conversationId, isAlone }: Conversa
           }
           action={
             conversation && (
-              <Button
-                icon={change ? <ImageSplit20Regular /> : <ArrowRight20Regular />}
-                className={classes.action}
-                onClick={() => navigate(linkToConversation(runId, conversation))}
-              >
-                {change ? "Compare" : "Open the run"}
-              </Button>
+              <OpenConversationButton runId={runId} conversation={conversation} hasPicture={change !== undefined} />
             )
           }
         />
@@ -80,7 +72,11 @@ export function ConversationNotice({ notice, conversationId, isAlone }: Conversa
             isSmall
             icon={<CommentDismiss24Regular />}
             title="This conversation was deleted"
-            actions={<Button onClick={openRun}>Open the run</Button>}
+            actions={
+              <Button as="a" {...runLink}>
+                Open the run
+              </Button>
+            }
           />
         )}
         {!error && !isGone && !conversation && (
@@ -99,5 +95,28 @@ export function ConversationNotice({ notice, conversationId, isAlone }: Conversa
         </div>
       )}
     </>
+  )
+}
+
+interface OpenConversationButtonProps {
+  runId: string
+  conversation: Conversation
+  /** It is about a picture, and not about the whole run. */
+  hasPicture: boolean
+}
+
+function OpenConversationButton({ runId, conversation, hasPicture }: OpenConversationButtonProps) {
+  const classes = useConversationNoticeStyles()
+  const link = usePageLink(linkToConversation(runId, conversation))
+
+  return (
+    <Button
+      as="a"
+      {...link}
+      icon={hasPicture ? <ImageSplit20Regular /> : <ArrowRight20Regular />}
+      className={classes.action}
+    >
+      {hasPicture ? "Compare" : "Open the run"}
+    </Button>
   )
 }

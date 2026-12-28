@@ -1,9 +1,9 @@
 import { Button } from "@fluentui/react-components"
-import { useNavigate } from "@tanstack/react-router"
 import { partition } from "es-toolkit"
-import type { RunDetails } from "../../../../../review/model.ts"
+import type { Change, RunDetails } from "../../../../../review/model.ts"
 import { NO_DECISIONS } from "../../../../../review/verdicts.ts"
 import { PictureSheet, sheetOf } from "../../../../shared/components/PictureSheet/PictureSheet.tsx"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { useSize } from "../../../../shared/hooks/useSize.ts"
 import { pickDifferent } from "../../../../shared/pickDifferent.ts"
 import { isWaiting, leadShot } from "../../../../shared/state/review.ts"
@@ -24,7 +24,6 @@ const GAP = 24
 export function RunPictures({ run }: RunPicturesProps) {
   const tableClasses = useLightTableStyles()
   const classes = useRunPicturesStyles()
-  const navigate = useNavigate()
   const [ref, { width, height }] = useSize<HTMLElement>()
   const columns = width > WIDE ? 3 : 2
   const rows = Math.max(1, Math.min(MOST_ROWS, Math.floor(height / ROW_HEIGHT)))
@@ -40,33 +39,40 @@ export function RunPictures({ run }: RunPicturesProps) {
             gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`
           }}
         >
-          {[...open, ...others].slice(0, columns * rows).map((change) => {
-            const shot = leadShot(change)
-            const sheet = shot && sheetOf(shot)
-
-            return (
-              sheet && (
-                <Button
-                  key={change.id}
-                  appearance="transparent"
-                  aria-label={`${change.title} ${change.subtitle}`}
-                  className={classes.picture}
-                  onClick={() =>
-                    navigate({ to: "/runs/$runId/$changeId", params: { runId: run.id, changeId: change.id } })
-                  }
-                >
-                  <PictureSheet
-                    {...sheet}
-                    width={(width - 2 * PADDING - GAP * (columns - 1)) / columns}
-                    height={(height - 2 * PADDING - GAP * (rows - 1)) / rows}
-                    maxScale={1.4}
-                  />
-                </Button>
-              )
-            )
-          })}
+          {[...open, ...others].slice(0, columns * rows).map((change) => (
+            <ChangePicture
+              key={change.id}
+              runId={run.id}
+              change={change}
+              width={(width - 2 * PADDING - GAP * (columns - 1)) / columns}
+              height={(height - 2 * PADDING - GAP * (rows - 1)) / rows}
+            />
+          ))}
         </div>
       )}
     </section>
+  )
+}
+
+interface ChangePictureProps {
+  runId: string
+  change: Change
+  width: number
+  height: number
+}
+
+function ChangePicture({ runId, change, ...size }: ChangePictureProps) {
+  const classes = useRunPicturesStyles()
+  const { id, title, subtitle } = change
+  const link = usePageLink({ to: "/runs/$runId/$changeId", params: { runId, changeId: id } })
+  const shot = leadShot(change)
+  const sheet = shot && sheetOf(shot)
+
+  return (
+    sheet && (
+      <Button as="a" {...link} appearance="transparent" aria-label={`${title} ${subtitle}`} className={classes.picture}>
+        <PictureSheet {...sheet} {...size} maxScale={1.4} />
+      </Button>
+    )
   )
 }

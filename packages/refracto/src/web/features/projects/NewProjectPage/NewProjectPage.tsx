@@ -1,12 +1,12 @@
 import { Button, Subtitle1 } from "@fluentui/react-components"
 import { Image48Regular } from "@fluentui/react-icons"
 import { useDocumentTitle } from "@mantine/hooks"
-import { useNavigate } from "@tanstack/react-router"
 import { describeError } from "../../../shared/api/describeError.ts"
 import { useGetNewProjectOptionsQuery } from "../../../shared/api/reviewApi.ts"
 import { DetailHeader } from "../../../shared/components/DetailHeader/DetailHeader.tsx"
 import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../shared/components/Placeholder/Placeholder.tsx"
+import { usePageLink } from "../../../shared/hooks/usePageLink.ts"
 import { NewProjectSkeleton } from "./components/NewProjectSkeleton.tsx"
 import { NewProjectStart } from "./components/NewProjectStart.tsx"
 import { useNewProjectPageStyles } from "./NewProjectPage.styles.ts"
@@ -14,7 +14,7 @@ import { useNewProjectPageStyles } from "./NewProjectPage.styles.ts"
 /** Turns a Storybook in someone's repository into a project. */
 export function NewProjectPage() {
   const classes = useNewProjectPageStyles()
-  const navigate = useNavigate()
+  const projectsLink = usePageLink({ to: "/projects" })
   const { data: options, error, isFetching, refetch } = useGetNewProjectOptionsQuery()
   const problem = error && !options ? describeError(error) : null
   useDocumentTitle("New project - Refracto")
@@ -34,7 +34,11 @@ export function NewProjectPage() {
         <Placeholder
           icon={<Image48Regular />}
           title={problem.message}
-          actions={<Button onClick={() => navigate({ to: "/projects" })}>All projects</Button>}
+          actions={
+            <Button as="a" {...projectsLink}>
+              All projects
+            </Button>
+          }
         />
       )}
       {problem && !problem.isNotImplemented && (

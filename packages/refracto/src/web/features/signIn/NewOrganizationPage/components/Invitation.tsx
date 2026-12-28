@@ -7,6 +7,7 @@ import type { OrganizationInvitation } from "../../../../../review/model.ts"
 import { useAcceptInvitationMutation } from "../../../../shared/api/reviewApi.ts"
 import { CopyButton } from "../../../../shared/components/CopyButton/CopyButton.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { CANVAS } from "../../../../shared/surfaces.ts"
 import { Brand } from "../../components/Brand.tsx"
 import { SaveProblem, type SaveProblemProps } from "../../components/SaveProblem.tsx"
@@ -45,13 +46,13 @@ function OpenInvitation({ id, organization, project, invitedBy, role }: OpenInvi
   const place = project ?? organization
   const navigate = useNavigate()
   const [accept, { error, isLoading }] = useAcceptInvitationMutation()
-  const openProjects = () => navigate({ to: "/projects" })
+  const projectsLink = usePageLink({ to: "/projects" })
 
   async function handleJoin() {
     const accepted = await accept(id)
 
     if (!accepted.error) {
-      await openProjects()
+      await navigate({ to: "/projects" })
     }
   }
 
@@ -71,7 +72,7 @@ function OpenInvitation({ id, organization, project, invitedBy, role }: OpenInvi
             onClick={handleJoin}
           />
           {/* Someone without an organization gets from there to the page that sets one up. */}
-          <Button disabledFocusable={isLoading} onClick={openProjects}>
+          <Button as="a" {...projectsLink} disabledFocusable={isLoading}>
             Not now
           </Button>
         </>

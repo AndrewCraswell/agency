@@ -1,14 +1,16 @@
 import { Button, type ButtonProps } from "@fluentui/react-components"
 import { Add20Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
+import { usePageLink } from "../../hooks/usePageLink.ts"
+import { useNewProjectButtonStyles } from "./NewProjectButton.styles.ts"
 
 export type NewProjectButtonProps = Pick<ButtonProps, "appearance" | "size">
 
 export function NewProjectButton(props: NewProjectButtonProps) {
-  const navigate = useNavigate()
+  const classes = useNewProjectButtonStyles()
+  const link = usePageLink({ to: "/projects/new" })
 
   return (
-    <Button {...props} icon={<Add20Regular />} onClick={() => navigate({ to: "/projects/new" })}>
+    <Button as="a" {...props} {...link} icon={<Add20Regular />} className={classes.root}>
       New project
     </Button>
   )

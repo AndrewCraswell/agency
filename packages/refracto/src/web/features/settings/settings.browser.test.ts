@@ -4,6 +4,7 @@ import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import { demoSignIn, refuse } from "../../../../demo/demoSignIn.ts"
 import type { OrganizationDomain } from "../../../review/model.ts"
 import { notImplemented } from "../../../review/notImplemented.ts"
+import { ReviewRefusedError } from "../../../review/reviewRefused.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { withoutSignIn, type SignInAnswers } from "../../../review/withoutSignIn.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
@@ -51,11 +52,11 @@ describe("moving between the settings", () => {
 
   it("is one click away from the inbox and from the team", async () => {
     const { page, goTo } = await openApp("/inbox")
-    await page.getByRole("button", { name: "Choose what reaches you" }).click()
+    await page.getByRole("link", { name: "Choose what reaches you" }).click()
     await expect.poll(isShown(page.getByRole("heading", { level: 2, name: "Email me when" }))).toBe(true)
 
     await goTo("/team")
-    await page.getByRole("button", { name: "Review rules" }).click()
+    await page.getByRole("link", { name: "Review rules" }).click()
     await expect.poll(isShown(page.getByRole("heading", { level: 2, name: "Who reviews" }))).toBe(true)
   })
 })
@@ -353,6 +354,84 @@ describe("the project", () => {
 
     await expect.poll(isShown(page.getByText("Block new accessibility issues"))).toBe(true)
     expect(await page.getByText("Who can open it").count()).toBe(0)
+  })
+})
+
+describe("what a project’s runs let pass", () => {
+  const LIMIT = "Ignore changes smaller than"
+  const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
+
+  it("changes in a pull request, and says what runs use until then", async () => {
+    const { page, source } = await openApp("/settings?tab=project")
+    await choose(page, LIMIT, "0.50%")
+    await expect.poll(isShown(page.getByText("Now 0.10%"))).toBe(true)
+    await button(page, "Open pull request").click()
+
+    const link = page.getByRole("link", { name: "View pull request" })
+    await expect.poll(isShown(link)).toBe(true)
+    expect(await link.getAttribute("href")).toBe("https://github.com/contoso/web-ui/pull/128995")
+    expect(await page.getByText("Now 0.10%").count()).toBe(1)
+    expect(await button(page, "Discard").count()).toBe(0)
+    expect((await source.loadChecks()).proposal?.settings).toEqual({
+      ignoreBelowPercent: 0.5,
+      flakyAfterRuns: 3,
+      blocksNewIssues: true
+    })
+
+    await page.getByRole("switch", { name: "Block new accessibility issues" }).click()
+    await button(page, "Update pull request").click()
+    await expect.poll(async () => (await source.loadChecks()).proposal?.settings.blocksNewIssues).toBe(false)
+    await expect.poll(() => button(page, "Update pull request").count()).toBe(0)
+  })
+
+  it("goes back to what it was", async () => {
+    const { page } = await openApp("/settings?tab=project")
+    await choose(page, LIMIT, "Ignore nothing")
+    await button(page, "Discard").click()
+
+    await expect.poll(() => page.getByRole("combobox", { name: LIMIT }).textContent()).toContain("0.10%")
+    expect(await button(page, "Open pull request").count()).toBe(0)
+  })
+
+  it("keeps the changes when the pull request can’t be opened", async () => {
+    const { page } = await openApp("/settings?tab=project", {
+      source: { openChecksPullRequest: async () => ({ kind: "branchRefused" }) }
+    })
+
+    await choose(page, LIMIT, "0.50%")
+    await button(page, "Open pull request").click()
+
+    await expect.poll(isShown(page.getByText("contoso/web-ui doesn’t let Refracto add a branch."))).toBe(true)
+    await expect.poll(isShown(button(page, "Open pull request"))).toBe(true)
+    await expect.poll(isShown(page.getByText("Now 0.10%"))).toBe(true)
+  })
+
+  it("can only be looked at by people who can’t push", async () => {
+    const demo = createDemoSource()
+    const refusal = "On GitHub, you can look at contoso/web-ui but not push to it."
+
+    const { page } = await openApp("/settings?tab=project", {
+      source: { loadChecks: async () => ({ ...(await demo.loadChecks()), refusal }) }
+    })
+
+    await expect.poll(isShown(page.getByText(refusal))).toBe(true)
+    expect(await page.getByRole("combobox", { name: LIMIT }).isDisabled()).toBe(true)
+  })
+
+  it("asks people to connect GitHub, and brings them back to this page", async () => {
+    const { page } = await openApp("/settings?tab=project", {
+      source: {
+        loadChecks: async () => {
+          throw new ReviewRefusedError("notConnected", "Connect your GitHub account to see and change these settings.")
+        }
+      }
+    })
+
+    const link = page.getByRole("link", { name: "Connect GitHub" })
+    await expect.poll(isShown(link)).toBe(true)
+    expect(new URL((await link.getAttribute("href")) ?? "", page.url()).searchParams.get("page")).toBe(
+      "/settings?tab=project"
+    )
   })
 })
 

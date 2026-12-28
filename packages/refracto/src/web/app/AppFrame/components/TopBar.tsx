@@ -1,11 +1,10 @@
 import { Button, Link, mergeClasses, Subtitle2 } from "@fluentui/react-components"
 import { QuestionCircle20Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { GlobalSearch } from "../../../features/search/GlobalSearch.tsx"
 import { Hint } from "../../../shared/components/Hint/Hint.tsx"
 import { Logo } from "../../../shared/components/Logo/Logo.tsx"
-import { projectAddress } from "../../../shared/projectAddress.ts"
+import { usePageLink } from "../../../shared/hooks/usePageLink.ts"
 import { AccountMenu } from "./AccountMenu.tsx"
 import { useTopBarStyles } from "./TopBar.styles.ts"
 
@@ -15,20 +14,16 @@ export interface TopBarProps {
 
 export function TopBar({ onShowShortcuts }: TopBarProps) {
   const classes = useTopBarStyles()
-  const navigate = useNavigate()
+  const homeLink = usePageLink({ to: "/runs" })
   const [isSearching, setIsSearching] = useState(false)
 
   return (
     <header data-part="top-bar" className={mergeClasses(classes.bar, isSearching && classes.searching)}>
       <Link
+        {...homeLink}
         appearance="subtle"
-        href={`${projectAddress}/runs`}
         aria-label="Refracto"
         className={mergeClasses(classes.home, isSearching && classes.aside)}
-        onClick={(event) => {
-          event.preventDefault()
-          void navigate({ to: "/runs" })
-        }}
       >
         <Logo />
         <Subtitle2 className={classes.name}>Refracto</Subtitle2>

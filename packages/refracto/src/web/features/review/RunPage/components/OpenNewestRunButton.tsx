@@ -1,5 +1,5 @@
 import { Button } from "@fluentui/react-components"
-import { useNavigate } from "@tanstack/react-router"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 
 export interface OpenNewestRunButtonProps {
   /** The run that replaced the one on the page. */
@@ -7,10 +7,10 @@ export interface OpenNewestRunButtonProps {
 }
 
 export function OpenNewestRunButton({ runId }: OpenNewestRunButtonProps) {
-  const navigate = useNavigate()
+  const newestRunLink = usePageLink({ to: "/runs/$runId", params: { runId } })
 
   return (
-    <Button appearance="primary" onClick={() => navigate({ to: "/runs/$runId", params: { runId } })}>
+    <Button as="a" appearance="primary" {...newestRunLink}>
       Open newest run
     </Button>
   )

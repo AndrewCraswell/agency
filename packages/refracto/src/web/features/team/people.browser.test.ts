@@ -117,7 +117,7 @@ describe("the people in an organization", () => {
     expect(await page.getByRole("button", { name: "Invite people" }).count()).toBe(0)
 
     await page.getByRole("tab", { name: "Reviews" }).click()
-    await page.getByRole("button", { name: "Review rules" }).waitFor()
+    await page.getByRole("link", { name: "Review rules" }).waitFor()
     expect(await page.getByRole("button", { name: "Invite people" }).count()).toBe(0)
   })
 
@@ -166,7 +166,7 @@ describe("a guest", () => {
     await expect.poll(isShown(dialog.getByText("Nothing is called “cecil”"))).toBe(true)
     await dialog.getByRole("button", { name: "Cancel" }).click()
 
-    await page.getByRole("button", { name: "Back to teams" }).click()
+    await page.getByRole("link", { name: "Back to teams" }).click()
     await page.getByRole("tab", { name: "People" }).click()
     await page.getByRole("button", { name: "More for Cecil Folk" }).click()
     await page.getByRole("menuitem", { name: "Make member" }).click()
@@ -174,7 +174,7 @@ describe("a guest", () => {
     await expect.poll(() => dialog.count()).toBe(0)
 
     await page.getByRole("tab", { name: "Teams" }).click()
-    await page.getByRole("button", { name: "Booking" }).click()
+    await page.getByRole("link", { name: "Booking" }).click()
     await findCecil()
     await expect.poll(isShown(dialog.getByRole("checkbox", { name: "Cecil Folk" }))).toBe(true)
   })

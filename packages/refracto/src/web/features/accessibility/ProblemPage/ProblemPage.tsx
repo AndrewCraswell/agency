@@ -1,12 +1,13 @@
 import { Button } from "@fluentui/react-components"
 import { AccessibilityCheckmark48Regular } from "@fluentui/react-icons"
 import { useDocumentTitle } from "@mantine/hooks"
-import { useNavigate, useParams } from "@tanstack/react-router"
+import { useParams } from "@tanstack/react-router"
 import { parseAsString, useQueryState } from "nuqs"
 import { useGetAccessibilityQuery } from "../../../shared/api/reviewApi.ts"
 import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../shared/components/Placeholder/Placeholder.tsx"
 import { CardsSkeleton } from "../../../shared/components/skeletons/CardsSkeleton.tsx"
+import { usePageLink } from "../../../shared/hooks/usePageLink.ts"
 import { IssueWorkspace } from "./components/IssueWorkspace.tsx"
 import { useProblemPageStyles } from "./ProblemPage.styles.ts"
 
@@ -14,7 +15,7 @@ import { useProblemPageStyles } from "./ProblemPage.styles.ts"
 export function ProblemPage() {
   const classes = useProblemPageStyles()
   const { problemId = "" } = useParams({ strict: false })
-  const navigate = useNavigate()
+  const accessibilityLink = usePageLink({ to: "/accessibility" })
   const [issueId] = useQueryState("issue", parseAsString)
   const { data, error, isFetching, refetch } = useGetAccessibilityQuery()
   const problem = data?.problems.find(({ id }) => id === problemId)
@@ -40,7 +41,7 @@ export function ProblemPage() {
         icon={<AccessibilityCheckmark48Regular />}
         title="This issue isn’t open any more"
         actions={
-          <Button appearance="primary" onClick={() => navigate({ to: "/accessibility" })}>
+          <Button as="a" appearance="primary" {...accessibilityLink}>
             Back to accessibility
           </Button>
         }

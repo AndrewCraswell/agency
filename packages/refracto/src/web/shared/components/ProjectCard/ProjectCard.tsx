@@ -1,10 +1,11 @@
-import { Body1, Button, Card, CardFooter, Subtitle2, tokens } from "@fluentui/react-components"
+import { Body1, Card, CardFooter, Link, mergeClasses, Subtitle2 } from "@fluentui/react-components"
 import { Clock20Regular, Image20Regular } from "@fluentui/react-icons"
 import type { ReactNode } from "react"
 import { plural } from "../../../../plural.ts"
 import type { ProjectSummary } from "../../../../review/model.ts"
 import { useAge } from "../../hooks/useAge.ts"
-import { useOpenProject } from "../../hooks/useOpenProject.ts"
+import { useProjectLink } from "../../hooks/useProjectLink.ts"
+import { useCoverLinkStyles } from "../CoverLink/CoverLink.styles.ts"
 import { Desk } from "../Desk/Desk.tsx"
 import { ProjectBadge } from "../ProjectBadge/ProjectBadge.tsx"
 import { useProjectCardStyles } from "./ProjectCard.styles.ts"
@@ -20,44 +21,33 @@ export interface ProjectCardProps {
 
 const DESK_HEIGHT = 128
 
-/** A card that people can click gives its text one color. Only an inline style wins over that. */
-const QUIET = { color: tokens.colorNeutralForeground2 }
-
 export function ProjectCard({ project, tint, badge }: ProjectCardProps) {
   const classes = useProjectCardStyles()
-  const openProject = useOpenProject()
+  const cover = useCoverLinkStyles()
+  const link = useProjectLink(project)
   const ageOf = useAge()
   const { name, pictures, storyCount, newestRun } = project
 
-  const handleOpen = () => openProject(project)
-
   return (
-    <Card aria-label={name} focusMode="off" className={classes.card} onClick={handleOpen}>
+    <Card aria-label={name} focusMode="off" className={mergeClasses(cover.card, classes.card)}>
       <Desk kind={name} tint={tint} height={DESK_HEIGHT}>
         <ProjectPictures pictures={pictures} />
       </Desk>
       <CardFooter className={classes.footer}>
         <span className={classes.line}>
-          <Button
-            appearance="transparent"
-            className={classes.title}
-            onClick={(event) => {
-              event.stopPropagation()
-              handleOpen()
-            }}
-          >
-            <Subtitle2 wrap={false} truncate>
+          <Link {...link} className={cover.link}>
+            <Subtitle2 block wrap={false} truncate className={classes.title}>
               {name}
             </Subtitle2>
-          </Button>
+          </Link>
           {badge === undefined ? <ProjectBadge project={project} /> : badge}
         </span>
         <span className={classes.line}>
-          <Body1 className={classes.fact} style={QUIET}>
+          <Body1 className={classes.fact}>
             <Image20Regular />
             {storyCount === null ? "No stories yet" : plural(storyCount, "story", "stories")}
           </Body1>
-          <Body1 className={classes.fact} style={QUIET}>
+          <Body1 className={classes.fact}>
             <Clock20Regular aria-label={newestRun ? "Last run" : undefined} />
             {newestRun ? ageOf(newestRun.startedAt) : "No run yet"}
           </Body1>

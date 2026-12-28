@@ -54,6 +54,7 @@ export async function createProject() {
           RunOptions,
           | "accessibilityCacheDir"
           | "blobs"
+          | "checks"
           | "farm"
           | "modes"
           | "onlyChangedSince"

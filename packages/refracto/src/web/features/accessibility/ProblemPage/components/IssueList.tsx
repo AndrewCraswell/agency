@@ -4,11 +4,10 @@ import { PictureList } from "../../../../shared/components/PictureList/PictureLi
 export interface IssueListProps {
   problems: readonly Problem[]
   current: OpenIssue
-  onOpen: (problemId: string, issueId: string) => void
 }
 
 /** Every open issue, under the problem it belongs to. */
-export function IssueList({ problems, current, onOpen }: IssueListProps) {
+export function IssueList({ problems, current }: IssueListProps) {
   return (
     <PictureList
       label="Issues"
@@ -23,7 +22,7 @@ export function IssueList({ problems, current, onOpen }: IssueListProps) {
           title: issue.component.name,
           subtitle: issue.story,
           isCurrent: issue === current,
-          onOpen: () => onOpen(problem.id, issue.id)
+          address: { to: "/accessibility/$problemId", params: { problemId: problem.id }, search: { issue: issue.id } }
         }))
       }))}
     />

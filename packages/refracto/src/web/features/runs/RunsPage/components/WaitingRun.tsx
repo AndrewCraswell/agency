@@ -1,4 +1,4 @@
-import { Button, Card, Subtitle1 } from "@fluentui/react-components"
+import { Button, Card, mergeClasses, Subtitle1 } from "@fluentui/react-components"
 import { useId } from "react"
 import type { RunSummary } from "../../../../../review/model.ts"
 import { useCoverLinkStyles } from "../../../../shared/components/CoverLink/CoverLink.styles.ts"
@@ -32,7 +32,7 @@ export function WaitingRun({ run }: WaitingRunProps) {
   const age = ageOf(run.startedAt)
 
   return (
-    <Card aria-label={run.title} focusMode="off" className={classes.card}>
+    <Card aria-label={run.title} focusMode="off" className={mergeClasses(cover.card, classes.card)}>
       <span className={classes.pictures} style={{ background: tintOf(run.preview[0]?.kind ?? "Actions") }}>
         <PictureSpread
           sheets={sheetsOf(run.preview).map(({ picture }) => ({ picture }))}

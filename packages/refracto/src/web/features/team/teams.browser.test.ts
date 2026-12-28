@@ -63,13 +63,13 @@ describe("an organization's teams", () => {
     const { page } = await openApp("/team")
     await page.getByRole("tab", { name: "Teams" }).click()
     await page.getByRole("searchbox", { name: "Find a team" }).fill("pay")
-    await expect.poll(isShown(page.getByRole("button", { name: "Booking" }))).toBe(false)
+    await expect.poll(isShown(page.getByRole("link", { name: "Booking" }))).toBe(false)
 
-    await page.getByRole("button", { name: "Payments" }).click()
+    await page.getByRole("link", { name: "Payments" }).click()
     await expect.poll(isShown(page.getByRole("heading", { level: 1, name: "Payments" }))).toBe(true)
 
-    await page.getByRole("button", { name: "Back to teams" }).click()
-    await expect.poll(isShown(page.getByRole("button", { name: "Booking" }))).toBe(true)
+    await page.getByRole("link", { name: "Back to teams" }).click()
+    await expect.poll(isShown(page.getByRole("link", { name: "Booking" }))).toBe(true)
   })
 
   it("stay out of the way where they aren’t available", async () => {
@@ -246,7 +246,7 @@ describe("one team", () => {
     await page.getByRole("option", { name: "Everyone at Contoso" }).click()
     await page.getByRole("button", { name: "Delete team" }).click()
 
-    await expect.poll(isShown(page.getByRole("button", { name: "Booking" }))).toBe(true)
+    await expect.poll(isShown(page.getByRole("link", { name: "Booking" }))).toBe(true)
     expect(await source.loadOrganizationTeam("design-systems")).toBeNull()
     expect(await source.loadProjectDetails()).toMatchObject({ teamIds: [], isOpenToEveryone: true })
   })

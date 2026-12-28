@@ -1,11 +1,11 @@
 import { Body1, Button, mergeClasses, Subtitle1 } from "@fluentui/react-components"
 import { useMediaQuery } from "@mantine/hooks"
-import { useNavigate } from "@tanstack/react-router"
 import { useId } from "react"
 import { plural } from "../../../../../plural.ts"
 import type { TeamProjects } from "../../../../../review/model.ts"
 import { isNamed } from "../../../../../review/projects.ts"
 import { AvatarStack } from "../../../../shared/components/AvatarStack/AvatarStack.tsx"
+import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { PHONE_QUERY } from "../../../../shared/media.ts"
 import { ProjectGrid } from "../../components/ProjectGrid.tsx"
 import { describeTeamLook } from "../../describeTeamLook.ts"
@@ -24,22 +24,23 @@ const MOST_COLUMNS = 3
 /** One team with its first projects, on the team's own color. */
 export function TeamBlock({ team, headingLevel, filter }: TeamBlockProps) {
   const classes = useTeamBlockStyles()
-  const navigate = useNavigate()
   const headingId = useId()
   // There, the way to the rest comes after the first projects.
   const isPhone = useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false })
   const { id, people, repositoryCount, projectCount, projects } = team
   const { label, tint } = describeTeamLook(team)
 
-  function handleShowAll() {
+  const teamLink = usePageLink({
+    to: "/projects/teams/$teamId",
+    params: { teamId: id },
     // The team's page only looks for projects, so it shows all of them when the team itself has this name.
-    const search = filter && !isNamed(team.name, filter) ? { filter } : {}
-
-    void navigate({ to: "/projects/teams/$teamId", params: { teamId: id }, search })
-  }
+    search: filter && !isNamed(team.name, filter) ? { filter } : {}
+  })
 
   const showAll = projectCount > projects.length && (
-    <Button onClick={handleShowAll}>Show all {plural(projectCount, "project")}</Button>
+    <Button as="a" {...teamLink}>
+      Show all {plural(projectCount, "project")}
+    </Button>
   )
 
   return (

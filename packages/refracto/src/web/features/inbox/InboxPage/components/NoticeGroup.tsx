@@ -1,6 +1,5 @@
 import { Button, Caption1Strong, List } from "@fluentui/react-components"
 import { MailCheckmark20Regular } from "@fluentui/react-icons"
-import { useNavigate } from "@tanstack/react-router"
 import { useId, useState } from "react"
 import { useSetNoticesUnreadMutation } from "../../../../shared/api/reviewApi.ts"
 import { Hint } from "../../../../shared/components/Hint/Hint.tsx"
@@ -22,7 +21,6 @@ const FEW = 4
 export function NoticeGroup({ group, currentId, now }: NoticeGroupProps) {
   const classes = useNoticeGroupStyles()
   const id = useId()
-  const navigate = useNavigate()
   const save = useSave()
   const [isExpanded, setIsExpanded] = useState(false)
   const [setNoticesUnread] = useSetNoticesUnreadMutation()
@@ -52,7 +50,7 @@ export function NoticeGroup({ group, currentId, now }: NoticeGroupProps) {
           </Hint>
         )}
       </div>
-      <List aria-labelledby={id} navigationMode="items" className={classes.list}>
+      <List aria-labelledby={id} className={classes.list}>
         {shown.map((notice) => (
           <NoticeItem
             key={notice.id}
@@ -60,7 +58,6 @@ export function NoticeGroup({ group, currentId, now }: NoticeGroupProps) {
             isCurrent={notice.id === currentId}
             // A day that isn't today already says when it was.
             age={!isDay || title === "Today" ? formatAge(notice.createdAt, now) : null}
-            onOpen={() => navigate({ to: "/inbox/$noticeId", params: { noticeId: notice.id }, search: true })}
           />
         ))}
       </List>
