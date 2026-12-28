@@ -2,6 +2,7 @@ import { githubAccounts } from "@better-apps/refracto/adapters/github/accounts"
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import { accessByRepository } from "./accessByRepository.ts"
+import { companyPages } from "./companyPages.ts"
 import { companyRecords, type D1Database } from "./companyRecords.ts"
 import { withConnectedAccounts } from "./connectedAccounts.ts"
 import { connectWorkos } from "./connectWorkos.ts"
@@ -212,6 +213,7 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
     }),
     details: projectDetails({ records, members, hosts, onChange: projects.forget }),
     companies: newCompanies({ workos, records }),
+    company: companyPages({ workos, records, members }),
     async findProject(asked) {
       const id = asked ?? firstProject
 

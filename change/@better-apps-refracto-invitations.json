@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Let someone without an account sign in with their invitation.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

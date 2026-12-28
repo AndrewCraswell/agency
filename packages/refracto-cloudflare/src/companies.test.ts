@@ -5,6 +5,7 @@ import type { CompanyProjects, ProjectChange, ProjectSummary } from "@better-app
 import type { WorkOS } from "@workos-inc/node"
 import { createEmulator, type Emulator } from "@workos/emulate"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { companyPages } from "./companyPages.ts"
 import { companyRecords, type CompanyRecords } from "./companyRecords.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createCompany } from "./createCompany.ts"
@@ -16,6 +17,7 @@ import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import { repositoriesWith } from "./fixtures/repositories.ts"
 import { image, picture, run } from "./fixtures/shopRun.ts"
 import { hostedProjects } from "./hostedProjects.ts"
+import { letInvitedSignIn } from "./invitationLink.ts"
 import { listCompanies } from "./listCompanies.ts"
 import { newCompanies } from "./newCompanies.ts"
 import { newProjects } from "./newProjects.ts"
@@ -33,6 +35,7 @@ const STORYBOOK_RUN = "2026-01-07T12-00-00-000Z"
 /** When the project's other run started. */
 const EARLIER = "2025-12-31T00:00:00.000Z"
 const FIVE_MINUTES = 5 * 60_000
+const DAY_MS = 24 * 60 * 60_000
 const NO_PROJECT = { message: "There is no such project, or you can’t open it." }
 
 let emulator: Emulator
@@ -179,7 +182,8 @@ function openDashboard() {
       }
     }),
     details: projectDetails({ records, members, hosts, onChange: projects.forget }),
-    companies: newCompanies({ workos, records })
+    companies: newCompanies({ workos, records }),
+    company: companyPages({ workos, records, members })
   })
 }
 
@@ -598,6 +602,74 @@ describe("someone who loses their access", () => {
     rights.delete("ada at git/shop")
     dashboard = openDashboard()
     expect(await open("ada", shop)).toBe(404)
+  })
+})
+
+describe("someone who has signed in with an invitation", () => {
+  /** WorkOS already counts them as working there then. */
+  async function inviteAndSignIn(name: string, role: Role) {
+    const answer = await send("ada", `/projects/${shop}/api/company/people`, "POST", {
+      emails: [emailOf(name)],
+      role,
+      teamIds: [],
+      projectId: null
+    })
+
+    expect(answer.status).toBe(200)
+    const { data } = await workos.userManagement.listInvitations({ email: emailOf(name) })
+    const { token } = data.find(({ state }) => state === "pending")!
+    await letInvitedSignIn(workos, token)
+    const { workosOrganizationId } = (await records.findProject(shop))!
+    expect(await workosMembers(workos).findRole(people.get(name)!, workosOrganizationId)).toBe(role)
+
+    return token
+  }
+
+  /** Every address that says something about the company. The two lists only leave it out. */
+  async function look(name: string) {
+    const inProject = ["runs", "project", "company", "company/people", "company/projects", "teams"]
+    const pages = await Promise.all(inProject.map((page) => ask(name, `/projects/${shop}/api/${page}`)))
+    const settings = await ask(name, `/projects/${shop}/api/project/details`)
+    const [list, options] = await Promise.all(["/api/projects", "/api/new-project"].map((path) => ask(name, path)))
+    const { companies } = await options!.json()
+
+    return {
+      pages: [...pages, settings].map(({ status }) => status),
+      listed: (await list!.json()).length,
+      canCreateIn: companies.map((company: { name: string }) => company.name)
+    }
+  }
+
+  it("is only in the company once they have joined", async () => {
+    const token = await inviteAndSignIn("kim", "admin")
+
+    expect(await look("kim")).toEqual({ pages: [404, 404, 404, 404, 404, 404, 404], listed: 0, canCreateIn: [] })
+    expect(await approve("kim", shop)).toBe(404)
+    expect((await send("kim", `/projects/${shop}/api/company/people`, "POST")).status).toBe(404)
+
+    expect((await send("kim", `/api/invitations/${token}/accept`, "POST")).status).toBe(200)
+
+    expect(await look("kim")).toEqual({
+      pages: [200, 200, 200, 200, 200, 200, 200],
+      listed: 1,
+      canCreateIn: ["Contoso"]
+    })
+  })
+
+  it("stays out after the last day of the invitation", async () => {
+    const token = await inviteAndSignIn("kim", "reviewer")
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 8 * DAY_MS })
+
+    expect((await send("kim", `/api/invitations/${token}/accept`, "POST")).status).toBe(410)
+    expect(await look("kim")).toEqual({ pages: [404, 404, 404, 404, 404, 404, 404], listed: 0, canCreateIn: [] })
+  })
+
+  it("can still come through the repository, as before the invitation", async () => {
+    rights.set("kim at git/shop", CAN_PUSH)
+    await inviteAndSignIn("kim", "viewer")
+
+    expect(await open("kim", shop)).toBe(200)
+    expect((await ask("kim", `/projects/${shop}/api/company/people`)).status).toBe(404)
   })
 })
 
@@ -1072,14 +1144,15 @@ describe("setting up a company", () => {
     expect(await (await ask("kim", "/api/projects")).json()).toEqual([])
   })
 
-  it("lets nobody join a company yet", async () => {
+  it("lets nobody join a company without an invitation", async () => {
     const answers = await Promise.all([
       ask("kim", "/api/new-company?invitation=one"),
       send("kim", `/api/companies/${contoso}/join`, "POST"),
       send("kim", "/api/invitations/one/accept", "POST")
     ])
 
-    expect(answers.map(({ status }) => status)).toEqual([501, 501, 501])
+    expect(answers.map(({ status }) => status)).toEqual([200, 501, 410])
+    expect(await answers[0].json()).toEqual({ invitation: { state: "expired" }, companies: [] })
     expect(await (await ask("kim", "/api/projects")).json()).toEqual([])
   })
 

@@ -4,6 +4,7 @@ import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
 import {
   deletedProjects,
   guests,
+  invitations,
   organizations,
   people,
   projects,
@@ -52,6 +53,11 @@ export interface Person {
   id: string
   email: string
 }
+
+type NewInvitation = typeof invitations.$inferSelect
+
+/** Someone who was invited and hasn't joined yet. */
+export type Invited = NewInvitation & { organizationName: string }
 
 interface NewTeam {
   organizationId: string
@@ -121,6 +127,17 @@ export function companyRecords(database: D1Database) {
       )
     )
 
+  /** Whether they haven't answered an invitation to this company. It also counts after its last day. */
+  const isInvitedTo = (organizationId: AnySQLiteColumn, { email }: Person) =>
+    isTrue(
+      exists(
+        orm
+          .select({ id: invitations.id })
+          .from(invitations)
+          .where(and(eq(invitations.organizationId, organizationId), eq(invitations.email, inSmallLetters(email))))
+      )
+    )
+
   const isInvitationOf = ({ email }: Person) =>
     and(eq(guests.projectId, projects.id), eq(guests.email, inSmallLetters(email)))
 
@@ -141,6 +158,7 @@ export function companyRecords(database: D1Database) {
 
     return {
       isRemoved: isRemovedFrom(projects.organizationId, person),
+      isInvited: isInvitedTo(projects.organizationId, person),
       isOpenToEveryone: projects.isOpenToEveryone,
       isInAudience: isTrue(sql`${projects.isOpenToEveryone} or ${exists(team)}`),
       guestRole: guests.role
@@ -179,11 +197,15 @@ export function companyRecords(database: D1Database) {
       return added?.id ?? null
     },
 
-    /** Reads the companies with these IDs at WorkOS, except for those that removed this person, and all of their teams. */
+    /**
+     * Reads the companies with these IDs at WorkOS, and all of their teams. Leaves out those that removed this person, and those
+     * whose invitation they haven't answered.
+     */
     async findEmployers(person: Person, workosIds: readonly string[]) {
       const isEmployer = and(
         isOneOf(organizations.workosId, workosIds),
-        sql`not ${isRemovedFrom(organizations.id, person)}`
+        sql`not ${isRemovedFrom(organizations.id, person)}`,
+        sql`not ${isInvitedTo(organizations.id, person)}`
       )
 
       const [companies, itsTeams] = await orm.batch([
@@ -377,7 +399,7 @@ export function companyRecords(database: D1Database) {
      * they can't open, with what decides their role there. Everything comes from one trip to the database.
      */
     async findCompanies(person: Person, workosIds: readonly string[]) {
-      const invitations = orm
+      const guestProjects = orm
         .select({ id: guests.projectId })
         .from(guests)
         .where(eq(guests.email, inSmallLetters(person.email)))
@@ -390,7 +412,7 @@ export function companyRecords(database: D1Database) {
       const inviting = orm
         .select({ id: projects.organizationId })
         .from(projects)
-        .where(inArray(projects.id, invitations))
+        .where(inArray(projects.id, guestProjects))
 
       // The first few people of each team, by name.
       const ranked = orm
@@ -415,7 +437,8 @@ export function companyRecords(database: D1Database) {
             id: organizations.id,
             workosId: organizations.workosId,
             name: organizations.name,
-            isRemoved: isRemovedFrom(organizations.id, person)
+            isRemoved: isRemovedFrom(organizations.id, person),
+            isInvited: isInvitedTo(organizations.id, person)
           })
           .from(organizations)
           .where(or(inArray(organizations.id, employers), inArray(organizations.id, inviting)))
@@ -435,7 +458,7 @@ export function companyRecords(database: D1Database) {
           .from(projects)
           .leftJoin(guests, isInvitationOf(person))
           .leftJoin(projectStates, eq(projectStates.projectId, projects.id))
-          .where(or(inArray(projects.organizationId, employers), inArray(projects.id, invitations)))
+          .where(or(inArray(projects.organizationId, employers), inArray(projects.id, guestProjects)))
           .orderBy(byName(projects.name), projects.id),
         // Someone who can open every project doesn't work on all of them, so a team with all projects isn't here.
         orm
@@ -478,6 +501,97 @@ export function companyRecords(database: D1Database) {
 
     async deleteTeam(organizationId: string, teamId: string) {
       await orm.delete(teams).where(and(eq(teams.organizationId, organizationId), eq(teams.id, teamId)))
+    },
+
+    /** Every team of the company by name, with everyone who is in it. */
+    async listTeams(organizationId: string, userId: string) {
+      const isOwn = eq(teams.organizationId, organizationId)
+
+      const [itsTeams, places] = await orm.batch([
+        orm
+          .select({
+            id: teams.id,
+            name: teams.name,
+            position: positionInCompany,
+            hasAllProjects: teams.hasAllProjects
+          })
+          .from(teams)
+          .where(isOwn)
+          .orderBy(byName(teams.name), teams.id),
+        orm
+          .select({ teamId: teamPeople.teamId, userId: teamPeople.userId })
+          .from(teamPeople)
+          .innerJoin(teams, eq(teams.id, teamPeople.teamId))
+          .where(isOwn)
+      ])
+
+      const placesOf = Map.groupBy(places, ({ teamId }) => teamId)
+
+      return itsTeams.map((team) => {
+        const userIds = (placesOf.get(team.id) ?? []).map((place) => place.userId)
+
+        return { ...team, userIds, isMine: userIds.includes(userId) }
+      })
+    },
+
+    /** Someone who is invited to the same company again only keeps the new invitation. */
+    async saveInvitation({ id, organizationId, email, ...choices }: NewInvitation) {
+      const { role, teamIds, invitedBy, expiresAt } = choices
+      const set = { id, role, teamIds, invitedBy, expiresAt }
+
+      await orm
+        .insert(invitations)
+        .values({ ...set, organizationId, email: inSmallLetters(email) })
+        .onConflictDoUpdate({ target: [invitations.organizationId, invitations.email], set })
+    },
+
+    /** Returns null when someone took it back, and once the person has joined. */
+    async findInvitation(id: string): Promise<Invited | null> {
+      const found = await orm
+        .select({ invitation: invitations, organizationName: organizations.name })
+        .from(invitations)
+        .innerJoin(organizations, eq(organizations.id, invitations.organizationId))
+        .where(eq(invitations.id, id))
+        .get()
+
+      return found ? { ...found.invitation, organizationName: found.organizationName } : null
+    },
+
+    async listInvitations(organizationId: string) {
+      return orm
+        .select()
+        .from(invitations)
+        .where(eq(invitations.organizationId, organizationId))
+        .orderBy(invitations.email)
+    },
+
+    async deleteInvitation(id: string) {
+      await orm.delete(invitations).where(eq(invitations.id, id))
+    },
+
+    /** Puts someone into the teams that are still there. They can come back after an admin removed them. */
+    async acceptInvitation({ id, organizationId, teamIds }: NewInvitation, person: Person & { name: string }) {
+      const itsTeams = orm
+        .select({ teamId: teams.id, userId: sql`${person.id}`.as("user_id") })
+        .from(teams)
+        .where(and(eq(teams.organizationId, organizationId), isOneOf(teams.id, teamIds)))
+
+      await orm.batch([
+        orm
+          .delete(removedPeople)
+          .where(
+            and(
+              eq(removedPeople.organizationId, organizationId),
+              or(eq(removedPeople.userId, person.id), eq(removedPeople.email, inSmallLetters(person.email)))
+            )
+          ),
+        orm.insert(teamPeople).select(itsTeams).onConflictDoNothing(),
+        orm
+          .insert(people)
+          .values({ id: person.id, name: person.name })
+          .onConflictDoUpdate({ target: people.id, set: { name: person.name } }),
+        orm.delete(invitations).where(eq(invitations.id, id))
+      ])
     },
 
     async inviteGuest(projectId: string, email: string, role: "reviewer" | "viewer") {
