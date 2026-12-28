@@ -47,6 +47,8 @@ const stopCountdown = () => {
   )
 }
 
+const NO_ACCOUNT = "There’s no account for this email address. Ask your company’s admin to invite you."
+
 const byEmail = { url: "/sign-in?by=email" }
 
 export const SignedOut: Story = {}
@@ -68,6 +70,8 @@ export const LeavingForGoogle: Story = {
 
 export const Interrupted: Story = { parameters: { url: "/sign-in?problem=interrupted" } }
 
+export const NoAccount: Story = { parameters: { url: "/sign-in?problem=no-account" } }
+
 export const NotWorking: Story = { parameters: { url: "/sign-in?problem=unavailable" } }
 
 export const WithEmail: Story = { parameters: byEmail }
@@ -77,6 +81,14 @@ export const NoEmailAddress: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(await canvas.findByLabelText("Email address"), "alex{Enter}")
     await canvas.findByText("Enter a valid email address.")
+  }
+}
+
+export const NoAccountForEmail: Story = {
+  parameters: { ...byEmail, signIn: answering("/auth/code", () => refuse(403, NO_ACCOUNT)) },
+  play: async (context) => {
+    await sendCode(context)
+    await context.canvas.findByText(NO_ACCOUNT)
   }
 }
 

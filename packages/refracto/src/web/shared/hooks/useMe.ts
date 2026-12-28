@@ -6,10 +6,14 @@ export function useMe() {
   const { data } = useGetProjectQuery()
   const me = data?.me ?? null
 
+  /** A company's list knows people by another ID than their reviews do, and both have the address. */
+  const isMe = (person: Person | null | undefined) =>
+    Boolean(person && me && (person.id === me.id || (person.email !== null && person.email === me.email)))
+
   return {
     me,
-    isMe: (person: Person | null | undefined) => Boolean(person && person.id === me?.id),
+    isMe,
     /** People see themselves as "You". */
-    nameOf: (person: Person) => (person.id === me?.id ? "You" : person.name)
+    nameOf: (person: Person) => (isMe(person) ? "You" : person.name)
   }
 }

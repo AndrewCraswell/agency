@@ -28,7 +28,7 @@ let design: string
 let payments: string
 
 /** What a page sends. */
-type Body = Readonly<Record<string, string | null | readonly string[]>>
+type Body = Readonly<Record<string, boolean | string | null | readonly string[]>>
 
 const openBrowser = () => openBrowserAt(ADDRESS)
 
@@ -176,7 +176,7 @@ it("brings someone without an account from their email into the company and its 
 
   expect(opened.headers.get("location")).toBe(`${ADDRESS}/companies/new?invitation=${token}`)
   expect(await readOptions(kim, token)).toEqual({
-    invitation: { state: "open", id: token, company: "Contoso", invitedBy: "ada", role: "viewer" },
+    invitation: { state: "open", id: token, company: "Contoso", project: null, invitedBy: "ada", role: "viewer" },
     companies: []
   })
   // They haven't decided yet, so they are still on the list as invited.
@@ -220,7 +220,7 @@ it("keeps an invitation for its own address, whoever tries it first", async () =
   const eve = await signIn(openBrowser(), emailOf("eve"), linkOf(token))
 
   expect(await readOptions(eve, token)).toEqual({
-    invitation: { state: "forSomeoneElse", company: "Contoso" },
+    invitation: { state: "forSomeoneElse", company: "Contoso", project: null },
     companies: []
   })
   const refused = await accept(eve, token)
@@ -344,10 +344,11 @@ describe("inviting", () => {
         ada,
         Array.from({ length: 51 }, (_, index) => `person-${index}`)
       ),
-      await invite(ada, ["zoe"], { projectId: shop })
+      await invite(ada, ["zoe"], { projectId: shop, role: "admin" }),
+      await invite(ada, ["zoe"], { projectId: "gone" })
     ]
 
-    expect(answers.map(({ status }) => status)).toEqual([409, 409, 409, 400, 400, 400, 501])
+    expect(answers.map(({ status }) => status)).toEqual([409, 409, 409, 400, 400, 400, 400, 409])
     expect(await answers[0]!.json()).toEqual({ message: "kim@contoso.example is on the list already." })
     expect(namesIn(await listPeople(ada))).toEqual([emailOf("kim"), "ada", "bob"])
   })
@@ -647,7 +648,7 @@ describe("changing people", () => {
     expect((await change(ada, me.id, { role: "viewer" })).status).toBe(200)
     expect(meanwhile.map(({ status }) => status)).toEqual([409, 409])
     expect(await meanwhile[0]!.json()).toEqual({
-      message: "Someone else is changing people right now. Try again in a moment."
+      message: "Someone else is changing the company right now. Try again in a moment."
     })
     const last = await change(bob, other.id, { role: "viewer" })
     expect(await last.json()).toEqual({ message: "Make someone else an admin first." })
@@ -745,5 +746,352 @@ describe("changing people", () => {
 
     expect(answers.map(({ status }) => status)).toEqual([400, 400, 409, 404, 403, 403])
     expect(await findInvited(ada, "bob")).toMatchObject({ role: "reviewer", teams: [{ id: design }] })
+  })
+})
+
+describe("teams", () => {
+  const inTeam = (path: string) => inShop(`/teams/${path}`)
+  const readTeam = async (browser: Browser, id: string) => (await send(browser, inTeam(id))).json()
+
+  it("shows who is in a team, and what they can open", async () => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+
+    expect(await readTeam(ada, design)).toMatchObject({
+      id: design,
+      name: "Design",
+      company: "Contoso",
+      isMine: false,
+      people: [{ person: { name: "bob", email: emailOf("bob") }, role: "reviewer" }],
+      hasAllProjects: false,
+      projects: [{ id: shop, name: "shop", approval: "can", isOnlyHere: false }],
+      canChange: true
+    })
+    expect(await readTeam(ada, payments)).toMatchObject({ people: [], projects: [{ name: "plans", isOnlyHere: true }] })
+    expect(await readTeam(bob, design)).toMatchObject({ isMine: true, canChange: false })
+    // Its name could tell Bob about a project that he can't open.
+    expect((await send(bob, inTeam(payments))).status).toBe(404)
+    expect((await send(ada, inTeam("gone"))).status).toBe(404)
+  })
+
+  it("makes a team with people and projects", async () => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+    const zoe = await addPerson("zoe", "viewer")
+    const team = { name: " Loyalty ", personIds: [zoe], projectIds: [shop] }
+
+    const made = await send(ada, inShop("/teams"), "POST", team)
+    expect(made.status).toBe(200)
+    const { teamId } = await made.json()
+
+    expect(await readTeam(ada, teamId)).toMatchObject({
+      name: "Loyalty",
+      people: [{ person: { name: "zoe" }, role: "viewer" }],
+      projects: [{ id: shop }]
+    })
+    // She has never signed in.
+    expect(await (await send(ada, inShop("/teams"))).json()).toMatchObject({
+      teams: [{ name: "Design" }, { name: "Loyalty", people: [{ name: "zoe" }] }, { name: "Payments" }]
+    })
+
+    const answers = [
+      await send(ada, inShop("/teams"), "POST", { ...team, name: "design" }),
+      await send(ada, inShop("/teams"), "POST", { ...team, name: " " }),
+      await send(ada, inShop("/teams"), "POST", { ...team, name: "A", personIds: ["user_nobody"] }),
+      await send(ada, inShop("/teams"), "POST", { ...team, name: "A", projectIds: ["gone"] }),
+      await send(bob, inShop("/teams"), "POST", { ...team, name: "A" })
+    ]
+
+    expect(answers.map(({ status }) => status)).toEqual([409, 400, 409, 409, 403])
+    expect(await answers[0]!.json()).toEqual({ message: "There is already a team called design." })
+  })
+
+  it("only gives a name to one of two teams that are made at once", async () => {
+    const ada = await signInAs("ada")
+    const make = (name: string) => send(ada, inShop("/teams"), "POST", { name, personIds: [], projectIds: [] })
+    const addTeam = records.addTeam.bind(records)
+    const meanwhile: Response[] = []
+
+    vi.spyOn(records, "addTeam").mockImplementationOnce(async (team) => {
+      meanwhile.push(await make("MOBILE"))
+
+      return addTeam(team)
+    })
+
+    expect((await make("Mobile")).status).toBe(200)
+    expect(meanwhile.map(({ status }) => status)).toEqual([409])
+    expect((await make("MOBILE")).status).toBe(409)
+  })
+
+  it("renames a team, but not to a name that is taken", async () => {
+    const ada = await signInAs("ada")
+
+    expect((await send(ada, inTeam(design), "PATCH", { name: "Payments" })).status).toBe(409)
+    // Its own name isn't taken.
+    expect((await send(ada, inTeam(design), "PATCH", { name: "DESIGN" })).status).toBe(200)
+    expect(await readTeam(ada, design)).toMatchObject({ name: "DESIGN" })
+  })
+
+  it("lets people in and out, and everyone can leave", async () => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+    const bobId = (await findInvited(ada, "bob")).id
+    const adaId = (await findInvited(ada, "ada")).id
+    const plans = (await (await send(ada, inShop("/company/projects"))).json())[0].id
+
+    const seesPlans = async () =>
+      (await readTeam(bob, payments)).projects?.some(({ id }: { id: string }) => id === plans)
+
+    expect(await seesPlans()).toBeUndefined()
+    expect((await send(ada, inTeam(`${payments}/people`), "POST", { personIds: [bobId, adaId] })).status).toBe(200)
+    expect((await send(ada, inTeam(`${payments}/people`), "POST", { personIds: [bobId] })).status).toBe(200)
+    expect(await seesPlans()).toBe(true)
+
+    expect((await send(bob, inTeam(`${payments}/people/${adaId}`), "DELETE")).status).toBe(403)
+    expect((await send(bob, inTeam(`${payments}/people/${bobId}`), "DELETE")).status).toBe(200)
+    expect(await seesPlans()).toBeUndefined()
+    expect((await send(ada, inTeam(`${payments}/people/${adaId}`), "DELETE")).status).toBe(200)
+    expect(await readTeam(ada, payments)).toMatchObject({ people: [] })
+
+    // Someone who is only invited isn't in the company yet.
+    await invite(ada, ["kim"])
+    const { id } = await findInvited(ada, "kim")
+    expect((await send(ada, inTeam(`${payments}/people`), "POST", { personIds: [id] })).status).toBe(409)
+    expect((await send(ada, inTeam(`${payments}/people`), "POST", { personIds: [] })).status).toBe(400)
+  })
+
+  it("gives a team projects, and takes them away", async () => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+    const plans = (await (await send(ada, inShop("/company/projects"))).json())[0].id
+    const path = inTeam(`${design}/projects`)
+
+    expect((await send(ada, path, "POST", { projectIds: [plans, shop] })).status).toBe(200)
+    expect(await readTeam(bob, design)).toMatchObject({
+      projects: [{ name: "plans", isOnlyHere: false }, { id: shop }]
+    })
+    expect((await send(ada, `${path}/${plans}`, "DELETE")).status).toBe(200)
+    expect(await readTeam(bob, design)).toMatchObject({ projects: [{ id: shop }] })
+
+    const answers = [
+      await send(ada, path, "POST", { projectIds: ["gone"] }),
+      await send(ada, `${path}/${shop}`, "PATCH", { approval: "must" }),
+      await send(bob, path, "POST", { projectIds: [plans] }),
+      await send(bob, `${path}/${shop}`, "DELETE")
+    ]
+
+    expect(answers.map(({ status }) => status)).toEqual([409, 501, 403, 403])
+  })
+
+  it.each([
+    ["admins", 404],
+    ["everyone", 200]
+  ])("leaves the projects of a deleted team to %s", async (opensTo, status) => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+    const plans = (await (await send(ada, inShop("/company/projects"))).json())[0].id
+    // This one also has another team, so nobody opens it to everyone.
+    const shared = await addProject("shared", contoso, false)
+    await records.addTeamProjects(contoso, payments, [shared])
+    await records.addTeam({ organizationId: contoso, name: "Others", projects: [shared] })
+
+    expect((await send(bob, inTeam(payments), "DELETE", { opensTo })).status).toBe(403)
+    expect((await send(ada, inTeam(payments), "DELETE", {})).status).toBe(400)
+    expect((await send(ada, inTeam(payments), "DELETE", { opensTo })).status).toBe(200)
+
+    expect((await send(ada, inTeam(payments))).status).toBe(404)
+    expect((await send(bob, `/projects/${plans}/api/teams`)).status).toBe(status)
+    const bobId = (await findInvited(ada, "bob")).id
+
+    const open = async (id: string) =>
+      (await records.findGrants(id, { id: bobId, email: emailOf("bob") }))?.isInAudience
+
+    expect(await open(plans)).toBe(status === 200)
+    expect(await open(shared)).toBe(false)
+  })
+
+  it("also leaves the projects of a deleted team that could open every project", async () => {
+    const ada = await signInAs("ada")
+    const all = await records.addTeam({ organizationId: contoso, name: "All", hasAllProjects: true })
+    const secret = await addProject("secret", contoso, false)
+
+    expect(await readTeam(ada, all)).toMatchObject({
+      hasAllProjects: true,
+      projects: expect.arrayContaining([
+        expect.objectContaining({ id: secret, isOnlyHere: true }),
+        expect.objectContaining({ id: shop, isOnlyHere: false })
+      ])
+    })
+
+    await send(ada, inTeam(all), "DELETE", { opensTo: "everyone" })
+    expect(await records.findProject(secret)).toMatchObject({ isOpenToEveryone: true })
+  })
+
+  it("finds people in the company by name", async () => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+    await invite(ada, ["bobby"])
+    const plans = (await (await send(ada, inShop("/company/projects"))).json())[0].id
+
+    const find = async (project: string, text: string, browser = bob) =>
+      (await send(browser, `/projects/${project}/api/people?text=${text}`)).json()
+
+    expect(await find(shop, "BO")).toMatchObject({
+      people: [{ name: "bob", email: emailOf("bob"), canOpenProject: true }],
+      groups: [],
+      count: 1
+    })
+    expect(await find(shop, "")).toMatchObject({ people: [{ name: "ada" }, { name: "bob" }], count: 2 })
+    expect(await find(plans, "", ada)).toMatchObject({ people: [{ canOpenProject: true }, { canOpenProject: false }] })
+  })
+})
+
+describe("guests", () => {
+  let plans: string
+
+  const change = (browser: Browser, id: string, choices: Body) =>
+    send(browser, inShop(`/company/people/${id}`), "PATCH", choices)
+
+  const remove = (browser: Browser, id: string) => send(browser, inShop(`/company/people/${id}`), "DELETE")
+
+  /** What Refracto's own database says. The dashboard asks it about everything in a project. */
+  const canOpen = async (project: string, name: string) => {
+    const [account] = (await workos.userManagement.listUsers({ email: emailOf(name) })).data
+    const grants = await records.findGrants(project, { id: account!.id, email: emailOf(name) })
+
+    return grants?.guestRole ?? null
+  }
+
+  async function join(ada: Browser, name: string, choices: Body = {}) {
+    expect((await invite(ada, [name], { projectId: plans, ...choices })).status).toBe(200)
+    const token = await readToken(name)
+    const browser = await signIn(openBrowser(), emailOf(name), linkOf(token))
+    expect((await accept(browser, token)).status).toBe(200)
+
+    return browser
+  }
+
+  /** The real WorkOS refuses this, and its stand-in doesn't. */
+  const refuseAccounts = () =>
+    vi
+      .spyOn(workos.userManagement, "sendInvitation")
+      .mockRejectedValue(
+        new GenericServerException(400, "User already exists.", { code: "user_already_exists" }, "request")
+      )
+
+  beforeEach(async () => {
+    const { projects } = await records.findCompanies({ id: "nobody", email: "" }, [
+      (await records.findProject(shop))!.workosOrganizationId
+    ])
+
+    plans = projects.find(({ name }) => name === "plans")!.id
+  })
+
+  it("can open one project once they have joined, and nothing else of the company", async () => {
+    const ada = await signInAs("ada")
+    expect((await invite(ada, ["kim"], { projectId: plans, role: "viewer" })).status).toBe(200)
+
+    expect(await findInvited(ada, "kim")).toMatchObject({
+      name: null,
+      role: "viewer",
+      guestOf: { id: plans, name: "plans" },
+      joinedAt: null,
+      expiresAt: expect.any(String)
+    })
+
+    const token = await readToken("kim")
+    const kim = await signIn(openBrowser(), emailOf("kim"), linkOf(token))
+    expect(await canOpen(plans, "kim")).toBeNull()
+    expect(await readOptions(kim, token)).toMatchObject({
+      invitation: { state: "open", company: "Contoso", project: "plans" }
+    })
+    expect((await accept(kim, token)).status).toBe(200)
+
+    expect(await canOpen(plans, "kim")).toBe("viewer")
+    expect(await canOpen(shop, "kim")).toBeNull()
+    expect((await send(kim, `/projects/${plans}/api/company/people`)).status).toBe(404)
+    expect(
+      (await workos.userManagement.listOrganizationMemberships({ userId: (await findInvited(ada, "kim")).id })).data
+    ).toEqual([])
+    expect(await findInvited(ada, "kim")).toMatchObject({
+      name: emailOf("kim"),
+      teams: [],
+      guestOf: { id: plans, name: "plans" },
+      joinedAt: expect.any(String),
+      expiresAt: null
+    })
+    expect((await invite(ada, ["kim"])).status).toBe(409)
+  })
+
+  it("get another role, but no team, and aren't admins", async () => {
+    const ada = await signInAs("ada")
+    await join(ada, "kim")
+    await invite(ada, ["zoe"], { projectId: plans })
+    const [kim, zoe] = [await findInvited(ada, "kim"), await findInvited(ada, "zoe")]
+
+    for (const { id } of [kim, zoe]) {
+      expect((await change(ada, id, { role: "admin" })).status).toBe(409)
+      expect((await change(ada, id, { teamIds: [design] })).status).toBe(409)
+      expect((await change(ada, id, { role: "viewer" })).status).toBe(200)
+    }
+
+    expect(await canOpen(plans, "kim")).toBe("viewer")
+    expect(await findInvited(ada, "zoe")).toMatchObject({ role: "viewer", guestOf: { id: plans } })
+  })
+
+  it.each([true, false])("become members, also when an admin decides it before they join: %s", async (isBefore) => {
+    const ada = await signInAs("ada")
+    await invite(ada, ["kim"], { projectId: plans, role: "viewer" })
+    const token = await readToken("kim")
+    const kim = await signIn(openBrowser(), emailOf("kim"), linkOf(token))
+
+    const joining = () => accept(kim, token)
+    const makingMember = async () => change(ada, (await findInvited(ada, "kim")).id, { isGuest: false })
+    const [first, second] = isBefore ? [makingMember, joining] : [joining, makingMember]
+
+    expect((await first()).status).toBe(200)
+    expect((await second()).status).toBe(200)
+
+    expect(await findInvited(ada, "kim")).toMatchObject({ role: "viewer", guestOf: null, expiresAt: null })
+    expect((await send(kim, inShop("/company"))).status).toBe(200)
+    // Members need a team for this one.
+    expect(await canOpen(plans, "kim")).toBeNull()
+  })
+
+  it("lose the project when an admin removes them, or takes the invitation back", async () => {
+    const ada = await signInAs("ada")
+    await join(ada, "kim")
+    await invite(ada, ["zoe"], { projectId: plans })
+    const token = await readToken("zoe")
+    const zoe = await signIn(openBrowser(), emailOf("zoe"), linkOf(token))
+
+    expect((await remove(ada, (await findInvited(ada, "kim")).id)).status).toBe(200)
+    expect((await remove(ada, (await findInvited(ada, "zoe")).id)).status).toBe(200)
+
+    expect(await canOpen(plans, "kim")).toBeNull()
+    expect((await accept(zoe, token)).status).toBe(410)
+    expect(await canOpen(plans, "zoe")).toBeNull()
+    expect(namesIn(await listPeople(ada))).toEqual(["ada", "bob"])
+  })
+
+  it("need an email that WorkOS doesn't send when they have an account", async () => {
+    const ada = await signInAs("ada")
+    await invite(ada, ["zoe"], { projectId: plans })
+    await signIn(openBrowser(), emailOf("zoe"), linkOf(await readToken("zoe")))
+    refuseAccounts()
+
+    const answers = [
+      await invite(ada, ["kim"], { projectId: plans }),
+      await send(ada, inShop(`/company/people/${(await findInvited(ada, "zoe")).id}/invitation`), "POST")
+    ]
+
+    expect(answers.map(({ status }) => status)).toEqual([501, 501])
+    expect(namesIn(await listPeople(ada))).toEqual([emailOf("zoe"), "ada", "bob"])
+  })
+
+  it("stay out of the list for people who can't open their project, and go with it", async () => {
+    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
+    await join(ada, "kim")
+    await invite(ada, ["zoe"], { projectId: plans })
+
+    expect(namesIn(await listPeople(ada))).toEqual([emailOf("zoe"), "ada", "bob", emailOf("kim")])
+    expect(namesIn(await listPeople(bob))).toEqual(["bob", "ada"])
+
+    await records.deleteProject(plans)
+    expect(namesIn(await listPeople(ada))).toEqual(["ada", "bob"])
   })
 })

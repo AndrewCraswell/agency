@@ -1,11 +1,11 @@
 import type { CompanyInvitation } from "@better-apps/refracto/review/model"
 import type { WorkOS } from "@workos-inc/node"
-import { holdInvitation, type ClaimRecords, type Keep } from "./claims.ts"
+import { holdInvitation, type ClaimRecords } from "./claims.ts"
 import type { CompanyRecords, Invited } from "./companyRecords.ts"
+import { givePlace } from "./givePlace.ts"
 import { answerPage, findInvitation } from "./invitationLink.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
-import { readRole } from "./workosMembers.ts"
 
 const EXPIRED = "This invitation has expired. An admin can send you a new one."
 
@@ -46,23 +46,6 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
       : { state: "forSomeoneElse", invited }
   }
 
-  /** WorkOS gives the role that the email was sent with, and an admin can have chosen another one since. */
-  async function givePlace(
-    { workosOrganizationId: organizationId, role }: Invited,
-    userId: string,
-    keep: Keep
-  ): Promise<void> {
-    const { data } = await users.listOrganizationMemberships({ organizationId, userId, statuses: ["active"] })
-    const [membership] = data
-    await keep()
-
-    if (!membership) {
-      await users.createOrganizationMembership({ organizationId, userId, roleSlug: role })
-    } else if (readRole(membership) !== role) {
-      await users.updateOrganizationMembership(membership.id, { roleSlug: role })
-    }
-  }
-
   return {
     async describe(token, person) {
       const found = await find(token, person)
@@ -71,11 +54,11 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
         return found
       }
 
-      const { organizationName: company, invitedBy, role } = found.invited
+      const { organizationName: company, projectName: project, invitedBy, role } = found.invited
 
       return found.state === "open"
-        ? { state: "open", id: token, company, invitedBy, role }
-        : { state: "forSomeoneElse", company }
+        ? { state: "open", id: token, company, project, invitedBy, role }
+        : { state: "forSomeoneElse", company, project }
     },
     async accept(token, person) {
       const found = await find(token, person)
@@ -99,7 +82,13 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
             await users.acceptInvitation(newest.id)
           }
 
-          await givePlace(newest, person.id, keep)
+          const { workosOrganizationId: organizationId, role, projectId } = newest
+
+          // WorkOS gives the role that the email was sent with, and an admin can have chosen another one since.
+          if (projectId === null) {
+            await givePlace(workos, { organizationId, userId: person.id, role }, keep)
+          }
+
           await keep()
           await records.acceptInvitation(newest, person)
 

@@ -1063,6 +1063,10 @@ to connect to it.
   someone could join with a role that an admin has just changed. `claims.ts` does this with the column `busy_until`, and the
   same for changing roles, so that a company never ends up without an admin. A request renews its claim right before each
   change, and stops when it took so long that another request has taken over.
+- **A guest has no place in the company at WorkOS.** Their invitation there names no company, and the row in `invitations` says
+  which project it is for. Joining only adds a row to `guests`, so they are never in a list of the company's people at WorkOS.
+  Making them a member gives them a place in the company first and takes the row away after that, so they can always open the
+  project.
 - **A review that needs a connected account is kept in the tab, and sent once.** Connecting leaves the page. `pendingReview.ts`
   keeps the review for ten minutes with its run and its person, and takes it out before it is sent. So a link that says
   "connected" approves nothing, and nothing is sent twice. The server says why it refuses a review with a `reason` from
@@ -1112,6 +1116,10 @@ to connect to it.
   project's own teams, because another name could tell about a project that they shouldn't know. Guests, and people who come
   through the repository, get neither. `projectDetails.ts` answers this. The computer that saves a change uses it right away,
   and the others within a minute. Someone who loses the project this way can look for five more minutes, but can't review.
+- **Only admins make, change, and delete teams, but everyone can leave their own.** Someone else sees a team when they are in it, or
+  when it has a project that they can open. A deleted team asks what happens to the projects that only it could open: they stay with the
+  admins, or open to everyone in the company. Both happen in one step, so no project is ever open to nobody by accident.
+  `companyTeamPages.ts` answers this.
 - **The app loads again for another project**, instead of switching in place. So nothing of the first project is left in memory.
   What the browser keeps, such as an unfinished review, is saved for each project, because two projects can have a run of the
   same ID.
