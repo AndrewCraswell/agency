@@ -18,8 +18,11 @@ import {
   PersonAdd20Regular
 } from "@fluentui/react-icons"
 import { useDisclosure } from "@mantine/hooks"
-import type { CompanyPerson } from "../../../../../review/model.ts"
-import { useRemoveCompanyPersonMutation, useSendInvitationAgainMutation } from "../../../../shared/api/reviewApi.ts"
+import type { OrganizationPerson } from "../../../../../review/model.ts"
+import {
+  useRemoveOrganizationPersonMutation,
+  useSendInvitationAgainMutation
+} from "../../../../shared/api/reviewApi.ts"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { useNotify } from "../../../../shared/hooks/useNotify.tsx"
 import { ChangeTeamsDialog } from "./ChangeTeamsDialog.tsx"
@@ -28,12 +31,12 @@ import { MakeMemberDialog } from "./MakeMemberDialog.tsx"
 import { RemovePersonDialog } from "./RemovePersonDialog.tsx"
 
 export interface PersonMenuProps {
-  company: string
-  person: CompanyPerson
+  organization: string
+  person: OrganizationPerson
   isMe: boolean
 }
 
-export function PersonMenu({ company, person, isMe }: PersonMenuProps) {
+export function PersonMenu({ organization, person, isMe }: PersonMenuProps) {
   const { id, email, guestOf, expiresAt } = person
   const attempt = useAttempt()
   const notify = useNotify()
@@ -41,7 +44,7 @@ export function PersonMenu({ company, person, isMe }: PersonMenuProps) {
   const [isMakingMember, makingMember] = useDisclosure()
   const [isRemoving, removing] = useDisclosure()
   const [sendAgain] = useSendInvitationAgainMutation()
-  const [removePerson] = useRemoveCompanyPersonMutation()
+  const [removePerson] = useRemoveOrganizationPersonMutation()
   const isInvited = expiresAt !== null
   const title = titleOf(person)
 
@@ -90,15 +93,15 @@ export function PersonMenu({ company, person, isMe }: PersonMenuProps) {
             {!isMe && <MenuDivider />}
             {!isMe && (
               <MenuItem icon={<Delete20Regular />} onClick={isInvited ? () => void handleTakeBack() : removing.open}>
-                {isInvited ? "Take back invitation" : `Remove from ${guestOf?.name ?? company}`}
+                {isInvited ? "Take back invitation" : `Remove from ${guestOf?.name ?? organization}`}
               </MenuItem>
             )}
           </MenuList>
         </MenuPopover>
       </Menu>
       {isChangingTeams && <ChangeTeamsDialog person={person} onClose={changingTeams.close} />}
-      {isMakingMember && <MakeMemberDialog company={company} person={person} onClose={makingMember.close} />}
-      {isRemoving && <RemovePersonDialog company={company} person={person} onClose={removing.close} />}
+      {isMakingMember && <MakeMemberDialog organization={organization} person={person} onClose={makingMember.close} />}
+      {isRemoving && <RemovePersonDialog organization={organization} person={person} onClose={removing.close} />}
     </>
   )
 }

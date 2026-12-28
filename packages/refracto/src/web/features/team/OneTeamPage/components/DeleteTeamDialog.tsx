@@ -13,27 +13,27 @@ import {
 } from "@fluentui/react-components"
 import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
-import type { CompanyTeamDetails, OpensTo, TeamProject } from "../../../../../review/model.ts"
+import type { OrganizationTeamDetails, OpensTo, TeamProject } from "../../../../../review/model.ts"
 import { useDeleteTeamMutation } from "../../../../shared/api/reviewApi.ts"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { useDeleteTeamDialogStyles } from "./DeleteTeamDialog.styles.ts"
 
 export interface DeleteTeamDialogProps {
-  team: CompanyTeamDetails
+  team: OrganizationTeamDetails
   onClose: () => void
 }
 
 export function DeleteTeamDialog({ team, onClose }: DeleteTeamDialogProps) {
-  const { id, name, company, projects } = team
+  const { id, name, organization, projects } = team
   const classes = useDeleteTeamDialogStyles()
   const navigate = useNavigate()
   const attempt = useAttempt()
   const [deleteTeam, { isLoading }] = useDeleteTeamMutation()
   const [opensTo, setOpensTo] = useState<OpensTo>("admins")
   const alone = projects.filter(({ isOnlyHere }) => isOnlyHere)
-  const labels: Record<OpensTo, string> = { admins: "Only admins", everyone: `Everyone at ${company}` }
+  const labels: Record<OpensTo, string> = { admins: "Only admins", everyone: `Everyone at ${organization}` }
 
-  const audiences: Record<OpensTo, string> = { admins: "only admins", everyone: `everyone at ${company}` }
+  const audiences: Record<OpensTo, string> = { admins: "only admins", everyone: `everyone at ${organization}` }
 
   const handleDelete = () =>
     attempt(async () => {

@@ -9,9 +9,9 @@ import {
 import { COMMENT_PICTURES } from "@better-apps/refracto/adapters/commentPicture"
 import { TERMINAL_PAGE } from "@better-apps/refracto/review/terminalSignIn"
 import { attempted } from "./attempted.ts"
-import type { CompanyPages } from "./companyPages.ts"
-import type { NewCompanies } from "./newCompanies.ts"
+import type { NewOrganizations } from "./newOrganizations.ts"
 import type { NewProjects } from "./newProjects.ts"
+import type { OrganizationPages } from "./organizationPages.ts"
 import { NO_PROJECT, NOT_ANSWERING } from "./projectAccess.ts"
 import type { ProjectDetailsPages } from "./projectDetails.ts"
 import type { DoLater, Look, ProjectLists } from "./projectLists.ts"
@@ -65,15 +65,15 @@ export interface DashboardOptions {
   setups?: ProjectSetups
   /** Only a dashboard with several projects keeps their names, and who can open them. */
   details?: ProjectDetailsPages
-  /** Only a dashboard for several companies can get another one. */
-  companies?: NewCompanies
-  /** Only there, a project's company has people to show and invite. */
-  company?: CompanyPages
+  /** Only a dashboard for several organizations can get another one. */
+  organizations?: NewOrganizations
+  /** Only there, a project's organization has people to show and invite. */
+  organization?: OrganizationPages
 }
 
 /** Answers every request to the dashboard. Who someone is comes first, then the project, then what they may do there. */
 export function createDashboard(options: DashboardOptions) {
-  const { assets, signIn, findProject, lists, newProjects, setups, details, companies, company } = options
+  const { assets, signIn, findProject, lists, newProjects, setups, details, organizations, organization } = options
 
   async function tryToFind(projectId: string | null): Promise<ProjectPages | "unknown" | null> {
     const project = await attempted(findProject(projectId))
@@ -168,13 +168,13 @@ export function createDashboard(options: DashboardOptions) {
     }
 
     const answerInProject = async (openId: string) =>
-      (await details?.answer(request, reviewer, openId)) ?? company?.answer(request, reviewer, openId) ?? null
+      (await details?.answer(request, reviewer, openId)) ?? organization?.answer(request, reviewer, openId) ?? null
 
     return (
       (await answerList(look, request)) ??
       (await newProjects?.answer(request, reviewer, look.openId)) ??
       (await setups?.answer(request, reviewer, look.doLater)) ??
-      (await companies?.answer(request, reviewer)) ??
+      (await organizations?.answer(request, reviewer)) ??
       (look.openId === null ? null : await answerInProject(look.openId)) ??
       (await answerProject(look.openId, request, reviewer))
     )
@@ -183,7 +183,7 @@ export function createDashboard(options: DashboardOptions) {
   async function showPage(request: Request, reviewer: Reviewer): Promise<Response> {
     const url = new URL(request.url)
     const { pathname, origin } = url
-    const next = await companies?.findPage(url, reviewer)
+    const next = await organizations?.findPage(url, reviewer)
 
     if (next) {
       return new Response(null, { status: 302, headers: { location: `${origin}${next}` } })

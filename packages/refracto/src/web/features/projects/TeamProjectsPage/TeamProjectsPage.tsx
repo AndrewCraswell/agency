@@ -32,7 +32,7 @@ export function TeamProjectsPage() {
   const { filter, onFilterChange } = useProjectFilter()
   const look = team && describeTeamLook(team)
   useRecordOpened(
-    team?.name ? { kind: "teams", team: { ...omit(team, ["canCreate", "projects"]), company: null } } : null
+    team?.name ? { kind: "teams", team: { ...omit(team, ["canCreate", "projects"]), organization: null } } : null
   )
   useDocumentTitle(look ? `${look.label} - Refracto` : "Refracto")
 

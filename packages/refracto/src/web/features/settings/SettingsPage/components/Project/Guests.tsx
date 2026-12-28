@@ -3,7 +3,7 @@ import { useDisclosure } from "@mantine/hooks"
 import { useState } from "react"
 import type { ProjectDetails } from "../../../../../../review/model.ts"
 import { describeError } from "../../../../../shared/api/describeError.ts"
-import { useGetCompanyPeopleQuery } from "../../../../../shared/api/reviewApi.ts"
+import { useGetOrganizationPeopleQuery } from "../../../../../shared/api/reviewApi.ts"
 import { LoadError } from "../../../../../shared/components/LoadError/LoadError.tsx"
 import { SettingRow } from "../SettingRow.tsx"
 import { SettingRows } from "../SettingRows.tsx"
@@ -17,14 +17,14 @@ export interface GuestsProps {
 
 const MOST_SHOWN = 5
 
-/** The people from outside the company who can open only this project. */
+/** The people from outside the organization who can open only this project. */
 export function Guests({ project }: GuestsProps) {
   const classes = useGuestsStyles()
   const [showsAll, setShowsAll] = useState(false)
   const [isInviting, inviting] = useDisclosure()
-  const { data: company, error, isFetching, refetch } = useGetCompanyPeopleQuery()
+  const { data: organization, error, isFetching, refetch } = useGetOrganizationPeopleQuery()
 
-  if (!company) {
+  if (!organization) {
     const problem = error ? describeError(error) : null
 
     return (
@@ -50,8 +50,8 @@ export function Guests({ project }: GuestsProps) {
     )
   }
 
-  const { canChange } = company
-  const guests = company.people.filter(({ guestOf }) => guestOf?.id === project.id)
+  const { canChange } = organization
+  const guests = organization.people.filter(({ guestOf }) => guestOf?.id === project.id)
   const shown = showsAll ? guests : guests.slice(0, MOST_SHOWN)
   const hiddenCount = guests.length - shown.length
 
@@ -68,7 +68,7 @@ export function Guests({ project }: GuestsProps) {
         {guests.length > 0 && (
           <ul aria-label="Guests" className={classes.list}>
             {shown.map((guest) => (
-              <GuestRow key={guest.id} company={company.company} guest={guest} canChange={canChange} />
+              <GuestRow key={guest.id} organization={organization.organization} guest={guest} canChange={canChange} />
             ))}
           </ul>
         )}
@@ -80,7 +80,7 @@ export function Guests({ project }: GuestsProps) {
           </div>
         )}
       </SettingRows>
-      {isInviting && <InviteGuestDialog project={project} company={company} onClose={inviting.close} />}
+      {isInviting && <InviteGuestDialog project={project} organization={organization} onClose={inviting.close} />}
     </div>
   )
 }

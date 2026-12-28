@@ -19,13 +19,13 @@ export interface OpenToEveryoneDialogProps {
 
 export function OpenToEveryoneDialog({ details, onConfirm, onClose }: OpenToEveryoneDialogProps) {
   const classes = useSettingsDialogStyles()
-  const { company, repository, isPrivate } = details
+  const { organization, repository, isPrivate } = details
 
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogSurface className={classes.surface}>
         <DialogBody>
-          <DialogTitle>Open it to everyone at {company.name}?</DialogTitle>
+          <DialogTitle>Open it to everyone at {organization.name}?</DialogTitle>
           <DialogContent>
             They’ll see all of its pictures{isPrivate && `, also from the private repository ${repository}`}.
           </DialogContent>

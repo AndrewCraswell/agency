@@ -4,7 +4,7 @@ import { useDocumentTitle } from "@mantine/hooks"
 import { useNavigate } from "@tanstack/react-router"
 import { parseAsStringLiteral, useQueryState } from "nuqs"
 import { plural } from "../../../../plural.ts"
-import { useGetCompanyTeamsQuery, useGetTeamQuery } from "../../../shared/api/reviewApi.ts"
+import { useGetOrganizationTeamsQuery, useGetTeamQuery } from "../../../shared/api/reviewApi.ts"
 import { Page } from "../../../shared/components/Page/Page.tsx"
 import { InviteDialog } from "./components/InviteDialog.tsx"
 import { PeopleTab } from "./components/PeopleTab.tsx"
@@ -14,11 +14,11 @@ import { useTeamPageStyles } from "./TeamPage.styles.ts"
 
 const TABS = ["reviews", "people", "teams"] as const
 
-/** The people around a project: who reviews what, everyone in the company, and its teams. */
+/** The people around a project: who reviews what, everyone in the organization, and its teams. */
 export function TeamPage() {
   const classes = useTeamPageStyles()
   const navigate = useNavigate()
-  const { data: company } = useGetCompanyTeamsQuery()
+  const { data: organization } = useGetOrganizationTeamsQuery()
   const { data: members, isError } = useGetTeamQuery()
 
   const [tab, setTab] = useQueryState(
@@ -36,7 +36,7 @@ export function TeamPage() {
   return (
     <Page
       title="Team"
-      scope={isReviews ? memberScope : company?.company}
+      scope={isReviews ? memberScope : organization?.organization}
       actions={
         <>
           {isReviews && hasReviewActions && (
@@ -48,11 +48,11 @@ export function TeamPage() {
               Review rules
             </Button>
           )}
-          {company?.canChange && (!isReviews || hasReviewActions) && <InviteDialog />}
+          {organization?.canChange && (!isReviews || hasReviewActions) && <InviteDialog />}
         </>
       }
     >
-      {(company || !isReviews) && (
+      {(organization || !isReviews) && (
         <TabList
           aria-label="Team"
           selectedValue={tab}
@@ -64,7 +64,7 @@ export function TeamPage() {
           <Tab value="teams">Teams</Tab>
         </TabList>
       )}
-      {isReviews && <ReviewsTab canInvite={company?.canChange ?? false} />}
+      {isReviews && <ReviewsTab canInvite={organization?.canChange ?? false} />}
       {tab === "people" && <PeopleTab />}
       {tab === "teams" && <TeamsTab />}
     </Page>

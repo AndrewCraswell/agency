@@ -1,7 +1,7 @@
 import { useState } from "react"
-import type { CompanyTeamDetails } from "../../../../../review/model.ts"
+import type { OrganizationTeamDetails } from "../../../../../review/model.ts"
 import { isNamed } from "../../../../../review/projects.ts"
-import { useAddTeamProjectsMutation, useGetCompanyProjectsQuery } from "../../../../shared/api/reviewApi.ts"
+import { useAddTeamProjectsMutation, useGetOrganizationProjectsQuery } from "../../../../shared/api/reviewApi.ts"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { teamTint } from "../../../../shared/surfaces.ts"
 import { ChooseDialog } from "../../components/ChooseDialog.tsx"
@@ -9,7 +9,7 @@ import { describePlace } from "../describePlace.ts"
 import { ProjectPicture } from "./ProjectPicture.tsx"
 
 export interface AddProjectsDialogProps {
-  team: CompanyTeamDetails
+  team: OrganizationTeamDetails
   onClose: () => void
 }
 
@@ -17,7 +17,7 @@ export function AddProjectsDialog({ team, onClose }: AddProjectsDialogProps) {
   const attempt = useAttempt()
   const [text, setText] = useState("")
   const [addProjects, { isLoading }] = useAddTeamProjectsMutation()
-  const { data, error, isFetching, refetch } = useGetCompanyProjectsQuery()
+  const { data, error, isFetching, refetch } = useGetOrganizationProjectsQuery()
 
   async function handleChoose(projectIds: readonly string[]) {
     if (await attempt(() => addProjects({ id: team.id, projectIds }).unwrap())) {

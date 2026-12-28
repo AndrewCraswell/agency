@@ -1,8 +1,8 @@
 import { expect, it } from "vite-plus/test"
-import type { CompanyPerson } from "../../../../../review/model.ts"
+import type { OrganizationPerson } from "../../../../../review/model.ts"
 import { callOf, describePlaces, describeTimeLeft, titleOf } from "./describePerson.ts"
 
-const kat: CompanyPerson = {
+const kat: OrganizationPerson = {
   id: "kat",
   name: "Kat Larsson",
   email: "kat@contoso.com",

@@ -3,11 +3,11 @@ import type { RepositoryAccess } from "@better-apps/refracto/contracts/repositor
 import type { RepositoryList } from "@better-apps/refracto/contracts/repositoryList"
 import type { NewProject } from "@better-apps/refracto/review/source"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
-import { companyRecords, type CompanyRecords } from "./companyRecords.ts"
 import { accountAt } from "./fixtures/accounts.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import { repositoriesWith } from "./fixtures/repositories.ts"
 import { newProjects, type NewProjects } from "./newProjects.ts"
+import { organizationRecords, type OrganizationRecords } from "./organizationRecords.ts"
 import type { Role } from "./role.ts"
 
 const ADDRESS = "https://refracto.example.com"
@@ -31,7 +31,7 @@ const REPOSITORY = {
   canPush: true
 }
 
-let records: CompanyRecords
+let records: OrganizationRecords
 let roles: Map<string, Role>
 let access: RepositoryAccess
 let repositories: RepositoryList
@@ -40,7 +40,7 @@ let checkout: string
 let design: string
 
 beforeEach(async () => {
-  records = companyRecords(await memoryDatabase())
+  records = organizationRecords(await memoryDatabase())
   roles = new Map([["org_contoso", "reviewer"]])
   access = { canRead: true, canPush: true, isPrivate: true }
   repositories = repositoriesWith(FILES, {
@@ -80,7 +80,7 @@ async function send(path: string, init: RequestInit = {}, accounts = accountAt("
 const sendAlone = (path: string) => send(path, {}, new Map())
 
 const NEW: NewProject = {
-  companyId: "contoso",
+  organizationId: "contoso",
   repository: "contoso/shop",
   folder: "apps/shop",
   name: " Shop ",
@@ -92,11 +92,11 @@ const create = (change: Partial<NewProject> = {}) =>
   send("projects", { method: "POST", body: JSON.stringify({ ...NEW, ...change }) })
 
 describe("what someone can choose from", () => {
-  it("is their companies with their own teams, and the accounts that let Refracto in", async () => {
+  it("is their organizations with their own teams, and the accounts that let Refracto in", async () => {
     expect(await send("new-project")).toEqual({
       status: 200,
       body: {
-        companies: [
+        organizations: [
           { id: "contoso", name: "Contoso", canCreate: true, teams: [{ id: checkout, name: "Checkout", isMine: true }] }
         ],
         isConnected: true,
@@ -111,7 +111,7 @@ describe("what someone can choose from", () => {
 
     expect(await send("new-project")).toMatchObject({
       body: {
-        companies: [
+        organizations: [
           {
             teams: [
               { id: checkout, isMine: true },
@@ -127,13 +127,13 @@ describe("what someone can choose from", () => {
     roles.set("org_contoso", "viewer")
     repositories = repositoriesWith({}, { listAccounts: () => Promise.reject(new Error("Nobody may ask.")) })
 
-    expect(await send("new-project")).toMatchObject({ status: 200, body: { companies: [{ canCreate: false }] } })
+    expect(await send("new-project")).toMatchObject({ status: 200, body: { organizations: [{ canCreate: false }] } })
   })
 
-  it("leaves out a company that removed them", async () => {
+  it("leaves out an organization that removed them", async () => {
     await records.removePerson("contoso", PERSON)
 
-    expect(await send("new-project")).toMatchObject({ status: 200, body: { companies: [] } })
+    expect(await send("new-project")).toMatchObject({ status: 200, body: { organizations: [] } })
   })
 
   it("has no accounts until they connect theirs, or connect it again", async () => {
@@ -259,22 +259,25 @@ describe("creating a project", () => {
     expect(await records.findGrants(projectId, PERSON)).toMatchObject({ isInAudience: true })
   })
 
-  it("takes each folder of a repository only once, whichever company asks", async () => {
+  it("takes each folder of a repository only once, whichever organization asks", async () => {
     roles.set("org_fabrikam", "admin")
     await create()
 
-    expect(await create({ companyId: "fabrikam" })).toEqual({
+    expect(await create({ organizationId: "fabrikam" })).toEqual({
       status: 409,
       body: { message: "This folder is already a project. It may be one that you can’t open." }
     })
     expect((await create({ folder: "apps/blog" }))?.status).toBe(200)
   })
 
-  it("needs a role in the company that can create projects", async () => {
-    expect((await create({ companyId: "fabrikam" }))?.status).toBe(403)
+  it("needs a role in the organization that can create projects", async () => {
+    expect((await create({ organizationId: "fabrikam" }))?.status).toBe(403)
 
     roles.set("org_contoso", "viewer")
-    expect(await create()).toEqual({ status: 403, body: { message: "You can’t create projects in this company." } })
+    expect(await create()).toEqual({
+      status: 403,
+      body: { message: "You can’t create projects in this organization." }
+    })
   })
 
   it("needs write access to the repository", async () => {
@@ -311,7 +314,7 @@ describe("creating a project", () => {
     const answer = await create()
 
     expect(answer?.status).toBe(409)
-    expect(JSON.stringify(answer?.body)).not.toMatch(/Secret|company/)
+    expect(JSON.stringify(answer?.body)).not.toMatch(/Secret|organization/)
   })
 
   it("only takes teams that they can choose", async () => {

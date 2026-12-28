@@ -4,14 +4,14 @@ import type {
   Approver,
   AccessibilityOverview,
   CommentPlace,
-  CompanyChange,
-  CompanyDetails,
-  CompanyDomain,
-  CompanyPeople,
-  CompanyRole,
-  CompanyProjects,
-  CompanyTeamDetails,
-  CompanyTeams,
+  OrganizationChange,
+  OrganizationDetails,
+  OrganizationDomain,
+  OrganizationPeople,
+  OrganizationRole,
+  OrganizationProjects,
+  OrganizationTeamDetails,
+  OrganizationTeams,
   ComponentDetails,
   ComponentSummary,
   Conversation,
@@ -21,7 +21,7 @@ import type {
   FoundProject,
   FoundTeam,
   Mention,
-  NewCompanyOptions,
+  NewOrganizationOptions,
   NewProjectOptions,
   Notice,
   OpensTo,
@@ -113,7 +113,7 @@ export interface Searchable {
 }
 
 export interface NewProject {
-  companyId: string
+  organizationId: string
   /** Such as `ada/shop`. */
   repository: string
   /** Empty for the top of the repository. */
@@ -121,7 +121,7 @@ export interface NewProject {
   name: string
   /** The teams that it belongs to. */
   teamIds: readonly string[]
-  /** Whether everyone in the company can open it, or only its teams. */
+  /** Whether everyone in the organization can open it, or only its teams. */
   isOpenToEveryone: boolean
 }
 
@@ -133,14 +133,14 @@ export interface NewTeam {
 
 export interface NewInvitations {
   emails: readonly string[]
-  role: CompanyRole
+  role: OrganizationRole
   teamIds: readonly string[]
-  /** The only project that these people can open. Null for people who join the company. */
+  /** The only project that these people can open. Null for people who join the organization. */
   projectId: string | null
 }
 
-export interface CompanyPersonChange {
-  role?: CompanyRole
+export interface OrganizationPersonChange {
+  role?: OrganizationRole
   /** Every team that they are in from now on. */
   teamIds?: readonly string[]
   /** Makes a guest a member. A member can't become a guest. */
@@ -149,26 +149,26 @@ export interface CompanyPersonChange {
 
 /** Everything the review app reads and does. The app's server is the same for every source. */
 export interface ReviewSource {
-  /** The projects that the person can open, by company and team. With a text, only those that match it. */
-  listProjects(text: string): Promise<readonly CompanyProjects[]>
+  /** The projects that the person can open, by organization and team. With a text, only those that match it. */
+  listProjects(text: string): Promise<readonly OrganizationProjects[]>
   /** One team with every project that the person can open. */
   loadTeamProjects(id: string): Promise<TeamDetails | null>
-  loadNewCompanyOptions(invitationId: string | null): Promise<NewCompanyOptions>
+  loadNewOrganizationOptions(invitationId: string | null): Promise<NewOrganizationOptions>
   /** Makes the person its first admin. */
-  createCompany(name: string): Promise<{ companyId: string }>
-  joinCompany(id: string): Promise<void>
-  /** The company that has the open project. */
-  loadCompany(): Promise<CompanyDetails>
-  updateCompany(change: CompanyChange): Promise<void>
+  createOrganization(name: string): Promise<{ organizationId: string }>
+  joinOrganization(id: string): Promise<void>
+  /** The organization that has the open project. */
+  loadOrganization(): Promise<OrganizationDetails>
+  updateOrganization(change: OrganizationChange): Promise<void>
   /** Starts to look for the record of a domain, such as `contoso.com`. */
-  addDomain(name: string): Promise<CompanyDomain>
+  addDomain(name: string): Promise<OrganizationDomain>
   checkDomain(name: string): Promise<void>
   removeDomain(name: string): Promise<void>
-  /** Every project of the company, for people who choose what a team can open. */
-  listCompanyProjects(): Promise<readonly ProjectChoice[]>
-  listCompanyTeams(): Promise<CompanyTeams>
+  /** Every project of the organization, for people who choose what a team can open. */
+  listOrganizationProjects(): Promise<readonly ProjectChoice[]>
+  listOrganizationTeams(): Promise<OrganizationTeams>
   /** Null when there is no such team. */
-  loadCompanyTeam(id: string): Promise<CompanyTeamDetails | null>
+  loadOrganizationTeam(id: string): Promise<OrganizationTeamDetails | null>
   createTeam(team: NewTeam): Promise<{ teamId: string }>
   renameTeam(id: string, name: string): Promise<void>
   deleteTeam(id: string, opensTo: OpensTo): Promise<void>
@@ -178,14 +178,14 @@ export interface ReviewSource {
   addTeamProjects(id: string, projectIds: readonly string[]): Promise<void>
   setTeamApproval(id: string, projectId: string, approval: TeamApproval): Promise<void>
   removeTeamProject(id: string, projectId: string): Promise<void>
-  listCompanyPeople(): Promise<CompanyPeople>
+  listOrganizationPeople(): Promise<OrganizationPeople>
   invitePeople(invitations: NewInvitations): Promise<void>
   /** Sends the email once more, and gives the person the whole time to answer again. */
   sendInvitationAgain(id: string): Promise<void>
   /** Someone always stays admin. */
-  changeCompanyPerson(id: string, change: CompanyPersonChange): Promise<void>
+  changeOrganizationPerson(id: string, change: OrganizationPersonChange): Promise<void>
   /** Also takes back an invitation. What the person approved stays approved. */
-  removeCompanyPerson(id: string): Promise<void>
+  removeOrganizationPerson(id: string): Promise<void>
   acceptInvitation(id: string): Promise<void>
   loadNewProjectOptions(): Promise<NewProjectOptions>
   /** The repositories of an account that the person can see, with the newest changes first. */

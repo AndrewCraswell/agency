@@ -2,7 +2,7 @@ import { Body1Strong, Button, Subtitle1 } from "@fluentui/react-components"
 import { useMediaQuery } from "@mantine/hooks"
 import { useNavigate } from "@tanstack/react-router"
 import { useRef } from "react"
-import type { CodeAccount, ProjectCompany } from "../../../../../review/model.ts"
+import type { CodeAccount, ProjectOrganization } from "../../../../../review/model.ts"
 import { useGetRepositoriesQuery } from "../../../../shared/api/reviewApi.ts"
 import { GitHubLogo } from "../../../../shared/components/GitHubLogo/GitHubLogo.tsx"
 import { LoadError } from "../../../../shared/components/LoadError/LoadError.tsx"
@@ -17,11 +17,11 @@ export interface NewProjectStepsProps {
   account: CodeAccount
   accounts: readonly CodeAccount[]
   /** Those where the person can create projects. */
-  companies: readonly ProjectCompany[]
+  organizations: readonly ProjectOrganization[]
 }
 
 /** The repositories, and beside them what is in the chosen one. A narrow window shows one after the other. */
-export function NewProjectSteps({ account, accounts, companies }: NewProjectStepsProps) {
+export function NewProjectSteps({ account, accounts, organizations }: NewProjectStepsProps) {
   const classes = useNewProjectStepsStyles()
   const navigate = useNavigate()
   const search = useRef<HTMLInputElement>(null)
@@ -102,7 +102,7 @@ export function NewProjectSteps({ account, accounts, companies }: NewProjectStep
             <StorybookStep
               key={repository.path}
               repository={repository}
-              companies={companies}
+              organizations={organizations}
               onChooseOther={handleChooseOther}
             />
           ) : (

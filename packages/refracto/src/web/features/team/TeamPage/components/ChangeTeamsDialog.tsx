@@ -1,22 +1,22 @@
 import { useState } from "react"
-import type { CompanyPerson } from "../../../../../review/model.ts"
+import type { OrganizationPerson } from "../../../../../review/model.ts"
 import { isNamed } from "../../../../../review/projects.ts"
-import { useChangeCompanyPersonMutation, useGetCompanyTeamsQuery } from "../../../../shared/api/reviewApi.ts"
+import { useChangeOrganizationPersonMutation, useGetOrganizationTeamsQuery } from "../../../../shared/api/reviewApi.ts"
 import { GroupAvatar } from "../../../../shared/components/GroupAvatar/GroupAvatar.tsx"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { ChooseDialog } from "../../components/ChooseDialog.tsx"
 import { callOf } from "./describePerson.ts"
 
 export interface ChangeTeamsDialogProps {
-  person: CompanyPerson
+  person: OrganizationPerson
   onClose: () => void
 }
 
 export function ChangeTeamsDialog({ person, onClose }: ChangeTeamsDialogProps) {
   const attempt = useAttempt()
   const [text, setText] = useState("")
-  const [changePerson, { isLoading }] = useChangeCompanyPersonMutation()
-  const { data, error, isFetching, refetch } = useGetCompanyTeamsQuery()
+  const [changePerson, { isLoading }] = useChangeOrganizationPersonMutation()
+  const { data, error, isFetching, refetch } = useGetOrganizationTeamsQuery()
 
   async function handleChoose(teamIds: readonly string[]) {
     if (await attempt(() => changePerson({ id: person.id, teamIds }).unwrap())) {

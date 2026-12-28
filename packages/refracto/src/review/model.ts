@@ -40,7 +40,7 @@ export interface Person {
 /** Someone who can be mentioned or asked for a review, with what helps people see whether they are the right one. */
 export interface Someone extends Person {
   job: string | null
-  /** The part of the company they work in. */
+  /** The part of the organization they work in. */
   group: string | null
   /** The names of the components they own. */
   owns: readonly string[]
@@ -158,7 +158,7 @@ export interface TeamProjects {
   id: string
   /** Null for everything that is in no team. */
   name: string | null
-  /** Its position among the company's teams, which gives it its color. */
+  /** Its position among the organization's teams, which gives it its color. */
   position: number
   /** Whether the person who is looking is in it. */
   isMine: boolean
@@ -177,7 +177,7 @@ export interface TeamDetails extends TeamProjects {
   canCreate: boolean
 }
 
-export interface CompanyProjects {
+export interface OrganizationProjects {
   id: string
   /** Null on your own computer. */
   name: string | null
@@ -188,7 +188,7 @@ export interface CompanyProjects {
    * anyway isn't here. While someone searches, a team without a match has no projects.
    */
   teams: readonly TeamProjects[]
-  /** Everything, in a company without teams. Otherwise, the teams have all of it. */
+  /** Everything, in an organization without teams. Otherwise, the teams have all of it. */
   projects: readonly ProjectSummary[]
 }
 
@@ -234,9 +234,9 @@ export interface LastSteps {
 
 /** Who can open a project. */
 export interface ProjectAudience {
-  company: string
+  organization: string
   isOpenToEveryone: boolean
-  /** Everyone with an email address there can join the company, such as `contoso.com`. */
+  /** Everyone with an email address there can join the organization, such as `contoso.com`. */
   domain: string | null
 }
 
@@ -289,15 +289,15 @@ export interface ProjectUsage {
   isPublic: boolean
 }
 
-/** A company that someone can join by themselves, because their email address is one of its own. */
-export interface OpenCompany {
+/** An organization that someone can join by themselves, because their email address is one of its own. */
+export interface OpenOrganization {
   id: string
   name: string
   peopleCount: number
 }
 
-/** What someone can do in a company. Admins change its settings, and viewers can't approve. */
-export type CompanyRole = "admin" | "reviewer" | "viewer"
+/** What someone can do in an organization. Admins change its settings, and viewers can't approve. */
+export type OrganizationRole = "admin" | "reviewer" | "viewer"
 
 /** The record that shows who a domain belongs to. */
 export interface DomainRecord {
@@ -305,7 +305,7 @@ export interface DomainRecord {
   value: string
 }
 
-export interface CompanyDomain {
+export interface OrganizationDomain {
   /** Such as `contoso.com`. */
   name: string
   /** It is `notFound` once nobody looks for the record by themselves anymore. */
@@ -314,23 +314,23 @@ export interface CompanyDomain {
   checkedAt: string | null
   /** Null once the domain is verified. */
   record: DomainRecord | null
-  /** Whether another company here has the same one, so that new people have to choose. */
+  /** Whether another organization here has the same one, so that new people have to choose. */
   isShared: boolean
 }
 
-/** What holds for everyone in a company. */
-export interface CompanyDetails {
+/** What holds for everyone in an organization. */
+export interface OrganizationDetails {
   id: string
   name: string
   /** Everyone with an address at one that is verified can join by themselves. */
-  domains: readonly CompanyDomain[]
+  domains: readonly OrganizationDomain[]
   /** What the people who join by themselves can do. Nobody becomes an admin that way. */
-  newPeopleRole: Exclude<CompanyRole, "admin">
+  newPeopleRole: Exclude<OrganizationRole, "admin">
   /** Whether the person who is looking can change any of it. */
   canChange: boolean
 }
 
-export type CompanyChange = Partial<Pick<CompanyDetails, "name" | "newPeopleRole">>
+export type OrganizationChange = Partial<Pick<OrganizationDetails, "name" | "newPeopleRole">>
 
 /** What a list of projects says about each. */
 export interface ProjectChoice extends Pick<ProjectSummary, "folder" | "id" | "name" | "repository"> {
@@ -338,7 +338,7 @@ export interface ProjectChoice extends Pick<ProjectSummary, "folder" | "id" | "n
   picture: Picture | null
 }
 
-/** A company's team, before someone opens it. */
+/** An organization's team, before someone opens it. */
 export interface TeamSummary extends Pick<TeamProjects, "id" | "isMine" | "people" | "position"> {
   name: string
   peopleCount: number
@@ -348,8 +348,8 @@ export interface TeamSummary extends Pick<TeamProjects, "id" | "isMine" | "peopl
   pictures: readonly Picture[]
 }
 
-export interface CompanyTeams {
-  company: string
+export interface OrganizationTeams {
+  organization: string
   /** The teams of the person who is looking come first. */
   teams: readonly TeamSummary[]
   /** Whether the person who is looking can make teams. */
@@ -365,10 +365,10 @@ export interface TeamProject extends ProjectChoice {
   isOnlyHere: boolean
 }
 
-/** One of a company's teams: who is in it, and what they can open. */
-export interface CompanyTeamDetails extends Pick<TeamSummary, "id" | "isMine" | "name" | "position"> {
-  company: string
-  people: readonly { person: Person; role: CompanyRole }[]
+/** One of an organization's teams: who is in it, and what they can open. */
+export interface OrganizationTeamDetails extends Pick<TeamSummary, "id" | "isMine" | "name" | "position"> {
+  organization: string
+  people: readonly { person: Person; role: OrganizationRole }[]
   /** Also those that come later. */
   hasAllProjects: boolean
   projects: readonly TeamProject[]
@@ -382,13 +382,13 @@ export interface NamedPlace {
   name: string
 }
 
-/** Someone in a company, one of its guests, or someone who was invited and hasn't answered yet. */
-export interface CompanyPerson {
+/** Someone in an organization, one of its guests, or someone who was invited and hasn't answered yet. */
+export interface OrganizationPerson {
   id: string
   /** Null until they accept their invitation. */
   name: string | null
   email: string | null
-  role: CompanyRole
+  role: OrganizationRole
   teams: readonly NamedPlace[]
   /** The only project that a guest can open. Null for everyone else. */
   guestOf: NamedPlace | null
@@ -398,10 +398,10 @@ export interface CompanyPerson {
   expiresAt: string | null
 }
 
-export interface CompanyPeople {
-  company: string
+export interface OrganizationPeople {
+  organization: string
   /** Those who haven't answered come first, and then the person who is looking. */
-  people: readonly CompanyPerson[]
+  people: readonly OrganizationPerson[]
   /** Whether the person who is looking can invite, change, and remove people. */
   canChange: boolean
 }
@@ -409,25 +409,32 @@ export interface CompanyPeople {
 /** Who can open the projects that only a deleted team had. */
 export type OpensTo = "admins" | "everyone"
 
-/** A link that someone from a company sent. */
-export type CompanyInvitation =
+/** A link that someone from an organization sent. */
+export type OrganizationInvitation =
   /** A guest only joins the project. It is null for everyone else. */
-  | { state: "open"; id: string; company: string; project: string | null; invitedBy: string; role: CompanyRole }
+  | {
+      state: "open"
+      id: string
+      organization: string
+      project: string | null
+      invitedBy: string
+      role: OrganizationRole
+    }
   /** It went to another address than the one that the person signed in with. */
-  | { state: "forSomeoneElse"; company: string; project: string | null }
+  | { state: "forSomeoneElse"; organization: string; project: string | null }
   | { state: "expired" }
 
-/** What someone without a company can do next. */
-export interface NewCompanyOptions {
+/** What someone without an organization can do next. */
+export interface NewOrganizationOptions {
   /** Null for someone who came without one. */
-  invitation: CompanyInvitation | null
-  companies: readonly OpenCompany[]
+  invitation: OrganizationInvitation | null
+  organizations: readonly OpenOrganization[]
 }
 
 /** What someone can choose from for a new project. */
 export interface NewProjectOptions {
-  /** Every company that the person is in. */
-  companies: readonly ProjectCompany[]
+  /** Every organization that the person is in. */
+  organizations: readonly ProjectOrganization[]
   /** Whether Refracto may ask a service for this person's repositories. */
   isConnected: boolean
   /** Those that let Refracto in, and those that were asked to. */
@@ -436,18 +443,18 @@ export interface NewProjectOptions {
   addAccountUrl: string
 }
 
-export interface CompanyTeam {
+export interface OrganizationTeam {
   id: string
   name: string
   /** The person who is looking is in it. */
   isMine: boolean
 }
 
-export interface ProjectCompany {
+export interface ProjectOrganization {
   id: string
   name: string
   canCreate: boolean
-  teams: readonly CompanyTeam[]
+  teams: readonly OrganizationTeam[]
 }
 
 /** What a project is called, where it is, and who can open it. */
@@ -458,10 +465,10 @@ export interface ProjectDetails {
   isPrivate: boolean
   /** Empty for the top of the repository. */
   folder: string
-  company: Pick<ProjectCompany, "name" | "teams">
+  organization: Pick<ProjectOrganization, "name" | "teams">
   /** The teams that it belongs to. */
   teamIds: readonly string[]
-  /** Whether everyone in the company can open it, or only its teams. Admins always can. */
+  /** Whether everyone in the organization can open it, or only its teams. Admins always can. */
   isOpenToEveryone: boolean
   /** Whether the person who is looking can change any of it. */
   canChange: boolean
@@ -1018,10 +1025,10 @@ export interface FoundProject {
   /** Without those that have every project anyway. */
   teams: readonly Pick<TeamProjects, "id" | "name" | "position">[]
   /** Null for someone with only one. */
-  company: string | null
+  organization: string | null
 }
 
-export type FoundTeam = Omit<TeamProjects, "projects"> & Pick<FoundProject, "company">
+export type FoundTeam = Omit<TeamProjects, "projects"> & Pick<FoundProject, "organization">
 
 /** What a search shows of a run. */
 export type FoundRun = Pick<

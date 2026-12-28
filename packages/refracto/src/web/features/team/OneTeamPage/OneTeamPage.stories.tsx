@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { screen } from "storybook/test"
-import type { CompanyTeamDetails } from "../../../../review/model.ts"
+import type { OrganizationTeamDetails } from "../../../../review/model.ts"
 import { notImplemented } from "../../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
 import { failsToAnswer, neverAnswers } from "../../../testing/sources.ts"
@@ -19,10 +19,10 @@ type Story = StoryObj<typeof meta>
 type Play = NonNullable<Story["play"]>
 
 /** The demo's team, with something about it changed. */
-const withTeam = (change: (team: CompanyTeamDetails) => Partial<CompanyTeamDetails>) => ({
+const withTeam = (change: (team: OrganizationTeamDetails) => Partial<OrganizationTeamDetails>) => ({
   source: (demo: ReviewSource): Partial<ReviewSource> => ({
-    async loadCompanyTeam(id) {
-      const team = await demo.loadCompanyTeam(id)
+    async loadOrganizationTeam(id) {
+      const team = await demo.loadOrganizationTeam(id)
 
       return team && { ...team, ...change(team) }
     }
@@ -102,12 +102,12 @@ export const DeletingASharedTeam: Story = {
   play: pickFromMenu("Delete", "Delete Booking?")
 }
 
-export const LoadingTeam: Story = { parameters: { source: () => ({ loadCompanyTeam: neverAnswers }) } }
+export const LoadingTeam: Story = { parameters: { source: () => ({ loadOrganizationTeam: neverAnswers }) } }
 
-export const TeamUnavailable: Story = { parameters: { source: () => ({ loadCompanyTeam: failsToAnswer }) } }
+export const TeamUnavailable: Story = { parameters: { source: () => ({ loadOrganizationTeam: failsToAnswer }) } }
 
 export const MissingTeam: Story = { parameters: { url: "/team/unknown" } }
 
 export const NotAvailableYet: Story = {
-  parameters: { source: () => ({ loadCompanyTeam: async () => notImplemented("companyTeams") }) }
+  parameters: { source: () => ({ loadOrganizationTeam: async () => notImplemented("organizationTeams") }) }
 }

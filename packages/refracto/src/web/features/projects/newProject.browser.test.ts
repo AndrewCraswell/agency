@@ -40,7 +40,7 @@ it("creates a project for the Storybook, the name, and the teams that someone ch
   await expect.poll(pathOf(page)).toMatch(/^\/projects\/setup\/\w+$/)
   await expect.poll(isShown(page.getByRole("heading", { name: "Pictures", exact: true }))).toBe(true)
   expect(createProject).toHaveBeenCalledExactlyOnceWith({
-    companyId: "contoso",
+    organizationId: "contoso",
     repository: "contoso/web-ui",
     folder: "packages/illustrations",
     name: "Pictures",

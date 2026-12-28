@@ -1,10 +1,10 @@
 import { Button, Dropdown, Option, SearchBox } from "@fluentui/react-components"
 import { People48Regular } from "@fluentui/react-icons"
 import { useState } from "react"
-import type { CompanyPerson } from "../../../../../review/model.ts"
+import type { OrganizationPerson } from "../../../../../review/model.ts"
 import { isNamed } from "../../../../../review/projects.ts"
 import { describeError } from "../../../../shared/api/describeError.ts"
-import { useGetCompanyPeopleQuery, useGetCompanyTeamsQuery } from "../../../../shared/api/reviewApi.ts"
+import { useGetOrganizationPeopleQuery, useGetOrganizationTeamsQuery } from "../../../../shared/api/reviewApi.ts"
 import { LoadError } from "../../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 import { useTeamPageStyles } from "../TeamPage.styles.ts"
@@ -14,18 +14,18 @@ import { PeopleTable } from "./PeopleTable.tsx"
 
 const ALL_TEAMS = ""
 
-/** Each row has its own controls, so a big company comes in parts. */
+/** Each row has its own controls, so a big organization comes in parts. */
 const PAGE_SIZE = 50
 
-/** Everyone in the company, its guests, and who is invited. */
+/** Everyone in the organization, its guests, and who is invited. */
 export function PeopleTab() {
   const pageClasses = useTeamPageStyles()
   const classes = usePeopleTabStyles()
   const [text, setText] = useState("")
   const [teamId, setTeamId] = useState(ALL_TEAMS)
   const [shownCount, setShownCount] = useState(PAGE_SIZE)
-  const { data, error, isFetching, refetch } = useGetCompanyPeopleQuery()
-  const { data: company } = useGetCompanyTeamsQuery()
+  const { data, error, isFetching, refetch } = useGetOrganizationPeopleQuery()
+  const { data: organization } = useGetOrganizationTeamsQuery()
 
   if (error && !data) {
     const { isNotImplemented, message } = describeError(error)
@@ -45,7 +45,7 @@ export function PeopleTab() {
     )
   }
 
-  const teams = company?.teams ?? []
+  const teams = organization?.teams ?? []
   const team = teams.find(({ id }) => id === teamId)
   const found = data?.people.filter((person) => isWanted(person, text) && (!team || isIn(person, team.id)))
 
@@ -82,7 +82,7 @@ export function PeopleTab() {
       )}
       {data && found && found.length > 0 && (
         <PeopleTable
-          company={data.company}
+          organization={data.organization}
           people={found.slice(0, shownCount)}
           adminCount={data.people.filter(({ role, expiresAt }) => role === "admin" && expiresAt === null).length}
           canChange={data.canChange}
@@ -97,7 +97,7 @@ export function PeopleTab() {
   )
 }
 
-const isWanted = ({ name, email }: CompanyPerson, text: string) =>
+const isWanted = ({ name, email }: OrganizationPerson, text: string) =>
   [name, email].some((words) => words !== null && isNamed(words, text))
 
-const isIn = ({ teams }: CompanyPerson, teamId: string) => teams.some(({ id }) => id === teamId)
+const isIn = ({ teams }: OrganizationPerson, teamId: string) => teams.some(({ id }) => id === teamId)

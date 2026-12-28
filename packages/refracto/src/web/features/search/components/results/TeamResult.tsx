@@ -16,7 +16,7 @@ export interface TeamResultProps {
 
 export function TeamResult({ team, text, isOneKind }: TeamResultProps) {
   const classes = useTeamResultStyles()
-  const { name, position, people, company, repositoryCount, projectCount } = team
+  const { name, position, people, organization, repositoryCount, projectCount } = team
 
   return (
     <ResultLayout
@@ -30,7 +30,7 @@ export function TeamResult({ team, text, isOneKind }: TeamResultProps) {
       facts={
         <>
           {!isOneKind && <ResultFact icon={KIND_LOOKS.teams.icon}>Team</ResultFact>}
-          {company && <ResultFact isLong>{company}</ResultFact>}
+          {organization && <ResultFact isLong>{organization}</ResultFact>}
           <ResultFact>{plural(repositoryCount, "repository", "repositories")}</ResultFact>
           {isOneKind && <ResultFact>{plural(projectCount, "project")}</ResultFact>}
         </>

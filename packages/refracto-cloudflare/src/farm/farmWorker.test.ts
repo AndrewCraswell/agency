@@ -164,7 +164,7 @@ it("stops the machines of a run that it has forgotten", async () => {
   expect(running.size).toBe(0)
 })
 
-describe("two companies on one farm", () => {
+describe("two organizations on one farm", () => {
   const hash = createHash("sha256").update("a picture").digest("hex")
 
   /** Both have the farm's key here, so only the project in the address tells them apart. */

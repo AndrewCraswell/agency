@@ -223,8 +223,8 @@ describe.each([
     SITES,
     (project: string) => `https://${project}-${RUN.toLowerCase()}.storybooks.example/`
   ]
-])("two companies with a run of the same ID, %s", (_name, siteUrl, addressIn) => {
-  it("never opens one company's Storybook with a pass from the other", async () => {
+])("two organizations with a run of the same ID, %s", (_name, siteUrl, addressIn) => {
+  it("never opens one organization's Storybook with a pass from the other", async () => {
     const { enter, open, site } = await openSite(siteUrl)
     const { cookie } = await enter(RUN, RIVAL)
     const pass = new URL(await site.forProject(RIVAL).letIn(RUN, "")).search
@@ -232,7 +232,7 @@ describe.each([
 
     expect((await open(addressIn("shop"), cookie)).headers.get("location")).toBe(sentAway)
     expect((await open(`${addressIn("shop")}${pass}`)).headers.get("location")).toBe(sentAway)
-    // The pass is right for the company's own address, where there is no Storybook.
+    // The pass is right for the organization's own address, where there is no Storybook.
     expect((await open(addressIn("rival"), cookie)).status).toBe(404)
   })
 

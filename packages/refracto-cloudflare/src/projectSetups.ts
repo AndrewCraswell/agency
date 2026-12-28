@@ -9,8 +9,8 @@ import type { FirstRun, ProjectSetup, ProjectUsage } from "@better-apps/refracto
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
 import { attempted } from "./attempted.ts"
 import { isCaptureService } from "./captureService.ts"
-import type { CompanyRecords, Project } from "./companyRecords.ts"
 import type { Members } from "./members.ts"
+import type { OrganizationRecords, Project } from "./organizationRecords.ts"
 import {
   isRefusal,
   needRepositories,
@@ -37,7 +37,7 @@ export interface ProjectSetupsOptions {
   address: string
   /** The files of all projects. */
   objects: ObjectStore
-  records: Pick<CompanyRecords, "deleteProject" | "findGrants" | "findProject">
+  records: Pick<OrganizationRecords, "deleteProject" | "findGrants" | "findProject">
   members: Pick<Members, "findRole">
   /** The services that keep repositories, by the name that the database has for them. */
   hosts: ReadonlyMap<string, RepositoryHost>
@@ -67,7 +67,7 @@ interface OpenRepository {
 export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
   const { address, objects, records, members, hosts, onDelete } = options
 
-  /** Whoever can create projects in the company can also set them up, if they see this one. */
+  /** Whoever can create projects in the organization can also set them up, if they see this one. */
   async function findProject(id: string, reviewer: Reviewer): Promise<OpenProject | Refusal> {
     const nothing: Refusal = { isGranted: false, status: 404, message: NO_PROJECT }
     const project = await records.findProject(id)

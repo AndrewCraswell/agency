@@ -2,7 +2,7 @@ import type { DeletableObjects, ObjectStore } from "../contracts/objectStore.ts"
 
 /** Where everything of one project is kept. Both are IDs and not names, because names change, and two projects can share one. */
 export interface ProjectPlace {
-  /** The company or the team that the project belongs to. */
+  /** The organization or the team that the project belongs to. */
   organization: string
   project: string
 }
@@ -12,7 +12,7 @@ const ID = /^[a-z\d]{1,20}$/
 
 /**
  * Limits an object store to one project. Whoever gets the result can't reach the files of another one, so this is what keeps
- * companies apart.
+ * organizations apart.
  */
 export function projectObjects(objects: ObjectStore, place: ProjectPlace): ObjectStore {
   const folder = folderOf(place)

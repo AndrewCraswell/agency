@@ -1,11 +1,11 @@
 import { attempted } from "./attempted.ts"
-import type { CompanyRecords, Invited } from "./companyRecords.ts"
+import type { OrganizationRecords, Invited } from "./organizationRecords.ts"
 import { refuse } from "./sameSite.ts"
 
 export const INVITATION_BUSY = "Someone is using this invitation right now. Try again in a moment."
-const COMPANY_BUSY = "Someone else is changing the company right now. Try again in a moment."
+const ORGANIZATION_BUSY = "Someone else is changing the organization right now. Try again in a moment."
 
-export type ClaimRecords = Pick<CompanyRecords, "claim" | "endClaim" | "renewClaim">
+export type ClaimRecords = Pick<OrganizationRecords, "claim" | "endClaim" | "renewClaim">
 
 /**
  * Stops the work when another request has taken over, which happens when this one took too long. It gives the work the whole
@@ -16,7 +16,7 @@ export type Keep = () => Promise<void>
 class LostClaimError extends Error {}
 
 interface Claim {
-  of: "company" | "invitation"
+  of: "organization" | "invitation"
   id: string
   refuseBusy: () => Promise<Response> | Response
   work: (keep: Keep) => Promise<Response>
@@ -53,11 +53,20 @@ async function holdClaim(records: ClaimRecords, { of, id, refuseBusy, work }: Cl
 }
 
 /**
- * Changes something that depends on the rest of a company. Two admins could otherwise give up their role at the same moment, each
- * because the other one is still there, or make two teams with the same name.
+ * Changes something that depends on the rest of an organization. Two admins could otherwise give up their role at the
+ * same moment, each because the other one is still there, or make two teams with the same name.
  */
-export function holdCompany(records: ClaimRecords, organizationId: string, work: (keep: Keep) => Promise<Response>) {
-  return holdClaim(records, { of: "company", id: organizationId, refuseBusy: () => refuse(409, COMPANY_BUSY), work })
+export function holdOrganization(
+  records: ClaimRecords,
+  organizationId: string,
+  work: (keep: Keep) => Promise<Response>
+) {
+  return holdClaim(records, {
+    of: "organization",
+    id: organizationId,
+    refuseBusy: () => refuse(409, ORGANIZATION_BUSY),
+    work
+  })
 }
 
 export interface HeldInvitation {
@@ -72,7 +81,7 @@ export interface HeldInvitation {
  * invitation back.
  */
 export function holdInvitation(
-  records: ClaimRecords & Pick<CompanyRecords, "findInvitation">,
+  records: ClaimRecords & Pick<OrganizationRecords, "findInvitation">,
   { id, refuseGone, work }: HeldInvitation
 ) {
   return holdClaim(records, {

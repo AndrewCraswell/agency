@@ -17,7 +17,9 @@ export interface NamedRepository {
 export interface RepositoryHost {
   /** The service's name, for messages to people. */
   name: string
-  /** Where it is, such as `github.com`. A company's own server has another one, and its own IDs for repositories. */
+  /**
+   * Where it is, such as `github.com`. An organization's own server has another one, and its own IDs for repositories.
+   */
   address: string
   /**
    * What the owner of this token may do in a repository. Returns "expired" when the service doesn't take the token any more, and
@@ -39,8 +41,8 @@ export interface RepositoryAccess {
   canRead: boolean
   canPush: boolean
   /**
-   * Everyone can read a repository that isn't, so reading that one says nothing about a person. One that a whole company can
-   * read counts as private. Anything unknown doesn't.
+   * Everyone can read a repository that isn't, so reading that one says nothing about a person. One that a whole
+   * organization can read counts as private. Anything unknown doesn't.
    */
   isPrivate: boolean
 }

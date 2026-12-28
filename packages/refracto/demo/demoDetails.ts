@@ -11,7 +11,7 @@ export function createDemoDetails(name: string): ProjectDetails {
     repository: OWN_REPOSITORY,
     isPrivate: true,
     folder: "packages/design-system",
-    company: { name: "Contoso", teams: [] },
+    organization: { name: "Contoso", teams: [] },
     teamIds: [OWN_TEAM],
     isOpenToEveryone: false,
     canChange: true

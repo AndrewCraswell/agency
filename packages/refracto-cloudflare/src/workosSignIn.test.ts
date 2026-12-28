@@ -149,14 +149,14 @@ it("signs in someone new with a code by email, and never tells the code itself",
   expect(await signIn.findSession(browser.toRequest("/runs"))).toMatchObject({ reviewer: { name: email, email } })
 })
 
-it("doesn't call a code wrong when the company only allows its own sign-in", async () => {
+it("doesn't call a code wrong when the organization only allows its own sign-in", async () => {
   const refusal = { error: "sso_required", error_description: "User must authenticate.", connection_ids: ["conn_1"] }
   vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(refusal, { status: 400 }))
   const enter = openBrowser().toPost("/auth/session", { email: ADA.email, code: "123456" })
   const answer = await openSignIn().finish(enter)
 
   expect(answer.status).toBe(403)
-  expect(await readMessage(answer)).toBe("Your company has its own sign-in, and Refracto can’t open it yet.")
+  expect(await readMessage(answer)).toBe("Your organization has its own sign-in, and Refracto can’t open it yet.")
 })
 
 it("tells who has signed in, once and with the name that they have now", async () => {
@@ -221,7 +221,7 @@ it("says when someone without an account needs an invitation", async () => {
 
   expect(sent.status).toBe(403)
   expect(await readMessage(sent)).toBe(
-    "There’s no account for this email address. Ask your company’s admin to invite you."
+    "There’s no account for this email address. Ask your organization’s admin to invite you."
   )
   expect(readLocation(exchanged)).toBe(`${ADDRESS}/sign-in?problem=no-account&page=%2Fruns%2F7`)
   expect(readLocation(inAddress)).toBe(readLocation(exchanged))

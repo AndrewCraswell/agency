@@ -18,7 +18,7 @@ export interface PriceList {
 export const REFRACTO: PriceList = {
   plans: [
     { name: "Team", price: 99, pictures: 100_000, extraPicture: 0.001 },
-    { name: "Company", price: 499, pictures: 1_000_000, extraPicture: 0.001 },
+    { name: "Organization", price: 499, pictures: 1_000_000, extraPicture: 0.001 },
     // Paid by the year, with $24,000.
     { name: "Enterprise", price: 2000, pictures: 4_000_000, extraPicture: 0.001 }
   ],

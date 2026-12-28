@@ -2,7 +2,7 @@ import { Button, Dropdown, Field, Input, Option } from "@fluentui/react-componen
 import { LockClosed48Regular } from "@fluentui/react-icons"
 import { useNavigate } from "@tanstack/react-router"
 import { useState, type FormEvent, type ReactNode } from "react"
-import type { ProjectCompany, ProjectStorybook } from "../../../../../review/model.ts"
+import type { ProjectOrganization, ProjectStorybook } from "../../../../../review/model.ts"
 import { describeError } from "../../../../shared/api/describeError.ts"
 import { useCreateProjectMutation } from "../../../../shared/api/reviewApi.ts"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
@@ -19,29 +19,29 @@ export interface ProjectFormProps {
   storybooks: readonly ProjectStorybook[]
   /** The folder to start with. Null for the first one without a project. */
   firstChoice: string | null
-  companies: readonly ProjectCompany[]
+  organizations: readonly ProjectOrganization[]
   folderDialog: ReactNode
 }
 
 /** The status of an answer about a folder that already is a project. */
 const TAKEN = 409
 
-export function ProjectForm({ repository, storybooks, firstChoice, companies, folderDialog }: ProjectFormProps) {
+export function ProjectForm({ repository, storybooks, firstChoice, organizations, folderDialog }: ProjectFormProps) {
   const classes = useProjectFormStyles()
   const navigate = useNavigate()
   const attempt = useAttempt()
   const [createProject, { isLoading, error, reset }] = useCreateProjectMutation()
   const [folder, setFolder] = useState(firstChoice ?? storybooks.find(({ project }) => !project)?.folder)
   const [typedName, setTypedName] = useState<string | null>(null)
-  const [companyId, setCompanyId] = useState(companies[0]?.id ?? "")
+  const [organizationId, setOrganizationId] = useState(organizations[0]?.id ?? "")
   /** Null until someone chooses some. */
   const [chosenTeams, setChosenTeams] = useState<readonly string[] | null>(null)
   const [isOpenToEveryone, setIsOpenToEveryone] = useState(true)
   const chosen = storybooks.find((storybook) => storybook.folder === folder && !storybook.project)
-  const company = companies.find(({ id }) => id === companyId)
+  const organization = organizations.find(({ id }) => id === organizationId)
   const name = typedName ?? chosen?.name ?? ""
-  const teamIds = chosenTeams ?? firstTeams(company?.teams ?? [])
-  const teams = (company?.teams ?? []).filter(({ id }) => teamIds.includes(id))
+  const teamIds = chosenTeams ?? firstTeams(organization?.teams ?? [])
+  const teams = (organization?.teams ?? []).filter(({ id }) => teamIds.includes(id))
   const isReady = name.trim() !== "" && (isOpenToEveryone || teams.length > 0)
 
   if (chosen && error && describeError(error).status === TAKEN) {
@@ -63,12 +63,12 @@ export function ProjectForm({ repository, storybooks, firstChoice, companies, fo
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
 
-    if (!chosen || !company || !isReady || isLoading) {
+    if (!chosen || !organization || !isReady || isLoading) {
       return
     }
 
     const { data: created, error: problem } = await createProject({
-      companyId: company.id,
+      organizationId: organization.id,
       repository,
       folder: chosen.folder,
       name: name.trim(),
@@ -94,22 +94,22 @@ export function ProjectForm({ repository, storybooks, firstChoice, companies, fo
         }}
       />
       <div className={classes.folder}>{folderDialog}</div>
-      {chosen && company && (
+      {chosen && organization && (
         <>
-          {companies.length > 1 && (
-            <Field label="Company">
+          {organizations.length > 1 && (
+            <Field label="Organization">
               <Dropdown
-                value={company.name}
-                selectedOptions={[company.id]}
+                value={organization.name}
+                selectedOptions={[organization.id]}
                 onOptionSelect={(_, { optionValue }) => {
                   if (optionValue) {
-                    setCompanyId(optionValue)
+                    setOrganizationId(optionValue)
                     setChosenTeams(null)
                     setIsOpenToEveryone(true)
                   }
                 }}
               >
-                {companies.map((entry) => (
+                {organizations.map((entry) => (
                   <Option key={entry.id} value={entry.id}>
                     {entry.name}
                   </Option>
@@ -120,11 +120,11 @@ export function ProjectForm({ repository, storybooks, firstChoice, companies, fo
           <Field label="Project name">
             <Input value={name} onChange={(_, { value }) => setTypedName(value)} />
           </Field>
-          {company.teams.length > 0 && (
+          {organization.teams.length > 0 && (
             <>
-              <TeamsField teams={company.teams} chosen={teams} onChange={setChosenTeams} />
+              <TeamsField teams={organization.teams} chosen={teams} onChange={setChosenTeams} />
               <AudienceField
-                company={company.name}
+                organization={organization.name}
                 teams={teams}
                 isOpenToEveryone={isOpenToEveryone}
                 onChange={setIsOpenToEveryone}

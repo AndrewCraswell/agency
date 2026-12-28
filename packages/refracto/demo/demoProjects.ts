@@ -1,7 +1,7 @@
 import { omit, pick, range, sortBy } from "es-toolkit"
 import { describeOwnProject } from "../src/review/local/describeOwnProject.ts"
 import type {
-  CompanyProjects,
+  OrganizationProjects,
   ComponentSummary,
   ProjectSummary,
   RunOutcome,
@@ -16,7 +16,7 @@ import { crowdTeamIds, OWN_TEAM, type DemoTeam, type DemoTeams, type PlacedProje
 
 const HOUR_MS = 60 * 60 * 1000
 
-/** How much more a crowded company has: projects in the first team, spread over fewer repositories. */
+/** How much more a crowded organization has: projects in the first team, spread over fewer repositories. */
 const CROWD_PROJECT_COUNT = 116
 const CROWD_REPOSITORY_COUNT = 36
 
@@ -35,7 +35,7 @@ export interface DemoProjectOutline {
 }
 
 export interface DemoProjects {
-  list: (text: string) => readonly CompanyProjects[]
+  list: (text: string) => readonly OrganizationProjects[]
   loadTeam: (id: string) => TeamDetails | null
   /** Every project, with who can open it. */
   placed: readonly PlacedProject[]
@@ -45,8 +45,8 @@ export interface DemoProjects {
 
 export interface DemoProjectsOptions {
   name: string
-  /** The company's name. */
-  company: string
+  /** The organization's name. */
+  organization: string
   /** The folder of the demo's own project, and who can open it. */
   folder: string
   teamIds: readonly string[]
@@ -203,7 +203,7 @@ const OUTLINES: readonly DemoProjectOutline[] = [
   }
 ]
 
-/** The demo's own project, and others that only have a card, in a company with teams. */
+/** The demo's own project, and others that only have a card, in an organization with teams. */
 export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
   const {
     isCrowded,
@@ -213,7 +213,7 @@ export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
     teamIds: ownTeamIds,
     isOpenToEveryone,
     teams: demoTeams,
-    company,
+    organization,
     places
   } = options
 
@@ -260,16 +260,16 @@ export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
         return {
           project,
           teams: teams.flatMap((team) => (teamIds.includes(team.id) ? [pick(team, ["id", "name", "position"])] : [])),
-          company: null
+          organization: null
         }
       }),
-      teams: ownFirst.map((team) => ({ ...omit(describe(team, { showsAll: true }), ["projects"]), company: null }))
+      teams: ownFirst.map((team) => ({ ...omit(describe(team, { showsAll: true }), ["projects"]), organization: null }))
     }),
     placed: projects,
     list: (text) => [
       {
         id: "contoso",
-        name: company,
+        name: organization,
         canCreate: true,
         teams: [...ownFirst, NO_TEAM].map((team) => describe(team, { text })),
         projects: []

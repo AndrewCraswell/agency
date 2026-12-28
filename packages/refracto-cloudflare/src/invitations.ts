@@ -1,9 +1,9 @@
-import type { CompanyInvitation } from "@better-apps/refracto/review/model"
+import type { OrganizationInvitation } from "@better-apps/refracto/review/model"
 import type { WorkOS } from "@workos-inc/node"
 import { holdInvitation, type ClaimRecords } from "./claims.ts"
-import type { CompanyRecords, Invited } from "./companyRecords.ts"
 import { givePlace } from "./givePlace.ts"
 import { answerPage, findInvitation } from "./invitationLink.ts"
+import type { OrganizationRecords, Invited } from "./organizationRecords.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 
@@ -11,12 +11,12 @@ const EXPIRED = "This invitation has expired. An admin can send you a new one."
 
 export interface InvitationsOptions {
   workos: Pick<WorkOS, "userManagement">
-  records: ClaimRecords & Pick<CompanyRecords, "acceptInvitation" | "findInvitation">
+  records: ClaimRecords & Pick<OrganizationRecords, "acceptInvitation" | "findInvitation">
 }
 
 /** What someone can do with the link from their email. The token is the secret in it. */
 export interface Invitations {
-  describe(token: string, person: Reviewer): Promise<CompanyInvitation>
+  describe(token: string, person: Reviewer): Promise<OrganizationInvitation>
   accept(token: string, person: Reviewer): Promise<Response>
   /** Where the link leads. People keep the email, so it opens their projects once they have joined. */
   findPage(token: string, person: Reviewer): Promise<string>
@@ -54,11 +54,11 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
         return found
       }
 
-      const { organizationName: company, projectName: project, invitedBy, role } = found.invited
+      const { organizationName: organization, projectName: project, invitedBy, role } = found.invited
 
       return found.state === "open"
-        ? { state: "open", id: token, company, project, invitedBy, role }
-        : { state: "forSomeoneElse", company, project }
+        ? { state: "open", id: token, organization, project, invitedBy, role }
+        : { state: "forSomeoneElse", organization, project }
     },
     async accept(token, person) {
       const found = await find(token, person)

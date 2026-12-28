@@ -12,14 +12,14 @@ export interface NewProjectStartProps {
 
 /** Shows what is missing before someone can choose a repository, one thing at a time. */
 export function NewProjectStart({ options }: NewProjectStartProps) {
-  const { companies, isConnected, accounts, addAccountUrl } = options
+  const { organizations, isConnected, accounts, addAccountUrl } = options
   const { accountId, chooseAccount } = useNewProjectChoice()
-  const ownCompanies = companies.filter(({ canCreate }) => canCreate)
+  const ownOrganizations = organizations.filter(({ canCreate }) => canCreate)
   const ready = accounts.find(({ isWaiting }) => !isWaiting)
   const account = accounts.find(({ id }) => id === accountId) ?? ready ?? accounts[0]
 
-  if (ownCompanies.length === 0) {
-    return <AskAdmin company={companies[0]?.name ?? null} />
+  if (ownOrganizations.length === 0) {
+    return <AskAdmin organization={organizations[0]?.name ?? null} />
   }
 
   if (!isConnected) {
@@ -40,5 +40,5 @@ export function NewProjectStart({ options }: NewProjectStartProps) {
     )
   }
 
-  return <NewProjectSteps account={account} accounts={accounts} companies={ownCompanies} />
+  return <NewProjectSteps account={account} accounts={accounts} organizations={ownOrganizations} />
 }
