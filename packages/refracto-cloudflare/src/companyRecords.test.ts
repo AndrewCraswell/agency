@@ -4,7 +4,7 @@ import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 
 const ADA = { id: "user_ada", email: "ada@contoso.example" }
 const PLACE = { host: "github.com", repositoryId: "1", repository: "contoso/shop", folder: "apps/shop" }
-const NOBODY = { isRemoved: false, isOpenToEveryone: false, isInAudience: false, guestRole: null }
+const NOBODY = { isRemoved: false, isInvited: false, isOpenToEveryone: false, isInAudience: false, guestRole: null }
 const THEIR_TEAM = { ...NOBODY, isInAudience: true }
 const EVERYONE = { ...THEIR_TEAM, isOpenToEveryone: true }
 

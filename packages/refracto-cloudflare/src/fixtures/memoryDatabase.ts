@@ -31,25 +31,35 @@ export async function memoryDatabase(): Promise<D1Database> {
     }
   }
 
+  async function runAll(statements: readonly D1Statement[]) {
+    database.exec("begin")
+
+    try {
+      const answers = []
+
+      for (const statement of statements) {
+        answers.push(await statement.run())
+      }
+
+      database.exec("commit")
+
+      return answers
+    } catch (error) {
+      database.exec("rollback")
+      throw error
+    }
+  }
+
+  /** Two that arrive at the same moment run one after the other, as they do at Cloudflare. */
+  let last: Promise<unknown> = Promise.resolve()
+
   return {
     prepare: (query) => toStatement(query),
-    async batch(statements) {
-      database.exec("begin")
+    batch(statements) {
+      const answers = last.then(() => runAll(statements))
+      last = answers.catch(() => undefined)
 
-      try {
-        const answers = []
-
-        for (const statement of statements) {
-          answers.push(await statement.run())
-        }
-
-        database.exec("commit")
-
-        return answers
-      } catch (error) {
-        database.exec("rollback")
-        throw error
-      }
+      return answers
     }
   }
 }
