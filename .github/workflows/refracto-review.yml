@@ -70,7 +70,7 @@ jobs:
           folder=$(realpath --relative-to . "$FOLDER")
           root=$folder
           find_lockfile() {
-            for name in pnpm-lock.yaml package-lock.json yarn.lock bun.lock; do
+            for name in pnpm-lock.yaml package-lock.json npm-shrinkwrap.json yarn.lock bun.lock; do
               if [ -e "$root/$name" ]; then echo "$name"; fi
             done | head -n 1
           }
@@ -121,7 +121,7 @@ jobs:
             bash -euo pipefail -c "$INSTALL"
           elif [ "$LOCKFILE" = pnpm-lock.yaml ]; then
             pnpm install --frozen-lockfile
-          elif [ "$LOCKFILE" = package-lock.json ]; then
+          elif [ "$LOCKFILE" = package-lock.json ] || [ "$LOCKFILE" = npm-shrinkwrap.json ]; then
             npm ci
           else
             echo "::error::Refracto can't install from $LOCKFILE by itself. Give the workflow an \`install\` command."

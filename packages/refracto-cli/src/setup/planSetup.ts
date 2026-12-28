@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { fileExists } from "@better-apps/refracto/adapters/files"
 import { CommandError } from "@better-apps/refracto/commandError"
-import { findPackageManager, type PackageManager } from "@better-apps/refracto/project/packageManager"
+import { findLockfile, findPackageManager, type PackageManager } from "@better-apps/refracto/project/packageManager"
 import { runCommand } from "@better-apps/refracto/project/processes"
 import { hasJobFor } from "@better-apps/refracto/review/findJob"
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
@@ -93,7 +93,11 @@ export async function findStorybooks(root: string): Promise<string[]> {
     ":(glob)**/.storybook/main.*"
   )
 
-  const folders = (files ?? "").split("\n").filter(Boolean)
+  const paths = (files ?? "").split("\n").filter(Boolean)
+
+  // Git still lists a file that someone deleted, until they stage that.
+  const exist = await Promise.all(paths.map((file) => fileExists(path.join(root, file))))
+  const folders = paths.filter((_, index) => exist[index])
 
   return [...new Set(folders.map((file) => file.replace(/\/?\.storybook\/main\.[^/]+$/, "")))].toSorted()
 }
@@ -123,9 +127,11 @@ const isInside = (folder: string, parent: string) =>
 export async function planSetup(root: string, folder: string): Promise<SetupPlan> {
   const project = path.join(root, folder)
 
+  const installFolder = await findInstallFolder(root, project)
+
   const [own, top, manager, mainBranch, existing, configs] = await Promise.all([
     readPackage(project),
-    readPackage(root),
+    readPackage(installFolder),
     findPackageManager(project),
     findMainBranch(root),
     readText(path.join(root, WORKFLOW_PATH)),
@@ -140,7 +146,7 @@ export async function planSetup(root: string, folder: string): Promise<SetupPlan
 
   const installed = { ...top?.dependencies, ...top?.devDependencies, ...own.dependencies, ...own.devDependencies }
   const config = configs.find((name) => name !== null)
-  const hasModernYarn = manager.name === "yarn" && (await isModernYarn(root, top))
+  const hasModernYarn = manager.name === "yarn" && (await isModernYarn(installFolder, top))
   const playwright = installed["playwright"]
 
   return {
@@ -148,7 +154,7 @@ export async function planSetup(root: string, folder: string): Promise<SetupPlan
     folder,
     manager,
     packages: [...PACKAGES].flatMap(([name, wanted]) => (name in installed ? [] : [wanted])),
-    isWorkspaceRoot: folder === "" && !hasModernYarn && (await isWorkspace(root, own)),
+    isWorkspaceRoot: project === installFolder && !hasModernYarn && (await isWorkspace(project, own)),
     config: {
       path: path.posix.join(folder, config ?? CONFIG_FILES[0]!),
       content: config === undefined ? CONFIG : null
@@ -189,15 +195,29 @@ function describeInstall({ name }: PackageManager, hasModernYarn: boolean) {
     : { install: "yarn install --frozen-lockfile" }
 }
 
-/** From version 2 on, Yarn has other options. */
-async function isModernYarn(root: string, top: PackageFile | null): Promise<boolean> {
-  const [, version] = /^yarn@(\d+)/.exec(top?.packageManager ?? "") ?? []
+/**
+ * Returns the folder where the packages of a project are installed. The packages of a folder above that aren't there, so the
+ * project can't count on them.
+ */
+async function findInstallFolder(root: string, project: string): Promise<string> {
+  const lockfile = await findLockfile(project)
 
-  return version === undefined ? fileExists(path.join(root, ".yarnrc.yml")) : Number(version) > 1
+  if (lockfile && !path.relative(root, lockfile.folder).startsWith("..")) {
+    return lockfile.folder
+  }
+
+  return (await readPackage(root))?.workspaces === undefined ? project : root
 }
 
-async function isWorkspace(root: string, own: PackageFile): Promise<boolean> {
-  return own.workspaces !== undefined || (await fileExists(path.join(root, "pnpm-workspace.yaml")))
+/** From version 2 on, Yarn has other options. */
+async function isModernYarn(folder: string, top: PackageFile | null): Promise<boolean> {
+  const [, version] = /^yarn@(\d+)/.exec(top?.packageManager ?? "") ?? []
+
+  return version === undefined ? fileExists(path.join(folder, ".yarnrc.yml")) : Number(version) > 1
+}
+
+async function isWorkspace(folder: string, own: PackageFile): Promise<boolean> {
+  return own.workspaces !== undefined || (await fileExists(path.join(folder, "pnpm-workspace.yaml")))
 }
 
 /** A version that comes from somewhere else, such as `catalog:`, can't be checked here. */
