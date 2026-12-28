@@ -1,7 +1,7 @@
 import type { CompanyRecords, Person } from "./companyRecords.ts"
 import type { ProjectState } from "./database/schema.ts"
 import type { Members } from "./members.ts"
-import { decideRole, decideSetupRole, type Role } from "./role.ts"
+import { decideCompanyRole, decideRole, decideSetupRole, type Role } from "./role.ts"
 
 export interface CompanyProject {
   id: string
@@ -61,8 +61,8 @@ export async function listCompanies(options: ListCompaniesOptions): Promise<read
   const teamIdsOf = Map.groupBy(found.teamProjects, ({ projectId }) => projectId)
   const peopleOf = Map.groupBy(found.teamPeople, ({ teamId }) => teamId)
 
-  return found.companies.flatMap(({ id, workosId, name, isRemoved }) => {
-    const role = isRemoved ? null : (roles.get(workosId) ?? null)
+  return found.companies.flatMap(({ id, workosId, name, ...grants }) => {
+    const role = decideCompanyRole(roles.get(workosId) ?? null, grants)
     const teams = role ? (teamsOf.get(id) ?? []) : []
 
     const projects = (projectsOf.get(id) ?? []).flatMap((project): CompanyProject[] => {

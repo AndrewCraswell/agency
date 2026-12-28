@@ -109,6 +109,10 @@ their name. The GitHub App for this needs read and write access to **Contents**,
 is `<ADDRESS>/auth/connections/github.com/callback`. Each company installs it on its own repositories. A connected
 account stays in the person's browser, encrypted with `SIGN_IN_SECRET`, so a new secret disconnects everyone.
 
+People can also sign in from a terminal, once the command line has a command for it. The terminal gets a token that
+works for 90 days, and the database only has a fingerprint of it. A new `SIGN_IN_SECRET` signs out every terminal.
+[The plan of the command line](../refracto/docs/cli.md#signing-in) says how this works.
+
 In WorkOS:
 
 - Add `<ADDRESS>/auth/callback` as a redirect address.
@@ -116,9 +120,13 @@ In WorkOS:
   goes to an address, so nobody may sign in with one that isn't theirs.
 - Let access tokens last 5 minutes. Someone who loses their access keeps their pages for as long as that.
 - Add the roles `admin`, `reviewer`, and `viewer`. Someone with any other role can only look.
+- Set the address for invitations to `<ADDRESS>/invitation`. The emails lead there. Without it, people still get in, but
+  not into the teams that an admin chose, and the list keeps calling them invited.
 
 Every address of a project starts with `/projects/<id>/`. To save a project's runs from GitHub, set `REFRACTO_ADDRESS`
-to `<ADDRESS>/projects/<id>`, so that the links in its pull requests lead there.
+to `<ADDRESS>/projects/<id>`, so that the links in its pull requests lead there. A repository can have several projects.
+Each one that has its ID in this address gets a comment and statuses of its own on a pull request, named after its
+folder.
 
 To change the tables, edit `src/database/schema.ts` and run `pnpm db:generate --name <what changed>`.
 
@@ -143,6 +151,8 @@ In a dashboard of several companies:
 - Someone whom an admin removes can't review from that moment, and can't look after at most 5 minutes. They stay out,
   even with a new account for the same address, until an admin invites them again. Someone whom the company switches off
   in WorkOS stays out in the same way. In both cases, being able to push doesn't let them back in.
+- A terminal where someone is signed in can do what they can do in the browser, and no more. It loses each role at the
+  same time as they do.
 - A project that someone can't open looks as if it didn't exist.
 
 In both:

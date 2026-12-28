@@ -16,18 +16,23 @@ export interface ChooseWayProps {
   /** Where people get to after signing in. */
   page: string
   /** Someone came back from GitHub or Google without being signed in. */
-  wasInterrupted: boolean
+  problem: keyof typeof PROBLEMS | null
   onEmail: () => void
 }
 
 const SOURCE_CODE_URL = "https://github.com/AndrewCraswell/agency/tree/main/packages/refracto"
+
+const PROBLEMS = {
+  interrupted: "You’re not signed in yet. Try again.",
+  "no-account": "There’s no account for this email address. Ask your company’s admin to invite you."
+}
 
 const PROVIDERS = {
   github: { name: "GitHub", logo: <GitHubLogo /> },
   google: { name: "Google", logo: <GoogleLogo /> }
 }
 
-export function ChooseWay({ page, wasInterrupted, onEmail }: ChooseWayProps) {
+export function ChooseWay({ page, problem, onEmail }: ChooseWayProps) {
   const classes = useSignInPageStyles()
   const { data: ways, isError, refetch } = useGetSignInWaysQuery()
   const [leavingFor, setLeavingFor] = useState<SignInProvider | null>(null)
@@ -49,8 +54,8 @@ export function ChooseWay({ page, wasInterrupted, onEmail }: ChooseWayProps) {
 
   return (
     <SignInLayout
-      title={wasInterrupted ? "Welcome to Refracto" : "See every visual change before it ships"}
-      intro={wasInterrupted ? undefined : "Sign in to review and approve changes."}
+      title={problem ? "Welcome to Refracto" : "See every visual change before it ships"}
+      intro={problem ? undefined : "Sign in to review and approve changes."}
       scene={<FirstScene />}
       footer={
         <>
@@ -61,7 +66,7 @@ export function ChooseWay({ page, wasInterrupted, onEmail }: ChooseWayProps) {
         </>
       }
     >
-      {wasInterrupted && <InlineMessage intent="error">You’re not signed in yet. Try again.</InlineMessage>}
+      {problem && <InlineMessage intent="error">{PROBLEMS[problem]}</InlineMessage>}
       <div className={classes.buttons}>
         {!ways && (
           <Skeleton aria-label="Loading the ways to sign in">

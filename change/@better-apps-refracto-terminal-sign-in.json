@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Let the hosted dashboard sign people in from a terminal, with a code that they confirm in the browser.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

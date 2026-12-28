@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { fn, screen } from "storybook/test"
-import { NotImplementedError } from "../../../../../../review/notImplemented.ts"
 import { reviewRun } from "../../../../../testing/samples.ts"
 import { decide } from "../../../../../testing/sources.ts"
 import { useReview } from "../../../useReview.ts"
@@ -78,10 +77,6 @@ export const CannotPush: Story = {
 export const CannotPushWithoutNames: Story = {
   args: { obstacle: CANNOT_PUSH },
   parameters: {
-    source: () => ({
-      listApprovers: async () => {
-        throw new NotImplementedError("approvers")
-      }
-    })
+    source: () => ({ listApprovers: async () => [] })
   }
 }

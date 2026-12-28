@@ -15,7 +15,7 @@ import {
 } from "../../engine/decisions.ts"
 import { isFirstRun } from "../../engine/firstRun.ts"
 import { passes } from "../../engine/gate.ts"
-import type { Person, ReviewSubmission, RunDetails, RunOutcome, RunStorybook, RunSummary } from "../model.ts"
+import type { Approver, Person, ReviewSubmission, RunDetails, RunOutcome, RunStorybook, RunSummary } from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
 import { findProjects } from "../projects.ts"
 import { ReplacedRunError } from "../replacedRunError.ts"
@@ -32,12 +32,16 @@ import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
 import { findReplacedRuns } from "./findReplacedRuns.ts"
 import { listFullRuns } from "./listFullRuns.ts"
+import { listPastApprovers } from "./listPastApprovers.ts"
 import { createPictureFinder } from "./pictures.ts"
 import { toDecisions } from "./toDecisions.ts"
 
 /** Enough history for the eight weeks that the accessibility page shows, in a project that runs a few times a day. */
 const MANY_RUNS = 200
 const HASH = /^[\da-f]{64}$/
+
+/** Someone who has to ask picks one of them, so more wouldn't help. */
+const MOST_APPROVERS = 3
 
 /** More than a team captures at the same time. */
 const MOST_STARTED_RUNS = 20
@@ -59,6 +63,8 @@ export interface LocalSourceOptions {
   me: Author | null
   /** Looks each time, because a Storybook can come or go while the app is open. */
   findStorybook: (run: Pick<RunRecord, "id" | "branch">) => Promise<RunStorybook>
+  /** Leaves out people who can't approve anymore. Without this, everyone who once approved something still counts. */
+  keepApprovers?: (approvers: readonly Approver[]) => Promise<readonly Approver[]>
 }
 
 /** Shows and reviews saved runs. */
@@ -282,7 +288,12 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return describeAccessibility(await loadApprovedState(), new Date(), findPicture)
     },
     listTeam: async () => notImplemented("team"),
-    listApprovers: async () => notImplemented("approvers"),
+    async listApprovers() {
+      const approvers = listPastApprovers(await loadRuns(), me)
+      const current = (await options.keepApprovers?.(approvers)) ?? approvers
+
+      return current.slice(0, MOST_APPROVERS)
+    },
     async listConversations(runId) {
       const run = await findRun(runId)
 

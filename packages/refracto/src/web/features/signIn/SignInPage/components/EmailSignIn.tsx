@@ -10,12 +10,14 @@ import { EnterCode } from "./EnterCode.tsx"
 import { MailBadge } from "./MailBadge.tsx"
 
 export interface EmailSignInProps {
+  /** Where someone gets to afterwards. */
+  page: string
   onSignedIn: () => void
   onBack: () => void
 }
 
 /** Asks for an address, and then for the code that arrives there. */
-export function EmailSignIn({ onSignedIn, onBack }: EmailSignInProps) {
+export function EmailSignIn({ page, onSignedIn, onBack }: EmailSignInProps) {
   const classes = useEnterCodeStyles()
   const [email, setEmail] = useState("")
   const [isSent, setIsSent] = useState(false)
@@ -23,7 +25,8 @@ export function EmailSignIn({ onSignedIn, onBack }: EmailSignInProps) {
   const [sendCode, { isLoading }] = useSendCodeMutation()
   const [signIn] = useSignInWithCodeMutation()
   const address = email.trim()
-  const isBadAddress = problem?.status === 400
+  // Nothing is wrong with the address in the second case, but only another one will help.
+  const isBadAddress = problem?.status === 400 || problem?.status === 403
 
   async function handleSend(event: FormEvent) {
     event.preventDefault()
@@ -35,7 +38,7 @@ export function EmailSignIn({ onSignedIn, onBack }: EmailSignInProps) {
     setProblem(null)
 
     try {
-      await sendCode({ email: address }).unwrap()
+      await sendCode({ email: address, page }).unwrap()
       setIsSent(true)
     } catch (error) {
       setProblem(describeError(error))
@@ -53,7 +56,7 @@ export function EmailSignIn({ onSignedIn, onBack }: EmailSignInProps) {
           await signIn({ email: address, code }).unwrap()
           onSignedIn()
         }}
-        onSendAgain={() => sendCode({ email: address }).unwrap()}
+        onSendAgain={() => sendCode({ email: address, page }).unwrap()}
         onTooLate={() => setIsSent(false)}
       />
     )

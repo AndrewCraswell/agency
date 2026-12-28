@@ -16,7 +16,7 @@ import type { RunSummary } from "../contracts/reporter.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { summarizeRun } from "../engine/gate.ts"
 import { isForkBranch } from "../forkBranch.ts"
-import { runAddress, storybookAddress } from "../reviewAddress.ts"
+import { findProjectId, runAddress, storybookAddress } from "../reviewAddress.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
 import { downloadArtifact, nameInArtifacts } from "./downloadArtifact.ts"
@@ -67,14 +67,15 @@ export async function follow(report: ReportProgress): Promise<string> {
 
   const repository = read("GITHUB_REPOSITORY")
   const token = read("GITHUB_TOKEN")
-  const folder = path.relative(read("GITHUB_WORKSPACE"), process.cwd())
+  const folder = path.relative(read("GITHUB_WORKSPACE"), process.cwd()).replaceAll(path.sep, "/")
+  const dashboardUrl = read("REFRACTO_ADDRESS")
 
   const github = { repository, readToken: async () => token, apiUrl: process.env.GITHUB_API_URL }
 
   const place = {
     run: readGithubRun(JSON.parse(await readFile(read("GITHUB_EVENT_PATH"), "utf8"))),
     github,
-    pullRequests: githubPullRequests(github),
+    pullRequests: githubPullRequests({ ...github, folder: findProjectId(dashboardUrl) === null ? undefined : folder }),
     logUrl: `${read("GITHUB_SERVER_URL")}/${repository}/actions/runs/${read("GITHUB_RUN_ID")}`
   }
 
@@ -85,7 +86,7 @@ export async function follow(report: ReportProgress): Promise<string> {
       failOnPullRequest(error, "this run", place)
     ),
     artifactId: nameInArtifacts(folder),
-    dashboardUrl: read("REFRACTO_ADDRESS"),
+    dashboardUrl,
     report
   })
 

@@ -29,7 +29,7 @@ export function TeamProjects({ team }: TeamProjectsProps) {
         )
       }
     >
-      {projects.length > 0 ? (
+      {!hasAllProjects && projects.length > 0 ? (
         <Card className={classes.card}>
           <ul className={classes.rows}>
             {projects.map((project) => (

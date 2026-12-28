@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Know who you are in a team by your email address, so you can leave it or make one on a hosted dashboard.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

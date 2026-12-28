@@ -25,7 +25,9 @@ export const organizations = sqliteTable("organizations", {
   id: text().primaryKey(),
   workosId: text().notNull().unique("organizations_workos_id"),
   name: text().notNull(),
-  createdAt: createdAt()
+  createdAt: createdAt(),
+  /** While one request changes its people, so that someone always stays admin. */
+  busyUntil: integer({ mode: "timestamp_ms" })
 })
 
 /** One folder in one repository. */
@@ -143,9 +145,37 @@ export const guests = sqliteTable(
     /** In small letters. */
     email: text().notNull(),
     role: text({ enum: ["reviewer", "viewer"] }).notNull(),
+    /** Their account at WorkOS. Null for someone who was only added by their address, and they aren't in any list. */
+    userId: text(),
     createdAt: createdAt()
   },
   (table) => [primaryKey({ columns: [table.projectId, table.email] }), index("guests_email").on(table.email)]
+)
+
+/**
+ * People who were invited and haven't answered yet. WorkOS sends the emails and knows how long each one works. This keeps what
+ * else an admin chose, and says that the person isn't in the company yet.
+ */
+export const invitations = sqliteTable(
+  "invitations",
+  {
+    /** The same as at WorkOS. */
+    id: text().primaryKey(),
+    organizationId: partOf(() => organizations.id),
+    /** In small letters. */
+    email: text().notNull(),
+    role: text({ enum: ["admin", "reviewer", "viewer"] }).notNull(),
+    /** The only project that they will be able to open. Null for someone who joins the company. */
+    projectId: text().references(() => projects.id, { onDelete: "cascade" }),
+    /** A team can be gone by the time that they answer. */
+    teamIds: text({ mode: "json" }).$type<readonly string[]>().notNull(),
+    /** The name of the person who invited them, as it was then. */
+    invitedBy: text().notNull(),
+    expiresAt: integer({ mode: "timestamp_ms" }).notNull(),
+    /** While one request works on it, so that nobody joins with a role that an admin changes at the same moment. */
+    busyUntil: integer({ mode: "timestamp_ms" })
+  },
+  (table) => [unique("invitations_email").on(table.organizationId, table.email)]
 )
 
 /**
@@ -176,5 +206,42 @@ export const renewals = sqliteTable("renewals", {
   id: text().primaryKey(),
   /** Empty while someone is still renewing it. */
   result: text(),
+  endsAt: integer({ mode: "timestamp_ms" }).notNull()
+})
+
+/** Terminals where someone is signed in. Deleting one takes its token back. */
+export const terminals = sqliteTable(
+  "terminals",
+  {
+    /** A fingerprint of the token, which only the terminal has. */
+    id: text().primaryKey(),
+    userId: text().notNull(),
+    endsAt: integer({ mode: "timestamp_ms" }).notNull()
+  },
+  (table) => [index("terminals_user").on(table.userId), index("terminals_end").on(table.endsAt)]
+)
+
+/** Terminals that wait for someone to say yes in the browser. Each one only works for a few minutes. */
+export const terminalSignIns = sqliteTable("terminal_sign_ins", {
+  /** A fingerprint of the secret that only the command has. */
+  id: text().primaryKey(),
+  /** A fingerprint of the code that people see. */
+  code: text().notNull().unique("terminal_sign_ins_code"),
+  computer: text().notNull(),
+  system: text({ enum: ["windows", "macos", "linux"] }),
+  state: text({ enum: ["waiting", "approved", "declined", "stopped"] })
+    .notNull()
+    .default("waiting"),
+  /** Whoever said yes. */
+  userId: text(),
+  endsAt: integer({ mode: "timestamp_ms" }).notNull()
+})
+
+/** How often someone tried something that has a limit. */
+export const tries = sqliteTable("tries", {
+  /** A fingerprint of what was tried, and by whom. */
+  id: text().primaryKey(),
+  count: integer().notNull(),
+  /** Then they start over. */
   endsAt: integer({ mode: "timestamp_ms" }).notNull()
 })

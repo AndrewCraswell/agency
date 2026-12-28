@@ -11,6 +11,8 @@ import {
 } from "@workos-inc/node"
 import { attempted } from "./attempted.ts"
 import { readCookie, writeCookie } from "./cookies.ts"
+import { letInvitedSignIn, readInvitationToken } from "./invitationLink.ts"
+import { nameOf } from "./personName.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
 import { NOT_WORKING, SIGN_IN_PAGE, type SignIn } from "./signIn.ts"
 import { findPage } from "./signInProblem.ts"
@@ -43,6 +45,15 @@ interface Problem {
 }
 
 const WRONG_CODE: Problem = { status: 400, message: "This code isn’t right. Check the email." }
+
+/** WorkOS says this when only people who were invited may make an account. */
+const SIGN_UP_NOT_ALLOWED = "sign_up_not_allowed"
+
+const NO_ACCOUNT: Problem = {
+  status: 403,
+  message: "There’s no account for this email address. Ask your company’s admin to invite you."
+}
+
 const TOOK_TOO_LONG: Problem = { status: 401, message: "This took too long. Sign in again." }
 
 /** What WorkOS says about a code that it doesn't take. */
@@ -83,7 +94,19 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
   /** Requests that left with the old cookie can use what an earlier one got. */
   const renewals = new Map<string, string>()
 
+  /** Someone who was invited may not have an account, and WorkOS can be set to let nobody else make one. */
+  async function letIn(page: string): Promise<void> {
+    const token = readInvitationToken(new URL(page))
+
+    if (token) {
+      // Most people can sign in without this. The page after it says what is wrong with the invitation.
+      await letInvitedSignIn(workos, token).catch(report)
+    }
+  }
+
   async function leave(provider: string, page: string): Promise<Response> {
+    await letIn(page)
+
     const { url, state, codeVerifier } = await users.getAuthorizationUrlWithPKCE({
       provider,
       redirectUri: `${address}/auth/callback`
@@ -97,6 +120,10 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
     const page = findPage(attempt.get("page"), address)
     const code = searchParams.get("code")
     const codeVerifier = attempt.get("codeVerifier")
+
+    if (searchParams.get("error") === SIGN_UP_NOT_ALLOWED) {
+      return redirect(signInPage(page, { problem: "no-account" }), [forget(ATTEMPT)])
+    }
 
     if (!code || !codeVerifier || searchParams.get("state") !== attempt.get("state")) {
       return redirect(signInPage(page, { problem: "interrupted" }), [forget(ATTEMPT)])
@@ -112,6 +139,10 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
 
     if (answer instanceof AuthenticationException && answer.code === "email_verification_required") {
       return askToConfirm(page, answer)
+    }
+
+    if (needsInvitation(answer)) {
+      return redirect(signInPage(page, { problem: "no-account" }), [forget(ATTEMPT)])
     }
 
     // The way back took too long, or someone used it twice.
@@ -174,9 +205,14 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
   }
 
   async function sendCode(request: Request): Promise<Response> {
-    const { email = "" } = await readBody(request)
+    const { email = "", page = null } = await readBody(request)
+    await letIn(findPage(page, address))
 
     const answer = await attempted(users.createMagicAuth({ ...describe(request), email }))
+
+    if (answer instanceof Error && needsInvitation(answer)) {
+      return refuse(NO_ACCOUNT.status, NO_ACCOUNT.message)
+    }
 
     if (answer instanceof Error) {
       return isRefused(answer) ? refuse(400, "Enter a valid email address.") : explain(answer)
@@ -390,9 +426,6 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
   }
 }
 
-const nameOf = ({ name, firstName, lastName, email }: User) =>
-  name || [firstName, lastName].filter(Boolean).join(" ") || email
-
 const writeSession = (value: string) => writeCookie(SESSION, value, { seconds: SESSION_SECONDS })
 const keepSession = ({ sealedSession }: AuthenticationResponse) => writeSession(sealedSession!)
 const forget = (name: string) => writeCookie(name, "", { seconds: 0 })
@@ -420,11 +453,13 @@ function describe({ headers }: Request) {
   return { ...(ipAddress && { ipAddress }), ...(userAgent && { userAgent }) }
 }
 
-async function readBody(request: Request): Promise<Partial<Record<"code" | "email", string>>> {
-  const body: Partial<Record<"code" | "email", string>> | null = await request.json().catch(() => null)
+async function readBody(request: Request): Promise<Partial<Record<"code" | "email" | "page", string>>> {
+  const body: Partial<Record<"code" | "email" | "page", string>> | null = await request.json().catch(() => null)
 
   return body ?? {}
 }
+
+const needsInvitation = (error: Error) => error instanceof OauthException && error.error === SIGN_UP_NOT_ALLOWED
 
 /** Whether WorkOS answered, and the answer was no. */
 function isRefused(error: Error): boolean {

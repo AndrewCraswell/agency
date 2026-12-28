@@ -29,7 +29,7 @@ export function workosMembers({ userManagement: users }: Pick<WorkOS, "userManag
   }
 }
 
-function readRole({ role, roles = [] }: Pick<OrganizationMembership, "role" | "roles">): Role {
+export function readRole({ role, roles = [] }: Pick<OrganizationMembership, "role" | "roles">): Role {
   const slugs = new Set([role, ...roles].map(({ slug }) => slug))
 
   // A role that Refracto doesn't know, such as WorkOS's own "member", only lets someone look.
