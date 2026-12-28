@@ -34,6 +34,8 @@ import type {
   ProjectDetails,
   ProjectSettings,
   ProjectSetup,
+  SetupPullRequest,
+  WorkflowChoice,
   ProjectStorybook,
   ProjectUsage,
   ReviewAccess,
@@ -201,6 +203,8 @@ export interface ReviewSource {
   loadProjectSetup(id: string): Promise<ProjectSetup | null>
   /** Null when there is no such project, or when the person can't open it. */
   loadFirstRun(id: string): Promise<FirstRun | null>
+  /** Adds the workflow on a branch of its own, or brings the open pull request up to date. */
+  openSetupPullRequest(id: string, choice: WorkflowChoice): Promise<SetupPullRequest>
   /** Asks the service that has the repository, which can fail on its own. */
   loadProjectUsage(id: string): Promise<ProjectUsage>
   deleteProject(id: string): Promise<void>

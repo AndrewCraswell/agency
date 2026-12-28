@@ -21,9 +21,9 @@ import { useState } from "react"
 import type { ProjectSetup } from "../../../../../review/model.ts"
 import { remainingFeatures } from "../../../../../review/notImplemented.ts"
 import { WORKFLOW_PATH } from "../../../../../review/workflowPath.ts"
+import { joinLines, type WorkflowLine } from "../../../../../review/writeWorkflow.ts"
 import { DeleteProjectDialog } from "../../../../shared/components/DeleteProjectDialog/DeleteProjectDialog.tsx"
 import { useNotify } from "../../../../shared/hooks/useNotify.tsx"
-import { joinLines, type WorkflowLine } from "../workflow/writeWorkflow.ts"
 
 export interface SetupMenuProps {
   setup: ProjectSetup

@@ -1,8 +1,10 @@
 import type { Page } from "playwright"
-import { describe, expect, it } from "vite-plus/test"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import { PULL_REQUEST } from "../../../../demo/demoFirstRun.ts"
 import type { ProjectSetup } from "../../../review/model.ts"
 import { ReviewRefusedError, type RefusalReason } from "../../../review/reviewRefused.ts"
+import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
 
 const PAGE = "/projects/setup/checkin"
@@ -12,24 +14,19 @@ const openApp = prepareApp()
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
 
 /** Leaves out the workflow that the demo's repository has already. */
-const withoutWorkflow = () => {
+const withoutWorkflow = (change: Partial<ProjectSetup> = {}) => {
   const demo = createDemoSource()
 
   return {
     async loadProjectSetup(id: string): Promise<ProjectSetup | null> {
       const setup = await demo.loadProjectSetup(id)
 
-      return setup && { ...setup, workflowFile: null }
+      return setup && { ...setup, workflowFile: null, ...change }
     }
   }
 }
 
-/** Reads the file that GitHub would start with. */
-async function readNewFile(page: Page) {
-  const link = await page.getByRole("link", { name: "Add on GitHub" }).getAttribute("href")
-
-  return new URL(link ?? "").searchParams.get("value")
-}
+const readNewFile = (page: Page) => page.getByRole("region", { name: "Add this file to your repository" }).innerText()
 
 it("opens from the card of a project that waits for its workflow", async () => {
   const { page } = await openApp("/projects")
@@ -49,7 +46,7 @@ it("writes the file for the machines that someone chose", async () => {
   await expect.poll(() => readNewFile(page)).not.toContain("capture-on")
 
   await page.getByRole("radio", { name: /Your own cloud/ }).check()
-  await expect.poll(isShown(page.getByRole("link", { name: "Add on GitHub", disabled: true }))).toBe(true)
+  await expect.poll(() => button(page, "Open pull request").isDisabled()).toBe(true)
 
   await page.getByLabel("Address of your capture service").fill("https://capture.contoso.com")
   await expect.poll(isShown(page.getByText("Your capture service answered"))).toBe(true)
@@ -57,6 +54,111 @@ it("writes the file for the machines that someone chose", async () => {
 
   await page.reload()
   await expect.poll(() => readNewFile(page)).toContain("capture-on: https://capture.contoso.com")
+})
+
+describe("the pull request", () => {
+  /** Answers the button with this, and remembers what it asked for. */
+  async function openPage(open: ReviewSource["openSetupPullRequest"], path = PAGE, change: Partial<ProjectSetup> = {}) {
+    const openSetupPullRequest = vi.fn<ReviewSource["openSetupPullRequest"]>(open)
+    const { page } = await openApp(path, { source: { ...withoutWorkflow(change), openSetupPullRequest } })
+
+    return { page, openSetupPullRequest }
+  }
+
+  it("opens with what someone chose, and the page goes on to its first run", async () => {
+    const address = "https://capture.contoso.com"
+
+    const { page, openSetupPullRequest } = await openPage(
+      async () => ({ kind: "opened", pullRequest: PULL_REQUEST }),
+      `${PAGE}?on=own&address=${encodeURIComponent(address)}`
+    )
+
+    await button(page, "Open pull request").click()
+
+    await expect.poll(pathOf(page)).toBe(`${PAGE}/first-run`)
+    await expect.poll(isShown(page.getByText("GitHub starts the first run in a moment."))).toBe(true)
+    await expect.poll(isShown(page.getByText("Add Refracto #412"))).toBe(true)
+    expect(await page.getByRole("link", { name: "View pull request" }).getAttribute("href")).toBe(PULL_REQUEST.url)
+    expect(openSetupPullRequest).toHaveBeenCalledExactlyOnceWith("checkin", { captureOn: address })
+  })
+
+  it("can change while it is open", async () => {
+    const { page, openSetupPullRequest } = await openPage(
+      async () => ({ kind: "opened", pullRequest: PULL_REQUEST }),
+      `${PAGE}?on=github`,
+      { pullRequest: PULL_REQUEST }
+    )
+
+    const link = page.getByRole("link", { name: "Add Refracto #412" })
+    await expect.poll(isShown(link)).toBe(true)
+    expect(await link.getAttribute("href")).toBe(PULL_REQUEST.url)
+
+    await button(page, "Update pull request").click()
+    await expect.poll(pathOf(page)).toBe(`${PAGE}/first-run`)
+    expect(openSetupPullRequest).toHaveBeenCalledExactlyOnceWith("checkin", { captureOn: null })
+  })
+
+  it("leaves the way over GitHub's own editor when an admin has to allow it", async () => {
+    const settingsUrl = "https://github.com/organizations/contoso/settings/installations/1"
+    const { page } = await openPage(async () => ({ kind: "notAllowed", settingsUrl }))
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+
+    await button(page, "Open pull request").click()
+    await expect.poll(isShown(page.getByText("A GitHub admin of contoso has to allow this first."))).toBe(true)
+
+    await button(page, "Copy link for an admin").click()
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(settingsUrl)
+
+    const editor = page.getByRole("link", { name: "Add on GitHub" })
+    expect(new URL((await editor.getAttribute("href")) ?? "").pathname).toMatch(/\/new\/main$/)
+  })
+
+  it("leaves the same way when the repository takes no new branch", async () => {
+    const { page } = await openPage(async () => ({ kind: "branchRefused" }))
+
+    await button(page, "Open pull request").click()
+    await expect.poll(isShown(page.getByText(/doesn’t let Refracto add a branch\.$/))).toBe(true)
+    await expect.poll(isShown(page.getByRole("link", { name: "Add on GitHub" }))).toBe(true)
+  })
+
+  it("can be tried again", async () => {
+    let isAnswering = false
+
+    const { page } = await openPage(async () => {
+      if (!isAnswering) {
+        throw new Error("GitHub isn’t answering right now.")
+      }
+
+      return { kind: "opened", pullRequest: PULL_REQUEST }
+    })
+
+    await button(page, "Open pull request").click()
+    await expect.poll(isShown(page.getByText("GitHub isn’t answering. Try again in a minute."))).toBe(true)
+
+    isAnswering = true
+    await button(page, "Try again").click()
+    await expect.poll(pathOf(page)).toBe(`${PAGE}/first-run`)
+  })
+
+  it("needs a new connection when GitHub forgot the old one", async () => {
+    const { page } = await openPage(() =>
+      Promise.reject(new ReviewRefusedError("connectionExpired", "Your GitHub account isn’t connected any more."))
+    )
+
+    await button(page, "Open pull request").click()
+    await expect.poll(isShown(page.getByText("Your GitHub account isn’t connected any more."))).toBe(true)
+    expect(await page.getByRole("link", { name: "Connect GitHub" }).getAttribute("href")).toContain(
+      encodeURIComponent(PAGE)
+    )
+  })
+
+  it("isn't for someone who can't push, who can send the page to others", async () => {
+    const { page } = await openPage(async () => ({ kind: "branchRefused" }), PAGE, { canPush: false })
+
+    await expect.poll(isShown(page.getByText(/^On GitHub, you can look at .+ but not push to it\.$/))).toBe(true)
+    await expect.poll(isShown(button(page, "Copy link to this page"))).toBe(true)
+    expect(await button(page, "Open pull request").count()).toBe(0)
+  })
 })
 
 it("shows every step of both prices, and follows the numbers that someone enters", async () => {
@@ -78,16 +180,17 @@ it("shows every step of both prices, and follows the numbers that someone enters
   await expect.poll(isShown(page.getByText("About 600 runs a month, 1,000 stories each"))).toBe(true)
 })
 
-it("explains Refracto’s price for public code too, without a comparison", async () => {
+it("compares the prices for public code too, and links to the free plan that some of it gets", async () => {
   const { page } = await openApp(PAGE, {
     source: { loadProjectUsage: async () => ({ pushes: 240, storyFiles: 41, isPublic: true }) }
   })
 
-  await button(page, "How it’s calculated").click()
+  await page.getByRole("button", { name: /The same on Chromatic/ }).click()
 
   const table = page.getByRole("table", { name: "How the prices are calculated" })
+  await expect.poll(isShown(table.getByText("Chromatic", { exact: true }))).toBe(true)
   await expect.poll(isShown(table.getByText("Refracto", { exact: true }))).toBe(true)
-  expect(await table.getByText("Chromatic", { exact: true }).count()).toBe(0)
+  await expect.poll(isShown(page.getByRole("link", { name: "Chromatic’s free plan for open source" }))).toBe(true)
 })
 
 it("offers the Storybook of a deleted project again", async () => {

@@ -4,11 +4,12 @@ import { run } from "./capture.ts"
 import { failures } from "./failures.ts"
 import { diff, open } from "./looking.ts"
 import { approve, ignore, reject, review, show, status } from "./reviewing.ts"
+import { init } from "./setup.ts"
 import { ci } from "./workflows.ts"
 
 /** The commands in the order that the overview shows them. */
 export const COMMAND_GROUPS = {
-  Capture: { run },
+  Capture: { run, init },
   Review: { status, show, review, approve, reject, ignore },
   "Look around": { open, diff },
   "Set up": { login, logout, whoami, failures },
@@ -16,5 +17,21 @@ export const COMMAND_GROUPS = {
 }
 
 export const refracto = defineCommand({
-  subCommands: { run, status, show, review, approve, reject, ignore, open, diff, login, logout, whoami, failures, ci }
+  subCommands: {
+    run,
+    init,
+    status,
+    show,
+    review,
+    approve,
+    reject,
+    ignore,
+    open,
+    diff,
+    login,
+    logout,
+    whoami,
+    failures,
+    ci
+  }
 })

@@ -11,9 +11,14 @@ export interface WorkflowOptions {
   /** Empty for the top of the repository. */
   folder: string
   mainBranch: string
-  dashboardUrl: string
+  /** Null when the runs stay on GitHub. */
+  dashboardUrl: string | null
   /** "refracto" for Refracto's machines, or the address of someone's own. Null for those of GitHub. */
   captureOn: string | null
+  /** What installs the packages, where the workflow can't tell. */
+  install?: string
+  /** What has to run each time before the Storybook is built. */
+  beforeBuild?: string
   /** The file as it is in the repository. Null when there is none. */
   existing: string | null
 }
@@ -50,6 +55,48 @@ export function writeWorkflow(options: WorkflowOptions): WorkflowLine[] {
   ]
 }
 
+/**
+ * The whole file as it should be. When it has this project's job already, only the place where its pictures are taken
+ * changes, so nobody loses what they added to the job.
+ */
+export function updateWorkflow(options: WorkflowOptions): string {
+  const { existing } = options
+  const text = (existing && changeCaptureOn(existing, options)) ?? joinLines(writeWorkflow(options))
+
+  // Otherwise, a pull request would change each line of the file.
+  return existing?.includes("\r\n") ? text.replaceAll(/\r?\n/g, "\r\n") : text
+}
+
+/** Returns null when no job belongs to the project. */
+function changeCaptureOn(file: string, { dashboardUrl, captureOn }: WorkflowOptions): string | null {
+  const lines = file.split(/\r?\n/)
+  const at = lines.findIndex((line) => dashboardUrl !== null && readSetting(line, "dashboard") === dashboardUrl)
+  const indent = /^\s+/.exec(lines[at] ?? "")?.[0]
+
+  if (indent === undefined) {
+    return null
+  }
+
+  // The settings of a job stand together. A longer one goes on in lines that are further in, and a comment can stand anywhere.
+  const isOutside = (line: string) => /^\s*[^\s#]/.test(line) && !line.startsWith(indent)
+  const start = lines.findLastIndex((line, index) => index < at && isOutside(line)) + 1
+  const next = lines.findIndex((line, index) => index > at && isOutside(line))
+  const end = next === -1 ? lines.length : next
+
+  const old = lines.findIndex((line, index) => index >= start && index < end && line.startsWith(`${indent}capture-on:`))
+
+  const setting = captureOn === null ? [] : [`${indent}capture-on: ${quote(captureOn)}`]
+
+  return (old === -1 ? lines.toSpliced(at + 1, 0, ...setting) : lines.toSpliced(old, 1, ...setting)).join("\n")
+}
+
+/** Reads a setting that fits on its line, with or without quotes. */
+function readSetting(line: string, name: string): string | null {
+  const [, key, , value = null] = /^\s+([\w-]+):\s*(["']?)(.*?)\2\s*(?:\s#.*)?$/.exec(line) ?? []
+
+  return key === name ? value : null
+}
+
 export function joinLines(lines: readonly WorkflowLine[]): string {
   return `${lines.map(({ text }) => text).join("\n")}\n`
 }
@@ -65,7 +112,8 @@ function writeNewFile(options: WorkflowOptions): WorkflowLine[] {
     "",
     "permissions:",
     "  contents: read",
-    "  id-token: write",
+    // The dashboard knows by it which repository a run comes from.
+    ...(options.dashboardUrl ? ["  id-token: write"] : []),
     "",
     "jobs:"
   ]
@@ -73,14 +121,26 @@ function writeNewFile(options: WorkflowOptions): WorkflowLine[] {
   return [...start.map(plain), ...writeJob(options, nameJob(options.folder, []), USUAL_INDENT)]
 }
 
-function writeJob({ folder, dashboardUrl, captureOn }: WorkflowOptions, name: string, indent: string): WorkflowLine[] {
+function writeJob(options: WorkflowOptions, name: string, indent: string): WorkflowLine[] {
+  const { folder, dashboardUrl, captureOn, install, beforeBuild } = options
+
+  const settings = [
+    ["folder", folder],
+    ["install", install],
+    ["before-build", beforeBuild],
+    ["dashboard", dashboardUrl],
+    ["capture-on", captureOn]
+  ] as const
+
+  const lines = settings.flatMap(([key, value]) =>
+    value ? [{ text: `${indent.repeat(3)}${key}: ${quote(value)}`, isMarked: key === "capture-on" }] : []
+  )
+
   return [
     plain(`${indent}${name}:`),
     plain(`${indent.repeat(2)}uses: ${ACTION}`),
-    plain(`${indent.repeat(2)}with:`),
-    ...(folder ? [plain(`${indent.repeat(3)}folder: ${quote(folder)}`)] : []),
-    plain(`${indent.repeat(3)}dashboard: ${quote(dashboardUrl)}`),
-    ...(captureOn ? [{ text: `${indent.repeat(3)}capture-on: ${quote(captureOn)}`, isMarked: true }] : [])
+    ...(lines.length > 0 ? [plain(`${indent.repeat(2)}with:`)] : []),
+    ...lines
   ]
 }
 

@@ -2,6 +2,7 @@
  * What the review app shows. The review server builds these from saved runs, and the app never sees a run record. A field
  * that Refracto can't fill yet is null or empty, and docs/remaining-work.md says what it needs.
  */
+import type { PullRequestLink } from "../contracts/proposals.ts"
 import type { ListedRepository, RepositoryAccount } from "../contracts/repositoryList.ts"
 import type { Box } from "../contracts/runRecord.ts"
 import type { FoundStorybook } from "./findStorybooks.ts"
@@ -205,7 +206,25 @@ export interface ProjectSetup {
   dashboardUrl: string
   /** The workflow file on the main branch. Null when it isn't there yet. */
   workflowFile: string | null
+  /** The open one that adds the workflow, if Refracto opened it. */
+  pullRequest: PullRequestLink | null
+  /** Whether the person may add a branch to the repository. */
+  canPush: boolean
 }
+
+/** What Refracto writes into the workflow. */
+export interface WorkflowChoice {
+  /** "refracto" for Refracto's machines, or the address of someone's own. Null for those of GitHub. */
+  captureOn: string | null
+}
+
+/** Whether the pull request is open, or who stands in the way. */
+export type SetupPullRequest =
+  | { kind: "opened"; pullRequest: PullRequestLink }
+  /** Refracto needs a permission. An admin can give it at this address, which is null when nobody knows it. */
+  | { kind: "notAllowed"; settingsUrl: string | null }
+  /** The repository's rules are against a new branch. */
+  | { kind: "branchRefused" }
 
 /** What is left once a project has its first pictures. Null stands for what nobody knows, or what hasn't happened yet. */
 export interface LastSteps {
@@ -250,7 +269,7 @@ export interface FirstRun {
   /** The run that has the pictures. */
   runId: string | null
   /** The one that adds the workflow. */
-  pullRequest: { title: string; number: number; url: string } | null
+  pullRequest: PullRequestLink | null
   buildSeconds: number | null
   componentCount: number | null
   progress: CaptureProgress | null

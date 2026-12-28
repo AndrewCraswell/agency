@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vite-plus/test"
-import { BUILDING_STORYBOOK, takingPictures, WAITING_FOR_GITHUB } from "../../../../../demo/demoFirstRun.ts"
+import {
+  BUILDING_STORYBOOK,
+  PULL_REQUEST,
+  takingPictures,
+  WAITING_FOR_GITHUB
+} from "../../../../../demo/demoFirstRun.ts"
 import { describeSteps, needOf } from "./FirstRunPage.utils.ts"
 
 const failed = { kind: "storybookFailed", afterSeconds: 72, log: [], logUrl: "", fix: null } as const
@@ -19,6 +24,13 @@ describe("the steps of a first run", () => {
       "waiting"
     ])
     expect(describeSteps({ ...takingPictures(318), step: null }).every(({ state }) => state === "done")).toBe(true)
+  })
+
+  it("have the pull request behind them once it is open, also while nothing runs yet", () => {
+    expect(describeSteps({ ...WAITING_FOR_GITHUB, pullRequest: PULL_REQUEST }).slice(0, 2)).toEqual([
+      { step: "pullRequest", state: "done", detail: "Add Refracto #412" },
+      { step: "storybook", state: "now", detail: null }
+    ])
   })
 
   it("leave out what nobody knows", () => {

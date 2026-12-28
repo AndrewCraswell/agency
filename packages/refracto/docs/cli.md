@@ -37,6 +37,7 @@ commands come once their server part is there. The table marks them.
 | List and find projects, by team or by repository | `GET projects`, `GET projects/teams/:id` | Works | None | `projects`, `--find`, `--team` |
 | Create a project | `POST projects`, `GET new-project` and the lists of repositories, Storybooks, and folders | No server yet | None | `projects create` |
 | See the setup and the first run | `GET projects/:id/setup`, `GET projects/:id/first-run` | Works | None | `projects show` |
+| Open the pull request with the workflow | `POST projects/:id/pull-request` | Works | None | `projects setup` |
 | See usage | `GET projects/:id/usage` | Works | None | `projects usage` |
 | Delete a project without runs | `DELETE projects/:id` | Works | None | `projects delete <project>` |
 | Change its name, folder, or teams | In work | In work | None | `projects edit` |
@@ -365,6 +366,8 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 6 |
 | 8 | `projects`, `organizations`, `teams`, and `people` | Waits for 5. The server parts for teams and people are built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
+
+`init` came with the onboarding, and is built.
 
 After number 7, a person or an agent can do a whole review without the browser. Numbers 8 and 9 can come one command at a
 time.

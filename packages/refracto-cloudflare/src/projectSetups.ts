@@ -1,20 +1,30 @@
 import { runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
+import type { Proposals } from "@better-apps/refracto/contracts/proposals"
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import type { RepositoryList } from "@better-apps/refracto/contracts/repositoryList"
 import { findStorybooks } from "@better-apps/refracto/review/findStorybooks"
 import { isCapturing } from "@better-apps/refracto/review/local/describeStartedRun"
-import type { FirstRun, ProjectSetup, ProjectUsage } from "@better-apps/refracto/review/model"
+import type {
+  FirstRun,
+  ProjectSetup,
+  ProjectUsage,
+  SetupPullRequest,
+  WorkflowChoice
+} from "@better-apps/refracto/review/model"
+import { workflowChoiceSchema } from "@better-apps/refracto/review/schemas"
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
+import { updateWorkflow } from "@better-apps/refracto/review/writeWorkflow"
 import { attempted } from "./attempted.ts"
 import { isCaptureService } from "./captureService.ts"
 import type { Members } from "./members.ts"
 import type { OrganizationRecords, Project } from "./organizationRecords.ts"
 import {
+  cannotPush,
   isRefusal,
-  needRepositories,
   needRepositoryAccess,
+  needToken,
   NO_PROJECT,
   NOT_ANSWERING,
   notAnswering,
@@ -26,7 +36,7 @@ import { refuse } from "./sameSite.ts"
 import { readSetupRole } from "./setupRole.ts"
 import type { Reviewer } from "./signIn.ts"
 
-const SETUPS = /^\/api\/projects\/([a-z\d]{1,20})(?:\/(first-run|setup|usage))?$/
+const SETUPS = /^\/api\/projects\/([a-z\d]{1,20})(?:\/(first-run|pull-request|setup|usage))?$/
 
 const PURPOSE = "to set up this project"
 
@@ -61,8 +71,13 @@ interface OpenRepository {
   project: Project
   host: RepositoryHost
   repositories: RepositoryList
+  proposals: Proposals
   isPrivate: boolean
+  canPush: boolean
 }
+
+/** Each project has a branch of its own, so Refracto finds its pull request again. */
+const branchOf = ({ id }: Project) => `refracto-setup-${id}`
 
 export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
   const { address, objects, records, members, hosts, onDelete } = options
@@ -89,13 +104,13 @@ export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
 
   /** Everything from the repository is read with the person's own account, so nobody sees more of it here than there. */
   async function openRepository(id: string, reviewer: Reviewer): Promise<OpenRepository | Refusal> {
-    const found = await findProject(id, reviewer)
+    const opened = await findProject(id, reviewer)
 
-    if (isRefusal(found)) {
-      return found
+    if (isRefusal(opened)) {
+      return opened
     }
 
-    const { project } = found
+    const { project } = opened
     const { repository: path, repositoryId } = project
     const host = hosts.get(project.host)
 
@@ -113,21 +128,32 @@ export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
       return { isGranted: false, status: 403, message: `Your ${host.name} account can’t open ${path}.` }
     }
 
-    const repositories = await needRepositories(reviewer, host, PURPOSE)
+    const found = await needToken(reviewer, host, PURPOSE)
 
-    if (isRefusal(repositories)) {
-      return repositories
+    if (isRefusal(found)) {
+      return found
     }
 
-    return { project, host, repositories, isPrivate: access.isPrivate }
+    const { token } = found
+    const { isPrivate, canPush } = access
+
+    return {
+      project,
+      host,
+      repositories: host.repositories(token),
+      proposals: host.proposals(token, path),
+      isPrivate,
+      canPush
+    }
   }
 
-  async function readSetup({ project, repositories }: OpenRepository): Promise<ProjectSetup> {
+  async function readSetup({ project, repositories, proposals, canPush }: OpenRepository): Promise<ProjectSetup> {
     const { id, name, repository, folder } = project
 
-    const [{ url, mainBranch }, [workflowFile = null]] = await Promise.all([
+    const [{ url, mainBranch }, [workflowFile = null], pullRequest] = await Promise.all([
       repositories.findPlace(repository),
-      repositories.openFiles(repository).read([WORKFLOW_PATH])
+      repositories.openFiles(repository).read([WORKFLOW_PATH]),
+      proposals.find(branchOf(project))
     ])
 
     return {
@@ -138,8 +164,60 @@ export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
       folder,
       mainBranch,
       dashboardUrl: `${address}/projects/${id}`,
-      workflowFile
+      workflowFile,
+      pullRequest,
+      canPush
     }
+  }
+
+  /** The workflow is written here, so nobody can put anything else into the repository this way. */
+  async function openPullRequest(opened: OpenRepository, choice: WorkflowChoice): Promise<SetupPullRequest> {
+    const { project, repositories, proposals } = opened
+    const setup = await readSetup(opened)
+    const { name, repository, workflowFile: existing, mainBranch, dashboardUrl } = setup
+
+    const result = await proposals.open({
+      branch: branchOf(project),
+      mainBranch,
+      path: WORKFLOW_PATH,
+      write: (current) => updateWorkflow({ ...setup, ...choice, existing: current }),
+      title: existing === null ? "Add Refracto" : `Add ${name} to Refracto`,
+      description: `Refracto takes a picture of each story in every pull request, and shows what changed.\n\n[Open the project](${dashboardUrl})`
+    })
+
+    if (result.kind === "opened") {
+      return result
+    }
+
+    if (result.kind === "branchRefused") {
+      return { kind: "branchRefused" }
+    }
+
+    const owner = repository.split("/")[0]?.toLowerCase()
+    const accounts = await repositories.listAccounts()
+
+    return {
+      kind: "notAllowed",
+      settingsUrl: accounts.find((account) => account.name.toLowerCase() === owner)?.settingsUrl ?? null
+    }
+  }
+
+  async function answerPullRequest(id: string, reviewer: Reviewer, request: Request): Promise<Response> {
+    const opened = await openRepository(id, reviewer)
+
+    if (isRefusal(opened)) {
+      return refuseWith(opened)
+    }
+
+    if (!opened.canPush) {
+      return refuseWith(cannotPush(opened.project.repository, "add its workflow"))
+    }
+
+    const { data: choice } = workflowChoiceSchema.safeParse(await request.json().catch(() => null))
+
+    return choice
+      ? answerWith(opened, openPullRequest(opened, choice))
+      : refuse(400, "This isn’t a place where Refracto can take pictures.")
   }
 
   /** CI saves a run once its Storybook is built, and again with its results. Nothing else about it is known here yet. */
@@ -181,16 +259,16 @@ export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
   ): Promise<Response> {
     const repository = await openRepository(id, reviewer)
 
-    if (isRefusal(repository)) {
-      return refuseWith(repository)
-    }
+    return isRefusal(repository) ? refuseWith(repository) : answerWith(repository, read(repository))
+  }
 
-    const answer = await attempted(read(repository))
+  async function answerWith<Answer>({ host }: OpenRepository, read: Promise<Answer>): Promise<Response> {
+    const answer = await attempted(read)
 
     if (answer instanceof Error) {
-      console.error("Nobody could read the repository of a new project.", answer)
+      console.error("The repository of a new project isn't answering.", answer)
 
-      return refuse(503, notAnswering(repository.host.name))
+      return refuse(503, notAnswering(host.name))
     }
 
     return Response.json(answer)
@@ -226,7 +304,8 @@ export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
     return new Response(null, { status: 204 })
   }
 
-  async function answer({ method, url }: Request, reviewer: Reviewer, doLater: DoLater): Promise<Response | null> {
+  async function answer(request: Request, reviewer: Reviewer, doLater: DoLater): Promise<Response | null> {
+    const { method, url } = request
     const { pathname, searchParams } = new URL(url)
 
     if (method === "GET" && pathname === CAPTURE_SERVICE_CHECK) {
@@ -243,7 +322,11 @@ export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
       return deleteProject(id, reviewer, doLater)
     }
 
-    if (method !== "GET" || !part) {
+    if (method === "POST" && part === "pull-request") {
+      return answerPullRequest(id, reviewer, request)
+    }
+
+    if (method !== "GET" || !part || part === "pull-request") {
       return null
     }
 

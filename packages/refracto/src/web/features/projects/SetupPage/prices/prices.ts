@@ -36,6 +36,10 @@ export const CHROMATIC: PriceList = {
 }
 
 export const CHROMATIC_PRICES_URL = "https://www.chromatic.com/pricing"
+
+/** Public code isn't enough for it. It is for design systems and component libraries of a certain size, which have to ask. */
+export const CHROMATIC_FREE_PLAN_URL = "https://www.chromatic.com/docs/open-source"
+
 export const CHROMATIC_PRICES_READ_AT = "2026-12-26"
 
 /** After this, nobody can say whether the prices still hold, so the app only links to them. */

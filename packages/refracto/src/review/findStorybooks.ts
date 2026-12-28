@@ -1,7 +1,8 @@
 import path from "node:path"
-import { z } from "zod"
 import type { RepositoryFiles } from "../contracts/repositoryList.ts"
+import { isTemplate } from "./isTemplate.ts"
 import { pathPattern, TooMuchWorkError, type Work } from "./pathPattern.ts"
+import { readPackageName } from "./readPackageName.ts"
 
 export interface FoundStorybook {
   /** The folder that the settings folder is in, such as `packages/ui`. Empty for the top of the repository. */
@@ -34,8 +35,6 @@ const TEXT_OR_COMMENT =
 /** The largest of 20 real projects needs about a third of them. All of them take about two seconds. */
 const MOST_STEPS = 10_000_000
 
-const packageSchema = z.object({ name: z.string() })
-
 /** Finds every Storybook in a repository from its files, without running any of its code. Sorted by folder. */
 export async function findStorybooks(files: RepositoryFiles, repositoryName: string): Promise<FoundStorybook[]> {
   const paths = await files.list()
@@ -47,18 +46,27 @@ export async function findStorybooks(files: RepositoryFiles, repositoryName: str
     settingsFiles.flatMap(({ folder, file }) => [file, path.posix.join(folder, "package.json")])
   )
 
+  // Most repositories have none of these, and a large one has too many files to look at them again for each folder.
+  const packageTemplates = paths.filter((file) => path.posix.basename(file).startsWith("package.json."))
+
+  const listTemplateFiles = (folder: string) =>
+    packageTemplates
+      .filter((file) => path.posix.dirname(file) === (folder || "."))
+      .map((file) => path.posix.basename(file))
+
   return settingsFiles.flatMap(({ folder, file }, index) => {
     const patterns = readStoryPatterns(texts[index * 2] ?? "")
+    const packageName = readPackageName(texts[index * 2 + 1] ?? null)
 
     // Other Storybooks in the repository build on settings without any stories.
-    if (patterns?.length === 0) {
+    if (patterns?.length === 0 || isTemplate(packageName, listTemplateFiles(folder))) {
       return []
     }
 
     return [
       {
         folder,
-        name: nameStorybook(folder, repositoryName, texts[index * 2 + 1] ?? null),
+        name: nameStorybook(folder, repositoryName, packageName),
         storyFiles: patterns && countMatches(storyFiles, patterns, path.posix.dirname(file), work)
       }
     ]
@@ -222,8 +230,8 @@ function walkOut(code: string, place: number, step: -1 | 1): { edge: number; con
   return null
 }
 
-function nameStorybook(folder: string, repositoryName: string, packageJson: string | null): string {
-  const name = folder ? (readPackageName(packageJson) ?? path.posix.basename(folder)) : repositoryName
+function nameStorybook(folder: string, repositoryName: string, packageName: string | null): string {
+  const name = folder ? (packageName ?? path.posix.basename(folder)) : repositoryName
 
   const words = name
     .replace(/^@[^/]+\//, "")
@@ -232,12 +240,4 @@ function nameStorybook(folder: string, repositoryName: string, packageJson: stri
     .join(" ")
 
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`
-}
-
-function readPackageName(packageJson: string | null): string | null {
-  try {
-    return packageSchema.parse(JSON.parse(packageJson ?? "")).name
-  } catch {
-    return null
-  }
 }

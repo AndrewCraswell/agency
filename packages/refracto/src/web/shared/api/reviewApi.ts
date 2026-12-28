@@ -28,6 +28,8 @@ import type {
   FirstRun,
   LastSteps,
   ProjectSetup,
+  SetupPullRequest,
+  WorkflowChoice,
   ProjectStorybook,
   ProjectUsage,
   ReviewRule,
@@ -126,6 +128,26 @@ export const reviewApi = createApi({
     getFirstRun: build.query<FirstRun, string>({
       query: (id) => `/projects/${encodeURIComponent(id)}/first-run`,
       keepUnusedDataFor: 0
+    }),
+    openSetupPullRequest: build.mutation<SetupPullRequest, WorkflowChoice & { id: string }>({
+      query: ({ id, captureOn }) => ({
+        url: `/projects/${encodeURIComponent(id)}/pull-request`,
+        method: "POST",
+        body: { captureOn }
+      }),
+      async onQueryStarted({ id }, { dispatch, queryFulfilled }) {
+        try {
+          const { data: result } = await queryFulfilled
+
+          if (result.kind === "opened") {
+            const { pullRequest } = result
+            // The next page starts with this setup.
+            dispatch(reviewApi.util.updateQueryData("getProjectSetup", id, (setup) => ({ ...setup, pullRequest })))
+          }
+        } catch {
+          // The page says what went wrong.
+        }
+      }
     }),
     getProjectUsage: build.query<ProjectUsage, string>({
       query: (id) => `/projects/${encodeURIComponent(id)}/usage`
@@ -576,6 +598,7 @@ export const {
   useGetProjectQuery,
   useGetFirstRunQuery,
   useGetProjectSetupQuery,
+  useOpenSetupPullRequestMutation,
   useGetProjectsQuery,
   useGetProjectUsageQuery,
   useGetRepositoriesQuery,

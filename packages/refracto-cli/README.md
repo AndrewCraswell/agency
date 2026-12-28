@@ -21,12 +21,24 @@ Playwright and without the part that captures. These commands work there:
 | Command                          | What it does                                                                                 |
 | -------------------------------- | -------------------------------------------------------------------------------------------- |
 | `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red                      |
+| `refracto init`                  | [Adds Refracto to a repository](#add-refracto-to-a-repository)                               |
 | `refracto login`                 | [Signs in to the dashboard](../refracto/README.md#sign-in-from-a-terminal) with your browser |
 | `refracto logout`                | Signs out on this computer                                                                   |
 | `refracto whoami`                | Says who is signed in                                                                        |
 
 The others need a project with Refracto, and say so. Commands for the dashboard's runs, which don't need a project, are
 [planned](../refracto/docs/cli.md).
+
+## Add Refracto to a repository
+
+`refracto init` finds the Storybook, shows what it would add, and adds it after a yes:
+
+- The packages, with the package manager of the project.
+- `refracto.config.ts` next to the project's `package.json`.
+- `.github/workflows/refracto.yml`, or one more job in it when another project has it already.
+
+It never changes a file that is there, except to add that job. With several Storybooks in the repository, it asks which
+one you mean. Without a terminal, `--yes` agrees to everything and `--cwd` names the folder.
 
 ## Which Refracto it uses
 

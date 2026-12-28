@@ -1,7 +1,7 @@
 import type { ProjectSetup } from "../../../../review/model.ts"
 import { WORKFLOW_PATH } from "../../../../review/workflowPath.ts"
+import { joinLines, writeWorkflow, type WorkflowLine } from "../../../../review/writeWorkflow.ts"
 import type { useSetupChoice } from "./useSetupChoice.ts"
-import { joinLines, writeWorkflow, type WorkflowLine } from "./workflow/writeWorkflow.ts"
 
 /** Shows what an address looks like, until someone gives theirs. */
 export const EXAMPLE_ADDRESS = "https://capture.example.com"
@@ -25,8 +25,8 @@ function shorten({ href, origin }: URL): string {
   return href === `${origin}/` ? origin : href
 }
 
-/** Writes the workflow for what someone chose. */
-export function describeWorkflow(setup: ProjectSetup, { place, address }: Choice): WorkflowLine[] {
+/** Says what the workflow needs to know about where the pictures are taken. */
+export function captureOn({ place, address }: Choice): string | null {
   const places = {
     refracto: "refracto",
     github: null,
@@ -34,7 +34,12 @@ export function describeWorkflow(setup: ProjectSetup, { place, address }: Choice
     own: isWebAddress(address) ? shorten(new URL(address)) : EXAMPLE_ADDRESS
   }
 
-  return writeWorkflow({ ...setup, captureOn: places[place], existing: setup.workflowFile })
+  return places[place]
+}
+
+/** Writes the workflow for what someone chose. */
+export function describeWorkflow(setup: ProjectSetup, choice: Choice): WorkflowLine[] {
+  return writeWorkflow({ ...setup, captureOn: captureOn(choice), existing: setup.workflowFile })
 }
 
 /** Where someone adds the workflow on GitHub. A new file is filled in there already, but a change isn't. */
