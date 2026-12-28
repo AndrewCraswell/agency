@@ -49,6 +49,15 @@ export const newProjectSchema = z
   })
   .refine(({ teamIds, isOpenToEveryone }) => isOpenToEveryone || teamIds.length > 0, "Nobody could open this project.")
 
+export const projectChangeSchema = z
+  .object({
+    name: z.string().trim().min(1),
+    folder: z.string(),
+    teamIds: z.array(z.string()),
+    isOpenToEveryone: z.boolean()
+  })
+  .partial()
+
 export const settingsSchema = z.object({
   ignoreBelowPercent: z.number().min(0),
   flakyAfterRuns: z.int().positive().nullable(),

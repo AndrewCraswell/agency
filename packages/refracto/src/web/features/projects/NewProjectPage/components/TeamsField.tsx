@@ -1,7 +1,7 @@
 import { Dropdown, Field, Option } from "@fluentui/react-components"
 import { PeopleTeam20Regular } from "@fluentui/react-icons"
 import type { CompanyTeam } from "../../../../../review/model.ts"
-import { useOptionStyles } from "./option.styles.ts"
+import { useOptionStyles } from "../../../../shared/components/option.styles.ts"
 
 export interface TeamsFieldProps {
   teams: readonly CompanyTeam[]

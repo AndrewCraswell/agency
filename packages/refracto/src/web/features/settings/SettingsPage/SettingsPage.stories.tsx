@@ -54,6 +54,12 @@ const disconnect: Play = async (context) => {
   await context.userEvent.click(screen.getByRole("button", { name: "Disconnect" }))
 }
 
+const projectPage = { url: "/settings?tab=project" }
+
+const openAudience: Play = async ({ canvas, userEvent }) => {
+  await userEvent.click(await canvas.findByRole("combobox", { name: "Who can open it" }))
+}
+
 export const Preferences: Story = {}
 
 export const Notifications: Story = { parameters: { url: "/settings?tab=notifications" } }
@@ -151,6 +157,48 @@ export const ReviewsNotAvailableYet: Story = {
 export const Project: Story = { parameters: { url: "/settings?tab=project" } }
 
 export const ManyModes: Story = { parameters: { url: "/settings?tab=project", source: withManyModes } }
+
+export const WhoCanOpenTheProject: Story = {
+  parameters: projectPage,
+  play: async (context) => {
+    await openAudience(context)
+    await screen.findByRole("menuitemcheckbox", { name: "Design systems" })
+  }
+}
+
+export const OpeningToEveryone: Story = {
+  parameters: projectPage,
+  play: async (context) => {
+    await openAudience(context)
+    await context.userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Everyone at Contoso" }))
+    await screen.findByRole("dialog", { name: "Open it to everyone at Contoso?" })
+  }
+}
+
+export const RenamingTheProject: Story = {
+  parameters: projectPage,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Rename the project" }))
+    await screen.findByRole("dialog", { name: "Rename the project" })
+  }
+}
+
+export const DeletingTheProject: Story = {
+  parameters: projectPage,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Delete" }))
+    await screen.findByRole("dialog", { name: "Delete Contoso design system?" })
+  }
+}
+
+export const ProjectToLookAt: Story = {
+  parameters: {
+    ...projectPage,
+    source: (demo: ReviewSource) => ({
+      loadProjectDetails: async () => ({ ...(await demo.loadProjectDetails()), canChange: false })
+    })
+  }
+}
 
 export const NoRunYet: Story = {
   parameters: {
