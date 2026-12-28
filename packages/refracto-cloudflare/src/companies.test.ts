@@ -1072,14 +1072,15 @@ describe("setting up a company", () => {
     expect(await (await ask("kim", "/api/projects")).json()).toEqual([])
   })
 
-  it("lets nobody join a company yet", async () => {
+  it("lets nobody join a company without an invitation", async () => {
     const answers = await Promise.all([
       ask("kim", "/api/new-company?invitation=one"),
       send("kim", `/api/companies/${contoso}/join`, "POST"),
       send("kim", "/api/invitations/one/accept", "POST")
     ])
 
-    expect(answers.map(({ status }) => status)).toEqual([501, 501, 501])
+    expect(answers.map(({ status }) => status)).toEqual([200, 501, 410])
+    expect(await answers[0].json()).toEqual({ invitation: { state: "expired" }, companies: [] })
     expect(await (await ask("kim", "/api/projects")).json()).toEqual([])
   })
 

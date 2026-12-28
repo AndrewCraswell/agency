@@ -11,6 +11,8 @@ import {
 } from "@workos-inc/node"
 import { attempted } from "./attempted.ts"
 import { readCookie, writeCookie } from "./cookies.ts"
+import { letInvitedSignIn, readInvitationToken } from "./invitationLink.ts"
+import { nameOf } from "./personName.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
 import { NOT_WORKING, SIGN_IN_PAGE, type SignIn } from "./signIn.ts"
 import { findPage } from "./signInProblem.ts"
@@ -83,7 +85,19 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
   /** Requests that left with the old cookie can use what an earlier one got. */
   const renewals = new Map<string, string>()
 
+  /** Someone who was invited may not have an account, and WorkOS can be set to let nobody else make one. */
+  async function letIn(page: string): Promise<void> {
+    const token = readInvitationToken(new URL(page))
+
+    if (token) {
+      // Most people can sign in without this. The page after it says what is wrong with the invitation.
+      await letInvitedSignIn(workos, token).catch(report)
+    }
+  }
+
   async function leave(provider: string, page: string): Promise<Response> {
+    await letIn(page)
+
     const { url, state, codeVerifier } = await users.getAuthorizationUrlWithPKCE({
       provider,
       redirectUri: `${address}/auth/callback`
@@ -174,7 +188,8 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
   }
 
   async function sendCode(request: Request): Promise<Response> {
-    const { email = "" } = await readBody(request)
+    const { email = "", page = null } = await readBody(request)
+    await letIn(findPage(page, address))
 
     const answer = await attempted(users.createMagicAuth({ ...describe(request), email }))
 
@@ -390,9 +405,6 @@ export function workosSignIn({ address, workos, secret, onSignIn }: WorkosSignIn
   }
 }
 
-const nameOf = ({ name, firstName, lastName, email }: User) =>
-  name || [firstName, lastName].filter(Boolean).join(" ") || email
-
 const writeSession = (value: string) => writeCookie(SESSION, value, { seconds: SESSION_SECONDS })
 const keepSession = ({ sealedSession }: AuthenticationResponse) => writeSession(sealedSession!)
 const forget = (name: string) => writeCookie(name, "", { seconds: 0 })
@@ -420,8 +432,8 @@ function describe({ headers }: Request) {
   return { ...(ipAddress && { ipAddress }), ...(userAgent && { userAgent }) }
 }
 
-async function readBody(request: Request): Promise<Partial<Record<"code" | "email", string>>> {
-  const body: Partial<Record<"code" | "email", string>> | null = await request.json().catch(() => null)
+async function readBody(request: Request): Promise<Partial<Record<"code" | "email" | "page", string>>> {
+  const body: Partial<Record<"code" | "email" | "page", string>> | null = await request.json().catch(() => null)
 
   return body ?? {}
 }

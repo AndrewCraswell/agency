@@ -1,5 +1,6 @@
-import { range, sortBy, uniqBy } from "es-toolkit"
-import type { CompanyRole, ProjectChoice, ProjectSummary, TeamApproval } from "../src/review/model.ts"
+import { range, sortBy } from "es-toolkit"
+import type { CompanyRole, ProjectSummary, TeamApproval } from "../src/review/model.ts"
+import { describeChoice, pickPictures } from "../src/review/projects.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { findPerson } from "./demoPeople.ts"
 
@@ -57,7 +58,6 @@ export interface DemoTeamsOptions {
 export const OWN_TEAM = "design-systems"
 const CROWD_TEAM_COUNT = 14
 const MOST_FACES = 3
-const MOST_PICTURES = 4
 
 const TEAMS: readonly Omit<DemoTeam, "position">[] = [
   { id: "booking", name: "Booking", people: ["ada", "daisy", "johnie"] },
@@ -255,21 +255,4 @@ export function createDemoTeams(options: DemoTeamsOptions): DemoTeams {
 
 function keyOf(teamId: string, projectId: string): string {
   return `${teamId} ${projectId}`
-}
-
-function describeChoice({ id, name, repository, folder, pictures }: ProjectSummary): ProjectChoice {
-  return { id, name, repository, folder, picture: pictures[0] ?? null }
-}
-
-/** The clearest picture of each project comes before the second one of any. */
-function pickPictures(projects: readonly ProjectSummary[]) {
-  const ranked = sortBy(
-    projects.flatMap(({ pictures }) => pictures.map((picture, rank) => ({ picture, rank }))),
-    [({ rank }) => rank]
-  )
-
-  return uniqBy(
-    ranked.map(({ picture }) => picture),
-    ({ url }) => url
-  ).slice(0, MOST_PICTURES)
 }

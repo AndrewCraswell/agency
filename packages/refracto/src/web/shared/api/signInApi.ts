@@ -36,7 +36,8 @@ export const signInApi = createApi({
         }
       }
     }),
-    sendCode: build.mutation<void, { email: string }>({
+    /** The page can belong to an invitation, which lets someone without an account in. */
+    sendCode: build.mutation<void, { email: string; page: string }>({
       query: (body) => ({ url: "/code", method: "POST", body })
     }),
     signInWithCode: build.mutation<void, { email: string; code: string }>({

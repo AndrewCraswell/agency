@@ -39,7 +39,7 @@ export function PeopleTable({ company, people, adminCount, canChange }: PeopleTa
                 key={person.id}
                 company={company}
                 person={person}
-                isMe={person.id === me?.id}
+                isMe={person.email !== null && person.email === me?.email}
                 canChange={canChange}
                 isLastAdmin={hasOneAdmin && person.role === "admin" && person.expiresAt === null}
                 onLastAdmin={() => setWantsAnotherAdmin(true)}

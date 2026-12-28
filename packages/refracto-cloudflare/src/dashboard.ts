@@ -8,6 +8,7 @@ import {
 } from "@better-apps/refracto/adapters/commentCard"
 import { COMMENT_PICTURES } from "@better-apps/refracto/adapters/commentPicture"
 import { attempted } from "./attempted.ts"
+import type { CompanyPages } from "./companyPages.ts"
 import type { NewCompanies } from "./newCompanies.ts"
 import type { NewProjects } from "./newProjects.ts"
 import { NO_PROJECT, NOT_ANSWERING } from "./projectAccess.ts"
@@ -57,11 +58,13 @@ export interface DashboardOptions {
   details?: ProjectDetailsPages
   /** Only a dashboard for several companies can get another one. */
   companies?: NewCompanies
+  /** Only there, a project's company has people to show and invite. */
+  company?: CompanyPages
 }
 
 /** Answers every request to the dashboard. Who someone is comes first, then the project, then what they may do there. */
 export function createDashboard(options: DashboardOptions) {
-  const { assets, signIn, findProject, lists, newProjects, setups, details, companies } = options
+  const { assets, signIn, findProject, lists, newProjects, setups, details, companies, company } = options
 
   async function tryToFind(projectId: string | null): Promise<ProjectPages | "unknown" | null> {
     const project = await attempted(findProject(projectId))
@@ -153,18 +156,27 @@ export function createDashboard(options: DashboardOptions) {
       return answerProject(asked, new Request(new URL(`${DATA}review-access`, request.url), request), reviewer)
     }
 
+    const answerInProject = async (openId: string) =>
+      (await details?.answer(request, reviewer, openId)) ?? company?.answer(request, reviewer, openId) ?? null
+
     return (
       (await answerList(look, request)) ??
       (await newProjects?.answer(request, reviewer, look.openId)) ??
       (await setups?.answer(request, reviewer, look.doLater)) ??
       (await companies?.answer(request, reviewer)) ??
-      (look.openId === null ? null : await details?.answer(request, reviewer, look.openId)) ??
+      (look.openId === null ? null : await answerInProject(look.openId)) ??
       (await answerProject(look.openId, request, reviewer))
     )
   }
 
-  async function showPage(request: Request): Promise<Response> {
-    const { pathname, origin } = new URL(request.url)
+  async function showPage(request: Request, reviewer: Reviewer): Promise<Response> {
+    const url = new URL(request.url)
+    const { pathname, origin } = url
+    const next = await companies?.findPage(url, reviewer)
+
+    if (next) {
+      return new Response(null, { status: 302, headers: { location: `${origin}${next}` } })
+    }
 
     // The app starts with the runs, and those belong to a project that nobody has chosen yet.
     return lists && pathname === "/"
@@ -218,7 +230,7 @@ export function createDashboard(options: DashboardOptions) {
     const data = new Request(inProject, request)
 
     const answer = isPage
-      ? await showPage(request)
+      ? await showPage(request, reviewer)
       : await answerData({ person: reviewer, openId: projectId, doLater }, data, reviewer)
 
     const cookies = session.readCookies()

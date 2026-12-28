@@ -1053,6 +1053,11 @@ to connect to it.
 - **Someone without a company gets from the projects to `/companies/new`.** It is outside the frame with the menu, because
   nothing there works yet. The page also takes the link of an invitation. `newCompanies.ts` answers it on the server. Whoever
   sets up a company becomes its first admin.
+- **An invitation is open until the person has joined in Refracto.** WorkOS sends the email and lets the address sign in, and
+  its link leads to `/invitation`. The table `invitations` keeps the teams, and says who hasn't answered. WorkOS can already
+  call an invitation accepted then, because that is the only way in for someone without an account when nobody else may make
+  one. The secret from the link is never sent along with a sign-in: WorkOS uses up the invitation when someone comes in with
+  another address first.
 - **A review that needs a connected account is kept in the tab, and sent once.** Connecting leaves the page. `pendingReview.ts`
   keeps the review for ten minutes with its run and its person, and takes it out before it is sent. So a link that says
   "connected" approves nothing, and nothing is sent twice. The server says why it refuses a review with a `reason` from
