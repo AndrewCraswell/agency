@@ -179,6 +179,15 @@ describe("a guest", () => {
     await expect.poll(isShown(dialog.getByRole("checkbox", { name: "Cecil Folk" }))).toBe(true)
   })
 
+  it("isn’t offered for a team before, and neither is someone outside the company", async () => {
+    const { page } = await openApp("/team/booking")
+    await page.getByRole("button", { name: "Add people" }).click()
+    const dialog = page.getByRole("dialog")
+    await dialog.getByRole("checkbox", { name: "Kat Larsson" }).waitFor()
+    await dialog.getByRole("searchbox", { name: "Find a person" }).fill("isaac")
+    await expect.poll(isShown(dialog.getByText("Nothing is called “isaac”"))).toBe(true)
+  })
+
   it("counts as a member after that, in teams and as an admin", async () => {
     const source = createDemoSource()
     await source.changeCompanyPerson("cecil", { isGuest: false })

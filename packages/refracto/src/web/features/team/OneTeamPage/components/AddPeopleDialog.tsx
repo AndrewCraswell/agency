@@ -3,8 +3,8 @@ import { useState } from "react"
 import type { CompanyTeamDetails } from "../../../../../review/model.ts"
 import { useAddTeamPeopleMutation, useFindPeopleQuery } from "../../../../shared/api/reviewApi.ts"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
-import { usePeopleSearch } from "../../../../shared/hooks/usePeopleSearch.ts"
 import { ChooseDialog } from "../../components/ChooseDialog.tsx"
+import { useColleagueSearch } from "../../useColleagueSearch.ts"
 
 export interface AddPeopleDialogProps {
   team: CompanyTeamDetails
@@ -16,7 +16,7 @@ export function AddPeopleDialog({ team, onClose }: AddPeopleDialogProps) {
   const attempt = useAttempt()
   const [text, setText] = useState("")
   const [addPeople, { isLoading }] = useAddTeamPeopleMutation()
-  const { found, isFetching, refetch } = usePeopleSearch(text.trim())
+  const { people: found, isFetching, refetch } = useColleagueSearch(text.trim())
   const { error } = useFindPeopleQuery(text.trim())
 
   async function handleChoose(personIds: readonly string[]) {
@@ -32,8 +32,8 @@ export function AddPeopleDialog({ team, onClose }: AddPeopleDialogProps) {
       action="Add people"
       text={text}
       nothingLeft="Type a name to find someone"
-      choices={found?.people
-        .filter((someone) => !people.some(({ person }) => person.id === someone.id))
+      choices={found
+        ?.filter((someone) => !people.some(({ person }) => person.id === someone.id))
         .map((person) => ({
           id: person.id,
           name: person.name,

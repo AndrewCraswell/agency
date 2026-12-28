@@ -19,8 +19,8 @@ import { isNamed } from "../../../../../review/projects.ts"
 import { useCreateTeamMutation, useGetCompanyProjectsQuery } from "../../../../shared/api/reviewApi.ts"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { useMe } from "../../../../shared/hooks/useMe.ts"
-import { usePeopleSearch } from "../../../../shared/hooks/usePeopleSearch.ts"
 import { findNameProblem } from "../../findNameProblem.ts"
+import { useColleagueSearch } from "../../useColleagueSearch.ts"
 import { useNewTeamDialogStyles } from "./NewTeamDialog.styles.ts"
 import { PickField } from "./PickField.tsx"
 
@@ -43,7 +43,7 @@ export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
   const [projects, setProjects] = useState<readonly ProjectChoice[]>([])
   const [person, setPerson] = useState("")
   const [project, setProject] = useState("")
-  const search = usePeopleSearch(person.trim())
+  const search = useColleagueSearch(person.trim())
   const { data: allProjects, isError, refetch } = useGetCompanyProjectsQuery()
 
   const people = changedPeople ?? (me ? [me] : [])
@@ -76,14 +76,14 @@ export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
                 label="People"
                 placeholder="Add a person"
                 text={person}
-                found={search.found?.people}
+                found={search.people}
                 chosen={people}
                 isError={search.isError}
                 nameOf={(someone) => nameOf({ ...someone, email: null })}
                 describePicture={describeFace}
                 onTextChange={setPerson}
                 onChange={(ids) =>
-                  setPeople(uniqBy([...people, ...(search.found?.people ?? [])], ({ id }) => id).filter(isIn(ids)))
+                  setPeople(uniqBy([...people, ...(search.people ?? [])], ({ id }) => id).filter(isIn(ids)))
                 }
                 onRetry={search.refetch}
               />
