@@ -149,6 +149,13 @@ export async function planSetup(root: string, folder: string): Promise<SetupPlan
   const hasModernYarn = manager.name === "yarn" && (await isModernYarn(installFolder, top))
   const playwright = installed["playwright"]
 
+  if (hasModernYarn && !(await hasNodeModules(installFolder))) {
+    throw new CommandError(
+      "This project uses Yarn without a node_modules folder, and Refracto needs one. Add `nodeLinker: node-modules` to .yarnrc.yml, and run `yarn install`.",
+      { code: "nodeModulesNeeded" }
+    )
+  }
+
   return {
     root,
     folder,
@@ -214,6 +221,13 @@ async function isModernYarn(folder: string, top: PackageFile | null): Promise<bo
   const [, version] = /^yarn@(\d+)/.exec(top?.packageManager ?? "") ?? []
 
   return version === undefined ? fileExists(path.join(folder, ".yarnrc.yml")) : Number(version) > 1
+}
+
+/** From version 2 on, Yarn only makes that folder for those who ask. */
+async function hasNodeModules(folder: string): Promise<boolean> {
+  const settings = await readText(path.join(folder, ".yarnrc.yml"))
+
+  return /^nodeLinker:\s*["']?(?:node-modules|pnpm)\b/m.test(settings ?? "")
 }
 
 async function isWorkspace(folder: string, own: PackageFile): Promise<boolean> {
