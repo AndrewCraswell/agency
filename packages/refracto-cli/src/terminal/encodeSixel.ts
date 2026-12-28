@@ -59,7 +59,7 @@ function encodeLine(line: Uint8Array): string {
 
 /** Keeps the colors that cover the most, and gives every other pixel the closest one of them. */
 function chooseColors({ data }: ScaledPicture): Palette {
-  const groups = new Map<number, { count: number; red: number; green: number; blue: number }>()
+  const groups = new Map<number, { first: Color; count: number; red: number; green: number; blue: number }>()
   const keys = new Uint16Array(data.length / 3)
 
   for (const pixel of keys.keys()) {
@@ -75,16 +75,16 @@ function chooseColors({ data }: ScaledPicture): Palette {
       group.green += green
       group.blue += blue
     } else {
-      groups.set(key, { count: 1, red, green, blue })
+      groups.set(key, { first: [red, green, blue], count: 1, red, green, blue })
     }
   }
 
-  const averages = [...groups]
-    .toSorted(([, a], [, b]) => b.count - a.count)
-    .map(([key, { count, red, green, blue }]): [number, Color] => [key, [red / count, green / count, blue / count]])
+  const colors = [...groups.values()]
+    .toSorted((a, b) => b.count - a.count)
+    .slice(0, MOST_COLORS)
+    .map(({ count, red, green, blue }): Color => [red / count, green / count, blue / count])
 
-  const colors = averages.slice(0, MOST_COLORS).map(([, color]) => color)
-  const closest = new Map(averages.map(([key, color]) => [key, findClosest(colors, color)]))
+  const closest = new Map(Array.from(groups, ([key, { first }]) => [key, findClosest(colors, first)]))
 
   return { colors, indexes: Uint8Array.from(keys, (key) => closest.get(key)!) }
 }
