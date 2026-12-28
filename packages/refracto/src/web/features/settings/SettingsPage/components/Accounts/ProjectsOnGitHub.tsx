@@ -16,9 +16,9 @@ const MOST_CARDS = 3
 /** The projects with the newest runs, and what the connected account can do in each. */
 export function ProjectsOnGitHub() {
   const navigate = useNavigate()
-  const { data: companies, error, isFetching, refetch } = useGetProjectsQuery("")
+  const { data: organizations, error, isFetching, refetch } = useGetProjectsQuery("")
 
-  if (!companies) {
+  if (!organizations) {
     return error ? (
       <LoadError isSmall subject="Your projects" error={error} isRetrying={isFetching} onRetry={refetch} />
     ) : (
@@ -26,7 +26,7 @@ export function ProjectsOnGitHub() {
     )
   }
 
-  const everywhere = companies.flatMap(({ projects, teams }) => [
+  const everywhere = organizations.flatMap(({ projects, teams }) => [
     ...projects,
     ...teams.flatMap((team) => team.projects)
   ])
@@ -42,7 +42,7 @@ export function ProjectsOnGitHub() {
   )
 
   if (projects.length === 0) {
-    return companies.some(({ canCreate }) => canCreate) && <FirstProject />
+    return organizations.some(({ canCreate }) => canCreate) && <FirstProject />
   }
 
   return (

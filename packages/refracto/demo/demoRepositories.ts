@@ -8,7 +8,7 @@ const DAY_HOURS = 24
 const CROWD_COUNT = 400
 const PERSONAL_ACCOUNT = "ada-kowalski"
 
-/** Another company has a project for this one. */
+/** Another organization has a project for this one. */
 export const TAKEN_REPOSITORY = "contoso/brand-assets"
 
 /** The names, and how many hours ago someone pushed to them. */

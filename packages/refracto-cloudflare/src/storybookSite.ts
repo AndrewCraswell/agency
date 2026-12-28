@@ -57,8 +57,8 @@ export interface StorybookSiteOptions {
   /** The files of all projects. */
   objects: ObjectStore
   /**
-   * Finds the project with this ID. No two companies may have projects with the same ID, because the addresses of Storybooks
-   * and the passes for them don't name the company.
+   * Finds the project with this ID. No two organizations may have projects with the same ID, because the addresses of
+   * Storybooks and the passes for them don't name the organization.
    */
   findProject(this: void, id: string): Promise<ProjectPlace | null>
   /** The dashboard's address, which signs people in. */
@@ -91,7 +91,7 @@ export interface ProjectStorybooks {
 /**
  * Shows the Storybook of each run. They have an address of their own, where their code can't use the reviewer's session. The
  * dashboard decides who gets in, and gives them a signed pass for one run of one project. Whoever uploads a run chooses its ID,
- * so the ID alone could also be the one of another company's run.
+ * so the ID alone could also be the one of another organization's run.
  *
  * The pass keeps people out, but not code. When all runs share one address, a script in one Storybook can read every other one
  * that the same browser has a pass for. Then only let someone into Storybooks whose authors can push to the repository.

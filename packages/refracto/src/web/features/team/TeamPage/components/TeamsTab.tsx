@@ -4,7 +4,7 @@ import { useDisclosure } from "@mantine/hooks"
 import { useState } from "react"
 import { isNamed } from "../../../../../review/projects.ts"
 import { describeError } from "../../../../shared/api/describeError.ts"
-import { useGetCompanyTeamsQuery } from "../../../../shared/api/reviewApi.ts"
+import { useGetOrganizationTeamsQuery } from "../../../../shared/api/reviewApi.ts"
 import { CardGrid } from "../../../../shared/components/CardGrid/CardGrid.tsx"
 import { LoadError } from "../../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
@@ -16,12 +16,12 @@ import { TeamCard } from "./TeamCard.tsx"
 const CARD_WIDTH = 320
 const MOST_COLUMNS = 3
 
-/** Every team of the company. Teams decide who can open which projects. */
+/** Every team of the organization. Teams decide who can open which projects. */
 export function TeamsTab() {
   const classes = useTeamPageStyles()
   const [text, setText] = useState("")
   const [isMaking, making] = useDisclosure()
-  const { data, error, isFetching, refetch } = useGetCompanyTeamsQuery()
+  const { data, error, isFetching, refetch } = useGetOrganizationTeamsQuery()
 
   if (error && !data) {
     const { isNotImplemented, message } = describeError(error)
@@ -49,7 +49,7 @@ export function TeamsTab() {
     )
   }
 
-  const { company, teams, canChange } = data
+  const { organization, teams, canChange } = data
   const shown = teams.filter(({ name }) => isNamed(name, text))
 
   const newTeam = canChange && (
@@ -62,7 +62,7 @@ export function TeamsTab() {
     <>
       {teams.length === 0 ? (
         <Placeholder icon={<PeopleTeam48Regular />} title="Give each team its own projects" actions={newTeam}>
-          Until then, everyone at {company} can open every project.
+          Until then, everyone at {organization} can open every project.
         </Placeholder>
       ) : (
         <div className={classes.teams}>

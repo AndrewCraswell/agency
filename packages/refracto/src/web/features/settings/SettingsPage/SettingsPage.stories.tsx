@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { range } from "es-toolkit"
 import { screen } from "storybook/test"
 import { ADA_ACCOUNT, createDemoSignIn, refuse } from "../../../../../demo/demoSignIn.ts"
-import type { CompanyDetails, CompanyPeople, CompanyPerson } from "../../../../review/model.ts"
+import type { OrganizationDetails, OrganizationPeople, OrganizationPerson } from "../../../../review/model.ts"
 import { notImplemented } from "../../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
 import { withoutSignIn, type SignInAnswers } from "../../../../review/withoutSignIn.ts"
@@ -58,16 +58,16 @@ const disconnect: Play = async (context) => {
 
 const projectPage = { url: "/settings?tab=project" }
 
-const companyPage = { url: "/settings?tab=company" }
+const organizationPage = { url: "/settings?tab=organization" }
 
-/** The demo's company, with something else about it. */
-const withCompany = (change: (company: CompanyDetails) => Partial<CompanyDetails>) => ({
-  ...companyPage,
+/** The demo's organization, with something else about it. */
+const withOrganization = (change: (organization: OrganizationDetails) => Partial<OrganizationDetails>) => ({
+  ...organizationPage,
   source: (demo: ReviewSource) => ({
-    async loadCompany() {
-      const company = await demo.loadCompany()
+    async loadOrganization() {
+      const organization = await demo.loadOrganization()
 
-      return { ...company, ...change(company) }
+      return { ...organization, ...change(organization) }
     }
   })
 })
@@ -81,12 +81,12 @@ const typeDomain =
 
 const CHECKED_MS_AGO = 5 * 60 * 1000
 
-/** The demo, with something about everyone in the company changed. */
-const withPeople = (change: (people: CompanyPeople) => Partial<CompanyPeople>) => ({
+/** The demo, with something about everyone in the organization changed. */
+const withPeople = (change: (people: OrganizationPeople) => Partial<OrganizationPeople>) => ({
   ...projectPage,
   source: (demo: ReviewSource): Partial<ReviewSource> => ({
-    async listCompanyPeople() {
-      const people = await demo.listCompanyPeople()
+    async listOrganizationPeople() {
+      const people = await demo.listOrganizationPeople()
 
       return { ...people, ...change(people) }
     }
@@ -95,7 +95,7 @@ const withPeople = (change: (people: CompanyPeople) => Partial<CompanyPeople>) =
 
 const withoutGuests = withPeople(({ people }) => ({ people: people.filter(({ guestOf }) => !guestOf) }))
 
-/** Someone who hasn't answered yet comes first, as on the page for everyone in the company. */
+/** Someone who hasn't answered yet comes first, as on the page for everyone in the organization. */
 const withInvitedGuest = withPeople(({ people }) => {
   const project = people.find(({ id }) => id === "cecil")?.guestOf ?? null
 
@@ -108,7 +108,7 @@ const withManyGuests = withPeople(({ people }) => {
 
   return {
     people: guest
-      ? range(120).map((index): CompanyPerson => {
+      ? range(120).map((index): OrganizationPerson => {
           const name = named[index % named.length]?.name ?? guest.name
 
           return { ...guest, id: `guest-${index}`, name, email: `guest${index}@fabrikam.com` }
@@ -282,7 +282,7 @@ export const RemovingAGuest: Story = {
 
 export const InvitingAGuest: Story = { parameters: projectPage, play: openGuestDialog }
 
-export const InvitingSomeoneFromTheCompany: Story = {
+export const InvitingSomeoneFromTheOrganization: Story = {
   parameters: projectPage,
   play: async (context) => {
     await inviteGuest("lee@contoso.com")(context)
@@ -290,21 +290,24 @@ export const InvitingSomeoneFromTheCompany: Story = {
   }
 }
 
-export const InvitingBeforeTheCompanyLoaded: Story = {
-  parameters: { ...projectPage, source: () => ({ loadCompany: neverAnswers }) },
+export const InvitingBeforeTheOrganizationLoaded: Story = {
+  parameters: { ...projectPage, source: () => ({ loadOrganization: neverAnswers }) },
   play: openGuestDialog
 }
 
-export const InvitingWithoutTheCompany: Story = {
-  parameters: { ...projectPage, source: () => ({ loadCompany: failsToAnswer }) },
+export const InvitingWithoutTheOrganization: Story = {
+  parameters: { ...projectPage, source: () => ({ loadOrganization: failsToAnswer }) },
   play: async (context) => {
     await openGuestDialog(context)
-    await screen.findByText("The company’s domains didn’t load")
+    await screen.findByText("The organization’s domains didn’t load")
   }
 }
 
 export const InvitingNotAvailableYet: Story = {
-  parameters: { ...projectPage, source: () => ({ loadCompany: async () => notImplemented("companySettings") }) },
+  parameters: {
+    ...projectPage,
+    source: () => ({ loadOrganization: async () => notImplemented("organizationSettings") })
+  },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Invite guest" }))
     await screen.findByRole("dialog", { name: "Inviting people isn’t available yet" })
@@ -320,15 +323,18 @@ export const GuestNotInvited: Story = {
 }
 
 export const LoadingGuests: Story = {
-  parameters: { ...projectPage, source: () => ({ listCompanyPeople: neverAnswers }) }
+  parameters: { ...projectPage, source: () => ({ listOrganizationPeople: neverAnswers }) }
 }
 
 export const GuestsUnavailable: Story = {
-  parameters: { ...projectPage, source: () => ({ listCompanyPeople: failsToAnswer }) }
+  parameters: { ...projectPage, source: () => ({ listOrganizationPeople: failsToAnswer }) }
 }
 
 export const GuestsNotAvailableYet: Story = {
-  parameters: { ...projectPage, source: () => ({ listCompanyPeople: async () => notImplemented("companyPeople") }) }
+  parameters: {
+    ...projectPage,
+    source: () => ({ listOrganizationPeople: async () => notImplemented("organizationPeople") })
+  }
 }
 
 export const RenamingTheProject: Story = {
@@ -352,7 +358,7 @@ export const ProjectToLookAt: Story = {
     ...projectPage,
     source: (demo: ReviewSource) => ({
       loadProjectDetails: async () => ({ ...(await demo.loadProjectDetails()), canChange: false }),
-      listCompanyPeople: async () => ({ ...(await demo.listCompanyPeople()), canChange: false })
+      listOrganizationPeople: async () => ({ ...(await demo.listOrganizationPeople()), canChange: false })
     })
   }
 }
@@ -372,12 +378,12 @@ export const ProjectUnavailable: Story = {
   parameters: { url: "/settings?tab=project", source: () => ({ loadProject: failsToAnswer }) }
 }
 
-export const Company: Story = { parameters: companyPage }
+export const Organization: Story = { parameters: organizationPage }
 
-export const NoDomainYet: Story = { parameters: withCompany(() => ({ domains: [] })) }
+export const NoDomainYet: Story = { parameters: withOrganization(() => ({ domains: [] })) }
 
 export const DomainNotFound: Story = {
-  parameters: withCompany(({ domains }) => ({
+  parameters: withOrganization(({ domains }) => ({
     domains: domains.map((domain) =>
       domain.state === "waiting"
         ? { ...domain, state: "notFound", checkedAt: new Date(Date.now() - CHECKED_MS_AGO).toISOString() }
@@ -387,25 +393,25 @@ export const DomainNotFound: Story = {
 }
 
 export const SharedDomain: Story = {
-  parameters: withCompany(({ domains }) => ({
+  parameters: withOrganization(({ domains }) => ({
     domains: domains.map((domain) => ({ ...domain, isShared: domain.state === "verified" }))
   }))
 }
 
-export const CompanyToLookAt: Story = { parameters: withCompany(() => ({ canChange: false })) }
+export const OrganizationToLookAt: Story = { parameters: withOrganization(() => ({ canChange: false })) }
 
-export const RenamingTheCompany: Story = {
-  parameters: companyPage,
+export const RenamingTheOrganization: Story = {
+  parameters: organizationPage,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "Rename the company" }))
-    await screen.findByRole("dialog", { name: "Rename the company" })
+    await userEvent.click(await canvas.findByRole("button", { name: "Rename the organization" }))
+    await screen.findByRole("dialog", { name: "Rename the organization" })
   }
 }
 
-export const AddingADomain: Story = { parameters: companyPage, play: typeDomain("contoso-travel.com") }
+export const AddingADomain: Story = { parameters: organizationPage, play: typeDomain("contoso-travel.com") }
 
 export const AddressAnyoneCanHave: Story = {
-  parameters: companyPage,
+  parameters: organizationPage,
   play: async (context) => {
     await typeDomain("gmail.com")(context)
     await context.userEvent.click(screen.getByRole("button", { name: "Next" }))
@@ -414,7 +420,7 @@ export const AddressAnyoneCanHave: Story = {
 }
 
 export const RecordToAdd: Story = {
-  parameters: companyPage,
+  parameters: organizationPage,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Show the record for contoso-air.com" }))
     await screen.findByText("Looking for the record. You can close this.")
@@ -423,7 +429,7 @@ export const RecordToAdd: Story = {
 
 export const RecordFound: Story = {
   parameters: {
-    ...companyPage,
+    ...organizationPage,
     source: (demo: ReviewSource) => ({
       // It is there by the time someone looks for it.
       async addDomain(name: string) {
@@ -442,7 +448,7 @@ export const RecordFound: Story = {
 }
 
 export const RemovingADomain: Story = {
-  parameters: companyPage,
+  parameters: organizationPage,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "More for contoso.com" }))
     await userEvent.click(await screen.findByRole("menuitem", { name: "Remove" }))
@@ -450,14 +456,17 @@ export const RemovingADomain: Story = {
   }
 }
 
-export const LoadingCompany: Story = {
-  parameters: { ...companyPage, source: () => ({ loadCompany: neverAnswers }) }
+export const LoadingOrganization: Story = {
+  parameters: { ...organizationPage, source: () => ({ loadOrganization: neverAnswers }) }
 }
 
-export const CompanyUnavailable: Story = {
-  parameters: { ...companyPage, source: () => ({ loadCompany: failsToAnswer }) }
+export const OrganizationUnavailable: Story = {
+  parameters: { ...organizationPage, source: () => ({ loadOrganization: failsToAnswer }) }
 }
 
-export const CompanyNotAvailableYet: Story = {
-  parameters: { ...companyPage, source: () => ({ loadCompany: async () => notImplemented("companySettings") }) }
+export const OrganizationNotAvailableYet: Story = {
+  parameters: {
+    ...organizationPage,
+    source: () => ({ loadOrganization: async () => notImplemented("organizationSettings") })
+  }
 }

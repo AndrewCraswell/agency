@@ -17,7 +17,7 @@ export function useOpenProject() {
     }
 
     if (projectKey !== undefined) {
-      add(projectKey, { kind: "projects", project, teams, company: null })
+      add(projectKey, { kind: "projects", project, teams, organization: null })
     }
 
     if (project.isOpen) {

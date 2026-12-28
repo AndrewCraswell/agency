@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { readDomain } from "./companyDomains.ts"
+import { readDomain } from "./organizationDomains.ts"
 import { MOST_PICTURES } from "./source.ts"
 
 /** Large enough for a screenshot of a whole desktop. */
@@ -34,14 +34,14 @@ export const submissionSchema = z.object({
   mentions: z.array(mentionSchema).optional()
 })
 
-/** The longest name that a company can have. */
-export const LONGEST_COMPANY_NAME = 100
+/** The longest name that an organization can have. */
+export const LONGEST_ORGANIZATION_NAME = 100
 
-export const newCompanySchema = z.object({ name: z.string().trim().min(1).max(LONGEST_COMPANY_NAME) })
+export const newOrganizationSchema = z.object({ name: z.string().trim().min(1).max(LONGEST_ORGANIZATION_NAME) })
 
 export const newProjectSchema = z
   .object({
-    companyId: z.string(),
+    organizationId: z.string(),
     repository: z.string().min(1),
     folder: z.string(),
     name: z.string().trim().min(1),
@@ -50,13 +50,13 @@ export const newProjectSchema = z
   })
   .refine(({ teamIds, isOpenToEveryone }) => isOpenToEveryone || teamIds.length > 0, "Nobody could open this project.")
 
-export const companyChangeSchema = z
+export const organizationChangeSchema = z
   .object({ name: z.string().trim().min(1), newPeopleRole: z.enum(["reviewer", "viewer"]) })
   .partial()
 
 /** People can also type an email address or a link, but the app only sends the domain in it. */
 export const newDomainSchema = z.object({
-  name: z.string().refine((name) => readDomain(name).domain === name, "This domain can’t belong to a company.")
+  name: z.string().refine((name) => readDomain(name).domain === name, "This domain can’t belong to an organization.")
 })
 
 export const teamNameSchema = z.object({ name: z.string().trim().min(1) })
@@ -72,12 +72,12 @@ export const newTeamSchema = z.object({
 export const deletedTeamSchema = z.object({ opensTo: z.enum(["admins", "everyone"]) })
 export const teamApprovalSchema = z.object({ approval: z.enum(["can", "must"]) })
 
-const companyRoleSchema = z.enum(["admin", "reviewer", "viewer"])
+const organizationRoleSchema = z.enum(["admin", "reviewer", "viewer"])
 
 export const newInvitationsSchema = z
   .object({
     emails: z.array(z.email()).min(1),
-    role: companyRoleSchema,
+    role: organizationRoleSchema,
     teamIds: z.array(z.string()),
     projectId: z.string().nullable()
   })
@@ -86,9 +86,9 @@ export const newInvitationsSchema = z
     "A guest can’t be an admin or in a team."
   )
 
-export const companyPersonChangeSchema = z
+export const organizationPersonChangeSchema = z
   .object({
-    role: companyRoleSchema,
+    role: organizationRoleSchema,
     teamIds: z.array(z.string()),
     isGuest: z.literal(false)
   })

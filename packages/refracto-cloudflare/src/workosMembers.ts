@@ -2,7 +2,10 @@ import type { OrganizationMembership, WorkOS } from "@workos-inc/node"
 import type { Members } from "./members.ts"
 import { ROLES, type Role } from "./role.ts"
 
-/** Reads who works at a company from WorkOS. The roles there have the same names as here: admin, reviewer, and viewer. */
+/**
+ * Reads who works at an organization from WorkOS. The roles there have the same names as here: admin, reviewer, and
+ * viewer.
+ */
 export function workosMembers({ userManagement: users }: Pick<WorkOS, "userManagement">): Members {
   return {
     async findRole(userId, organizationId) {

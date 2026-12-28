@@ -1,16 +1,16 @@
 import { Button } from "@fluentui/react-components"
 import { PeopleTeam48Regular } from "@fluentui/react-icons"
 import { Fragment } from "react"
-import type { CompanyProjects } from "../../../../../review/model.ts"
+import type { OrganizationProjects } from "../../../../../review/model.ts"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 import { NothingFound } from "../../components/NothingFound.tsx"
 import { ProjectGrid } from "../../components/ProjectGrid.tsx"
 import type { TeamScope } from "../useTeamScope.ts"
-import { CompanyHeading } from "./CompanyHeading.tsx"
+import { OrganizationHeading } from "./OrganizationHeading.tsx"
 import { TeamBlock } from "./TeamBlock.tsx"
 
 export interface ProjectListProps {
-  companies: readonly CompanyProjects[]
+  organizations: readonly OrganizationProjects[]
   scope: TeamScope
   filter: string
   onClear: () => void
@@ -19,12 +19,12 @@ export interface ProjectListProps {
 
 const MOST_COLUMNS = 3
 
-/** The teams of each company with their projects, or only the projects where there are no teams. */
-export function ProjectList({ companies, scope, filter, onClear, onShowAllTeams }: ProjectListProps) {
-  const shown = companies
-    .map((company) => ({
-      ...company,
-      teams: company.teams.filter(({ isMine, projectCount }) => projectCount > 0 && (isMine || scope === "all"))
+/** The teams of each organization with their projects, or only the projects where there are no teams. */
+export function ProjectList({ organizations, scope, filter, onClear, onShowAllTeams }: ProjectListProps) {
+  const shown = organizations
+    .map((organization) => ({
+      ...organization,
+      teams: organization.teams.filter(({ isMine, projectCount }) => projectCount > 0 && (isMine || scope === "all"))
     }))
     .filter(({ teams, projects }) => teams.length > 0 || projects.length > 0)
 
@@ -40,11 +40,11 @@ export function ProjectList({ companies, scope, filter, onClear, onShowAllTeams 
     )
   }
 
-  const hasHeadings = companies.length > 1
+  const hasHeadings = organizations.length > 1
 
   return shown.map(({ id, name, teams, projects }) => (
     <Fragment key={id}>
-      {hasHeadings && name && <CompanyHeading name={name} />}
+      {hasHeadings && name && <OrganizationHeading name={name} />}
       {teams.map((team) => (
         <TeamBlock key={team.id} team={team} headingLevel={hasHeadings ? "h3" : "h2"} filter={filter} />
       ))}

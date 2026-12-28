@@ -32,7 +32,7 @@ export function demoLastSteps(approvedAt: string): LastSteps {
     hasRunOnMain: false,
     requiredChecks: [],
     canRequireChecks: true,
-    audience: { company: "Contoso", isOpenToEveryone: true, domain: null }
+    audience: { organization: "Contoso", isOpenToEveryone: true, domain: null }
   }
 }
 

@@ -5,15 +5,15 @@ import { ProjectTakenError } from "./projectTaken.ts"
 import { ReplacedRunError } from "./replacedRunError.ts"
 import { ReviewRefusedError } from "./reviewRefused.ts"
 import {
-  companyChangeSchema,
-  companyPersonChangeSchema,
+  organizationChangeSchema,
+  organizationPersonChangeSchema,
   conversationChangeSchema,
   conversationSchema,
   deletedTeamSchema,
   emailSettingsSchema,
   messageChangeSchema,
   messageSchema,
-  newCompanySchema,
+  newOrganizationSchema,
   newDomainSchema,
   newInvitationsSchema,
   newProjectSchema,
@@ -65,35 +65,41 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["GET", "capture-service"], async () =>
         Response.json(await source.checkCaptureService(searchParams.get("address") ?? ""))
       )
-      .with(["GET", "new-company"], async () =>
-        Response.json(await source.loadNewCompanyOptions(searchParams.get("invitation")))
+      .with(["GET", "new-organization"], async () =>
+        Response.json(await source.loadNewOrganizationOptions(searchParams.get("invitation")))
       )
-      .with(["POST", "companies"], async () => {
-        const { name } = await readBody(newCompanySchema)
+      .with(["POST", "organizations"], async () => {
+        const { name } = await readBody(newOrganizationSchema)
 
-        return Response.json(await source.createCompany(name))
+        return Response.json(await source.createOrganization(name))
       })
-      .with(["POST", "companies", P.string, "join"], ([, , id]) => done(source.joinCompany(id)))
-      .with(["GET", "company"], async () => Response.json(await source.loadCompany()))
-      .with(["PATCH", "company"], async () => done(source.updateCompany(await readBody(companyChangeSchema))))
-      .with(["POST", "company", "domains"], async () => {
+      .with(["POST", "organizations", P.string, "join"], ([, , id]) => done(source.joinOrganization(id)))
+      .with(["GET", "organization"], async () => Response.json(await source.loadOrganization()))
+      .with(["PATCH", "organization"], async () =>
+        done(source.updateOrganization(await readBody(organizationChangeSchema)))
+      )
+      .with(["POST", "organization", "domains"], async () => {
         const { name } = await readBody(newDomainSchema)
 
         return Response.json(await source.addDomain(name))
       })
-      .with(["POST", "company", "domains", P.string, "check"], ([, , , name]) => done(source.checkDomain(name)))
-      .with(["DELETE", "company", "domains", P.string], ([, , , name]) => done(source.removeDomain(name)))
-      .with(["GET", "company", "projects"], async () => Response.json(await source.listCompanyProjects()))
-      .with(["GET", "company", "people"], async () => Response.json(await source.listCompanyPeople()))
-      .with(["POST", "company", "people"], async () => done(source.invitePeople(await readBody(newInvitationsSchema))))
-      .with(["PATCH", "company", "people", P.string], async ([, , , id]) =>
-        done(source.changeCompanyPerson(id, await readBody(companyPersonChangeSchema)))
+      .with(["POST", "organization", "domains", P.string, "check"], ([, , , name]) => done(source.checkDomain(name)))
+      .with(["DELETE", "organization", "domains", P.string], ([, , , name]) => done(source.removeDomain(name)))
+      .with(["GET", "organization", "projects"], async () => Response.json(await source.listOrganizationProjects()))
+      .with(["GET", "organization", "people"], async () => Response.json(await source.listOrganizationPeople()))
+      .with(["POST", "organization", "people"], async () =>
+        done(source.invitePeople(await readBody(newInvitationsSchema)))
       )
-      .with(["DELETE", "company", "people", P.string], ([, , , id]) => done(source.removeCompanyPerson(id)))
-      .with(["POST", "company", "people", P.string, "invitation"], ([, , , id]) => done(source.sendInvitationAgain(id)))
-      .with(["GET", "teams"], async () => Response.json(await source.listCompanyTeams()))
+      .with(["PATCH", "organization", "people", P.string], async ([, , , id]) =>
+        done(source.changeOrganizationPerson(id, await readBody(organizationPersonChangeSchema)))
+      )
+      .with(["DELETE", "organization", "people", P.string], ([, , , id]) => done(source.removeOrganizationPerson(id)))
+      .with(["POST", "organization", "people", P.string, "invitation"], ([, , , id]) =>
+        done(source.sendInvitationAgain(id))
+      )
+      .with(["GET", "teams"], async () => Response.json(await source.listOrganizationTeams()))
       .with(["POST", "teams"], async () => Response.json(await source.createTeam(await readBody(newTeamSchema))))
-      .with(["GET", "teams", P.string], async ([, , id]) => jsonOrMissing(await source.loadCompanyTeam(id)))
+      .with(["GET", "teams", P.string], async ([, , id]) => jsonOrMissing(await source.loadOrganizationTeam(id)))
       .with(["PATCH", "teams", P.string], async ([, , id]) => {
         const { name } = await readBody(teamNameSchema)
 

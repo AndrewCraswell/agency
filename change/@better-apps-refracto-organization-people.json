@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Show everyone in an organization, change their roles and teams, and invite several people or guests at once.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

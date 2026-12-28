@@ -10,7 +10,7 @@ import {
   type AnySQLiteColumn
 } from "drizzle-orm/sqlite-core"
 
-/** Everything about a company goes when the company goes. */
+/** Everything about an organization goes when the organization goes. */
 const GOES_ALONG = { onDelete: "cascade" } as const
 
 const createdAt = () =>
@@ -20,7 +20,7 @@ const createdAt = () =>
 
 const partOf = (column: () => AnySQLiteColumn) => text().notNull().references(column, GOES_ALONG)
 
-/** A company, or a team of one. WorkOS knows its people and their roles. */
+/** An organization, or a team of one. WorkOS knows its people and their roles. */
 export const organizations = sqliteTable("organizations", {
   id: text().primaryKey(),
   workosId: text().notNull().unique("organizations_workos_id"),
@@ -44,7 +44,7 @@ export const projects = sqliteTable(
     /** Such as `ada/shop`. */
     repository: text().notNull(),
     folder: text().notNull(),
-    /** Whether everyone in the company can open it, or only its teams. */
+    /** Whether everyone in the organization can open it, or only its teams. */
     isOpenToEveryone: integer({ mode: "boolean" }).notNull().default(true),
     createdAt: createdAt(),
     /** When the server last looked for new runs. CI saves them without telling it. */
@@ -58,8 +58,8 @@ export const projects = sqliteTable(
 )
 
 /**
- * Projects that are gone, but whose files may still be there. They have no company here, because their files have to go even
- * when the company goes.
+ * Projects that are gone, but whose files may still be there. They have no organization here, because their files have
+ * to go even when the organization goes.
  */
 export const deletedProjects = sqliteTable(
   "deleted_projects",
@@ -117,7 +117,7 @@ export const teamPeople = sqliteTable(
 /** WorkOS knows the names, too. Asking it for everyone in forty teams would take too long. */
 export const people = sqliteTable("people", { id: text().primaryKey(), name: text().notNull() })
 
-/** Both have to be of the same company, so a team can never open the project of another one. */
+/** Both have to be of the same organization, so a team can never open the project of another one. */
 export const teamProjects = sqliteTable(
   "team_projects",
   { organizationId: text().notNull(), teamId: text().notNull(), projectId: text().notNull() },
@@ -154,7 +154,7 @@ export const guests = sqliteTable(
 
 /**
  * People who were invited and haven't answered yet. WorkOS sends the emails and knows how long each one works. This keeps what
- * else an admin chose, and says that the person isn't in the company yet.
+ * else an admin chose, and says that the person isn't in the organization yet.
  */
 export const invitations = sqliteTable(
   "invitations",
@@ -165,7 +165,7 @@ export const invitations = sqliteTable(
     /** In small letters. */
     email: text().notNull(),
     role: text({ enum: ["admin", "reviewer", "viewer"] }).notNull(),
-    /** The only project that they will be able to open. Null for someone who joins the company. */
+    /** The only project that they will be able to open. Null for someone who joins the organization. */
     projectId: text().references(() => projects.id, { onDelete: "cascade" }),
     /** A team can be gone by the time that they answer. */
     teamIds: text({ mode: "json" }).$type<readonly string[]>().notNull(),
@@ -179,8 +179,8 @@ export const invitations = sqliteTable(
 )
 
 /**
- * People whom an admin removed. Someone with the company's own address could join again by themselves, so this keeps them out
- * until an admin invites them.
+ * People whom an admin removed. Someone with the organization's own address could join again by themselves, so this
+ * keeps them out until an admin invites them.
  */
 export const removedPeople = sqliteTable(
   "removed_people",

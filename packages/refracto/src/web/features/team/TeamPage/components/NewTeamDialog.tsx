@@ -18,8 +18,8 @@ import type { Person, ProjectChoice, TeamSummary } from "../../../../../review/m
 import { isNamed } from "../../../../../review/projects.ts"
 import {
   useCreateTeamMutation,
-  useGetCompanyPeopleQuery,
-  useGetCompanyProjectsQuery
+  useGetOrganizationPeopleQuery,
+  useGetOrganizationProjectsQuery
 } from "../../../../shared/api/reviewApi.ts"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { useMe } from "../../../../shared/hooks/useMe.ts"
@@ -38,8 +38,14 @@ export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
   const navigate = useNavigate()
   const attempt = useAttempt()
   const { me, nameOf } = useMe()
-  const { data: company, isError: isCompanyMissing, refetch: loadCompany } = useGetCompanyPeopleQuery()
-  const own = company?.people.find(({ id, email }) => id === me?.id || (email !== null && email === me?.email))
+
+  const {
+    data: organization,
+    isError: isOrganizationMissing,
+    refetch: loadOrganization
+  } = useGetOrganizationPeopleQuery()
+
+  const own = organization?.people.find(({ id, email }) => id === me?.id || (email !== null && email === me?.email))
   const [createTeam, { isLoading }] = useCreateTeamMutation()
   const [name, setName] = useState("")
   /** Until someone changes it, whoever makes the team is in it. */
@@ -48,14 +54,14 @@ export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
   const [person, setPerson] = useState("")
   const [project, setProject] = useState("")
   const search = useColleagueSearch(person.trim())
-  const { data: allProjects, isError, refetch } = useGetCompanyProjectsQuery()
+  const { data: allProjects, isError, refetch } = useGetOrganizationProjectsQuery()
 
   const people = changedPeople ?? (me && own ? [{ ...me, id: own.id }] : [])
   const wanted = name.trim()
   const problem = findNameProblem(name, teams)
 
   // Before that, the team wouldn't have whoever makes it.
-  const isReady = Boolean(wanted && !problem && company) && !isLoading
+  const isReady = Boolean(wanted && !problem && organization) && !isLoading
 
   async function handleCreate() {
     if (!isReady) {
@@ -88,9 +94,9 @@ export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
                 label="People"
                 placeholder="Add a person"
                 text={person}
-                found={company && search.people}
+                found={organization && search.people}
                 chosen={people}
-                isError={search.isError || isCompanyMissing}
+                isError={search.isError || isOrganizationMissing}
                 nameOf={nameOf}
                 describePicture={describeFace}
                 onTextChange={setPerson}
@@ -98,8 +104,8 @@ export function NewTeamDialog({ teams, onClose }: NewTeamDialogProps) {
                   setPeople(uniqBy([...people, ...(search.people ?? [])], ({ id }) => id).filter(isIn(ids)))
                 }
                 onRetry={() => {
-                  if (isCompanyMissing) {
-                    void loadCompany()
+                  if (isOrganizationMissing) {
+                    void loadOrganization()
                   }
 
                   if (search.isError) {

@@ -1,4 +1,4 @@
-import type { CompanyProjects, ProjectSummary, TeamDetails } from "@better-apps/refracto/review/model"
+import type { OrganizationProjects, ProjectSummary, TeamDetails } from "@better-apps/refracto/review/model"
 import {
   describeTeam,
   findProjects,
@@ -7,14 +7,14 @@ import {
   type TeamOptions
 } from "@better-apps/refracto/review/projects"
 import { attempted } from "./attempted.ts"
-import type { Person } from "./companyRecords.ts"
 import type { ProjectState } from "./database/schema.ts"
 import {
-  listCompanies,
-  type CompanyProject,
-  type CompanyWithProjects,
-  type ListCompaniesOptions
-} from "./listCompanies.ts"
+  listOrganizations,
+  type OrganizationProject,
+  type OrganizationWithProjects,
+  type ListOrganizationsOptions
+} from "./listOrganizations.ts"
+import type { Person } from "./organizationRecords.ts"
 
 /** Before anyone has counted a project's runs, it looks like one without any. */
 const UNKNOWN: ProjectState = { newestRun: null, waiting: null, storyCount: null, pictures: [] }
@@ -22,7 +22,7 @@ const UNKNOWN: ProjectState = { newestRun: null, waiting: null, storyCount: null
 /** Answers the pages with someone's projects. Only what they can open is in there, and counts. */
 export interface ProjectLists {
   /** With a text, only what matches it. */
-  list(look: Look, text: string): Promise<readonly CompanyProjects[]>
+  list(look: Look, text: string): Promise<readonly OrganizationProjects[]>
   /** One team with all its projects. Returns null for a team that they don't see. */
   loadTeam(look: Look, teamId: string): Promise<TeamDetails | null>
 }
@@ -37,7 +37,7 @@ export interface Look {
   doLater: DoLater
 }
 
-export interface ProjectListsOptions extends Omit<ListCompaniesOptions, "person"> {
+export interface ProjectListsOptions extends Omit<ListOrganizationsOptions, "person"> {
   /** Looks for runs that the saved states don't have yet. */
   checkRuns(this: void, projectIds: readonly string[]): Promise<void>
   /** Goes on with deleting the files of projects that are gone. It never rejects. */
@@ -46,17 +46,17 @@ export interface ProjectListsOptions extends Omit<ListCompaniesOptions, "person"
 
 interface TeamWithProjects {
   team: Team
-  projects: readonly CompanyProject[]
+  projects: readonly OrganizationProject[]
 }
 
 export function projectLists(options: ProjectListsOptions): ProjectLists {
   /** The answer has the saved states, so it doesn't wait for the storage of every project. The next one has the new states. */
-  async function findCompanies({ person, doLater }: Look) {
-    const companies = await listCompanies({ ...options, person })
-    doLater(checkAll(companies.flatMap(({ projects }) => projects.map(({ id }) => id))))
+  async function findOrganizations({ person, doLater }: Look) {
+    const organizations = await listOrganizations({ ...options, person })
+    doLater(checkAll(organizations.flatMap(({ projects }) => projects.map(({ id }) => id))))
     doLater(options.cleanUp())
 
-    return companies
+    return organizations
   }
 
   async function checkAll(projectIds: readonly string[]) {
@@ -70,17 +70,17 @@ export function projectLists(options: ProjectListsOptions): ProjectLists {
   return {
     async list(look, text) {
       const { openId } = look
-      const companies = await findCompanies(look)
+      const organizations = await findOrganizations(look)
 
-      return companies.map((company) => {
-        const { id, name, projects } = company
-        const teams = listTeams(company).map((one) => describe(one, openId, { text }))
+      return organizations.map((organization) => {
+        const { id, name, projects } = organization
+        const teams = listTeams(organization).map((one) => describe(one, openId, { text }))
         const everything = projects.map((project) => summarize(project, openId))
 
         return {
           id,
           name,
-          canCreate: canCreateIn(company),
+          canCreate: canCreateIn(organization),
           teams,
           projects: teams.length === 0 ? sortProjects(findProjects(everything, text)) : []
         }
@@ -88,12 +88,12 @@ export function projectLists(options: ProjectListsOptions): ProjectLists {
     },
     async loadTeam(look, teamId) {
       const { openId } = look
-      const companies = await findCompanies(look)
+      const organizations = await findOrganizations(look)
 
-      const [found] = companies.flatMap((company) =>
-        listTeams(company)
+      const [found] = organizations.flatMap((organization) =>
+        listTeams(organization)
           .filter(({ team }) => team.id === teamId)
-          .map((one) => ({ ...describe(one, openId, { showsAll: true }), canCreate: canCreateIn(company) }))
+          .map((one) => ({ ...describe(one, openId, { showsAll: true }), canCreate: canCreateIn(organization) }))
       )
 
       return found ?? null
@@ -102,10 +102,10 @@ export function projectLists(options: ProjectListsOptions): ProjectLists {
 }
 
 /** Someone's own teams come first, and everything that is in no team comes last. */
-function listTeams({ id, teams, projects }: CompanyWithProjects): readonly TeamWithProjects[] {
+function listTeams({ id, teams, projects }: OrganizationWithProjects): readonly TeamWithProjects[] {
   const inTeams = teams.map((team) => ({ team, projects: projects.filter(({ teamIds }) => teamIds.includes(team.id)) }))
   const others = projects.filter(({ teamIds }) => teamIds.length === 0)
-  // Someone can work in two companies, so each one needs an ID of its own for this.
+  // Someone can work in two organizations, so each one needs an ID of its own for this.
   const none = { id: `${id}-none`, name: null, position: 0, isMine: false, people: [] }
 
   return [
@@ -124,7 +124,7 @@ function describe({ team, projects }: TeamWithProjects, openId: string | null, o
 }
 
 export function summarize(
-  { id, name, repository, folder, canSetUp, state }: CompanyProject,
+  { id, name, repository, folder, canSetUp, state }: OrganizationProject,
   openId: string | null
 ): ProjectSummary {
   return {
@@ -140,4 +140,4 @@ export function summarize(
 }
 
 /** Guests only have a role in single projects. */
-const canCreateIn = ({ role }: CompanyWithProjects) => role === "admin" || role === "reviewer"
+const canCreateIn = ({ role }: OrganizationWithProjects) => role === "admin" || role === "reviewer"

@@ -3,8 +3,8 @@ import type { ProjectDetails } from "@better-apps/refracto/review/model"
 import { remainingFeatures } from "@better-apps/refracto/review/notImplemented"
 import { projectChangeSchema } from "@better-apps/refracto/review/schemas"
 import { attempted } from "./attempted.ts"
-import type { CompanyRecords, Project } from "./companyRecords.ts"
 import type { Members } from "./members.ts"
+import type { OrganizationRecords, Project } from "./organizationRecords.ts"
 import { NO_PROJECT, NOT_ANSWERING, readRepositoryAccess } from "./projectAccess.ts"
 import { refuse } from "./sameSite.ts"
 import { readSetupRole } from "./setupRole.ts"
@@ -14,7 +14,7 @@ const DETAILS = "/api/project/details"
 const PROJECT = "/api/project"
 
 export interface ProjectDetailsOptions {
-  records: Pick<CompanyRecords, "findGrants" | "findProject" | "listAudience" | "updateProject">
+  records: Pick<OrganizationRecords, "findGrants" | "findProject" | "listAudience" | "updateProject">
   members: Pick<Members, "findRole">
   /** The services that keep repositories, by the name that the database has for them. */
   hosts: ReadonlyMap<string, Pick<RepositoryHost, "address" | "readAccess">>
@@ -53,7 +53,10 @@ export function projectDetails({ records, members, hosts, onChange }: ProjectDet
       repository: project.repository,
       isPrivate: isFromPrivate,
       folder: project.folder,
-      company: { name: project.organizationName, teams: visible.map(({ id, name, isMine }) => ({ id, name, isMine })) },
+      organization: {
+        name: project.organizationName,
+        teams: visible.map(({ id, name, isMine }) => ({ id, name, isMine }))
+      },
       teamIds: own.map(({ id }) => id),
       isOpenToEveryone: project.isOpenToEveryone,
       canChange

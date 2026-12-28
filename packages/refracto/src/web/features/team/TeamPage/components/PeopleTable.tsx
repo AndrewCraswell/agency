@@ -1,19 +1,19 @@
 import { Card, Table, TableBody, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components"
 import { useState } from "react"
-import type { CompanyPerson } from "../../../../../review/model.ts"
+import type { OrganizationPerson } from "../../../../../review/model.ts"
 import { InlineMessage } from "../../../../shared/components/InlineMessage/InlineMessage.tsx"
 import { useMe } from "../../../../shared/hooks/useMe.ts"
 import { usePeopleTableStyles } from "./PeopleTable.styles.ts"
 import { PersonRow } from "./PersonRow.tsx"
 
 export interface PeopleTableProps {
-  company: string
-  people: readonly CompanyPerson[]
+  organization: string
+  people: readonly OrganizationPerson[]
   adminCount: number
   canChange: boolean
 }
 
-export function PeopleTable({ company, people, adminCount, canChange }: PeopleTableProps) {
+export function PeopleTable({ organization, people, adminCount, canChange }: PeopleTableProps) {
   const classes = usePeopleTableStyles()
   const { me } = useMe()
   const [wantsAnotherAdmin, setWantsAnotherAdmin] = useState(false)
@@ -37,7 +37,7 @@ export function PeopleTable({ company, people, adminCount, canChange }: PeopleTa
             {people.map((person) => (
               <PersonRow
                 key={person.id}
-                company={company}
+                organization={organization}
                 person={person}
                 isMe={person.email !== null && person.email === me?.email}
                 canChange={canChange}

@@ -819,14 +819,14 @@ copy of [LICENSE](LICENSE), and `"license": "FSL-1.1-MIT"` in its `package.json`
 
 Refracto is fair source. Its packages use the [Functional Source License](LICENSE) (FSL-1.1-MIT):
 
-- **Free to use:** individuals and companies of any size can use Refracto, change it, and host it themselves.
+- **Free to use:** individuals and organizations of any size can use Refracto, change it, and host it themselves.
 - **One limit:** you can't offer Refracto, or something much like it, to others as a commercial product or service.
 - **MIT after two years:** each version also becomes available under the MIT license two years after its release.
 
-Paid features for companies, such as single sign-on, are the exception. Their code will be public, too, in
+Paid features for organizations, such as single sign-on, are the exception. Their code will be public, too, in
 `packages/refracto-enterprise`. But using them in production needs a paid plan, and they don't become MIT. Their license
 is the [Refracto Enterprise License](../refracto-enterprise/LICENSE).
 
 This is a summary. Only the license texts count.
 
-Paid plans for companies that want hosting or help [are planned](docs/pricing.md).
+Paid plans for organizations that want hosting or help [are planned](docs/pricing.md).

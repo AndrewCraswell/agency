@@ -22,7 +22,7 @@ const team: OpenedResult = {
     people: [],
     repositoryCount: 1,
     projectCount: 3,
-    company: null
+    organization: null
   }
 }
 

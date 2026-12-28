@@ -80,14 +80,14 @@ Virginia, all of them did.
 The GitHub App needs read and write access to **Contents**, and read access to **Email addresses**. Its callback address
 is `<ADDRESS>/auth/callback/github`. Install it on the repository.
 
-### Several companies in one dashboard
+### Several organizations in one dashboard
 
 This isn't finished. Inviting people is missing, and the page that follows a project's first run can't say yet why a run
 failed. Keep the dashboard of one project until then.
 
-With `SIGN_IN` set to `workos`, one dashboard serves many companies. People sign in through [WorkOS](https://workos.com)
-with GitHub, Google, or a code by email. The Worker finds each project in its own database, so it doesn't need
-`ORGANIZATION`, `PROJECT`, `REPOSITORY`, and `FOLDER`. It needs these instead:
+With `SIGN_IN` set to `workos`, one dashboard serves many organizations. People sign in through
+[WorkOS](https://workos.com) with GitHub, Google, or a code by email. The Worker finds each project in its own database,
+so it doesn't need `ORGANIZATION`, `PROJECT`, `REPOSITORY`, and `FOLDER`. It needs these instead:
 
 | Name               | What it is                                                                                         |
 | ------------------ | -------------------------------------------------------------------------------------------------- |
@@ -106,7 +106,7 @@ cf d1 migrations apply <database-id> --dir packages/refracto-cloudflare/migratio
 
 Looking at runs takes no GitHub account. To approve changes, people connect theirs, because an approval is a commit in
 their name. The GitHub App for this needs read and write access to **Contents**, and nothing else. Its callback address
-is `<ADDRESS>/auth/connections/github.com/callback`. Each company installs it on its own repositories. A connected
+is `<ADDRESS>/auth/connections/github.com/callback`. Each organization installs it on its own repositories. A connected
 account stays in the person's browser, encrypted with `SIGN_IN_SECRET`, so a new secret disconnects everyone.
 
 People can also sign in from a terminal with `refracto login`. The terminal gets a token that works for 90 days, and the
@@ -138,19 +138,19 @@ In a dashboard of one project:
 - Whoever can push to the repository can review. An approval is a commit with the reviewer's own access, so GitHub
   checks it again, and the rules for protected branches apply.
 
-In a dashboard of several companies:
+In a dashboard of several organizations:
 
-- Admins can open and review every project of their company.
-- Reviewers can review, and viewers can only look. They see the projects that are open to everyone in the company, and
-  those of their teams. A team decides which projects someone sees, and not what they may do there.
+- Admins can open and review every project of their organization.
+- Reviewers can review, and viewers can only look. They see the projects that are open to everyone in the organization,
+  and those of their teams. A team decides which projects someone sees, and not what they may do there.
 - A guest only has the projects that they were invited to, as a reviewer or a viewer.
 - People without any of these roles can still get in through the repository, once they have connected their account.
   Whoever can push to it can review, and whoever can read a private repository can look. This only counts for projects
-  that are open to everyone in the company.
+  that are open to everyone in the organization.
 - Nobody approves with their role alone. They also have to be able to push to the repository.
 - Someone whom an admin removes can't review from that moment, and can't look after at most 5 minutes. They stay out,
-  even with a new account for the same address, until an admin invites them again. Someone whom the company switches off
-  in WorkOS stays out in the same way. In both cases, being able to push doesn't let them back in.
+  even with a new account for the same address, until an admin invites them again. Someone whom the organization
+  switches off in WorkOS stays out in the same way. In both cases, being able to push doesn't let them back in.
 - A terminal where someone is signed in can do what they can do in the browser, and no more. It loses each role at the
   same time as they do.
 - A project that someone can't open looks as if it didn't exist.
@@ -184,7 +184,7 @@ done. It needs Cloudflare's Workers Paid plan. It has these connections and sett
 | Name       | What it is                                                                                                                                                                                                |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BUCKET`   | An R2 bucket for pictures and Storybooks. It can be the dashboard's                                                                                                                                       |
-| `KEY`      | A long random text that lets your own computer in, for every project in the list. A secret. Leave it out if only GitHub uses the farm, or if several companies share it                                   |
+| `KEY`      | A long random text that lets your own computer in, for every project in the list. A secret. Leave it out if only GitHub uses the farm, or if several organizations share it                               |
 | `PROJECTS` | The projects that may use the farm, each with the repository on GitHub whose workflows may do so, as in `acme/shop=ada/shop, acme/blog=ada/shop`. Leave out the repository if a project only uses the key |
 
 First, put the image for the machines in Cloudflare's registry. It draws exactly like the

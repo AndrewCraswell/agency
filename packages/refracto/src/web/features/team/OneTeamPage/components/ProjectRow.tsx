@@ -1,6 +1,6 @@
 import { Body1, Body1Strong, Button, Dropdown, Option } from "@fluentui/react-components"
 import { Dismiss20Regular } from "@fluentui/react-icons"
-import type { CompanyTeamDetails, TeamApproval, TeamProject } from "../../../../../review/model.ts"
+import type { OrganizationTeamDetails, TeamApproval, TeamProject } from "../../../../../review/model.ts"
 import {
   useAddTeamProjectsMutation,
   useRemoveTeamProjectMutation,
@@ -18,7 +18,7 @@ import { useProjectRowStyles } from "./ProjectRow.styles.ts"
 import { useTeamRowsStyles } from "./teamRows.styles.ts"
 
 export interface ProjectRowProps {
-  team: CompanyTeamDetails
+  team: OrganizationTeamDetails
   project: TeamProject
 }
 

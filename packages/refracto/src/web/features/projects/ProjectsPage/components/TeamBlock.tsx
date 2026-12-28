@@ -13,7 +13,7 @@ import { useTeamBlockStyles } from "./TeamBlock.styles.ts"
 
 export interface TeamBlockProps {
   team: TeamProjects
-  /** The heading above it is the company, or the page. */
+  /** The heading above it is the organization, or the page. */
   headingLevel: "h2" | "h3"
   /** What the page shows of the team. */
   filter: string

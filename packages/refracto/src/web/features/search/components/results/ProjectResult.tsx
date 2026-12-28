@@ -16,7 +16,7 @@ export interface ProjectResultProps {
 
 export function ProjectResult({ found, text, isOneKind }: ProjectResultProps) {
   const ageOf = useAge()
-  const { project, teams, company } = found
+  const { project, teams, organization } = found
   const { name, storyCount, newestRun } = project
 
   return (
@@ -27,7 +27,7 @@ export function ProjectResult({ found, text, isOneKind }: ProjectResultProps) {
       facts={
         <>
           {!isOneKind && <ResultFact icon={KIND_LOOKS.projects.icon}>Project</ResultFact>}
-          {company && <ResultFact isLong>{company}</ResultFact>}
+          {organization && <ResultFact isLong>{organization}</ResultFact>}
           {isOneKind && teams.length > 0 && (
             <ResultFact isLong isExtra icon={<PeopleTeam20Regular />}>
               {teams.map((team) => team.name).join(", ")}

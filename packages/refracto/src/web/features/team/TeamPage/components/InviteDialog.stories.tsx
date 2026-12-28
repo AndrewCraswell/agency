@@ -65,7 +65,7 @@ export const NotAnAddress: Story = {
 }
 
 export const OutsiderWithoutProjects: Story = {
-  parameters: { source: () => ({ listCompanyProjects: async () => [] }) },
+  parameters: { source: () => ({ listOrganizationProjects: async () => [] }) },
   play: async (context) => {
     await inviting("sam@fabrikam.org")?.(context)
     await screen.findByRole("combobox", { name: "Can open" })
@@ -73,12 +73,12 @@ export const OutsiderWithoutProjects: Story = {
 }
 
 export const LoadingChoices: Story = {
-  parameters: { source: () => ({ listCompanyProjects: neverAnswers }) },
+  parameters: { source: () => ({ listOrganizationProjects: neverAnswers }) },
   play: inviting("sam@fabrikam.org")
 }
 
 export const ChoicesUnavailable: Story = {
-  parameters: { source: () => ({ listCompanyProjects: failsToAnswer }) },
+  parameters: { source: () => ({ listOrganizationProjects: failsToAnswer }) },
   play: async (context) => {
     await inviting("sam@fabrikam.org")?.(context)
     await screen.findByRole("button", { name: "Try again" })
@@ -86,7 +86,7 @@ export const ChoicesUnavailable: Story = {
 }
 
 export const NotAvailableYet: Story = {
-  parameters: { source: () => ({ loadCompany: async () => notImplemented("companySettings") }) },
+  parameters: { source: () => ({ loadOrganization: async () => notImplemented("organizationSettings") }) },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Invite people" }))
     await screen.findByText("Inviting people isn’t available yet")

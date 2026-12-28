@@ -1,9 +1,9 @@
-import type { CompanyRecords, Project } from "./companyRecords.ts"
 import type { Members } from "./members.ts"
+import type { OrganizationRecords, Project } from "./organizationRecords.ts"
 import { decideSetupRole, type Role } from "./role.ts"
 
 export interface SetupRoleOptions {
-  records: Pick<CompanyRecords, "findGrants">
+  records: Pick<OrganizationRecords, "findGrants">
   members: Pick<Members, "findRole">
 }
 
@@ -13,10 +13,10 @@ export async function readSetupRole(
   project: Pick<Project, "id" | "workosOrganizationId">,
   person: { id: string; email: string }
 ): Promise<Role | null> {
-  const [grants, companyRole] = await Promise.all([
+  const [grants, organizationRole] = await Promise.all([
     records.findGrants(project.id, person),
     members.findRole(person.id, project.workosOrganizationId)
   ])
 
-  return grants && decideSetupRole(companyRole === "inactive" ? null : companyRole, grants)
+  return grants && decideSetupRole(organizationRole === "inactive" ? null : organizationRole, grants)
 }

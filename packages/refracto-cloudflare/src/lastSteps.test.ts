@@ -9,7 +9,7 @@ import { readLastSteps } from "./lastSteps.ts"
 import type { Permission } from "./projectAccess.ts"
 
 const WORKFLOW = ".github/workflows/refracto.yml"
-const COMPANY = { company: "Contoso", isOpenToEveryone: true, domain: null }
+const ORGANIZATION = { organization: "Contoso", isOpenToEveryone: true, domain: null }
 
 const ada = {
   id: "ada",
@@ -57,7 +57,7 @@ function read({ runs = [approvedRun], repositories, files, permission = { isGran
       folder: "apps/shop",
       host,
       access: { canReview: async () => permission },
-      audience: COMPANY,
+      audience: ORGANIZATION,
       runs: { listRuns: async (limit) => runs.slice(0, limit) }
     },
     ada
@@ -79,7 +79,7 @@ it("says what is left right after someone approved the first pictures", async ()
     hasRunOnMain: false,
     requiredChecks: [],
     canRequireChecks: false,
-    audience: COMPANY
+    audience: ORGANIZATION
   })
 })
 

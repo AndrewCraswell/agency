@@ -1,9 +1,9 @@
 import { mergeClasses, Nav, NavSectionHeader, Persona } from "@fluentui/react-components"
 import { Building20Regular, PeopleTeam20Regular } from "@fluentui/react-icons"
 import type { ReactElement } from "react"
-import { useGetCompanyQuery, useGetProjectQuery } from "../../../../shared/api/reviewApi.ts"
+import { useGetOrganizationQuery, useGetProjectQuery } from "../../../../shared/api/reviewApi.ts"
 import { squareOutline } from "../../../../shared/geometry.ts"
-import { COMPANY_PAGES, PERSONAL_PAGES, TEAM_PAGES, type SettingsPageName } from "../settingsPages.tsx"
+import { ORGANIZATION_PAGES, PERSONAL_PAGES, TEAM_PAGES, type SettingsPageName } from "../settingsPages.tsx"
 import { useSettingsNavStyles } from "./SettingsNav.styles.ts"
 import { SettingsNavItem } from "./SettingsNavItem.tsx"
 
@@ -16,7 +16,7 @@ export interface SettingsNavProps {
 export function SettingsNav({ page, onOpen }: SettingsNavProps) {
   const classes = useSettingsNavStyles()
   const { data: project } = useGetProjectQuery()
-  const { data: company } = useGetCompanyQuery()
+  const { data: organization } = useGetOrganizationQuery()
 
   return (
     <nav aria-label="Settings" className={classes.place}>
@@ -37,14 +37,14 @@ export function SettingsNav({ page, onOpen }: SettingsNavProps) {
         {TEAM_PAGES.map((name) => (
           <SettingsNavItem key={name} name={name} isOpen={name === page} onOpen={onOpen} />
         ))}
-        {(company || page === "company") && (
+        {(organization || page === "organization") && (
           <>
             <SharedHeading
-              name={company?.name ?? "Your company"}
-              scope="Everyone in the company"
+              name={organization?.name ?? "Your organization"}
+              scope="Everyone in the organization"
               icon={<Building20Regular />}
             />
-            {COMPANY_PAGES.map((name) => (
+            {ORGANIZATION_PAGES.map((name) => (
               <SettingsNavItem key={name} name={name} isOpen={name === page} onOpen={onOpen} />
             ))}
           </>
