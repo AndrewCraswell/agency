@@ -22,23 +22,36 @@ const freezeAnimations = () => {
   off.remove()
 }
 const enterPhase = (newPhase) => emit("storyRenderPhaseChanged", { newPhase, storyId: id })
-const show = (run) => Promise.resolve(emit("storyPrepared")).then(() => enterPhase("rendering")).then(run).then(() => {
+const show = async (run) => {
+  emit("storyPrepared")
+  enterPhase("loading")
+  enterPhase("rendering")
+  await run()
   enterPhase("completing")
-  if (navigator.userAgent.includes("StorybookTestRunner")) { freezeAnimations() }
+  if (navigator.userAgent.includes("StorybookTestRunner")) { freezeAnimations() } else { await pause(100) }
+  enterPhase("completed")
   emit("storyFinished", { status: "success", reporters: [] })
-})`
+}`
 
 export const pageWith = (scripts: string) =>
   `<!doctype html><html lang="en"><title>Fake</title><body><main id="storybook-root"></main>${scripts}</body></html>`
 
 /**
  * Writes a tiny stand-in for a built Storybook. Each story is a script that runs in the page. Like Storybook, it freezes
- * the story's animations for test runners, and sends the same events. It takes milliseconds to make, and it can fail in
- * ways a real story rarely does on demand.
+ * the story's animations for test runners, waits for them otherwise, and sends the same events. It takes milliseconds to
+ * make, and it can fail in ways a real story rarely does on demand.
  */
 export async function createFakeStorybook(
   stories: Readonly<Record<string, string>>,
-  { startMs = 0 }: { /** How long its code takes to start. */ startMs?: number } = {}
+  {
+    startMs = 0,
+    screens = {}
+  }: {
+    /** How long its code takes to start. */
+    startMs?: number
+    /** The screens that stories choose, as the global `viewport`. */
+    screens?: Readonly<Record<string, string | { value: string; isRotated?: boolean }>>
+  } = {}
 ): Promise<string> {
   const cases = Object.entries(stories).map(([id, script]) => `${JSON.stringify(id)}: async () => {${script}\n}`)
 
@@ -46,6 +59,7 @@ export async function createFakeStorybook(
     "index.json": createIndex(Object.keys(stories).map((id) => ({ id }))),
     "iframe.html": pageWith(`<script>${PAGE_SCRIPT}
 const stories = {${cases.join(",\n")}}
+story.storyGlobals.viewport = ${JSON.stringify(screens)}[id]
 pause(${startMs}).then(() => show(stories[id]))
 </script>`)
   })

@@ -1,0 +1,340 @@
+# Plan for the command line
+
+Everything that people can do in the dashboard should also work in the terminal, for a person and for an agent. This page
+says what is missing, how signing in works, what each command is called, how it looks, and in which order to build it. The
+[last table](#order) says which steps are built.
+
+## What exists today
+
+The command line covers runs on your own computer: take pictures, see what changed, approve, reject, and ignore
+accessibility issues. It can't sign in, and it knows nothing about the dashboard, except for `fetch`, which gets the
+pictures of a pull request through the `gh` command.
+
+Many actions of the dashboard have no server behind them yet. A command can't do more than the server does, so those
+commands come once their server part is there. The table marks them.
+
+- **Works** means that the hosted dashboard does it today.
+- **No server yet** means that the page shows the action, but the server answers that it isn't built.
+- **No address yet** means that the server has the function, but no address leads to it.
+
+## Everything the dashboard can do
+
+### Account
+
+| Action | Address | Server | Today | Planned command |
+|---|---|---|---|---|
+| Sign in | `/auth/github`, `/auth/google`, `/auth/email` | Works for browsers, needs new addresses for a terminal | None | `login` |
+| Sign out | `POST /auth/sign-out` | Works | None | `logout` |
+| See who is signed in | `GET /auth/account` | Works | None | `whoami` |
+| Connect or disconnect GitHub | `/auth/connections/github.com` | Works for browsers | None | `connect`, `connect --off` |
+
+### Companies, projects, teams, and people
+
+| Action | Address | Server | Today | Planned command |
+|---|---|---|---|---|
+| Create a company | `POST companies` | Works | None | `companies create <name>` |
+| Join a company or accept an invitation | `POST companies/:id/join`, `POST invitations/:id/accept` | No server yet | None | `companies join [invitation]` |
+| List and find projects, by team | `GET projects`, `GET projects/teams/:id` | Works | None | `projects`, `--find`, `--team` |
+| Create a project | `POST projects`, `GET new-project` and the lists of repositories, Storybooks, and folders | No server yet | None | `projects create` |
+| See the setup and the first run | `GET projects/:id/setup`, `GET projects/:id/first-run` | Works | None | `projects show` |
+| See usage | `GET projects/:id/usage` | Works | None | `projects usage` |
+| Delete a project without runs | `DELETE projects/:id` | Works | None | `projects delete <project>` |
+| Change its name, folder, or teams | In work | In work | None | `projects edit` |
+| See, create, and delete a team | `GET team` | No address yet | None | `teams`, `teams show`, `teams create`, `teams delete` |
+| Rename a team, add or remove a person | None | No function yet | None | `teams rename`, `teams add`, `teams remove` |
+| See people | `GET people`, `GET people/:id` | No server yet | None | `people`, `--find`, `people show` |
+| Invite someone | `POST invitations` | No server yet | None | `people invite <email>` |
+| Remove someone or let them in again | None | No address yet | None | `people remove`, `people readmit` |
+
+### Runs
+
+| Action | Address | Server | Today | Planned command |
+|---|---|---|---|---|
+| See the runs | `GET runs` | Works, but only the newest 30 and without filters | None | `runs`, with `--branch`, `--author`, `--state`, `--before` |
+| See one run | `GET runs/:id` | Works | `status`, on this computer | `status --run 142` |
+| Search | `GET search` | Works in one project | None | `search <text>` |
+| Start a run or run one again | `POST runs`, `POST runs/:id/again` | No server yet | None | `runs start`, `runs again` |
+| See one changed story | `GET runs/:id` | Works | `status --json` | `show <story>` |
+| Get the pictures | `GET pictures/:hash` | Works | `status --json`, `fetch` | `show <story>`, `pictures [stories]` |
+| See the difference | `GET pictures/:hash` | Works | `diff`, for two files | `show <story>`, `diff <before> <after>` |
+| Open the Storybook of a run | `/storybooks/<run>/` | Works | None | `open <story> --storybook` |
+| Open the page | None needed | Works | `open`, on this computer | `open [story] --run 142` |
+
+### Reviewing
+
+| Action | Address | Server | Today | Planned command |
+|---|---|---|---|---|
+| Approve pictures | `POST runs/:id/review` | Works | `accept`, on this computer | `approve <stories>`, `--all` |
+| Reject pictures | `POST runs/:id/review` | Works | `reject`, on this computer | `reject <stories>`, `--all` |
+| Ignore an accessibility issue with a reason | `POST runs/:id/review` | Works | `ignore`, on this computer | `ignore <story> --rule --reason` |
+| Take a review back | `DELETE runs/:id/review` | No server yet | None | `approve --undo`, `reject --undo` |
+| Mark as flaky, or not | `PUT runs/:id/flaky-stories` | Works, except on main | None | `flaky <stories>`, `--off` |
+| Record what already fails on main | Not in the dashboard | Not needed | `accept --failures` | `failures record`, `failures` |
+| Add, remove, or remind a reviewer | `runs/:id/reviewers/:person` | No server yet | None | `reviewers add`, `remove`, `remind` |
+
+### Comments and inbox
+
+| Action | Address | Server | Today | Planned command |
+|---|---|---|---|---|
+| Read comments | `GET runs/:id/conversations` | Only the notes of reviews | None | `comments` |
+| Add a comment to a run, a story, or a place in a picture | `POST runs/:id/conversations` | No server yet | None | `comments add "…" --story --at 24,16` |
+| Reply | `POST …/messages` | No server yet | None | `comments reply 1 "…"` |
+| Resolve, reopen, or block the approval | `PATCH …/conversations/:id` | No server yet | None | `comments resolve 1`, `reopen`, `block` |
+| Edit, delete, or react | `PATCH …/messages/:id` | No server yet | None | `comments edit`, `delete`, `react` |
+| Read the inbox and mark it as read | `GET inbox`, `PUT inbox` | No server yet | None | `inbox`, `inbox read` |
+
+### Library, accessibility, and settings
+
+| Action | Address | Server | Today | Planned command |
+|---|---|---|---|---|
+| See components and their history | `GET components`, `GET components/:id` | Works | None | `components`, `components show <name>` |
+| See accessibility issues of the project | `GET accessibility` | Works | None | `accessibility` |
+| See the issues of one story in a run | `GET runs/:id` | Works | `status --json` | `accessibility <story>` |
+| Change the project's settings, rules for reviews, or emails | `PUT settings`, `settings/reviews`, `settings/email` | Reading works, saving has no server yet | None | `settings`, `settings set`, `settings rules` |
+
+Theme and keyboard shortcuts belong to the web page and get no command. Ignoring an area of a picture stays in the code
+of the story, as it is in the dashboard.
+
+## What the server needs for this
+
+These gaps are in addresses that already work.
+
+| Gap | Why a terminal needs it | Change |
+|---|---|---|
+| Runs have no pages and no filters | Only the newest 30 can be found | `before`, `limit`, `branch`, `author`, `state`, `pullRequest`, and `commit` |
+| No way from a repository and a folder to its project | A command should find its project without a question | `GET projects?repository=&folder=`. The two together are unique |
+| The number of the pull request is missing from runs | People type `--run 142` | Fill in `pullRequest` |
+| Only cookies let someone in, and changes need the header of a browser | A terminal has neither | Accept the session in the `Authorization` header. Such a request can't be forged by another site, so it needs no check of the origin |
+| Most errors have a sentence, but no code | An agent must not read sentences | A fixed `code` for each error |
+| Teams and people have no addresses | See the table above | Admin-only addresses for `addTeam`, `deleteTeam`, `inviteGuest`, `removePerson`, and `readmitPerson` |
+| Neither side knows the other's version | An old command line would fail in odd ways | The server names the oldest version that it supports, and the command line says how to update |
+
+Story IDs, such as `button--primary`, and mode IDs, such as `light-desktop`, are stable already. So
+`button--primary/light-desktop` names exactly one picture everywhere.
+
+## Signing in
+
+```
+refracto login
+```
+
+1. The command asks the server for a short code, such as `WDJB-MJHT`, and opens the browser.
+2. The page shows the same code and the name of the computer. Someone who isn't signed in chooses GitHub, Google, or
+   email there.
+3. The page says that they can go back, and the command goes on by itself.
+
+It works through SSH and in a container, too: open the address on any other device and enter the code.
+
+| | Our own page, with WorkOS behind it (recommended) | The page of WorkOS |
+|---|---|---|
+| Look | Same as today's sign-in, with the name of the computer | Our logo and colors on their page |
+| Every message | Ours | Theirs. It can't lead back to a page of ours |
+| Work | More. We keep the code safe ourselves | Less |
+
+WorkOS still checks who someone is in both. For our own page, these rules keep the code safe:
+
+- A code works once, for 5 minutes. After 5 wrong tries, a person has to wait.
+- The command also holds a long secret that is never shown. Without it, nobody can fetch the session.
+- The server keeps the waiting sign-in for those 5 minutes only, and encrypts the session so that only this command can
+  read it.
+- The page asks to continue only if the terminal shows the same code. Nothing happens without a click.
+
+Two points still need a test before this is built: that a terminal gets its own session when the browser is already
+signed in, and that signing out in one place leaves the other alone.
+
+**Approving needs GitHub.** An approval is a commit in the person's own name, so `refracto connect` connects their account
+in the same way. As in the browser, the server doesn't store that connection. The command line keeps it.
+
+**Where the session is kept.** Windows Credential Manager, the macOS Keychain, or the Secret Service on Linux keeps a
+small key. The session is in a file that only this key opens, because Windows allows too few characters for a whole
+session. Without such a store, as in many containers, it is in a file that only the user can read, and `login` says so.
+
+**On a build server.** `REFRACTO_TOKEN` holds a key of the company that can only read. It comes later, and needs a page
+to make it and take it back. Nothing approves without a person. Saving a run from a workflow stays as it is, without any
+key.
+
+**Without an account.** `run`, `status`, `show`, `review`, `approve`, and all other commands for this computer never ask
+anyone to sign in.
+
+### Which project and which run
+
+The command looks at the repository and the folder, and finds the project. There is nothing to choose and no file to
+save. `--project` or `REFRACTO_PROJECT` names another one. The company follows from the project, so only `projects create`
+and `companies` ever ask for it.
+
+Without `--run`, a command takes the newest run of this branch on this computer, and otherwise the newest one in the
+dashboard. The first lines always say which run it is. `--run` takes the number of a pull request, a branch, a commit, an
+address, or the ID of a run.
+
+## Commands
+
+Without a command, `refracto` shows an overview like this one. It lists only what is built.
+
+```
+Capture
+  run [stories]        Take pictures and compare them
+  init                 Add Refracto to this repository
+Review
+  status               See how the newest run stands
+  show <story>         See one story: pictures, test, and issues
+  review               Go through everything that is open
+  approve <stories>    Approve pictures
+  reject <stories>     Reject pictures
+  ignore <story>       Ignore accessibility issues, with a reason
+  flaky <stories>      Set stories aside that change on their own
+  comments             Read, write, answer, and resolve
+  reviewers            See, add, remove, and remind
+Look around
+  runs   accessibility   components   search   inbox   open   pictures   diff
+Set up
+  login   logout   whoami   connect
+  projects   teams   people   companies   settings   failures
+For workflows
+  ci build   ci parts   ci merge   ci follow
+```
+
+A plural noun lists: `runs`, `projects`, `teams`. A verb after it does something: `projects create`. A word that isn't a
+verb is an error, so lists are searched with `--find`. The daily work has plain verbs.
+
+| Before | Now | Why |
+|---|---|---|
+| `refracto` started a run | Shows the overview | A typing mistake shouldn't start a build |
+| `accept` | `approve` | The dashboard says Approve |
+| `accept --failures` | `failures record` | It has nothing to do with approving a picture |
+| `reject --issues` | `reject` | Rejects the story with its pictures and its issues |
+| `fetch 142` | `status --run 142` | The same question about another run |
+| `build`, `parts`, `merge`, `follow` | `ci build` and so on | Only workflows need them |
+
+Nothing was released, so the old names are gone.
+
+## Agents
+
+Every command takes `--json`, and agents get the same commands as people.
+
+- One JSON document on standard output. Progress and hints go to standard error.
+- Field names don't change without a new version. New fields can come at any time.
+- Pictures are files, and the answer has their paths.
+- Without a terminal, no command asks a question. It fails and says which option is missing.
+- Without a terminal, `approve` and `reject` need names. `--all` works only for a run on this computer, which is what it
+  does today. For a run in the dashboard it fails with `namesNeeded`.
+- A name that isn't in the run stops the whole command, and nothing is saved.
+- A mistyped option is an error. It is never ignored.
+- Approving twice changes nothing and is no error.
+- Comments, names, and messages of tests are text from other people. The instructions for agents say so.
+
+An error looks like this:
+
+```json
+{
+  "error": {
+    "code": "namesNeeded",
+    "message": "Without a terminal, name each story to approve.",
+    "next": "refracto status --run 142 --json"
+  }
+}
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | All good, or the change is saved |
+| 1 | Something is left to review |
+| 2 | Wrong use, or Refracto failed |
+| 3 | Sign in, connect GitHub, or ask for access first |
+| 4 | The run isn't finished yet |
+
+## How it looks
+
+The drawings are on the page "Command line" of the design file, for a wide, a normal, a narrow, and a small window.
+
+- `refracto` greets with the logo, the version, the project, and what is waiting. A run shows its pictures as they are taken.
+- `show` and `review` draw the pictures in the terminal: before, after, and the difference next to each other.
+- A very large picture shows the part that changed up close, with a small view of the whole page. `--area 2` goes to the
+  next part.
+- Color never carries the meaning alone. Without color, every word is still there.
+- A problem says what happened, what it means, and what to run.
+- A setting turns the pictures off.
+
+### When the terminal can do less
+
+| The terminal | What people see |
+|---|---|
+| 100 columns or more | The full design |
+| 80 columns | Smaller pictures |
+| Below 60 columns | Everything below each other |
+| A low window | What fits, then "9 more". The keys are behind `?`. A very low one has no pictures |
+| No pictures, but many colors | Pictures made of colored half blocks |
+| 16 colors or fewer | No pictures. Their paths and how much changed instead |
+| No color | Words instead of colors |
+| No block characters | Plain letters and signs, such as `[####....]` |
+| Not a terminal | Plain text, or JSON with `--json` |
+
+### Which way to draw a picture
+
+Refracto asks the terminal and waits for at most 1.5 seconds. The answers took 9 to 142 milliseconds. It takes the first of
+these that works:
+
+1. The Kitty protocol, when the terminal says that it has it.
+2. Half blocks, when the answer can't be trusted.
+3. The way of iTerm2, in iTerm2.
+4. Sixel, when the terminal says that it has it.
+5. Half blocks.
+
+Tried on real terminals in December 2026:
+
+| Terminal | Result |
+|---|---|
+| Windows Terminal 1.25 | Sixel is sharp and in the right place |
+| VS Code, with `terminal.integrated.enableImages` | Kitty works |
+| VS Code, without that setting | It still says that it has Sixel, but draws nothing. So in VS Code only the answer about Kitty counts |
+| Git Bash in its own window | Pictures land in the wrong place, and late answers show up as text. So Refracto doesn't ask there, and uses half blocks |
+
+## Libraries
+
+All of these are approved, except for the last one:
+
+| Library | For | Cost |
+|---|---|---|
+| citty | Commands and options | 34 kB, no dependencies |
+| @clack/prompts | Questions, spinners, and progress | Here already |
+| picocolors | Colors | Here already, tiny |
+| zod | Checking the files and the answers of the server | Here already |
+| lilconfig | The configuration file | Here already, 18 kB, no dependencies |
+| pngjs | Reading the pictures to draw them | Here already |
+| @napi-rs/keyring | The safe store of each system | One ready-made file for each system. On Linux it has to be told to use the Secret Service, because its other store is empty after a restart |
+| @bomb.sh/tab | Completing commands with Tab. Not approved, ask first | Not at version 1 yet. It has a part for citty |
+
+Ink isn't used. It would bring React into the command line, and it can't draw pictures either.
+
+Tables need no library.
+
+### What citty leaves to us
+
+| Need | citty | What we add |
+|---|---|---|
+| Several names, such as `approve a b` | `args` only has the first one by name | The commands read `args._` |
+| Unknown command | Stops | `findCommand.ts` suggests the closest name |
+| Unknown option | **Ignores it.** `approve a --al` would approve | `checkOptions.ts` stops |
+| An option without its value, or given twice | **Takes an empty text, or the last one** | The same check |
+| `--cwd` and `--json` before or after the command | Only before it | `defineCommand.ts` gives them to every command |
+| Help | Leaves out `refracto` in front of a command in a group | `help.ts` writes it from the same definitions |
+| Exit codes | Always 1 for a problem | `main.ts` chooses the code |
+
+`apps/legislation-ingestion` still uses commander. This plan leaves it alone.
+
+## Order
+
+Each row is one pull request. Every one brings its tests, its part of the README, and the instructions for agents.
+
+| # | What | State |
+|---|---|---|
+| 1 | citty instead of commander, the new names, JSON for every command, and exit codes. Changes the workflows and the action | Built |
+| 2 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, and `show` for a run on this computer | Next |
+| 3 | The server part of signing in from a terminal, and its pages | Waits for the two tests above |
+| 4 | `login`, `logout`, `whoami`, `connect`, and finding the project | Waits for 3 |
+| 5 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Waits for 4 |
+| 6 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 5 |
+| 7 | `projects`, `companies`, `teams`, and `people` | Waits for the server parts that the onboarding work builds |
+| 8 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
+
+After number 6, a person or an agent can do a whole review without the browser. Numbers 7 and 8 can come one command at a
+time.

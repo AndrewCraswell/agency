@@ -8,12 +8,12 @@ import { findComparison, findVerdict, isChange, listChangedStories } from "../re
 import { findLooks } from "../review/local/findPictures.ts"
 import { runAddress, storyAddress } from "../reviewAddress.ts"
 import { colors } from "./colors.ts"
-import { loadConfig } from "./config.ts"
+import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { loadLatestRun } from "./decide.ts"
 import { exportPicture, pictureFolder, type PicturePlaces } from "./exportPicture.ts"
 import { listBlockingIssues } from "./issues.ts"
 import { measureDifference, type MeasuredDifference } from "./measureDifference.ts"
-import { describeAccessibility, describeNamedRun, print, shortenList } from "./output.ts"
+import { describeAccessibility, describeNamedRun, print, printJson, shortenList } from "./output.ts"
 import { listSteps } from "./review.ts"
 
 const STORIES_AT_ONCE = 16
@@ -65,7 +65,7 @@ export async function status({ json = false }: StatusFlags): Promise<number> {
   const standing = findStanding(run)
 
   if (json) {
-    await printForScripts(run, standing, { blobs: config.blobs, folder: pictureFolder(run.id) })
+    await printRunForScripts(run, config)
   } else {
     print(describeStatus(run, standing, describeNextStep(run, standing)))
   }
@@ -95,6 +95,11 @@ export async function reportFetchedRun(
   return standing.passed ? 0 : 1
 }
 
+/** Prints a run of this computer for scripts, the same way after `refracto run` and for `refracto status`. */
+export async function printRunForScripts(run: RunRecord, { blobs }: Pick<ResolvedConfig, "blobs">): Promise<void> {
+  await printForScripts(run, findStanding(run), { blobs, folder: pictureFolder(run.id) })
+}
+
 async function printForScripts(run: RunRecord, standing: Standing, places: PicturePlaces): Promise<void> {
   const { left } = standing
   const { branch, commit, startedAt, unreachableHosts, onlyStories = null } = run
@@ -102,7 +107,7 @@ async function printForScripts(run: RunRecord, standing: Standing, places: Pictu
   const passed = onlyStories ? null : standing.passed
   const stories = await describeStories(run, standing, places)
   const report = { branch, commit, startedAt, onlyStories, passed, left, unreachableHosts, stories }
-  print(JSON.stringify(report, null, 2))
+  printJson(report)
 }
 
 function findStanding(run: RunRecord): Standing {

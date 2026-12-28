@@ -47,7 +47,7 @@ jobs:
           if command -v refracto-container > /dev/null; then
             refracto-container fetch &
           fi
-          refracto build
+          refracto ci build
           wait
         displayName: Build the Storybook
         workingDirectory: ${{ parameters.folder }}
@@ -56,7 +56,7 @@ jobs:
           STORYBOOK_DISABLE_TELEMETRY: "1"
       - bash: |
           set -euo pipefail
-          parts=$(refracto parts --build-dir .refracto/storybook)
+          parts=$(refracto ci parts --build-dir .refracto/storybook)
           # Azure Pipelines wants a name for each machine, such as { "part_1": { "PART": "1/3", "PART_NUMBER": 1 } }.
           matrix=$(jq --compact-output 'to_entries
             | map({ key: "part_\(.key + 1)", value: { PART: .value, PART_NUMBER: "\(.key + 1)" } }) | from_entries' <<< "$parts")
@@ -95,7 +95,7 @@ jobs:
         displayName: Capture the stories
         condition: and(succeeded(), eq(variables['parts.count'], '1'))
         workingDirectory: ${{ parameters.folder }}
-      - bash: refracto merge
+      - bash: refracto ci merge
         displayName: Compare with the approved images
         condition: and(succeeded(), eq(variables['parts.count'], '1'))
         workingDirectory: ${{ parameters.folder }}
@@ -171,7 +171,7 @@ jobs:
         inputs:
           key: '"refracto-images" | "${{ parameters.folder }}" | "$(REFRACTO_BASELINES)"'
           path: $(Build.SourcesDirectory)/${{ parameters.folder }}/.refracto/images
-      - bash: refracto merge
+      - bash: refracto ci merge
         displayName: Compare with the approved images
         workingDirectory: ${{ parameters.folder }}
       - task: PublishTestResults@2

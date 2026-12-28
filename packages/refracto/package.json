@@ -70,7 +70,7 @@
   "dependencies": {
     "@clack/prompts": "^1.9.0",
     "axe-core": "^4.12.1",
-    "commander": "^15.0.0",
+    "citty": "^0.2.2",
     "es-toolkit": "1.53.0",
     "lilconfig": "^3.1.5",
     "picocolors": "^1.1.1",

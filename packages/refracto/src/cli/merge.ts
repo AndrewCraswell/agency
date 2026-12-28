@@ -9,9 +9,10 @@ import { DATA_DIR } from "./dataDir.ts"
 import { formatSeconds, print } from "./output.ts"
 import { collectParts, deleteParts } from "./partFiles.ts"
 import { reportRun } from "./reportRun.ts"
+import { printRunForScripts } from "./status.ts"
 
 /** Joins the parts of a run and reports the result. Returns the exit code. */
-export async function merge(): Promise<number> {
+export async function merge({ json = false }: { json?: boolean }): Promise<number> {
   const config = await loadConfig(process.cwd())
   const ci = findCiProvider()
 
@@ -27,7 +28,13 @@ export async function merge(): Promise<number> {
     await writeCaptures(DATA_DIR, captures)
   }
 
-  return (await reportRun(run, config.reporters, ci)) ? 0 : 1
+  const passed = await reportRun(run, config.reporters, ci)
+
+  if (json) {
+    await printRunForScripts(run, config)
+  }
+
+  return passed ? 0 : 1
 }
 
 /**
