@@ -18,12 +18,15 @@ Then run `pnpm exec refracto` to see every command. The README of Refracto expla
 You can also install only this package, for example on a devbox. It then takes much less space, because it comes without
 Playwright and without the part that captures. These commands work there:
 
-| Command                          | What it does                                                            |
-| -------------------------------- | ----------------------------------------------------------------------- |
-| `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red |
+| Command                          | What it does                                                                                 |
+| -------------------------------- | -------------------------------------------------------------------------------------------- |
+| `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red                      |
+| `refracto login`                 | [Signs in to the dashboard](../refracto/README.md#sign-in-from-a-terminal) with your browser |
+| `refracto logout`                | Signs out on this computer                                                                   |
+| `refracto whoami`                | Says who is signed in                                                                        |
 
-The others need a project with Refracto, and say so. Commands for signing in and for the dashboard's runs, which don't
-need a project, are [planned](../refracto/docs/cli.md).
+The others need a project with Refracto, and say so. Commands for the dashboard's runs, which don't need a project, are
+[planned](../refracto/docs/cli.md).
 
 ## Which Refracto it uses
 

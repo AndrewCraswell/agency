@@ -80,8 +80,31 @@ const BASIC_SPECTRUM = [96, 94, 95, 91]
 /** Text on an area of color is dark in every theme, because the colors are bright. */
 const INK = "#0D1020"
 
-const SYMBOLS = { done: "✓", next: "❯", dot: "■", area: "▀", line: "━", rule: "─", more: "…", back: "←", forward: "→" }
-const LETTERS = { done: "*", next: ">", dot: "", area: "#", line: "#", rule: "-", more: "...", back: "P", forward: "N" }
+const SYMBOLS = {
+  done: "✓",
+  failed: "×",
+  next: "❯",
+  dot: "■",
+  area: "▀",
+  line: "━",
+  rule: "─",
+  more: "…",
+  back: "←",
+  forward: "→"
+}
+
+const LETTERS = {
+  done: "*",
+  failed: "x",
+  next: ">",
+  dot: "",
+  area: "#",
+  line: "#",
+  rule: "-",
+  more: "...",
+  back: "P",
+  forward: "N"
+}
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
 const LETTER_SPINNER = ["-", "\\", "|", "/"]

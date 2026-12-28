@@ -9,6 +9,8 @@ import { describeRefracto } from "./describeRefracto.ts"
 import { findCommand, resolve } from "./findCommand.ts"
 import { describeCommand, describeCommands } from "./help.ts"
 import { findTextStream, keepOutputForJson, print, printJson } from "./output.ts"
+import { drawProblem } from "./screens/drawProblem.ts"
+import { readTerminal } from "./terminal/readTerminal.ts"
 
 const args = process.argv.slice(2)
 
@@ -23,10 +25,12 @@ if (isForScripts) {
 try {
   process.exitCode = await start()
 } catch (thrown) {
-  const { error, exitCode } = describeError(thrown)
+  const { error, nextReason, exitCode } = describeError(thrown)
 
   if (isForScripts) {
     printJson({ error })
+  } else if (process.stderr.isTTY) {
+    console.error(drawProblem({ ...error, nextReason }, await readTerminal(process.stderr)))
   } else {
     console.error([colors.red(error.message), ...(error.next ? [`Next: ${error.next}`] : [])].join("\n"))
   }

@@ -1,0 +1,167 @@
+import { mkdtemp, rm } from "node:fs/promises"
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { stripVTControlCharacters } from "node:util"
+import type { TerminalProblem } from "@better-apps/refracto/review/terminalSignIn"
+import { onTestFinished, vi } from "vite-plus/test"
+import { z } from "zod"
+import type { KeyStore } from "../signIn/keyStore.ts"
+
+export const CODE = "WDJB-MJHT"
+const SECRET = "only-the-command-knows-this"
+const ALEX = { id: "alex", name: "Alex Kim", email: "alex@contoso.com", connections: [] }
+
+interface FakeDashboard {
+  address: string
+  /** What the page has answered so far. */
+  state: "approved" | "waiting" | TerminalProblem
+  /** The tokens that count. */
+  tokens: Set<string>
+  requests: string[]
+  /** The network is away. */
+  isDown: boolean
+  secondsLeft: number
+  /** Another website that the link leads to. */
+  linkTo: string
+}
+
+type Answer = Readonly<Record<string, number | string | readonly string[]>>
+
+/** Answers the way the dashboard does. A test says what happens in the browser. */
+export async function openDashboard() {
+  const dashboard: FakeDashboard = {
+    address: "",
+    state: "waiting",
+    tokens: new Set(),
+    requests: [],
+    isDown: false,
+    secondsLeft: 60,
+    linkTo: ""
+  }
+
+  let made = 0
+
+  async function answer(request: IncomingMessage, response: ServerResponse) {
+    const name = `${request.method} ${request.url}`
+    const token = request.headers.authorization?.replace("Bearer ", "") ?? ""
+    dashboard.requests.push(name)
+
+    const send = (status: number, body?: Answer) =>
+      response.writeHead(status, { "content-type": "application/json" }).end(body && JSON.stringify(body))
+
+    if (dashboard.isDown) {
+      return response.destroy()
+    }
+
+    switch (name) {
+      case "POST /auth/terminal":
+        return send(200, {
+          secret: SECRET,
+          code: CODE,
+          page: `${dashboard.address}/terminal`,
+          link: `${dashboard.linkTo || dashboard.address}/terminal#${CODE}`,
+          secondsLeft: dashboard.secondsLeft,
+          pollSeconds: 0.01
+        })
+      case "POST /auth/terminal/token": {
+        const { secret } = JSON.parse(Buffer.concat(await request.toArray()).toString("utf8"))
+
+        if (secret !== SECRET || dashboard.state === "waiting") {
+          return send(202, {})
+        }
+
+        if (dashboard.state !== "approved") {
+          return send(410, { message: "No.", reason: dashboard.state })
+        }
+
+        made += 1
+        dashboard.tokens.add(`refracto_${made}`)
+
+        return send(200, { token: `refracto_${made}`, endsAt: "2027-03-28T10:00:00.000Z" })
+      }
+
+      case "POST /auth/terminal/stop":
+        dashboard.state = "stopped"
+
+        return send(204)
+      case "GET /auth/account":
+        return dashboard.tokens.has(token) ? send(200, ALEX) : send(401, { message: "You're signed out." })
+      case "DELETE /auth/terminal":
+        dashboard.tokens.delete(token)
+
+        return send(204)
+      case "DELETE /auth/terminals":
+        if (!dashboard.tokens.has(token)) {
+          return send(401, { message: "You're signed out." })
+        }
+
+        dashboard.tokens.clear()
+
+        return send(204)
+      default:
+        return send(404, { message: "Nothing is here." })
+    }
+  }
+
+  const server = createServer((request, response) => void answer(request, response))
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  onTestFinished(() => void server.close())
+  const { port } = z.object({ port: z.number() }).parse(server.address())
+  dashboard.address = `http://127.0.0.1:${port}`
+
+  return dashboard
+}
+
+/** The store of a system, without touching the one of this computer. */
+export function createKeyStore({ isMissing = false } = {}) {
+  let key: string | null = null
+
+  const guard = async () => {
+    if (isMissing) {
+      throw new Error("There is no store.")
+    }
+  }
+
+  const keys: KeyStore = {
+    read: async () => {
+      await guard()
+
+      return key
+    },
+    save: async (next) => {
+      await guard()
+      key = next
+    },
+    remove: async () => {
+      await guard()
+      key = null
+    }
+  }
+
+  return { keys, hasKey: () => key !== null }
+}
+
+/** Gives the commands an empty folder for the sign-in, and reads what they print. */
+export async function prepareComputer() {
+  const folder = await mkdtemp(path.join(tmpdir(), "refracto-sign-in-"))
+  onTestFinished(() => rm(folder, { recursive: true, force: true }))
+  vi.stubEnv("XDG_CONFIG_HOME", folder)
+
+  // On a build server, the output has colors, and no browser opens.
+  for (const name of ["CI", "FORCE_COLOR", "SSH_CONNECTION"]) {
+    vi.stubEnv(name, undefined)
+  }
+
+  vi.stubEnv("DISPLAY", ":0")
+  onTestFinished(() => void vi.unstubAllEnvs())
+  const write = vi.spyOn(process.stdout, "write").mockClear().mockReturnValue(true)
+  onTestFinished(() => write.mockRestore())
+
+  return {
+    folder,
+    file: path.join(folder, "refracto", "sign-in.json"),
+    readOutput: () => stripVTControlCharacters(write.mock.calls.map(([text]) => String(text)).join("")),
+    clearOutput: () => void write.mockClear()
+  }
+}

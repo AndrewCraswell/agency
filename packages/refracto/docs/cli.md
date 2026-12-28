@@ -7,7 +7,7 @@ says what is missing, how signing in works, what each command is called, how it 
 ## What exists today
 
 The command line covers runs on your own computer: take pictures, see what changed, approve, reject, and ignore
-accessibility issues. It can't sign in, and it knows nothing about the dashboard, except for `status --run`, which gets the
+accessibility issues. It can sign in, but it doesn't know the dashboard's runs yet, except for `status --run`, which gets the
 pictures of a pull request through the `gh` command.
 
 Many actions of the dashboard have no server behind them yet. A command can't do more than the server does, so those
@@ -23,9 +23,9 @@ commands come once their server part is there. The table marks them.
 
 | Action | Address | Server | Today | Planned command |
 |---|---|---|---|---|
-| Sign in | `/auth/github`, `/auth/google`, `/auth/email` | Works for browsers, needs new addresses for a terminal | None | `login` |
-| Sign out | `POST /auth/sign-out` | Works | None | `logout` |
-| See who is signed in | `GET /auth/account` | Works | None | `whoami` |
+| Sign in | `/auth/github`, `/auth/google`, `/auth/email` | Works | `login` | `login` |
+| Sign out | `POST /auth/sign-out` | Works | `logout` | `logout` |
+| See who is signed in | `GET /auth/account` | Works | `whoami` | `whoami` |
 | Connect or disconnect GitHub | `/auth/connections/github.com` | Works for browsers | None | `connect`, `connect --off` |
 
 ### Companies, projects, teams, and people
@@ -352,8 +352,8 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 1 | citty instead of commander, the new names, JSON for every command, and exit codes. Changes the workflows and the action | Built |
 | 2 | [A package of its own](design.md#a-package-of-its-own), `@better-apps/refracto-cli`, which installs without Playwright and the engine | Built |
 | 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Started: the logo above the list of commands, and the Storybook |
-| 4 | The server part of signing in from a terminal, and its pages | The server part is built |
-| 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Waits for 4 |
+| 4 | The server part of signing in from a terminal, and its pages | Built |
+| 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Started: `login`, `logout`, and `whoami` |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Waits for 5 |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 6 |
 | 8 | `projects`, `companies`, `teams`, and `people` | Waits for the server parts that the onboarding work builds |

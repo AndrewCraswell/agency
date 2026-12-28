@@ -137,7 +137,7 @@ export function createPage(terminal: Terminal, { isTemporary = false } = {}): Pa
 
       for (const { command, reason } of commands) {
         const text = `${style.text(style.symbols.next, "next")} ${style.bold(command)}`
-        const hasRoom = !terminal.isInteractive || reasonColumn + measure(reason) <= width
+        const hasRoom = reason !== "" && (!terminal.isInteractive || reasonColumn + measure(reason) <= width)
         line(hasRoom ? `${text}${" ".repeat(reasonColumn - command.length - 2)}${style.text(reason, "dim")}` : text)
       }
     }
@@ -199,7 +199,8 @@ function cut(text: string, room: number, more: string): string {
   return result
 }
 
-function wrap(text: string, width: number): string[] {
+/** Splits a text into lines that fit. */
+export function wrap(text: string, width: number): string[] {
   const lines = [""]
 
   for (const word of text.split(" ")) {
