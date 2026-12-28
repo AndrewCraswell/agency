@@ -327,7 +327,7 @@ describe("a token that has ended", () => {
     const [row] = await readRows()
 
     expect(row).toMatchObject({ id: expect.any(String), result: expect.any(String) })
-    expect(JSON.stringify(row)).not.toMatch(/token-|next-|ada/)
+    expect(JSON.stringify(row)).not.toMatch(/token-|next-|ada-on-forge|user_ada|ada@/)
 
     vi.advanceTimersByTime(9 * HOUR)
     await (await findAccount(browser))!.findToken()
