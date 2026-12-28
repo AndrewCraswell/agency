@@ -10,7 +10,6 @@ import { selectStories } from "../engine/storySelection.ts"
 import { readCaptures } from "./capturesFile.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR } from "./dataDir.ts"
-import { print } from "./output.ts"
 import { readGitDetails } from "./processes.ts"
 
 export interface PartsFlags {
@@ -25,7 +24,9 @@ export async function printParts(flags: PartsFlags): Promise<void> {
   // A farm shares the stories between its own machines, so one machine of the CI service is enough.
   const captures = config.farm ? 1 : await countCaptures(config, flags)
 
-  print(JSON.stringify(divideRun(captures).map(({ index, count }) => `${index}/${count}`)))
+  const parts = divideRun(captures).map(({ index, count }) => `${index}/${count}`)
+  // This is for a script either way, and on one line, because a workflow puts it into a variable.
+  process.stdout.write(`${JSON.stringify(parts)}\n`)
 }
 
 /**

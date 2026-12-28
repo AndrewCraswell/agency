@@ -43,7 +43,7 @@ it("captures only the named stories, and leaves everything else as it was", { ti
   }
 
   await project.refracto("run", "--build-dir", await createFakeViteStorybook(stories))
-  await project.refracto("accept", "--all")
+  await project.refracto("approve", "--all")
   const [captures, approved] = [await readCaptures(), await readBaselines()]
 
   // The menu is gone and the button changed, which nobody asks about.
@@ -67,16 +67,17 @@ it("captures only the named stories, and leaves everything else as it was", { ti
     stories: [{ id: "card--wide", mode: "dark", status: ["changed"] }]
   })
 
-  await project.refracto("accept", "--all")
+  await project.refracto("approve", "--all")
   const accepted = await readBaselines()
 
   expect(Object.keys(approved ?? {})).toHaveLength(6)
   expect(accepted?.["card--wide/dark"]).not.toEqual(approved?.["card--wide/dark"])
   expect({ ...accepted, "card--wide/dark": null }).toEqual({ ...approved, "card--wide/dark": null })
 
-  const passing = await run("card--wide/dark")
+  const passing = await run("card--wide/dark", "--json")
 
   expect(passing.output).toContain("Nothing to review in these stories.")
+  expect(passing.output).toContain('"passed": null')
   expect(passing.code).toBe(0)
 
   const after = expect.stringMatching(/card--wide\/dark\/after\.png$/)

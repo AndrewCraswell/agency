@@ -1,28 +1,23 @@
-import { partition, uniqBy } from "es-toolkit"
+import { uniqBy } from "es-toolkit"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
-import { canRecordFailure, findPreviousComparison, saveDecisions, type ReviewDecision } from "../engine/decisions.ts"
+import { findPreviousComparison, saveDecisions, type ReviewDecision } from "../engine/decisions.ts"
 import { describeUnavailable } from "../engine/environmentChange.ts"
 import { isSetAside, needsReview } from "../engine/gate.ts"
 import { isNamed } from "../engine/namedStories.ts"
 import { plural } from "../plural.ts"
+import { CommandError } from "./commandError.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
-import { countNewIssues, ignoreNewIssues, rejectNewIssues } from "./issues.ts"
-import { describeMissingImages, print } from "./output.ts"
+import { countNewIssues, ignoreNewIssues, listNewIssues, rejectNewIssues } from "./issues.ts"
+import { describeMissingImages, print, printJson } from "./output.ts"
 import { readGitDetails } from "./processes.ts"
 
-export interface AcceptFlags {
+export interface DecisionFlags {
   all?: boolean
-  failures?: boolean
+  json?: boolean
 }
 
-export interface IgnoreFlags {
-  all?: boolean
+export interface IgnoreFlags extends DecisionFlags {
   reason?: string
-}
-
-export interface RejectFlags {
-  all?: boolean
-  issues?: boolean
 }
 
 interface Selection {
@@ -31,15 +26,11 @@ interface Selection {
   selected: readonly StoryResult[]
 }
 
-/** Accepts images without prompts, or records how stories already fail on main. */
-export async function accept(names: readonly string[], { all = false, failures = false }: AcceptFlags): Promise<void> {
-  const selection = await selectResults(names, all)
+/** Approves images without prompts. */
+export async function approve(names: readonly string[], flags: DecisionFlags): Promise<void> {
+  const { all = false, json = false } = flags
+  const selection = await selectResults(names, flags)
   const { selected } = selection
-
-  if (failures) {
-    return recordFailures(selection)
-  }
-
   const reviewable = selected.filter((result) => needsReview(result, "image"))
   const different = all ? reviewable.filter(looksDifferentAfterUpgrade) : []
   const uncompared = all ? reviewable.filter(isUncompared) : []
@@ -68,7 +59,7 @@ export async function accept(names: readonly string[], { all = false, failures =
   }
 
   if (chosen.length < reviewable.length) {
-    print("Run `refracto review` to check the rest, or accept them by name.")
+    print("Run `refracto review` to check the rest, or approve them by name.")
   }
 
   const undecided = selected.filter(
@@ -82,40 +73,68 @@ export async function accept(names: readonly string[], { all = false, failures =
         "To ignore them, use `refracto ignore`."
     )
   }
+
+  if (json) {
+    const skipFor = (reason: string, results: readonly StoryResult[]) =>
+      results.map(({ key }) => ({ story: key, reason }))
+
+    printJson({
+      approved: chosen.map(({ key }) => key),
+      skipped: [
+        ...skipFor("looksDifferent", different),
+        ...skipFor("notCompared", uncompared),
+        ...skipFor("unstable", unstable),
+        ...skipFor("flaky", selected.filter(isSetAside))
+      ],
+      openIssues: listIssues(undecided)
+    })
+  }
 }
 
 /** Ignores new accessibility issues without prompts. Nobody can do that without saying why. */
-export async function ignore(names: readonly string[], { all = false, reason = "" }: IgnoreFlags): Promise<void> {
-  const why = reason.trim()
+export async function ignore(names: readonly string[], flags: IgnoreFlags): Promise<void> {
+  const why = flags.reason?.trim()
 
   if (!why) {
-    throw new Error('Give a reason, such as `--reason "Fix is planned"`.')
+    throw new CommandError('Give a reason, such as `--reason "Fix is planned"`.', { code: "reasonNeeded" })
   }
 
-  const selection = await selectResults(names, all)
+  const selection = await selectResults(names, flags)
   const withIssues = selection.selected.filter((result) => needsReview(result, "violations"))
-  await save(selection, ignoreNewIssues(withIssues, why))
+  await saveSelected(selection, ignoreNewIssues(withIssues, why))
   print(`Ignored ${countNewIssues(withIssues)}.`)
+
+  if (flags.json) {
+    printJson({ ignored: listIssues(withIssues), reason: why })
+  }
 }
 
-/** Rejects images or new accessibility issues without prompts. */
-export async function reject(names: readonly string[], { all = false, issues = false }: RejectFlags): Promise<void> {
-  const selection = await selectResults(names, all)
+/** Rejects stories without prompts: their images, and their new accessibility issues. */
+export async function reject(names: readonly string[], flags: DecisionFlags): Promise<void> {
+  const selection = await selectResults(names, flags)
+  const withImages = selection.selected.filter((result) => needsReview(result, "image"))
+  const withIssues = selection.selected.filter((result) => needsReview(result, "violations"))
+  await decideOnImages(selection, withImages, "rejected", rejectNewIssues(withIssues))
 
-  if (!issues) {
-    const reviewable = selection.selected.filter((result) => needsReview(result, "image"))
-
-    return decideOnImages(selection, reviewable, "rejected")
+  if (withIssues.length > 0) {
+    print(`Rejected ${countNewIssues(withIssues)}.`)
   }
 
-  const withIssues = selection.selected.filter((result) => needsReview(result, "violations"))
-  await save(selection, rejectNewIssues(withIssues))
-  print(`Rejected ${countNewIssues(withIssues)}.`)
+  if (flags.json) {
+    printJson({ rejected: withImages.map(({ key }) => key), issues: listIssues(withIssues) })
+  }
 }
 
-async function selectResults(names: readonly string[], all: boolean): Promise<Selection> {
-  if (all ? names.length > 0 : names.length === 0) {
-    throw new Error("Name the stories to decide on, or use --all.")
+export async function selectResults(names: readonly string[], { all = false }: DecisionFlags): Promise<Selection> {
+  if (all && names.length > 0) {
+    throw new CommandError("Use story names or --all, not both.", { code: "invalidOption" })
+  }
+
+  if (!all && names.length === 0) {
+    throw new CommandError("Name the stories to decide on, or use --all.", {
+      code: "namesNeeded",
+      next: "refracto status --json"
+    })
   }
 
   const config = await loadConfig(process.cwd())
@@ -124,20 +143,21 @@ async function selectResults(names: readonly string[], all: boolean): Promise<Se
   return { config, run, selected: all ? run.results : findByName(run.results, names) }
 }
 
-async function save({ config, run }: Selection, decisions: readonly ReviewDecision[]): Promise<void> {
+export async function saveSelected({ config, run }: Selection, decisions: readonly ReviewDecision[]): Promise<void> {
   await saveDecisions(config.records, run, decisions, await readGitDetails(process.cwd()))
 }
 
 async function decideOnImages(
   selection: Selection,
   chosen: readonly StoryResult[],
-  decision: "accepted" | "rejected"
+  decision: "accepted" | "rejected",
+  otherDecisions: readonly ReviewDecision[] = []
 ): Promise<void> {
-  await save(
-    selection,
-    chosen.map(({ key }) => ({ key, part: "image", decision }))
-  )
-  print(`${decision === "accepted" ? "Accepted" : "Rejected"} ${plural(chosen.length, "image")}.`)
+  await saveSelected(selection, [
+    ...chosen.map(({ key }) => ({ key, part: "image" as const, decision })),
+    ...otherDecisions
+  ])
+  print(`${decision === "accepted" ? "Approved" : "Rejected"} ${plural(chosen.length, "image")}.`)
   const flaky = selection.selected.filter(isSetAside)
 
   if (flaky.length > 0) {
@@ -147,35 +167,18 @@ async function decideOnImages(
   }
 }
 
-/** Makes the baselines say how these stories fail now, and which ones no longer do. */
-async function recordFailures(selection: Selection): Promise<void> {
-  const [failed, fixed] = partition(
-    selection.selected.filter(canRecordFailure),
-    ({ outcome }) => outcome.status === "failed"
+/** Names each new issue once for a story, however many of its modes have it. */
+function listIssues(results: readonly StoryResult[]) {
+  return [...Map.groupBy(results, ({ storyId }) => storyId)].flatMap(([story, modes]) =>
+    listNewIssues(modes).map(({ rule }) => ({ story, rule }))
   )
-
-  await save(
-    selection,
-    [...failed, ...fixed].map(({ key }) => ({ key, part: "failure", decision: "accepted" }))
-  )
-  print(`Recorded ${plural(failed.length, "failure")}.`)
-
-  if (fixed.length > 0) {
-    print(
-      `${plural(fixed.length, "story no longer fails", "stories no longer fail")}, so the list doesn't have them now.`
-    )
-  }
-
-  if (failed.length + fixed.length > 0) {
-    print("Commit the baselines, so that other branches get the same list.")
-  }
 }
 
 export async function loadLatestRun(config: ResolvedConfig): Promise<RunRecord> {
   const run = await config.records.loadRun()
 
   if (!run) {
-    throw new Error("There is no run to review. Start one with `refracto run`.")
+    throw new CommandError("There is no run on this computer yet.", { code: "noRun", next: "refracto run" })
   }
 
   return run
@@ -207,7 +210,10 @@ function findByName(results: readonly StoryResult[], names: readonly string[]): 
   const unknown = names.filter((name) => !results.some((result) => isNamed(result, [name])))
 
   if (unknown.length > 0) {
-    throw new Error(`The latest run has no story named ${unknown.join(", ")}. Use a story ID, such as button--primary.`)
+    throw new CommandError(
+      `The newest run has no story named ${unknown.join(", ")}. Use a story ID, such as button--primary.`,
+      { code: "storyNotFound", next: "refracto status --json" }
+    )
   }
 
   return results.filter((result) => isNamed(result, names))
