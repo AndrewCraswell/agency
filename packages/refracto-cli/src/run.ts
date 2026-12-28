@@ -4,7 +4,7 @@ import { findTextStream, formatSeconds, print, printJson } from "./output.ts"
 import { showProgress } from "./showProgress.ts"
 import { showRun } from "./showRun.ts"
 import { printRunForScripts } from "./status.ts"
-import { readTerminal } from "./terminal/readTerminal.ts"
+import { readSize, readTerminal } from "./terminal/readTerminal.ts"
 
 interface RunFlags {
   accessibility: boolean
@@ -40,7 +40,7 @@ async function showWhile<Result>(work: (report: (progress: Progress) => void) =>
     return result
   }
 
-  const screen = showRun(terminal, { write: (text) => output.write(text) })
+  const screen = showRun(terminal, { write: (text) => output.write(text), readSize: () => readSize(output) })
 
   try {
     return await work(screen.report)

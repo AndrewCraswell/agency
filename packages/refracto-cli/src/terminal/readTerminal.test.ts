@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vite-plus/test"
-import { chooseFormat, hasSymbols, parseAnswers } from "./readTerminal.ts"
+import { EventEmitter } from "node:events"
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
+import { chooseFormat, hasSymbols, parseAnswers, readTerminal } from "./readTerminal.ts"
 
 const nothing = parseAnswers("")
 
@@ -50,4 +51,42 @@ it("uses letters for signs only in the consoles without them", () => {
   expect(hasSymbols({}, "win32")).toBe(false)
   expect(hasSymbols({ TERM: "linux" }, "linux")).toBe(false)
   expect(hasSymbols({ TERM: "xterm-256color" }, "linux")).toBe(true)
+})
+
+it("stops the command when someone presses Ctrl+C while the terminal is asked", async () => {
+  const stdin = Object.assign(new EventEmitter(), {
+    isTTY: true,
+    setRawMode: vi.fn<(isRaw: boolean) => void>(),
+    pause: vi.fn<() => void>()
+  })
+
+  const stdout = {
+    isTTY: true,
+    columns: 80,
+    rows: 24,
+    getColorDepth: () => 24,
+    write() {
+      queueMicrotask(() => stdin.emit("data", Buffer.from("\u0003")))
+
+      return true
+    }
+  }
+
+  vi.stubEnv("CI", undefined)
+  vi.stubEnv("TERM_PROGRAM", undefined)
+  vi.stubGlobal("process", Object.create(process, { stdin: { value: stdin } }))
+
+  const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+    throw new Error("stopped")
+  })
+
+  onTestFinished(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  await expect(readTerminal(stdout)).rejects.toThrow("stopped")
+  expect(exit).toHaveBeenCalledWith(130)
+  expect(stdin.setRawMode).toHaveBeenLastCalledWith(false)
 })
