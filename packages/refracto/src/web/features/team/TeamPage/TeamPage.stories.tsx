@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { screen } from "storybook/test"
+import type { CompanyPeople } from "../../../../review/model.ts"
 import { notImplemented } from "../../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
 import { failsToAnswer, neverAnswers, withNothingWaiting } from "../../../testing/sources.ts"
@@ -25,6 +26,23 @@ export const JustYou: Story = {
   parameters: {
     source: (demo: ReviewSource): Partial<ReviewSource> => ({
       listTeam: async () => (await demo.listTeam()).slice(0, 1)
+    })
+  }
+}
+
+export const ReviewsToLookAt: Story = {
+  parameters: {
+    source: (demo: ReviewSource): Partial<ReviewSource> => ({
+      listCompanyTeams: async () => ({ ...(await demo.listCompanyTeams()), canChange: false })
+    })
+  }
+}
+
+export const JustYouWithoutInviting: Story = {
+  parameters: {
+    source: (demo: ReviewSource): Partial<ReviewSource> => ({
+      listTeam: async () => (await demo.listTeam()).slice(0, 1),
+      listCompanyTeams: async () => ({ ...(await demo.listCompanyTeams()), canChange: false })
     })
   }
 }
@@ -121,4 +139,121 @@ export const TeamsUnavailable: Story = {
 
 export const TeamsNotAvailableYet: Story = {
   parameters: { ...teamsPage, source: () => ({ listCompanyTeams: async () => notImplemented("companyTeams") }) }
+}
+
+const peoplePage = { url: "/team?tab=people" }
+
+/** The demo, with something about everyone in the company changed. */
+const withPeople = (change: (people: CompanyPeople) => Partial<CompanyPeople>) => ({
+  ...peoplePage,
+  source: (demo: ReviewSource): Partial<ReviewSource> => ({
+    async listCompanyPeople() {
+      const people = await demo.listCompanyPeople()
+
+      return { ...people, ...change(people) }
+    }
+  })
+})
+
+/** Opens the dialog behind an entry in someone's menu. */
+const openFor =
+  (person: string, entry: string): Story["play"] =>
+  async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: `More for ${person}` }))
+    await userEvent.click(await screen.findByRole("menuitem", { name: entry }))
+    await screen.findByRole("dialog")
+  }
+
+export const People: Story = { parameters: peoplePage }
+
+export const PeopleToLookAt: Story = {
+  parameters: {
+    ...peoplePage,
+    source: (demo: ReviewSource): Partial<ReviewSource> => ({
+      listCompanyPeople: async () => ({ ...(await demo.listCompanyPeople()), canChange: false }),
+      listCompanyTeams: async () => ({ ...(await demo.listCompanyTeams()), canChange: false })
+    })
+  }
+}
+
+export const NobodyFound: Story = {
+  parameters: peoplePage,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(await canvas.findByRole("searchbox", { name: "Find a person" }), "zoe")
+    await canvas.findByText("Nobody is called “zoe”")
+  }
+}
+
+export const MenuOfAPerson: Story = {
+  parameters: peoplePage,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "More for Kat Larsson" }))
+    await screen.findByRole("menuitem", { name: "Remove from Contoso" })
+  }
+}
+
+export const MenuOfAGuest: Story = {
+  parameters: peoplePage,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "More for Cecil Folk" }))
+    await screen.findByRole("menuitem", { name: "Make member" })
+  }
+}
+
+export const MenuOfAnInvitation: Story = {
+  parameters: peoplePage,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "More for sam@fabrikam.com" }))
+    await screen.findByRole("menuitem", { name: "Send again" })
+  }
+}
+
+export const InvitationExpired: Story = {
+  parameters: withPeople(({ people }) => ({
+    people: people.map((person) => (person.expiresAt ? { ...person, expiresAt: "2026-01-01T00:00:00Z" } : person))
+  }))
+}
+
+export const ChangingTeams: Story = {
+  parameters: peoplePage,
+  play: openFor("Kat Larsson", "Change teams")
+}
+
+export const RemovingSomeone: Story = {
+  parameters: peoplePage,
+  play: openFor("Kat Larsson", "Remove from Contoso")
+}
+
+export const RemovingAGuest: Story = {
+  parameters: peoplePage,
+  play: openFor("Cecil Folk", "Remove from Contoso design system")
+}
+
+export const MakingAGuestAMember: Story = {
+  parameters: peoplePage,
+  play: openFor("Cecil Folk", "Make member")
+}
+
+/** The only admin tries to become a reviewer. */
+export const LastAdmin: Story = {
+  parameters: withPeople(({ people }) => ({
+    people: people.map((person) => (person.name === "Mona Kane" ? { ...person, role: "reviewer" } : person))
+  })),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("combobox", { name: "Role of Ada Kowalski" }))
+    await userEvent.click(await screen.findByRole("option", { name: "Reviewer" }))
+    await canvas.findByText("Make someone else an admin first.")
+  }
+}
+
+export const LoadingPeople: Story = {
+  parameters: { ...peoplePage, source: () => ({ listCompanyPeople: neverAnswers }) }
+}
+
+export const PeopleUnavailable: Story = {
+  parameters: { ...peoplePage, source: () => ({ listCompanyPeople: failsToAnswer }) }
+}
+
+export const PeopleNotAvailableYet: Story = {
+  parameters: { ...peoplePage, source: () => ({ listCompanyPeople: async () => notImplemented("companyPeople") }) }
 }

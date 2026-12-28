@@ -18,17 +18,24 @@ export interface RenameDialogProps {
   title: string
   name: string
   isSaving: boolean
+  /** Says why something can't have a name. */
+  findProblem?: (name: string) => string | undefined
   onRename: (name: string) => Promise<void>
   onClose: () => void
 }
 
-export function RenameDialog({ title, name, isSaving, onRename, onClose }: RenameDialogProps) {
+export function RenameDialog({ title, name, isSaving, findProblem, onRename, onClose }: RenameDialogProps) {
   const classes = useRenameDialogStyles()
   const attempt = useAttempt()
   const [text, setText] = useState(name)
   const next = text.trim()
+  const problem = findProblem?.(next)
 
   async function handleRename() {
+    if (!next || problem) {
+      return
+    }
+
     if (next === name || (await attempt(() => onRename(next)))) {
       onClose()
     }
@@ -46,7 +53,7 @@ export function RenameDialog({ title, name, isSaving, onRename, onClose }: Renam
           <DialogBody>
             <DialogTitle>{title}</DialogTitle>
             <DialogContent>
-              <Field label="Name">
+              <Field label="Name" validationMessage={problem}>
                 <Input value={text} onChange={(_, { value }) => setText(value)} />
               </Field>
             </DialogContent>
@@ -54,7 +61,7 @@ export function RenameDialog({ title, name, isSaving, onRename, onClose }: Renam
               <DialogTrigger disableButtonEnhancement>
                 <Button>Cancel</Button>
               </DialogTrigger>
-              <Button type="submit" appearance="primary" disabledFocusable={!next || isSaving}>
+              <Button type="submit" appearance="primary" disabledFocusable={!next || Boolean(problem) || isSaving}>
                 Rename
               </Button>
             </DialogActions>

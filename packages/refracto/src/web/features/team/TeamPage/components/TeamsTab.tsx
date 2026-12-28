@@ -87,7 +87,7 @@ export function TeamsTab() {
           )}
         </div>
       )}
-      {isMaking && <NewTeamDialog taken={teams.map(({ name }) => name)} onClose={making.close} />}
+      {isMaking && <NewTeamDialog teams={teams} onClose={making.close} />}
     </>
   )
 }

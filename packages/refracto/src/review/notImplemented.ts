@@ -5,6 +5,7 @@ export const remainingFeatures = {
   captureOnAws: "Taking pictures in your own AWS isn’t available yet",
   captureOnAzure: "Taking pictures in your own Azure isn’t available yet",
   changedReviews: "Changing a review isn’t available yet",
+  companyPeople: "The list of people isn’t available yet",
   companySettings: "Company settings aren’t available yet",
   companyTeams: "Teams aren’t available yet",
   comments: "Comments aren’t available yet",

@@ -4,8 +4,8 @@ import { isNamed } from "../../../../../review/projects.ts"
 import { useAddTeamProjectsMutation, useGetCompanyProjectsQuery } from "../../../../shared/api/reviewApi.ts"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { teamTint } from "../../../../shared/surfaces.ts"
+import { ChooseDialog } from "../../components/ChooseDialog.tsx"
 import { describePlace } from "../describePlace.ts"
-import { ChooseDialog } from "./ChooseDialog.tsx"
 import { ProjectPicture } from "./ProjectPicture.tsx"
 
 export interface AddProjectsDialogProps {

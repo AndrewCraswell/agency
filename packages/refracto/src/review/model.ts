@@ -376,6 +376,34 @@ export interface CompanyTeamDetails extends Pick<TeamSummary, "id" | "isMine" | 
   canChange: boolean
 }
 
+/** Something that is only named, such as a team or a project. */
+export interface NamedPlace {
+  id: string
+  name: string
+}
+
+/** Someone in a company, one of its guests, or someone who was invited and hasn't answered yet. */
+export interface CompanyPerson {
+  id: string
+  /** Null until they accept their invitation. */
+  name: string | null
+  email: string | null
+  role: CompanyRole
+  teams: readonly NamedPlace[]
+  /** The only project that a guest can open. Null for everyone else. */
+  guestOf: NamedPlace | null
+  /** When their invitation stops working. Null once they accepted it. */
+  expiresAt: string | null
+}
+
+export interface CompanyPeople {
+  company: string
+  /** Those who haven't answered come first, and then the person who is looking. */
+  people: readonly CompanyPerson[]
+  /** Whether the person who is looking can invite, change, and remove people. */
+  canChange: boolean
+}
+
 /** Who can open the projects that only a deleted team had. */
 export type OpensTo = "admins" | "everyone"
 
