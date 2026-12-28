@@ -10,7 +10,7 @@ const PARAMS = {
   page: parseAsString.withDefault("/"),
   by: parseAsStringLiteral(["email"]),
   confirm: parseAsStringLiteral(["email"]),
-  problem: parseAsStringLiteral(["interrupted", "unavailable"])
+  problem: parseAsStringLiteral(["interrupted", "no-account", "unavailable"])
 }
 
 export function SignInPage() {
@@ -32,7 +32,7 @@ export function SignInPage() {
         onSignedIn={openApp}
         onBack={() => setParams({ confirm: null })}
         onTooLate={startAgain}
-        start={<ChooseWay page={page} wasInterrupted onEmail={openEmail} />}
+        start={<ChooseWay page={page} problem="interrupted" onEmail={openEmail} />}
       />
     )
   }
@@ -41,5 +41,5 @@ export function SignInPage() {
     return <EmailSignIn onSignedIn={openApp} onBack={() => setParams({ by: null })} />
   }
 
-  return <ChooseWay page={page} wasInterrupted={problem === "interrupted"} onEmail={openEmail} />
+  return <ChooseWay page={page} problem={problem} onEmail={openEmail} />
 }
