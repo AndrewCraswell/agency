@@ -34,7 +34,7 @@ commands come once their server part is there. The table marks them.
 |---|---|---|---|---|
 | Create a company | `POST companies` | Works | None | `companies create <name>` |
 | Join a company or accept an invitation | `POST companies/:id/join`, `POST invitations/:id/accept` | No server yet | None | `companies join [invitation]` |
-| List and find projects, by team | `GET projects`, `GET projects/teams/:id` | Works | None | `projects [text]`, `--team` |
+| List and find projects, by team | `GET projects`, `GET projects/teams/:id` | Works | None | `projects`, `--find`, `--team` |
 | Create a project | `POST projects`, `GET new-project` and the lists of repositories, Storybooks, and folders | No server yet | None | `projects create` |
 | See the setup and the first run | `GET projects/:id/setup`, `GET projects/:id/first-run` | Works | None | `projects show` |
 | See usage | `GET projects/:id/usage` | Works | None | `projects usage` |
@@ -42,7 +42,7 @@ commands come once their server part is there. The table marks them.
 | Change its name, folder, or teams | In work | In work | None | `projects edit` |
 | See, create, and delete a team | `GET team` | No address yet | None | `teams`, `teams show`, `teams create`, `teams delete` |
 | Rename a team, add or remove a person | None | No function yet | None | `teams rename`, `teams add`, `teams remove` |
-| See people | `GET people`, `GET people/:id` | No server yet | None | `people [text]`, `people show` |
+| See people | `GET people`, `GET people/:id` | No server yet | None | `people`, `--find`, `people show` |
 | Invite someone | `POST invitations` | No server yet | None | `people invite <email>` |
 | Remove someone or let them in again | None | No address yet | None | `people remove`, `people readmit` |
 
@@ -193,8 +193,8 @@ For workflows
   ci build   ci parts   ci merge   ci follow
 ```
 
-A plural noun lists: `runs`, `projects`, `teams`. A verb after it does something: `projects create`. The daily work has
-plain verbs.
+A plural noun lists: `runs`, `projects`, `teams`. A verb after it does something: `projects create`. A word that isn't a
+verb is an error, so lists are searched with `--find`. The daily work has plain verbs.
 
 | Today | Then | Why |
 |---|---|---|
@@ -257,16 +257,47 @@ An error looks like this:
 
 ## Libraries
 
+citty for the commands and @clack/prompts for questions, spinners, and progress are decided. The others need a yes:
+
 | Library | For | Recommendation | Cost |
 |---|---|---|---|
-| citty | Commands | Use it instead of commander, as decided | Small, no dependencies. It ignores unknown options and takes the last of repeated ones, so we add a short check of our own that stops on both. The wrong command name gets our own suggestion |
-| @clack/prompts | Questions, spinners, progress | Keep | Here already |
-| picocolors | Colors | Keep | Here already |
-| lilconfig | The configuration file | Keep | 18 kB, no dependencies. The best practices name c12, whose newest version isn't final and brings 6 dependencies |
-| @napi-rs/keyring | The safe store of each system | Add. **Needs a yes** | One ready-made file for each system. Node can't reach these stores by itself. On Linux it has to be told to use the Secret Service, because its other store is empty after a restart |
-| @bomb.sh/tab | Completing commands with Tab | Later, and ask then | Not at version 1 yet |
+| picocolors | Colors | Keep. The best practices name it | Here already, tiny |
+| zod | Checking the files and the answers of the server | Keep. The best practices name it | Here already |
+| lilconfig | The configuration file | Keep. The best practices name c12, whose newest version isn't final and brings 6 dependencies | Here already, 18 kB, no dependencies |
+| @napi-rs/keyring | The safe store of each system | **Add** | New. One ready-made file for each system. Node can't reach these stores by itself. On Linux it has to be told to use the Secret Service, because its other store is empty after a restart |
+| @bomb.sh/tab | Completing commands with Tab | Later, and ask then | New, and not at version 1 yet. It has a part for citty |
 
 Tables need no library.
+
+### citty and the commands of this plan
+
+Tried with citty 0.2.2 and a small copy of the commands.
+
+| Need | citty | What we add |
+|---|---|---|
+| Commands inside commands | Yes, and it loads each one only when it's used | Nothing. The list behind a plural noun has to be its `default` command. With a `run` of its own, it would also run after every other verb |
+| Several names, such as `approve a b` | Yes, but `args` only has the first one by name | Read them from `args._` |
+| Unknown command | Stops | Our own suggestion of the closest name, which Refracto has already |
+| Unknown option | **Ignores it.** `approve a --al` approves | A check before every command, about 10 lines around `parseArgs` of Node. It worked in the trial |
+| An option without its value, or given twice | **Takes an empty text, or the last one** | The same check |
+| `--cwd` and `--project` before or after the command | Only before it | Define them once, and give them to every command |
+| Help | Yes, but it leaves out `refracto` in front of a command inside another, and has its own look | Our own help, written from the same definitions |
+| Exit codes | Always 1 for a problem | Our own few lines that start the command and choose the code |
+| Completion with Tab | No | @bomb.sh/tab, later |
+
+### Moving away from commander
+
+Small. In Refracto, only `src/cli/main.ts` uses it, with 183 lines. The commands themselves are in their own files and
+stay. The 13 tests of `main.test.ts` start the real program, so they show whether something was lost.
+
+- Write `main.ts` again with citty, one small file for each group of commands.
+- Add the check for options, the help, and the exit codes from the table above, each with tests.
+- Remove commander from the package, and name citty in `docs/tech-stack.md`, which still says commander.
+
+The new names cost more than the library. They change about 20 lines in the workflows and the action, and about 100
+mentions in the README and the other pages. Doing both in one pull request means changing `main.ts` only once.
+
+`apps/legislation-ingestion` uses commander too, in 23 files. This plan leaves it alone.
 
 ## Order
 
@@ -274,7 +305,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 
 | # | What | Waits for |
 |---|---|---|
-| 1 | New names, citty, one style for all output, JSON errors, and exit codes. Changes the workflows and the action | The open pull request that changes `runRecord.ts`, `partSchema.ts`, and `config.ts` |
+| 1 | citty instead of commander, the new names, one style for all output, JSON errors, and exit codes. Changes the workflows and the action | The open pull request that changes `runRecord.ts`, `partSchema.ts`, and `config.ts` |
 | 2 | The server part of signing in from a terminal, and its pages | The two tests above |
 | 3 | `login`, `logout`, `whoami`, `connect`, and finding the project | 2 |
 | 4 | Pages, filters, and codes for errors on the server, then `runs`, `status --run`, `show`, `pictures`, `accessibility`, `components`, and `search` | 3 |
