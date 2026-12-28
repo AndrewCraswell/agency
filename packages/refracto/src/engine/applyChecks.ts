@@ -60,7 +60,10 @@ function ignoreSmallChange(result: StoryResult, limit: number): StoryResult {
     return result
   }
 
-  const { baseline, comparison, unstable } = outcome.visual
+  const { baseline, comparison } = outcome.visual
+
+  // When only an earlier run found the story unstable, the captures of this one agreed.
+  const unstable = wasUnstable(result)
 
   return comparison.status === "different" && (comparison.differentPixels / comparison.totalPixels) * 100 < limit
     ? { ...result, outcome: { ...outcome, visual: { status: "unchanged", image: baseline, unstable } } }

@@ -96,6 +96,15 @@ describe("calling a story flaky", () => {
     expect(listUnstable([result, resultWith(changeOf(500, { unstable: true }))])).toEqual([KEY])
   })
 
+  it("doesn’t count it again either when the change is small enough to pass", () => {
+    const result = resultWith(changeOf(5, { unstable: true, unstableInRun: "1" }))
+    const results = applyChecks([result], { ...checks, ignoreBelowPercent: 0.1 }, runsWith(2, [KEY]))
+
+    expect(results).toMatchObject([{ outcome: { visual: { status: "unchanged", unstable: false } } }])
+    expect(results[0]?.isFlaky).toBeUndefined()
+    expect(listUnstable(results)).toEqual([])
+  })
+
   it("forgets runs that are too long ago", () => {
     expect(isFlaky(calm, [...runsWith(RECENT_RUNS - 1, []), ...runsWith(3, [KEY])])).toBeUndefined()
   })
