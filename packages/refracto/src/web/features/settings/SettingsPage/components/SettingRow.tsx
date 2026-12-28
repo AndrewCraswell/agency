@@ -9,11 +9,13 @@ export interface SettingRowProps {
   badge?: ReactElement
   /** Only what the title and the control don't say already. */
   note?: string
+  /** What applies until the new value does. */
+  current?: string
   /** The control that changes it. */
   children: ReactNode
 }
 
-export function SettingRow({ title, badge, note, children }: SettingRowProps) {
+export function SettingRow({ title, badge, note, current, children }: SettingRowProps) {
   const classes = useSettingRowStyles()
 
   return (
@@ -25,7 +27,10 @@ export function SettingRow({ title, badge, note, children }: SettingRowProps) {
         </span>
         {note && <Quiet>{note}</Quiet>}
       </span>
-      <span className={classes.control}>{children}</span>
+      <span className={classes.control}>
+        {current && <Quiet>Now {current}</Quiet>}
+        {children}
+      </span>
     </div>
   )
 }

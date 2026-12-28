@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vite-plus/test"
 import { localFiles } from "../../adapters/localFiles.ts"
 import { localFolder } from "../../adapters/localFolder.ts"
 import { imagesIn, runsIn } from "../../adapters/objectStorage.ts"
+import { DEFAULT_CHECKS } from "../../checks.ts"
 import type { ImageComparison, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import { saveDecisions, type Checkout } from "../../engine/decisions.ts"
 import { measurePictures } from "../../engine/measurePictures.ts"
@@ -1313,4 +1314,15 @@ describe("what a saved run can’t do yet", () => {
     expect(await source.readPicture("../runs/run-1")).toBeNull()
     expect(await source.readPreview("../runs/run-1")).toBeNull()
   })
+})
+
+it("shows the settings that the project’s runs follow", async () => {
+  const { source } = await openRun(createRun([]))
+  expect(await source.loadChecks()).toEqual({
+    settings: DEFAULT_CHECKS,
+    repository: null,
+    proposal: null,
+    refusal: null
+  })
+  await expect(source.openChecksPullRequest(DEFAULT_CHECKS)).rejects.toThrow("isn’t available yet")
 })

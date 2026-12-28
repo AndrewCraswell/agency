@@ -1,4 +1,5 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react"
+import type { Checks } from "../../../checks.ts"
 import type { RepositoryFolder } from "../../../review/listFolders.ts"
 import type {
   AccessibilityOverview,
@@ -25,7 +26,7 @@ import type {
   ProjectChange,
   ProjectChoice,
   ProjectDetails,
-  ProjectSettings,
+  ProjectChecks,
   FirstRun,
   LastSteps,
   ProjectSetup,
@@ -490,9 +491,25 @@ export const reviewApi = createApi({
       },
       invalidatesTags: ["NewProject", "Project", "ProjectDetails", "Runs", "Teams"]
     }),
-    saveSettings: build.mutation<void, ProjectSettings>({
-      query: (body) => ({ url: "/settings", method: "PUT", body }),
-      invalidatesTags: ["Project"]
+    getChecks: build.query<ProjectChecks, void>({
+      query: () => "/checks"
+    }),
+    openChecksPullRequest: build.mutation<SetupPullRequest, Checks>({
+      query: (body) => ({ url: "/checks/pull-request", method: "POST", body }),
+      // GitHub can take a moment to list a new pull request, so asking for it again could miss it.
+      async onQueryStarted(settings, { dispatch, queryFulfilled }) {
+        const { data: result } = await queryFulfilled.catch(() => ({ data: null }))
+
+        if (result?.kind === "opened") {
+          const { pullRequest } = result
+          dispatch(
+            reviewApi.util.updateQueryData("getChecks", undefined, (checks) => ({
+              ...checks,
+              proposal: { settings, pullRequest }
+            }))
+          )
+        }
+      }
     }),
     // A setting changes on the page right away, and goes back when it can't be saved. Without that, a second change could
     // be made to settings that don't have the first one yet.
@@ -608,6 +625,8 @@ export const {
   useGetFirstRunQuery,
   useGetProjectSetupQuery,
   useOpenSetupPullRequestMutation,
+  useGetChecksQuery,
+  useOpenChecksPullRequestMutation,
   useFindBranchesQuery,
   useOpenStartPullRequestMutation,
   useGetProjectsQuery,
@@ -627,7 +646,6 @@ export const {
   useRemoveReviewRuleMutation,
   useRunAgainMutation,
   useSaveEmailSettingsMutation,
-  useSaveSettingsMutation,
   useUpdateProjectMutation,
   useSearchQuery,
   useSetFlakyMutation,

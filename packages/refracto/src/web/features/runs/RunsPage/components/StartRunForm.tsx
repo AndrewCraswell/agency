@@ -10,7 +10,7 @@ import {
 } from "@fluentui/react-components"
 import type { ReactNode } from "react"
 import type { RunSummary } from "../../../../../review/model.ts"
-import { describeError } from "../../../../shared/api/describeError.ts"
+import { describeGithubProblem } from "../../../../shared/api/describeGithubProblem.ts"
 import {
   useGetReviewAccessQuery,
   useOpenStartPullRequestMutation,
@@ -36,8 +36,6 @@ interface Obstacle {
   message: string
   button?: ReactNode
 }
-
-const SERVER_ERROR = 500
 
 export function StartRunForm({ runs, onStarted }: StartRunFormProps) {
   const classes = useStartRunDialogStyles()
@@ -93,26 +91,23 @@ export function StartRunForm({ runs, onStarted }: StartRunFormProps) {
   })
 
   function describeFailure<Failure>(error: Failure, onRetry: () => void): Obstacle {
-    const { status = SERVER_ERROR, message, reason, isNotImplemented } = describeError(error)
+    const { intent, message, help } = describeGithubProblem(error)
 
-    if (isNotImplemented || reason === "cannotPush" || reason === "viewer") {
-      return { intent: "info", message }
-    }
+    switch (help) {
+      case "connect": {
+        const button = (
+          <Button as="a" appearance="primary" className={classes.button} href={connectUrl(location.pathname)}>
+            Connect GitHub
+          </Button>
+        )
 
-    if (reason) {
-      const button = (
-        <Button as="a" appearance="primary" className={classes.button} href={connectUrl(location.pathname)}>
-          Connect GitHub
-        </Button>
-      )
+        return { intent, message, button }
+      }
 
-      return { intent: "info", message, button }
-    }
-
-    return {
-      intent: "error",
-      message: status >= SERVER_ERROR ? "GitHub isn’t answering. Try again in a minute." : message,
-      button: primary("Try again", onRetry)
+      case "retry":
+        return { intent, message, button: primary("Try again", onRetry) }
+      case null:
+        return { intent, message }
     }
   }
 

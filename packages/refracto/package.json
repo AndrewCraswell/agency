@@ -28,6 +28,7 @@
     "./adapters/github/host": "./src/adapters/github/host.ts",
     "./adapters/manifests": null,
     "./adapters/signedNote": null,
+    "./checks": "./src/checks.ts",
     "./closestNames": "./src/closestNames.ts",
     "./commandError": "./src/commandError.ts",
     "./contract-tests/*": "./src/contract-tests/*.ts",
