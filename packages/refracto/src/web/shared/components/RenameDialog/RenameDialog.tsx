@@ -11,24 +11,25 @@ import {
   Input
 } from "@fluentui/react-components"
 import { useState } from "react"
-import { useUpdateProjectMutation } from "../../../../../shared/api/reviewApi.ts"
-import { useAttempt } from "../../../../../shared/hooks/useAttempt.ts"
-import { useProjectDialogStyles } from "./projectDialog.styles.ts"
+import { useAttempt } from "../../hooks/useAttempt.ts"
+import { useRenameDialogStyles } from "./RenameDialog.styles.ts"
 
 export interface RenameDialogProps {
+  title: string
   name: string
+  isSaving: boolean
+  onRename: (name: string) => Promise<void>
   onClose: () => void
 }
 
-export function RenameDialog({ name, onClose }: RenameDialogProps) {
-  const classes = useProjectDialogStyles()
+export function RenameDialog({ title, name, isSaving, onRename, onClose }: RenameDialogProps) {
+  const classes = useRenameDialogStyles()
   const attempt = useAttempt()
-  const [updateProject, { isLoading }] = useUpdateProjectMutation()
   const [text, setText] = useState(name)
   const next = text.trim()
 
   async function handleRename() {
-    if (next === name || (await attempt(() => updateProject({ name: next }).unwrap()))) {
+    if (next === name || (await attempt(() => onRename(next)))) {
       onClose()
     }
   }
@@ -43,7 +44,7 @@ export function RenameDialog({ name, onClose }: RenameDialogProps) {
           }}
         >
           <DialogBody>
-            <DialogTitle>Rename the project</DialogTitle>
+            <DialogTitle>{title}</DialogTitle>
             <DialogContent>
               <Field label="Name">
                 <Input value={text} onChange={(_, { value }) => setText(value)} />
@@ -53,7 +54,7 @@ export function RenameDialog({ name, onClose }: RenameDialogProps) {
               <DialogTrigger disableButtonEnhancement>
                 <Button>Cancel</Button>
               </DialogTrigger>
-              <Button type="submit" appearance="primary" disabledFocusable={!next || isLoading}>
+              <Button type="submit" appearance="primary" disabledFocusable={!next || isSaving}>
                 Rename
               </Button>
             </DialogActions>

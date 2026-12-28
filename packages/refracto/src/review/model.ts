@@ -296,9 +296,92 @@ export interface OpenCompany {
   peopleCount: number
 }
 
+/** What someone can do in a company. Admins change its settings, and viewers can't approve. */
+export type CompanyRole = "admin" | "reviewer" | "viewer"
+
+/** The record that shows who a domain belongs to. */
+export interface DomainRecord {
+  name: string
+  value: string
+}
+
+export interface CompanyDomain {
+  /** Such as `contoso.com`. */
+  name: string
+  /** It is `notFound` once nobody looks for the record by themselves anymore. */
+  state: "verified" | "waiting" | "notFound"
+  /** When someone last looked for the record. */
+  checkedAt: string | null
+  /** Null once the domain is verified. */
+  record: DomainRecord | null
+  /** Whether another company here has the same one, so that new people have to choose. */
+  isShared: boolean
+}
+
+/** What holds for everyone in a company. */
+export interface CompanyDetails {
+  id: string
+  name: string
+  /** Everyone with an address at one that is verified can join by themselves. */
+  domains: readonly CompanyDomain[]
+  /** What the people who join by themselves can do. Nobody becomes an admin that way. */
+  newPeopleRole: Exclude<CompanyRole, "admin">
+  /** Whether the person who is looking can change any of it. */
+  canChange: boolean
+}
+
+export type CompanyChange = Partial<Pick<CompanyDetails, "name" | "newPeopleRole">>
+
+/** What a list of projects says about each. */
+export interface ProjectChoice extends Pick<ProjectSummary, "folder" | "id" | "name" | "repository"> {
+  /** The clearest one. Null before the first run. */
+  picture: Picture | null
+}
+
+/** A company's team, before someone opens it. */
+export interface TeamSummary extends Pick<TeamProjects, "id" | "isMine" | "people" | "position"> {
+  name: string
+  peopleCount: number
+  /** Null when it has every project, also those that come later. */
+  projectCount: number | null
+  /** From several of its projects, the clearest ones first. */
+  pictures: readonly Picture[]
+}
+
+export interface CompanyTeams {
+  company: string
+  /** The teams of the person who is looking come first. */
+  teams: readonly TeamSummary[]
+  /** Whether the person who is looking can make teams. */
+  canChange: boolean
+}
+
+/** Whether a project's runs wait for someone from the team. */
+export type TeamApproval = "can" | "must"
+
+export interface TeamProject extends ProjectChoice {
+  approval: TeamApproval
+  /** Without the team, only admins could open it. */
+  isOnlyHere: boolean
+}
+
+/** One of a company's teams: who is in it, and what they can open. */
+export interface CompanyTeamDetails extends Pick<TeamSummary, "id" | "isMine" | "name" | "position"> {
+  company: string
+  people: readonly { person: Person; role: CompanyRole }[]
+  /** Also those that come later. Then `projects` is empty. */
+  hasAllProjects: boolean
+  projects: readonly TeamProject[]
+  /** Whether the person who is looking can change any of it. Everyone can leave their own teams. */
+  canChange: boolean
+}
+
+/** Who can open the projects that only a deleted team had. */
+export type OpensTo = "admins" | "everyone"
+
 /** A link that someone from a company sent. */
 export type CompanyInvitation =
-  | { state: "open"; id: string; company: string; invitedBy: string; role: "admin" | "reviewer" | "viewer" }
+  | { state: "open"; id: string; company: string; invitedBy: string; role: CompanyRole }
   /** It went to another address than the one that the person signed in with. */
   | { state: "forSomeoneElse"; company: string }
   | { state: "expired" }

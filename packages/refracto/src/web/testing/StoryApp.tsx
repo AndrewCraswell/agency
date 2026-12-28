@@ -28,6 +28,7 @@ const PATHS = [
   "/accessibility",
   "/accessibility/$problemId",
   "/team",
+  "/team/$teamId",
   "/settings",
   "/sign-in"
 ]

@@ -6,13 +6,16 @@ import { Placeholder } from "../../../../shared/components/Placeholder/Placehold
 export interface SettingsProblemProps {
   /** For settings that Refracto can't save yet. */
   icon: ReactElement
+  /** What didn't load. */
+  subject?: string
   error: unknown
   isRetrying: boolean
   onRetry: () => void
 }
 
 /** Stands in for settings that didn't load, or that nobody can change yet. */
-export function SettingsProblem({ icon, error, isRetrying, onRetry }: SettingsProblemProps) {
+export function SettingsProblem(props: SettingsProblemProps) {
+  const { icon, subject = "Your settings", error, isRetrying, onRetry } = props
   const { isNotImplemented, message } = describeError(error)
 
   return isNotImplemented ? (
@@ -20,12 +23,6 @@ export function SettingsProblem({ icon, error, isRetrying, onRetry }: SettingsPr
       It needs people to sign in first.
     </Placeholder>
   ) : (
-    <LoadError
-      subject="Your settings"
-      comfort="Nothing is lost."
-      error={error}
-      isRetrying={isRetrying}
-      onRetry={onRetry}
-    />
+    <LoadError subject={subject} comfort="Nothing is lost." error={error} isRetrying={isRetrying} onRetry={onRetry} />
   )
 }

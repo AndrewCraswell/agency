@@ -4,7 +4,7 @@ import { BackButton, type BackButtonProps } from "../BackButton/BackButton.tsx"
 import { useDetailHeaderStyles } from "./DetailHeader.styles.ts"
 
 export interface DetailHeaderProps {
-  back: Pick<BackButtonProps, "label" | "params" | "to">
+  back: Pick<BackButtonProps, "label" | "params" | "tab" | "to">
   picture?: ReactNode
   /** The page's name, and whatever belongs on the same line. */
   title: ReactNode

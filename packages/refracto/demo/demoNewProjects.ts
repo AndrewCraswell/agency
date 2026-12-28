@@ -1,9 +1,9 @@
 import { listFolders } from "../src/review/listFolders.ts"
-import type { ProjectSummary } from "../src/review/model.ts"
+import type { CompanyTeam, ProjectSummary } from "../src/review/model.ts"
 import { ProjectTakenError } from "../src/review/projectTaken.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { demoFirstRun, WAITING_FOR_GITHUB } from "./demoFirstRun.ts"
-import { DEMO_TEAMS, type DemoProjectOutline } from "./demoProjects.ts"
+import type { DemoProjectOutline } from "./demoProjects.ts"
 import { findDemoStorybooks, listDemoFiles, listDemoRepositories, TAKEN_REPOSITORY } from "./demoRepositories.ts"
 
 const ACCOUNTS = [
@@ -37,11 +37,18 @@ export interface DemoNewProjects {
 
 export interface DemoNewProjectsOptions {
   isCrowded: boolean
+  readCompany: () => string
+  listTeams: () => readonly CompanyTeam[]
   listProjects: () => readonly ProjectSummary[]
 }
 
 /** Lets someone create projects in the demo's company, and set them up. */
-export function createDemoNewProjects({ isCrowded, listProjects }: DemoNewProjectsOptions): DemoNewProjects {
+export function createDemoNewProjects({
+  isCrowded,
+  readCompany,
+  listTeams,
+  listProjects
+}: DemoNewProjectsOptions): DemoNewProjects {
   let created: readonly DemoProjectOutline[] = []
   const deleted = new Set<string>()
   /** How often someone asked for the first run of a project. */
@@ -58,9 +65,9 @@ export function createDemoNewProjects({ isCrowded, listProjects }: DemoNewProjec
         companies: [
           {
             id: "contoso",
-            name: "Contoso",
+            name: readCompany(),
             canCreate: true,
-            teams: DEMO_TEAMS.map(({ id, name, isMine }) => ({ id, name, isMine }))
+            teams: listTeams()
           }
         ],
         isConnected: true,
@@ -83,13 +90,16 @@ export function createDemoNewProjects({ isCrowded, listProjects }: DemoNewProjec
           findDemoStorybooks(repository).map(({ folder }) => folder),
           parent
         ),
-      async createProject({ repository, folder, name, teamIds }) {
+      async createProject({ repository, folder, name, teamIds, isOpenToEveryone }) {
         if (repository === TAKEN_REPOSITORY || findProject(repository, folder)) {
           throw new ProjectTakenError()
         }
 
         const projectId = `new${created.length + 1}`
-        created = [{ id: projectId, name, repository, ...(folder && { folder }), teamIds }, ...created]
+        created = [
+          { id: projectId, name, repository, ...(folder && { folder }), teamIds, isOpenToEveryone },
+          ...created
+        ]
 
         return { projectId }
       },

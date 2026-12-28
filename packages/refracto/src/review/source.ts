@@ -4,7 +4,12 @@ import type {
   Approver,
   AccessibilityOverview,
   CommentPlace,
+  CompanyChange,
+  CompanyDetails,
+  CompanyDomain,
   CompanyProjects,
+  CompanyTeamDetails,
+  CompanyTeams,
   ComponentDetails,
   ComponentSummary,
   Conversation,
@@ -17,11 +22,13 @@ import type {
   NewCompanyOptions,
   NewProjectOptions,
   Notice,
+  OpensTo,
   PeopleGroupDetails,
   PeopleSearch,
   Picture,
   Project,
   ProjectChange,
+  ProjectChoice,
   ProjectDetails,
   ProjectSettings,
   ProjectSetup,
@@ -35,6 +42,7 @@ import type {
   RunSummary,
   SomeoneDetails,
   StoryOutline,
+  TeamApproval,
   TeamDetails,
   TeamMember
 } from "./model.ts"
@@ -115,6 +123,12 @@ export interface NewProject {
   isOpenToEveryone: boolean
 }
 
+export interface NewTeam {
+  name: string
+  personIds: readonly string[]
+  projectIds: readonly string[]
+}
+
 /** Everything the review app reads and does. The app's server is the same for every source. */
 export interface ReviewSource {
   /** The projects that the person can open, by company and team. With a text, only those that match it. */
@@ -125,6 +139,27 @@ export interface ReviewSource {
   /** Makes the person its first admin. */
   createCompany(name: string): Promise<{ companyId: string }>
   joinCompany(id: string): Promise<void>
+  /** The company that has the open project. */
+  loadCompany(): Promise<CompanyDetails>
+  updateCompany(change: CompanyChange): Promise<void>
+  /** Starts to look for the record of a domain, such as `contoso.com`. */
+  addDomain(name: string): Promise<CompanyDomain>
+  checkDomain(name: string): Promise<void>
+  removeDomain(name: string): Promise<void>
+  /** Every project of the company, for people who choose what a team can open. */
+  listCompanyProjects(): Promise<readonly ProjectChoice[]>
+  listCompanyTeams(): Promise<CompanyTeams>
+  /** Null when there is no such team. */
+  loadCompanyTeam(id: string): Promise<CompanyTeamDetails | null>
+  createTeam(team: NewTeam): Promise<{ teamId: string }>
+  renameTeam(id: string, name: string): Promise<void>
+  deleteTeam(id: string, opensTo: OpensTo): Promise<void>
+  addTeamPeople(id: string, personIds: readonly string[]): Promise<void>
+  /** People can also take themselves out of a team. The last one who can approve stays while a project needs the team. */
+  removeTeamPerson(id: string, personId: string): Promise<void>
+  addTeamProjects(id: string, projectIds: readonly string[]): Promise<void>
+  setTeamApproval(id: string, projectId: string, approval: TeamApproval): Promise<void>
+  removeTeamProject(id: string, projectId: string): Promise<void>
   acceptInvitation(id: string): Promise<void>
   loadNewProjectOptions(): Promise<NewProjectOptions>
   /** The repositories of an account that the person can see, with the newest changes first. */

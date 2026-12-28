@@ -260,6 +260,103 @@ describe("the project", () => {
   })
 })
 
+describe("the company", () => {
+  const actions = (page: Page) => ({
+    addDomain: async (domain: string) => {
+      await page.getByRole("button", { name: "Add domain" }).click()
+      await page.getByRole("textbox", { name: "Domain" }).fill(domain)
+      await page.getByRole("button", { name: "Next" }).click()
+    }
+  })
+
+  it("can have another name, also in its projects", async () => {
+    const { page, source } = await openApp("/settings?tab=company")
+    await page.getByRole("button", { name: "Rename the company" }).click()
+    await page.getByRole("textbox", { name: "Name" }).fill("Contoso Group")
+    await page.getByRole("dialog").getByRole("button", { name: "Rename" }).click()
+    await expect.poll(() => page.getByRole("dialog").count()).toBe(0)
+
+    await page.getByRole("link", { name: "Project", exact: true }).click()
+    await page.getByRole("combobox", { name: "Who can open it" }).click()
+    await expect.poll(isShown(page.getByText("Everyone at Contoso Group"))).toBe(true)
+
+    const [listed] = await source.listProjects("")
+    const [offered] = (await source.loadNewProjectOptions()).companies
+    expect([listed?.name, offered?.name]).toEqual(["Contoso Group", "Contoso Group"])
+  })
+
+  it("shows the record of a new domain until it is found", async () => {
+    const { page, source } = await openApp("/settings?tab=company")
+    await actions(page).addDomain("ada@contoso-travel.com")
+    await expect.poll(isShown(page.getByText("Add this record to contoso-travel.com"))).toBe(true)
+
+    await source.checkDomain("contoso-travel.com")
+    await expect.poll(isShown(page.getByText("contoso-travel.com is verified")), { timeout: 10_000 }).toBe(true)
+  })
+
+  it("can’t have a domain twice, or one where anyone can get an address", async () => {
+    const { page } = await openApp("/settings?tab=company")
+    await actions(page).addDomain("gmail.com")
+    await expect.poll(isShown(page.getByText(/^Anyone can have a gmail.com address/))).toBe(true)
+
+    await page.getByRole("textbox", { name: "Domain" }).fill("contoso.com")
+    await page.getByRole("button", { name: "Next" }).click()
+    await expect.poll(isShown(page.getByText("You already have contoso.com."))).toBe(true)
+  })
+
+  it("keeps no domain that someone removed", async () => {
+    const { page, source } = await openApp("/settings?tab=company")
+    await page.getByRole("button", { name: "More for contoso-air.com" }).click()
+    await page.getByRole("menuitem", { name: "Remove" }).click()
+    await page.getByRole("button", { name: "Remove domain" }).click()
+
+    await expect.poll(() => page.getByText("contoso-air.com").count()).toBe(0)
+    expect((await source.loadCompany()).domains.map(({ name }) => name)).toEqual(["contoso.com"])
+  })
+
+  it("can only be looked at by people who can’t change it", async () => {
+    const demo = createDemoSource()
+    const loadCompany = async () => ({ ...(await demo.loadCompany()), canChange: false })
+    const { page } = await openApp("/settings?tab=company", { source: { loadCompany } })
+
+    await expect.poll(isShown(page.getByText("contoso-air.com"))).toBe(true)
+    const main = page.getByRole("main")
+    expect(await main.getByRole("button", { name: /Rename|Add|Show|More/ }).count()).toBe(0)
+    expect(await main.getByRole("combobox").count()).toBe(0)
+  })
+
+  it("says what didn’t load, and loads it again", async () => {
+    const demo = createDemoSource()
+    let isDown = true
+
+    const { page } = await openApp("/settings?tab=company", {
+      source: {
+        async loadCompany() {
+          if (isDown) {
+            throw new Error("The server is down.")
+          }
+
+          return demo.loadCompany()
+        }
+      }
+    })
+
+    await expect.poll(isShown(page.getByText("Your company’s settings didn’t load"))).toBe(true)
+    isDown = false
+    await page.getByRole("button", { name: "Try again" }).click()
+    await expect.poll(isShown(page.getByText("contoso-air.com"))).toBe(true)
+  })
+
+  it("isn’t in the list where there is no company to set up", async () => {
+    const { page } = await openApp("/settings", {
+      source: { loadCompany: async () => notImplemented("companySettings") }
+    })
+
+    await expect.poll(isShown(page.getByRole("link", { name: "Reviews" }))).toBe(true)
+    expect(await page.getByRole("link", { name: "Company" }).count()).toBe(0)
+  })
+})
+
 describe("emails", () => {
   it("are saved, and shown the way they arrive", async () => {
     const { page, source } = await openApp("/settings?tab=notifications")

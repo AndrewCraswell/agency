@@ -16,6 +16,7 @@ import { RunsPage } from "../features/runs/RunsPage/RunsPage.tsx"
 import { SettingsPage } from "../features/settings/SettingsPage/SettingsPage.tsx"
 import { NewCompanyPage } from "../features/signIn/NewCompanyPage/NewCompanyPage.tsx"
 import { SignInPage } from "../features/signIn/SignInPage/SignInPage.tsx"
+import { OneTeamPage } from "../features/team/OneTeamPage/OneTeamPage.tsx"
 import { TeamPage } from "../features/team/TeamPage/TeamPage.tsx"
 import { AppFrame } from "./AppFrame/AppFrame.tsx"
 import { AppRoot } from "./AppRoot.tsx"
@@ -72,6 +73,7 @@ const componentRoute = createRoute({ ...inFrame, path: "/library/$componentId", 
 const accessibilityRoute = createRoute({ ...inFrame, path: "/accessibility", component: AccessibilityPage })
 const problemRoute = createRoute({ ...inFrame, path: "/accessibility/$problemId", component: ProblemPage })
 const teamRoute = createRoute({ ...inFrame, path: "/team", component: TeamPage })
+const oneTeamRoute = createRoute({ ...inFrame, path: "/team/$teamId", component: OneTeamPage })
 const settingsRoute = createRoute({ ...inFrame, path: "/settings", component: SettingsPage })
 const anyOtherRoute = createRoute({ ...inFrame, path: "$", component: NotFoundPage })
 
@@ -97,6 +99,7 @@ const routeTree = rootRoute.addChildren([
     accessibilityRoute,
     problemRoute,
     teamRoute,
+    oneTeamRoute,
     settingsRoute,
     anyOtherRoute
   ])

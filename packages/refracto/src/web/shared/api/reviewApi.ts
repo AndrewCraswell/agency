@@ -3,7 +3,12 @@ import type { RepositoryFolder } from "../../../review/listFolders.ts"
 import type {
   AccessibilityOverview,
   Approver,
+  CompanyChange,
+  CompanyDetails,
+  CompanyDomain,
   CompanyProjects,
+  CompanyTeamDetails,
+  CompanyTeams,
   ComponentDetails,
   ComponentSummary,
   Conversation,
@@ -11,10 +16,12 @@ import type {
   NewCompanyOptions,
   NewProjectOptions,
   Notice,
+  OpensTo,
   PeopleGroupDetails,
   PeopleSearch,
   Project,
   ProjectChange,
+  ProjectChoice,
   ProjectDetails,
   ProjectSettings,
   FirstRun,
@@ -31,6 +38,7 @@ import type {
   SearchQuery,
   SearchResults,
   SomeoneDetails,
+  TeamApproval,
   TeamDetails,
   TeamMember,
   ListedRepository
@@ -41,6 +49,7 @@ import type {
   NewConversation,
   NewMessage,
   NewProject,
+  NewTeam,
   NewReviewRule,
   ReviewerChoice,
   ReviewSettingsChange
@@ -49,12 +58,18 @@ import { projectAddress } from "../projectAddress.ts"
 
 const conversationUrl = (runId: string, conversationId: string) => `/runs/${runId}/conversations/${conversationId}`
 
+/** Projects say which teams they have, and whom they are open to. */
+const TEAM_CHANGES = ["NewProject", "ProjectDetails", "Runs", "Teams"] as const
+
+const teamPath = (id: string) => `/teams/${encodeURIComponent(id)}`
+
 /** Everything the app reads from the review server and sends to it. */
 export const reviewApi = createApi({
   reducerPath: "review",
   baseQuery: fetchBaseQuery({ baseUrl: `${projectAddress}/api` }),
   tagTypes: [
     "Accessibility",
+    "Company",
     "Components",
     "Conversations",
     "EmailSettings",
@@ -64,7 +79,8 @@ export const reviewApi = createApi({
     "ProjectDetails",
     "ReviewSettings",
     "Runs",
-    "Team"
+    "Team",
+    "Teams"
   ],
   refetchOnFocus: true,
   endpoints: (build) => ({
@@ -83,19 +99,19 @@ export const reviewApi = createApi({
     }),
     createCompany: build.mutation<{ companyId: string }, string>({
       query: (name) => ({ url: "/companies", method: "POST", body: { name } }),
-      invalidatesTags: ["Runs", "NewProject"]
+      invalidatesTags: ["Runs", "NewProject", "Teams"]
     }),
     joinCompany: build.mutation<void, string>({
       query: (id) => ({ url: `/companies/${encodeURIComponent(id)}/join`, method: "POST", body: {} }),
-      invalidatesTags: ["Runs", "NewProject"]
+      invalidatesTags: ["Runs", "NewProject", "Teams"]
     }),
     acceptInvitation: build.mutation<void, string>({
       query: (id) => ({ url: `/invitations/${encodeURIComponent(id)}/accept`, method: "POST", body: {} }),
-      invalidatesTags: ["Runs", "NewProject"]
+      invalidatesTags: ["Runs", "NewProject", "Teams"]
     }),
     createProject: build.mutation<{ projectId: string }, NewProject>({
       query: (body) => ({ url: "/projects", method: "POST", body }),
-      invalidatesTags: ["Runs", "NewProject"]
+      invalidatesTags: ["Runs", "NewProject", "Teams"]
     }),
     getProjectSetup: build.query<ProjectSetup, string>({
       query: (id) => `/projects/${encodeURIComponent(id)}/setup`,
@@ -111,7 +127,7 @@ export const reviewApi = createApi({
     }),
     deleteProject: build.mutation<void, string>({
       query: (id) => ({ url: `/projects/${encodeURIComponent(id)}`, method: "DELETE", body: {} }),
-      invalidatesTags: (_, error) => (error ? [] : ["Runs", "NewProject"])
+      invalidatesTags: (_, error) => (error ? [] : ["Runs", "NewProject", "Teams"])
     }),
     checkCaptureService: build.query<{ answers: boolean }, string>({
       query: (address) => ({ url: "/capture-service", params: { address } })
@@ -270,6 +286,105 @@ export const reviewApi = createApi({
       query: () => "/project/details",
       providesTags: ["ProjectDetails"]
     }),
+    getCompany: build.query<CompanyDetails, void>({ query: () => "/company", providesTags: ["Company"] }),
+    updateCompany: build.mutation<void, CompanyChange>({
+      query: (body) => ({ url: "/company", method: "PATCH", body }),
+      // Projects say which company they are in.
+      invalidatesTags: ["Company", "NewProject", "ProjectDetails", "Runs", "Teams"],
+      onQueryStarted(change, { dispatch, queryFulfilled }) {
+        const update = dispatch(
+          reviewApi.util.updateQueryData("getCompany", undefined, (company) => ({ ...company, ...change }))
+        )
+
+        queryFulfilled.catch(update.undo)
+      }
+    }),
+    addDomain: build.mutation<CompanyDomain, string>({
+      query: (name) => ({ url: "/company/domains", method: "POST", body: { name } }),
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          const { data: added } = await queryFulfilled
+
+          // The dialog goes on with the record of the new domain right away.
+          dispatch(
+            reviewApi.util.updateQueryData("getCompany", undefined, (company) => ({
+              ...company,
+              domains: [...company.domains, added]
+            }))
+          )
+        } catch {
+          // The dialog says what went wrong.
+        }
+      }
+    }),
+    checkDomain: build.mutation<void, string>({
+      query: (name) => ({ url: `/company/domains/${encodeURIComponent(name)}/check`, method: "POST", body: {} }),
+      invalidatesTags: ["Company"]
+    }),
+    removeDomain: build.mutation<void, string>({
+      query: (name) => ({ url: `/company/domains/${encodeURIComponent(name)}`, method: "DELETE", body: {} }),
+      invalidatesTags: ["Company"]
+    }),
+    getCompanyProjects: build.query<readonly ProjectChoice[], void>({
+      query: () => "/company/projects",
+      providesTags: ["Runs"]
+    }),
+    getCompanyTeams: build.query<CompanyTeams, void>({ query: () => "/teams", providesTags: ["Teams"] }),
+    getCompanyTeam: build.query<CompanyTeamDetails, string>({ query: teamPath, providesTags: ["Teams"] }),
+    createTeam: build.mutation<{ teamId: string }, NewTeam>({
+      query: (body) => ({ url: "/teams", method: "POST", body }),
+      invalidatesTags: TEAM_CHANGES
+    }),
+    renameTeam: build.mutation<void, { id: string; name: string }>({
+      query: ({ id, name }) => ({ url: teamPath(id), method: "PATCH", body: { name } }),
+      invalidatesTags: TEAM_CHANGES
+    }),
+    deleteTeam: build.mutation<void, { id: string; opensTo: OpensTo }>({
+      query: ({ id, opensTo }) => ({ url: teamPath(id), method: "DELETE", body: { opensTo } }),
+      invalidatesTags: TEAM_CHANGES
+    }),
+    addTeamPeople: build.mutation<void, { id: string; personIds: readonly string[] }>({
+      query: ({ id, personIds }) => ({ url: `${teamPath(id)}/people`, method: "POST", body: { personIds } }),
+      invalidatesTags: TEAM_CHANGES
+    }),
+    removeTeamPerson: build.mutation<void, { id: string; personId: string }>({
+      query: ({ id, personId }) => ({
+        url: `${teamPath(id)}/people/${encodeURIComponent(personId)}`,
+        method: "DELETE",
+        body: {}
+      }),
+      invalidatesTags: TEAM_CHANGES
+    }),
+    addTeamProjects: build.mutation<void, { id: string; projectIds: readonly string[] }>({
+      query: ({ id, projectIds }) => ({ url: `${teamPath(id)}/projects`, method: "POST", body: { projectIds } }),
+      invalidatesTags: TEAM_CHANGES
+    }),
+    setTeamApproval: build.mutation<void, { id: string; projectId: string; approval: TeamApproval }>({
+      query: ({ id, projectId, approval }) => ({
+        url: `${teamPath(id)}/projects/${encodeURIComponent(projectId)}`,
+        method: "PATCH",
+        body: { approval }
+      }),
+      invalidatesTags: ["Teams"],
+      onQueryStarted({ id, projectId, approval }, { dispatch, queryFulfilled }) {
+        const update = dispatch(
+          reviewApi.util.updateQueryData("getCompanyTeam", id, (team) => ({
+            ...team,
+            projects: team.projects.map((project) => (project.id === projectId ? { ...project, approval } : project))
+          }))
+        )
+
+        queryFulfilled.catch(update.undo)
+      }
+    }),
+    removeTeamProject: build.mutation<void, { id: string; projectId: string }>({
+      query: ({ id, projectId }) => ({
+        url: `${teamPath(id)}/projects/${encodeURIComponent(projectId)}`,
+        method: "DELETE",
+        body: {}
+      }),
+      invalidatesTags: TEAM_CHANGES
+    }),
     // A choice changes on the page right away, and goes back when it can't be saved. So a second one builds on the first.
     updateProject: build.mutation<void, ProjectChange>({
       query: (body) => ({ url: "/project", method: "PATCH", body }),
@@ -280,7 +395,7 @@ export const reviewApi = createApi({
 
         await queryFulfilled.catch(() => update.undo())
       },
-      invalidatesTags: ["Project", "ProjectDetails", "Runs"]
+      invalidatesTags: ["NewProject", "Project", "ProjectDetails", "Runs", "Teams"]
     }),
     saveSettings: build.mutation<void, ProjectSettings>({
       query: (body) => ({ url: "/settings", method: "PUT", body }),
@@ -351,6 +466,22 @@ export const reviewApi = createApi({
 })
 
 export const {
+  useAddTeamPeopleMutation,
+  useAddTeamProjectsMutation,
+  useCreateTeamMutation,
+  useDeleteTeamMutation,
+  useGetCompanyProjectsQuery,
+  useGetCompanyTeamQuery,
+  useGetCompanyTeamsQuery,
+  useRemoveTeamPersonMutation,
+  useRemoveTeamProjectMutation,
+  useRenameTeamMutation,
+  useSetTeamApprovalMutation,
+  useAddDomainMutation,
+  useCheckDomainMutation,
+  useGetCompanyQuery,
+  useRemoveDomainMutation,
+  useUpdateCompanyMutation,
   useAcceptInvitationMutation,
   useAddMessageMutation,
   useAddReviewRuleMutation,
