@@ -42,8 +42,9 @@ the nearest lockfile: pnpm, npm, Yarn, or Bun. So it works with Vite, webpack, R
 uses. It adds `--output-dir` to the end of the script. If your script does something else last, name another one in
 [`buildScript`](#configure-it), or build the Storybook yourself and pass its folder to `run --build-dir`.
 
-The first run reports every story as new. After you accept the images, commit the `.refracto/baselines` folder. Refracto
-keeps everything else in `.refracto` out of git.
+The first run reports every story as new, and the review app opens it with all of them on one page, where you can
+approve everything at once. Stories that already fail don't stop that. After you accept the images, commit the
+`.refracto/baselines` folder. Refracto keeps everything else in `.refracto` out of git.
 
 If your project checks its formatting, for example with Prettier, leave `.refracto/baselines` out of that check.
 Refracto keeps each picture on a line of its own, so git can merge approvals from different branches.

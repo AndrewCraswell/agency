@@ -29,6 +29,7 @@ it("finds a project with the company that it belongs to", async () => {
   expect(await records.findProject(id)).toEqual({
     id,
     organizationId: "contoso",
+    organizationName: "Contoso",
     workosOrganizationId: "org_contoso",
     name: "Shop",
     ...PLACE,

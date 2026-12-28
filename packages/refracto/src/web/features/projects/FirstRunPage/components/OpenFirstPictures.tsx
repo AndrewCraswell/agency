@@ -9,7 +9,7 @@ export interface OpenFirstPicturesProps {
 export function OpenFirstPictures({ projectId, runId }: OpenFirstPicturesProps) {
   useEffect(() => {
     // Loads the app again, because it is only ever open for one project.
-    location.replace(`/projects/${projectId}/runs/${runId}`)
+    location.replace(`/projects/${projectId}/runs/${runId}/first-pictures`)
   }, [projectId, runId])
 
   return null

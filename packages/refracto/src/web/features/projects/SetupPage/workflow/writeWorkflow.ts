@@ -85,7 +85,7 @@ function writeJob({ folder, dashboardUrl, captureOn }: WorkflowOptions, name: st
 }
 
 /** Names a job after its folder. GitHub only takes letters, digits, "-", and "_", and no digit at the start. */
-function nameJob(folder: string, taken: readonly string[]): string {
+export function nameJob(folder: string, taken: readonly string[]): string {
   const name =
     folder
       .split("/")

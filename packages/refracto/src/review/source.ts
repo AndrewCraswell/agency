@@ -10,6 +10,7 @@ import type {
   Conversation,
   EmailSettings,
   FirstRun,
+  LastSteps,
   FoundProject,
   FoundTeam,
   Mention,
@@ -24,6 +25,7 @@ import type {
   ProjectSetup,
   ProjectStorybook,
   ProjectUsage,
+  ReviewAccess,
   ReviewSettings,
   ReviewSubmission,
   RuleCondition,
@@ -141,6 +143,10 @@ export interface ReviewSource {
   /** Says whether someone's own machines answer at this address. */
   checkCaptureService(address: string): Promise<{ answers: boolean }>
   loadProject(): Promise<Project>
+  /** Says where reviews go, and whether the person can send one. */
+  loadReviewAccess(): Promise<ReviewAccess>
+  /** What is left to set up. Null where nothing is. */
+  loadLastSteps(): Promise<LastSteps | null>
   /** Reads everything at once, because people search while they type. */
   loadSearchable(): Promise<Searchable>
   /** The newest first. */

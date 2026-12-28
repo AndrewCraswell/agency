@@ -20,11 +20,13 @@ import { useInviteDialogStyles } from "./InviteDialog.styles.ts"
 
 export interface InviteDialogProps {
   isPrimary?: boolean
+  /** Left out next to buttons that have none. */
+  hasIcon?: boolean
 }
 
 const emailSchema = z.email()
 
-export function InviteDialog({ isPrimary = false }: InviteDialogProps) {
+export function InviteDialog({ isPrimary = false, hasIcon = true }: InviteDialogProps) {
   const classes = useInviteDialogStyles()
   const attempt = useAttempt()
   const notify = useNotify()
@@ -56,7 +58,7 @@ export function InviteDialog({ isPrimary = false }: InviteDialogProps) {
   return (
     <Dialog open={isOpen} onOpenChange={(_, { open }) => setIsOpen(open)}>
       <DialogTrigger disableButtonEnhancement>
-        <Button appearance={isPrimary ? "primary" : "secondary"} icon={<PeopleAdd20Regular />}>
+        <Button appearance={isPrimary ? "primary" : "secondary"} icon={hasIcon ? <PeopleAdd20Regular /> : undefined}>
           Invite people
         </Button>
       </DialogTrigger>

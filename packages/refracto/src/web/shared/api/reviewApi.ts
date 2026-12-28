@@ -16,10 +16,12 @@ import type {
   Project,
   ProjectSettings,
   FirstRun,
+  LastSteps,
   ProjectSetup,
   ProjectStorybook,
   ProjectUsage,
   ReviewRule,
+  ReviewAccess,
   ReviewSettings,
   ReviewSubmission,
   RunDetails,
@@ -129,6 +131,12 @@ export const reviewApi = createApi({
       })
     }),
     getProject: build.query<Project, void>({ query: () => "/project", providesTags: ["Project"] }),
+    getReviewAccess: build.query<ReviewAccess, void>({
+      query: () => "/review-access",
+      // Someone who comes back can have another role by then, or an account that is connected.
+      keepUnusedDataFor: 0
+    }),
+    getLastSteps: build.query<LastSteps | null, void>({ query: () => "/last-steps", providesTags: ["Runs"] }),
     getRuns: build.query<readonly RunSummary[], void>({ query: () => "/runs", providesTags: ["Runs"] }),
     getRun: build.query<RunDetails, string>({
       query: (id) => `/runs/${encodeURIComponent(id)}`,
@@ -337,6 +345,7 @@ export const {
   useGetEmailSettingsQuery,
   useGetFoldersQuery,
   useGetGroupQuery,
+  useGetLastStepsQuery,
   useGetNewCompanyOptionsQuery,
   useGetNewProjectOptionsQuery,
   useGetNoticesQuery,
@@ -348,6 +357,7 @@ export const {
   useGetProjectUsageQuery,
   useGetRepositoriesQuery,
   useGetTeamProjectsQuery,
+  useGetReviewAccessQuery,
   useGetReviewSettingsQuery,
   useGetRunQuery,
   useGetRunsQuery,

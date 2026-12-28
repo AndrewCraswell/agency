@@ -5,6 +5,7 @@
 import type { ListedRepository, RepositoryAccount } from "../contracts/repositoryList.ts"
 import type { Box } from "../contracts/runRecord.ts"
 import type { FoundStorybook } from "./findStorybooks.ts"
+import type { RefusalReason } from "./reviewRefused.ts"
 
 export type { Box, ListedRepository }
 
@@ -118,6 +119,16 @@ export interface Project {
   settings: ProjectSettings
 }
 
+/** Where a project's reviews go, and whether the person who is looking can send one. */
+export interface ReviewAccess {
+  /** Null on your own computer. */
+  repository: { name: string; url: string } | null
+  /** The Storybook's folder in the repository. Null when it is at the top, and on your own computer. */
+  folder: string | null
+  /** Null for someone who can review, and while nobody can tell. */
+  refusal: { reason: RefusalReason; message: string } | null
+}
+
 /** What people see of a project before they open it. */
 export interface ProjectSummary {
   id: string
@@ -192,6 +203,39 @@ export interface ProjectSetup {
   dashboardUrl: string
   /** The workflow file on the main branch. Null when it isn't there yet. */
   workflowFile: string | null
+}
+
+/** What is left once a project has its first pictures. Null stands for what nobody knows, or what hasn't happened yet. */
+export interface LastSteps {
+  /** When the first pictures were approved, and by whom. */
+  approval: { by: string | null; isMe: boolean; at: string | null } | null
+  repository: string
+  repositoryUrl: string
+  /** Empty for the top of the repository. */
+  folder: string
+  mainBranch: string
+  /** The branch with the first pictures. */
+  branch: string
+  pullRequest: { title: string; number: number; url: string } | null
+  merge: { by: string; at: string } | null
+  /** What the project's address ends with, such as `/projects/shop`. The workflow names it. */
+  address: string
+  /** The workflow file on the main branch. */
+  workflowFile: string | null
+  hasRunOnMain: boolean
+  /** The names of the checks that a change needs to get into the main branch. */
+  requiredChecks: readonly string[]
+  /** Whether the person can require one. */
+  canRequireChecks: boolean
+  audience: ProjectAudience
+}
+
+/** Who can open a project. */
+export interface ProjectAudience {
+  company: string
+  isOpenToEveryone: boolean
+  /** Everyone with an email address there can join the company, such as `contoso.com`. */
+  domain: string | null
 }
 
 /** What happens until a new project has its first pictures, in this order. */
@@ -635,6 +679,8 @@ export interface RunDetails extends RunSummary {
   storybook: RunStorybook
   /** The person who is looking sent a review and can still take it back, because nothing was merged yet. */
   canChangeReview: boolean
+  /** Nothing of the project was approved before, so everything in it is new. */
+  isFirst: boolean
 }
 
 export interface ComponentReference {
@@ -883,6 +929,8 @@ export interface ReviewSubmission {
   verdicts: Readonly<Record<string, Readonly<Record<string, Verdict>>>>
   /** Why each new issue is ignored, by change ID and then issue ID. */
   acceptedIssues: Readonly<Record<string, Readonly<Record<string, string>>>>
+  /** Records the stories that fail, so that they block nobody. Only the first pictures of a project can have that. */
+  acceptsFailures?: boolean
   note: string
   /** Everyone the note mentions. */
   mentions?: readonly Mention[]

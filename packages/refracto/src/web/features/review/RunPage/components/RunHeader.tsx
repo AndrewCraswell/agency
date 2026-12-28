@@ -2,12 +2,14 @@ import { Avatar, Skeleton, SkeletonItem } from "@fluentui/react-components"
 import { useMediaQuery } from "@mantine/hooks"
 import type { ReactNode } from "react"
 import type { RunDetails, RunSummary } from "../../../../../review/model.ts"
+import type { BackButtonProps } from "../../../../shared/components/BackButton/BackButton.tsx"
 import { DetailHeader } from "../../../../shared/components/DetailHeader/DetailHeader.tsx"
 import { OutcomeBadge } from "../../../../shared/components/OutcomeBadge/OutcomeBadge.tsx"
 import { PullRequestLink } from "../../../../shared/components/PullRequestLink/PullRequestLink.tsx"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { Reviewers } from "../../../../shared/components/Reviewers/Reviewers.tsx"
 import { useAge } from "../../../../shared/hooks/useAge.ts"
+import { showsFirstPictures } from "../../FirstPicturesPage/FirstPicturesPage.utils.ts"
 import { CommentsButton } from "./Comments/CommentsButton.tsx"
 import { useRunHeaderStyles } from "./RunHeader.styles.ts"
 import { RunMenu } from "./RunMenu.tsx"
@@ -22,6 +24,12 @@ export interface RunHeaderProps {
 }
 
 const BACK_TO_RUNS = { to: "/runs", label: "Back to runs" } as const
+
+/** Where a project starts, the pictures of all components come first. */
+const backFrom = (run: RunDetails | RunSummary): BackButtonProps =>
+  "changes" in run && showsFirstPictures(run)
+    ? { to: "/runs/$runId/first-pictures", params: { runId: run.id }, label: "Back to the first pictures" }
+    : BACK_TO_RUNS
 
 const NARROW_QUERY = "(max-width: 1240px)"
 
@@ -53,7 +61,7 @@ export function RunHeader({ run, isInReview = false, actions }: RunHeaderProps) 
 
   return (
     <DetailHeader
-      back={BACK_TO_RUNS}
+      back={backFrom(run)}
       title={
         <div className={classes.name}>
           <RunMenu run={run} />

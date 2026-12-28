@@ -25,6 +25,7 @@ export type DemoRun = Omit<
   | "commit"
   | "comparedWith"
   | "counts"
+  | "isFirst"
   | "isOnMain"
   | "neededApprovals"
   | "notCaptured"

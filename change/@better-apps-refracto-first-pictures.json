@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Approve the first pictures of a project at once, also when some stories already fail.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

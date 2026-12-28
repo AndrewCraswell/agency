@@ -1,11 +1,13 @@
 import type { CaptureProgress, FirstRun } from "../src/review/model.ts"
 import data from "./data.ts"
 
-const PULL_REQUEST = { title: "Add Refracto", number: 412, url: "https://github.com/contoso/web-ui/pull/412" }
+/** The run that has the first pictures of a project that someone creates in the demo. */
+export const FIRST_RUN = "900"
+
+export const PULL_REQUEST = { title: "Add Refracto", number: 412, url: "https://github.com/contoso/web-ui/pull/412" }
 const STORYBOOK_URL = "https://storybook.example.com"
-const STORIES = 318
+const STORIES = data.project.storyCount
 const SHOWN = 25
-const FINISHED_RUN = "1042"
 
 /** How many stories the demo is further each time that the page asks. */
 const STORIES_AT_ONCE = 53
@@ -63,5 +65,5 @@ export function demoFirstRun(askedCount: number): FirstRun {
     ...captures
   ]
 
-  return steps[askedCount] ?? { ...takingPictures(STORIES), step: null, runId: FINISHED_RUN }
+  return steps[askedCount] ?? { ...takingPictures(STORIES), step: null, runId: FIRST_RUN }
 }

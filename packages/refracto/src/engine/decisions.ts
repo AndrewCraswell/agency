@@ -137,16 +137,24 @@ export async function saveDecisions(
   records: RecordStore,
   run: RunRecord,
   decisions: readonly ReviewDecision[],
-  checkout: Checkout
+  checkout: Checkout,
+  /** Only for a project's first pictures. Before it has any baselines, the main branch can't say which failures are new. */
+  earlyApproval?: RunReview
 ): Promise<RunRecord> {
-  if (decisions.some(({ part }) => part === "failure")) {
+  if (!earlyApproval && decisions.some(({ part }) => part === "failure")) {
     checkMainBranch(run)
   }
 
   checkBranch(run, checkout)
 
   // Someone else may have decided on other stories since this run was read.
-  return records.updateRun(run.id, (latest) => updateApproved(records, latest, decide(decisions)))
+  return records.updateRun(run.id, (latest) => {
+    const current = earlyApproval
+      ? { ...latest, earlyApprovals: [...(latest.earlyApprovals ?? []), earlyApproval] }
+      : latest
+
+    return updateApproved(records, current, decide(decisions))
+  })
 }
 
 /**

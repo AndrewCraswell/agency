@@ -6,6 +6,9 @@ import { checkAnswer, type GithubAccess, githubApi, githubRequest } from "./api.
 const PAGE_SIZE = 100
 const EMPTY_REPOSITORY = 409
 
+/** A private repository can only have rules with some of the plans that GitHub sells. */
+const WITHOUT_RULES = 403
+
 /** One list can have 16 MB, and a Cloudflare Worker has 128 MB for everything. */
 const LISTS_AT_ONCE = 4
 
@@ -42,7 +45,25 @@ const repositoriesSchema = z.object({
   )
 })
 
-const placeSchema = z.object({ html_url: z.string(), default_branch: z.string() })
+const placeSchema = z.object({
+  html_url: z.string(),
+  default_branch: z.string(),
+  permissions: z.object({ admin: z.boolean() }).optional()
+})
+
+/** The newer way to require a check. Every other kind of rule leaves the list out. */
+const rulesSchema = z.array(
+  z.object({
+    parameters: z
+      .object({ required_status_checks: z.array(z.object({ context: z.string() })).default([]) })
+      .default({ required_status_checks: [] })
+  })
+)
+
+/** The older way. */
+const branchSchema = z.object({
+  protection: z.object({ required_status_checks: z.object({ contexts: z.array(z.string()) }).optional() }).optional()
+})
 
 const activitySchema = z.array(z.object({ activity_type: z.string(), ref: z.string() }))
 
@@ -106,9 +127,34 @@ export function githubRepositories(access: GithubAccess): RepositoryList {
     async findPlace(repository) {
       const response = await githubApi({ ...access, repository })()
       await checkAnswer(response)
-      const { html_url: url, default_branch: mainBranch } = placeSchema.parse(await response.json())
+      const { html_url: url, default_branch: mainBranch, permissions } = placeSchema.parse(await response.json())
 
-      return { url, mainBranch }
+      return { url, mainBranch, canAdminister: permissions?.admin === true }
+    },
+    async listRequiredChecks(repository, branch) {
+      const ask = githubApi({ ...access, repository })
+      const name = encodeURIComponent(branch)
+
+      const [rules, details] = await Promise.all([
+        ask(`rules/branches/${name}?per_page=${PAGE_SIZE}`),
+        ask(`branches/${name}`)
+      ])
+
+      await checkAnswer(details)
+      const { protection } = branchSchema.parse(await details.json())
+      const older = protection?.required_status_checks?.contexts ?? []
+
+      if (rules.status === WITHOUT_RULES) {
+        return older
+      }
+
+      await checkAnswer(rules)
+
+      const newer = rulesSchema
+        .parse(await rules.json())
+        .flatMap(({ parameters }) => parameters.required_status_checks.map(({ context }) => context))
+
+      return [...older, ...newer]
     },
     async countPushes(repository) {
       const ask = githubApi({ ...access, repository })
