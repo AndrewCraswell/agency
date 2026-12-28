@@ -3,6 +3,7 @@ import { uniq } from "es-toolkit"
 import { findCiProvider } from "../adapters/ciProviders.ts"
 import { fileExists, writeFileSafely } from "../adapters/files.ts"
 import type { FarmSession } from "../contracts/captureFarm.ts"
+import type { RunRecord } from "../contracts/runRecord.ts"
 import { runStorybook } from "../engine/run.ts"
 import type { RunPart } from "../engine/runParts.ts"
 import { plural } from "../plural.ts"
@@ -10,12 +11,13 @@ import { buildStorybook } from "./buildStorybook.ts"
 import { readCaptures, writeCaptures } from "./capturesFile.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
-import { formatSeconds, print } from "./output.ts"
+import { findTextStream, formatSeconds, print, printJson } from "./output.ts"
 import { startPart } from "./partFiles.ts"
 import { readGitDetails } from "./processes.ts"
 import { reportRun } from "./reportRun.ts"
 import { saveStorybookRun } from "./savedStorybook.ts"
 import { startFarm } from "./startFarm.ts"
+import { printRunForScripts } from "./status.ts"
 
 /** How long the browsers can take to close before the terminal says why nothing is happening. */
 const CLOSING_NOTICE_MS = 1000
@@ -23,6 +25,7 @@ const CLOSING_NOTICE_MS = 1000
 export interface RunFlags {
   accessibility: boolean
   buildDir?: string
+  json?: boolean
   onlyChanged?: boolean
   part?: RunPart
   workers?: number
@@ -45,7 +48,7 @@ export async function run(names: readonly string[], flags: RunFlags): Promise<nu
     return captureStorybook({ ...flags, onlyStories }, config)
   }
 
-  // The workflow on GitHub always names a part. `refracto parts` makes that the only one.
+  // The workflow on GitHub always names a part. `refracto ci parts` makes that the only one.
   if (flags.part && flags.part.count > 1) {
     throw new Error(
       "A farm shares the stories between its own machines, so a run has only one part. Pass `--part 1/1`."
@@ -102,6 +105,7 @@ async function captureStorybook(
   const progress = createProgress()
   let plannedKeys: readonly string[] = []
   let passed = false
+  let finished: RunRecord | undefined
   let closingNotice: NodeJS.Timeout | undefined
   await runStorybook({
     project: config.project,
@@ -147,7 +151,7 @@ async function captureStorybook(
 
       if (part) {
         await part.save(record, plannedKeys, captures)
-        print(`Saved part ${flags.part?.index} of ${flags.part?.count}. \`refracto merge\` joins the parts.`)
+        print(`Saved part ${flags.part?.index} of ${flags.part?.count}. \`refracto ci merge\` joins the parts.`)
         passed = true
       } else {
         if (captures) {
@@ -155,6 +159,7 @@ async function captureStorybook(
         }
 
         passed = await reportRun(record, config.reporters, ci)
+        finished = record
       }
 
       closingNotice = setTimeout(() => print("\nWaiting for Chromium to close."), CLOSING_NOTICE_MS).unref()
@@ -164,14 +169,22 @@ async function captureStorybook(
   // Node counts from the start of the process, so this covers everything the person waited for.
   print(`\nTotal time: ${formatSeconds(performance.now())}.`)
 
+  if (flags.json) {
+    await (finished ? printRunForScripts(finished, config) : printJson({ part: flags.part }))
+  }
+
   return passed ? 0 : 1
 }
 
 /** Builds the Storybook without capturing it, so that several machines can share the captures. */
-export async function build(): Promise<void> {
+export async function build({ json = false }: { json?: boolean }): Promise<void> {
   const { buildScript } = await loadConfig(process.cwd())
   await ignoreLocalData()
   await buildStorybook({ projectDir: process.cwd(), outputDir: path.resolve(STORYBOOK_DIR), buildScript })
+
+  if (json) {
+    printJson({ storybook: STORYBOOK_DIR })
+  }
 }
 
 /** Keeps everything except the approved baselines out of git. */
@@ -185,12 +198,13 @@ export async function ignoreLocalData(): Promise<void> {
 
 /** Shows a running count on one line. Logs that aren't a terminal, such as CI logs, get no count. */
 function createProgress() {
+  const stream = findTextStream()
   let done = 0
   let total = 0
 
   const show = () => {
-    if (process.stdout.isTTY) {
-      process.stdout.write(`\r${done} of ${total}`)
+    if (stream.isTTY) {
+      stream.write(`\r${done} of ${total}`)
     }
   }
 
@@ -204,8 +218,8 @@ function createProgress() {
       show()
     },
     stop() {
-      if (process.stdout.isTTY) {
-        process.stdout.write("\r\u001B[K")
+      if (stream.isTTY) {
+        stream.write("\r\u001B[K")
       }
     }
   }

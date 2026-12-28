@@ -39,7 +39,7 @@ steps:
 
       lockfile=$(find_lockfile)
       cd "$root"
-      # The machine doesn't come with pnpm or Bun. `refracto build` needs the project's own.
+      # The machine doesn't come with pnpm or Bun. `refracto ci build` needs the project's own.
       case "$lockfile" in
         pnpm-lock.yaml) export PACKAGE_MANAGER=pnpm ;;
         bun.lock) export PACKAGE_MANAGER=bun ;;

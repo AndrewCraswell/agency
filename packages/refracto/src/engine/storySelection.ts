@@ -1,6 +1,6 @@
 import { partition } from "es-toolkit"
 import type { BaselineManifest, CaptureEnvironment } from "../contracts/baselines.ts"
-import type { CaptureModes } from "../contracts/captureMode.ts"
+import type { CaptureModes, Viewport } from "../contracts/captureMode.ts"
 import type { IgnoredElements } from "../contracts/ignoredElements.ts"
 import type { AccessibilityResult, Box, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import type { FingerprintResult, StoryFingerprints } from "../contracts/storyFingerprints.ts"
@@ -41,6 +41,8 @@ export interface SavedStory {
   /** The names of what other hosts sent to it. */
   externalAnswers: readonly string[]
   content: Box | null
+  /** Only for a story that chose another screen than the one of its mode. */
+  viewport?: Viewport
   ignored?: IgnoredElements
   accessibility: Exclude<AccessibilityResult, { status: "failed" }>
 }
@@ -150,11 +152,12 @@ export function takeOverResult(
   { commit, stories }: SavedCaptures,
   { baseline, acceptedViolations }: StoryBaseline
 ): StoryResult {
-  const { image, content, ignored, accessibility } = stories[identity.key]!
+  const { image, content, ignored, accessibility, viewport } = stories[identity.key]!
 
   return {
     ...identity,
     durationMs: 0,
+    ...(viewport && { viewport }),
     unchangedSince: commit,
     baseline,
     acceptedViolations,
@@ -203,7 +206,7 @@ export function saveCaptures(options: {
     (file) => !seenFiles.has(file) && !storyIds.some((storyId) => fingerprints.expects(storyId, file))
   )
 
-  const stories = run.results.flatMap(({ key, storyId, mode, outcome }): [string, SavedStory][] => {
+  const stories = run.results.flatMap(({ key, storyId, mode, viewport, outcome }): [string, SavedStory][] => {
     const fingerprint = fingerprintCapture(fingerprints, storyId, run.modes[mode])
     const { externalAnswers = null, files = [] } = traces.get(key) ?? {}
     // It asked for a file that nobody expected it to, so its fingerprint isn't complete.
@@ -225,6 +228,7 @@ export function saveCaptures(options: {
               image: visual.image,
               externalAnswers: Object.keys(externalAnswers),
               content,
+              ...(viewport && { viewport }),
               ...(ignored && { ignored }),
               accessibility: leaveOutPasses(accessibility)
             }

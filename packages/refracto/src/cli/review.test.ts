@@ -44,7 +44,7 @@ async function reviewRun(run: RunRecord, { choices = [], acceptMatching = false,
   const answers = [...choices]
   vi.mocked(select).mockImplementation(async () => answers.shift())
   vi.mocked(confirm).mockResolvedValue(acceptMatching)
-  const code = await review()
+  const code = await review({})
 
   return {
     code,
@@ -75,7 +75,7 @@ it("asks about the image of a story, then whether to ignore its issue and why", 
     choices: ["accepted", "ignore", "Not a real issue"]
   })
 
-  expect(questions).toEqual(["Accept this image?", "Ignore this issue?", "Choose a reason"])
+  expect(questions).toEqual(["Approve this image?", "Ignore this issue?", "Choose a reason"])
   expect(baselines).toEqual({ "button/default": { image: "image-of-button", violations: { "color-contrast": 2 } } })
   expect(results).toMatchObject([{ ignoreReasons: { "color-contrast": "Not a real issue" } }])
   expect(code).toBe(0)

@@ -1,5 +1,5 @@
 import { upperFirst } from "es-toolkit"
-import type { RunRecord } from "../../contracts/runRecord.ts"
+import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { Mode, Shot } from "../model.ts"
 
 const LIGHT = "#ffffff"
@@ -25,9 +25,15 @@ export function describeModes(run: RunRecord): Mode[] {
   }))
 }
 
-/** Describes the mode of a screenshot. Nobody knows the size of a mode that is gone from the settings. */
-export function describeModeOf(run: RunRecord, modeId: string): Pick<Shot, "modeId" | "modeName" | "modeSize"> {
-  return { modeId, modeName: nameMode(modeId), modeSize: run.modes[modeId]?.viewport ?? null }
+/**
+ * Describes the mode of a screenshot, with the size of the story's own screen if it chose one. Nobody knows the size of a mode
+ * that is gone from the settings.
+ */
+export function describeModeOf(
+  run: RunRecord,
+  { mode, viewport }: Pick<StoryResult, "mode" | "viewport">
+): Pick<Shot, "modeId" | "modeName" | "modeSize"> {
+  return { modeId: mode, modeName: nameMode(mode), modeSize: viewport ?? run.modes[mode]?.viewport ?? null }
 }
 
 /** The color behind a picture. Screenshots are opaque, so it only shows while one loads. */

@@ -20,9 +20,9 @@ export default { farm: farmAt({ address: "${farm.name}", key: "${LOCAL_FARM_KEY}
     card: `root.innerHTML = "<h1>Card</h1>"`
   })
 
-  expect((await project.refracto("parts", "--build-dir", build)).output).toContain('["1/1"]')
+  expect((await project.refracto("ci", "parts", "--build-dir", build)).output).toContain('["1/1"]')
   expect((await project.refracto("run", "--build-dir", build, "--part", "1/1")).code).toBe(0)
-  expect((await project.refracto("merge")).output).toContain("2 results: 2 new.")
+  expect((await project.refracto("ci", "merge")).output).toContain("2 results: 2 new.")
 
   const half = await project.refracto("run", "--build-dir", build, "--part", "1/2")
 

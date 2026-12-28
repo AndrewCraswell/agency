@@ -5,7 +5,7 @@ import { compareImages, type ImageDifference } from "../engine/imageComparison.t
 import { readPng } from "../engine/pngFiles.ts"
 import { colors } from "./colors.ts"
 import { measureDifference } from "./measureDifference.ts"
-import { describeComparison, print } from "./output.ts"
+import { describeComparison, print, printJson } from "./output.ts"
 
 export interface DiffFlags {
   json?: boolean
@@ -31,7 +31,7 @@ export async function diff(before: string, after: string, { json = false, output
   const difference = result.status === "different" ? toPortablePath(file) : null
 
   if (json) {
-    print(JSON.stringify({ status: result.status, ...measureDifference(result), difference }, null, 2))
+    printJson({ status: result.status, ...measureDifference(result), difference })
   } else {
     print(describeResult(result, difference))
   }

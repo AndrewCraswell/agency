@@ -1179,9 +1179,9 @@ importers:
       axe-core:
         specifier: ^4.12.1
         version: 4.12.1
-      commander:
-        specifier: ^15.0.0
-        version: 15.0.0
+      citty:
+        specifier: ^0.2.2
+        version: 0.2.2
       es-toolkit:
         specifier: 1.53.0
         version: 1.53.0

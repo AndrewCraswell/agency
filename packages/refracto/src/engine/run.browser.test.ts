@@ -21,6 +21,22 @@ const showInTurn = (...looks: string[]) => `
   window.name = String(turn + 1)
   root.innerHTML = "<h1>" + ${JSON.stringify(looks)}[turn] + "</h1>"`
 
+async function startHost(answer: RequestListener) {
+  const host = createServer(answer)
+  await new Promise<void>((resolve) => {
+    host.listen(0, "127.0.0.1", resolve)
+  })
+  onTestFinished(() => void host.close())
+
+  const address = host.address()
+
+  if (!(address instanceof Object)) {
+    throw new Error("Expected a listening TCP server")
+  }
+
+  return `http://127.0.0.1:${address.port}`
+}
+
 function imageOf(run: RunRecord, key: string): string | null {
   const outcome = outcomeOf(run, key)
 
@@ -479,22 +495,6 @@ describe("capturing only what can have changed", () => {
     expect(summarizeRun(joinParts(parts))).toMatchObject({ total: 4, notCaptured: 2, unchanged: 3, changed: 1 })
   })
 
-  async function startHost(answer: RequestListener) {
-    const host = createServer(answer)
-    await new Promise<void>((resolve) => {
-      host.listen(0, "127.0.0.1", resolve)
-    })
-    onTestFinished(() => void host.close())
-
-    const address = host.address()
-
-    if (!(address instanceof Object)) {
-      throw new Error("Expected a listening TCP server")
-    }
-
-    return `http://127.0.0.1:${address.port}`
-  }
-
   /** Shows a picture from another host, or its text if the browser may not use it. */
   const showPicture = (address: string, crossOrigin = "anonymous") =>
     `await new Promise((resolve) => root.append(Object.assign(new Image(), ${JSON.stringify({ crossOrigin, alt: "No picture", src: address })}, { onload: resolve, onerror: resolve })))`
@@ -631,6 +631,75 @@ describe("stories that fail", () => {
     const run = await project.run({ menu: failOnce })
 
     expect(summarizeRun(run)).toMatchObject({ passed: true, unchanged: 1, unstable: 1, failed: 0 })
+  })
+
+  it("gives a story that draws itself again the time that Storybook gives it, once it has failed without", async () => {
+    const project = await createProject()
+
+    // The hooks of a story only work until Storybook has waited for its animations.
+    const redraw = `
+      let hasHooks = true
+      channel.on("storyFinished", () => { hasHooks = false })
+      setTimeout(() => hasHooks || emit("storyThrewException", new Error("The hooks are gone")), 20)
+      root.innerHTML = "<h1>Form</h1>"`
+
+    const run = await project.run({ form: redraw })
+
+    expect(summarizeRun(run)).toMatchObject({ new: 1, unstable: 1, failed: 0 })
+  })
+
+  it("captures a story on the screen that it chose, and the next one on the screen of the mode", async () => {
+    const project = await createProject()
+    const show = `root.innerHTML = "<h1>" + innerWidth + " by " + innerHeight + "</h1>"`
+
+    const build = await createFakeStorybook(
+      { phone: show, rotated: show, unknown: show, wide: show },
+      { screens: { phone: "mobile1", rotated: { value: "mobile1", isRotated: true }, unknown: "no such screen" } }
+    )
+
+    const run = await project.run(build, { workers: 1 })
+
+    expect(Object.fromEntries(run.results.map(({ key, viewport }) => [key, viewport]))).toEqual({
+      "phone/default": { width: 320, height: 568 },
+      "rotated/default": { width: 568, height: 320 },
+      "unknown/default": undefined,
+      "wide/default": undefined
+    })
+  })
+
+  it("forgets what a story saved before it was opened on its own screen", async () => {
+    const project = await createProject()
+    const save = `if (localStorage.length > 0) throw new Error("Something is left"); localStorage.setItem("a", "1")`
+    const build = await createFakeStorybook({ phone: save }, { screens: { phone: "mobile1" } })
+
+    const run = await project.run(build)
+
+    expect(outcomeOf(run, "phone/default")).toMatchObject({ status: "captured", visual: { unstable: false } })
+  })
+
+  it("keeps the screen of the picture that counts when the browser fails after it", async () => {
+    let captures = 0
+
+    const host = await startHost((_request, response) => {
+      response.writeHead(200, { "access-control-allow-origin": "*" }).end(String(captures))
+      captures += 1
+    })
+
+    const project = await createProject()
+
+    const leaveLater = `
+      if (innerWidth === 320 && (await (await fetch("${host}")).text()) !== "0") {
+        location.href = "about:blank"
+        await pause(60_000)
+      }
+      root.innerHTML = "<h1>Phone</h1>"`
+
+    const run = await project.run(await createFakeStorybook({ phone: leaveLater }, { screens: { phone: "mobile1" } }))
+
+    expect(captures).toBe(3)
+    expect(run.results).toMatchObject([
+      { viewport: { width: 320, height: 568 }, outcome: { status: "captured", visual: { unstable: true } } }
+    ])
   })
 
   it("never keeps a picture of a story that hangs after it was taken, and still captures the rest", async () => {
