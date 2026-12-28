@@ -4,7 +4,8 @@ import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import type { RepositoryList } from "@better-apps/refracto/contracts/repositoryList"
 import { findStorybooks } from "@better-apps/refracto/review/findStorybooks"
-import type { ProjectSetup, ProjectUsage } from "@better-apps/refracto/review/model"
+import { isCapturing } from "@better-apps/refracto/review/local/describeStartedRun"
+import type { FirstRun, ProjectSetup, ProjectUsage } from "@better-apps/refracto/review/model"
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
 import { attempted } from "./attempted.ts"
 import { isCaptureService } from "./captureService.ts"
@@ -15,7 +16,7 @@ import { decideSetupRole } from "./role.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 
-const SETUPS = /^\/api\/projects\/([a-z\d]{1,20})(?:\/(setup|usage))?$/
+const SETUPS = /^\/api\/projects\/([a-z\d]{1,20})(?:\/(first-run|setup|usage))?$/
 
 const CAPTURE_SERVICE_CHECK = "/api/capture-service"
 
@@ -124,6 +125,25 @@ export function projectSetups({ address, objects, records, members, hosts }: Pro
     }
   }
 
+  /** CI saves a run once its Storybook is built, and again with its results. Nothing else about it is known here yet. */
+  async function readFirstRun({ id, organizationId }: Project): Promise<FirstRun> {
+    const runs = runsIn(projectObjects(objects, { organization: organizationId, project: id }))
+    const [finished, started] = await Promise.all([runs.loadRun(), runs.started?.list(1)])
+    const [newest] = started ?? []
+    const step = newest ? "pictures" : "pullRequest"
+
+    return {
+      step: finished ? null : step,
+      runId: finished?.id ?? null,
+      pullRequest: null,
+      buildSeconds: null,
+      componentCount: null,
+      progress: null,
+      storybookUrl: null,
+      problem: finished || !newest || isCapturing(newest) ? null : { kind: "stopped" }
+    }
+  }
+
   async function readUsage({ project, repositories, isPrivate }: OpenRepository): Promise<ProjectUsage> {
     const { repository, folder, name } = project
 
@@ -157,6 +177,12 @@ export function projectSetups({ address, objects, records, members, hosts }: Pro
     }
 
     return Response.json(answer)
+  }
+
+  async function answerFirstRun(id: string, reviewer: Reviewer): Promise<Response> {
+    const project = await findProject(id, reviewer)
+
+    return isRefusal(project) ? refuseWith(project) : Response.json(await readFirstRun(project))
   }
 
   /** Only before its first run. After that, its pictures and runs would stay in the storage without a project. */
@@ -198,6 +224,10 @@ export function projectSetups({ address, objects, records, members, hosts }: Pro
 
     if (method !== "GET" || !part) {
       return null
+    }
+
+    if (part === "first-run") {
+      return answerFirstRun(id, reviewer)
     }
 
     return part === "setup"

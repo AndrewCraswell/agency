@@ -9,6 +9,7 @@ import type {
   ComponentSummary,
   Conversation,
   EmailSettings,
+  FirstRun,
   FoundProject,
   FoundTeam,
   Mention,
@@ -132,6 +133,8 @@ export interface ReviewSource {
   createProject(project: NewProject): Promise<{ projectId: string }>
   /** Null when there is no such project, or when the person can't open it. */
   loadProjectSetup(id: string): Promise<ProjectSetup | null>
+  /** Null when there is no such project, or when the person can't open it. */
+  loadFirstRun(id: string): Promise<FirstRun | null>
   /** Asks the service that has the repository, which can fail on its own. */
   loadProjectUsage(id: string): Promise<ProjectUsage>
   deleteProject(id: string): Promise<void>

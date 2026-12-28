@@ -15,6 +15,7 @@ import type {
   PeopleSearch,
   Project,
   ProjectSettings,
+  FirstRun,
   ProjectSetup,
   ProjectStorybook,
   ProjectUsage,
@@ -94,6 +95,10 @@ export const reviewApi = createApi({
     getProjectSetup: build.query<ProjectSetup, string>({
       query: (id) => `/projects/${encodeURIComponent(id)}/setup`,
       // The way back to this page can lead to a project that someone deleted, or whose workflow they added on GitHub.
+      keepUnusedDataFor: 0
+    }),
+    getFirstRun: build.query<FirstRun, string>({
+      query: (id) => `/projects/${encodeURIComponent(id)}/first-run`,
       keepUnusedDataFor: 0
     }),
     getProjectUsage: build.query<ProjectUsage, string>({
@@ -337,6 +342,7 @@ export const {
   useGetNoticesQuery,
   useGetPersonQuery,
   useGetProjectQuery,
+  useGetFirstRunQuery,
   useGetProjectSetupQuery,
   useGetProjectsQuery,
   useGetProjectUsageQuery,

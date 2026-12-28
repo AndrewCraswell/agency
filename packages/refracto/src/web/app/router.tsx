@@ -4,6 +4,7 @@ import { ProblemPage } from "../features/accessibility/ProblemPage/ProblemPage.t
 import { InboxPage } from "../features/inbox/InboxPage/InboxPage.tsx"
 import { ComponentPage } from "../features/library/ComponentPage/ComponentPage.tsx"
 import { LibraryPage } from "../features/library/LibraryPage/LibraryPage.tsx"
+import { FirstRunPage } from "../features/projects/FirstRunPage/FirstRunPage.tsx"
 import { NewProjectPage } from "../features/projects/NewProjectPage/NewProjectPage.tsx"
 import { ProjectsPage } from "../features/projects/ProjectsPage/ProjectsPage.tsx"
 import { SetupPage } from "../features/projects/SetupPage/SetupPage.tsx"
@@ -43,6 +44,13 @@ const projectsRoute = createRoute({ ...inFrame, path: "/projects", component: Pr
 const teamProjectsRoute = createRoute({ ...inFrame, path: "/projects/teams/$teamId", component: TeamProjectsPage })
 const newProjectRoute = createRoute({ ...inFrame, path: "/projects/new", component: NewProjectPage })
 const setupRoute = createRoute({ ...inFrame, path: "/projects/setup/$projectId", component: SetupPage })
+
+const firstRunRoute = createRoute({
+  ...inFrame,
+  path: "/projects/setup/$projectId/first-run",
+  component: FirstRunPage
+})
+
 const runsRoute = createRoute({ ...inFrame, path: "/runs", component: RunsPage })
 const runRoute = createRoute({ ...inFrame, path: "/runs/$runId", component: RunPage })
 const changeRoute = createRoute({ ...inFrame, path: "/runs/$runId/$changeId", component: RunPage })
@@ -65,6 +73,7 @@ const routeTree = rootRoute.addChildren([
     teamProjectsRoute,
     newProjectRoute,
     setupRoute,
+    firstRunRoute,
     runsRoute,
     runRoute,
     changeRoute,

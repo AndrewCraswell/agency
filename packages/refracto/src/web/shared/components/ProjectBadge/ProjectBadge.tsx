@@ -16,8 +16,13 @@ const LOOKS: Record<ProjectNeed, { label: string; color: BadgeProps["color"] }> 
 
 /** Says what a project needs, in one of four ways. Everyone who can open the project sees the same one. */
 export function ProjectBadge({ project }: ProjectBadgeProps) {
+  return <NeedBadge need={findNeed(project)} />
+}
+
+/** The same badge, for a page that knows more about a project than its last results. */
+export function NeedBadge({ need }: { need: ProjectNeed }) {
   const classes = useProjectBadgeStyles()
-  const { label, color } = LOOKS[findNeed(project)]
+  const { label, color } = LOOKS[need]
 
   return (
     <Badge appearance="tint" size="large" color={color} className={classes.badge}>

@@ -1,6 +1,7 @@
 import { Body1Strong, Button, Subtitle1 } from "@fluentui/react-components"
 import { Open20Regular } from "@fluentui/react-icons"
 import { useClipboard } from "@mantine/hooks"
+import { useNavigate } from "@tanstack/react-router"
 import type { ProjectSetup } from "../../../../../review/model.ts"
 import { WORKFLOW_PATH } from "../../../../../review/workflowPath.ts"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
@@ -26,12 +27,23 @@ export function WorkflowFile({ setup, lines }: WorkflowFileProps) {
   const pageClasses = useSetupPageStyles()
   const classes = useWorkflowFileStyles()
   const clipboard = useClipboard()
+  const navigate = useNavigate()
   const choice = useSetupChoice()
   const isNew = setup.workflowFile === null
   const job = lines.filter(({ isMarked }) => isMarked)
   const text = joinLines(isNew ? lines : job)
   const firstLine = isNew ? 0 : lines.findIndex(({ isMarked }) => isMarked) - LINES_BEFORE
   const title = isNew ? "Add this file to your repository" : "Add this job to your file"
+
+  /** GitHub opens in its own tab. Here, the page starts to wait for the pull request. */
+  function handleOpen() {
+    clipboard.copy(text)
+    void navigate({
+      to: "/projects/setup/$projectId/first-run",
+      params: { projectId: setup.id },
+      search: true
+    })
+  }
 
   return (
     <section aria-label={title} className={pageClasses.column}>
@@ -53,7 +65,7 @@ export function WorkflowFile({ setup, lines }: WorkflowFileProps) {
           target="_blank"
           rel="noreferrer"
           disabled={!isComplete(choice)}
-          onClick={() => clipboard.copy(text)}
+          onClick={handleOpen}
         >
           {isNew ? "Add on GitHub" : "Edit on GitHub"}
         </Button>

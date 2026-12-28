@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Follow the first run of a new project.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

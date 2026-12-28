@@ -148,9 +148,42 @@ describe("the usage", () => {
   })
 })
 
+describe("the first run", () => {
+  const readFirstRun = () => ask("bob", `projects/${shop}/first-run`, { isConnected: false })
+
+  const start = (change = {}) =>
+    filesOf(shop).started.save({
+      ...run,
+      startedAt: new Date().toISOString(),
+      isUploadingStorybook: false,
+      hasStopped: false,
+      ...change
+    })
+
+  it("waits for a pull request, takes its pictures, and then has a run to open", async () => {
+    expect(await readFirstRun()).toMatchObject({ status: 200, body: { step: "pullRequest", problem: null } })
+
+    await start()
+    expect(await readFirstRun()).toMatchObject({ body: { step: "pictures", runId: null, problem: null } })
+
+    await filesOf(shop).saveRun(run)
+    expect(await readFirstRun()).toMatchObject({ body: { step: null, runId: run.id, problem: null } })
+  })
+
+  it.each([{ hasStopped: true }, { startedAt: "2026-01-01T00:00:00.000Z" }])(
+    "says when it can't finish any more (%o)",
+    async (change) => {
+      await start(change)
+
+      expect(await readFirstRun()).toMatchObject({ body: { step: "pictures", problem: { kind: "stopped" } } })
+    }
+  )
+})
+
 describe("who can set up a project", () => {
   const PARTS = [
     { method: "GET", part: "/setup" },
+    { method: "GET", part: "/first-run" },
     { method: "GET", part: "/usage" },
     { method: "DELETE", part: "" }
   ]
