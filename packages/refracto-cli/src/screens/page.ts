@@ -172,7 +172,7 @@ function measureCharacter(character: string): number {
 }
 
 /** Cuts a text that is too long, and keeps its colors. */
-function cut(text: string, room: number, more: string): string {
+export function cut(text: string, room: number, more: string): string {
   if (measure(text) <= room) {
     return text
   }
@@ -201,10 +201,11 @@ function cut(text: string, room: number, more: string): string {
   return result
 }
 
+/** Breaks a text into lines. A word that is longer than a line, such as a path, goes on in the next one. */
 export function wrap(text: string, width: number): string[] {
   const lines = [""]
 
-  for (const word of text.split(" ")) {
+  for (const word of text.split(" ").flatMap((long) => splitWord(long, width))) {
     const line = lines.at(-1)!
 
     if (line === "") {
@@ -217,4 +218,26 @@ export function wrap(text: string, width: number): string[] {
   }
 
   return lines
+}
+
+/** Splits a word that is longer than a line, after a hyphen or slash if there is one near the end of the line. */
+function splitWord(word: string, width: number): string[] {
+  // Splitting could end a line within the code of a color.
+  if (width < 2 || measure(word) <= width || word.includes("\u001B")) {
+    return [word]
+  }
+
+  const characters = splitCharacters(word)
+  let count = 0
+  let columns = measureCharacter(characters[0]!)
+
+  while (columns <= width) {
+    count += 1
+    columns += measureCharacter(characters[count]!)
+  }
+
+  const sign = characters.slice(0, count).findLastIndex((character) => character === "-" || character === "/") + 1
+  const end = sign > count / 2 ? sign : count
+
+  return [characters.slice(0, end).join(""), ...splitWord(characters.slice(end).join(""), width)]
 }

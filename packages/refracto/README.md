@@ -417,6 +417,9 @@ it. It shows the approved picture next to the new one. When a page is large, it 
 | `?`                         | Shows the keys that don't fit into the window                              |
 | `Q`                         | Stops. Everything you decided stays                                        |
 
+A letter that you hold counts once, and one that you press before a picture appears counts for nothing. So you never
+decide about a picture that you haven't seen.
+
 In a low window, or without pictures, it says how much changed and where the pictures are.
 
 ## Review in the browser

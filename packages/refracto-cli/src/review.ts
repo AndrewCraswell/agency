@@ -15,7 +15,7 @@ import { ignoreNewIssues, rejectNewIssues } from "./issues.ts"
 import { openExternally } from "./openExternally.ts"
 import { loadProjectConfig, type ResolvedConfig } from "./openProject.ts"
 import { findTextStream, print } from "./output.ts"
-import { drawReview, type ReviewView, type StepDecision } from "./screens/drawReview.ts"
+import { layOutReview, type IssueScroll, type ReviewView, type StepDecision } from "./screens/drawReview.ts"
 import { drawReviewEnd, type ReviewEndView } from "./screens/drawReviewEnd.ts"
 import { openKeyboard, type Keyboard } from "./terminal/keyboard.ts"
 import { openScreen } from "./terminal/openScreen.ts"
@@ -100,16 +100,31 @@ async function askAboutSteps(
   let run = firstRun
   let choices: Choices = steps.map(() => null)
   let view: ReviewView | null = null
+  let places: IssueScroll = { up: null, down: null }
 
   const draw = (changes: Partial<ReviewView>) => {
     if (view) {
       view = { ...view, ...changes }
       // The window can have another size by now.
-      screen.draw(drawReview(view, { ...terminal, ...readSize(output) }))
+      const { text, scroll } = layOutReview(view, { ...terminal, ...readSize(output) })
+      places = scroll
+      screen.draw(text)
     }
   }
 
   const redraw = () => draw({})
+
+  const display: Display = {
+    // What an earlier key said makes room again.
+    draw: (changes) => draw({ problem: null, ...changes }),
+    scroll: (direction) => {
+      const firstLine = places[direction]
+
+      if (firstLine !== null) {
+        draw({ problem: null, firstLine })
+      }
+    }
+  }
 
   const load = (index: number) => {
     const step = steps[index]
@@ -134,15 +149,16 @@ async function askAboutSteps(
         decisions: choices.map((choice) => choice?.decision ?? null),
         step: (await load(position))!,
         showsDifference: false,
-        firstIssue: 0,
+        firstLine: 0,
         problem: null,
         offer: "keys",
         reasons: IGNORE_REASONS
       }
       redraw()
+      keyboard.startOver()
       // Reading the next pictures already makes them appear at once. If that fails, the next step says why.
       void Promise.allSettled([load(position + 1)])
-      const answer = await askAboutStep(view, draw, keyboard)
+      const answer = await askAboutStep(view, display, keyboard)
 
       if (answer.type === "stop") {
         break
@@ -170,20 +186,20 @@ async function askAboutSteps(
   return { run, choices }
 }
 
+/** Changes what the screen shows of a step. */
+interface Display {
+  draw(this: void, changes: Partial<ReviewView>): void
+  scroll(this: void, direction: "down" | "up"): void
+}
+
 /** Waits for a key that ends the step, and does what the others say. */
-async function askAboutStep(
-  { step }: ReviewView,
-  draw: (changes: Partial<ReviewView>) => void,
-  { read }: Keyboard
-): Promise<Answer> {
+async function askAboutStep({ step }: ReviewView, display: Display, keyboard: Keyboard): Promise<Answer> {
+  const { draw } = display
   let showsDifference = false
-  let firstIssue = 0
   let showsMore = false
 
   while (true) {
-    const key = await read()
-
-    switch (key) {
+    switch (await keyboard.read()) {
       case "a":
         if (step.kind !== "issues") {
           return { type: "choice", choice: { decision: "approved" } }
@@ -198,7 +214,7 @@ async function askAboutStep(
         break
       case "i":
         if (step.kind === "issues") {
-          const answer = await askForReason(draw, read)
+          const answer = await askForReason(display, keyboard)
 
           if (answer) {
             return answer
@@ -217,14 +233,11 @@ async function askAboutStep(
         break
       case "down":
       case "j":
+        display.scroll("down")
+        break
       case "up":
       case "k":
-        if (step.kind === "issues") {
-          const next = firstIssue + (key === "down" || key === "j" ? 1 : -1)
-          firstIssue = Math.min(step.issues.length - 1, Math.max(0, next))
-          draw({ firstIssue })
-        }
-
+        display.scroll("up")
         break
       case "o":
         if (step.kind !== "matching") {
@@ -250,7 +263,7 @@ async function askAboutStep(
 }
 
 /** Opens the pictures in the program that this computer has for them. */
-function openPictures(files: readonly string[], draw: (changes: Partial<ReviewView>) => void): void {
+function openPictures(files: readonly string[], draw: Display["draw"]): void {
   for (const file of files) {
     openExternally(path.resolve(file), () =>
       draw({ problem: `No image viewer opened. The pictures are in ${path.posix.dirname(file)}.` })
@@ -259,11 +272,9 @@ function openPictures(files: readonly string[], draw: (changes: Partial<ReviewVi
 }
 
 /** Asks why the issues can be ignored. Returns null when someone changes their mind. */
-async function askForReason(
-  draw: (changes: Partial<ReviewView>) => void,
-  read: Keyboard["read"]
-): Promise<Answer | null> {
+async function askForReason({ draw, scroll }: Display, { read, startOver }: Keyboard): Promise<Answer | null> {
   draw({ offer: "reasons" })
+  startOver()
 
   while (true) {
     const key = await read()
@@ -274,6 +285,10 @@ async function askForReason(
 
     if (key === "escape") {
       return null
+    }
+
+    if (key === "down" || key === "up") {
+      scroll(key)
     }
 
     const reason = IGNORE_REASONS[Number(key) - 1]

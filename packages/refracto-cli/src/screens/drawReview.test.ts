@@ -3,7 +3,8 @@ import type { Box } from "@better-apps/refracto/contracts/runRecord"
 import { expect, it } from "vite-plus/test"
 import { fullTerminal, otherTerminals } from "../fixtures/terminals.ts"
 import type { Pixels } from "../terminal/scalePicture.ts"
-import { drawReview, type IssuesStep, type PictureStep, type ReviewView } from "./drawReview.ts"
+import type { Terminal } from "../terminal/terminal.ts"
+import { drawReview, layOutReview, type IssuesStep, type PictureStep, type ReviewView } from "./drawReview.ts"
 
 const WHITE = [255, 255, 255, 255]
 const RED = [255, 0, 0, 255]
@@ -62,7 +63,7 @@ function viewOf(step: ReviewView["step"], changes: Partial<ReviewView> = {}): Re
     decisions: [null, null],
     step,
     showsDifference: false,
-    firstIssue: 0,
+    firstLine: 0,
     problem: null,
     offer: "keys",
     reasons: ["Fix is planned"],
@@ -115,23 +116,64 @@ it.each([8, 10, 12, 14])("shows every reason to ignore an issue in a narrow wind
   }
 })
 
+/** Presses the arrow down until nothing more comes, and returns every screen on the way. */
+function scrollThrough(view: ReviewView, terminal: Terminal): string[] {
+  const screens: string[] = []
+  let firstLine: number | null = 0
+
+  while (firstLine !== null) {
+    const { text, scroll } = layOutReview({ ...view, firstLine }, terminal)
+    screens.push(stripVTControlCharacters(text))
+    firstLine = scroll.down
+  }
+
+  return screens
+}
+
 it("counts the issues that don't fit, and shows each of them in turn", () => {
-  const seen = Array.from({ length: 9 }, (_issue, firstIssue) => {
-    const text = stripVTControlCharacters(drawReview(viewOf(issues, { firstIssue }), { ...blocks, rows: 24 }))
-    const shown = text.match(/Issue \d/g) ?? []
-    const after = 9 - firstIssue - shown.length
+  const screens = scrollThrough(viewOf(issues), { ...blocks, rows: 24 })
 
-    expect(text.includes(`${firstIssue} before`)).toBe(firstIssue > 0)
-    expect(text.includes(`${after} more`)).toBe(after > 0)
+  expect(screens[0]).toMatch(/Issue 1[^]*↓ +\d more/)
+  expect(screens[0]).not.toContain("before")
+  expect(screens[1]).toMatch(/Issue 2[^]*↑ +1 before +↓/)
+  expect(screens.at(-1)).toMatch(/Issue 9[^]*↑ +\d before\n/)
+  expect(screens.at(-1)).not.toContain("more")
+})
 
-    return shown[0]
-  })
+it("shows all of the text in the smallest window", () => {
+  const title = "Elements must meet minimum color contrast ratio thresholds"
+  const onlyIn = "high-contrast-desktop, high-contrast-mobile"
 
-  expect(seen).toEqual(issues.issues.map(({ title }) => title))
+  const step = {
+    ...issues,
+    id: "components-forms-button--in-a-very-long-form",
+    issues: issues.issues.map((issue) => ({ ...issue, title, onlyIn }))
+  }
+
+  const smallest = { ...otherTerminals.noColor, columns: 40, rows: 12 }
+  const screens = scrollThrough(viewOf(step), smallest)
+  const words = screens.join("\n").split(/\s+/)
+
+  expect(words).toEqual(expect.arrayContaining([...title.split(" "), ...onlyIn.split(" "), "<button>"]))
+  expect(screens.at(-1)).toContain("8 before")
+
+  for (const screen of screens) {
+    expect(screen.split("\n").length).toBeLessThanOrEqual(12)
+    expect(screen.replaceAll(/\s/g, "")).toContain("[R]Reject")
+    expect(screen).not.toContain("…")
+  }
+})
+
+it("shows a long folder in full when no image viewer opened", () => {
+  const folder = ".refracto/runs/2026-12-28/images/components-forms-button--in-a-very-long-form/light-desktop"
+  const problem = `No image viewer opened. The pictures are in ${folder}.`
+  const text = drawReview(viewOf(issues, { problem }), { ...otherTerminals.noColor, columns: 40, rows: 12 })
+
+  expect(stripVTControlCharacters(text).replaceAll(/\s/g, "")).toContain(folder)
 })
 
 it("shows every issue when all of them fit, whatever was pressed before", () => {
-  expect(drawReview(viewOf(issues, { firstIssue: 3 }), { ...blocks, rows: 60 })).toContain("Issue 1")
+  expect(drawReview(viewOf(issues, { firstLine: 6 }), { ...blocks, rows: 60 })).toContain("Issue 1")
 })
 
 it("offers the difference only where people can see it", () => {

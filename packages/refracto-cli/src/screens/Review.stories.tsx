@@ -83,7 +83,7 @@ export const Issues: Story = { args: { step: "issues", terminal: fullTerminal } 
 
 export const IssuesInNormalWindow: Story = { args: { step: "issues", terminal: otherTerminals.normal } }
 
-export const LaterIssues: Story = { args: { step: "issues", firstIssue: 1, terminal: otherTerminals.normal } }
+export const LaterIssues: Story = { args: { step: "issues", firstLine: 3, terminal: otherTerminals.normal } }
 
 export const IssuesInNarrowWindow: Story = { args: { step: "issues", terminal: otherTerminals.narrow } }
 
@@ -91,4 +91,22 @@ export const IssuesWithoutColor: Story = { args: { step: "issues", terminal: oth
 
 export const ReasonsToIgnore: Story = { args: { step: "issues", offer: "reasons", terminal: fullTerminal } }
 
+export const LongIssues: Story = { args: { step: "longIssues", terminal: otherTerminals.normal } }
+
+export const LongIssuesInSmallestWindow: Story = { args: { step: "longIssues", terminal: otherTerminals.smallest } }
+
+export const RestOfAnIssue: Story = {
+  args: { step: "longIssues", firstLine: 3, terminal: otherTerminals.smallest }
+}
+
+export const ReasonsInSmallestWindow: Story = {
+  args: { step: "issues", offer: "reasons", terminal: otherTerminals.smallest }
+}
+
+export const LongNamesInSmallestWindow: Story = { args: { step: "long", terminal: otherTerminals.smallest } }
+
 export const SameAsBeforeUpgrade: Story = { args: { step: "matching", position: 11 } }
+
+export const SameAsBeforeUpgradeInSmallestWindow: Story = {
+  args: { step: "matching", position: 11, terminal: otherTerminals.smallest }
+}

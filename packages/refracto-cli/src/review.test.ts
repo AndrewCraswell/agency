@@ -1,3 +1,5 @@
+import { PassThrough } from "node:stream"
+import { setTimeout } from "node:timers/promises"
 import { stripVTControlCharacters } from "node:util"
 import type { RunRecord, StoryResult, Violation } from "@better-apps/refracto/contracts/runRecord"
 import { newStory, unstable, upgradedRun } from "@better-apps/refracto/fixtures/newStories"
@@ -7,7 +9,7 @@ import { beforeEach, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { createRunProject } from "./fixtures/runProject.ts"
 import { otherTerminals } from "./fixtures/terminals.ts"
 import { review } from "./review.ts"
-import { openKeyboard } from "./terminal/keyboard.ts"
+import { openKeyboard, type Keyboard } from "./terminal/keyboard.ts"
 import { readSize, readTerminal } from "./terminal/readTerminal.ts"
 
 // Tests have no keyboard and no terminal, and starting git takes seconds on a busy machine. The saved files are real.
@@ -34,7 +36,7 @@ beforeEach(() => {
 const CLOSE_SCREEN = "\u001B[?1049l"
 
 /** Starts a review in a project with this run, and presses these keys. */
-async function reviewRun(run: RunRecord, keys: string, branch = run.branch) {
+async function reviewRun(run: RunRecord, keys: string, branch = run.branch, open?: () => Keyboard) {
   const project = await createRunProject(run)
   await project.saveBaselines(
     Object.fromEntries(run.results.flatMap(({ key, baseline }) => (baseline ? [[key, baseline]] : [])))
@@ -56,7 +58,9 @@ async function reviewRun(run: RunRecord, keys: string, branch = run.branch) {
     return key
   }
 
-  vi.mocked(openKeyboard).mockReturnValue({ read, close: vi.fn<() => void>() })
+  vi.mocked(openKeyboard).mockImplementation(
+    open ?? (() => ({ read, startOver: vi.fn<() => void>(), close: vi.fn<() => void>() }))
+  )
   const write = vi.spyOn(process.stdout, "write").mockReturnValue(true)
   onTestFinished(() => write.mockRestore())
   const code = await review({})
@@ -124,19 +128,36 @@ it("asks once about the issues that a story has in several modes", async () => {
 })
 
 it("shows the issues that don't fit before anyone ignores them", async () => {
-  vi.mocked(readSize).mockReturnValue({ columns: 100, rows: 12 })
+  vi.mocked(readSize).mockReturnValue({ columns: 100, rows: 10 })
   const label: Violation = { ...contrast, rule: "label", help: "Fields must have a label" }
   const run = createRun([storyWithIssue("desktop"), storyWithIssue("phone", label)])
   const { screens } = await reviewRun(run, "down down up q")
 
-  expect(screens.map((screen) => /\] (\d (?:before|more))/.exec(screen)?.[1])).toEqual([
-    "1 more",
-    "1 before",
-    "1 before",
-    "1 more"
-  ])
+  expect(screens.map((screen) => /\] (\d (?:before|more))/.exec(screen)?.[1])).toEqual(["1 more", "1 before", "1 more"])
   expect(screens[0]).not.toContain(label.help)
   expect(screens[1]).toContain(label.help)
+})
+
+it("doesn't approve a picture for a key that was pressed before it appeared", async () => {
+  const { openKeyboard: open } =
+    await vi.importActual<typeof import("./terminal/keyboard.ts")>("./terminal/keyboard.ts")
+
+  const input = Object.assign(new PassThrough(), { setRawMode: vi.fn<(isRaw: boolean) => void>() })
+  const write = vi.spyOn(process.stdout, "write")
+  const run = createRun(["button", "card", "dialog"].map((name) => withoutIssues(newStory(name))))
+  const reviewing = reviewRun(run, "", run.branch, () => open(input))
+  await vi.waitFor(() => expect(stripVTControlCharacters(write.mock.calls.join(""))).toContain("1 of 3"), 10_000)
+  await setTimeout(400)
+
+  // The first one is for the picture on the screen. Nobody has seen the others yet.
+  input.write("aaaa")
+  await vi.waitFor(() => expect(stripVTControlCharacters(write.mock.calls.join(""))).toContain("2 of 3"), 10_000)
+  input.write("aaaa")
+  await setTimeout(600)
+  input.write("q")
+  const { baselines } = await reviewing
+
+  expect(Object.keys(baselines ?? {})).toEqual(["button/default"])
 })
 
 it("ignores nothing when someone leaves without choosing a reason", async () => {

@@ -4,7 +4,8 @@ import { cropPicture, findCloseUp, outlineAreas, type CloseUp } from "../termina
 import { findShownHeight, type Pixels } from "../terminal/scalePicture.ts"
 import type { Terminal } from "../terminal/terminal.ts"
 import { formatPercent, STATES } from "./drawResult.ts"
-import { createPage, measure, wrap, type Page } from "./page.ts"
+import { createPage, cut, measure, wrap, type Page } from "./page.ts"
+import { scrollBlocks } from "./scrollBlocks.ts"
 import type { Tone } from "./style.ts"
 
 export type StepDecision = "approved" | "ignored" | "rejected"
@@ -69,8 +70,8 @@ export interface ReviewView {
   decisions: readonly (StepDecision | null)[]
   step: IssuesStep | MatchingStep | PictureStep
   showsDifference: boolean
-  /** Which of the issues comes first, counted from 0. The ones before it are out of sight. */
-  firstIssue: number
+  /** Which line of the issues comes first, counted from 0. The ones before it are out of sight. */
+  firstLine: number
   /** What went wrong with the last key, in place of the note of the step. */
   problem: string | null
   /** What the last line offers: the keys, those that didn't fit, or the reasons to ignore an issue. */
@@ -114,22 +115,39 @@ const KEY_GAP = "  "
 /** The columns of the impact, in front of an issue. */
 const IMPACT_COLUMNS = 12
 
+/** With this many rows or fewer, the line that counts the other issues has no empty line above it. */
+const FEW_ISSUE_ROWS = 4
+
 /** How wide a line is on the screen, however large its picture is. */
 const LINE_WIDTH = 3
 
+/** Where the arrows up and down lead from here, counted in lines of the issues. Null where there is nothing more. */
+export interface IssueScroll {
+  up: number | null
+  down: number | null
+}
+
 /** Draws one step of a review. It never has more lines than the window. */
 export function drawReview(view: ReviewView, terminal: Terminal): string {
-  const { decisions, position, step, title } = view
+  return layOutReview(view, terminal).text
+}
+
+interface DrawnReview {
+  text: string
+  scroll: IssueScroll
+}
+
+/** Draws one step, and says where people can go from there. */
+export function layOutReview(view: ReviewView, terminal: Terminal): DrawnReview {
+  const { step } = view
   const page = createPage(terminal)
   const { style } = page
   const isLow = terminal.rows < LOW_ROWS
-  const counter = `${style.bold(String(position + 1))}${style.text(` of ${decisions.length}`, "dim")}`
   const keys = drawKeys(page, view, terminal)
+  let scroll: IssueScroll = { up: null, down: null }
 
   page.line()
-  page.heading(isLow && step.kind !== "matching" ? step.id : title, counter)
-  page.line()
-  drawDecisions(page, view)
+  drawHeading(page, view, isLow)
   page.line()
 
   const stepNote = step.kind === "picture" ? step.note : null
@@ -140,9 +158,10 @@ export function drawReview(view: ReviewView, terminal: Terminal): string {
   if (step.kind === "picture") {
     drawPictureStep(page, view, step, terminal, { isLow, below })
   } else if (step.kind === "issues") {
-    drawIssuesStep(page, view, step, terminal, { isLow, below })
+    scroll = drawIssuesStep(page, view, step, terminal, { isLow, below })
   } else {
-    page.line(style.bold(`${plural(step.stories, "picture looks", "pictures look")} the same as before`))
+    const title = `${plural(step.stories, "picture looks", "pictures look")} the same as before`
+    wrap(title, page.width).forEach((line) => page.line(style.bold(line)))
 
     if (step.note) {
       page.sentence(step.note)
@@ -164,7 +183,40 @@ export function drawReview(view: ReviewView, terminal: Terminal): string {
   const footer = page.lines.slice(contentRows)
   const content = page.lines.slice(0, Math.min(contentRows, Math.max(0, terminal.rows - footer.length)))
 
-  return [...content, ...footer].slice(-terminal.rows).join("\n")
+  return { text: [...content, ...footer].slice(-terminal.rows).join("\n"), scroll }
+}
+
+/** A low window only has room for what the question is about. */
+function drawHeading(page: Page, view: ReviewView, isLow: boolean): void {
+  const { decisions, position, step, title } = view
+  const { style } = page
+  const counter = `${style.bold(String(position + 1))}${style.text(` of ${decisions.length}`, "dim")}`
+
+  if (isLow && step.kind !== "matching") {
+    drawName(page, step.id, [...listDecision(page, view), counter].join("  "))
+
+    return
+  }
+
+  page.heading(title, counter)
+
+  if (!isLow) {
+    page.line()
+    drawDecisions(page, view)
+  }
+}
+
+/** Writes a name on as many lines as it needs, with something else at the right end of the first one. */
+function drawName({ line, style, width }: Page, name: string, right: string): void {
+  const [first = "", ...others] = wrap(name, width - measure(right) - 2)
+  line(style.bold(first), right)
+  others.forEach((part) => line(style.bold(part)))
+}
+
+function listDecision({ style }: Page, { decisions, position }: ReviewView): string[] {
+  const decision = decisions[position]
+
+  return decision ? [style.tag(DECISIONS[decision].label, DECISIONS[decision].tone)] : []
 }
 
 /** Shows what is decided: as one block for each step, or as a sentence when colors can't show it. */
@@ -220,11 +272,8 @@ function drawDecisions(page: Page, { decisions, position }: Pick<ReviewView, "de
   page.line(line.join(hasGaps ? " " : ""))
 }
 
-function drawTitle(page: Page, { decisions, position }: ReviewView, id: string, tag: string): void {
-  const { style } = page
-  const decision = decisions[position]
-  const tags = decision ? [tag, style.tag(DECISIONS[decision].label, DECISIONS[decision].tone)] : [tag]
-  page.line(style.bold(id), tags.join(style.hasColor ? " " : ", "))
+function drawTitle(page: Page, view: ReviewView, id: string, tag: string): void {
+  drawName(page, id, [tag, ...listDecision(page, view)].join(page.style.hasColor ? " " : ", "))
 }
 
 function drawPictureStep(
@@ -242,10 +291,12 @@ function drawPictureStep(
       `${tag}  ${step.share === null ? "" : `${style.bold(formatPercent(step.share))} ${style.text("in ", "dim")}`}${style.text(step.mode, "dim")}`
     )
 
+    const files = listFiles(page, step.files)
+
     // A note says more than the names of the files.
-    if (terminal.rows - page.height - below >= 2) {
+    if (files.length > 0 && terminal.rows - page.height - below > files.length) {
       page.line()
-      page.line(listFiles(page, step.files))
+      files.forEach((line) => page.line(line))
     }
 
     return
@@ -260,6 +311,18 @@ function drawPictureStep(
   if (!drawPictures(page, step, pictures, terminal, terminal.rows - page.height - below)) {
     drawFacts(page, step, terminal.rows - below)
   }
+}
+
+/** Names as many modes as fit on one line, and counts the rest. */
+function listModes({ style, width }: Page, modes: readonly string[]): string {
+  const describe = (count: number) =>
+    count === modes.length
+      ? modes.join(", ")
+      : `${modes.slice(0, count).join(", ")}${count > 1 ? "," : ""} and ${modes.length - count} more`
+
+  const most = modes.findLastIndex((_mode, index) => measure(describe(index + 1)) <= width) + 1
+
+  return style.text(most === 0 ? plural(modes.length, "mode") : describe(most), "dim")
 }
 
 function drawModes({ style, width, size }: Page, { mode, modes }: PictureStep): string {
@@ -411,16 +474,22 @@ function drawFacts(page: Page, { areas, files, share, sizeChanged, state }: Pict
     page.sentence("This story has no approved picture yet.")
   }
 
-  if (files.length > 0 && page.height + 4 <= mostRows) {
+  const names = listFiles(page, files)
+
+  if (names.length > 0 && page.height + 3 + names.length <= mostRows) {
     page.line()
     page.line(style.bold("Pictures"))
     page.line(style.text(`${files[0]!.split("/").slice(0, -1).join("/")}/`, "dim"))
-    page.line(listFiles(page, files))
+    names.forEach((line) => page.line(line))
   }
 }
 
-function listFiles({ style }: Page, files: readonly string[]): string {
-  return files.map((file) => style.text(file.split("/").at(-1)!, "new")).join("   ")
+function listFiles({ style, width }: Page, files: readonly string[]): string[] {
+  return wrapParts(
+    files.map((file) => style.text(file.split("/").at(-1)!, "new")),
+    width,
+    "   "
+  )
 }
 
 function drawIssuesStep(
@@ -429,55 +498,72 @@ function drawIssuesStep(
   { id, issues, modes, picture }: IssuesStep,
   terminal: Terminal,
   { isLow, below }: { isLow: boolean; below: number }
-): void {
+): IssueScroll {
   const { style } = page
 
   if (!isLow) {
     drawTitle(page, view, id, style.tag(plural(issues.length, "new issue"), STATES.accessibility.tone))
-    page.line(style.text(modes.join(", "), "dim"))
+    page.line(listModes(page, modes))
     page.line()
   }
 
-  // Each issue has two lines, with an empty one before the next.
-  const issueRows = 3
+  const blocks = issues.map((issue) => listIssueLines(page, issue))
   const room = terminal.rows - page.height - below
 
-  const pictureRows = Math.min(
-    MOST_ISSUE_PICTURE_ROWS,
-    room - 1 - Math.min(issues.length, Math.max(1, Math.floor(room / 2 / issueRows))) * issueRows
-  )
+  if (picture && terminal.pictures !== null && !isLow) {
+    const pictureRows = Math.min(MOST_ISSUE_PICTURE_ROWS, room - 1 - countIssueRows(blocks, Math.floor(room / 2)))
 
-  if (picture && terminal.pictures !== null && !isLow && pictureRows >= FEWEST_PICTURE_ROWS) {
-    drawIssuePicture(page, picture, issues, terminal, pictureRows)
-    page.line()
+    if (pictureRows >= FEWEST_PICTURE_ROWS) {
+      drawIssuePicture(page, picture, issues, terminal, pictureRows)
+      page.line()
+    }
   }
 
-  const left = terminal.rows - page.height - below
-  const fitsAll = issues.length * issueRows - 1 <= left
-  const first = fitsAll ? 0 : view.firstIssue
-  // The line that counts the rest needs two rows.
-  const most = fitsAll ? issues.length : Math.max(1, Math.floor((left - 1) / issueRows))
-  const shown = issues.slice(first, first + most)
+  return drawIssues(page, blocks, view.firstLine, terminal.rows - page.height - below)
+}
 
-  for (const [index, issue] of shown.entries()) {
-    if (index > 0) {
+/** Draws the issues that fit, and offers the arrows to see the others. */
+function drawIssues(page: Page, blocks: readonly Line[][], firstLine: number, rows: number): IssueScroll {
+  const { style } = page
+  const fitsAll = blocks.flat().length + blocks.length - 1 <= rows
+  const hasGap = rows > FEW_ISSUE_ROWS
+
+  const { lines, before, after, up, down } = fitsAll
+    ? scrollBlocks(blocks, 0, rows)
+    : scrollBlocks(blocks, firstLine, rows - (hasGap ? 2 : 1))
+
+  lines.forEach((line) => page.line(...(line ?? [])))
+
+  // Without a whole issue in that direction, there is more of this one.
+  const keys = [
+    ...(up === null ? [] : [`${style.key(style.symbols.up)} ${before > 0 ? `${before} before` : "Start"}`]),
+    ...(down === null ? [] : [`${style.key(style.symbols.down)} ${after > 0 ? `${after} more` : "Rest"}`])
+  ]
+
+  if (keys.length > 0) {
+    if (hasGap) {
       page.line()
     }
 
-    drawIssue(page, issue)
-  }
-
-  if (!fitsAll) {
-    const after = issues.length - first - shown.length
-
-    const keys = [
-      ...(first > 0 ? [`${style.key(style.symbols.up)} ${first} before`] : []),
-      ...(after > 0 ? [`${style.key(style.symbols.down)} ${after} more`] : [])
-    ]
-
-    page.line()
     page.line(keys.join(KEY_GAP))
   }
+
+  return { up, down }
+}
+
+/** How many rows the issues get at least: for all that fit into half, or the first one and the line that counts the rest. */
+function countIssueRows(blocks: readonly Line[][], half: number): number {
+  let rows = -1
+
+  for (const { length } of blocks) {
+    if (rows + 1 + length > half) {
+      break
+    }
+
+    rows += 1 + length
+  }
+
+  return Math.max(rows, (blocks[0]?.length ?? 0) + (blocks.length > 1 ? 2 : 0))
 }
 
 function drawIssuePicture(
@@ -521,17 +607,29 @@ function drawIssuePicture(
   ])
 }
 
-function drawIssue(page: Page, { elements, html, impact, onlyIn, rule, standard, title }: IssueInReview): void {
-  const { style } = page
+/** What is at the left and at the right end of a line. */
+type Line = [left: string, right?: string]
+
+/** Says everything about an issue. Only the code of the element can be cut, because it can be very long. */
+function listIssueLines(page: Page, { elements, html, impact, onlyIn, rule, standard, title }: IssueInReview): Line[] {
+  const { style, width } = page
   const { label, tone } = IMPACTS[toImpact(impact)]
   const tag = style.tag(label, tone)
   const isNarrow = page.size === "narrow"
   const space = " ".repeat(Math.max(1, IMPACT_COLUMNS - measure(tag)))
   const source = isNarrow ? "" : style.text(standard ? `${rule}, ${standard}` : rule, "dim")
-  const place = onlyIn ? `Only in ${onlyIn}: ` : ""
+  const indent = isNarrow ? "" : " ".repeat(IMPACT_COLUMNS)
+  const [first = "", ...others] = wrap(title, width - IMPACT_COLUMNS - (isNarrow ? 0 : measure(source) + 2))
+  const places = onlyIn ? wrap(`Only in ${onlyIn}`, width - indent.length) : []
   const more = elements > 1 ? ` and ${plural(elements - 1, "more element")}` : ""
-  page.line(`${tag}${space}${style.bold(title)}`, source)
-  page.line(`${isNarrow ? "" : " ".repeat(IMPACT_COLUMNS)}${style.text(`${place}${html}${more}`, "dim")}`)
+  const element = cut(html, width - indent.length - measure(more), style.symbols.more)
+
+  return [
+    [`${tag}${space}${style.bold(first)}`, source],
+    ...others.map((part): Line => [`${" ".repeat(IMPACT_COLUMNS)}${style.bold(part)}`]),
+    ...places.map((part): Line => [`${indent}${style.text(part, "dim")}`]),
+    [`${indent}${style.text(`${element}${more}`, "dim")}`]
+  ]
 }
 
 /** Axe also has minor issues. They look like moderate ones. */
@@ -548,7 +646,7 @@ function drawKeys(page: Page, view: ReviewView, terminal: Terminal): string[] {
   if (view.offer === "reasons") {
     const reasons = view.reasons.map((label, index) => ({ name: String(index + 1), label }))
 
-    return wrapKeys([...reasons, { name: "Esc", label: "Back" }].map(draw), width)
+    return wrapParts([...reasons, { name: "Esc", label: "Back" }].map(draw), width, KEY_GAP)
   }
 
   const keys = listKeys(view, terminal, page)
@@ -562,20 +660,21 @@ function drawKeys(page: Page, view: ReviewView, terminal: Terminal): string[] {
   const [first, rest] = [keys.slice(0, last + 1), keys.slice(last + 1)]
 
   return view.offer === "more"
-    ? wrapKeys([...rest, { name: "?", label: "Back to the others" }].map(draw), width)
+    ? wrapParts([...rest, { name: "?", label: "Back to the others" }].map(draw), width, KEY_GAP)
     : [[...first, more].map(draw).join(KEY_GAP)]
 }
 
-function wrapKeys(keys: readonly string[], width: number): string[] {
+/** Puts parts next to each other, on as many lines as they need. */
+function wrapParts(parts: readonly string[], width: number, gap: string): string[] {
   const lines: string[] = []
 
-  for (const key of keys) {
+  for (const part of parts) {
     const line = lines.at(-1)
 
-    if (line !== undefined && measure(line) + KEY_GAP.length + measure(key) <= width) {
-      lines[lines.length - 1] = `${line}${KEY_GAP}${key}`
+    if (line !== undefined && measure(line) + gap.length + measure(part) <= width) {
+      lines[lines.length - 1] = `${line}${gap}${part}`
     } else {
-      lines.push(key)
+      lines.push(part)
     }
   }
 
