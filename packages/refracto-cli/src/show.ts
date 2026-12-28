@@ -83,5 +83,16 @@ function describeTest({ hasTest, outcome }: StoryResult): TestStatus | null {
     return { status: "passed", steps, failure }
   }
 
-  return outcome.reason === "play" || steps ? { status: "failed", steps, failure } : null
+  if (outcome.reason === "play") {
+    return { status: "failed", steps, failure }
+  }
+
+  if (!steps) {
+    return null
+  }
+
+  // The page can still fail after its test has passed. A test that ran out of time leaves a step that never passed.
+  const hasPassed = failure === null && steps.every(({ status }) => status === "passed")
+
+  return { status: hasPassed ? "passed" : "failed", steps, failure }
 }

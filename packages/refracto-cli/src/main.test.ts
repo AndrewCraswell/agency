@@ -4,6 +4,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify, stripVTControlCharacters } from "node:util"
 import type { ImageComparison, RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
+import type { TestStep } from "@better-apps/refracto/contracts/testRecord"
 import { initTestRepository } from "@better-apps/refracto/fixtures/gitRepository"
 import { newStory, unstable, upgradedRun } from "@better-apps/refracto/fixtures/newStories"
 import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
@@ -281,6 +282,42 @@ it("shows one story to people and to scripts, and ends with the code that fits",
     pictures: [{ status: [], test: { status: "passed", steps: null, failure: null } }]
   })
   expect(card.code).toBe(0)
+})
+
+it("tells scripts whether the test failed, or the page after it", async () => {
+  const timedOut = (mode: string, step: TestStep): StoryResult =>
+    createResult({
+      key: `button/${mode}`,
+      storyId: "button",
+      mode,
+      hasTest: true,
+      outcome: {
+        status: "failed",
+        reason: "timeout",
+        message: "The story didn't finish within 30 seconds.",
+        image: null,
+        content: null,
+        test: { durationMs: 20, renderMs: 10, steps: [step] }
+      }
+    })
+
+  const project = await createRunProject(
+    createRun([
+      timedOut("page", { name: "Open the menu", status: "passed", durationMs: 5 }),
+      timedOut("test", { name: "Open the menu", status: "failed", durationMs: null })
+    ])
+  )
+
+  const { code, output } = await project.refracto("show", "button", "--json")
+
+  expect(JSON.parse(output)).toMatchObject({
+    passed: false,
+    pictures: [
+      { mode: "page", test: { status: "passed" } },
+      { mode: "test", test: { status: "failed" } }
+    ]
+  })
+  expect(code).toBe(1)
 })
 
 it.each([
