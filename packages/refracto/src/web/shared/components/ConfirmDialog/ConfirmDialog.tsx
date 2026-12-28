@@ -16,11 +16,13 @@ export interface ConfirmDialogProps {
   action: string
   /** The button that opens it. */
   trigger: ReactElement
+  /** There is nothing to confirm right now. */
+  isDisabled?: boolean
   children: ReactNode
   onConfirm: () => void
 }
 
-export function ConfirmDialog({ title, action, trigger, children, onConfirm }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, action, trigger, isDisabled = false, children, onConfirm }: ConfirmDialogProps) {
   const classes = useConfirmDialogStyles()
 
   return (
@@ -35,7 +37,7 @@ export function ConfirmDialog({ title, action, trigger, children, onConfirm }: C
               <Button>Cancel</Button>
             </DialogTrigger>
             <DialogTrigger disableButtonEnhancement>
-              <Button appearance="primary" onClick={onConfirm}>
+              <Button appearance="primary" disabled={isDisabled} onClick={onConfirm}>
                 {action}
               </Button>
             </DialogTrigger>

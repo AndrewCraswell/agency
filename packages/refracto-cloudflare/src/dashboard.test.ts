@@ -318,6 +318,24 @@ it("opens the Storybook of a fork when each run has an address of its own", asyn
   expect(await (await send(`/api/runs/${id}`, "bob")).json()).toMatchObject({ storybook: { state: "ready" } })
 })
 
+it("says before a review whether someone can send one, and where it goes", async () => {
+  const { send, trouble } = await openDashboard()
+  const ask = async (person: string) => (await send("/api/review-access", person)).json()
+
+  const place = { repository: { name: "ada/shop", url: "https://github.com/ada/shop" }, folder: "apps/shop" }
+
+  expect(await ask("ada")).toEqual({ ...place, refusal: null })
+  expect(await ask("bob")).toEqual({
+    ...place,
+    refusal: { reason: "cannotPush", message: "Only people who can push to ada/shop can review its changes." }
+  })
+  expect((await send("/api/review-access", "eve")).status).toBe(403)
+
+  // Nobody can tell then, so the page doesn't say that they can't.
+  trouble.status = 502
+  expect(await ask("bob")).toEqual({ ...place, refusal: null })
+})
+
 it("commits an approval to the pull request's branch in the reviewer's name", async () => {
   const { approve, commits, loadRun } = await openDashboard()
 

@@ -125,6 +125,8 @@ export type StoryOutcome =
       content: Box | null
       /** The baselines say that the story already fails this way on the main branch. Older runs don't say. */
       isKnown?: boolean
+      /** An earlier environment has something approved for the story, although this one doesn't. Older runs don't say. */
+      hasEarlierBaseline?: boolean
       /** Set when the story's test had started. Older runs don't have it. */
       test?: TestRecord
     }
@@ -211,6 +213,11 @@ export interface RunRecord {
   missingPictures?: readonly string[]
   /** The rules that stories in this run pass. A rule that a story brings itself isn't here. */
   passedRules?: Readonly<Record<string, RuleDetails>>
+  /**
+   * Approvals of a project's first pictures that left something open, the oldest first. They aren't the review, which only
+   * comes once nothing is open.
+   */
+  earlyApprovals?: readonly RunReview[]
   /** Null until someone submits a review. */
   review: RunReview | null
 }

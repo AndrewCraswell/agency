@@ -14,7 +14,8 @@ import { useInlineMessageStyles } from "./InlineMessage.styles.ts"
 export interface InlineMessageProps {
   intent: MessageBarIntent
   title?: string
-  action?: { label: string; onClick: () => void }
+  /** A button, or a link to another website. */
+  action?: { label: string; onClick: () => void } | { label: string; href: string; opensTab?: boolean }
   /** Left out for messages that have to stay. */
   onDismiss?: () => void
   children?: ReactNode
@@ -39,8 +40,18 @@ export function InlineMessage({ intent, title, action, onDismiss, children }: In
             )
           }
         >
-          {action && (
+          {action && "onClick" in action && (
             <Button size="small" onClick={action.onClick}>
+              {action.label}
+            </Button>
+          )}
+          {action && "href" in action && (
+            <Button
+              as="a"
+              size="small"
+              href={action.href}
+              {...(action.opensTab && { target: "_blank", rel: "noreferrer" })}
+            >
               {action.label}
             </Button>
           )}

@@ -5,13 +5,12 @@ import { describePerson } from "./describeRun.ts"
 /** Shows the note that someone left with their review as the start of a conversation about the whole run. */
 export function describeReviewNote(
   { reviewer, submittedAt, note }: RunReview,
-  me: Person,
-  verdict: Verdict
+  { id, me, verdict }: { id: string; me: Person; verdict: Verdict }
 ): Conversation[] {
   return note
     ? [
         {
-          id: "review",
+          id,
           place: null,
           messages: [
             {

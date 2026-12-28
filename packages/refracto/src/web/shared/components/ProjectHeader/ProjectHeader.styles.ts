@@ -1,6 +1,6 @@
 import { makeStyles, tokens } from "@fluentui/react-components"
 
-export const useSetupHeaderStyles = makeStyles({
+export const useProjectHeaderStyles = makeStyles({
   heading: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 12px" },
   title: { margin: "0" },
   facts: { display: "flex", flexWrap: "wrap", gap: "4px 20px", color: tokens.colorNeutralForeground2 },

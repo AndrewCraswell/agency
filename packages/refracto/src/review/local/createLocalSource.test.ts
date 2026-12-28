@@ -215,6 +215,104 @@ describe("a story that already fails on main", () => {
   })
 })
 
+describe("the first pictures of a project", () => {
+  const broken = { ...failure, baseline: null }
+  const onBranch = (...results: StoryResult[]) => ({ ...createRun(results), branch: "add-refracto" })
+  const approved = { verdicts: { "card--new": { default: "approved" } }, acceptedIssues: {}, note: "" } as const
+  const recorded = { image: null, violations: {}, failure: { reason: "play", message: "The dialog didn’t open." } }
+
+  it("are only those of a run that found nothing approved", async () => {
+    const isFirst = async (run: RunRecord) => (await (await openRun(run)).source.loadRun("run-1"))?.isFirst
+
+    expect(await isFirst(onBranch(createChange("card--new"), broken))).toBe(true)
+    expect(await isFirst(onBranch(createChange("card--new"), createResult()))).toBe(false)
+    expect(await isFirst({ ...onBranch(createChange("card--new")), onlyStories: ["card--new"] })).toBe(false)
+  })
+
+  it("aren’t those of a run after a browser update, when everything approved before it fails", async () => {
+    if (failure.outcome.status !== "failed") {
+      throw new Error("Expected a failed story")
+    }
+
+    const failsNow: StoryResult = { ...failure, outcome: { ...failure.outcome, hasEarlierBaseline: true } }
+    const { source, readBaselines } = await openRun(onBranch(createChange("card--new"), failsNow))
+
+    expect((await source.loadRun("run-1"))?.isFirst).toBe(false)
+    await expect(source.submitReview("run-1", { ...approved, acceptsFailures: true })).rejects.toThrow(
+      /Only the first pictures/
+    )
+    expect(await readBaselines()).toEqual({})
+  })
+
+  it("can be approved together with the stories that fail from the start", async () => {
+    const { source, readBaselines } = await openRun(onBranch(createChange("card--new"), broken))
+    await source.submitReview("run-1", { ...approved, acceptsFailures: true })
+
+    expect(await readBaselines()).toEqual({
+      "card--new/default": { image: "new", violations: {} },
+      "dialog--open/default": recorded
+    })
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved" })
+  })
+
+  it("count from now on, while a story that still fails stays open", async () => {
+    const { source, readBaselines } = await openRun(onBranch(createChange("card--new"), broken))
+    await source.submitReview("run-1", approved)
+
+    expect(await readBaselines()).toEqual({ "card--new/default": { image: "new", violations: {} } })
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "review", counts: { approved: 1, open: 1 } })
+  })
+
+  it("keep every note, while the rest stays open", async () => {
+    const { source } = await openRun(onBranch(createChange("card--new"), createChange("menu--open"), broken))
+    await source.submitReview("run-1", { ...approved, note: "The video is known to be slow." })
+    await source.submitReview("run-1", { ...approved, verdicts: { "menu--open": { default: "approved" } } })
+    await source.submitReview("run-1", { ...approved, verdicts: {}, acceptsFailures: true, note: "Done." })
+    const conversations = await source.listConversations("run-1")
+
+    expect(conversations.map(({ id, messages: [message] }) => [id, message?.text])).toEqual([
+      ["approval-1", "The video is known to be slow."],
+      ["review", "Done."]
+    ])
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved" })
+  })
+
+  it("count also when one failure is recorded and another problem can’t be", async () => {
+    const strict = createChange("menu--open", {
+      outcome: {
+        ...newOutcome,
+        accessibility: { status: "checked", reused: false, strict: true, violations: [{ ...contrast, isNew: true }] }
+      }
+    })
+
+    const { source, readBaselines } = await openRun(onBranch(createChange("card--new"), broken, strict))
+    await source.submitReview("run-1", { ...approved, acceptsFailures: true })
+
+    expect(Object.keys(await readBaselines()).toSorted()).toEqual(["card--new/default", "dialog--open/default"])
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "review", counts: { open: 1 } })
+  })
+
+  it("wait like in any other run once someone rejects one", async () => {
+    const { source, readBaselines } = await openRun(onBranch(createChange("card--new"), createChange("menu--open")))
+    await source.submitReview("run-1", {
+      ...approved,
+      verdicts: { ...approved.verdicts, "menu--open": { default: "rejected" } }
+    })
+
+    expect(await readBaselines()).toEqual({})
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "rejected" })
+  })
+
+  it("are the only ones that can excuse a failure", async () => {
+    const { source, readBaselines } = await openRun(onBranch(createChange("card--new"), createResult(), broken))
+
+    await expect(source.submitReview("run-1", { ...approved, acceptsFailures: true })).rejects.toThrow(
+      /Only the first pictures/
+    )
+    expect(await readBaselines()).toEqual({})
+  })
+})
+
 describe("a flaky story", () => {
   const violations = [{ ...contrast, isNew: true }]
   const { visual } = capturedOutcome(createEdit("card--default"))

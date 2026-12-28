@@ -28,6 +28,7 @@ const placeSchema = z.object({
 export const submissionSchema = z.object({
   verdicts: z.record(z.string(), z.record(z.string(), z.enum(["approved", "rejected"]))),
   acceptedIssues: z.record(z.string(), z.record(z.string(), z.string())),
+  acceptsFailures: z.boolean().optional(),
   note: z.string(),
   mentions: z.array(mentionSchema).optional()
 })

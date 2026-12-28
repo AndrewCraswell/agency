@@ -29,8 +29,14 @@ export type ReviewObstacle =
   | { kind: "declined" | "sending" | "unavailable" }
   | { [Kind in RefusalReason | "notSent"]: { kind: Kind; message: string } }[RefusalReason | "notSent"]
 
+/** What the page says once a review arrived. */
+export interface SentMessage {
+  title: string
+  body?: string
+}
+
 /** Sends a review. If that needs a connected account, it goes on by itself once someone comes back with one. */
-export function useSendReview(run: RunDetails, review: Review) {
+export function useSendReview(run: RunDetails, review: Review, sent?: SentMessage) {
   const navigate = useNavigate()
   const notify = useNotify()
   const inviteGuests = useInviteGuests()
@@ -68,7 +74,7 @@ export function useSendReview(run: RunDetails, review: Review) {
     }
 
     const isRejecting = Object.values(submission.verdicts).some((shots) => Object.values(shots).includes("rejected"))
-    const answer = describeResult(run, isRejecting, findStanding(run, me?.id))
+    const answer = sent ?? describeResult(run, isRejecting, findStanding(run, me?.id))
     discard(run.id)
     notify(body ? { ...answer, body } : answer)
     inviteGuests({ ...EMPTY_COMMENT, text: review.note, mentions: review.mentions, guests: review.guests })

@@ -148,6 +148,7 @@ const outcome = z.discriminatedUnion("status", [
     image: image.nullable(),
     content: box.nullable(),
     isKnown: z.boolean().optional(),
+    hasEarlierBaseline: z.boolean().optional(),
     test: test.optional()
   }),
   z.object({ status: z.literal("removed") })
@@ -225,6 +226,7 @@ const part = z.object({
     pictureSizes: z.never("Only a whole run has the sizes of its pictures.").optional(),
     missingPictures: z.never("Only a whole run knows which pictures are missing.").optional(),
     passedRules: passedRules.optional(),
+    earlyApprovals: approval,
     review: z.null()
   }),
   captures: savedCapturesSchema.nullable()

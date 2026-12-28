@@ -93,7 +93,18 @@ const fullPart = {
         accessibility: { status: "failed", message: "axe stopped" },
         content: null
       }),
-      { ...resultOf({ status: "failed", ...failure, image, content: null, isKnown: true, test }), file: null },
+      {
+        ...resultOf({
+          status: "failed",
+          ...failure,
+          image,
+          content: null,
+          isKnown: true,
+          hasEarlierBaseline: true,
+          test
+        }),
+        file: null
+      },
       createResult({ baseline: { image: null, violations: {}, failure }, outcome: { status: "removed" } })
     ]),
     modes: {
@@ -177,6 +188,7 @@ it("drops fields that only another version of Refracto knows, at every depth", (
 
 it.each<[string, object, string]>([
   ["a review", { review: { reviewer: null, submittedAt: "", note: "" } }, "review"],
+  ["an early approval", { earlyApprovals: [{ reviewer: null, submittedAt: "", note: "" }] }, "earlyApprovals"],
   ["an approval", { results: [{ ...unchanged, decisions: { image: "accepted", violations: null } }] }, "decisions"],
   ["sizes that nobody measured", { pictureSizes: { [image]: [1280, 800] } }, "pictureSizes"],
   ["pictures that nobody looked for", { missingPictures: [image] }, "missingPictures"],
