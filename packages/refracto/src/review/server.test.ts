@@ -14,8 +14,9 @@ async function startServer() {
   await mkdir(appDir)
   await writeFile(path.join(appDir, "index.html"), "<title>Refracto</title>")
   await writeFile(path.join(folder, "secret.txt"), "secret")
-  const saveSettings = vi.fn<ReviewSource["saveSettings"]>().mockResolvedValue()
-  const server = await serveReview({ source: { ...createDemoSource(), saveSettings }, appDir, port: 0 })
+  const demo = createDemoSource()
+  const openChecksPullRequest = vi.fn<ReviewSource["openChecksPullRequest"]>((next) => demo.openChecksPullRequest(next))
+  const server = await serveReview({ source: { ...demo, openChecksPullRequest }, appDir, port: 0 })
   onTestFinished(() => server.close())
 
   /** `fetch` cleans up paths and won't change the host, so this sends requests as they are. */
@@ -31,7 +32,7 @@ async function startServer() {
         .end(body)
     })
 
-  return { send, saveSettings, origin: server.url }
+  return { send, openChecksPullRequest, origin: server.url }
 }
 
 const settings = JSON.stringify({ ignoreBelowPercent: 0, flakyAfterRuns: null, blocksNewIssues: true })
@@ -53,19 +54,21 @@ describe("the review server", () => {
   })
 
   it("takes changes from the app only, not from another website", async () => {
-    const { send, saveSettings, origin } = await startServer()
-    const change = { method: "PUT", body: settings }
+    const { send, openChecksPullRequest, origin } = await startServer()
+    const change = { method: "POST", body: settings }
 
     expect(
-      await send("/api/settings", { ...change, headers: { ...json, origin: "https://example.com" } })
+      await send("/api/checks/pull-request", { ...change, headers: { ...json, origin: "https://example.com" } })
     ).toMatchObject({ status: 403 })
-    expect(await send("/api/settings", { ...change, headers: { "content-type": "text/plain", origin } })).toMatchObject(
-      { status: 403 }
-    )
-    expect(saveSettings).not.toHaveBeenCalled()
+    expect(
+      await send("/api/checks/pull-request", { ...change, headers: { "content-type": "text/plain", origin } })
+    ).toMatchObject({ status: 403 })
+    expect(openChecksPullRequest).not.toHaveBeenCalled()
 
-    expect(await send("/api/settings", { ...change, headers: { ...json, origin } })).toMatchObject({ status: 200 })
-    expect(saveSettings).toHaveBeenCalledOnce()
+    expect(await send("/api/checks/pull-request", { ...change, headers: { ...json, origin } })).toMatchObject({
+      status: 200
+    })
+    expect(openChecksPullRequest).toHaveBeenCalledOnce()
   })
 
   it("takes a comment with as many large pictures as it may have", async () => {

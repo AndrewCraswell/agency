@@ -108,12 +108,6 @@ export const projectChangeSchema = z
   })
   .partial()
 
-export const settingsSchema = z.object({
-  ignoreBelowPercent: z.number().min(0),
-  flakyAfterRuns: z.int().positive().nullable(),
-  blocksNewIssues: z.boolean()
-})
-
 export const messageSchema = z
   .object({
     text: z.string().trim(),
