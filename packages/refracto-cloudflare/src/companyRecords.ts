@@ -495,6 +495,23 @@ export function companyRecords(database: D1Database) {
         .onConflictDoUpdate({ target: people.id, set: { name }, setWhere: ne(people.name, name) })
     },
 
+    /** Which of these addresses belong to people whom the company removed. They come back as they were asked. */
+    async findRemoved(organizationId: string, emails: readonly string[]): Promise<ReadonlySet<string>> {
+      const removed = await orm
+        .select({ email: removedPeople.email })
+        .from(removedPeople)
+        .where(
+          and(
+            eq(removedPeople.organizationId, organizationId),
+            isOneOf(removedPeople.email, emails.map(inSmallLetters))
+          )
+        )
+
+      const known = new Set(removed.map(({ email }) => email))
+
+      return new Set(emails.filter((email) => known.has(inSmallLetters(email))))
+    },
+
     /** Takes away everything that they were given in this company, and keeps them out of it. */
     async removePerson(organizationId: string, person: Person) {
       const email = inSmallLetters(person.email)

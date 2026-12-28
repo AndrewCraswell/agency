@@ -524,6 +524,18 @@ describe("someone from outside who works in the repository", () => {
     expect(await Promise.all(["bob", "kim"].map((name) => approve(name, shop)))).toEqual([404, 404])
   })
 
+  it("isn't named as someone to ask for an approval once they are removed", async () => {
+    const readNames = async () => (await ask("cleo", `/projects/${shop}/api/approvers`)).json()
+    await approve("bob", shop)
+
+    expect(await readNames()).toEqual([
+      { person: { id: emailOf("bob"), name: "bob", email: emailOf("bob") }, approvedAt: expect.any(String) }
+    ])
+
+    await records.removePerson(contoso, { id: people.get("bob")!, email: emailOf("bob") })
+    expect(await readNames()).toEqual([])
+  })
+
   it("gets no more than their role in the company", async () => {
     // Cleo can push, but an admin made them a viewer.
     expect(await askWhyNot("cleo", shop)).toMatchObject({ reason: "viewer" })

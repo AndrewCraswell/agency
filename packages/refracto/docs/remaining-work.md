@@ -96,7 +96,7 @@ arrive with the hosted record store.
 | Access for everyone with the company's email address | Only people with a role, guests, and people who work in the repository can open a project | Let WorkOS add people by their address. Someone who was removed has to stay out |
 | Limit who can ask for codes by email | WorkOS allows three codes a minute for each address, but one computer can ask for many addresses | Turn on WorkOS Radar, or limit the requests of each computer in Cloudflare, before the dashboard is open to everyone |
 | Someone who was removed from their company, or is invited as a guest | Nothing yet | The server says why someone can't come in, or who invited them, and the page shows it |
-| Suggest people who can approve | Someone who can only look learns why, and can copy the link. No names | `listApprovers`: a few people who can push to the repository, and when each of them last approved something |
+| Suggest people who can approve | The last three who approved something in the newest runs, without people whom their company removed. A new project has no names | People who can push to the repository but haven't approved anything yet, and leaving out those who lost their access at GitHub. That needs another permission of the GitHub App |
 | Sign out only where people sign in | The menu always has it | The server says who is signed in and how |
 | Team page: people, what they look after, review times | An empty state | A list of members, and times measured from saved reviews |
 | Component owners | "No owner" everywhere | Read them from `CODEOWNERS`, or let the team choose |
