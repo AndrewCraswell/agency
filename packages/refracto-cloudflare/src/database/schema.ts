@@ -225,7 +225,10 @@ export const terminals = sqliteTable(
   (table) => [index("terminals_user").on(table.userId), index("terminals_end").on(table.endsAt)]
 )
 
-/** Terminals that wait for someone to say yes in the browser. Each one only works for a few minutes. */
+/**
+ * Terminals that wait for someone to say yes in the browser, to a sign-in or to the connection of an account. Each one only
+ * works for a few minutes.
+ */
 export const terminalSignIns = sqliteTable("terminal_sign_ins", {
   /** A fingerprint of the secret that only the command has. */
   id: text().primaryKey(),
@@ -233,12 +236,20 @@ export const terminalSignIns = sqliteTable("terminal_sign_ins", {
   code: text().notNull().unique("terminal_sign_ins_code"),
   computer: text().notNull(),
   system: text({ enum: ["windows", "macos", "linux"] }),
-  state: text({ enum: ["waiting", "approved", "declined", "stopped"] })
+  state: text({ enum: ["waiting", "approved", "connected", "declined", "stopped"] })
     .notNull()
     .default("waiting"),
-  /** Whoever said yes. */
+  /** Whoever said yes. For a connection, it is the terminal's own person from the start, and nobody else can say yes. */
   userId: text(),
-  endsAt: integer({ mode: "timestamp_ms" }).notNull()
+  endsAt: integer({ mode: "timestamp_ms" }).notNull(),
+  /** The service where the terminal wants to connect an account, such as `github.com`. Null for a sign-in. */
+  host: text(),
+  /** What the service sent back, encrypted. It works once, and goes away before anyone uses it. */
+  exchange: text(),
+  /** What the connected account is called there. */
+  account: text(),
+  /** Why the last try to connect didn't work. People can try again while the terminal waits. */
+  problem: text({ enum: ["interrupted", "unavailable"] })
 })
 
 /** How often someone tried something that has a limit. */

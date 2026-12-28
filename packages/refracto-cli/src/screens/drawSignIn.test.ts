@@ -6,6 +6,7 @@ import { drawSignIn } from "./drawSignIn.ts"
 import { measure } from "./page.ts"
 
 const view = {
+  title: "Sign in",
   code: "WDJB-MJHT",
   page: "https://app.refracto.dev/terminal",
   link: "https://app.refracto.dev/terminal#WDJB-MJHT",

@@ -210,6 +210,7 @@ function connectOrganizations(environment: Environment & Settings & Organization
           afterGithub: (page) => offerConnection(address, github.address, page)
         })
       }),
+      database: environment.DATABASE,
       renewOnce: sharedRenewals(environment.DATABASE),
       services: new Map([
         [

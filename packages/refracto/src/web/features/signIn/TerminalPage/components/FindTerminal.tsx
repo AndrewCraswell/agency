@@ -4,19 +4,23 @@ import { FirstScene } from "../../components/FirstScene.tsx"
 import { NotWorking } from "../../components/NotWorking.tsx"
 import { SignInLayout } from "../../components/SignInLayout.tsx"
 import { findProblem } from "../terminalProblem.ts"
-import { ConfirmTerminal } from "./ConfirmTerminal.tsx"
+import { ConfirmTerminal, type TerminalAnswer } from "./ConfirmTerminal.tsx"
 import { EnterTerminalCode } from "./EnterTerminalCode.tsx"
-import { TerminalEnded, type TerminalEnd } from "./TerminalEnded.tsx"
+import { TerminalEnded } from "./TerminalEnded.tsx"
 
 export interface FindTerminalProps {
   code: string
+  /** Whether the link says that the code is for connecting GitHub. After the code has ended, only the link knows. */
+  isConnection: boolean
+  /** GitHub led back here without connecting. */
+  hasFailed?: boolean
   /** Someone typed a code after all. */
   onFound: (code: string) => void
-  onEnd: (end: TerminalEnd | "signedIn") => void
+  onEnd: (answer: TerminalAnswer) => void
 }
 
 /** Finds out whose terminal shows the code. */
-export function FindTerminal({ code, onFound, onEnd }: FindTerminalProps) {
+export function FindTerminal({ code, isConnection, hasFailed = false, onFound, onEnd }: FindTerminalProps) {
   const { data: terminal, error, fulfilledTimeStamp = 0, refetch } = useFindTerminalQuery(code)
 
   if (terminal) {
@@ -25,6 +29,7 @@ export function FindTerminal({ code, onFound, onEnd }: FindTerminalProps) {
         code={code}
         terminal={terminal}
         endsAt={fulfilledTimeStamp + terminal.secondsLeft * 1000}
+        hasFailed={hasFailed}
         onEnd={onEnd}
       />
     )
@@ -45,7 +50,7 @@ export function FindTerminal({ code, onFound, onEnd }: FindTerminalProps) {
   switch (reason) {
     case "used":
     case "stopped":
-      return <TerminalEnded end={reason} />
+      return <TerminalEnded end={reason} isConnection={isConnection} />
     case "tooManyTries":
       return <EnterTerminalCode waitSeconds={waitSeconds} onFound={onFound} onEnd={onEnd} />
     case null:
@@ -53,7 +58,8 @@ export function FindTerminal({ code, onFound, onEnd }: FindTerminalProps) {
     case "wrongCode":
     case "expired":
     case "declined":
+    case "otherPerson":
       // The terminal wrote this code into the link, so it was right once. The server forgets old ones.
-      return <TerminalEnded end="expired" />
+      return <TerminalEnded end="expired" isConnection={isConnection} />
   }
 }

@@ -9,6 +9,7 @@ interface SignInProps extends Partial<SignInView> {
 }
 
 const view: SignInView = {
+  title: "Sign in",
   code: "WDJB-MJHT",
   page: "https://app.refracto.dev/terminal",
   link: "https://app.refracto.dev/terminal#WDJB-MJHT",
@@ -18,7 +19,7 @@ const view: SignInView = {
   tick: 2
 }
 
-/** Shows what `refracto login` prints while it waits for the browser. */
+/** Shows what `refracto login` and `refracto connect` print while it waits for the browser. */
 function SignIn({ terminal, ...changes }: SignInProps) {
   return <Terminal text={drawSignIn({ ...view, ...changes }, terminal).join("\n")} terminal={terminal} />
 }
@@ -34,6 +35,8 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
+
+export const ConnectGitHub: Story = { args: { title: "Connect GitHub" } }
 
 export const WithoutBrowser: Story = { args: { isBrowserOpen: false } }
 

@@ -24,17 +24,24 @@ export async function whoami({ json = false }: { json?: boolean }, { keys } = PA
   }
 
   const { address, endsAt } = signIn
-  const { id, name, email } = await readAccount(signIn)
+  const { id, name, email, connections } = await readAccount(signIn, { keys })
 
   if (json) {
-    printJson({ address, id, name, email, endsAt })
+    printJson({ address, id, name, email, endsAt, connections })
 
     return
   }
 
   print(
     drawPerson(
-      { name: firstLine(name), email: firstLine(email), dashboard: nameDashboard(address) },
+      {
+        name: firstLine(name),
+        email: firstLine(email),
+        dashboard: nameDashboard(address),
+        accounts: connections.map(
+          ({ host, account, state }) => firstLine(`${account} at ${host}`) + (state === "expired" ? ", expired" : "")
+        )
+      },
       await readTerminal(findTextStream())
     )
   )
