@@ -11,7 +11,6 @@ import {
 } from "@fluentui/react-components"
 import { AppsListDetail20Regular, Grid20Regular } from "@fluentui/react-icons"
 import { Hint } from "../../../../shared/components/Hint/Hint.tsx"
-import { circularOutline } from "../../../../shared/geometry.ts"
 import { LIBRARY_TABS, type LibraryFilterState } from "../useLibraryFilters.ts"
 import { useLibraryFiltersStyles } from "./LibraryFilters.styles.ts"
 
@@ -84,7 +83,6 @@ export function LibraryFilters({ filters, kinds }: LibraryFiltersProps) {
                 key={kind ?? EVERY_KIND}
                 value={kind ?? EVERY_KIND}
                 appearance={isCurrent ? "brand" : "outline"}
-                {...circularOutline}
               >
                 <InteractionTagPrimary aria-pressed={isCurrent} onClick={() => filters.setKind(kind)}>
                   {kind ?? EVERY_KIND}
