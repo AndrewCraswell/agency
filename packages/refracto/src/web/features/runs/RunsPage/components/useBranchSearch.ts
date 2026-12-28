@@ -31,7 +31,11 @@ export function useBranchSearch() {
     isRetrying: newest.isFetching,
     retry: () => void refetch(),
     retryAll: () => void newest.refetch(),
-    type: setSearch,
+    /** While the list is closed, the field has the chosen branch in it, and someone who types there wants another one. */
+    type(typed: string) {
+      const chosen = search === null ? (branch?.name ?? "") : ""
+      setSearch(typed.startsWith(chosen) ? typed.slice(chosen.length) : typed)
+    },
     /** Opening the list makes room for a search. Closing it brings back what is chosen. */
     setOpen: (isOpen: boolean) => setSearch((current) => (isOpen ? (current ?? "") : null)),
     choose(name: string | undefined) {
