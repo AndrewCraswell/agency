@@ -225,6 +225,7 @@ const part = z.object({
     pictureSizes: z.never("Only a whole run has the sizes of its pictures.").optional(),
     missingPictures: z.never("Only a whole run knows which pictures are missing.").optional(),
     passedRules: passedRules.optional(),
+    earlyApprovals: approval,
     review: z.null()
   }),
   captures: savedCapturesSchema.nullable()

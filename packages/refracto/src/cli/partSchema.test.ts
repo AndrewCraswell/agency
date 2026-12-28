@@ -177,6 +177,7 @@ it("drops fields that only another version of Refracto knows, at every depth", (
 
 it.each<[string, object, string]>([
   ["a review", { review: { reviewer: null, submittedAt: "", note: "" } }, "review"],
+  ["an early approval", { earlyApprovals: [{ reviewer: null, submittedAt: "", note: "" }] }, "earlyApprovals"],
   ["an approval", { results: [{ ...unchanged, decisions: { image: "accepted", violations: null } }] }, "decisions"],
   ["sizes that nobody measured", { pictureSizes: { [image]: [1280, 800] } }, "pictureSizes"],
   ["pictures that nobody looked for", { missingPictures: [image] }, "missingPictures"],

@@ -258,13 +258,22 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     async listConversations(runId) {
       const run = await findRun(runId)
 
-      if (!run?.review) {
+      if (!run) {
         return []
       }
 
-      const { outcome } = await summarizeForReview(run, me, findPicture)
+      const early = (run.earlyApprovals ?? []).flatMap((approval, index) =>
+        describeReviewNote(approval, { id: `approval-${index + 1}`, me, verdict: "approved" })
+      )
 
-      return describeReviewNote(run.review, me, outcome === "rejected" ? "rejected" : "approved")
+      if (!run.review) {
+        return early
+      }
+
+      const { outcome } = await summarizeForReview(run, me, findPicture)
+      const verdict = outcome === "rejected" ? "rejected" : "approved"
+
+      return [...early, ...describeReviewNote(run.review, { id: "review", me, verdict })]
     },
     startConversation: async () => notImplemented("comments"),
     updateConversation: async () => notImplemented("comments"),
@@ -299,7 +308,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const checkout = await readCheckout(run)
 
       if (leavesOpen(run, submission, decisions)) {
-        await saveDecisions(records, run, decisions, checkout, { isFirst: true })
+        await saveDecisions(records, run, decisions, checkout, review)
       } else {
         await saveReview(records, run, decisions, review, checkout)
       }

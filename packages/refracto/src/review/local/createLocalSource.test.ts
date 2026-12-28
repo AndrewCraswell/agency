@@ -248,6 +248,20 @@ describe("the first pictures of a project", () => {
     expect(await source.loadRun("run-1")).toMatchObject({ outcome: "review", counts: { approved: 1, open: 1 } })
   })
 
+  it("keep every note, while the rest stays open", async () => {
+    const { source } = await openRun(onBranch(createChange("card--new"), createChange("menu--open"), broken))
+    await source.submitReview("run-1", { ...approved, note: "The video is known to be slow." })
+    await source.submitReview("run-1", { ...approved, verdicts: { "menu--open": { default: "approved" } } })
+    await source.submitReview("run-1", { ...approved, verdicts: {}, acceptsFailures: true, note: "Done." })
+    const conversations = await source.listConversations("run-1")
+
+    expect(conversations.map(({ id, messages: [message] }) => [id, message?.text])).toEqual([
+      ["approval-1", "The video is known to be slow."],
+      ["review", "Done."]
+    ])
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved" })
+  })
+
   it("count also when one failure is recorded and another problem can’t be", async () => {
     const strict = createChange("menu--open", {
       outcome: {

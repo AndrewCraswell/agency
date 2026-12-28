@@ -1143,7 +1143,7 @@ are, so a run of named stories never counts.
 - **Stories that fail from the start don't stop the rest.** In every other run, a failed story holds back all approvals,
   because it might hide what the change broke. Here there is nothing that it could have broken. So the working pictures are
   approved, and the failures are recorded like [those on main](#failures-that-are-already-on-main), unless someone unchecks that.
-  They then stay open in the same run.
+  They then stay open in the same run, and the approval is saved as `earlyApprovals`, because a review would close the run.
 - **Only a first run can record failures from another branch.** Main has no record yet that could say which of them are new.
 - **Accessibility issues that are there from the start can be ignored in the same dialog.** Each gets the reason "There since
   the first pictures". When someone unchecks that, the stories with those issues stay out of the approval. A story that doesn't allow
