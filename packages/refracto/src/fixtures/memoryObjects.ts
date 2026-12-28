@@ -1,7 +1,7 @@
-import type { ObjectStore, StoredObject } from "../contracts/objectStore.ts"
+import type { DeletableObjects, StoredObject } from "../contracts/objectStore.ts"
 
 /** Stands in for a bucket in the cloud. */
-export function memoryObjects(): ObjectStore {
+export function memoryObjects(): DeletableObjects {
   const objects = new Map<string, StoredObject>()
   let saves = 0
 
@@ -24,6 +24,9 @@ export function memoryObjects(): ObjectStore {
         .flatMap(([key, { version }]) => (key.startsWith(prefix) ? [{ key, version }] : []))
         .toSorted((a, b) => (a.key < b.key ? -1 : 1))
         .slice(0, limit)
+    },
+    async delete(keys) {
+      keys.forEach((key) => objects.delete(key))
     }
   }
 }

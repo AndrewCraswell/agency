@@ -40,6 +40,8 @@ export interface Look {
 export interface ProjectListsOptions extends Omit<ListCompaniesOptions, "person"> {
   /** Looks for runs that the saved states don't have yet. */
   checkRuns(this: void, projectIds: readonly string[]): Promise<void>
+  /** Goes on with deleting the files of projects that are gone. It never rejects. */
+  cleanUp(this: void): Promise<void>
 }
 
 interface TeamWithProjects {
@@ -52,6 +54,7 @@ export function projectLists(options: ProjectListsOptions): ProjectLists {
   async function findCompanies({ person, doLater }: Look) {
     const companies = await listCompanies({ ...options, person })
     doLater(checkAll(companies.flatMap(({ projects }) => projects.map(({ id }) => id))))
+    doLater(options.cleanUp())
 
     return companies
   }

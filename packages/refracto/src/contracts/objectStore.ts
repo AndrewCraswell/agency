@@ -16,6 +16,12 @@ export interface ObjectStore {
   list(prefix: string, limit: number): Promise<readonly ObjectVersion[]>
 }
 
+/** Only a dashboard that deletes whole projects needs this. What runs in CI, or on a farm, never gets it. */
+export interface DeletableObjects extends ObjectStore {
+  /** Names without an object don't matter. */
+  delete(keys: readonly string[]): Promise<void>
+}
+
 export interface ObjectVersion {
   key: string
   /** Changes every time the object is saved with other content. */

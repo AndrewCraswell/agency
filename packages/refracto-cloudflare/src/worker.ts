@@ -6,6 +6,7 @@ import { companyRecords, type D1Database } from "./companyRecords.ts"
 import { withConnectedAccounts } from "./connectedAccounts.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createDashboard, type DashboardOptions } from "./dashboard.ts"
+import { deletedFiles } from "./deletedFiles.ts"
 import { githubSignIn } from "./githubSignIn.ts"
 import { hostedProjects } from "./hostedProjects.ts"
 import { newCompanies } from "./newCompanies.ts"
@@ -167,6 +168,7 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
   const hosts = new Map([github].map((host) => [host.address, host]))
 
   const projects = hostedProjects({ objects, records, members, hosts })
+  const cleanUp = deletedFiles({ objects, records })
 
   const site = openSite(environment, projects.findPlace)
 
@@ -187,8 +189,18 @@ function connectCompanies(environment: Environment & Settings & CompaniesSetting
         ]
       ])
     }),
-    lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site) }),
-    setups: projectSetups({ address, objects, records, members, hosts }),
+    lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site), cleanUp }),
+    setups: projectSetups({
+      address,
+      objects,
+      records,
+      members,
+      hosts,
+      async onDelete(id) {
+        projects.forget(id)
+        await cleanUp()
+      }
+    }),
     details: projectDetails({ records, members, hosts, onChange: projects.forget }),
     companies: newCompanies({ workos, records }),
     async findProject(asked) {

@@ -9,6 +9,7 @@ import { companyRecords, type CompanyRecords } from "./companyRecords.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createCompany } from "./createCompany.ts"
 import { createDashboard } from "./dashboard.ts"
+import { deletedFiles } from "./deletedFiles.ts"
 import { accountAt } from "./fixtures/accounts.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
@@ -137,6 +138,7 @@ function openDashboard() {
   const members = workosMembers(workos)
   const hosts = new Map([[forge.address, forge]])
   const projects = hostedProjects({ objects, records, members, hosts })
+  const cleanUp = deletedFiles({ objects, records })
 
   const site = storybookSite({
     objects,
@@ -162,8 +164,18 @@ function openDashboard() {
       }
     },
     findProject: async (id) => projects.findPages(id ?? shop, site),
-    lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site) }),
-    setups: projectSetups({ address: ORIGIN, objects, records, members, hosts }),
+    lists: projectLists({ members, records, checkRuns: (ids) => projects.checkRuns(ids, site), cleanUp }),
+    setups: projectSetups({
+      address: ORIGIN,
+      objects,
+      records,
+      members,
+      hosts,
+      async onDelete(id) {
+        projects.forget(id)
+        await cleanUp()
+      }
+    }),
     details: projectDetails({ records, members, hosts, onChange: projects.forget }),
     companies: newCompanies({ workos, records })
   })
@@ -892,6 +904,44 @@ describe("the settings of a project", () => {
 
     expect(answer.status).toBe(403)
     expect(await readName()).toBe("shop")
+  })
+})
+
+describe("a deleted project", () => {
+  const filesOf = (company: string, project: string) =>
+    projectObjects(r2Binding(bucket), { organization: company, project }).list("", 50)
+
+  const finishLater = () => Promise.all(later.splice(0))
+
+  it("is gone for everyone at once, and then its files go", async () => {
+    const [others, theirs] = await Promise.all([filesOf(contoso, plans), filesOf(fabrikam, rival)])
+
+    expect(await open("bob", shop)).toBe(200)
+    expect((await send("bob", `/api/projects/${shop}`, "DELETE")).status).toBe(403)
+    expect((await send("eve", `/api/projects/${shop}`, "DELETE")).status).toBe(404)
+    expect(await filesOf(contoso, shop)).not.toEqual([])
+
+    expect((await send("ada", `/api/projects/${shop}`, "DELETE")).status).toBe(204)
+    expect(await Promise.all(["ada", "bob"].map((name) => open(name, shop)))).toEqual([404, 404])
+
+    await finishLater()
+    expect(await filesOf(contoso, shop)).toEqual([])
+    expect(await filesOf(contoso, plans)).toEqual(others)
+    expect(await filesOf(fabrikam, rival)).toEqual(theirs)
+  })
+
+  it("loses what a workflow saves later, once anyone looks at a list", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    await send("ada", `/api/projects/${shop}`, "DELETE")
+    await finishLater()
+
+    const files = projectObjects(r2Binding(bucket), { organization: contoso, project: shop })
+    await runsIn(files).saveRun(run)
+    vi.advanceTimersByTime(24 * 60 * 60_000)
+    await ask("eve", "/api/projects")
+    await finishLater()
+
+    expect(await filesOf(contoso, shop)).toEqual([])
   })
 })
 

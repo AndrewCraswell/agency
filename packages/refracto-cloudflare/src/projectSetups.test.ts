@@ -34,6 +34,9 @@ let objects: ReturnType<typeof r2Binding>
 let setups: ProjectSetups
 let shop: string
 
+/** The projects that the rest of the server heard are gone. */
+let deleted: string[]
+
 /** Everyone's token is their name. */
 let tokens: string[]
 
@@ -49,6 +52,7 @@ beforeEach(async () => {
   repositories = repositoriesWith(FILES)
   objects = r2Binding(memoryBucket())
   tokens = []
+  deleted = []
 
   const forge: RepositoryHost = {
     name: "Forge",
@@ -70,7 +74,8 @@ beforeEach(async () => {
     objects,
     records,
     members: { findRole: async (id) => roles.get(id) ?? null },
-    hosts: new Map([[forge.address, forge]])
+    hosts: new Map([[forge.address, forge]]),
+    onDelete: async (id) => void deleted.push(id)
   })
 
   await records.addOrganization({ id: "contoso", workosId: "org_contoso", name: "Contoso" })
@@ -90,7 +95,7 @@ const filesOf = (project: string) => runsIn(projectObjects(objects, { organizati
 async function ask(name: string, path: string, { method = "GET", isConnected = true } = {}) {
   const accounts = isConnected ? accountAt("forge.example", `@${name}`, name) : new Map()
   const reviewer = { id: name, name, email: `${name}@example.com`, accounts }
-  const answer = await setups.answer(new Request(`${ADDRESS}/api/${path}`, { method }), reviewer)
+  const answer = await setups.answer(new Request(`${ADDRESS}/api/${path}`, { method }), reviewer, () => undefined)
 
   return answer && { status: answer.status, body: answer.status === 204 ? null : await answer.json() }
 }
@@ -242,19 +247,25 @@ describe("deleting a project", () => {
       body: null
     })
     expect(await records.findProject(shop)).toBeNull()
+    expect(deleted).toEqual([shop])
   })
 
-  it.each(["started", "finished"])("doesn't work any more once a run has %s", async (state) => {
+  it.each(["started", "finished"])("only works for admins once a run has %s", async (state) => {
     const runs = filesOf(shop)
     await (state === "started"
       ? runs.started.save({ ...run, isUploadingStorybook: false, hasStopped: false })
       : runs.saveRun(run))
 
-    expect(await ask("ada", `projects/${shop}`, { method: "DELETE" })).toEqual({
-      status: 409,
-      body: { message: "This project has runs now, so it can’t be deleted here." }
+    expect(await ask("bob", `projects/${shop}`, { method: "DELETE" })).toEqual({
+      status: 403,
+      body: { message: "This project has runs now, so only admins can delete it." }
     })
     expect(await records.findProject(shop)).not.toBeNull()
+    expect(deleted).toEqual([])
+
+    expect(await ask("ada", `projects/${shop}`, { method: "DELETE" })).toEqual({ status: 204, body: null })
+    expect(await records.findProject(shop)).toBeNull()
+    expect(deleted).toEqual([shop])
   })
 })
 
