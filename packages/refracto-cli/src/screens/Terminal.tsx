@@ -1,3 +1,4 @@
+import { WebglAddon } from "@xterm/addon-webgl"
 import { Terminal as Xterm } from "@xterm/xterm"
 import "@xterm/xterm/css/xterm.css"
 import { useEffect, useRef } from "react"
@@ -27,12 +28,15 @@ export function Terminal({ text, columns = 100, rows = 24 }: TerminalProps) {
       convertEol: true,
       disableStdin: true,
       fontFamily: "monospace",
-      // A character is 0.6 times as wide as the font is high. Only whole pixels leave no lines between blocks.
+      // A character is 0.6 times as wide as the font is high, so this gives it a whole number of pixels.
       fontSize: 20,
       theme: { background: BACKGROUND, foreground: "#D5DAEC", cursor: BACKGROUND }
     })
 
     terminal.open(place.current)
+    // This draws blocks and lines itself, as most terminals do. The letters of a font leave thin gaps between them. Keeping
+    // what it drew lets a screenshot see it.
+    terminal.loadAddon(new WebglAddon(true))
     terminal.write(text)
 
     return () => terminal.dispose()

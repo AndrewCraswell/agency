@@ -14,13 +14,16 @@ interface Section {
 
 const HELP: Row = ["--help", "Show this help"]
 
-/** Lists every command by what someone wants to do. */
-export async function describeCommands(groups: Readonly<Record<string, Record<string, AnyCommand>>>): Promise<string> {
+/** Lists every command by what someone wants to do, below the opening. */
+export async function describeCommands(
+  groups: Readonly<Record<string, Record<string, AnyCommand>>>,
+  opening: string
+): Promise<string> {
   const sections = await Promise.all(
     Object.entries(groups).map(async ([heading, commands]) => ({ heading, rows: await listCommands(commands) }))
   )
 
-  return joinSections("refracto <command>", "Visual regression testing for Storybook", [
+  return joinSections("refracto <command>", opening, [
     ...sections,
     { heading: "Options for every command", rows: [...listOptions(sharedOptions), HELP] }
   ])

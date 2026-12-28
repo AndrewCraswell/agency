@@ -46,6 +46,9 @@ const GAP = 4
 const LOGO_WIDTH = 12
 const WORD_WIDTH = 62
 
+/** How many columns the intro needs. */
+export const INTRO_WIDTH = BEAM_WIDTH + LOGO_WIDTH + GAP + WORD_WIDTH
+
 /** The line of the beam of light that goes into the logo. */
 const BEAM_LINE = 2
 
