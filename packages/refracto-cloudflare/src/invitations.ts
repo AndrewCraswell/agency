@@ -1,8 +1,8 @@
 import type { CompanyInvitation } from "@better-apps/refracto/review/model"
 import type { WorkOS } from "@workos-inc/node"
+import { holdInvitation, type ClaimRecords } from "./claims.ts"
 import type { CompanyRecords, Invited } from "./companyRecords.ts"
 import { givePlace } from "./givePlace.ts"
-import { holdInvitation } from "./holdInvitation.ts"
 import { answerPage, findInvitation } from "./invitationLink.ts"
 import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
@@ -11,7 +11,7 @@ const EXPIRED = "This invitation has expired. An admin can send you a new one."
 
 export interface InvitationsOptions {
   workos: Pick<WorkOS, "userManagement">
-  records: Pick<CompanyRecords, "acceptInvitation" | "claimInvitation" | "findInvitation" | "releaseInvitation">
+  records: ClaimRecords & Pick<CompanyRecords, "acceptInvitation" | "findInvitation">
 }
 
 /** What someone can do with the link from their email. The token is the secret in it. */
@@ -76,8 +76,9 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
       return holdInvitation(records, {
         id: invited.id,
         refuseGone: () => refuse(410, EXPIRED),
-        async work(newest) {
+        async work(newest, keep) {
           if (found.isPending) {
+            await keep()
             await users.acceptInvitation(newest.id)
           }
 
@@ -85,9 +86,10 @@ export function invitations({ workos, records }: InvitationsOptions): Invitation
 
           // WorkOS gives the role that the email was sent with, and an admin can have chosen another one since.
           if (projectId === null) {
-            await givePlace(workos, { organizationId, userId: person.id, role })
+            await givePlace(workos, { organizationId, userId: person.id, role }, keep)
           }
 
+          await keep()
           await records.acceptInvitation(newest, person)
 
           return Response.json({})
