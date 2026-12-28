@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { readDomain } from "./companyDomains.ts"
 import { MOST_PICTURES } from "./source.ts"
 
 /** Large enough for a screenshot of a whole desktop. */
@@ -48,6 +49,15 @@ export const newProjectSchema = z
     isOpenToEveryone: z.boolean()
   })
   .refine(({ teamIds, isOpenToEveryone }) => isOpenToEveryone || teamIds.length > 0, "Nobody could open this project.")
+
+export const companyChangeSchema = z
+  .object({ name: z.string().trim().min(1), newPeopleRole: z.enum(["reviewer", "viewer"]) })
+  .partial()
+
+/** People can also type an email address or a link, but the app only sends the domain in it. */
+export const newDomainSchema = z.object({
+  name: z.string().refine((name) => readDomain(name).domain === name, "This domain can’t belong to a company.")
+})
 
 export const projectChangeSchema = z
   .object({

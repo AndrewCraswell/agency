@@ -38,6 +38,7 @@ const PAGES = [
   "/settings",
   "/settings?tab=notifications",
   "/settings?tab=accounts",
+  "/settings?tab=company",
   "/settings?tab=reviews",
   "/settings?tab=project",
   "/companies/new",

@@ -9,7 +9,7 @@ import {
   DialogTrigger
 } from "@fluentui/react-components"
 import type { ProjectDetails } from "../../../../../../review/model.ts"
-import { useProjectDialogStyles } from "./projectDialog.styles.ts"
+import { useSettingsDialogStyles } from "../settingsDialog.styles.ts"
 
 export interface OpenToEveryoneDialogProps {
   details: ProjectDetails
@@ -18,7 +18,7 @@ export interface OpenToEveryoneDialogProps {
 }
 
 export function OpenToEveryoneDialog({ details, onConfirm, onClose }: OpenToEveryoneDialogProps) {
-  const classes = useProjectDialogStyles()
+  const classes = useSettingsDialogStyles()
   const { company, repository, isPrivate } = details
 
   return (

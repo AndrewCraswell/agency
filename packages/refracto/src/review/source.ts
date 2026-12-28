@@ -4,6 +4,9 @@ import type {
   Approver,
   AccessibilityOverview,
   CommentPlace,
+  CompanyChange,
+  CompanyDetails,
+  CompanyDomain,
   CompanyProjects,
   ComponentDetails,
   ComponentSummary,
@@ -125,6 +128,13 @@ export interface ReviewSource {
   /** Makes the person its first admin. */
   createCompany(name: string): Promise<{ companyId: string }>
   joinCompany(id: string): Promise<void>
+  /** The company that has the open project. */
+  loadCompany(): Promise<CompanyDetails>
+  updateCompany(change: CompanyChange): Promise<void>
+  /** Starts to look for the record of a domain, such as `contoso.com`. */
+  addDomain(name: string): Promise<CompanyDomain>
+  checkDomain(name: string): Promise<void>
+  removeDomain(name: string): Promise<void>
   acceptInvitation(id: string): Promise<void>
   loadNewProjectOptions(): Promise<NewProjectOptions>
   /** The repositories of an account that the person can see, with the newest changes first. */

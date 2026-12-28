@@ -1,6 +1,16 @@
 import { isString } from "es-toolkit"
 
-const TIME_FIELDS = new Set(["answeredAt", "approvedAt", "changedAt", "createdAt", "resolvedAt", "startedAt", "week"])
+const TIME_FIELDS = new Set([
+  "answeredAt",
+  "approvedAt",
+  "changedAt",
+  "checkedAt",
+  "createdAt",
+  "resolvedAt",
+  "startedAt",
+  "week"
+])
+
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
 

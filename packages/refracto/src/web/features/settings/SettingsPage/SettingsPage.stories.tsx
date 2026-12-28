@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { screen } from "storybook/test"
 import { ADA_ACCOUNT, createDemoSignIn, refuse } from "../../../../../demo/demoSignIn.ts"
+import type { CompanyDetails } from "../../../../review/model.ts"
 import { notImplemented } from "../../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
 import { withoutSignIn, type SignInAnswers } from "../../../../review/withoutSignIn.ts"
@@ -55,6 +56,29 @@ const disconnect: Play = async (context) => {
 }
 
 const projectPage = { url: "/settings?tab=project" }
+
+const companyPage = { url: "/settings?tab=company" }
+
+/** The demo's company, with something else about it. */
+const withCompany = (change: (company: CompanyDetails) => Partial<CompanyDetails>) => ({
+  ...companyPage,
+  source: (demo: ReviewSource) => ({
+    async loadCompany() {
+      const company = await demo.loadCompany()
+
+      return { ...company, ...change(company) }
+    }
+  })
+})
+
+const typeDomain =
+  (domain: string): Play =>
+  async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Add domain" }))
+    await userEvent.type(await screen.findByRole("textbox", { name: "Domain" }), domain)
+  }
+
+const CHECKED_MS_AGO = 5 * 60 * 1000
 
 const openAudience: Play = async ({ canvas, userEvent }) => {
   await userEvent.click(await canvas.findByRole("combobox", { name: "Who can open it" }))
@@ -213,4 +237,94 @@ export const LoadingProject: Story = {
 
 export const ProjectUnavailable: Story = {
   parameters: { url: "/settings?tab=project", source: () => ({ loadProject: failsToAnswer }) }
+}
+
+export const Company: Story = { parameters: companyPage }
+
+export const NoDomainYet: Story = { parameters: withCompany(() => ({ domains: [] })) }
+
+export const DomainNotFound: Story = {
+  parameters: withCompany(({ domains }) => ({
+    domains: domains.map((domain) =>
+      domain.state === "waiting"
+        ? { ...domain, state: "notFound", checkedAt: new Date(Date.now() - CHECKED_MS_AGO).toISOString() }
+        : domain
+    )
+  }))
+}
+
+export const SharedDomain: Story = {
+  parameters: withCompany(({ domains }) => ({
+    domains: domains.map((domain) => ({ ...domain, isShared: domain.state === "verified" }))
+  }))
+}
+
+export const CompanyToLookAt: Story = { parameters: withCompany(() => ({ canChange: false })) }
+
+export const RenamingTheCompany: Story = {
+  parameters: companyPage,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Rename the company" }))
+    await screen.findByRole("dialog", { name: "Rename the company" })
+  }
+}
+
+export const AddingADomain: Story = { parameters: companyPage, play: typeDomain("contoso-travel.com") }
+
+export const AddressAnyoneCanHave: Story = {
+  parameters: companyPage,
+  play: async (context) => {
+    await typeDomain("gmail.com")(context)
+    await context.userEvent.click(screen.getByRole("button", { name: "Next" }))
+    await screen.findByText(/^Anyone can have a gmail.com address/)
+  }
+}
+
+export const RecordToAdd: Story = {
+  parameters: companyPage,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Show the record for contoso-air.com" }))
+    await screen.findByText("Looking for the record. You can close this.")
+  }
+}
+
+export const RecordFound: Story = {
+  parameters: {
+    ...companyPage,
+    source: (demo: ReviewSource) => ({
+      // It is there by the time someone looks for it.
+      async addDomain(name: string) {
+        const domain = await demo.addDomain(name)
+        await demo.checkDomain(name)
+
+        return { ...domain, state: "verified", record: null }
+      }
+    })
+  },
+  play: async (context) => {
+    await typeDomain("contoso-travel.com")(context)
+    await context.userEvent.click(screen.getByRole("button", { name: "Next" }))
+    await screen.findByRole("dialog", { name: "contoso-travel.com is verified" })
+  }
+}
+
+export const RemovingADomain: Story = {
+  parameters: companyPage,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "More for contoso.com" }))
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove" }))
+    await screen.findByRole("dialog", { name: "Remove contoso.com?" })
+  }
+}
+
+export const LoadingCompany: Story = {
+  parameters: { ...companyPage, source: () => ({ loadCompany: neverAnswers }) }
+}
+
+export const CompanyUnavailable: Story = {
+  parameters: { ...companyPage, source: () => ({ loadCompany: failsToAnswer }) }
+}
+
+export const CompanyNotAvailableYet: Story = {
+  parameters: { ...companyPage, source: () => ({ loadCompany: async () => notImplemented("companySettings") }) }
 }
