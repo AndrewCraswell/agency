@@ -117,24 +117,27 @@ export function withTerminals({ signIn, address, secret, workos, database }: Ter
   /** The terminal asks this again and again, until someone has answered. */
   async function handOver(request: Request): Promise<Response> {
     const { data } = terminalSecretSchema.safeParse(await readJson(request))
-    const taken = data ? await records.take(await fingerprint("terminal secret", data.secret)) : null
 
-    if (!taken) {
+    if (!data) {
       return refuseFor("expired")
     }
 
-    if (taken.state === "waiting") {
+    // Each time makes a new one, and only the one that is handed over counts. So none waits anywhere for the terminal.
+    const token = `${TOKEN_START}${createSecret()}`
+    const endsAt = new Date(Date.now() + TOKEN_LIFE_MS)
+
+    const state = await records.handOver(await fingerprint("terminal secret", data.secret), {
+      id: await fingerprint("terminal token", token),
+      endsAt
+    })
+
+    if (state === "waiting") {
       return Response.json({}, { status: 202 })
     }
 
-    if (taken.state !== "approved") {
-      return refuseFor(taken.state)
+    if (state !== "approved") {
+      return refuseFor(state ?? "expired")
     }
-
-    // It is made only now, so it never waits anywhere for the terminal.
-    const token = `${TOKEN_START}${createSecret()}`
-    const endsAt = new Date(Date.now() + TOKEN_LIFE_MS)
-    await records.addTerminal({ id: await fingerprint("terminal token", token), userId: taken.userId, endsAt })
 
     return answerWith<TerminalToken>({ token, endsAt: endsAt.toISOString() })
   }

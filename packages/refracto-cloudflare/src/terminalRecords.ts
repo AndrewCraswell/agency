@@ -1,5 +1,5 @@
 import type { TerminalComputer } from "@better-apps/refracto/review/terminalSignIn"
-import { and, eq, gt, inArray, lte } from "drizzle-orm"
+import { and, eq, gt, inArray, lte, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import type { D1Database } from "./companyRecords.ts"
 import { terminals, terminalSignIns } from "./database/schema.ts"
@@ -17,9 +17,6 @@ interface FoundSignIn extends TerminalComputer {
   endsAt: Date
 }
 
-/** What a terminal finds when it asks whether someone has answered. */
-type Taken = { state: "approved"; userId: string } | { state: Exclude<SignInState, "approved"> }
-
 /**
  * Keeps the terminals where someone is signed in, and the ones that wait for it. Everything secret comes in here as a
  * fingerprint. What has ended is never found, even when nobody has deleted it yet.
@@ -29,10 +26,12 @@ export interface TerminalRecords {
   findByCode(code: string): Promise<FoundSignIn | null>
   /** Works once for each code. Returns whether this was the first answer. */
   answer(code: string, userId: string, isApproved: boolean): Promise<boolean>
-  /** Tells once who said yes. Returns null when nothing waits under this ID any more. */
-  take(id: string): Promise<Taken | null>
+  /**
+   * Makes this the terminal of whoever said yes. That works once, and all in one step, so `removeTerminalsOf` finds either the
+   * approval or the terminal. Returns "approved" only when there is a terminal now, and null when nothing waits any more.
+   */
+  handOver(id: string, terminal: Omit<typeof terminals.$inferSelect, "userId">): Promise<SignInState | null>
   stop(id: string): Promise<void>
-  addTerminal(terminal: typeof terminals.$inferInsert): Promise<void>
   findUser(terminalId: string): Promise<string | null>
   removeTerminal(terminalId: string): Promise<void>
   removeTerminalsOf(userId: string): Promise<void>
@@ -71,31 +70,35 @@ export function terminalRecords(database: D1Database): TerminalRecords {
 
       return answered.length > 0
     },
-    async take(id) {
+    async handOver(id, terminal) {
       const isThis = and(eq(terminalSignIns.id, id), isOpen())
+      const isApproved = and(isThis, eq(terminalSignIns.state, "approved"))
 
-      const [[approved], [left]] = await orm.batch([
+      const [added, , [left]] = await orm.batch([
         orm
-          .delete(terminalSignIns)
-          .where(and(isThis, eq(terminalSignIns.state, "approved")))
-          .returning({ userId: terminalSignIns.userId }),
+          .insert(terminals)
+          .select(
+            orm
+              .select({
+                id: sql<string>`${terminal.id}`.as("id"),
+                userId: terminalSignIns.userId,
+                endsAt: sql<Date>`${terminal.endsAt.getTime()}`.as("ends_at")
+              })
+              .from(terminalSignIns)
+              .where(isApproved)
+          )
+          .returning({ id: terminals.id }),
+        orm.delete(terminalSignIns).where(isApproved),
         orm.select({ state: terminalSignIns.state }).from(terminalSignIns).where(isThis)
       ])
 
-      if (approved?.userId) {
-        return { state: "approved", userId: approved.userId }
-      }
-
-      return left && left.state !== "approved" ? { state: left.state } : null
+      return added.length > 0 ? "approved" : (left?.state ?? null)
     },
     async stop(id) {
       await orm
         .update(terminalSignIns)
         .set({ state: "stopped", userId: null })
         .where(and(eq(terminalSignIns.id, id), inArray(terminalSignIns.state, ["waiting", "approved"])))
-    },
-    async addTerminal(terminal) {
-      await orm.insert(terminals).values(terminal)
     },
     async findUser(terminalId) {
       const [found] = await orm

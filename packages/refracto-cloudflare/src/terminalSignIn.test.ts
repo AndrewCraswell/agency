@@ -459,6 +459,25 @@ describe("a token", () => {
     expect(await readStatus(another)).toBe(401)
   })
 
+  it("isn't left over when all are taken back while a terminal comes for it", async () => {
+    const { secret, code } = await startSignIn()
+    await answerCode(browser, code)
+    const runAll = database.batch.bind(database)
+
+    vi.spyOn(database, "batch").mockImplementationOnce(async (statements) => {
+      const answers = await runAll(statements)
+      // The approval is used up, and the terminal hasn't heard back yet.
+      await askWith(token, "/auth/terminals", { method: "DELETE" })
+
+      return answers
+    })
+
+    const late: TerminalToken = await (await fetchToken(secret)).json()
+
+    expect(await readStatus(late.token)).toBe(401)
+    expect(await readTokens()).toEqual([])
+  })
+
   it("can't say yes to another terminal", async () => {
     const { code } = await startSignIn()
 
