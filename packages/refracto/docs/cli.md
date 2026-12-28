@@ -363,5 +363,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 8 | `projects`, `organizations`, `teams`, and `people` | Waits for 5. The server parts for teams and people are built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
 
+`init` came with the onboarding, and is built.
+
 After number 7, a person or an agent can do a whole review without the browser. Numbers 8 and 9 can come one command at a
 time.

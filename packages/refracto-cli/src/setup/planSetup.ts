@@ -1,0 +1,236 @@
+import { readFile } from "node:fs/promises"
+import path from "node:path"
+import { fileExists } from "@better-apps/refracto/adapters/files"
+import { CommandError } from "@better-apps/refracto/commandError"
+import { findPackageManager, type PackageManager } from "@better-apps/refracto/project/packageManager"
+import { runCommand } from "@better-apps/refracto/project/processes"
+import { hasJobFor } from "@better-apps/refracto/review/findJob"
+import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
+import { joinLines, writeWorkflow } from "@better-apps/refracto/review/writeWorkflow"
+import { z } from "zod"
+
+/** It talks to the browser in the image, so it has to be this version. */
+const PLAYWRIGHT_VERSION = "~1.62.0"
+
+/** What each package is added as. */
+const PACKAGES = new Map([
+  ["@better-apps/refracto", "@better-apps/refracto"],
+  ["@better-apps/refracto-cli", "@better-apps/refracto-cli"],
+  ["@better-apps/refracto-container", "@better-apps/refracto-container"],
+  ["playwright", `playwright@${PLAYWRIGHT_VERSION}`]
+])
+
+const CONFIG_FILES = ["refracto.config.ts", "refracto.config.mts", "refracto.config.js", "refracto.config.mjs"]
+
+const CONFIG = `import { defineConfig } from "@better-apps/refracto"
+import { containerRunner } from "@better-apps/refracto-container"
+
+export default defineConfig({
+  runner: containerRunner()
+})
+`
+
+const packageSchema = z.object({
+  packageManager: z.string().optional(),
+  workspaces: z.unknown().optional(),
+  dependencies: z.record(z.string(), z.string()).default({}),
+  devDependencies: z.record(z.string(), z.string()).default({})
+})
+
+type PackageFile = z.output<typeof packageSchema>
+
+/** A file to write. `path` starts at the top of the repository, and always has forward slashes. */
+export interface SetupFile {
+  path: string
+  /** Null when the repository has what it needs. */
+  content: string | null
+}
+
+export interface SetupPlan {
+  /** The top of the repository. */
+  root: string
+  /** The project's folder in it. Empty when it is the whole repository. */
+  folder: string
+  manager: PackageManager
+  /** Which packages are missing. */
+  packages: readonly string[]
+  isWorkspaceRoot: boolean
+  config: SetupFile
+  workflow: SetupFile
+  /** The version of Playwright that the project has, when it doesn't fit. */
+  wrongPlaywright: string | null
+}
+
+/** Finds the top of the repository that a folder is in. */
+export async function findRepository(folder: string): Promise<string> {
+  const root = await readGit(folder, "rev-parse", "--show-toplevel")
+
+  if (root === null) {
+    throw new CommandError(
+      "This folder isn't in a Git repository. Refracto keeps the approved pictures with your code.",
+      {
+        code: "repositoryNeeded",
+        next: "git init",
+        nextReason: "Start a repository here"
+      }
+    )
+  }
+
+  return path.resolve(root)
+}
+
+/** Lists the folders that have a Storybook, except for those that Git ignores. */
+export async function findStorybooks(root: string): Promise<string[]> {
+  const files = await readGit(
+    root,
+    "-c",
+    "core.quotePath=false",
+    "ls-files",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+    "--",
+    ":(glob)**/.storybook/main.*"
+  )
+
+  const folders = (files ?? "").split("\n").filter(Boolean)
+
+  return [...new Set(folders.map((file) => file.replace(/\/?\.storybook\/main\.[^/]+$/, "")))].toSorted()
+}
+
+/**
+ * Picks the Storybooks that someone in this folder can mean. That is the one it belongs to, or else those below it, or else
+ * all of them.
+ */
+export function chooseNear(storybooks: readonly string[], folder: string): readonly string[] {
+  const own = storybooks
+    .filter((storybook) => isInside(folder, storybook))
+    .toSorted((first, second) => second.length - first.length)
+
+  if (own[0] !== undefined) {
+    return [own[0]]
+  }
+
+  const below = storybooks.filter((storybook) => isInside(storybook, folder))
+
+  return below.length > 0 ? below : storybooks
+}
+
+const isInside = (folder: string, parent: string) =>
+  parent === "" || folder === parent || folder.startsWith(`${parent}/`)
+
+/** Finds out what a project has already, and what it needs. Changes nothing. */
+export async function planSetup(root: string, folder: string): Promise<SetupPlan> {
+  const project = path.join(root, folder)
+
+  const [own, top, manager, mainBranch, existing, configs] = await Promise.all([
+    readPackage(project),
+    readPackage(root),
+    findPackageManager(project),
+    findMainBranch(root),
+    readText(path.join(root, WORKFLOW_PATH)),
+    Promise.all(CONFIG_FILES.map(async (name) => ((await fileExists(path.join(project, name))) ? name : null)))
+  ])
+
+  if (!own) {
+    throw new CommandError(`There is no package.json next to the Storybook in ${folder || "this repository"}.`, {
+      code: "projectNeeded"
+    })
+  }
+
+  const installed = { ...top?.dependencies, ...top?.devDependencies, ...own.dependencies, ...own.devDependencies }
+  const config = configs.find((name) => name !== null)
+  const hasModernYarn = manager.name === "yarn" && (await isModernYarn(root, top))
+  const playwright = installed["playwright"]
+
+  return {
+    root,
+    folder,
+    manager,
+    packages: [...PACKAGES].flatMap(([name, wanted]) => (name in installed ? [] : [wanted])),
+    isWorkspaceRoot: folder === "" && !hasModernYarn && (await isWorkspace(root, own)),
+    config: {
+      path: path.posix.join(folder, config ?? CONFIG_FILES[0]!),
+      content: config === undefined ? CONFIG : null
+    },
+    workflow: {
+      path: WORKFLOW_PATH,
+      content:
+        existing !== null && hasJobFor(existing, folder)
+          ? null
+          : joinLines(
+              writeWorkflow({
+                folder,
+                mainBranch,
+                // The published workflow can't send its runs to a dashboard yet.
+                dashboardUrl: null,
+                captureOn: null,
+                existing,
+                ...describeInstall(manager, hasModernYarn)
+              })
+            )
+    },
+    wrongPlaywright: playwright !== undefined && !fitsPlaywright(playwright) ? playwright : null
+  }
+}
+
+/** The workflow installs by itself with pnpm and npm. */
+function describeInstall({ name }: PackageManager, hasModernYarn: boolean) {
+  if (name === "bun") {
+    return { install: "bun install --frozen-lockfile" }
+  }
+
+  if (name !== "yarn") {
+    return {}
+  }
+
+  return hasModernYarn
+    ? { install: "corepack enable && yarn install --immutable", beforeBuild: "corepack enable" }
+    : { install: "yarn install --frozen-lockfile" }
+}
+
+/** From version 2 on, Yarn has other options. */
+async function isModernYarn(root: string, top: PackageFile | null): Promise<boolean> {
+  const [, version] = /^yarn@(\d+)/.exec(top?.packageManager ?? "") ?? []
+
+  return version === undefined ? fileExists(path.join(root, ".yarnrc.yml")) : Number(version) > 1
+}
+
+async function isWorkspace(root: string, own: PackageFile): Promise<boolean> {
+  return own.workspaces !== undefined || (await fileExists(path.join(root, "pnpm-workspace.yaml")))
+}
+
+/** A version that comes from somewhere else, such as `catalog:`, can't be checked here. */
+function fitsPlaywright(version: string): boolean {
+  const [, major, minor] = /^[~^]?(\d+)\.(\d+)/.exec(version) ?? []
+
+  return major === undefined || PLAYWRIGHT_VERSION.startsWith(`~${major}.${minor}.`)
+}
+
+/** The branch that pull requests go into. */
+async function findMainBranch(root: string): Promise<string> {
+  const remote = await readGit(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+
+  if (remote) {
+    return remote.replace(/^origin\//, "")
+  }
+
+  const branches = (await readGit(root, "show-ref", "--heads"))?.split("\n") ?? []
+  const usual = ["main", "master"].find((name) => branches.some((line) => line.endsWith(` refs/heads/${name}`)))
+
+  return usual ?? ((await readGit(root, "branch", "--show-current")) || "main")
+}
+
+async function readPackage(folder: string): Promise<PackageFile | null> {
+  const content = await readText(path.join(folder, "package.json"))
+
+  return content === null ? null : packageSchema.parse(JSON.parse(content))
+}
+
+const readText = (file: string) => readFile(file, "utf8").catch(() => null)
+
+async function readGit(folder: string, ...args: string[]): Promise<string | null> {
+  const { code, output } = await runCommand("git", args, folder)
+
+  return code === 0 ? output.trim() : null
+}

@@ -4,11 +4,11 @@ import { useClipboard } from "@mantine/hooks"
 import { useNavigate } from "@tanstack/react-router"
 import type { ProjectSetup } from "../../../../../review/model.ts"
 import { WORKFLOW_PATH } from "../../../../../review/workflowPath.ts"
+import { joinLines, type WorkflowLine } from "../../../../../review/writeWorkflow.ts"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { useSetupPageStyles } from "../SetupPage.styles.ts"
 import { isComplete, workflowEditorUrl } from "../SetupPage.utils.ts"
 import { useSetupChoice } from "../useSetupChoice.ts"
-import { joinLines, type WorkflowLine } from "../workflow/writeWorkflow.ts"
 import { CodeFile } from "./CodeFile.tsx"
 import { useWorkflowFileStyles } from "./WorkflowFile.styles.ts"
 
@@ -17,7 +17,7 @@ export interface WorkflowFileProps {
   lines: WorkflowLine[]
 }
 
-const TERMINAL_COMMAND = "npx @better-apps/refracto init"
+const TERMINAL_COMMAND = "npx @better-apps/refracto-cli init"
 
 /** How many lines to show above a new job, so that people find its place. */
 const LINES_BEFORE = 2

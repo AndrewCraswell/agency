@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test"
+import { joinLines } from "../../../../review/writeWorkflow.ts"
 import { describeWorkflow, isComplete, workflowEditorUrl } from "./SetupPage.utils.ts"
-import { joinLines } from "./workflow/writeWorkflow.ts"
 
 const SETUP = {
   id: "booking",

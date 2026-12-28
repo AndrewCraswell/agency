@@ -11,9 +11,14 @@ export interface WorkflowOptions {
   /** Empty for the top of the repository. */
   folder: string
   mainBranch: string
-  dashboardUrl: string
+  /** Null when the runs stay on GitHub. */
+  dashboardUrl: string | null
   /** "refracto" for Refracto's machines, or the address of someone's own. Null for those of GitHub. */
   captureOn: string | null
+  /** What installs the packages, where the workflow can't tell. */
+  install?: string
+  /** What has to run each time before the Storybook is built. */
+  beforeBuild?: string
   /** The file as it is in the repository. Null when there is none. */
   existing: string | null
 }
@@ -65,7 +70,8 @@ function writeNewFile(options: WorkflowOptions): WorkflowLine[] {
     "",
     "permissions:",
     "  contents: read",
-    "  id-token: write",
+    // The dashboard knows by it which repository a run comes from.
+    ...(options.dashboardUrl ? ["  id-token: write"] : []),
     "",
     "jobs:"
   ]
@@ -73,14 +79,26 @@ function writeNewFile(options: WorkflowOptions): WorkflowLine[] {
   return [...start.map(plain), ...writeJob(options, nameJob(options.folder, []), USUAL_INDENT)]
 }
 
-function writeJob({ folder, dashboardUrl, captureOn }: WorkflowOptions, name: string, indent: string): WorkflowLine[] {
+function writeJob(options: WorkflowOptions, name: string, indent: string): WorkflowLine[] {
+  const { folder, dashboardUrl, captureOn, install, beforeBuild } = options
+
+  const settings = [
+    ["folder", folder],
+    ["install", install],
+    ["before-build", beforeBuild],
+    ["dashboard", dashboardUrl],
+    ["capture-on", captureOn]
+  ] as const
+
+  const lines = settings.flatMap(([key, value]) =>
+    value ? [{ text: `${indent.repeat(3)}${key}: ${quote(value)}`, isMarked: key === "capture-on" }] : []
+  )
+
   return [
     plain(`${indent}${name}:`),
     plain(`${indent.repeat(2)}uses: ${ACTION}`),
-    plain(`${indent.repeat(2)}with:`),
-    ...(folder ? [plain(`${indent.repeat(3)}folder: ${quote(folder)}`)] : []),
-    plain(`${indent.repeat(3)}dashboard: ${quote(dashboardUrl)}`),
-    ...(captureOn ? [{ text: `${indent.repeat(3)}capture-on: ${quote(captureOn)}`, isMarked: true }] : [])
+    ...(lines.length > 0 ? [plain(`${indent.repeat(2)}with:`)] : []),
+    ...lines
   ]
 }
 
