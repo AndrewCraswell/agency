@@ -51,7 +51,7 @@ it("puts two pixels into each character without a way to draw pictures", () => {
   const drawn = drawPicture(
     paint(2, 4, (_x, y) => (y % 2 === 0 ? RED : BLUE)),
     { columns: 2, rows: 2 },
-    { pictures: "blocks", character }
+    { background: "dark", pictures: "blocks", character }
   )
 
   const character2 = "\u001B[38;2;255;0;0;48;2;0;0;255m▀"
@@ -62,7 +62,7 @@ it("puts two pixels into each character without a way to draw pictures", () => {
 
 it("draws a picture as Sixel in as many pixels as its characters have", () => {
   const picture = paint(40, 40, (x) => (x < 20 ? RED : BLUE))
-  const drawn = drawPicture(picture, { columns: 4, rows: 2 }, { pictures: "sixel", character })
+  const drawn = drawPicture(picture, { columns: 4, rows: 2 }, { background: "dark", pictures: "sixel", character })
 
   // Two colors, seven bands of six rows, and in each band half a line of one color and half a line of the other.
   const band = "#0!20~!20?$#1!20?!20~"
@@ -74,7 +74,7 @@ it("draws a picture as Sixel in as many pixels as its characters have", () => {
 
 it("sends a Kitty picture in parts, and says only in the first one what it is", () => {
   const picture = paint(100, 100, () => RED)
-  const drawn = drawPicture(picture, { columns: 10, rows: 5 }, { pictures: "kitty", character })
+  const drawn = drawPicture(picture, { columns: 10, rows: 5 }, { background: "dark", pictures: "kitty", character })
   const parts = "code" in drawn ? drawn.code.split("\u001B_G").slice(1) : []
 
   expect(parts).toHaveLength(10)

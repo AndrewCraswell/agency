@@ -41,6 +41,8 @@ const WORD = [
   "##......######...##....##......######...#####.....###..#####.."
 ]
 
+export const LOGO_PIXELS = LOGO.map((row) => row.split("").map((pixel): Pixel => LOGO_COLORS.get(pixel) ?? null))
+
 const BEAM_WIDTH = 8
 const GAP = 4
 const LOGO_WIDTH = 12
@@ -54,7 +56,7 @@ const BEAM_LINE = 2
 
 /** Shows the logo, which takes white light apart into the colors of the name. */
 export function drawIntro(version: string): string {
-  const logo = paintPixels(LOGO.map((row) => row.split("").map((pixel): Pixel => LOGO_COLORS.get(pixel) ?? null)))
+  const logo = paintPixels(LOGO_PIXELS)
 
   const word = paintPixels(
     WORD.map((row) =>
