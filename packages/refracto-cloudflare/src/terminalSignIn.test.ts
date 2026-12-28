@@ -5,11 +5,9 @@ import type { TerminalStart, TerminalToken } from "@better-apps/refracto/review/
 import type { WorkOS } from "@workos-inc/node"
 import { createEmulator, type Emulator } from "@workos/emulate"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
-import { companyPages } from "./companyPages.ts"
-import { companyRecords, type CompanyRecords, type D1Database } from "./companyRecords.ts"
 import { withConnectedAccounts } from "./connectedAccounts.ts"
 import { connectWorkos } from "./connectWorkos.ts"
-import { createCompany } from "./createCompany.ts"
+import { createOrganization } from "./createOrganization.ts"
 import { createDashboard } from "./dashboard.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
@@ -17,6 +15,8 @@ import { openBrowser as openBrowserAt } from "./fixtures/openBrowser.ts"
 import { repositoriesWith } from "./fixtures/repositories.ts"
 import { run } from "./fixtures/shopRun.ts"
 import { hostedProjects } from "./hostedProjects.ts"
+import { organizationPages } from "./organizationPages.ts"
+import { organizationRecords, type OrganizationRecords, type D1Database } from "./organizationRecords.ts"
 import { r2Binding } from "./r2Binding.ts"
 import { sharedRenewals } from "./sharedRenewals.ts"
 import { storybookSite } from "./storybookSite.ts"
@@ -34,7 +34,7 @@ const SIGNED_OUT = { message: "You’re signed out. Reload the page to sign in."
 let emulator: Emulator
 let workos: WorkOS
 let database: D1Database
-let records: CompanyRecords
+let records: OrganizationRecords
 let bucket: ReturnType<typeof memoryBucket>
 let dashboard: ReturnType<typeof createDashboard>
 let people: Map<string, string>
@@ -80,7 +80,7 @@ function openDashboard(secret = SECRET) {
       })
     }),
     findProject: async (id) => (id ? projects.findPages(id, site) : null),
-    company: companyPages({ workos, records, members })
+    organization: organizationPages({ workos, records, members })
   })
 }
 
@@ -184,11 +184,11 @@ beforeEach(async () => {
     server: { apiHostname: "localhost", port: Number(new URL(emulator.url).port), https: false }
   })
   database = await memoryDatabase()
-  records = companyRecords(database)
+  records = organizationRecords(database)
   bucket = memoryBucket()
   people = new Map()
 
-  const contoso = await createCompany({ workos, records, name: "Contoso", founderId: await addPerson("ada") })
+  const contoso = await createOrganization({ workos, records, name: "Contoso", founderId: await addPerson("ada") })
   await addPerson("kim")
   const place = { host: forge.address, repositoryId: "shop", repository: "git/shop", folder: "" }
   shop = (await records.addProject({ organizationId: contoso, name: "shop", ...place, isOpenToEveryone: true }))!
@@ -499,7 +499,7 @@ describe("a token", () => {
 })
 
 describe("what someone may do with a token", () => {
-  const company = () => `/projects/${shop}/api/company`
+  const organization = () => `/projects/${shop}/api/organization`
 
   const review = (token: string) =>
     askWith(token, `/projects/${shop}/api/runs/${run.id}/review`, {
@@ -513,18 +513,18 @@ describe("what someone may do with a token", () => {
     const kim = await signInWithTerminal(await signInWithBrowser("kim"))
 
     expect((await askWith(ada, `/projects/${shop}/api/runs`)).status).toBe(200)
-    expect((await askWith(ada, company())).status).toBe(200)
+    expect((await askWith(ada, organization())).status).toBe(200)
     // Without the address of a website, this would be refused for a browser. Here, only the account is missing.
     expect(await (await review(ada)).json()).toMatchObject({ reason: "notConnected" })
 
     expect((await askWith(kim, `/projects/${shop}/api/runs`)).status).toBe(404)
-    expect((await askWith(kim, company())).status).toBe(404)
+    expect((await askWith(kim, organization())).status).toBe(404)
     expect((await review(kim)).status).toBe(404)
   })
 
   it("ends at once for someone whom an admin has removed", async () => {
     const token = await signInWithTerminal(await signInWithBrowser("ada"))
-    expect((await askWith(token, company())).status).toBe(200)
+    expect((await askWith(token, organization())).status).toBe(200)
 
     await database
       .prepare(
@@ -533,7 +533,7 @@ describe("what someone may do with a token", () => {
       .bind(people.get("ada")!, emailOf("ada"))
       .run()
 
-    expect((await askWith(token, company())).status).toBe(404)
+    expect((await askWith(token, organization())).status).toBe(404)
     expect((await review(token)).status).toBe(404)
     dashboard = openDashboard()
     expect((await askWith(token, `/projects/${shop}/api/runs`)).status).toBe(404)

@@ -3,18 +3,18 @@ import type { RepositoryFolder } from "../../../review/listFolders.ts"
 import type {
   AccessibilityOverview,
   Approver,
-  CompanyChange,
-  CompanyDetails,
-  CompanyDomain,
-  CompanyPeople,
-  CompanyProjects,
-  CompanyTeamDetails,
-  CompanyTeams,
+  OrganizationChange,
+  OrganizationDetails,
+  OrganizationDomain,
+  OrganizationPeople,
+  OrganizationProjects,
+  OrganizationTeamDetails,
+  OrganizationTeams,
   ComponentDetails,
   ComponentSummary,
   Conversation,
   EmailSettings,
-  NewCompanyOptions,
+  NewOrganizationOptions,
   NewProjectOptions,
   Notice,
   OpensTo,
@@ -45,7 +45,7 @@ import type {
   ListedRepository
 } from "../../../review/model.ts"
 import type {
-  CompanyPersonChange,
+  OrganizationPersonChange,
   ConversationChange,
   MessageChange,
   NewConversation,
@@ -62,9 +62,9 @@ import { projectAddress } from "../projectAddress.ts"
 const conversationUrl = (runId: string, conversationId: string) => `/runs/${runId}/conversations/${conversationId}`
 
 /** Projects say which teams they have, and whom they are open to. */
-const TEAM_CHANGES = ["CompanyPeople", "NewProject", "ProjectDetails", "Runs", "Teams"] as const
+const TEAM_CHANGES = ["OrganizationPeople", "NewProject", "ProjectDetails", "Runs", "Teams"] as const
 
-const personPath = (id: string) => `/company/people/${encodeURIComponent(id)}`
+const personPath = (id: string) => `/organization/people/${encodeURIComponent(id)}`
 const teamPath = (id: string) => `/teams/${encodeURIComponent(id)}`
 
 /** Everything the app reads from the review server and sends to it. */
@@ -73,8 +73,8 @@ export const reviewApi = createApi({
   baseQuery: fetchBaseQuery({ baseUrl: `${projectAddress}/api` }),
   tagTypes: [
     "Accessibility",
-    "Company",
-    "CompanyPeople",
+    "Organization",
+    "OrganizationPeople",
     "Components",
     "Conversations",
     "EmailSettings",
@@ -89,7 +89,7 @@ export const reviewApi = createApi({
   ],
   refetchOnFocus: true,
   endpoints: (build) => ({
-    getProjects: build.query<readonly CompanyProjects[], string>({
+    getProjects: build.query<readonly OrganizationProjects[], string>({
       query: (text) => ({ url: "/projects", params: text ? { text } : undefined }),
       providesTags: ["Runs"]
     }),
@@ -97,17 +97,17 @@ export const reviewApi = createApi({
       query: (id) => `/projects/teams/${encodeURIComponent(id)}`,
       providesTags: ["Runs"]
     }),
-    getNewCompanyOptions: build.query<NewCompanyOptions, string | null>({
-      query: (invitation) => ({ url: "/new-company", params: invitation ? { invitation } : undefined }),
+    getNewOrganizationOptions: build.query<NewOrganizationOptions, string | null>({
+      query: (invitation) => ({ url: "/new-organization", params: invitation ? { invitation } : undefined }),
       // Someone who comes back can have another invitation by then.
       keepUnusedDataFor: 0
     }),
-    createCompany: build.mutation<{ companyId: string }, string>({
-      query: (name) => ({ url: "/companies", method: "POST", body: { name } }),
+    createOrganization: build.mutation<{ organizationId: string }, string>({
+      query: (name) => ({ url: "/organizations", method: "POST", body: { name } }),
       invalidatesTags: ["Runs", "NewProject", "Teams"]
     }),
-    joinCompany: build.mutation<void, string>({
-      query: (id) => ({ url: `/companies/${encodeURIComponent(id)}/join`, method: "POST", body: {} }),
+    joinOrganization: build.mutation<void, string>({
+      query: (id) => ({ url: `/organizations/${encodeURIComponent(id)}/join`, method: "POST", body: {} }),
       invalidatesTags: ["Runs", "NewProject", "Teams"]
     }),
     acceptInvitation: build.mutation<void, string>({
@@ -199,7 +199,7 @@ export const reviewApi = createApi({
     }),
     findPeople: build.query<PeopleSearch, string>({
       query: (text) => ({ url: "/people", params: { text } }),
-      providesTags: ["CompanyPeople"]
+      providesTags: ["OrganizationPeople"]
     }),
     getPerson: build.query<SomeoneDetails, string>({ query: (id) => `/people/${encodeURIComponent(id)}` }),
     getGroup: build.query<PeopleGroupDetails, string>({ query: (id) => `/groups/${encodeURIComponent(id)}` }),
@@ -294,30 +294,36 @@ export const reviewApi = createApi({
       query: () => "/project/details",
       providesTags: ["ProjectDetails"]
     }),
-    getCompany: build.query<CompanyDetails, void>({ query: () => "/company", providesTags: ["Company"] }),
-    updateCompany: build.mutation<void, CompanyChange>({
-      query: (body) => ({ url: "/company", method: "PATCH", body }),
-      // Projects say which company they are in.
-      invalidatesTags: ["Company", "CompanyPeople", "NewProject", "ProjectDetails", "Runs", "Teams"],
+    getOrganization: build.query<OrganizationDetails, void>({
+      query: () => "/organization",
+      providesTags: ["Organization"]
+    }),
+    updateOrganization: build.mutation<void, OrganizationChange>({
+      query: (body) => ({ url: "/organization", method: "PATCH", body }),
+      // Projects say which organization they are in.
+      invalidatesTags: ["Organization", "OrganizationPeople", "NewProject", "ProjectDetails", "Runs", "Teams"],
       onQueryStarted(change, { dispatch, queryFulfilled }) {
         const update = dispatch(
-          reviewApi.util.updateQueryData("getCompany", undefined, (company) => ({ ...company, ...change }))
+          reviewApi.util.updateQueryData("getOrganization", undefined, (organization) => ({
+            ...organization,
+            ...change
+          }))
         )
 
         queryFulfilled.catch(update.undo)
       }
     }),
-    addDomain: build.mutation<CompanyDomain, string>({
-      query: (name) => ({ url: "/company/domains", method: "POST", body: { name } }),
+    addDomain: build.mutation<OrganizationDomain, string>({
+      query: (name) => ({ url: "/organization/domains", method: "POST", body: { name } }),
       async onQueryStarted(_, { dispatch, queryFulfilled }) {
         try {
           const { data: added } = await queryFulfilled
 
           // The dialog goes on with the record of the new domain right away.
           dispatch(
-            reviewApi.util.updateQueryData("getCompany", undefined, (company) => ({
-              ...company,
-              domains: [...company.domains, added]
+            reviewApi.util.updateQueryData("getOrganization", undefined, (organization) => ({
+              ...organization,
+              domains: [...organization.domains, added]
             }))
           )
         } catch {
@@ -326,19 +332,19 @@ export const reviewApi = createApi({
       }
     }),
     checkDomain: build.mutation<void, string>({
-      query: (name) => ({ url: `/company/domains/${encodeURIComponent(name)}/check`, method: "POST", body: {} }),
-      invalidatesTags: ["Company"]
+      query: (name) => ({ url: `/organization/domains/${encodeURIComponent(name)}/check`, method: "POST", body: {} }),
+      invalidatesTags: ["Organization"]
     }),
     removeDomain: build.mutation<void, string>({
-      query: (name) => ({ url: `/company/domains/${encodeURIComponent(name)}`, method: "DELETE", body: {} }),
-      invalidatesTags: ["Company"]
+      query: (name) => ({ url: `/organization/domains/${encodeURIComponent(name)}`, method: "DELETE", body: {} }),
+      invalidatesTags: ["Organization"]
     }),
-    getCompanyProjects: build.query<readonly ProjectChoice[], void>({
-      query: () => "/company/projects",
+    getOrganizationProjects: build.query<readonly ProjectChoice[], void>({
+      query: () => "/organization/projects",
       providesTags: ["Runs"]
     }),
-    getCompanyTeams: build.query<CompanyTeams, void>({ query: () => "/teams", providesTags: ["Teams"] }),
-    getCompanyTeam: build.query<CompanyTeamDetails, string>({ query: teamPath, providesTags: ["Teams"] }),
+    getOrganizationTeams: build.query<OrganizationTeams, void>({ query: () => "/teams", providesTags: ["Teams"] }),
+    getOrganizationTeam: build.query<OrganizationTeamDetails, string>({ query: teamPath, providesTags: ["Teams"] }),
     createTeam: build.mutation<{ teamId: string }, NewTeam>({
       query: (body) => ({ url: "/teams", method: "POST", body }),
       invalidatesTags: TEAM_CHANGES
@@ -376,7 +382,7 @@ export const reviewApi = createApi({
       invalidatesTags: ["Teams"],
       onQueryStarted({ id, projectId, approval }, { dispatch, queryFulfilled }) {
         const update = dispatch(
-          reviewApi.util.updateQueryData("getCompanyTeam", id, (team) => ({
+          reviewApi.util.updateQueryData("getOrganizationTeam", id, (team) => ({
             ...team,
             projects: team.projects.map((project) => (project.id === projectId ? { ...project, approval } : project))
           }))
@@ -393,19 +399,19 @@ export const reviewApi = createApi({
       }),
       invalidatesTags: TEAM_CHANGES
     }),
-    getCompanyPeople: build.query<CompanyPeople, void>({
-      query: () => "/company/people",
-      providesTags: ["CompanyPeople"]
+    getOrganizationPeople: build.query<OrganizationPeople, void>({
+      query: () => "/organization/people",
+      providesTags: ["OrganizationPeople"]
     }),
     invitePeople: build.mutation<void, NewInvitations>({
-      query: (body) => ({ url: "/company/people", method: "POST", body }),
-      invalidatesTags: ["CompanyPeople"]
+      query: (body) => ({ url: "/organization/people", method: "POST", body }),
+      invalidatesTags: ["OrganizationPeople"]
     }),
     sendInvitationAgain: build.mutation<void, string>({
       query: (id) => ({ url: `${personPath(id)}/invitation`, method: "POST", body: {} }),
-      invalidatesTags: ["CompanyPeople"]
+      invalidatesTags: ["OrganizationPeople"]
     }),
-    changeCompanyPerson: build.mutation<void, CompanyPersonChange & { id: string }>({
+    changeOrganizationPerson: build.mutation<void, OrganizationPersonChange & { id: string }>({
       query: ({ id, ...body }) => ({ url: personPath(id), method: "PATCH", body }),
       invalidatesTags: TEAM_CHANGES,
       onQueryStarted({ id, role }, { dispatch, queryFulfilled }) {
@@ -414,8 +420,8 @@ export const reviewApi = createApi({
         }
 
         const update = dispatch(
-          reviewApi.util.updateQueryData("getCompanyPeople", undefined, ({ people, ...company }) => ({
-            ...company,
+          reviewApi.util.updateQueryData("getOrganizationPeople", undefined, ({ people, ...organization }) => ({
+            ...organization,
             people: people.map((person) => (person.id === id ? { ...person, role } : person))
           }))
         )
@@ -423,7 +429,7 @@ export const reviewApi = createApi({
         queryFulfilled.catch(update.undo)
       }
     }),
-    removeCompanyPerson: build.mutation<void, string>({
+    removeOrganizationPerson: build.mutation<void, string>({
       query: (id) => ({ url: personPath(id), method: "DELETE", body: {} }),
       invalidatesTags: TEAM_CHANGES
     }),
@@ -512,28 +518,28 @@ export const {
   useAddTeamProjectsMutation,
   useCreateTeamMutation,
   useDeleteTeamMutation,
-  useGetCompanyPeopleQuery,
-  useGetCompanyProjectsQuery,
-  useChangeCompanyPersonMutation,
+  useGetOrganizationPeopleQuery,
+  useGetOrganizationProjectsQuery,
+  useChangeOrganizationPersonMutation,
   useInvitePeopleMutation,
-  useRemoveCompanyPersonMutation,
+  useRemoveOrganizationPersonMutation,
   useSendInvitationAgainMutation,
-  useGetCompanyTeamQuery,
-  useGetCompanyTeamsQuery,
+  useGetOrganizationTeamQuery,
+  useGetOrganizationTeamsQuery,
   useRemoveTeamPersonMutation,
   useRemoveTeamProjectMutation,
   useRenameTeamMutation,
   useSetTeamApprovalMutation,
   useAddDomainMutation,
   useCheckDomainMutation,
-  useGetCompanyQuery,
+  useGetOrganizationQuery,
   useRemoveDomainMutation,
-  useUpdateCompanyMutation,
+  useUpdateOrganizationMutation,
   useAcceptInvitationMutation,
   useAddMessageMutation,
   useAddReviewRuleMutation,
   useCheckCaptureServiceQuery,
-  useCreateCompanyMutation,
+  useCreateOrganizationMutation,
   useCreateProjectMutation,
   useDeleteProjectMutation,
   useFindPeopleQuery,
@@ -548,7 +554,7 @@ export const {
   useGetFoldersQuery,
   useGetGroupQuery,
   useGetLastStepsQuery,
-  useGetNewCompanyOptionsQuery,
+  useGetNewOrganizationOptionsQuery,
   useGetNewProjectOptionsQuery,
   useGetNoticesQuery,
   useGetPersonQuery,
@@ -566,7 +572,7 @@ export const {
   useGetRunsQuery,
   useGetTeamQuery,
   useInviteMutation,
-  useJoinCompanyMutation,
+  useJoinOrganizationMutation,
   useLazySearchQuery,
   useRemindReviewerMutation,
   useRemoveReviewerMutation,

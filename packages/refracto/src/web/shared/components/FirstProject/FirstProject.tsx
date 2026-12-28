@@ -4,7 +4,7 @@ import { samples } from "../PictureFan/samples.ts"
 
 const PICTURES = [samples.dialog, samples.card, samples.dropdown, samples.buttons, samples.tabs]
 
-/** The one thing to do in a company without any projects. */
+/** The one thing to do in an organization without any projects. */
 export function FirstProject() {
   return (
     <BeamBanner title="Start with your Storybook" action={<NewProjectButton size="large" />} pictures={PICTURES}>

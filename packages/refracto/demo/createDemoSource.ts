@@ -18,14 +18,14 @@ import crowd from "./crowd.ts"
 import data from "./data.ts"
 import { createDemoClock } from "./demoClock.ts"
 import { describeDemoCommit } from "./demoCommits.ts"
-import { demoCompanies } from "./demoCompanies.ts"
-import { createDemoCompany } from "./demoCompany.ts"
-import { createDemoCompanyPeople, createDemoRoles } from "./demoCompanyPeople.ts"
 import { createDemoConversations } from "./demoConversations.ts"
 import { createDemoDetails } from "./demoDetails.ts"
 import { createDemoFirstPictures } from "./demoFirstPictures.ts"
 import { FIRST_RUN } from "./demoFirstRun.ts"
 import { createDemoNewProjects } from "./demoNewProjects.ts"
+import { createDemoOrganization } from "./demoOrganization.ts"
+import { createDemoOrganizationPeople, createDemoRoles } from "./demoOrganizationPeople.ts"
+import { demoOrganizations } from "./demoOrganizations.ts"
 import { createDemoMembers, createDemoPeople } from "./demoPeople.ts"
 import { createDemoProjects } from "./demoProjects.ts"
 import { createDemoReviewers } from "./demoReviewers.ts"
@@ -99,7 +99,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
   const flaky = new Set(Object.keys(evidence))
   let settings = project.settings
   let details = createDemoDetails(project.name)
-  const company = createDemoCompany()
+  const organization = createDemoOrganization()
   /** Who can open the projects that someone moved. The demo's own project has that in its details. */
   const places = new Map<string, Pick<PlacedProject, "isOpenToEveryone" | "teamIds">>()
 
@@ -111,7 +111,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     me: project.me.id,
     roles,
     members,
-    readCompany: company.readName,
+    readOrganization: organization.readName,
     listProjects: () => describeProjects().placed,
     placeProject(id, place) {
       if (id === details.id) {
@@ -122,13 +122,13 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     }
   })
 
-  const companyPeople = createDemoCompanyPeople({
+  const organizationPeople = createDemoOrganizationPeople({
     me: project.me.id,
     roles,
     members,
     teams,
     now,
-    readCompany: company.readName,
+    readOrganization: organization.readName,
     listProjects: () => describeProjects().placed.map(({ project: { id, name } }) => ({ id, name }))
   })
 
@@ -136,7 +136,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
   const newProjects = createDemoNewProjects({
     isCrowded,
-    readCompany: company.readName,
+    readOrganization: organization.readName,
     listTeams,
     listProjects: () =>
       describeProjects()
@@ -279,7 +279,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       runs: runs.map(describe),
       components: components.map(summarizeComponent),
       isCrowded,
-      company: company.readName(),
+      organization: organization.readName(),
       teams,
       places,
       created: newProjects.listCreated(),
@@ -336,17 +336,20 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     },
     listProjects: async (text) => toNow(describeProjects().list(text)),
     loadTeamProjects: async (id) => toNow(describeProjects().loadTeam(id)),
-    ...demoCompanies,
-    ...company.actions,
+    ...demoOrganizations,
+    ...organization.actions,
     ...teams.actions,
-    ...companyPeople,
-    listCompanyPeople: async () => toNow(await companyPeople.listCompanyPeople()),
-    loadCompany: async () => toNow(await company.actions.loadCompany()),
+    ...organizationPeople,
+    listOrganizationPeople: async () => toNow(await organizationPeople.listOrganizationPeople()),
+    loadOrganization: async () => toNow(await organization.actions.loadOrganization()),
     ...newProjects.actions,
     listRepositories: async (accountId) => toNow(await newProjects.actions.listRepositories(accountId)),
     findStorybooks: async (repository) => toNow(await newProjects.actions.findStorybooks(repository)),
     loadProject: async () => ({ ...project, name: details.name, settings }),
-    loadProjectDetails: async () => ({ ...details, company: { name: company.readName(), teams: listTeams() } }),
+    loadProjectDetails: async () => ({
+      ...details,
+      organization: { name: organization.readName(), teams: listTeams() }
+    }),
     async updateProject(change) {
       details = { ...details, ...change }
     },

@@ -3,7 +3,7 @@ import { PeopleTeam48Regular } from "@fluentui/react-icons"
 import { useDocumentTitle, useMediaQuery } from "@mantine/hooks"
 import { useNavigate, useParams } from "@tanstack/react-router"
 import { describeError } from "../../../shared/api/describeError.ts"
-import { useGetCompanyTeamQuery } from "../../../shared/api/reviewApi.ts"
+import { useGetOrganizationTeamQuery } from "../../../shared/api/reviewApi.ts"
 import { LoadError } from "../../../shared/components/LoadError/LoadError.tsx"
 import { Placeholder } from "../../../shared/components/Placeholder/Placeholder.tsx"
 import { PHONE_QUERY } from "../../../shared/media.ts"
@@ -21,7 +21,7 @@ export function OneTeamPage() {
   const navigate = useNavigate()
   // There, the list of people can be so long that nobody would find the projects below it.
   const isPhone = useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false })
-  const { currentData: team, error, isFetching, refetch } = useGetCompanyTeamQuery(teamId)
+  const { currentData: team, error, isFetching, refetch } = useGetOrganizationTeamQuery(teamId)
   useDocumentTitle(team ? `${team.name} - Refracto` : "Refracto")
 
   if (error && !team) {

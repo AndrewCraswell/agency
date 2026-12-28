@@ -11,9 +11,9 @@ import {
   Input
 } from "@fluentui/react-components"
 import { useState } from "react"
-import type { CompanyPeople, CompanyRole, NamedPlace } from "../../../../../../review/model.ts"
+import type { OrganizationPeople, OrganizationRole, NamedPlace } from "../../../../../../review/model.ts"
 import { describeError } from "../../../../../shared/api/describeError.ts"
-import { useGetCompanyQuery, useInvitePeopleMutation } from "../../../../../shared/api/reviewApi.ts"
+import { useGetOrganizationQuery, useInvitePeopleMutation } from "../../../../../shared/api/reviewApi.ts"
 import { LoadError } from "../../../../../shared/components/LoadError/LoadError.tsx"
 import { useAttempt } from "../../../../../shared/hooks/useAttempt.ts"
 import { useMe } from "../../../../../shared/hooks/useMe.ts"
@@ -27,20 +27,20 @@ import { findGuestProblem } from "./guestProblem.ts"
 
 export interface InviteGuestDialogProps {
   project: NamedPlace
-  company: CompanyPeople
+  organization: OrganizationPeople
   onClose: () => void
 }
 
-/** Nobody can be invited before the company's domains are there, because its own people would become guests. */
-export function InviteGuestDialog({ project, company, onClose }: InviteGuestDialogProps) {
+/** Nobody can be invited before the organization's domains are there, because its own people would become guests. */
+export function InviteGuestDialog({ project, organization, onClose }: InviteGuestDialogProps) {
   const classes = useSettingsDialogStyles()
   const attempt = useAttempt()
   const notify = useNotify()
   const { me } = useMe()
-  const { data: details, error, isFetching, refetch } = useGetCompanyQuery()
+  const { data: details, error, isFetching, refetch } = useGetOrganizationQuery()
   const [invitePeople, { isLoading }] = useInvitePeopleMutation()
   const [text, setText] = useState("")
-  const [role, setRole] = useState<CompanyRole>("reviewer")
+  const [role, setRole] = useState<OrganizationRole>("reviewer")
   const [problem, setProblem] = useState<string | null>(null)
 
   if (!details && error && describeError(error).isNotImplemented) {
@@ -58,7 +58,7 @@ export function InviteGuestDialog({ project, company, onClose }: InviteGuestDial
 
     const email = text.trim()
     const ownDomains = listOwnDomains(details.domains, me?.email)
-    const found = findGuestProblem({ email, projectId: project.id, ownDomains, company })
+    const found = findGuestProblem({ email, projectId: project.id, ownDomains, organization })
     setProblem(found)
 
     if (found) {
@@ -101,7 +101,7 @@ export function InviteGuestDialog({ project, company, onClose }: InviteGuestDial
               {!details && error && (
                 <LoadError
                   isSmall
-                  subject="The company’s domains"
+                  subject="The organization’s domains"
                   error={error}
                   isRetrying={isFetching}
                   onRetry={refetch}

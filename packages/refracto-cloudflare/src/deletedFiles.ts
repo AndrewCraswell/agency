@@ -1,7 +1,7 @@
 import { deleteProjectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import type { DeletableObjects } from "@better-apps/refracto/contracts/objectStore"
 import { attempted } from "./attempted.ts"
-import type { CompanyRecords } from "./companyRecords.ts"
+import type { OrganizationRecords } from "./organizationRecords.ts"
 
 /** Cloudflare stops a Worker 30 seconds after its answer. */
 const WORK_MS = 20_000
@@ -18,7 +18,7 @@ const MOST_AT_ONCE = 1000
 export interface DeletedFilesOptions {
   /** The files of all projects. */
   objects: DeletableObjects
-  records: Pick<CompanyRecords, "checkDeletedAgain" | "takeDeleted">
+  records: Pick<OrganizationRecords, "checkDeletedAgain" | "takeDeleted">
 }
 
 /**

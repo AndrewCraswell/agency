@@ -8,22 +8,22 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@fluentui/react-components"
-import type { CompanyPerson } from "../../../../../review/model.ts"
-import { useChangeCompanyPersonMutation } from "../../../../shared/api/reviewApi.ts"
+import type { OrganizationPerson } from "../../../../../review/model.ts"
+import { useChangeOrganizationPersonMutation } from "../../../../shared/api/reviewApi.ts"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { titleOf } from "./describePerson.ts"
 import { usePersonDialogStyles } from "./personDialog.styles.ts"
 
 export interface MakeMemberDialogProps {
-  company: string
-  person: CompanyPerson
+  organization: string
+  person: OrganizationPerson
   onClose: () => void
 }
 
-export function MakeMemberDialog({ company, person, onClose }: MakeMemberDialogProps) {
+export function MakeMemberDialog({ organization, person, onClose }: MakeMemberDialogProps) {
   const classes = usePersonDialogStyles()
   const attempt = useAttempt()
-  const [changePerson, { isLoading }] = useChangeCompanyPersonMutation()
+  const [changePerson, { isLoading }] = useChangeOrganizationPersonMutation()
 
   async function handleConfirm() {
     if (await attempt(() => changePerson({ id: person.id, isGuest: false }).unwrap())) {
@@ -36,7 +36,7 @@ export function MakeMemberDialog({ company, person, onClose }: MakeMemberDialogP
       <DialogSurface className={classes.surface}>
         <DialogBody>
           <DialogTitle>Make {titleOf(person)} a member?</DialogTitle>
-          <DialogContent>They’ll see every project that is open to everyone at {company}.</DialogContent>
+          <DialogContent>They’ll see every project that is open to everyone at {organization}.</DialogContent>
           <DialogActions>
             <DialogTrigger disableButtonEnhancement>
               <Button>Cancel</Button>

@@ -1,6 +1,6 @@
 import { Body1, Body1Strong, TableCell, TableRow } from "@fluentui/react-components"
-import type { CompanyPerson, CompanyRole } from "../../../../../review/model.ts"
-import { useChangeCompanyPersonMutation } from "../../../../shared/api/reviewApi.ts"
+import type { OrganizationPerson, OrganizationRole } from "../../../../../review/model.ts"
+import { useChangeOrganizationPersonMutation } from "../../../../shared/api/reviewApi.ts"
 import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { useNow } from "../../../../shared/hooks/useNow.ts"
@@ -12,25 +12,25 @@ import { PersonPicture } from "./PersonPicture.tsx"
 import { RoleChoice } from "./RoleChoice.tsx"
 
 export interface PersonRowProps {
-  company: string
-  person: CompanyPerson
+  organization: string
+  person: OrganizationPerson
   isMe: boolean
   canChange: boolean
-  /** Tells someone that their change would leave the company without an admin. */
+  /** Tells someone that their change would leave the organization without an admin. */
   onLastAdmin: () => void
   isLastAdmin: boolean
 }
 
-export function PersonRow({ company, person, isMe, canChange, isLastAdmin, onLastAdmin }: PersonRowProps) {
+export function PersonRow({ organization, person, isMe, canChange, isLastAdmin, onLastAdmin }: PersonRowProps) {
   const { id, name, email, role, guestOf, expiresAt } = person
   const classes = usePeopleTableStyles()
   const attempt = useAttempt()
   const now = useNow()
-  const [changePerson] = useChangeCompanyPersonMutation()
+  const [changePerson] = useChangeOrganizationPersonMutation()
   const title = titleOf(person)
   const note = expiresAt ? describeTimeLeft(expiresAt, now) : email
 
-  function changeRole(next: CompanyRole) {
+  function changeRole(next: OrganizationRole) {
     if (isLastAdmin) {
       onLastAdmin()
     } else {
@@ -61,7 +61,7 @@ export function PersonRow({ company, person, isMe, canChange, isLastAdmin, onLas
               role={role}
               onChange={changeRole}
             />
-            <PersonMenu company={company} person={person} isMe={isMe} />
+            <PersonMenu organization={organization} person={person} isMe={isMe} />
           </>
         ) : (
           <Body1>{roleNames[role]}</Body1>

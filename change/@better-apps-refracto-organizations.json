@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Say \"organization\" instead of \"company\" in the app, the docs, and the names in code.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

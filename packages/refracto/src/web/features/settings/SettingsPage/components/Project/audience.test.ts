@@ -8,7 +8,7 @@ const DETAILS: ProjectDetails = {
   repository: "contoso/web-ui",
   isPrivate: true,
   folder: "",
-  company: {
+  organization: {
     name: "Contoso",
     teams: [
       { id: "booking", name: "Booking", isMine: true },

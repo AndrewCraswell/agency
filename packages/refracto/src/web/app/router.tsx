@@ -15,7 +15,7 @@ import { FirstPicturesPage } from "../features/review/FirstPicturesPage/FirstPic
 import { RunPage } from "../features/review/RunPage/RunPage.tsx"
 import { RunsPage } from "../features/runs/RunsPage/RunsPage.tsx"
 import { SettingsPage } from "../features/settings/SettingsPage/SettingsPage.tsx"
-import { NewCompanyPage } from "../features/signIn/NewCompanyPage/NewCompanyPage.tsx"
+import { NewOrganizationPage } from "../features/signIn/NewOrganizationPage/NewOrganizationPage.tsx"
 import { SignInPage } from "../features/signIn/SignInPage/SignInPage.tsx"
 import { TerminalPage } from "../features/signIn/TerminalPage/TerminalPage.tsx"
 import { OneTeamPage } from "../features/team/OneTeamPage/OneTeamPage.tsx"
@@ -37,10 +37,10 @@ const homeRoute = createRoute({
 const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: "/sign-in", component: SignInPage })
 const terminalRoute = createRoute({ getParentRoute: () => rootRoute, path: TERMINAL_PAGE, component: TerminalPage })
 
-const newCompanyRoute = createRoute({
+const newOrganizationRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/companies/new",
-  component: NewCompanyPage
+  path: "/organizations/new",
+  component: NewOrganizationPage
 })
 
 const frameRoute = createRoute({ getParentRoute: () => rootRoute, id: "frame", component: AppFrame })
@@ -84,7 +84,7 @@ const routeTree = rootRoute.addChildren([
   homeRoute,
   signInRoute,
   terminalRoute,
-  newCompanyRoute,
+  newOrganizationRoute,
   frameRoute.addChildren([
     projectsRoute,
     teamProjectsRoute,

@@ -3,15 +3,15 @@ import { CopyButton } from "../../../../shared/components/CopyButton/CopyButton.
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 
 export interface NoProjectsProps {
-  company: string | null
+  organization: string | null
 }
 
 /** For someone who can look at projects, but not create the first one. */
-export function NoProjects({ company }: NoProjectsProps) {
+export function NoProjects({ organization }: NoProjectsProps) {
   return (
     <Placeholder
       icon={<Image48Regular />}
-      title={`${company ?? "This company"} has no projects yet`}
+      title={`${organization ?? "This organization"} has no projects yet`}
       actions={
         <CopyButton
           label="Copy a message"

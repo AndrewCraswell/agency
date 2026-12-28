@@ -8,24 +8,24 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@fluentui/react-components"
-import type { CompanyPerson } from "../../../../../review/model.ts"
-import { useRemoveCompanyPersonMutation } from "../../../../shared/api/reviewApi.ts"
+import type { OrganizationPerson } from "../../../../../review/model.ts"
+import { useRemoveOrganizationPersonMutation } from "../../../../shared/api/reviewApi.ts"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { callOf, titleOf } from "./describePerson.ts"
 import { usePersonDialogStyles } from "./personDialog.styles.ts"
 
 export interface RemovePersonDialogProps {
-  company: string
-  person: CompanyPerson
+  organization: string
+  person: OrganizationPerson
   onClose: () => void
 }
 
-export function RemovePersonDialog({ company, person, onClose }: RemovePersonDialogProps) {
+export function RemovePersonDialog({ organization, person, onClose }: RemovePersonDialogProps) {
   const classes = usePersonDialogStyles()
   const attempt = useAttempt()
-  const [removePerson, { isLoading }] = useRemoveCompanyPersonMutation()
+  const [removePerson, { isLoading }] = useRemoveOrganizationPersonMutation()
   const name = callOf(person)
-  const places = person.guestOf?.name ?? `${company}’s projects`
+  const places = person.guestOf?.name ?? `${organization}’s projects`
 
   async function handleConfirm() {
     if (await attempt(() => removePerson(person.id).unwrap())) {
@@ -38,7 +38,7 @@ export function RemovePersonDialog({ company, person, onClose }: RemovePersonDia
       <DialogSurface className={classes.surface}>
         <DialogBody>
           <DialogTitle>
-            {person.guestOf ? `Remove ${titleOf(person)}?` : `Remove ${titleOf(person)} from ${company}?`}
+            {person.guestOf ? `Remove ${titleOf(person)}?` : `Remove ${titleOf(person)} from ${organization}?`}
           </DialogTitle>
           <DialogContent>
             {name} can’t open {places} anymore. What {name} approved stays approved.

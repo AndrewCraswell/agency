@@ -19,9 +19,9 @@ export function AudienceChoice({ details, onChange }: AudienceChoiceProps) {
   const classes = useAudienceChoiceStyles()
   const optionClasses = useOptionStyles()
   const [isAsking, asking] = useDisclosure()
-  const { company, teamIds, isOpenToEveryone, canChange } = details
+  const { organization, teamIds, isOpenToEveryone, canChange } = details
   const audience = describeAudience(details)
-  const everyone = `Everyone at ${company.name}`
+  const everyone = `Everyone at ${organization.name}`
 
   if (!canChange) {
     return <Body1>{audience}</Body1>
@@ -53,8 +53,8 @@ export function AudienceChoice({ details, onChange }: AudienceChoiceProps) {
             {everyone}
           </span>
         </Option>
-        {company.teams.length > 0 && <Divider aria-hidden className={classes.divider} />}
-        {company.teams.map(({ id, name }) => (
+        {organization.teams.length > 0 && <Divider aria-hidden className={classes.divider} />}
+        {organization.teams.map(({ id, name }) => (
           <Option key={id} value={id} text={name}>
             <span className={optionClasses.option}>
               <PeopleTeam20Regular />

@@ -1,7 +1,7 @@
 import type { Page } from "playwright"
 import { describe, expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
-import type { CompanyTeamDetails } from "../../../review/model.ts"
+import type { OrganizationTeamDetails } from "../../../review/model.ts"
 import { notImplemented } from "../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
@@ -9,20 +9,22 @@ import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
 const openApp = prepareApp()
 
 /** The demo, with something about each team changed. */
-function withTeam(change: (team: CompanyTeamDetails) => Partial<CompanyTeamDetails>): ReviewSource {
+function withTeam(change: (team: OrganizationTeamDetails) => Partial<OrganizationTeamDetails>): ReviewSource {
   const demo = createDemoSource()
 
   return {
     ...demo,
-    async loadCompanyTeam(id) {
-      const team = await demo.loadCompanyTeam(id)
+    async loadOrganizationTeam(id) {
+      const team = await demo.loadOrganizationTeam(id)
 
       return team && { ...team, ...change(team) }
     }
   }
 }
 
-/** A hosted dashboard knows someone by their address in a review, and by the ID of their account in the company. */
+/**
+ * A hosted dashboard knows someone by their address in a review, and by the ID of their account in the organization.
+ */
 function asHosted(): ReviewSource {
   const demo = createDemoSource()
 
@@ -37,7 +39,7 @@ function asHosted(): ReviewSource {
 }
 
 const namesIn = async (source: ReviewSource, id: string) => {
-  const team = await source.loadCompanyTeam(id)
+  const team = await source.loadOrganizationTeam(id)
 
   return { people: team?.people.map(({ person }) => person.name), projects: team?.projects.map(({ name }) => name) }
 }
@@ -56,7 +58,7 @@ async function pick(page: Page, field: string, text: string, option: string) {
   await page.getByRole("option", { name: option }).click()
 }
 
-describe("a company's teams", () => {
+describe("an organization's teams", () => {
   it("are on the team page, next to the reviews", async () => {
     const { page } = await openApp("/team")
     await page.getByRole("tab", { name: "Teams" }).click()
@@ -72,7 +74,7 @@ describe("a company's teams", () => {
 
   it("stay out of the way where they aren’t available", async () => {
     const { page } = await openApp("/team", {
-      source: { listCompanyTeams: async () => notImplemented("companyTeams") }
+      source: { listOrganizationTeams: async () => notImplemented("organizationTeams") }
     })
 
     await expect.poll(isShown(page.getByRole("heading", { name: "Who looks after what" }))).toBe(true)
@@ -120,7 +122,8 @@ describe("a company's teams", () => {
     const { page } = await openApp("/team?tab=teams", {
       source: {
         ...demo,
-        listCompanyPeople: async () => (isAway ? Promise.reject(new Error("Not now")) : demo.listCompanyPeople())
+        listOrganizationPeople: async () =>
+          isAway ? Promise.reject(new Error("Not now")) : demo.listOrganizationPeople()
       }
     })
 
@@ -159,7 +162,7 @@ describe("one team", () => {
     const { page, source } = await openApp("/team/booking")
 
     const findProject = async (name: string) =>
-      (await source.loadCompanyTeam("booking"))?.projects.find((project) => project.name === name)
+      (await source.loadOrganizationTeam("booking"))?.projects.find((project) => project.name === name)
 
     await page.getByRole("button", { name: "Add project" }).click()
     await chooseIn(page, "Contoso miles", "Add projects")
@@ -200,7 +203,7 @@ describe("one team", () => {
     const source = createDemoSource()
 
     await source.createProject({
-      companyId: "contoso",
+      organizationId: "contoso",
       repository: "contoso/new-app",
       folder: "",
       name: "Contoso new app",
@@ -208,7 +211,7 @@ describe("one team", () => {
       isOpenToEveryone: true
     })
 
-    const team = await source.loadCompanyTeam("booking")
+    const team = await source.loadOrganizationTeam("booking")
     expect(team?.projects.find(({ name }) => name === "Contoso new app")?.isOnlyHere).toBe(false)
   })
 
@@ -244,7 +247,7 @@ describe("one team", () => {
     await page.getByRole("button", { name: "Delete team" }).click()
 
     await expect.poll(isShown(page.getByRole("button", { name: "Booking" }))).toBe(true)
-    expect(await source.loadCompanyTeam("design-systems")).toBeNull()
+    expect(await source.loadOrganizationTeam("design-systems")).toBeNull()
     expect(await source.loadProjectDetails()).toMatchObject({ teamIds: [], isOpenToEveryone: true })
   })
 

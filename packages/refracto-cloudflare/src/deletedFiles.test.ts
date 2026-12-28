@@ -1,17 +1,17 @@
 import type { DeletableObjects } from "@better-apps/refracto/contracts/objectStore"
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
-import { companyRecords, type CompanyRecords } from "./companyRecords.ts"
 import { deletedFiles } from "./deletedFiles.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
+import { organizationRecords, type OrganizationRecords } from "./organizationRecords.ts"
 import { r2Binding } from "./r2Binding.ts"
 
-let records: CompanyRecords
+let records: OrganizationRecords
 let objects: DeletableObjects
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] })
-  records = companyRecords(await memoryDatabase())
+  records = organizationRecords(await memoryDatabase())
   objects = r2Binding(memoryBucket())
   await records.addOrganization({ id: "contoso", workosId: "org_contoso", name: "Contoso" })
 })

@@ -28,12 +28,12 @@ commands come once their server part is there. The table marks them.
 | See who is signed in | `GET /auth/account` | Works | `whoami` | `whoami` |
 | Connect or disconnect GitHub | `/auth/connections/github.com` | Works for browsers | None | `connect`, `connect --off` |
 
-### Companies, projects, teams, and people
+### Organizations, projects, teams, and people
 
 | Action | Address | Server | Today | Planned command |
 |---|---|---|---|---|
-| Create a company | `POST companies` | Works | None | `companies create <name>` |
-| Join a company or accept an invitation | `POST companies/:id/join`, `POST invitations/:id/accept` | No server yet | None | `companies join [invitation]` |
+| Create an organization | `POST organizations` | Works | None | `organizations create <name>` |
+| Join an organization or accept an invitation | `POST organizations/:id/join`, `POST invitations/:id/accept` | No server yet | None | `organizations join [invitation]` |
 | List and find projects, by team | `GET projects`, `GET projects/teams/:id` | Works | None | `projects`, `--find`, `--team` |
 | Create a project | `POST projects`, `GET new-project` and the lists of repositories, Storybooks, and folders | No server yet | None | `projects create` |
 | See the setup and the first run | `GET projects/:id/setup`, `GET projects/:id/first-run` | Works | None | `projects show` |
@@ -43,12 +43,12 @@ commands come once their server part is there. The table marks them.
 | See, create, rename, and delete a team | `GET teams`, `POST teams`, `GET`, `PATCH`, and `DELETE teams/:id` | Works | None | `teams`, `teams show`, `teams create`, `teams rename`, `teams delete` |
 | Add people to a team, or take one out | `POST teams/:id/people`, `DELETE teams/:id/people/:person` | Works | None | `teams add`, `teams remove` |
 | Give a team a project, or take it away | `POST teams/:id/projects`, `DELETE teams/:id/projects/:project` | Works | None | `projects edit --team` |
-| See people | `GET company/people`, `GET people?text=` | Works | None | `people`, `--find`, `people show` |
-| Invite someone, or send the email again | `POST company/people`, `POST company/people/:id/invitation` | Works | None | `people invite <email>` |
-| Change someone's role and teams, or remove them | `PATCH` and `DELETE company/people/:id` | Works | None | `people edit`, `people remove` |
+| See people | `GET organization/people`, `GET people?text=` | Works | None | `people`, `--find`, `people show` |
+| Invite someone, or send the email again | `POST organization/people`, `POST organization/people/:id/invitation` | Works | None | `people invite <email>` |
+| Change someone's role and teams, or remove them | `PATCH` and `DELETE organization/people/:id` | Works | None | `people edit`, `people remove` |
 
 The addresses of teams and people start with the project, such as `/projects/<id>/api/teams`. So a command needs one
-project of the company to find them.
+project of the organization to find them.
 
 ### Runs
 
@@ -175,9 +175,9 @@ key. The token and the connection to GitHub are in a file that only this key ope
 characters for both. Without such a store, as in many containers, they are in a file that only the user can read, and
 `login` says so.
 
-**On a build server.** `REFRACTO_TOKEN` holds a key of the company that can only read. It comes later, and needs a page
-to make it and take it back. Nothing approves without a person. Saving a run from a workflow stays as it is, without any
-key.
+**On a build server.** `REFRACTO_TOKEN` holds a key of the organization that can only read. It comes later, and needs a
+page to make it and take it back. Nothing approves without a person. Saving a run from a workflow stays as it is,
+without any key.
 
 **Without an account.** `run`, `status`, `show`, `review`, `approve`, and all other commands for this computer never ask
 anyone to sign in.
@@ -185,8 +185,8 @@ anyone to sign in.
 ### Which project and which run
 
 The command looks at the repository and the folder, and finds the project. There is nothing to choose and no file to
-save. `--project` or `REFRACTO_PROJECT` names another one. The company follows from the project, so only `projects create`
-and `companies` ever ask for it.
+save. `--project` or `REFRACTO_PROJECT` names another one. The organization follows from the project, so only
+`projects create` and `organizations` ever ask for it.
 
 Without `--run`, a command takes the newest run of this branch on this computer, and otherwise the newest one in the
 dashboard. The first lines always say which run it is. `--run` takes the number of a pull request, a branch, a commit, an
@@ -214,7 +214,7 @@ Look around
   runs   accessibility   components   search   inbox   open   pictures   diff
 Set up
   login   logout   whoami   connect
-  projects   teams   people   companies   settings   failures
+  projects   teams   people   organizations   settings   failures
 For workflows
   ci build   ci parts   ci merge
 ```
@@ -360,7 +360,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Started: `login`, `logout`, and `whoami` |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Waits for 5 |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 6 |
-| 8 | `projects`, `companies`, `teams`, and `people` | Waits for 5. The server parts for teams and people are built |
+| 8 | `projects`, `organizations`, `teams`, and `people` | Waits for 5. The server parts for teams and people are built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
 
 After number 7, a person or an agent can do a whole review without the browser. Numbers 8 and 9 can come one command at a

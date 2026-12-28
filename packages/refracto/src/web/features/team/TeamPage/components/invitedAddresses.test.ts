@@ -20,7 +20,7 @@ it("keeps every word that isn’t part of a name and its address", () => {
   expect(splitAddresses("kat@contoso")).toEqual({ addresses: [], rest: "kat@contoso" })
 })
 
-it("finds the addresses that aren’t at one of the company’s domains", () => {
+it("finds the addresses that aren’t at one of the organization’s domains", () => {
   const addresses = ["kat@contoso.com", "sam@fabrikam.com", "kat@not-contoso.com"]
   expect(findOutside(addresses, ["contoso.com"])).toEqual(["sam@fabrikam.com", "kat@not-contoso.com"])
 })

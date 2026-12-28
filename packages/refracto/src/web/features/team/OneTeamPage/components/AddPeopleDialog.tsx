@@ -1,13 +1,13 @@
 import { Avatar } from "@fluentui/react-components"
 import { useState } from "react"
-import type { CompanyTeamDetails } from "../../../../../review/model.ts"
+import type { OrganizationTeamDetails } from "../../../../../review/model.ts"
 import { useAddTeamPeopleMutation, useFindPeopleQuery } from "../../../../shared/api/reviewApi.ts"
 import { useAttempt } from "../../../../shared/hooks/useAttempt.ts"
 import { ChooseDialog } from "../../components/ChooseDialog.tsx"
 import { useColleagueSearch } from "../../useColleagueSearch.ts"
 
 export interface AddPeopleDialogProps {
-  team: CompanyTeamDetails
+  team: OrganizationTeamDetails
   onClose: () => void
 }
 

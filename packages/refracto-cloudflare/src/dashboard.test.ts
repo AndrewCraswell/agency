@@ -86,26 +86,26 @@ async function openDashboard(options: DashboardChoices = {}) {
 }
 
 async function openDashboardOf(
-  company: typeof SHOP,
+  organization: typeof SHOP,
   bucket: R2Bucket,
   { isolatesRuns = false, signIn = {} }: DashboardChoices = {}
 ) {
   const github = await startFakeGithub()
   const host = githubHost({ apiUrl: github.url })
-  const objects = projectObjects(r2Binding(bucket), company)
+  const objects = projectObjects(r2Binding(bucket), organization)
 
   const project = openProject({
-    id: company.project,
+    id: organization.project,
     name: "@contoso/shop",
     objects,
-    access: accessByRepository({ host, repository: company.repository }),
+    access: accessByRepository({ host, repository: organization.repository }),
     storybooks: {
       isolatesRuns,
       has: async (runId) => runId !== run.id,
       letIn: async (runId, page) => `https://storybooks.example.com/${runId}/${page}`
     },
     host,
-    repository: company.repository,
+    repository: organization.repository,
     folder: "apps/shop"
   })
 
@@ -137,7 +137,7 @@ async function openDashboardOf(
       },
       ...signIn
     },
-    findProject: async (id) => (id === null || id === company.project ? project : null)
+    findProject: async (id) => (id === null || id === organization.project ? project : null)
   })
 
   const send = (path: string, person?: string, init: RequestInit = {}) =>
@@ -391,8 +391,8 @@ it("opens a Storybook at an address with the project's ID, but not one of anothe
   expect((await send(`/projects/rival/storybooks/${id}/`, "bob")).status).toBe(404)
 })
 
-describe("another company in the same bucket", () => {
-  /** Eve can do everything in the dashboard of her own company. */
+describe("another organization in the same bucket", () => {
+  /** Eve can do everything in the dashboard of her own organization. */
   async function openRival() {
     const shop = await openDashboard()
     const rival = await openDashboardOf(RIVAL, shop.bucket)
@@ -417,7 +417,7 @@ describe("another company in the same bucket", () => {
     expect((await send(`/api/pictures/${image}`)).status).toBe(404)
     expect((await send(`/api/previews/${image}`)).status).toBe(404)
     expect((await send(`/comment/pictures/${image}.svg`)).status).toBe(404)
-    // The same addresses work in the company that has them.
+    // The same addresses work in the organization that has them.
     expect((await shop.send(`/api/runs/${run.id}`, "bob")).status).toBe(200)
     expect((await shop.send(`/api/previews/${image}`, "bob")).status).toBe(200)
     expect((await shop.send(`/comment/pictures/${image}.svg`)).status).toBe(200)

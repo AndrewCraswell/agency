@@ -1,11 +1,11 @@
 import { Dropdown, Option, type DropdownProps } from "@fluentui/react-components"
-import type { CompanyRole } from "../../../../../review/model.ts"
+import type { OrganizationRole } from "../../../../../review/model.ts"
 import { roleNames } from "../../roles.ts"
 
 export interface RoleChoiceProps extends Pick<DropdownProps, "aria-label" | "className"> {
-  roles: readonly CompanyRole[]
-  role: CompanyRole
-  onChange: (role: CompanyRole) => void
+  roles: readonly OrganizationRole[]
+  role: OrganizationRole
+  onChange: (role: OrganizationRole) => void
 }
 
 export function RoleChoice({ roles, role, onChange, ...dropdown }: RoleChoiceProps) {

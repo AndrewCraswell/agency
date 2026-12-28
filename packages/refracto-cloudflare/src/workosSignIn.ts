@@ -51,7 +51,7 @@ const SIGN_UP_NOT_ALLOWED = "sign_up_not_allowed"
 
 const NO_ACCOUNT: Problem = {
   status: 403,
-  message: "There’s no account for this email address. Ask your company’s admin to invite you."
+  message: "There’s no account for this email address. Ask your organization’s admin to invite you."
 }
 
 const TOOK_TOO_LONG: Problem = { status: 401, message: "This took too long. Sign in again." }
@@ -65,8 +65,8 @@ const CODE_PROBLEMS = new Map<string, Problem>([
     "one_time_code_too_many_attempts",
     { status: 410, message: "That was the wrong code too many times. Get a new one." }
   ],
-  // The code was right, but the company's address only works with the company's own sign-in.
-  ["sso_required", { status: 403, message: "Your company has its own sign-in, and Refracto can’t open it yet." }]
+  // The code was right, but the organization's address only works with the organization's own sign-in.
+  ["sso_required", { status: 403, message: "Your organization has its own sign-in, and Refracto can’t open it yet." }]
 ])
 
 export interface WorkosSignInOptions {

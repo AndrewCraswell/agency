@@ -4,7 +4,7 @@ import { NotFoundException, type Invitation, type WorkOS } from "@workos-inc/nod
 export const INVITATION_LINK = "/invitation"
 
 /** The app's page for someone who answers an invitation. */
-const ANSWER_PAGE = "/companies/new"
+const ANSWER_PAGE = "/organizations/new"
 
 /** Returns the secret from the email, for a page that belongs to an invitation. */
 export function readInvitationToken({ pathname, searchParams }: URL): string | null {
@@ -34,9 +34,9 @@ export async function findInvitation(
 }
 
 /**
- * Lets the invited address sign in, also while nobody else can make an account. It doesn't put anyone into the company in
- * Refracto, because the person still decides that. WorkOS could take the secret together with the sign-in, but it uses up the
- * invitation when someone signs in with another address first.
+ * Lets the invited address sign in, also while nobody else can make an account. It doesn't put anyone into the
+ * organization in Refracto, because the person still decides that. WorkOS could take the secret together with the
+ * sign-in, but it uses up the invitation when someone signs in with another address first.
  */
 export async function letInvitedSignIn(workos: Pick<WorkOS, "userManagement">, token: string): Promise<void> {
   const invitation = await findInvitation(workos, token)

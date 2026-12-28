@@ -60,13 +60,15 @@ describe("answering the review app", () => {
     expect(await ask("/api/projects/teams/nobody")).toMatchObject({ status: 404 })
   })
 
-  it("sets up a company under a trimmed name, and refuses one without a name", async () => {
-    const createCompany = vi.fn<ReviewSource["createCompany"]>(async () => ({ companyId: "one" }))
-    const setUp = (name: string) => ask("/api/companies", { method: "POST", body: { name }, source: { createCompany } })
+  it("sets up an organization under a trimmed name, and refuses one without a name", async () => {
+    const createOrganization = vi.fn<ReviewSource["createOrganization"]>(async () => ({ organizationId: "one" }))
 
-    expect(await setUp(" Contoso ")).toEqual({ status: 200, body: { companyId: "one" } })
+    const setUp = (name: string) =>
+      ask("/api/organizations", { method: "POST", body: { name }, source: { createOrganization } })
+
+    expect(await setUp(" Contoso ")).toEqual({ status: 200, body: { organizationId: "one" } })
     expect(await setUp("  ")).toMatchObject({ status: 400 })
-    expect(createCompany.mock.calls).toEqual([["Contoso"]])
+    expect(createOrganization.mock.calls).toEqual([["Contoso"]])
   })
 
   it("looks into a repository, whose path has a slash", async () => {
@@ -82,7 +84,7 @@ describe("answering the review app", () => {
 
   it("says when a Storybook already is a project, and refuses one without a name or without anyone who could open it", async () => {
     const project = {
-      companyId: "contoso",
+      organizationId: "contoso",
       repository: "contoso/web-ui",
       folder: "packages/forms",
       teamIds: [],

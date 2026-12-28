@@ -23,12 +23,12 @@ export function splitAddresses(text: string) {
 
 const domainOf = (address: string) => address.slice(address.lastIndexOf("@") + 1).toLowerCase()
 
-/** Finds the addresses that don't belong to the company. */
-export function findOutside(addresses: readonly string[], companyDomains: readonly string[]): string[] {
-  return addresses.filter((address) => !companyDomains.includes(domainOf(address)))
+/** Finds the addresses that don't belong to the organization. */
+export function findOutside(addresses: readonly string[], organizationDomains: readonly string[]): string[] {
+  return addresses.filter((address) => !organizationDomains.includes(domainOf(address)))
 }
 
-/** The company's own domains. Until one is verified, that is the one of the person who invites. */
+/** The organization's own domains. Until one is verified, that is the one of the person who invites. */
 export function listOwnDomains(
   domains: readonly { name: string; state: string }[],
   ownAddress: string | null | undefined

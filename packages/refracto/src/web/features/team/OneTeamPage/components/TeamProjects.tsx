@@ -1,7 +1,7 @@
 import { Button, Card } from "@fluentui/react-components"
 import { Add20Regular, Apps32Regular } from "@fluentui/react-icons"
 import { useDisclosure } from "@mantine/hooks"
-import type { CompanyTeamDetails } from "../../../../../review/model.ts"
+import type { OrganizationTeamDetails } from "../../../../../review/model.ts"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 import { Section } from "../../../../shared/components/Section/Section.tsx"
 import { AddProjectsDialog } from "./AddProjectsDialog.tsx"
@@ -9,7 +9,7 @@ import { ProjectRow } from "./ProjectRow.tsx"
 import { useTeamRowsStyles } from "./teamRows.styles.ts"
 
 export interface TeamProjectsProps {
-  team: CompanyTeamDetails
+  team: OrganizationTeamDetails
 }
 
 export function TeamProjects({ team }: TeamProjectsProps) {

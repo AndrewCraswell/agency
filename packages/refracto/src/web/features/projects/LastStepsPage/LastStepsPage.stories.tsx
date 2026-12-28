@@ -37,7 +37,7 @@ export const JustApproved: Story = {}
 export const Merged: Story = {
   parameters: withSteps({
     ...merged,
-    audience: { company: "Contoso", isOpenToEveryone: true, domain: "contoso.com" }
+    audience: { organization: "Contoso", isOpenToEveryone: true, domain: "contoso.com" }
   })
 }
 
@@ -49,7 +49,7 @@ export const MergedWithoutPullRequest: Story = {
 }
 
 export const OnlyForTeams: Story = {
-  parameters: withSteps({ audience: { company: "Contoso", isOpenToEveryone: false, domain: null } })
+  parameters: withSteps({ audience: { organization: "Contoso", isOpenToEveryone: false, domain: null } })
 }
 
 export const AskingAnAdministrator: Story = {

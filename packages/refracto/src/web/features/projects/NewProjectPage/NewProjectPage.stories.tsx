@@ -47,9 +47,12 @@ export const ChoosingTeams: Story = {
 
 export const ManyRepositories: Story = { parameters: { isCrowded: true } }
 
-export const SeveralCompanies: Story = {
-  parameters: withOptions(({ companies }) => ({
-    companies: companies.flatMap((company) => [company, { ...company, id: "fabrikam", name: "Fabrikam" }])
+export const SeveralOrganizations: Story = {
+  parameters: withOptions(({ organizations }) => ({
+    organizations: organizations.flatMap((organization) => [
+      organization,
+      { ...organization, id: "fabrikam", name: "Fabrikam" }
+    ])
   }))
 }
 
@@ -100,8 +103,8 @@ export const WaitingForAnOwner: Story = {
 }
 
 export const ForAViewer: Story = {
-  parameters: withOptions(({ companies }) => ({
-    companies: companies.map((company) => ({ ...company, canCreate: false }))
+  parameters: withOptions(({ organizations }) => ({
+    organizations: organizations.map((organization) => ({ ...organization, canCreate: false }))
   }))
 }
 

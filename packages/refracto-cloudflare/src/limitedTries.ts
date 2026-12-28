@@ -1,7 +1,7 @@
 import { eq, lte, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import type { D1Database } from "./companyRecords.ts"
 import { tries } from "./database/schema.ts"
+import type { D1Database } from "./organizationRecords.ts"
 
 export interface LimitedTriesOptions {
   database: D1Database

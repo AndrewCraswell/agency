@@ -1,16 +1,16 @@
 import type { RepositoryAccess } from "@better-apps/refracto/contracts/repositoryHost"
 import type { ProjectDetails } from "@better-apps/refracto/review/model"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
-import { companyRecords, type CompanyRecords } from "./companyRecords.ts"
 import { accountAt } from "./fixtures/accounts.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
+import { organizationRecords, type OrganizationRecords } from "./organizationRecords.ts"
 import { projectDetails, type ProjectDetailsPages } from "./projectDetails.ts"
 import type { Role } from "./role.ts"
 
 const ORIGIN = "https://refracto.example.com"
 const NO_PROJECT = { status: 404, body: { message: "There is no such project, or you can’t open it." } }
 
-let records: CompanyRecords
+let records: OrganizationRecords
 let roles: Map<string, Role | "inactive">
 let access: RepositoryAccess | null
 let details: ProjectDetailsPages
@@ -21,7 +21,7 @@ let design: string
 let secret: string
 
 beforeEach(async () => {
-  records = companyRecords(await memoryDatabase())
+  records = organizationRecords(await memoryDatabase())
   roles = new Map([
     ["ada", "admin"],
     ["bob", "reviewer"],
@@ -75,7 +75,7 @@ describe("reading the details", () => {
         repository: "contoso/shop",
         isPrivate: false,
         folder: "apps/shop",
-        company: {
+        organization: {
           name: "Contoso",
           teams: [
             { id: design, name: "design", isMine: false },
@@ -89,10 +89,10 @@ describe("reading the details", () => {
     })
   })
 
-  it("only names the project's own teams to everyone else in the company", async () => {
+  it("only names the project's own teams to everyone else in the organization", async () => {
     expect(await ask("bob")).toMatchObject({
       status: 200,
-      body: { company: { teams: [{ id: design, name: "design", isMine: true }] }, canChange: false }
+      body: { organization: { teams: [{ id: design, name: "design", isMine: true }] }, canChange: false }
     })
   })
 
@@ -146,7 +146,7 @@ describe("changing a project", () => {
     expect(await records.findProject(blog)).toMatchObject({ name: "Blog" })
   })
 
-  it("never gives the project to a team of another company, or to one that is gone", async () => {
+  it("never gives the project to a team of another organization, or to one that is gone", async () => {
     const theirs = await records.addTeam({ organizationId: "fabrikam", name: "Theirs" })
     await ask("ada", { teamIds: [theirs, "gone", secret] })
 
