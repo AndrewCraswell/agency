@@ -7,6 +7,7 @@ import {
   type CardSample
 } from "@better-apps/refracto/adapters/commentCard"
 import { COMMENT_PICTURES } from "@better-apps/refracto/adapters/commentPicture"
+import { TERMINAL_PAGE } from "@better-apps/refracto/review/terminalSignIn"
 import { attempted } from "./attempted.ts"
 import type { CompanyPages } from "./companyPages.ts"
 import type { NewCompanies } from "./newCompanies.ts"
@@ -217,7 +218,7 @@ export function createDashboard(options: DashboardOptions) {
       return openCommentCard(inProject)
     }
 
-    const isForSigningIn = path === SIGN_IN_PAGE || path.startsWith(APP_CODE)
+    const isForSigningIn = path === SIGN_IN_PAGE || path === TERMINAL_PAGE || path.startsWith(APP_CODE)
 
     if (path.startsWith(COMMENT_IMAGES) || isForSigningIn) {
       return openPage(await assets.fetch(new Request(inProject, request)))

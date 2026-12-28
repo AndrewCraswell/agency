@@ -9,10 +9,10 @@ import { CopyButton } from "../../../../shared/components/CopyButton/CopyButton.
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
 import { CANVAS } from "../../../../shared/surfaces.ts"
 import { Brand } from "../../components/Brand.tsx"
-import { useOtherAccount } from "../useOtherAccount.ts"
+import { SaveProblem, type SaveProblemProps } from "../../components/SaveProblem.tsx"
+import { useOtherAccount } from "../../hooks/useOtherAccount.ts"
 import { ActionButton } from "./ActionButton.tsx"
 import { useInvitationStyles } from "./Invitation.styles.ts"
-import { SaveProblem, type SaveProblemProps } from "./SaveProblem.tsx"
 
 export interface InvitationProps {
   invitation: CompanyInvitation

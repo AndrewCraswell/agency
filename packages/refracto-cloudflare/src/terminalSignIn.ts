@@ -1,5 +1,7 @@
 import {
   CODE_LETTERS,
+  showCode,
+  TERMINAL_CODE_LENGTH,
   TERMINAL_PAGE,
   terminalAnswerSchema,
   terminalCodeSchema,
@@ -24,7 +26,6 @@ import { terminalRecords } from "./terminalRecords.ts"
 const TERMINAL = "/auth/terminal"
 const ALL_TERMINALS = "/auth/terminals"
 
-const CODE_LENGTH = 8
 const CODE_LIFE_MS = 5 * 60_000
 const POLL_SECONDS = 2
 
@@ -101,7 +102,7 @@ export function withTerminals({ signIn, address, secret, workos, database }: Ter
       endsAt: new Date(Date.now() + CODE_LIFE_MS)
     })
 
-    const shownCode = `${code.slice(0, CODE_LENGTH / 2)}-${code.slice(CODE_LENGTH / 2)}`
+    const shownCode = showCode(code)
     const page = `${address}${TERMINAL_PAGE}`
 
     return answerWith<TerminalStart>({
@@ -370,7 +371,7 @@ function createCode(): string {
   const limit = 256 - (256 % CODE_LETTERS.length)
   let code = ""
 
-  while (code.length < CODE_LENGTH) {
+  while (code.length < TERMINAL_CODE_LENGTH) {
     const [number = limit] = crypto.getRandomValues(new Uint8Array(1))
     code += number < limit ? CODE_LETTERS.charAt(number % CODE_LETTERS.length) : ""
   }

@@ -7,12 +7,12 @@ import type { OpenCompany } from "../../../../../review/model.ts"
 import { useJoinCompanyMutation } from "../../../../shared/api/reviewApi.ts"
 import { ChoiceCard } from "../../../../shared/components/ChoiceCard/ChoiceCard.tsx"
 import { ChoiceIcon } from "../../../../shared/components/ChoiceCard/ChoiceIcon.tsx"
+import { CurrentAccount } from "../../components/CurrentAccount.tsx"
 import { FirstScene } from "../../components/FirstScene.tsx"
+import { SaveProblem } from "../../components/SaveProblem.tsx"
 import { SignInLayout } from "../../components/SignInLayout.tsx"
 import { useNewCompanyPageStyles } from "../NewCompanyPage.styles.ts"
 import { ActionButton } from "./ActionButton.tsx"
-import { CurrentAccount } from "./CurrentAccount.tsx"
-import { SaveProblem } from "./SaveProblem.tsx"
 
 export interface ChooseCompanyProps {
   companies: readonly OpenCompany[]

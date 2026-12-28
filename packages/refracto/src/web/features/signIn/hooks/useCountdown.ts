@@ -4,10 +4,10 @@ import { useState } from "react"
 const TICK_MS = 1000
 
 /** Counts the seconds until something is possible again. It asks the clock, because a hidden tab counts slowly. */
-export function useCountdown() {
-  const [end, setEnd] = useState(0)
-  const [now, setNow] = useState(0)
-  const { start, stop } = useInterval(tick, TICK_MS)
+export function useCountdown(firstSeconds = 0) {
+  const [now, setNow] = useState(() => Date.now())
+  const [end, setEnd] = useState(() => now + firstSeconds * 1000)
+  const { start, stop } = useInterval(tick, TICK_MS, { autoInvoke: firstSeconds > 0 })
   const seconds = Math.max(0, Math.ceil((end - now) / 1000))
 
   function tick() {

@@ -1,7 +1,13 @@
+import { readCode, type TerminalProblem, type WaitingTerminal } from "../src/review/terminalSignIn.ts"
 import type { SignInAnswers } from "../src/review/withoutSignIn.ts"
 
 /** The code that the demo takes. Every other one is wrong. */
 export const DEMO_CODE = "418203"
+
+/** The code that the terminal in the demo shows. */
+export const DEMO_TERMINAL_CODE = "WDJB-MJHT"
+
+const DEMO_TERMINAL: WaitingTerminal = { computer: "ALEX-LAPTOP", system: "windows", secondsLeft: 300 }
 
 const DEMO_EMAIL = "alex@contoso.com"
 const HAS_NAME_AND_HOST = /^[^@\s]+@[^@\s]+$/
@@ -58,6 +64,14 @@ export const demoSignIn: SignInAnswers = async (request) => {
 
   const { email, code }: { email?: string; code?: string } = await request.json()
 
+  if (pathname.startsWith("/auth/terminal/") && readCode(code ?? "") !== readCode(DEMO_TERMINAL_CODE)) {
+    return refuseTerminal(404, "wrongCode")
+  }
+
+  if (pathname === "/auth/terminal/code") {
+    return Response.json(DEMO_TERMINAL)
+  }
+
   if (pathname === "/auth/code" && !HAS_NAME_AND_HOST.test(email ?? "")) {
     return refuse(400, "Enter a valid email address.")
   }
@@ -74,6 +88,11 @@ function leadBack(page: string, isConnecting: boolean): Response {
   const location = isConnecting ? `${page}${page.includes("?") ? "&" : "?"}connection=connected` : page
 
   return new Response(null, { status: 302, headers: { location } })
+}
+
+/** The page has its own words for each reason. */
+export function refuseTerminal(status: number, reason: TerminalProblem, headers?: HeadersInit): Response {
+  return Response.json({ message: "This code doesn’t work.", reason }, { status, headers })
 }
 
 export function refuse(status: number, message: string): Response {
