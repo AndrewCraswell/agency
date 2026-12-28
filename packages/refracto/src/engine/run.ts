@@ -88,6 +88,9 @@ export interface RunPlan {
   workers: number
   /** Every story and mode of the whole run, even when this is one part of it. Only the named ones when there are names. */
   keys: readonly string[]
+  /** How many stories and modes those are. */
+  stories: number
+  modes: number
   /** Why `onlyChangedSince` left out nothing, to follow the word "because". */
   reason: string | null
 }
@@ -168,7 +171,14 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const start = ({ toCapture, unaffected }: DecidedStories) => {
       const total = selection.toCapture.length + toCapture.length
       const workers = crew.countWorkers(total)
-      options.onStart?.({ total, workers, keys: wholePlan.map(({ key }) => key), reason: selection.reason })
+      options.onStart?.({
+        total,
+        workers,
+        keys: wholePlan.map(({ key }) => key),
+        stories: new Set(wholePlan.map(({ storyId }) => storyId)).size,
+        modes: new Set(wholePlan.map(({ mode }) => mode)).size,
+        reason: selection.reason
+      })
 
       return { workers, rest: planStories(toCapture), unaffected: [...selection.unaffected, ...unaffected] }
     }

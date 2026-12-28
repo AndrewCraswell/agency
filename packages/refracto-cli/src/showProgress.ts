@@ -8,6 +8,8 @@ export function showProgress(): (progress: Progress) => void {
 
   return (progress) => {
     switch (progress.type) {
+      case "started":
+        return
       case "building":
         return print(`Building the Storybook with \`${progress.command}\`.`)
       case "built":

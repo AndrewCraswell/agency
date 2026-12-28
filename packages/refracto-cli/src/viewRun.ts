@@ -83,10 +83,11 @@ export async function readPicture(result: StoryResult, blobs: BlobStore): Promis
   return bytes && readPng(bytes)
 }
 
-export function describeOrigin({ title, branch, author, startedAt }: RunRecord, now: Date): RunOrigin {
-  const details = [...(title ? [branch] : []), ...(author ? [author.name] : [])]
+export function describeOrigin({ title, project, branch, author, startedAt }: RunRecord, now: Date): RunOrigin {
+  const details = [branch, ...(author ? [author.name] : [])]
 
-  return { title: firstLine(title ?? branch), details: details.map(firstLine), age: describeAge(startedAt, now) }
+  // Only a commit has a title.
+  return { title: firstLine(title ?? project), details: details.map(firstLine), age: describeAge(startedAt, now) }
 }
 
 /** Finds the states of a story, the most urgent first. A story that needs nothing has one, too. */

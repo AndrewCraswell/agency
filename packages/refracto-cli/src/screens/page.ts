@@ -50,7 +50,8 @@ export interface Page {
   readonly lines: readonly string[]
 }
 
-export function createPage(terminal: Terminal): Page {
+/** Pictures of a temporary page can be taken away again. */
+export function createPage(terminal: Terminal, { isTemporary = false } = {}): Page {
   const style = createStyle(terminal)
   const margin = terminal.isInteractive ? MARGIN : 0
   const width = terminal.columns - margin * 2
@@ -104,7 +105,7 @@ export function createPage(terminal: Terminal): Page {
 
       const drawn = pictures.map(({ picture, ...place }) => ({
         ...place,
-        result: picture && drawPicture(picture, place, terminal)
+        result: picture && drawPicture(picture, { ...place, isTemporary }, terminal)
       }))
 
       for (let row = 0; row < rows; row += 1) {
@@ -127,12 +128,17 @@ export function createPage(terminal: Terminal): Page {
       }
     },
     next(commands) {
+      if (commands.length === 0) {
+        return
+      }
+
       const longest = Math.max(...commands.map(({ command }) => command.length))
       const reasonColumn = findSize(terminal.columns) === "narrow" ? longest + 4 : Math.max(longest + 5, 34)
 
       for (const { command, reason } of commands) {
         const text = `${style.text(style.symbols.next, "next")} ${style.bold(command)}`
-        line(`${text}${" ".repeat(reasonColumn - command.length - 2)}${style.text(reason, "dim")}`)
+        const hasRoom = !terminal.isInteractive || reasonColumn + measure(reason) <= width
+        line(hasRoom ? `${text}${" ".repeat(reasonColumn - command.length - 2)}${style.text(reason, "dim")}` : text)
       }
     }
   }

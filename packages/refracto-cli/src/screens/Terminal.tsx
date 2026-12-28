@@ -5,10 +5,32 @@ import "@xterm/xterm/css/xterm.css"
 import { useEffect, useRef } from "react"
 import type { Terminal as TerminalType } from "../terminal/terminal.ts"
 
-const THEMES = {
-  dark: { background: "#0D1020", foreground: "#D5DAEC", cursor: "#0D1020" },
-  light: { background: "#FFFFFF", foreground: "#2C3348", cursor: "#FFFFFF" }
+/** The 16 colors of Windows Terminal. Each terminal has its own. */
+const BASIC_COLORS = {
+  black: "#0C0C0C",
+  red: "#C50F1F",
+  green: "#13A10E",
+  yellow: "#C19C00",
+  blue: "#0037DA",
+  magenta: "#881798",
+  cyan: "#3A96DD",
+  white: "#CCCCCC",
+  brightBlack: "#767676",
+  brightRed: "#E74856",
+  brightGreen: "#16C60C",
+  brightYellow: "#F9F1A5",
+  brightBlue: "#3B78FF",
+  brightMagenta: "#B4009E",
+  brightCyan: "#61D6D6",
+  brightWhite: "#F2F2F2"
 }
+
+const THEMES = {
+  dark: { ...BASIC_COLORS, background: "#0D1020", foreground: "#D5DAEC", cursor: "#0D1020" },
+  light: { ...BASIC_COLORS, background: "#FFFFFF", foreground: "#2C3348", cursor: "#FFFFFF" }
+}
+
+const ONE_PIXEL = "\u001BP0;1;0q#0;2;0;0;0#0@\u001B\\"
 
 interface TerminalProps {
   /** What a command prints. */
@@ -42,10 +64,28 @@ export function Terminal({ text, terminal: { background, columns, rows } }: Term
     // This draws blocks and lines itself, as most terminals do. The letters of a font leave thin gaps between them. Keeping
     // what it drew lets a screenshot see it.
     terminal.loadAddon(new WebglAddon(true))
-    terminal.loadAddon(new ImageAddon())
-    terminal.write(text)
+    const images = new ImageAddon()
+    terminal.loadAddon(images)
+    let frame = 0
 
-    return () => terminal.dispose()
+    // The add-on loads its decoder late, and drops every picture until then.
+    const writeOnceReady = () => {
+      terminal.write(ONE_PIXEL, () => {
+        if (images.storageUsage > 0) {
+          terminal.reset()
+          terminal.write(text)
+        } else {
+          frame = requestAnimationFrame(writeOnceReady)
+        }
+      })
+    }
+
+    writeOnceReady()
+
+    return () => {
+      cancelAnimationFrame(frame)
+      terminal.dispose()
+    }
   }, [text, columns, rows, theme])
 
   return (

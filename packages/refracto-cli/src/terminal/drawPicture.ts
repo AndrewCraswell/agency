@@ -11,12 +11,38 @@ export interface PictureSize {
   rows: number
 }
 
+interface PlacedPicture extends PictureSize {
+  /** `DELETE_TEMPORARY_PICTURES` takes it away again. */
+  isTemporary?: boolean
+}
+
+/** Only Kitty keeps a picture when the text around it is deleted. Temporary ones have a layer for themselves. */
+const TEMPORARY_LAYER = 1
+
+export const DELETE_TEMPORARY_PICTURES = `\u001B_Ga=d,d=z,z=${TEMPORARY_LAYER},q=2\u001B\\`
+
+/** Pictures that are on the screen for a while are drawn again and again. */
+const drawnPictures = new WeakMap<Pixels, Map<string, DrawnPicture>>()
+
 /** A picture as lines of text, or as one code that the terminal turns into a picture from the cursor on. */
 export type DrawnPicture = { lines: readonly string[] } | { code: string }
 
 export function drawPicture(
   picture: Pixels,
-  { columns, rows }: PictureSize,
+  place: PlacedPicture,
+  terminal: Pick<Terminal, "character" | "pictures">
+): DrawnPicture {
+  const key = JSON.stringify([place.columns, place.rows, place.isTemporary, terminal.pictures, terminal.character])
+  const known = drawnPictures.get(picture) ?? new Map<string, DrawnPicture>()
+  const drawn = known.get(key) ?? encodePicture(picture, place, terminal)
+  drawnPictures.set(picture, known.set(key, drawn))
+
+  return drawn
+}
+
+function encodePicture(
+  picture: Pixels,
+  { columns, rows, isTemporary = false }: PlacedPicture,
   { character, pictures }: Pick<Terminal, "character" | "pictures">
 ): DrawnPicture {
   if (pictures !== "kitty" && pictures !== "sixel") {
@@ -26,7 +52,7 @@ export function drawPicture(
 
   const scaled = fitPicture(picture, columns * character.width, rows * character.height)
 
-  return { code: pictures === "sixel" ? encodeSixel(scaled) : encodeKitty(scaled, { columns, rows }) }
+  return { code: pictures === "sixel" ? encodeSixel(scaled) : encodeKitty(scaled, { columns, rows, isTemporary }) }
 }
 
 function drawBlocks({ width, height, data }: ScaledPicture): string[] {
@@ -47,12 +73,13 @@ function drawBlocks({ width, height, data }: ScaledPicture): string[] {
 }
 
 /** `C=1` leaves the cursor where it is, and `q=2` keeps the terminal from answering. */
-function encodeKitty({ width, height, data }: ScaledPicture, { columns, rows }: PictureSize): string {
+function encodeKitty({ width, height, data }: ScaledPicture, { columns, rows, isTemporary }: PlacedPicture): string {
+  const layer = isTemporary ? TEMPORARY_LAYER : 0
   const text = encodeBase64(data)
   const count = Math.ceil(text.length / KITTY_PART_LENGTH)
 
   return Array.from({ length: count }, (_part, index) => {
-    const settings = index === 0 ? `a=T,f=24,s=${width},v=${height},c=${columns},r=${rows},q=2,C=1,` : ""
+    const settings = index === 0 ? `a=T,f=24,s=${width},v=${height},c=${columns},r=${rows},z=${layer},q=2,C=1,` : ""
     const part = text.slice(index * KITTY_PART_LENGTH, (index + 1) * KITTY_PART_LENGTH)
 
     return `\u001B_G${settings}m=${index < count - 1 ? 1 : 0};${part}\u001B\\`

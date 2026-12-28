@@ -12,12 +12,16 @@ export interface ScaledPicture {
   data: Uint8Array
 }
 
+/** A picture that is higher than this many times its space would become too narrow to recognize. */
+const MOST_HEIGHT = 1.5
+
 /**
- * Makes a picture fit into a space without stretching it. A picture that is higher than the space loses its lower part,
- * because the top of a page says best what it is. The color of its corner fills what is left on the sides.
+ * Makes a picture fit into a space without stretching it. A very high one loses its lower part, because the top of a page
+ * says best what it is. The color of its corner fills what is left on the sides.
  */
 export function fitPicture(picture: Pixels, width: number, height: number): ScaledPicture {
-  const shownHeight = Math.min(picture.height, Math.max(1, Math.round((picture.width * height) / width)))
+  const highest = Math.max(1, Math.round((picture.width * height * MOST_HEIGHT) / width))
+  const shownHeight = Math.min(picture.height, highest)
   const scale = Math.min(width / picture.width, height / shownHeight, 1)
 
   const size = {

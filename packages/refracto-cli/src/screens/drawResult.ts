@@ -19,6 +19,8 @@ export type StoryState =
 
 interface StateLook {
   label: string
+  /** For places without room for the label. */
+  shortLabel?: string
   /** Follows the number of stories. */
   count: string
   tone: Tone
@@ -26,7 +28,7 @@ interface StateLook {
 
 export const STATES: Readonly<Record<StoryState, StateLook>> = {
   failed: { label: "Failed", count: "failed", tone: "failed" },
-  accessibility: { label: "Accessibility", count: "with issues", tone: "issues" },
+  accessibility: { label: "Accessibility", shortLabel: "Issues", count: "with issues", tone: "issues" },
   changed: { label: "Changed", count: "changed", tone: "changed" },
   new: { label: "New", count: "new", tone: "new" },
   removed: { label: "Removed", count: "removed", tone: "next" },
@@ -81,8 +83,8 @@ const FULL_DIFFERENCE = 0.1
 
 const DIFFERENCE_COLUMNS = 30
 
-/** What is below the list of stories: an empty line and the commands to go on with. */
-const ROWS_BELOW = 5
+/** What else has to fit: how many more there are, two commands to go on with, and the command line before and after. */
+const ROWS_BELOW = 6
 
 const FEWEST_STORIES = 3
 
@@ -152,6 +154,13 @@ function shareBar(parts: readonly { count: number; isSettled: boolean }[], width
   return widths.map((columns, index) =>
     index === last ? Math.max(1, room - widths.slice(0, last).reduce((sum, part) => sum + part, 0)) : columns
   )
+}
+
+/** Names a state where there is only room for one word. */
+export function drawState({ style }: Page, state: StoryState): string {
+  const { label, shortLabel = label, tone } = STATES[state]
+
+  return style.text(shortLabel, tone)
 }
 
 /** Draws a bar that is filled up to a share, from 0 to 1. */
@@ -244,17 +253,24 @@ function drawWithPicture(page: Page, story: OpenStory, isTall: boolean): void {
   page.pictures([{ column: 0, picture, ...size }], texts)
 }
 
-function drawInColumns({ style, line }: Page, story: OpenStory, idColumns: number): void {
-  const label = drawTags({ style }, story)
+function drawInColumns(page: Page, story: OpenStory, idColumns: number): void {
+  const { style } = page
+  const label = drawTags(page, story)
   const space = (text: string, columns: number) => " ".repeat(Math.max(1, columns - measure(text)))
 
-  line(
+  page.line(
     `${label}${space(label, LABEL_COLUMNS)}${style.bold(story.id)}${space(story.id, idColumns + 3)}${style.text(describeShortly(story), "dim")}`
   )
 }
 
-function drawTags({ style }: Pick<Page, "style">, { states }: OpenStory): string {
-  return states.map((state) => style.tag(STATES[state].label, STATES[state].tone)).join(style.hasColor ? " " : ", ")
+function drawTags({ style, size }: Pick<Page, "size" | "style">, { states }: OpenStory): string {
+  return states
+    .map((state) => {
+      const { label, shortLabel = label, tone } = STATES[state]
+
+      return style.tag(size === "narrow" ? shortLabel : label, tone)
+    })
+    .join(style.hasColor ? " " : ", ")
 }
 
 function describeShortly({ problem, ...story }: OpenStory): string {

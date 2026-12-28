@@ -252,7 +252,7 @@ The drawings are on the page "Command line" of the design file, for a wide, a no
   next part.
 - Color never carries the meaning alone. Without color, every word is still there.
 - A problem says what happened, what it means, and what to run.
-- A setting turns the pictures off.
+- `REFRACTO_PICTURES=off` turns the pictures off.
 
 ### When the terminal can do less
 
@@ -275,9 +275,8 @@ these that works:
 
 1. The Kitty protocol, when the terminal says that it has it.
 2. Half blocks, when the answer can't be trusted.
-3. The way of iTerm2, in iTerm2.
-4. Sixel, when the terminal says that it has it.
-5. Half blocks.
+3. Sixel, when the terminal says that it has it. iTerm2 has it, too, so its own way isn't needed.
+4. Half blocks.
 
 Tried on real terminals in December 2026:
 

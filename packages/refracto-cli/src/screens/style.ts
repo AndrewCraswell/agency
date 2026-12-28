@@ -133,7 +133,8 @@ export function createStyle({ background, colors, hasSymbols, isInteractive }: T
       bold,
       text: (text, tone) => (tone === "strong" ? bold(text) : wrapCode(String(BASIC[tone]), text)),
       area: (text, tone) => wrapCode(String(BASIC[tone]), text),
-      tag: (text, tone) => wrapCode(`1;30;${BASIC[tone] + 10}`, ` ${text} `),
+      // Many terminals draw bold black as gray, which nobody can read here.
+      tag: (text, tone) => wrapCode(`30;${BASIC[tone] + 10}`, ` ${text} `),
       key: (name) => wrapCode(`1;97;${BASIC.key + 10}`, ` ${name} `),
       spectrum: (character, place) =>
         wrapCode(

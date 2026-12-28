@@ -32,10 +32,14 @@ export function drawStatus(view: StatusView, terminal: Terminal): string {
   const hasLogo = style.hasColor && terminal.hasSymbols
 
   page.line()
-  page.heading(origin.title, origin.age)
+  // A narrow window has no room for the age next to the title.
+  const isNarrow = page.size === "narrow"
+  const [branch, ...others] = origin.details
+  const details = isNarrow ? [branch, [...others, origin.age].join(", ")] : [origin.details.join(", ")]
+  page.heading(origin.title, isNarrow ? "" : origin.age)
 
-  if (origin.details.length > 0) {
-    page.line(`${hasLogo ? "    " : ""}${style.text(origin.details.join(", "), "dim")}`)
+  for (const text of details.filter(Boolean)) {
+    page.line(`${hasLogo ? "    " : ""}${style.text(text!, "dim")}`)
   }
 
   page.line()

@@ -172,7 +172,7 @@ it("keeps the run out of the runs that someone can approve, and git away from th
   await github.capture([await createChange(github)])
   const { output } = await fetchFrom(github)
 
-  expect(output).toContain("1 story: 1 left to review.")
+  expect(output).toContain("1 changed")
   expect(output).toContain(`The pictures are in ${PICTURES}.`)
   expect(output).not.toContain("refracto review")
   expect((await readdir(".refracto")).toSorted()).toEqual([".gitignore", "cache"])

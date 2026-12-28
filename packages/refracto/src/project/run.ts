@@ -97,7 +97,9 @@ async function captureStorybook(
   const ci = findCiProvider()
   const git = await readGitDetails(projectDir, await ci?.readChange(process.env))
   const part = flags.part && (await startPart(DATA_DIR, flags.part, config.blobs))
+  const blobs = part?.blobs ?? config.blobs
   await ignoreLocalData()
+  report({ type: "started", project: config.project, branch: git.branch })
 
   const buildDir = path.resolve(flags.buildDir ?? STORYBOOK_DIR)
 
@@ -125,13 +127,13 @@ async function captureStorybook(
     accessibilityCacheDir: path.join(DATA_DIR, "cache", "accessibility"),
     runner: config.runner,
     farm: await farm,
-    blobs: part?.blobs ?? config.blobs,
+    blobs,
     records: config.records,
-    onStart: ({ total, workers, keys, reason }) => {
+    onStart: ({ keys, ...plan }) => {
       plannedKeys = keys
-      report({ type: "capturing", total, workers, reason })
+      report({ type: "capturing", ...plan })
     },
-    onResult: () => report({ type: "storyCaptured" }),
+    onResult: (result) => report({ type: "storyCaptured", result, blobs }),
     async onFinish(record, captures) {
       if (!flags.buildDir) {
         await saveStorybookRun(buildDir, record.id)

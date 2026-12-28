@@ -30,6 +30,10 @@ async function readStatus(run: RunRecord, flags: StatusFlags = {}, images: reado
   onTestFinished(() => process.chdir(startFolder))
   vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(run.startedAt) + 2 * 60 * 60 * 1000 })
   onTestFinished(() => void vi.useRealTimers())
+  // In CI, the output has colors and symbols.
+  vi.stubEnv("CI", "")
+  vi.stubEnv("FORCE_COLOR", undefined)
+  onTestFinished(() => void vi.unstubAllEnvs())
   const write = vi.spyOn(process.stdout, "write").mockClear().mockReturnValue(true)
   onTestFinished(() => write.mockRestore())
   const code = await status(flags)
@@ -87,8 +91,11 @@ function breaksContrast(elementCount: number): Pick<StoryResult, "outcome"> {
 
 const isNew = captured({ status: "new", image: "new", previous: null })
 
+/** The first lines of a run of the fixture, with its title and when it started at the two ends of a line. */
+const heading = (branch = "main") => `\nBigger buttons${" ".repeat(75)}2 hours ago\n${branch}, Ada Kowalski\n\n`
+
 describe("for people", () => {
-  it("lists what is wrong, counts what changed, and says how much is left", async () => {
+  it("counts every story by what it needs, and lists the ones that need something", async () => {
     const message = "\u001B[31mexpected 'Submit form?' to equal 'Success'\u001B[39m\n\nReceived:\n  Submit form?"
 
     const run = createRun([
@@ -104,22 +111,16 @@ describe("for people", () => {
 
     const { code, output } = await readStatus({ ...run, branch: "user/lydia/dialog-buttons" })
 
-    expect(output).toBe(`
-user/lydia/dialog-buttons  2 hours ago
+    expect(output).toBe(`${heading("user/lydia/dialog-buttons")}\
+1 failed, 1 with issues, 1 changed, 1 new, 1 removed, 2 approved, 1 unchanged
 
-Failed
-  Dialog/Default
-    expected 'Submit form?' to equal 'Success'
-Accessibility
-  Button/In a form
-    color-contrast on 1 element
-Changed  2 stories
-New  1 story
-Removed  1 story
+Failed            dialog   expected 'Submit form?' to equal 'Success'
+Accessibility     form     1 new issue
+Changed           wide     light, 6.4%
+New               added    light
+Removed           gone     light
 
-8 stories: 5 left to review.
-
-Run refracto review to go through them.
+> refracto review                 Go through them
 `)
     expect(code).toBe(1)
   })
@@ -129,38 +130,38 @@ Run refracto review to go through them.
       createRun([
         story("everywhere", failed("No button.")),
         story("everywhere", { mode: "dark", ...failed("No button.") }),
-        story("different", breaksContrast(1)),
-        story("different", { mode: "dark", ...breaksContrast(2) }),
+        story("different", failed("No theme.")),
+        story("different", { mode: "dark", ...failed("No button.") }),
         story("different", { mode: "small" }),
         story("wide", changed()),
         story("wide", { mode: "dark", ...changed() })
       ])
     )
 
-    expect(output).toContain("Failed\n  Card/everywhere\n    No button.\nAccessibility")
-    expect(output).toContain(
-      "  Card/different\n    color-contrast on 1 element (light)\n    color-contrast on 2 elements (dark)\nChanged"
-    )
-    expect(output).toContain("Changed  1 story\n")
-    expect(output).toContain("3 stories: 3 left to review.")
+    expect(output).toContain("Failed            everywhere   No button.\n")
+    expect(output).toContain("Failed            different    No theme. (light) No button. (dark)\n")
+    expect(output).toContain("Changed           wide         2 modes, up to 6.4%\n")
   })
 
-  it("shows only the first 20 of hundreds of failures", async () => {
+  it("shows only as many failures as fit, unless someone asks for all of them", async () => {
     const failures = Array.from({ length: 300 }, (_, index) => story(`story-${index}`, failed("No theme.")))
     const { output } = await readStatus(createRun(failures))
+    const all = await readStatus(createRun(failures), { all: true })
 
-    expect(output.match(/No theme\./g)).toHaveLength(20)
-    expect(output).toContain("  And 280 more stories.\n\n300 stories: 300 left to review.")
+    expect(output.split("\n").length).toBeLessThanOrEqual(40)
+    expect(output).toContain("\n272 more\n")
     // Nobody can accept a failure, so a review has no question to ask.
-    expect(output).toContain("Fix them, then run Refracto again.")
+    expect(output).toContain("> refracto run                    Check again after a fix\n> refracto status --all")
     expect(output).not.toContain("refracto review")
+    expect(all.output.match(/No theme\./g)).toHaveLength(300)
+    expect(all.output).not.toContain("--all")
   })
 
   it("has nothing left once everything is approved", async () => {
     const run = createRun([story("wide", { ...changed(), decisions: accepted }), story("unchanged")])
     const { code, output } = await readStatus(run)
 
-    expect(output).toBe("\nmain  2 hours ago\n\nChanged  1 story\n\n2 stories: nothing left to review.\n")
+    expect(output).toBe(`${heading()}1 approved, 1 unchanged\n\n* Nothing left to review\n`)
     expect(code).toBe(0)
   })
 
@@ -169,15 +170,16 @@ Run refracto review to go through them.
     const both = await readStatus(createRun(results))
     const onlyRejected = await readStatus(createRun(results.slice(0, 1)))
 
-    expect(both.output).toContain("2 stories: 1 left to review, 1 rejected.\n\nRun refracto review to go through it.")
-    expect(onlyRejected.output).toContain("1 story: 1 rejected.\n\nFix it, then run Refracto again.")
+    expect(both.output).toContain("1 new, 1 rejected\n")
+    expect(both.output).toContain("> refracto review")
+    expect(onlyRejected.output).toContain("Rejected          wide   light, 6.4%\n\n> refracto run ")
     expect(onlyRejected.code).toBe(1)
   })
 
   it("leaves out failures that main has too", async () => {
     const { code, output } = await readStatus(createRun([story("known", failed("No button.", { isKnown: true }))]))
 
-    expect(output).toBe("\nmain  2 hours ago\n\n1 story: nothing left to review.\n")
+    expect(output).toBe(`${heading()}1 already failing on main\n\n* Nothing left to review\n`)
     expect(code).toBe(0)
   })
 })
@@ -198,17 +200,13 @@ it("leaves out what a flaky story does on its own, but not its new violations or
   const { code, report } = await readJson(run)
   const onlyFlaky = await readStatus({ ...run, results: run.results.slice(0, 3) })
 
-  expect(people.output).toBe(`
-main  2 hours ago
+  expect(people.output).toBe(`${heading()}\
+1 with issues, 1 removed, 2 flaky
 
-Accessibility
-  Card/form
-    color-contrast on 1 element
-Removed  1 story
+Accessibility     form   1 new issue
+Removed           map    dark
 
-4 stories: 2 left to review.
-
-Run refracto review to go through them.
+> refracto review                 Go through them
 `)
   expect(code).toBe(1)
   expect(report).toMatchObject({
@@ -218,7 +216,7 @@ Run refracto review to go through them.
       { id: "map", mode: "dark", status: ["removed"] }
     ]
   })
-  expect(onlyFlaky.output).toBe("\nmain  2 hours ago\n\n2 stories: nothing left to review.\n")
+  expect(onlyFlaky.output).toBe(`${heading()}2 flaky\n\n* Nothing left to review\n`)
   expect(onlyFlaky.code).toBe(0)
 })
 
@@ -471,9 +469,7 @@ describe("for scripts", () => {
 
     const passing = await readStatus({ ...run, results: [unchanged] })
 
-    expect(passing.output).toContain(
-      "1 story: nothing left to review.\n\nThis run is only about the stories you named."
-    )
+    expect(passing.output).toContain("* Nothing left to review\n\nThis run is only about the stories you named.\n")
     expect(passing.code).toBe(0)
   })
 
