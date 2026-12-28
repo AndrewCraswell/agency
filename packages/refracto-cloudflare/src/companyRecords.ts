@@ -76,7 +76,7 @@ const ID_LENGTH = 20
 /** How many people the list of projects shows of each team. */
 const MOST_FACES = 3
 
-/** Longer than anything that a request does with an invitation. */
+/** Longer than anything that a request does with an invitation or with someone in a company. */
 const LONGEST_CLAIM_MS = 60_000
 
 /** Can be part of a file's name and of a host's name, and nobody can guess it. */
@@ -215,8 +215,10 @@ export function companyRecords(database: D1Database) {
     return { ...invitation, organizationName: found.organizationName, workosOrganizationId: found.workosOrganizationId }
   }
 
-  /** Whether no request works on an invitation. */
-  const isFree = () => or(isNull(invitations.busyUntil), lte(invitations.busyUntil, new Date()))
+  /** Whether no request works on something. */
+  const isFree = (busyUntil: AnySQLiteColumn<{ data: Date }>) => or(isNull(busyUntil), lte(busyUntil, new Date()))
+
+  const endOfClaim = () => new Date(Date.now() + LONGEST_CLAIM_MS)
 
   return {
     async addOrganization(organization: { id: string; workosId: string; name: string }) {
@@ -611,7 +613,7 @@ export function companyRecords(database: D1Database) {
       const changed = await orm
         .update(invitations)
         .set({ role, teamIds })
-        .where(and(eq(invitations.id, id), isFree()))
+        .where(and(eq(invitations.id, id), isFree(invitations.busyUntil)))
         .returning({ id: invitations.id })
 
       return changed.length > 0
@@ -632,13 +634,28 @@ export function companyRecords(database: D1Database) {
     async claimInvitation(id: string): Promise<Invited | "busy" | null> {
       const claimed = await orm
         .update(invitations)
-        .set({ busyUntil: new Date(Date.now() + LONGEST_CLAIM_MS) })
-        .where(and(eq(invitations.id, id), isFree()))
+        .set({ busyUntil: endOfClaim() })
+        .where(and(eq(invitations.id, id), isFree(invitations.busyUntil)))
         .returning({ id: invitations.id })
 
       const invited = await findInvitation(id)
 
       return invited && claimed.length === 0 ? "busy" : invited
+    },
+
+    /** Keeps every other request away from the people of a company. Returns false while another one has them. */
+    async claimPeople(organizationId: string): Promise<boolean> {
+      const claimed = await orm
+        .update(organizations)
+        .set({ busyUntil: endOfClaim() })
+        .where(and(eq(organizations.id, organizationId), isFree(organizations.busyUntil)))
+        .returning({ id: organizations.id })
+
+      return claimed.length > 0
+    },
+
+    async releasePeople(organizationId: string) {
+      await orm.update(organizations).set({ busyUntil: null }).where(eq(organizations.id, organizationId))
     },
 
     async releaseInvitation(id: string) {

@@ -5,6 +5,7 @@ import { attempted } from "./attempted.ts"
 import type { CompanyRecords, Invited } from "./companyRecords.ts"
 import { readCompanyTeams, type CompanyLook } from "./companyTeams.ts"
 import { holdInvitation, INVITATION_BUSY } from "./holdInvitation.ts"
+import { holdPeople } from "./holdPeople.ts"
 import { notBuilt } from "./notBuilt.ts"
 import { nameOf } from "./personName.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
@@ -43,8 +44,10 @@ export interface CompanyPeopleOptions {
     CompanyRecords,
     | "changeInvitation"
     | "claimInvitation"
+    | "claimPeople"
     | "prolongInvitation"
     | "releaseInvitation"
+    | "releasePeople"
     | "changeTeamsOf"
     | "deleteInvitation"
     | "findCompanies"
@@ -317,38 +320,13 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
     return (await isOwn(look, id)) ? refuse(409, INVITATION_BUSY) : refuse(404, NO_INVITATION)
   }
 
-  async function findMember(look: CompanyLook, id: string): Promise<Member | null> {
+  /** Finds someone who works there, and whether nobody else is an admin. Only counts while no other request changes people. */
+  async function findMember(look: CompanyLook, id: string): Promise<(Member & { isLastAdmin: boolean }) | null> {
     const { members } = await readEveryone(look)
+    const member = members.find((other) => other.id === id)
+    const hasOtherAdmin = members.some((other) => other.id !== id && other.role === "admin")
 
-    return members.find((member) => member.id === id) ?? null
-  }
-
-  const hasAdmin = async (look: CompanyLook) => (await readEveryone(look)).members.some(({ role }) => role === "admin")
-
-  /**
-   * Returns false when that would leave the company without an admin. Two admins can give up the role at the same moment, so
-   * this looks after the change, and takes it back then. It also does when nobody can say who is still an admin.
-   */
-  async function giveRole(look: CompanyLook, { membershipId, role: before }: Member, role: Role): Promise<boolean> {
-    await users.updateOrganizationMembership(membershipId, { roleSlug: role })
-
-    if (before !== "admin" || role === "admin") {
-      return true
-    }
-
-    const isSafe = await attempted(hasAdmin(look))
-
-    if (isSafe === true) {
-      return true
-    }
-
-    await users.updateOrganizationMembership(membershipId, { roleSlug: before })
-
-    if (isSafe instanceof Error) {
-      throw isSafe
-    }
-
-    return false
+    return member ? { ...member, isLastAdmin: member.role === "admin" && !hasOtherAdmin } : null
   }
 
   async function change(look: CompanyLook, id: string, request: Request): Promise<Response> {
@@ -376,21 +354,27 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       return changeInvited(look, id, { role, teamIds })
     }
 
-    const member = await findMember(look, id)
+    return holdPeople(records, look.company.organizationId, async () => {
+      const member = await findMember(look, id)
 
-    if (!member) {
-      return refuse(404, NO_PERSON)
-    }
+      if (!member) {
+        return refuse(404, NO_PERSON)
+      }
 
-    if (role && role !== member.role && !(await giveRole(look, member, role))) {
-      return refuse(409, LAST_ADMIN)
-    }
+      if (role && role !== member.role) {
+        if (member.isLastAdmin) {
+          return refuse(409, LAST_ADMIN)
+        }
 
-    if (teamIds) {
-      await records.changeTeamsOf(look.company.organizationId, member, teamIds)
-    }
+        await users.updateOrganizationMembership(member.membershipId, { roleSlug: role })
+      }
 
-    return Response.json({})
+      if (teamIds) {
+        await records.changeTeamsOf(look.company.organizationId, member, teamIds)
+      }
+
+      return Response.json({})
+    })
   }
 
   async function remove(look: CompanyLook, id: string): Promise<Response> {
@@ -398,25 +382,27 @@ export function companyPeople({ workos, records }: CompanyPeopleOptions) {
       return takeBack(look, id)
     }
 
-    const member = await findMember(look, id)
+    return holdPeople(records, look.company.organizationId, async () => {
+      const member = await findMember(look, id)
 
-    if (!member) {
-      return refuse(404, NO_PERSON)
-    }
+      if (!member) {
+        return refuse(404, NO_PERSON)
+      }
 
-    if (member.role === "admin" && !(await giveRole(look, member, "viewer"))) {
-      return refuse(409, LAST_ADMIN)
-    }
+      if (member.isLastAdmin) {
+        return refuse(409, LAST_ADMIN)
+      }
 
-    // This alone keeps them out. Their place at WorkOS only matters for the next invitation, which clears it.
-    await records.removePerson(look.company.organizationId, member)
-    const left = await attempted(users.deleteOrganizationMembership(member.membershipId))
+      // This alone keeps them out. Their place at WorkOS only matters for the next invitation, which clears it.
+      await records.removePerson(look.company.organizationId, member)
+      const left = await attempted(users.deleteOrganizationMembership(member.membershipId))
 
-    if (left instanceof Error) {
-      console.error("WorkOS still has someone who was removed.", left)
-    }
+      if (left instanceof Error) {
+        console.error("WorkOS still has someone who was removed.", left)
+      }
 
-    return Response.json({})
+      return Response.json({})
+    })
   }
 
   return { list, invite, sendAgain, change, remove }
