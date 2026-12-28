@@ -190,7 +190,7 @@ Set up
   login   logout   whoami   connect
   projects   teams   people   companies   settings   failures
 For workflows
-  ci build   ci parts   ci merge   ci follow
+  ci build   ci parts   ci merge
 ```
 
 A plural noun lists: `runs`, `projects`, `teams`. A verb after it does something: `projects create`. A word that isn't a

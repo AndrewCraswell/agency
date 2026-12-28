@@ -49,6 +49,7 @@ export const ci = defineGroup({
     follow: defineCommand({
       description: "Save a run for the dashboard while another GitHub workflow captures it",
       args: {},
+      isInternal: true,
       run: async ({ args: { json } }) => {
         const project = await openProject()
         const run = await project.follow(showProgress())

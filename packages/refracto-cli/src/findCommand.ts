@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util"
 import { findClosestNames } from "@better-apps/refracto/closestNames"
 import { CommandError } from "@better-apps/refracto/commandError"
-import type { CommandDef } from "citty"
+import type { CommandDef, CommandMeta, SubCommandsDef } from "citty"
 
 // Each command takes other options, and only this type can hold them all. citty's own list of commands uses it, too.
 // oxlint-disable-next-line typescript/no-explicit-any
@@ -40,7 +40,13 @@ export async function findCommand(root: AnyCommand, args: readonly string[]): Pr
     const next = Object.hasOwn(commands, value) ? await resolve(commands[value]) : undefined
 
     if (!next) {
-      throw describeUnknown(value, name, Object.keys(commands))
+      const listed = await listCommands(commands)
+
+      throw describeUnknown(
+        value,
+        name,
+        listed.map((entry) => entry.name)
+      )
     }
 
     command = next
@@ -49,6 +55,21 @@ export async function findCommand(root: AnyCommand, args: readonly string[]): Pr
   }
 
   return { command, name, rest: args.filter((_arg, index) => !used.has(index)) }
+}
+
+/** Lists the commands that are for people, without the internal ones. */
+export async function listCommands(
+  commands: SubCommandsDef
+): Promise<{ name: string; command: AnyCommand; meta?: CommandMeta }[]> {
+  const listed = await Promise.all(
+    Object.entries(commands).map(async ([name, definition]) => {
+      const command: AnyCommand = await resolve(definition)
+
+      return { name, command, meta: await resolve(command.meta) }
+    })
+  )
+
+  return listed.filter(({ meta }) => !meta?.hidden)
 }
 
 /** citty lets a definition be a value, a promise, or a function that gives one. */

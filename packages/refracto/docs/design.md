@@ -1541,7 +1541,7 @@ results matched fresh ones. With 16 and 24 workers, reusing them brought capture
 | `refracto open` | Review runs in the browser |
 | `refracto failures` | List the stories that already fail on main. `failures record` puts them into the baselines |
 | `refracto ci build`, `ci parts`, and `ci merge` | Share a run between several machines. Only workflows need them |
-| `refracto ci follow` | Save a run for the dashboard while another GitHub workflow captures it. Only that workflow needs it |
+| `refracto ci follow` | Internal, so the help and the README leave it out. Save a run for the dashboard while another GitHub workflow captures it. Azure DevOps needs its own way to follow a run |
 | `refracto status` | Say how the latest run stands. `--json` prints it for scripts and agents, with the paths of the pictures |
 | `refracto status --run` | Get the newest run of a pull request from GitHub, through the GitHub CLI, and say how it stands. It stays out of the list of runs, so nobody approves another branch's pictures by mistake |
 | `refracto review` | Step through changes in the terminal and decide on each one |
