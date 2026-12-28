@@ -111,7 +111,7 @@
     "pages-library--pictures/default": {"image":"8b538d957237686eb244e9da709fc619197079a9322f6a2e7ead326c94783bd1","violations":{}},
     "pages-library--storybook-from-another-run/default": {"image":"c8773b273416e5b8f787888d5f39725b0b8b1871dc7f8f43dde0c7b0d7e601d3","violations":{}},
     "pages-library--unavailable/default": {"image":"32a3f1e2644fd877dfe904a070a17f9183c9368324f122ebbf1584e28b2bef9e","violations":{}},
-    "pages-new-project--already-a-project/default": {"image":"d8759fd858e13725acb715ca1b4c6943be8bc0b2ad13cca0231627aafb3e9540","violations":{}},
+    "pages-new-project--already-a-project/default": {"image":"29433372eb57a02fb38af36459252316acb1a2c08075e875c4ef3b003745e318","violations":{}},
     "pages-new-project--choosing-teams/default": {"image":"fc0b0c0906db864dcbdc26a6f1257a7e2e2851d4e0fd8fc32212fd0ec7dde818","violations":{}},
     "pages-new-project--could-not-connect/default": {"image":"cf45e22eaf44f5e52cee9299d633896632e35940be6160a1401889c2907cf860","violations":{}},
     "pages-new-project--for-a-viewer/default": {"image":"6890ca11e2d701d71b15a7503aa9ac9505581fba072dfb718f2bdd724d86a790","violations":{}},

@@ -23,7 +23,7 @@ export interface ProjectFormProps {
   folderDialog: ReactNode
 }
 
-/** The status of an answer about a folder that another company has. */
+/** The status of an answer about a folder that already is a project. */
 const TAKEN = 409
 
 export function ProjectForm({ repository, storybooks, firstChoice, companies, folderDialog }: ProjectFormProps) {
@@ -55,7 +55,7 @@ export function ProjectForm({ repository, storybooks, firstChoice, companies, fo
           </Button>
         }
       >
-        It belongs to another company in Refracto.
+        It may be one that you can’t open.
       </Placeholder>
     )
   }
