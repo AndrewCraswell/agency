@@ -130,11 +130,12 @@ function expectAnswer(expected: Expected, asked: readonly Asked[], { personId, c
   }
 }
 
-/** Everything since they last came to the run goes. An opinion from before someone else's answer just disappears. */
+/** Everything since they last came to the run goes. A rejection from before someone else's answer goes with all they said. */
 function expectTakenBack(expected: Expected, personId: string): void {
   const before = expected.last?.personId === personId ? expected.last.choices : undefined
+  const isStillRejected = says(expected.said.get(personId), "rejected") && says(before, "rejected")
 
-  if (before) {
+  if (before && !isStillRejected) {
     expected.said.set(personId, before)
   } else {
     expected.said.delete(personId)
@@ -198,10 +199,35 @@ async function play(seed: number): Promise<string | null> {
     if (chance.happens(0.25) && canTakeBack(run, personId)) {
       story.push(`${personId} takes back`)
       const before = await readImages()
-      const wasSaved = expected.last?.personId === personId ? expected.savedBefore : new Set<string>()
+      const isLast = expected.last?.personId === personId
+      const wasSaved = isLast ? expected.savedBefore : new Set<string>()
+
+      const isDone = async () =>
+        isAgreed(expected, asked, pictures) &&
+        (!hasFailure || (await isFailureSaved()) || acceptsFailure(expected, asked))
+
+      const wasDone = await isDone()
       await takeBack(personId, asked)
       expectTakenBack(expected, personId)
       const after = await readImages()
+
+      // Only the last answer takes something out of the baselines again.
+      if (!isLast) {
+        for (const picture of pictures.filter((name) => before[name] === "new")) {
+          if (after[picture] !== "new") {
+            return [...story, `${picture} is no longer in the baselines`].join("\n")
+          }
+
+          if (!isApprovedByAnyone(expected, asked, picture)) {
+            expected.settled.add(picture)
+          }
+        }
+
+        // Nobody can take back what someone else has settled.
+        if (!wasDone && (await isDone())) {
+          expected.last = null
+        }
+      }
 
       // The rejection that goes had taken it out of the baselines, where it was approved while it was flaky.
       for (const picture of marked) {

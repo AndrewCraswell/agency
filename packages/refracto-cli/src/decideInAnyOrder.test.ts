@@ -61,6 +61,8 @@ async function prepare() {
   }
 }
 
+const isRejection = (choices: Said = {}) => Object.values(choices).includes("rejected")
+
 /** What each person has decided themself, by picture. */
 const readSaid = ({ answers = [] }: RunRecord): Readonly<Record<string, Said>> =>
   Object.fromEntries(
@@ -85,17 +87,24 @@ it("saves what each person says, whatever the others said before", { timeout: 12
       signInAs(personId)
       clearOutput()
 
-      if (last.personId === personId && chance.happens(0.4)) {
+      const isLast = last.personId === personId
+      const hasRejected = isRejection(said.get(personId))
+
+      if ((isLast || hasRejected) && chance.happens(0.4)) {
         story.push(`${personId} takes back`)
         await takeBackThere(here, keys)
 
-        if (last.before) {
+        // A rejection takes an earlier one with it.
+        if (isLast && last.before && !(hasRejected && isRejection(last.before))) {
           said.set(personId, last.before)
         } else {
           said.delete(personId)
         }
 
-        delete last.personId
+        // Nobody can take back what someone else has settled.
+        if (isLast || (await load()).review?.reviewer) {
+          delete last.personId
+        }
       } else {
         const names = chance.happens(0.5) ? PICTURES : [chance.pick(PICTURES)]
         const decision = chance.happens(0.6) ? "accepted" : "rejected"

@@ -221,6 +221,22 @@ describe("a run that waits for several people", () => {
     expect(await readVerdict("bob")).toBe("approved")
   })
 
+  it("lets someone change a rejection after someone else has answered", async () => {
+    await invite("ada", "bob", false)
+    await invite("ada", "ada", false)
+    await review("ada", REJECTED, "The colour is wrong.")
+    await review("bob")
+    expect(await open("ada")).toMatchObject({ outcome: "rejected", canChangeReview: true })
+
+    expect((await takeBack("ada")).status).toBe(200)
+    expect(await readStates()).toEqual({ bob: "approved", ada: "waiting" })
+    expect(await open("ada")).toMatchObject({ outcome: "review" })
+
+    await review("ada")
+    expect(await open("ada")).toMatchObject({ outcome: "approved" })
+    expect(opened.countCommits()).toBe(1)
+  })
+
   it("lets people take their answer back, and says who else answered", async () => {
     await invite("ada", "bob", false)
     await review("ada")
@@ -264,6 +280,25 @@ describe("a run whose last awaited reviewer leaves the organization", () => {
 
     expect(await open("ada")).toMatchObject({ outcome: "approved" })
     expect(await readStates()).toEqual({ ada: "approved" })
+    expect(opened.countCommits()).toBe(1)
+  })
+
+  it("is approved however many newer runs there are elsewhere", async () => {
+    const newer = Array.from({ length: 31 }, (_, index) => String(index + 1).padStart(2, "0"))
+
+    await Promise.all(
+      newer.map((name) =>
+        opened.saveRun({ id: `2026-02-${name}`, branch: `other-${name}`, pullRequest: undefined }, opened.shop)
+      )
+    )
+
+    // A flaky mark is a commit, so it starts another run of the same pull request.
+    await opened.saveRun({ id: "2026-03-01", commit: "def" }, opened.shop)
+    const saved = await opened.loadRun(run.id, opened.shop)
+    await opened.saveRun({ ...saved, decisionCommits: ["def"] }, opened.shop)
+
+    expect((await opened.removeFromOrganization("bob")).status).toBe(200)
+    expect(await opened.loadRun(run.id, opened.shop)).toMatchObject({ review: { reviewer: { name: "ada" } } })
     expect(opened.countCommits()).toBe(1)
   })
 

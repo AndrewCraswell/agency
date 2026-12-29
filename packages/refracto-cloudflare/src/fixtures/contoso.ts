@@ -173,6 +173,8 @@ export async function openContoso() {
   const saveRun = (change: Partial<RunRecord> = {}, project: string) =>
     runsIn(objectsOf(project)).saveRun(toShopRun(change))
 
+  const loadRun = (id: string, project: string) => runsIn(objectsOf(project)).loadRun(id)
+
   async function addProject(name: string, isOpenToEveryone: boolean): Promise<string> {
     const place = { host: "forge.example", repositoryId: name, repository: `git/${name}`, folder: "" }
     const id = (await records.addProject({ organizationId: contoso, name, ...place, isOpenToEveryone }))!
@@ -238,6 +240,7 @@ export async function openContoso() {
     addPerson,
     addGuest,
     saveRun,
+    loadRun,
     ask,
     removeFromOrganization,
     countCommits: () => commitCount,

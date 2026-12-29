@@ -1,17 +1,12 @@
 import { expect, it } from "vite-plus/test"
-import { imagesIn } from "../../adapters/objectStorage.ts"
-import type { Decision } from "../../contracts/runRecord.ts"
-import { saveAnswer } from "../../engine/answers.ts"
-import { changedCards } from "../../fixtures/changedCards.ts"
-import { memoryObjects } from "../../fixtures/memoryObjects.ts"
+import type { Asked } from "../../engine/answers.ts"
+import { sharedRun } from "../../fixtures/sharedRun.ts"
 import type { Conversation } from "../model.ts"
-import type { AskedReviewer } from "../reviewerStore.ts"
-import { createLocalSource } from "./createLocalSource.ts"
 
 const OLD = { card: "old", icon: "old" }
 const BLOCKED = "A comment blocks this approval. Resolve it first."
 
-const required = (personId: string): AskedReviewer => ({ personId, name: personId, isOptional: false, askedBy: null })
+const required = (personId: string): Asked => ({ personId, isOptional: false })
 
 const blocking: Conversation = {
   id: "comment",
@@ -26,52 +21,18 @@ const blocking: Conversation = {
 }
 
 /** Ada looks at a run where two pictures changed, and a comment blocks it. */
-async function openBlockedRun(asked: readonly AskedReviewer[] = []) {
-  const { records, run, readImages } = await changedCards()
+async function openBlockedRun(asked: readonly Asked[] = []) {
   const conversations = [blocking]
-  const unused = () => Promise.reject(new Error("Nothing here writes a comment."))
-
-  const source = createLocalSource({
-    project: "shop",
-    projectDir: ".",
-    configFile: null,
-    blobs: imagesIn(memoryObjects()),
-    records,
-    readCheckout: async () => run,
-    me: { name: "ada", email: "ada@example.com" },
-    findStorybook: async () => ({ state: "missing" }),
-    comments: {
-      list: async () => conversations,
-      start: unused,
-      update: unused,
-      addMessage: unused,
-      updateMessage: unused
-    },
-    reviewers: {
-      myId: "ada",
-      list: async (runs) => new Map(runs.map(({ id }) => [id, asked])),
-      check: () => Promise.resolve(),
-      save: () => Promise.resolve(),
-      remove: () => Promise.resolve(),
-      checkApprover: () => Promise.resolve()
-    }
-  })
+  const { answer, openAs, readImages, run } = await sharedRun(asked, { conversations })
+  const source = openAs("ada")
 
   return {
+    answer,
     readImages,
     readOutcome: async () => (await source.loadRun(run.id))?.outcome,
     markFlaky: (...storyIds: readonly string[]) => source.setFlaky(run.id, storyIds, true),
     takeBack: () => source.withdrawReview(run.id),
-    resolve: () => conversations.pop(),
-    answer: (personId: string, choices: Readonly<Record<string, Decision>>) =>
-      saveAnswer(
-        records,
-        run,
-        Object.entries(choices).map(([story, decision]) => ({ key: `${story}/default`, part: "image", decision })),
-        { reviewer: { name: personId, email: "" }, submittedAt: "2026-01-01T00:00:00.000Z", note: "" },
-        run,
-        { personId, asked }
-      )
+    resolve: () => conversations.pop()
   }
 }
 

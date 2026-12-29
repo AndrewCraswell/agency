@@ -1,3 +1,4 @@
+import type { RunFilter } from "@better-apps/refracto/contracts/recordStore"
 import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { DecisionRefusedError } from "@better-apps/refracto/decisionRefused"
 import { isOnMain } from "@better-apps/refracto/engine/mainBranch"
@@ -134,4 +135,15 @@ export function toPlace({ id, branch, pullRequest }: ReviewedRun & Pick<RunRecor
   }
 
   return isOnMain({ branch }) ? `run ${id}` : `branch ${branch}`
+}
+
+/** Where to look for the runs of a place. */
+export function parsePlace(place: string): { runId: string } | Pick<RunFilter, "branch" | "pullRequest"> {
+  const [, kind, name = ""] = /^(pull request|run|branch) (.+)$/.exec(place) ?? []
+
+  if (kind === "pull request") {
+    return { pullRequest: Number(name) }
+  }
+
+  return kind === "run" ? { runId: name } : { branch: name }
 }

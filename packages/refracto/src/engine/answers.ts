@@ -1,4 +1,4 @@
-import { isEqual, mapValues, omit } from "es-toolkit"
+import { isEqual, mapValues, mergeWith, omit, union } from "es-toolkit"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, BeforeReview, RunAnswer, RunRecord, RunReview, UnownedApprovals } from "../contracts/runRecord.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
@@ -111,7 +111,10 @@ export async function saveAnswer(
   })
 }
 
-/** Takes back what this person said last. Refuses when someone else decided after them, because that builds on it. */
+/**
+ * Takes back what this person said, so that they can say something else. Whoever answered last also undoes what that put
+ * into the baselines. After someone else's answer, only a rejection can go, and everything that is in the baselines stays.
+ */
 export async function takeAnswerBack(
   records: RecordStore,
   run: RunRecord,
@@ -135,17 +138,32 @@ export async function takeAnswerBack(
         : { ...judgeRun(left, before, others, asked).run, review: null }
     }
 
+    if (mine?.verdict === "rejected" && latest.beforeReview?.personId !== personId) {
+      const next = judgeRun(latest, before, others, asked)
+      const left = await endWait(records, latest, next)
+
+      // Nobody can take back what someone else has settled.
+      return next.settled === "approved" ? omit(left, ["beforeReview"]) : left
+    }
+
     const last = checkLast(latest, mine)
     const earlier = await restoreBefore(records, latest, last)
-    // They can have answered before someone else did, and that still counts.
-    const answers = last.answer ? [...others, last.answer] : others
-    const restored = await takeOutUnbacked(records, earlier, countAnswers(answers, asked), last.unowned ?? unowned)
+    // They can have answered before someone else did, and that still counts. Whoever takes a rejection back takes back an
+    // earlier one with it, because otherwise nothing would change.
+    const isStillRejected = mine?.verdict === "rejected" && last.answer && hasRejected(last.answer.decisions)
+    const answers = last.answer && !isStillRejected ? [...others, last.answer] : others
+    const stays = mergeUnowned(last.unowned, unowned)
+    const restored = await takeOutUnbacked(records, earlier, countAnswers(answers, asked), stays)
     const next = judgeRun(restored, before, answers, asked)
 
     // Someone can have reviewed the run before several people could.
     return answers.length === 0 ? next.run : endWait(records, restored, next)
   })
 }
+
+/** Someone else can have taken their answer back since, and what they had approved stays. */
+const mergeUnowned = (earlier: UnownedApprovals = {}, now: UnownedApprovals): UnownedApprovals =>
+  mergeWith({ ...earlier }, now, (one = [], other = []) => union(one, other))
 
 /** Throws unless this person was the last one who decided something. Returns how the run was before that. */
 function checkLast(
@@ -165,11 +183,11 @@ function checkLast(
   return beforeReview
 }
 
-/** Whether this person's answer can still be taken back. */
+/** Whether this person's answer can still be taken back. A rejection always can, because it holds the run up. */
 export function canTakeBack({ answers = [], beforeReview, isClosed }: RunRecord, personId: string): boolean {
   const mine = answers.find((answer) => answer.personId === personId)
 
-  return !isClosed && mine !== undefined && (mine.isOpinion === true || beforeReview?.personId === personId)
+  return !isClosed && mine !== undefined && (mine.verdict === "rejected" || beforeReview?.personId === personId)
 }
 
 /** Whether a run that waits is over with these reviewers. A changed list can be all that it still waited for. */

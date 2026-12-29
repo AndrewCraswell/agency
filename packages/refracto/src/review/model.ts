@@ -880,7 +880,10 @@ export interface RunDetails extends RunSummary {
   progress: CaptureProgress | null
   failure: RunFailure | null
   storybook: RunStorybook
-  /** The person who is looking sent a review and can still take it back, because nothing was merged yet. */
+  /**
+   * The person who is looking can take their review back, because nothing was merged yet. After someone else's answer, that
+   * only works for a rejection.
+   */
   canChangeReview: boolean
   /** Nothing of the project was approved before, so everything in it is new. */
   isFirst: boolean

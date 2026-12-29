@@ -312,6 +312,10 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   the same moment can't overwrite each other. The run commits nothing until the last required one has approved every picture.
   `answers.ts` has these rules. Until someone has answered, `showOwnDecisions.ts` shows them the pictures as undecided, because
   an approval that is there already is easy to repeat without looking.
+- **Whoever rejected something can always change their mind.** Nobody else can lift their rejection, so "Change your review"
+  also works after other people have answered. It then takes back everything that this person said, keeps what others said, and
+  leaves the baselines alone. Only the last answer can take an approval out of the baselines again.
+  `changeInAnyOrder.test.ts` checks that the dashboard always offers everyone a way to agree.
 - **A comment that blocks holds back everything that would let the run pass.** That includes changes that approve nothing
   themselves: choosing other reviewers, marking a story as flaky, and taking a rejection back. Refracto works out what the run
   would become before it saves anything (`rehearse.ts`), and refuses with the same message as for an approval. Removing someone

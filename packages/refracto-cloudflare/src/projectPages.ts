@@ -35,7 +35,7 @@ import { changesChecks, CHANGING_CHECKS, projectChecks } from "./projectChecks.t
 import type { ProjectPeople } from "./projectPeople.ts"
 import { correctState, fingerprint, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
-import { toPlace, type Reviewers } from "./reviewers.ts"
+import { parsePlace, toPlace, type Reviewers } from "./reviewers.ts"
 import type { Reviewer } from "./signIn.ts"
 import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
 
@@ -50,6 +50,9 @@ const COMMENTS = /^\/api\/runs\/[^/]+\/conversations(?:\/|$)/
 
 /** Who reviews a run. */
 const REVIEWERS = /^\/api\/runs\/[^/]+\/reviewers(?:\/|$)/
+
+/** Each flaky mark starts another run, while people still answer the one before it. Nobody makes many in a row. */
+const MOST_UNANSWERED = 5
 
 const NO_RUN = "There is no run at this address."
 
@@ -413,6 +416,29 @@ export function openProject(options: ProjectOptions): ProjectPages {
     }
   }
 
+  /** Finds the newest run of a pull request or a branch that someone has answered, however many other runs there are. */
+  async function findAnswered(place: string): Promise<RunRecord | null> {
+    const where = parsePlace(place)
+
+    if ("runId" in where) {
+      return runs.loadRun(where.runId)
+    }
+
+    let before: string | undefined
+
+    for (let looked = 0; looked < MOST_UNANSWERED; looked += 1) {
+      const [run] = await runs.listRuns(1, { ...where, before })
+
+      if (!run || run.answers || run.review) {
+        return run ?? null
+      }
+
+      before = run.id
+    }
+
+    return null
+  }
+
   async function settleRuns(places: readonly string[], reviewer: Reviewer) {
     const { isGranted } = await access.canReview(reviewer)
 
@@ -421,17 +447,20 @@ export function openProject(options: ProjectOptions): ProjectPages {
     }
 
     const source = openSource(reviewer, everything)
-    const saved = await runs.listRuns(MOST_RUNS)
 
-    const waiting = saved.filter(
-      (run) => run.review === null && run.answers && !run.isClosed && places.includes(toPlace(run))
-    )
+    async function settleRun(place: string) {
+      const run = await findAnswered(place)
 
-    for (const { id } of waiting) {
-      // Changing nobody is enough: the run then looks again at whom it waits for.
-      const settled = await attempted(
-        checkRun(reviewer, id).then(() => source.setReviewers(id, { personIds: [], isOptional: false }))
-      )
+      if (run?.answers && !run.review && !run.isClosed && toPlace(run) === place) {
+        await checkRun(reviewer, run.id)
+        // Changing nobody is enough: the run then looks again at whom it waits for.
+        await source.setReviewers(run.id, { personIds: [], isOptional: false })
+      }
+    }
+
+    // One after another, because many runs don't fit into a Worker's memory.
+    for (const place of places) {
+      const settled = await attempted(settleRun(place))
 
       if (settled instanceof Error) {
         console.error("A run still waits, although nobody has to answer it.", settled)

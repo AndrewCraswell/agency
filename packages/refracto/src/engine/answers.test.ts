@@ -105,13 +105,54 @@ describe("a run with several reviewers", () => {
     expect((await load()).review).not.toBeNull()
     expect(await readImages()).toEqual(OLD)
 
-    await expect(takeBack("ada")).rejects.toThrow("ben reviewed this run last")
     await takeBack("ben")
-    await takeBack("ada").catch(() => null)
+    await takeBack("ada")
     await answer("ada", ALL)
     expect(await readImages()).toEqual(OLD)
     await answer("ben", ALL)
     expect(await readImages()).toEqual(NEW)
+  })
+
+  it("lets someone take a rejection back after someone else has answered", async () => {
+    const { answer, load, readImages, readVerdicts, takeBack } = await prepare(required("ada"), required("ben"))
+    await answer("ada", { card: "rejected", icon: "accepted" })
+    await answer("ben", ALL)
+    expect(canTakeBack(await load(), "ada")).toBe(true)
+
+    await takeBack("ada")
+    expect(await readVerdicts()).toEqual({ ben: "approved" })
+    expect((await load()).review).toBeNull()
+    expect(await readImages()).toEqual(OLD)
+    expect(canTakeBack(await load(), "ben")).toBe(true)
+
+    await answer("ada", ALL)
+    expect(await readImages()).toEqual(NEW)
+  })
+
+  it("keeps what is in the baselines when someone takes a rejection back later", async () => {
+    const { answer, load, readImages, takeBack } = await prepare()
+    await answer("ada", { icon: "accepted" })
+    await answer("ada", { card: "rejected" })
+    await answer("ben", { card: "rejected" })
+
+    await takeBack("ada")
+    expect(await readImages()).toEqual({ card: "old", icon: "new" })
+
+    await takeBack("ben")
+    expect(await readImages()).toEqual({ card: "old", icon: "new" })
+    expect((await load()).review).toBeNull()
+  })
+
+  it("ends the wait when the only rejection is taken back, and nobody can undo that", async () => {
+    const { answer, load, readImages, takeBack } = await prepare()
+    await answer("ada", { card: "rejected", icon: "accepted" })
+    await answer("ben", ALL)
+    expect(await readImages()).toEqual(OLD)
+
+    await takeBack("ada")
+    expect(await readImages()).toEqual(NEW)
+    expect((await load()).review).toMatchObject({ reviewer: { name: "ben" } })
+    expect(canTakeBack(await load(), "ben")).toBe(false)
   })
 
   it("remembers what someone approved beside a picture that they rejected", async () => {
@@ -182,6 +223,7 @@ describe("a run with several reviewers", () => {
     await answer("ben", ALL)
     expect(canTakeBack(await load(), "ada")).toBe(false)
     expect(canTakeBack(await load(), "ben")).toBe(true)
+    await expect(takeBack("ada")).rejects.toThrow("ben reviewed this run last")
 
     await takeBack("ben")
     expect(await readImages()).toEqual(OLD)
