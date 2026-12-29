@@ -1,5 +1,5 @@
-import { cut, measure, type Page } from "./page.ts"
-import type { Tone } from "./style.ts"
+import { drawDetails, pad, type Mark } from "./drawDetails.ts"
+import { measure, type Page } from "./page.ts"
 
 const GAP = "  "
 
@@ -12,7 +12,7 @@ export interface Row {
   /** Every row has the same ones. An empty one leaves its place free. */
   details: readonly string[]
   /** What someone should know about it, such as that it waits for a review. */
-  marks?: readonly { label: string; tone: Tone }[]
+  marks?: readonly Mark[]
   /** For something that people copy, such as an address. It goes on in the next line, because a part of it is no use. */
   isWhole?: boolean
 }
@@ -31,45 +31,38 @@ export function measureRows(rows: readonly Row[]): RowColumns {
   ]
 }
 
-/** Draws each row on a line, or on two where there is too little room. */
-export function drawRows({ line, size, split, style, width }: Page, rows: readonly Row[], columns: RowColumns): void {
-  const fit = (text: string, room: number) => {
-    const shown = cut(text, room, style.symbols.more)
-
-    return shown + " ".repeat(Math.max(0, room - measure(shown)))
-  }
-
+/** Draws each row on a line, or its details below its name where there is too little room. */
+export function drawRows(page: Page, rows: readonly Row[], columns: RowColumns): void {
+  const { line, size, split, style, width } = page
   const [longest = 0, ...detailColumns] = columns
   const marksOf = ({ marks = [] }: Row) => marks.map(({ label }) => label).join(", ")
-  const others = [...detailColumns.filter((room) => room > 0), Math.max(0, ...rows.map((row) => measure(marksOf(row))))]
-  const room = width - others.reduce((sum, column) => sum + (column > 0 ? column + GAP.length : 0), 0)
+  const taken = [...detailColumns.filter((room) => room > 0), Math.max(0, ...rows.map((row) => measure(marksOf(row))))]
+  const room = width - taken.reduce((sum, column) => sum + (column > 0 ? column + GAP.length : 0), 0)
   const isNarrow = size === "narrow" || room < Math.min(longest, FEWEST_NAME_COLUMNS)
 
   for (const row of rows) {
     const { name, details, marks = [], isWhole = false } = row
-    const end = marks.map(({ label, tone }) => style.text(label, tone)).join(style.text(", ", "dim"))
 
     if (isNarrow) {
-      line(style.bold(name))
+      split(name, width).forEach((part) => line(style.bold(part)))
 
       if (isWhole) {
         split(details.join(", "), width - GAP.length).forEach((part) => line(`${GAP}${style.text(part, "dim")}`))
-        continue
-      }
-
-      const text = style.text(details.filter(Boolean).join(", "), "dim")
-      const below = [end, details.some(Boolean) ? text : ""].filter(Boolean).join(GAP)
-
-      if (below !== "") {
-        line(`${GAP}${below}`)
+      } else {
+        drawDetails(page, GAP, marks, details)
       }
     } else {
+      const end = marks.map(({ label, tone }) => style.text(label, tone)).join(style.text(", ", "dim"))
+
       const cells = details.flatMap((detail, index) =>
-        detailColumns[index] === 0 ? [] : [fit(detail, detailColumns[index] ?? 0)]
+        detailColumns[index] === 0 ? [] : [pad(detail, detailColumns[index] ?? 0)]
       )
 
-      const start = `${style.bold(fit(name, Math.min(longest, room)))}${GAP}${style.text(cells.join(GAP), "dim")}`
+      const nameColumns = Math.min(longest, room)
+      const [first = "", ...others] = split(name, nameColumns)
+      const start = `${style.bold(pad(first, nameColumns))}${GAP}${style.text(cells.join(GAP), "dim")}`
       line(`${start}${end && `${GAP}${end}`}`.trimEnd())
+      others.forEach((part) => line(style.bold(part)))
     }
   }
 }
