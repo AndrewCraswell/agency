@@ -84,7 +84,7 @@ export async function status({ json = false, all = false }: StatusFlags): Promis
 
 /** Says how a run from somewhere else stands. Returns the exit code. */
 export async function reportOtherRun(
-  { run, places, options, decideOptions, dashboard }: OtherRun,
+  { run, places, options, decideOptions, newestOptions, dashboard }: OtherRun,
   { json = false, all = false }: StatusFlags
 ): Promise<number> {
   const standing = findStanding(run)
@@ -95,7 +95,6 @@ export async function reportOtherRun(
     return standing.passed ? 0 : 1
   }
 
-  const newer = dashboard?.replacedBy ?? null
   const isOver = standing.passed || dashboard?.outcome === "closed"
 
   await printStatus(run, {
@@ -107,16 +106,16 @@ export async function reportOtherRun(
           `${isOver ? "See it" : "Review it"} in the dashboard: ${runAddress(dashboard.projectAddress, run.id)}`
         ]
       : await listFolder(run, standing, places),
-    next: suggestNext(standing, newer, decideOptions),
+    next: suggestNext(standing, newestOptions, decideOptions),
     listCommand: `refracto status${options} --all`
   })
 
   return standing.passed ? 0 : 1
 }
 
-function suggestNext(standing: Standing, newer: string | null, decideOptions: string | null): NextCommand[] {
-  if (newer !== null) {
-    return [{ command: `refracto status --run ${newer}`, reason: "See the newest one" }]
+function suggestNext(standing: Standing, newestOptions: string | null, decideOptions: string | null): NextCommand[] {
+  if (newestOptions !== null) {
+    return [{ command: `refracto status${newestOptions}`, reason: "See the newest one" }]
   }
 
   return decideOptions === null ? [] : suggestStory(standing, decideOptions)

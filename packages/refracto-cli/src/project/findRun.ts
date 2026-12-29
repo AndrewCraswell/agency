@@ -1,4 +1,5 @@
 import { CommandError } from "@better-apps/refracto/commandError"
+import { maxBy } from "es-toolkit"
 import type { DashboardProject } from "./openDashboard.ts"
 import { searchRuns, type DashboardRun, type RunQuestion } from "./searchRuns.ts"
 
@@ -63,8 +64,12 @@ async function findNewest(
   name: Exclude<RunName, { type: "id" }>,
   typed: string
 ): Promise<DashboardRun | null> {
-  const find = async (question: Omit<RunQuestion, "limit">) =>
-    (await searchRuns(dashboard, { ...question, limit: 1 })).runs[0] ?? null
+  const find = async (question: Omit<RunQuestion, "limit">) => {
+    const { runs } = await searchRuns(dashboard, { ...question, limit: 1 })
+
+    // The ones that still take pictures come first in the list, also when a newer one is done.
+    return maxBy(runs, ({ startedAt }) => Date.parse(startedAt)) ?? null
+  }
 
   switch (name.type) {
     case "pullRequest":

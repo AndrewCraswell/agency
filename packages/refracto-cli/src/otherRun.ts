@@ -31,6 +31,8 @@ export interface OtherRun {
    * pictures that nobody has seen. Null when nobody can decide on this run.
    */
   decideOptions: string | null
+  /** The same for the newest run of the branch, when that one replaced this run. */
+  newestOptions: string | null
   /** Null for a run that comes from the files on GitHub. */
   dashboard: RunInDashboard | null
 }
@@ -61,7 +63,9 @@ export const isOtherRun = ({ run, project }: OtherRunFlags) => run !== undefined
 /** Whether nobody has to decide on a run anymore, so that the dashboard refuses it. */
 export const isOver = ({ outcome }: Pick<RunInDashboard, "outcome">) => outcome === "closed" || outcome === "replaced"
 
-/** Names exactly this run in the next command. */
+/**
+ * Names exactly this run in the next command. An address says which project it's about, and the ID of another run doesn't.
+ */
 export const repeatRun = (id: string, { run, project = run && readProjectOfRun(run) }: OtherRunFlags) =>
   `${repeatOption("run", id)}${repeatProject(project)}`
 
@@ -79,7 +83,7 @@ export async function readOtherRun<Result>(
     const project = await openProject()
 
     return project.fetchRun(Number(name?.replace("#", "")), ({ run, ...places }) =>
-      read({ run, places, options, decideOptions: null, dashboard: null })
+      read({ run, places, options, decideOptions: null, newestOptions: null, dashboard: null })
     )
   }
 
@@ -94,6 +98,7 @@ export async function readOtherRun<Result>(
     places: { blobs: picturesIn(dashboard), folder },
     options,
     decideOptions: isOver(rest) ? null : repeatRun(run.id, flags),
+    newestOptions: rest.replacedBy === null ? null : repeatRun(rest.replacedBy, flags),
     dashboard: { ...rest, projectAddress: dashboard.address }
   })
 }

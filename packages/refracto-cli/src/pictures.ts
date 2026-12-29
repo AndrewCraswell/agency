@@ -32,7 +32,7 @@ export async function savePictures(names: readonly string[], flags: PicturesFlag
   const run = await loadLatestRun(config)
   const places = { blobs: config.blobs, folder: pictureFolder(run.id) }
 
-  return saveFrom({ run, places, options: "", decideOptions: "", dashboard: null }, names, flags)
+  return saveFrom({ run, places, options: "", decideOptions: "", newestOptions: null, dashboard: null }, names, flags)
 }
 
 async function saveFrom(

@@ -70,6 +70,8 @@ function prepareVideos() {
 
   const marker = "data-refracto-video"
   const held = new Map<HTMLVideoElement, HeldVideo>()
+  /** The videos whose first frame may still be missing on the screen. */
+  const asking = new Set<HTMLVideoElement>()
   const rules = new Map<string, string>()
   const sheet = new CSSStyleSheet()
   const posters = new Map<string, Promise<Poster | null>>()
@@ -241,15 +243,26 @@ function prepareVideos() {
   }
 
   /**
-   * Chromium drops a frame while the one before it is still on its way to the screen, and then the old one stays. As long as
-   * the page asks for the next frame, it tries again.
+   * Chromium drops a frame while the one before it is still on its way to the screen, and then the old one stays for a
+   * second. It only tries again when the page asks for the next frame. Nothing tells whether that worked, and a page that is
+   * slow to draw can need many tries, so this goes on until `release`.
    */
-  function askForFrames(video: HTMLVideoElement) {
-    video.requestVideoFrameCallback(() => askForFrames(video))
+  async function askForFrames(video: HTMLVideoElement) {
+    if (asking.has(video)) {
+      return
+    }
+
+    asking.add(video)
+
+    while (asking.has(video)) {
+      const request = video.requestVideoFrameCallback(() => undefined)
+      await clock.nextFrame()
+      video.cancelVideoFrameCallback(request)
+    }
   }
 
   async function rewind(video: HTMLVideoElement) {
-    askForFrames(video)
+    void askForFrames(video)
     video.currentTime = 0
     await waitFor(() => !video.seeking && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA, clock.now() + limitMs)
   }
@@ -315,6 +328,7 @@ function prepareVideos() {
         (video) => !video.isConnected || (video.paused && (video.currentTime === 0 || !canRewind(video)))
       ),
     release() {
+      asking.clear()
       sheet.replaceSync("")
 
       for (const [video, { attributes }] of held) {
