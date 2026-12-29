@@ -12,11 +12,17 @@ import {
   type Permission,
   type ProjectAccess
 } from "./projectAccess.ts"
-import { decideRepositoryRole, decideRole, type Role } from "./role.ts"
+import { decideOrganizationRole, decideRepositoryRole, decideRole, type Role } from "./role.ts"
 import type { Reviewer } from "./signIn.ts"
 
 /** Someone who loses their access can look for this long. They can't review any more from the first moment. */
 const ROLE_LIFE_MS = 5 * 60_000
+
+interface Place {
+  role: Role
+  /** Whether they are in the organization. Guests aren't, and neither are people who come through the repository. */
+  isInOrganization: boolean
+}
 
 export interface AccessByRoleOptions {
   project: Pick<Project, "id" | "repository" | "repositoryId" | "workosOrganizationId">
@@ -30,7 +36,7 @@ export interface AccessByRoleOptions {
  * their own access to the repository.
  */
 export function accessByRole({ project, host, members, records }: AccessByRoleOptions): ProjectAccess {
-  const known = createMemory<Role>({ lifeMs: ROLE_LIFE_MS })
+  const known = createMemory<Place>({ lifeMs: ROLE_LIFE_MS })
   const repository = { path: project.repository, id: project.repositoryId }
 
   /** Connecting an account can open a project, so what was true without it doesn't count any more. */
@@ -48,7 +54,10 @@ export function accessByRole({ project, host, members, records }: AccessByRoleOp
     const found = canComeThroughRepository ? await readRepositoryRole(reviewer) : role
 
     if (found && found !== "silent") {
-      return known.keep(keyOf(reviewer), found)
+      const isInOrganization =
+        !isInactive && grants !== null && decideOrganizationRole(organizationRole, grants) !== null
+
+      return known.keep(keyOf(reviewer), { role: found, isInOrganization }).role
     }
 
     // Nobody waits to get in after they were invited, or connected their account again. So a no is never remembered.
@@ -92,7 +101,7 @@ export function accessByRole({ project, host, members, records }: AccessByRoleOp
     canOpen(reviewer) {
       const recent = known.read(keyOf(reviewer))
 
-      return decide(recent === undefined ? readRole(reviewer) : Promise.resolve(recent), () => ({ isGranted: true }))
+      return decide(recent ? Promise.resolve(recent.role) : readRole(reviewer), () => ({ isGranted: true }))
     },
     canReview: (reviewer) =>
       decide(readRole(reviewer), (role) =>
@@ -117,6 +126,15 @@ export function accessByRole({ project, host, members, records }: AccessByRoleOp
               reason: "viewer"
             }
           : { isGranted: true }
-      )
+      ),
+    async canSeeAddresses(reviewer) {
+      const key = keyOf(reviewer)
+
+      if (!known.read(key)) {
+        await attempted(readRole(reviewer))
+      }
+
+      return known.read(key)?.isInOrganization ?? false
+    }
   }
 }

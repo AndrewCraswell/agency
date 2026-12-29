@@ -14,6 +14,11 @@ export interface ProjectAccess {
   canComment(reviewer: Reviewer): Promise<Permission>
   /** Resolving a comment, or blocking an approval with one, takes a reviewer. It changes nothing in the repository. */
   canResolve(reviewer: Reviewer): Promise<Permission>
+  /**
+   * Whether they may learn the addresses of other people here. Guests, and people who come through the repository, may not. Never
+   * rejects, and while nobody can tell, the answer is no.
+   */
+  canSeeAddresses(reviewer: Reviewer): Promise<boolean>
 }
 
 /** Tells the page what would help: connecting an account, or asking someone else. */

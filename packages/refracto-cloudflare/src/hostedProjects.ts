@@ -5,6 +5,7 @@ import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryH
 import { accessByRole } from "./accessByRole.ts"
 import { attempted } from "./attempted.ts"
 import type { Comments } from "./comments.ts"
+import type { Fingerprint } from "./fingerprint.ts"
 import type { Members } from "./members.ts"
 import { createMemory } from "./memory.ts"
 import type { OrganizationRecords, Project } from "./organizationRecords.ts"
@@ -38,11 +39,13 @@ export interface HostedProjectsOptions {
   findDomain(this: void, workosOrganizationId: string): Promise<string | null>
   comments: Comments
   openPeople: OpenPeople
+  /** Stands for the address of someone that not everyone may learn. */
+  hideAddress: Fingerprint
 }
 
 /** Finds the projects of all organizations in the database. Each one only gets its own files. */
 export function hostedProjects(options: HostedProjectsOptions) {
-  const { objects, records, members, hosts, findDomain, comments, openPeople } = options
+  const { objects, records, members, hosts, findDomain, comments, openPeople, hideAddress } = options
   const recent = createMemory<Project>({ lifeMs: PROJECT_LIFE_MS })
   const opened = createMemory<ProjectPages>({ lifeMs: Number.POSITIVE_INFINITY, most: 100 })
 
@@ -77,6 +80,7 @@ export function hostedProjects(options: HostedProjectsOptions) {
       access: accessByRole({ project, host, members, records }),
       storybooks: site.forProject(place),
       comments,
+      hideAddress,
       findPeople: (reviewer, me) => openPeople(project, reviewer, me),
       findRemoved: (emails) => records.findRemoved(project.organizationId, emails),
       states: {

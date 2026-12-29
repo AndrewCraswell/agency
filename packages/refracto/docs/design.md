@@ -1110,6 +1110,11 @@ to connect to it.
   `invitations` says which project it is for. Joining only adds a row to `guests`, so they are never in a list of the
   organization's people at WorkOS. Making them a member gives them a place in the organization first and takes the row
   away after that, so they can always open the project.
+- **People from outside the organization never get anyone's address.** Runs know people by the address that git and the
+  dashboard have, and answers used to pass it on. Now `hiddenPeople.ts` takes it out of each run before anything reads it, so
+  lists, searches, and filters can't tell it either. In its place is an ID that only the server's secret can make from the
+  address, and that is another one in each project. This is only for reading. A change always starts from the saved run, so
+  the files stay as they are. A test goes through every address in `handleRequest.ts` as a guest, so a new one is in it, too.
 - **A review that needs a connected account is kept in the tab, and sent once.** Connecting leaves the page. `pendingReview.ts`
   keeps the review for ten minutes with its run and its person, and takes it out before it is sent. So a link that says
   "connected" approves nothing, and nothing is sent twice. The server says why it refuses a review with a `reason` from

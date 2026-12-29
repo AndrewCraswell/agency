@@ -1,14 +1,14 @@
 import type { RunStore } from "@better-apps/refracto/contracts/recordStore"
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import type { RepositoryList } from "@better-apps/refracto/contracts/repositoryList"
+import type { Author } from "@better-apps/refracto/contracts/runRecord"
 import type { StartedRunStore } from "@better-apps/refracto/contracts/startedRun"
 import type {
   NewRun,
   RunAgainResult as WorkflowAgainResult,
   WorkflowRuns
 } from "@better-apps/refracto/contracts/workflowRuns"
-import { describePerson } from "@better-apps/refracto/review/local/describeRun"
-import type { RunAgainResult, StartRunResult } from "@better-apps/refracto/review/model"
+import type { Person, RunAgainResult, StartRunResult } from "@better-apps/refracto/review/model"
 import { NotStartedError } from "@better-apps/refracto/review/notStartedError"
 import type { ReviewSource } from "@better-apps/refracto/review/source"
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
@@ -36,6 +36,8 @@ export interface ManualRunsPlace {
   host: Pick<RepositoryHost, "address" | "name" | "proposals" | "repositories" | "workflowRuns">
   access: Pick<ProjectAccess, "canReview">
   runs: Pick<RunStore, "loadRun"> & { started: StartedRunStore }
+  /** Says what this person may learn about someone who wrote a commit. */
+  describeAuthor(this: void, author: Author): Promise<Person>
 }
 
 /** The repository, with what the person's own account may do there. */
@@ -52,7 +54,7 @@ export const startsRuns = ({ method, url }: Request): boolean => method === "POS
 
 /** Starts runs with the person's own account, so it takes the same permission as a push. */
 export function manualRuns(place: ManualRunsPlace, reviewer: Reviewer): ManualRuns {
-  const { project, repository, host, runs } = place
+  const { project, repository, host, runs, describeAuthor } = place
   const account = ownAccount(place, reviewer, STARTING)
 
   async function open(): Promise<OpenRepository> {
@@ -98,7 +100,9 @@ export function manualRuns(place: ManualRunsPlace, reviewer: Reviewer): ManualRu
       const { workflows } = await open()
       const branches = await account.ask(workflows.findBranches(text.trim()))
 
-      return branches.map((branch) => ({ ...branch, author: branch.author && describePerson(branch.author) }))
+      return Promise.all(
+        branches.map(async (branch) => ({ ...branch, author: branch.author && (await describeAuthor(branch.author)) }))
+      )
     },
     async startRun(branch) {
       const opened = await open()
