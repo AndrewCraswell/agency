@@ -129,7 +129,8 @@ async function fetchFrom(github: FakeGithub, flags: StatusFlags = {}) {
   try {
     const code = await fetchRun(
       12,
-      ({ run, ...places }) => reportOtherRun({ run, places, options: " --run 12", dashboard: null }, flags),
+      ({ run, ...places }) =>
+        reportOtherRun({ run, places, options: " --run 12", newestOptions: null, dashboard: null }, flags),
       github
     )
 

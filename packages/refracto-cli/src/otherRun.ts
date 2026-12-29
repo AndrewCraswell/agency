@@ -26,6 +26,8 @@ export interface OtherRun {
   places: PicturePlaces
   /** The options that name it again in the next command, with a space in front. */
   options: string
+  /** The same for the newest run of the branch, when that one replaced this run. */
+  newestOptions: string | null
   /** Null for a run that comes from the files on GitHub. */
   dashboard: RunInDashboard | null
 }
@@ -53,6 +55,12 @@ export function describeDashboardRun({ id, pullRequest = null }: RunRecord, dash
 
 export const isOtherRun = ({ run, project }: OtherRunFlags) => run !== undefined || project !== undefined
 
+/**
+ * Names exactly this run in the next command. An address says which project it's about, and the ID of another run doesn't.
+ */
+export const repeatRun = (id: string, { run, project = run && readProjectOfRun(run) }: OtherRunFlags) =>
+  `${repeatOption("run", id)}${repeatProject(project)}`
+
 /** Gets a run that isn't on this computer. Its pictures only stay readable until `read` is done. */
 export async function readOtherRun<Result>(
   flags: OtherRunFlags,
@@ -67,7 +75,7 @@ export async function readOtherRun<Result>(
     const project = await openProject()
 
     return project.fetchRun(Number(name?.replace("#", "")), ({ run, ...places }) =>
-      read({ run, places, options, dashboard: null })
+      read({ run, places, options, newestOptions: null, dashboard: null })
     )
   }
 
@@ -81,6 +89,7 @@ export async function readOtherRun<Result>(
     run,
     places: { blobs: picturesIn(dashboard), folder },
     options,
+    newestOptions: rest.replacedBy === null ? null : repeatRun(rest.replacedBy, flags),
     dashboard: { ...rest, projectAddress: dashboard.address }
   })
 }

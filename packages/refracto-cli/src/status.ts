@@ -87,7 +87,7 @@ export async function status({ json = false, all = false }: StatusFlags): Promis
  * exit code.
  */
 export async function reportOtherRun(
-  { run, places, options, dashboard }: OtherRun,
+  { run, places, options, newestOptions, dashboard }: OtherRun,
   { json = false, all = false }: StatusFlags
 ): Promise<number> {
   const standing = findStanding(run)
@@ -98,7 +98,6 @@ export async function reportOtherRun(
     return standing.passed ? 0 : 1
   }
 
-  const newer = dashboard?.replacedBy ?? null
   const isOver = standing.passed || dashboard?.outcome === "closed"
 
   await printStatus(run, {
@@ -110,7 +109,7 @@ export async function reportOtherRun(
           `${isOver ? "See it" : "Review it"} in the dashboard: ${runAddress(dashboard.projectAddress, run.id)}`
         ]
       : await listFolder(run, standing, places),
-    next: newer === null ? [] : [{ command: `refracto status --run ${newer}`, reason: "See the newest one" }],
+    next: newestOptions === null ? [] : [{ command: `refracto status${newestOptions}`, reason: "See the newest one" }],
     listCommand: `refracto status${options} --all`
   })
 
