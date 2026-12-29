@@ -839,6 +839,8 @@ export interface RunSummary {
     rejected: number
     open: number
   }
+  /** How many stories changed, each one counted once for all its modes. */
+  storyCount: number
   /**
    * The few changes that show best what the run is about, those that need a decision first. A run without changes has a few of
    * its other stories.

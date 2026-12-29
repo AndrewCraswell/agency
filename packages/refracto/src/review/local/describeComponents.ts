@@ -3,7 +3,7 @@ import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { ComponentDetails, ComponentStory, ComponentSummary, ComponentVersion, Picture } from "../model.ts"
 import { describeChange, findChangedAreas, findVerdict, isChange, listChangedStories } from "./describeChanges.ts"
 import { backgroundOf, describeModes } from "./describeMode.ts"
-import { describePerson } from "./describeRun.ts"
+import { describePerson, titleOf } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
 import { countOpenIssues, findMainRun } from "./findOpenViolations.ts"
 import { listWaitingRuns } from "./findReplacedRuns.ts"
@@ -154,7 +154,7 @@ async function describeVersions(
 
       return {
         id: run.id,
-        title: run.title ?? `Run on ${run.branch}`,
+        title: titleOf(run),
         author: run.author && describePerson(run.author),
         approvedAt: run.review?.submittedAt ?? run.startedAt,
         shot: shots[0]!

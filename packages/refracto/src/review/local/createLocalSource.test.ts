@@ -99,11 +99,12 @@ describe("showing a saved run", () => {
   })
 
   it("lists only the stories that someone has to look at", async () => {
-    const { source } = await openRun(createRun([createResult(), createChange("card--new"), failure]))
+    const inDark = createChange("card--new", { key: "card--new/dark", mode: "dark" })
+    const { source } = await openRun(createRun([createResult(), createChange("card--new"), inDark, failure]))
 
     const run = await source.loadRun("run-1")
 
-    expect(run).toMatchObject({ outcome: "review", counts: { changed: 2, open: 2 } })
+    expect(run).toMatchObject({ outcome: "review", counts: { changed: 3, open: 3 }, storyCount: 2 })
     expect(run?.changes.map(({ id, status }) => [id, status])).toEqual([
       ["card--new", "new"],
       ["dialog--open", "changed"]
@@ -818,6 +819,13 @@ describe("what a search can find", () => {
 
     expect(await withGit.source.listRuns()).toMatchObject([{ commit: { id: commit, title: "Round the corners" } }])
     expect(await withoutGit.source.listRuns()).toMatchObject([{ commit: { id: null, title: "Run on unknown" } }])
+  })
+
+  it("names a run after its pull request, not after its newest commit", async () => {
+    const pullRequest = { number: 7, url: "https://example.com/7", title: "Rounder buttons" }
+    const { source } = await openRun({ ...createRun([]), title: "Merge main", pullRequest })
+
+    expect(await source.listRuns()).toMatchObject([{ title: "Rounder buttons", commit: { title: "Merge main" } }])
   })
 })
 

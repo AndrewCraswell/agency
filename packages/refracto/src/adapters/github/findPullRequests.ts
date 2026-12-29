@@ -9,9 +9,11 @@ const MOST_FOR_NAME = 20
 /** A page waits for this, and works without it. */
 const TIMEOUT_MS = 3000
 
-const FIELDS = "nodes { state closedAt headRefOid headRepositoryOwner { login } }"
+const FIELDS = "nodes { number title state closedAt headRefOid headRepositoryOwner { login } }"
 
 const pullRequestSchema = z.object({
+  number: z.int(),
+  title: z.string(),
   state: z.enum(["OPEN", "CLOSED", "MERGED"]),
   closedAt: z.string().nullable(),
   headRefOid: z.string(),
@@ -67,9 +69,13 @@ export async function findGithubPullRequests(
 
       const found = own.find(({ state }) => state === "OPEN") ?? own[0]
 
-      return found
-        ? [[branch, { isOpen: found.state === "OPEN", closedAt: found.closedAt, commit: found.headRefOid }] as const]
-        : []
+      if (!found) {
+        return []
+      }
+
+      const { number, title, state, closedAt, headRefOid: commit } = found
+
+      return [[branch, { number, title, isOpen: state === "OPEN", closedAt, commit }] as const]
     })
   )
 }

@@ -75,7 +75,7 @@ it("returns one page after the other, and says when there are no more", async ()
 })
 
 it("finds runs by pull request, branch, commit, and author", async () => {
-  const pullRequest = { number: 142, url: "https://github.com/ada/shop/pull/142" }
+  const pullRequest = { number: 142, url: "https://github.com/ada/shop/pull/142", title: "New buttons" }
 
   const { find, source } = await openProject([
     { branch: "buttons", commit: "7c60fe0aaa", pullRequest },
