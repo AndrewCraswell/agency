@@ -116,6 +116,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 - `--cwd <folder>` chooses the project, for every command.
 - `--json` prints [one JSON document](#use-it-from-a-script), for every command.
 - `--help` explains a command and all of its options.
+- `refracto --version` prints the version of the command line.
 
 After a browser upgrade, every image needs approval again. `approve --all` then leaves out stories that look different
 from their last approved image, until you review them or approve them by name. It also leaves out a changed story whose

@@ -13,10 +13,14 @@ export async function describeRefracto(terminal: Terminal): Promise<string> {
     return "Visual regression testing for Storybook"
   }
 
-  // Publishing changes the version after the build, so the build can't include it.
+  return `\n${drawIntro(await readVersion())}\n`
+}
+
+/** Publishing changes the version after the build, so the build can't include it. */
+export async function readVersion(): Promise<string> {
   const { version }: { version: string } = JSON.parse(
     await readFile(new URL("../package.json", import.meta.url), "utf8")
   )
 
-  return `\n${drawIntro(version)}\n`
+  return version
 }
