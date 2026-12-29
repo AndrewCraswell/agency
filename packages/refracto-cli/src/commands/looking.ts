@@ -7,7 +7,7 @@ import { print, printJson } from "../output.ts"
 import { RUN_STATES } from "../project/searchRuns.ts"
 import { readChoice, readCount } from "../readOption.ts"
 import { repeatOption } from "../repeatOption.ts"
-import { FOUND_KINDS, PROJECT, RUN, STORIES } from "./sharedArguments.ts"
+import { FOUND_KINDS, PROJECT, RUN, RUN_NAME, STORIES } from "./sharedArguments.ts"
 
 const DEFAULT_PORT = 6116
 
@@ -45,7 +45,7 @@ async function findPage(story: string): Promise<string> {
   return findStoryPage(story)
 }
 
-export const runs = defineCommand({
+const listRuns = defineCommand({
   description: "List the runs in the dashboard",
   args: {
     branch: { type: "string", valueHint: "branch", description: "Only runs of this branch" },
@@ -62,6 +62,41 @@ export const runs = defineCommand({
       ...args,
       state: readChoice("state", state, RUN_STATES),
       limit: readCount("limit", limit, MOST_LISTED)
+    })
+  }
+})
+
+export const runs = defineGroup({
+  meta: { description: "List the runs in the dashboard, or start one" },
+  default: "list",
+  subCommands: {
+    list: listRuns,
+    start: defineCommand({
+      description: "Start a run for a branch that is pushed",
+      args: {
+        branch: { type: "positional", required: false, description: "The branch, if it isn't the one of this folder" },
+        setUp: {
+          type: "boolean",
+          description: "Open a pull request that lets people start runs, instead of starting one"
+        },
+        project: PROJECT
+      },
+      run: async ({ args: { branch, setUp, ...args } }) => {
+        if (setUp && branch !== undefined) {
+          throw new CommandError("--set-up is about every branch, so leave out the name.", { code: "unexpectedName" })
+        }
+
+        const command = await import("../startRun.ts")
+        await (setUp ? command.allowStarting(args) : command.startRun(branch, args))
+      }
+    }),
+    again: defineCommand({
+      description: "Start a run again, such as one that stopped",
+      args: { run: { type: "positional", required: true, description: RUN_NAME }, project: PROJECT },
+      run: async ({ args: { run, ...args } }) => {
+        const command = await import("../startRun.ts")
+        await command.runAgain(run, args)
+      }
     })
   }
 })

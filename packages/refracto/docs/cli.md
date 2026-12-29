@@ -60,9 +60,9 @@ project of the organization to find them.
 | See the runs | `GET runs` | Works, with filters and pages | `runs`, with `--branch`, `--author`, `--state`, `--before`, `--limit` | The same |
 | See one run | `GET runs/:id/record` | Works | `status`, and `status --run 142` | The same |
 | Search | `GET search` | Works in one project | `search <text>` | The same |
-| Find a branch to start a run for | `GET branches?text=` | Works | None | `runs start` |
-| Start a run or run one again | `POST runs`, `POST runs/:id/again` | Works | None | `runs start`, `runs again` |
-| Let people start the workflow by hand, in a pull request | `POST branches/pull-request` | Works | None | `runs start` |
+| Find a branch to start a run for | `GET branches?text=` | Works | `runs start` | The same |
+| Start a run or run one again | `POST runs`, `POST runs/:id/again` | Works | `runs start [branch]`, `runs again <run>` | The same |
+| Let people start the workflow by hand, in a pull request | `POST branches/pull-request` | Works | `runs start --set-up` | The same |
 | See one changed story | `GET runs/:id` | Works | `show <story>`, and `show <story> --run 142` | The same |
 | Get the pictures | `GET pictures/:hash` | Works | `show <story>`, `pictures [stories]` | The same |
 | See the difference | `GET pictures/:hash` | Works | `show <story>`, `diff <before> <after>` | The same |
@@ -99,7 +99,8 @@ project of the organization to find them.
 | See components and their history | `GET components`, `GET components/:id` | Works | `components`, `components show <name>` | The same |
 | See accessibility issues of the project | `GET accessibility` | Works | `accessibility` | The same |
 | See the issues of one story in a run | `GET runs/:id` | Works | `accessibility <story>`, also with `--run` | The same |
-| Change the project's settings, rules for reviews, or emails | `PUT settings`, `settings/reviews`, `settings/email` | Reading works, saving has no server yet | None | `settings`, `settings set`, `settings rules` |
+| See and change what runs let pass | `GET checks`, `POST checks/pull-request` | Works | `settings`, `settings set` | The same |
+| Change the rules for reviews, or emails | `settings/reviews`, `settings/email` | No server yet | None | `settings rules`, `settings emails` |
 
 Theme and keyboard shortcuts belong to the web page and get no command. Ignoring an area of a picture stays in the code
 of the story, as it is in the dashboard.
@@ -391,15 +392,16 @@ Each row is one pull request. Every one brings its tests, its part of the README
 |---|---|---|
 | 1 | citty instead of commander, the new names, JSON for every command, and exit codes. Changes the workflows and the action | Built |
 | 2 | [A package of its own](design.md#a-package-of-its-own), `@better-apps/refracto-cli`, which installs without Playwright and the engine | Built |
-| 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built. In a project, `refracto` shows its runs, and comments follow with number 9 |
+| 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built. In a project, `refracto` shows its runs, and comments follow with number 10 |
 | 4 | The server part of signing in from a terminal, and its pages | Built |
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Built |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Built. Taking a review back still has no server |
 | 8 | `teams` and `people`, then `projects` and `organizations` | Built |
-| 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
+| 9 | `runs start`, `runs again`, `settings`, and `settings set` | Built |
+| 10 | `comments`, `reviewers`, `inbox`, taking a review back, `settings rules`, and `settings emails` | Waits for their server parts, which nobody has started |
 
 `init` came with the onboarding, and is built.
 
-After number 7, a person or an agent can do a whole review without the browser. Numbers 8 and 9 can come one command at a
+After number 7, a person or an agent can do a whole review without the browser. Number 10 can come one command at a
 time.

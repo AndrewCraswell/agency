@@ -27,6 +27,8 @@ Playwright and without the part that captures. These commands work there:
 | `refracto whoami`                                             | Says who is signed in                                                                        |
 | `refracto connect`                                            | [Connects your GitHub account](../refracto/README.md#connect-github), so you can approve     |
 | `refracto runs`                                               | [Lists the runs in the dashboard](../refracto/README.md#see-the-runs-in-the-dashboard)       |
+| `refracto runs start`, `refracto runs again`                  | [Starts a run](../refracto/README.md#start-a-run) on GitHub                                  |
+| `refracto settings`                                           | [Shows or changes what runs let pass](../refracto/README.md#choose-what-runs-let-pass)       |
 | `refracto status --run <run>`                                 | [Says how one of them stands](../refracto/README.md#see-one-run-of-the-dashboard)            |
 | `refracto approve`, `reject`, `ignore`, `flaky`, with `--run` | [Decide on one of them](../refracto/README.md#decide-on-a-run-of-the-dashboard)              |
 

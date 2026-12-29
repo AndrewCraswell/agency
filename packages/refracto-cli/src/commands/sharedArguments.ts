@@ -6,6 +6,9 @@ export const STORIES = {
   description: "Story IDs, such as button--primary, or button--primary/dark for one mode"
 } as const
 
+/** What stands for a run in the dashboard. */
+export const RUN_NAME = "The number of a pull request, a branch, a commit, or the address or ID of a run"
+
 /** A run that isn't on this computer. */
 export const RUN = {
   type: "string",
@@ -47,6 +50,9 @@ export type OpensTo = (typeof OPENS_TO)[number]
 
 /** Who can open a project. */
 export const PROJECT_AUDIENCES = ["everyone", "teams"] as const
+
+/** How many runs Refracto looks back at to call a story flaky. */
+export const RECENT_RUNS = 50
 
 /** For something that nobody can undo. */
 export const YES = { type: "boolean", description: "Do it without asking. Needed when nobody can answer" } as const

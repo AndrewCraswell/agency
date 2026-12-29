@@ -70,6 +70,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | `refracto status`                | Says how the newest run stands                                                                            |
 | `refracto status --run <run>`    | Says how [a run in the dashboard](#see-one-run-of-the-dashboard) stands                                   |
 | `refracto runs`                  | Lists [the runs in the dashboard](#see-the-runs-in-the-dashboard)                                         |
+| `refracto runs start [branch]`   | [Starts a run](#start-a-run) of a branch, and `refracto runs again <run>` starts one again                |
 | `refracto show <story>`          | Shows [everything about one story](#see-one-story)                                                        |
 | `refracto accessibility [story]` | Lists [accessibility issues](#see-accessibility-issues) of the project or a story                         |
 | `refracto components`            | Lists the [components](#see-the-components), or shows one                                                 |
@@ -92,6 +93,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | `refracto projects`              | [Lists your projects](#manage-projects), or shows, creates, and changes one                               |
 | `refracto teams`                 | [Lists the teams](#manage-teams-and-people), or shows, creates, and changes one                           |
 | `refracto people`                | [Lists the people](#manage-teams-and-people), or invites, changes, and removes them                       |
+| `refracto settings`              | Shows [what runs let pass](#choose-what-runs-let-pass), or changes it                                     |
 | `refracto failures`              | Lists the stories that [already fail on main](#stories-that-already-fail-on-main)                         |
 | `refracto failures record`       | Records them, so that they don't block other branches                                                     |
 | `refracto ci build`              | Only builds the Storybook, into `.refracto/storybook`                                                     |
@@ -432,19 +434,19 @@ pictures, then all others. A run without a pull request has the name of its bran
 refracto runs --author Lydia --state review
 ```
 
-| Option                | What it does                                                                                           |
-| --------------------- | ------------------------------------------------------------------------------------------------------ |
-| `--branch <branch>`   | Only runs of this branch                                                                               |
-| `--author <name>`     | Only runs of this person, by a part of their name or their email address                               |
-| `--state <state>`     | Only runs that are `review`, `capturing`, `approved`, `rejected`, `unchanged`, `closed`, or `replaced` |
-| `--before <run>`      | Only runs that are older than this one                                                                 |
-| `--limit <number>`    | How many to list, up to 200. Without it, 20                                                            |
-| `--project <project>` | Another project than the one of this folder, by its name or ID. `REFRACTO_PROJECT` does the same       |
+| Option                | What it does                                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `--branch <branch>`   | Only runs of this branch                                                                                         |
+| `--author <name>`     | Only runs of this person, by a part of their name or their email address                                         |
+| `--state <state>`     | Only runs that are `review`, `capturing`, `approved`, `rejected`, `unchanged`, `closed`, `failed`, or `replaced` |
+| `--before <run>`      | Only runs that are older than this one                                                                           |
+| `--limit <number>`    | How many to list, up to 200. Without it, 20                                                                      |
+| `--project <project>` | Another project than the one of this folder, by its name or ID. `REFRACTO_PROJECT` does the same                 |
 
-A run is `closed` when its pull request was merged or closed before anyone reviewed it. A run is `replaced` when it
-needed a review, and its branch has a newer one with results. The list leaves these out unless you ask for them. With a
-filter, one command looks through a few hundred runs. When it stops before it has enough, it says so, and how to go on.
-With `--json`, `next` isn't `null` then.
+A run is `closed` when its pull request was merged or closed before anyone reviewed it. A run is `failed` when it
+stopped before it had results. A run is `replaced` when it needed a review, and its branch has a newer one with results.
+The list leaves these out unless you ask for them. With a filter, one command looks through a few hundred runs. When it
+stops before it has enough, it says so, and how to go on. With `--json`, `next` isn't `null` then.
 
 ### See one run of the dashboard
 
@@ -472,6 +474,25 @@ With `--json`, it prints the same fields as [`refracto status --json`](#see-how-
 
 It copies the pictures into `.refracto/cache`, in the folder that you are in, and `before`, `after`, and `difference`
 lead there.
+
+### Start a run
+
+```sh
+refracto runs start
+refracto runs start buttons
+refracto runs again 153
+```
+
+`runs start` takes pictures of a branch on GitHub, also when it has no pull request. Without a name, it takes the branch
+that you have checked out. It captures what is pushed, and not what is only on your computer. When the branch has a run
+going already, it starts none.
+
+`runs again` starts a run again, such as one that stopped. Name it the same way as for `status --run`.
+
+People can start runs once the workflow allows it. `runs start --set-up` opens the pull request that adds this to it,
+and starts nothing. Older branches need your main branch merged into them first.
+
+Both commands use [your GitHub account](#connect-github), and need permission to push to the repository.
 
 ### Decide on a run of the dashboard
 
@@ -609,6 +630,9 @@ a run, goes to standard error. A script or an agent is never asked anything.
 | --------------------------- | ---------------------------------------------------------------------------------------- |
 | `status`, `run`, `ci merge` | [How the run stands](#see-how-the-latest-run-stands). For one part of a run, only `part` |
 | `runs`                      | The `project`, its `runs`, and `next`, the run to go on with after `--before`, or `null` |
+| `runs start`, `runs again`  | The `project`, and the `run` with its `id` and `address`                                 |
+| `runs start --set-up`       | The `project`, and the `pullRequest` with its `number` and `url`                         |
+| `settings`                  | [What runs let pass](#choose-what-runs-let-pass)                                         |
 | `show`                      | [Everything about one story](#see-one-story)                                             |
 | `approve`                   | `approved`, `skipped` with the `reason` for each, and the `openIssues` of these stories  |
 | `reject`                    | `rejected`, and the `issues` that it also rejected                                       |
@@ -659,12 +683,15 @@ When a command can't do what you asked, the document only has an `error`:
 | `nodeModulesNeeded`                   | The project uses Yarn without a `node_modules` folder. Add `nodeLinker: node-modules` to `.yarnrc.yml` |
 | `noRun`                               | There is no such run                                                                                   |
 | `storyNotFound`                       | The run has no story with this name. Nothing was saved                                                 |
-| `runNotFinished`                      | The run is still going. Try again later                                                                |
+| `runNotFinished`                      | The run is still going, or its branch has one going. Try again later                                   |
+| `branchNotFound`                      | The repository has no branch with this name. Push it first                                             |
+| `notStarted`                          | The run can't start. The message says what has to happen first                                         |
 | `runReplaced`                         | A newer run replaced this one, so nobody can decide on it. Look at the newest one                      |
 | `runClosed`                           | The pull request was merged or closed, so nobody can decide on its run                                 |
 | `decisionRefused`                     | Nobody can decide this. The message says why, such as a story that failed                              |
 | `notConnected`, `connectionExpired`   | Connect your GitHub account with `refracto connect`                                                    |
 | `cannotPush`                          | This person can't push to the repository, or to this branch                                            |
+| `settingsUnreadable`                  | `.refracto/settings.json` has a mistake. The message says where it is                                  |
 | `componentNotFound`                   | The project has no component with this name or ID, or several with this name                           |
 | `projectNotFound`                     | The dashboard has no such project, or this person can't open it. Name one with `--project`             |
 | `notAllowed`                          | This person may not do that. The message says why                                                      |
@@ -858,8 +885,22 @@ the pull request's branch. When the story is fixed, choose **Flaky** again to ta
 
 ## Choose what runs let pass
 
-Three settings decide what needs a review. In the hosted review app, change them under **Settings**, **Project**, and
-Refracto opens a pull request for you. You can also write `.refracto/settings.json` yourself, and commit it:
+Three settings decide what needs a review. `refracto settings` shows them, and `refracto settings set` opens a pull
+request that changes the ones you name:
+
+```sh
+refracto settings set --ignore-below 0.1 --flaky-after 3 --block-new-issues on
+```
+
+`--ignore-below 0` ignores nothing, and `--flaky-after never` leaves it to people to mark stories. While the pull
+request is open, the command updates it. It uses [your GitHub account](#connect-github).
+
+With `--json`, both print the `project` and its `settings`, with the names below. `settings` also prints `canChange` and
+the `proposal`, which is the open `pullRequest` with its own `settings`, or `null`. `settings set` prints the
+`pullRequest`, which is `null` when there was nothing to change.
+
+In the hosted review app, the settings are under **Settings**, **Project**. You can also write `.refracto/settings.json`
+yourself, and commit it:
 
 ```json
 {
