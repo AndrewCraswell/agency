@@ -3,6 +3,7 @@ export type ErrorCode =
   | "cannotPush"
   | "codeExpired"
   | "choiceNeeded"
+  | "confirmationNeeded"
   | "commandNeeded"
   | "connectionExpired"
   | "dashboardNotAnswering"

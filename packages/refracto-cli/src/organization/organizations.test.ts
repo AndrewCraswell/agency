@@ -19,7 +19,7 @@ async function prepare() {
   const { source, state } = createFake()
   dashboard.source = source
 
-  const read = async (command: () => Promise<void>) => {
+  const read = async (command: () => Promise<number | void>) => {
     clearOutput()
     await command()
 
@@ -176,7 +176,16 @@ it("adds, checks, and removes a domain", async () => {
   expect(text).toContain("TXT record | _refracto.contoso.org")
   expect(await read(() => checkDomain("contoso.org", {}, keys))).toContain("contoso.org is being checked again")
   expect(await read(() => checkDomain("CONTOSO.com", {}, keys))).toContain("contoso.com is verified")
-  await read(() => removeDomain("fabrikam.com", {}, keys))
+
+  const before = listChanges().length
+
+  await expect(removeDomain("fabrikam.com", {}, keys)).rejects.toMatchObject({
+    code: "confirmationNeeded",
+    message: expect.stringContaining("Remove fabrikam.com from Contoso? Everyone who is in Contoso stays.")
+  })
+
+  expect(listChanges()).toHaveLength(before)
+  await read(() => removeDomain("fabrikam.com", { yes: true }, keys))
 
   const changes = listChanges().length
   await expect(removeDomain("fabrikam.com", {}, keys)).rejects.toMatchObject({ code: "invalidOption" })

@@ -41,7 +41,7 @@ commands come once their server part is there. The table marks them.
 | See the setup and the first run | `GET projects/:id/setup`, `GET projects/:id/first-run` | Works | `projects show` | The same |
 | Open the pull request with the workflow | `POST projects/:id/pull-request` | Works | `projects setup` | The same |
 | See usage | `GET projects/:id/usage` | Works | `projects usage` | The same |
-| Delete a project without runs | `DELETE projects/:id` | Works | `projects delete <project>`, `--with-runs` | The same |
+| Delete a project | `DELETE projects/:id` | Works | `projects delete <project>` | The same |
 | Change its name, folder, or teams | `GET project/details`, `PATCH project` | Works, except for the folder | `projects edit` | The same |
 | See, create, rename, and delete a team | `GET teams`, `POST teams`, `GET`, `PATCH`, and `DELETE teams/:id` | Works | `teams`, `teams show`, `teams create`, `teams rename`, `teams delete` | The same |
 | Add people to a team, or take one out | `POST teams/:id/people`, `DELETE teams/:id/people/:person` | Works | `teams add`, `teams remove` | The same |

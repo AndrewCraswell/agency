@@ -11,7 +11,7 @@ async function prepare() {
   const { source, state } = createOrganization()
   dashboard.source = source
 
-  const read = async (command: () => Promise<void>) => {
+  const read = async (command: () => Promise<number | void>) => {
     clearOutput()
     await command()
 
@@ -199,15 +199,25 @@ it("changes the name of a project, and who can open it", async () => {
   expect(answer).toMatchObject({ name: "Web shop", openToEveryone: true, teams: [{ name: "Web platform" }] })
 })
 
-it("deletes a project with runs only when someone says so", async () => {
+it("deletes a project only when someone agrees", async () => {
   const { dashboard, keys, listChanges, read, state } = await prepare()
   dashboard.lists.set("/api/projects?text=shop", [
     { name: "Contoso", projects: [{ id: "shop", name: "Shop", folder: null }], teams: [] }
   ])
 
-  await expect(deleteProject("shop", {}, keys)).rejects.toMatchObject({ code: "choiceNeeded" })
+  await expect(deleteProject("shop", {}, keys)).rejects.toMatchObject({
+    code: "confirmationNeeded",
+    message: "Delete Shop from Contoso? Its runs and pictures are gone then, for everyone. Add --yes to agree."
+  })
+
+  state.step = "pullRequest"
+
+  await expect(deleteProject("shop", {}, keys)).rejects.toMatchObject({
+    message: "Delete Shop from Contoso? It has no runs yet. Add --yes to agree."
+  })
+
   expect(listChanges()).toEqual([])
 
-  expect(await read(() => deleteProject("shop", { withRuns: true }, keys))).toContain("Deleted Shop")
+  expect(await read(() => deleteProject("shop", { yes: true }, keys))).toContain("Deleted Shop")
   expect(state.projects.map(({ id }) => id)).toEqual(["icons", "docs"])
 })

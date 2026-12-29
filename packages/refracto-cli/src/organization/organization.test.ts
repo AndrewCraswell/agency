@@ -1,8 +1,16 @@
-import { expect, it } from "vite-plus/test"
+import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import { prepareProject } from "../fixtures/dashboard.ts"
 import { createOrganization } from "../fixtures/organization.ts"
+import { otherTerminals } from "../fixtures/terminals.ts"
+import { openKeyboard } from "../terminal/keyboard.ts"
+import { readTerminal } from "../terminal/readTerminal.ts"
 import { editPerson, invitePeople, listPeople, removePerson } from "./people.ts"
 import { addToTeam, createTeam, deleteTeam, listTeams, removeFromTeam, renameTeam, showTeam } from "./teams.ts"
+
+// Tests have no keyboard and no terminal.
+vi.mock("../terminal/keyboard.ts", { spy: true })
+
+vi.mock("../terminal/readTerminal.ts", { spy: true })
 
 const now = () => new Date("2026-03-02T12:00:00Z")
 
@@ -11,7 +19,7 @@ async function prepare() {
   const { source, state } = createOrganization()
   dashboard.source = source
 
-  const read = async (command: () => Promise<void>) => {
+  const read = async (command: () => Promise<number | void>) => {
     clearOutput()
     await command()
 
@@ -21,6 +29,27 @@ async function prepare() {
   }
 
   return { dashboard, keys, parts: { keys, now }, read, state }
+}
+
+/** Presses these keys in a terminal. */
+function answer(...pressed: string[]) {
+  const { stdin, stdout } = process
+  const before = { stdin: stdin.isTTY, stdout: stdout.isTTY }
+  stdin.isTTY = true
+  stdout.isTTY = true
+
+  onTestFinished(() => {
+    stdin.isTTY = before.stdin
+    stdout.isTTY = before.stdout
+  })
+
+  vi.mocked(readTerminal).mockResolvedValue(otherTerminals.noColor)
+
+  vi.mocked(openKeyboard).mockReturnValue({
+    read: async () => pressed.shift() ?? "escape",
+    startOver: () => undefined,
+    close: () => undefined
+  })
 }
 
 const changesOf = ({ requests }: { requests: readonly string[] }) =>
@@ -66,7 +95,7 @@ it("creates, renames, and deletes a team", async () => {
   )
   expect(state.teams.map(({ name }) => name)).toEqual(["Design", "Web platform", "Apps"])
 
-  const answer = JSON.parse(await read(() => deleteTeam("Apps", { json: true }, keys)))
+  const answer = JSON.parse(await read(() => deleteTeam("Apps", { json: true, yes: true }, keys)))
   expect(answer).toEqual({ deleted: { id: "team-3", name: "Apps" } })
   expect(state.teams.map(({ name }) => name)).toEqual(["Design", "Web platform"])
 })
@@ -82,7 +111,7 @@ it("asks who can open the projects that only the deleted team had", async () => 
 
   expect(changesOf(dashboard)).toEqual([])
 
-  await read(() => deleteTeam("Design", { opensTo: "everyone" }, keys))
+  await read(() => deleteTeam("Design", { opensTo: "everyone", yes: true }, keys))
   expect(state.opensTo).toBe("everyone")
 })
 
@@ -196,7 +225,7 @@ it("changes someone's role and teams, and makes a guest a member", async () => {
 it("removes someone, or takes their invitation back", async () => {
   const { keys, read, state } = await prepare()
 
-  expect(await read(() => removePerson("lydia@contoso.com", {}, keys))).toContain(
+  expect(await read(() => removePerson("lydia@contoso.com", { yes: true }, keys))).toContain(
     "Removed Lydia Bauer from the organization"
   )
 
@@ -221,4 +250,49 @@ it("says it when the dashboard can't do something yet, or refuses it", async () 
 
   dashboard.answers.set("/projects/shop/api/teams", { status: 404, body: { message: "No." } })
   await expect(listTeams({}, keys)).rejects.toThrow("you aren't in the organization of Shop")
+})
+
+it.each([
+  {
+    name: "removing someone",
+    command: removePerson,
+    target: "lydia@contoso.com",
+    message:
+      "Remove Lydia Bauer (lydia@contoso.com) from Contoso? Lydia Bauer can't open its projects anymore, and leaves its teams. What Lydia Bauer approved stays approved. Add --yes to agree."
+  },
+  {
+    name: "removing a guest",
+    command: removePerson,
+    target: "kim@fabrikam.com",
+    message:
+      "Remove Kim Lee (kim@fabrikam.com) from Shop? Kim Lee can't open Shop anymore. What Kim Lee approved stays approved. Add --yes to agree."
+  },
+  {
+    name: "deleting a team",
+    command: deleteTeam,
+    target: "Web platform",
+    message: "Delete the team Web platform from Contoso? Its people and projects stay. Add --yes to agree."
+  }
+])("needs --yes for $name when nobody can answer", async ({ command, target, message }) => {
+  const { dashboard, keys } = await prepare()
+
+  for (const json of [true, false]) {
+    await expect(command(target, { json }, keys)).rejects.toMatchObject({ code: "confirmationNeeded", message })
+  }
+
+  expect(changesOf(dashboard)).toEqual([])
+})
+
+it("asks a person, and only does it for a yes", async () => {
+  const { dashboard, keys, state } = await prepare()
+
+  answer("enter", "n")
+  expect(await removePerson("lydia@contoso.com", {}, keys)).toBe(130)
+  answer("escape")
+  expect(await deleteTeam("Web platform", {}, keys)).toBe(130)
+  expect(changesOf(dashboard)).toEqual([])
+
+  answer("y")
+  expect(await removePerson("lydia@contoso.com", {}, keys)).toBe(0)
+  expect(state.people.map(({ id }) => id)).not.toContain("lydia")
 })

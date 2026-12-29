@@ -1,7 +1,7 @@
 import { defineCommand as defineGroup } from "citty"
 import { defineCommand } from "../defineCommand.ts"
 import { readChoice } from "../readOption.ts"
-import { NEW_PEOPLE_ROLES, OPENS_TO, ORGANIZATION_OF, PROJECT_AUDIENCES, ROLES } from "./sharedArguments.ts"
+import { NEW_PEOPLE_ROLES, OPENS_TO, ORGANIZATION_OF, PROJECT_AUDIENCES, ROLES, YES } from "./sharedArguments.ts"
 
 const TEAM = { type: "positional", required: true, description: "The name or ID of a team" } as const
 
@@ -119,10 +119,11 @@ export const domains = defineGroup({
     }),
     remove: defineCommand({
       description: "Remove a domain. The people who joined with it stay",
-      args: { domain: DOMAIN, project: ORGANIZATION_OF },
+      args: { domain: DOMAIN, yes: YES, project: ORGANIZATION_OF },
       run: async ({ args: { domain, ...args } }) => {
         const command = await import("../organization/domains.ts")
-        await command.removeDomain(domain, args)
+
+        return command.removeDomain(domain, args)
       }
     })
   }
@@ -223,14 +224,15 @@ export const projects = defineGroup({
       }
     }),
     delete: defineCommand({
-      description: "Delete a project",
+      description: "Delete a project, with its runs and pictures",
       args: {
         project: { ...ONE_PROJECT, required: true, description: "The name or ID of a project" },
-        withRuns: { type: "boolean", description: "Also when it has runs, which are gone then" }
+        yes: YES
       },
-      run: async ({ args: { project, withRuns, json } }) => {
+      run: async ({ args: { project, yes, json } }) => {
         const command = await import("../organization/projects.ts")
-        await command.deleteProject(project, { json, withRuns })
+
+        return command.deleteProject(project, { json, yes })
       }
     })
   }
@@ -288,11 +290,13 @@ export const teams = defineGroup({
           valueHint: "people",
           description: `Who can open the projects that only this team has: ${OPENS_TO.join(" or ")}`
         },
+        yes: YES,
         project: ORGANIZATION_OF
       },
       run: async ({ args: { team, openTo, ...args } }) => {
         const command = await import("../organization/teams.ts")
-        await command.deleteTeam(team, { ...args, opensTo: readChoice("open-to", openTo, OPENS_TO) })
+
+        return command.deleteTeam(team, { ...args, opensTo: readChoice("open-to", openTo, OPENS_TO) })
       }
     }),
     add: defineCommand({
@@ -365,10 +369,11 @@ export const people = defineGroup({
     }),
     remove: defineCommand({
       description: "Remove someone from the organization, or take their invitation back",
-      args: { person: PERSON, project: ORGANIZATION_OF },
+      args: { person: PERSON, yes: YES, project: ORGANIZATION_OF },
       run: async ({ args: { person, ...args } }) => {
         const command = await import("../organization/people.ts")
-        await command.removePerson(person, args)
+
+        return command.removePerson(person, args)
       }
     })
   }

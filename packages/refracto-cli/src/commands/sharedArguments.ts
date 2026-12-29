@@ -47,3 +47,6 @@ export type OpensTo = (typeof OPENS_TO)[number]
 
 /** Who can open a project. */
 export const PROJECT_AUDIENCES = ["everyone", "teams"] as const
+
+/** For something that nobody can undo. */
+export const YES = { type: "boolean", description: "Do it without asking. Needed when nobody can answer" } as const

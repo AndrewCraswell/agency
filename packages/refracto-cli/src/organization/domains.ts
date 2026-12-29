@@ -1,6 +1,7 @@
 import { CommandError } from "@better-apps/refracto/commandError"
 import { findTextStream, print, printJson } from "../output.ts"
 import { repeatProject } from "../repeatOption.ts"
+import { confirmChange, type ConfirmFlags } from "../saveChange.ts"
 import type { ChangeView } from "../screens/drawChange.ts"
 import { drawGroups } from "../screens/drawGroups.ts"
 import type { Row } from "../screens/drawRows.ts"
@@ -84,21 +85,35 @@ export async function checkDomain(name: string, flags: TeamFlags, keys = systemK
   })
 }
 
-/** Removes a domain. The people who joined with it stay. */
-export async function removeDomain(name: string, flags: TeamFlags, keys = systemKeys): Promise<void> {
-  await changeTeams(flags, keys, async (organization) => {
-    const { domain, path } = await findDomain(organization, name)
-    await organization.change(path, { method: "DELETE" })
+/** Removes a domain. The people who joined with it stay. Returns the exit code. */
+export async function removeDomain(
+  name: string,
+  { project, ...flags }: ConfirmFlags & TeamFlags,
+  keys = systemKeys
+): Promise<number> {
+  return confirmChange(flags, async () => {
+    const organization = await openOrganization(project, keys)
+    const { domain, path, organizationName } = await findDomain(organization, name)
+    const shown = firstLine(domain.name)
+    const place = firstLine(organizationName)
 
     return {
-      answer: { removed: domain.name },
-      view: { title: `Removed ${firstLine(domain.name)}`, items: [], next: [] }
+      question: {
+        title: `Remove ${shown} from ${place}?`,
+        detail: `Everyone who is in ${place} stays. New people with an address at ${shown} need an invitation.`,
+        action: "Remove"
+      },
+      async save() {
+        await organization.change(path, { method: "DELETE" })
+
+        return { answer: { removed: domain.name }, view: { title: `Removed ${shown}`, items: [], next: [] } }
+      }
     }
   })
 }
 
 async function findDomain({ readDetails }: Organization, name: string) {
-  const { domains } = await readDetails()
+  const { name: organizationName, domains } = await readDetails()
   const wanted = name.trim().toLowerCase()
   const domain = domains.find((other) => other.name.toLowerCase() === wanted)
 
@@ -109,7 +124,7 @@ async function findDomain({ readDetails }: Organization, name: string) {
     })
   }
 
-  return { domain, path: `organization/domains/${encodeURIComponent(domain.name)}` }
+  return { domain, organizationName, path: `organization/domains/${encodeURIComponent(domain.name)}` }
 }
 
 function viewDomain({ name, record }: Domain, title: string, place: string): ChangeView {

@@ -4,7 +4,7 @@ import { uniqBy } from "es-toolkit"
 import type { OpensTo } from "../commands/sharedArguments.ts"
 import { findTextStream, print, printJson } from "../output.ts"
 import { quoteName, repeatProject } from "../repeatOption.ts"
-import { saveChange, type Changed } from "../saveChange.ts"
+import { confirmChange, saveChange, type Changed, type ConfirmFlags } from "../saveChange.ts"
 import { drawGroups } from "../screens/drawGroups.ts"
 import type { Row } from "../screens/drawRows.ts"
 import { systemKeys } from "../signIn/keyStore.ts"
@@ -153,33 +153,42 @@ export async function renameTeam(name: string, newName: string, flags: TeamFlags
 /** Deletes a team. When only its people could open some projects, someone has to say who can open those then. */
 export async function deleteTeam(
   name: string,
-  { opensTo, ...flags }: TeamFlags & { opensTo?: OpensTo | undefined },
+  { opensTo, project, ...flags }: ConfirmFlags & TeamFlags & { opensTo?: OpensTo | undefined },
   keys = systemKeys
-): Promise<void> {
-  await changeTeams(flags, keys, async (organization, place) => {
-    const { id } = findTeam((await organization.listTeams()).teams, name)
-    const team = await organization.readTeam(id)
-    const alone = team.projects.filter(({ isOnlyHere }) => isOnlyHere).map((project) => firstLine(project.name))
+): Promise<number> {
+  return confirmChange(flags, async () => {
+    const { change, listTeams: readTeams, readTeam } = await openOrganization(project, keys)
+    const { id } = findTeam((await readTeams()).teams, name)
+    const team = await readTeam(id)
+    const alone = team.projects.filter(({ isOnlyHere }) => isOnlyHere).map((other) => firstLine(other.name))
+    const audience = opensTo === "everyone" ? `everyone in ${firstLine(team.organization)}` : "only admins"
 
     if (alone.length > 0 && !opensTo) {
       throw new CommandError(
         `Only this team can open ${alone.join(", ")}. Choose who can open that then: --open-to admins or --open-to everyone.`,
         {
           code: "choiceNeeded",
-          next: `refracto teams delete ${quoteName(team.name)} --open-to admins${place}`,
+          next: `refracto teams delete ${quoteName(team.name)} --open-to admins${repeatProject(project)}`,
           nextReason: "Keep it to admins"
         }
       )
     }
 
-    await organization.change(`teams/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-      body: { opensTo: opensTo ?? "admins" }
-    })
-
     return {
-      answer: { deleted: { id, name: team.name } },
-      view: { title: `Deleted the team ${firstLine(team.name)}`, items: [], next: [] }
+      question: {
+        title: `Delete the team ${firstLine(team.name)} from ${firstLine(team.organization)}?`,
+        detail:
+          alone.length > 0 ? `After that, ${audience} can open ${alone.join(", ")}.` : "Its people and projects stay.",
+        action: "Delete"
+      },
+      async save() {
+        await change(`teams/${encodeURIComponent(id)}`, { method: "DELETE", body: { opensTo: opensTo ?? "admins" } })
+
+        return {
+          answer: { deleted: { id, name: team.name } },
+          view: { title: `Deleted the team ${firstLine(team.name)}`, items: [], next: [] }
+        }
+      }
     }
   })
 }

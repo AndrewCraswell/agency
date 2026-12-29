@@ -4,7 +4,9 @@ import { z } from "zod"
 import type { Role } from "../commands/sharedArguments.ts"
 import { findTextStream, print, printJson } from "../output.ts"
 import { quoteName, repeatProject } from "../repeatOption.ts"
+import { confirmChange, type ConfirmFlags } from "../saveChange.ts"
 import { drawGroups, type RowGroup } from "../screens/drawGroups.ts"
+import type { QuestionView } from "../screens/drawQuestion.ts"
 import type { Row } from "../screens/drawRows.ts"
 import { systemKeys } from "../signIn/keyStore.ts"
 import { readTerminal } from "../terminal/readTerminal.ts"
@@ -194,24 +196,56 @@ export async function editPerson(
 }
 
 /** Takes someone out of the organization, or takes their invitation back. */
-export async function removePerson(name: string, flags: TeamFlags, keys = systemKeys): Promise<void> {
-  await changeTeams(flags, keys, async (organization, place) => {
-    const person = findPerson((await organization.listPeople()).people, name)
+export async function removePerson(
+  name: string,
+  { project, ...flags }: ConfirmFlags & TeamFlags,
+  keys = systemKeys
+): Promise<number> {
+  return confirmChange(flags, async () => {
+    const { change, listPeople: readPeople } = await openOrganization(project, keys)
+    const { organization, people } = await readPeople()
+    const person = findPerson(people, name)
     const wasInvited = findState(person) === "invited"
-    await organization.change(`organization/people/${encodeURIComponent(person.id)}`, { method: "DELETE" })
     const shown = firstLine(nameOf(person))
 
     return {
-      answer: { removed: describePerson(person) },
-      view: {
-        title: wasInvited ? `Took back the invitation of ${shown}` : `Removed ${shown} from the organization`,
-        items: [],
-        next: person.email
-          ? [{ command: `refracto people invite ${quoteName(person.email)}${place}`, reason: "Invite them again" }]
-          : []
+      // Someone who was only invited loses nothing yet.
+      question: wasInvited ? null : askToRemove(person, firstLine(organization)),
+      async save() {
+        await change(`organization/people/${encodeURIComponent(person.id)}`, { method: "DELETE" })
+
+        return {
+          answer: { removed: describePerson(person) },
+          view: {
+            title: wasInvited ? `Took back the invitation of ${shown}` : `Removed ${shown} from the organization`,
+            items: [],
+            next: person.email
+              ? [
+                  {
+                    command: `refracto people invite ${quoteName(person.email)}${repeatProject(project)}`,
+                    reason: "Invite them again"
+                  }
+                ]
+              : []
+          }
+        }
       }
     }
   })
+}
+
+function askToRemove(person: Person, organization: string): QuestionView {
+  const name = firstLine(nameOf(person))
+  const email = person.name && person.email ? ` (${firstLine(person.email)})` : ""
+  const place = person.guestOf ? firstLine(person.guestOf.name) : organization
+
+  return {
+    title: `Remove ${name}${email} from ${place}?`,
+    detail: person.guestOf
+      ? `${name} can't open ${place} anymore. What ${name} approved stays approved.`
+      : `${name} can't open its projects anymore, and leaves its teams. What ${name} approved stays approved.`,
+    action: "Remove"
+  }
 }
 
 type PersonState = "guest" | "invited" | "member"

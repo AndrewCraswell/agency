@@ -1,3 +1,4 @@
+import { STOPPED_EXIT_CODE } from "../stoppedExitCode.ts"
 import type { TextOutput } from "./createLiveLines.ts"
 import type { PictureFormat, Terminal, WindowSize } from "./terminal.ts"
 
@@ -6,8 +7,6 @@ const FEWEST_COLOR_BITS = 4
 const ANSWER_TIMEOUT_MS = 1500
 const CTRL_C = "\u0003"
 
-/** What a shell reports for a command that Ctrl+C stopped. */
-const STOPPED_EXIT_CODE = 130
 const DEFAULT_ROWS = 24
 const DEFAULT_COLUMNS = 80
 

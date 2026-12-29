@@ -9,14 +9,12 @@ import {
 import { z } from "zod"
 import { openExternally } from "../openExternally.ts"
 import { findTextStream } from "../output.ts"
+import { STOPPED_EXIT_CODE } from "../stoppedExitCode.ts"
 import { readTerminal } from "../terminal/readTerminal.ts"
 import { askDashboard, readAnswer, type DashboardQuestion } from "./askDashboard.ts"
 import { showWaiting } from "./showWaiting.ts"
 
 const STOP_TIMEOUT_MS = 2000
-
-/** What a shell reports for a command that Ctrl+C stopped. */
-const STOPPED_EXIT_CODE = 130
 
 const SYSTEMS: Partial<Record<NodeJS.Platform, TerminalComputer["system"]>> = {
   darwin: "macos",

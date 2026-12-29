@@ -6,7 +6,7 @@ import { findTextStream, print, printJson } from "../output.ts"
 import { openAccount, type DashboardAccount } from "../project/openAccount.ts"
 import { askProject, openDashboard, type DashboardProject } from "../project/openDashboard.ts"
 import { quoteName } from "../repeatOption.ts"
-import { saveChange } from "../saveChange.ts"
+import { confirmChange, saveChange, type ConfirmFlags } from "../saveChange.ts"
 import { drawGroups } from "../screens/drawGroups.ts"
 import type { Row } from "../screens/drawRows.ts"
 import { systemKeys } from "../signIn/keyStore.ts"
@@ -315,30 +315,31 @@ export async function editProject(
   })
 }
 
-/** Deletes a project. Its runs and pictures are gone then, so someone has to say it when there are any. */
-export async function deleteProject(
-  name: string,
-  { json, withRuns = false }: JsonFlag & { withRuns?: boolean },
-  keys = systemKeys
-): Promise<void> {
-  await saveChange({ json }, async () => {
-    const { project } = await openDashboard(name, keys)
+/** Deletes a project, with its runs and pictures. Returns the exit code. */
+export async function deleteProject(name: string, flags: ConfirmFlags, keys = systemKeys): Promise<number> {
+  return confirmChange(flags, async () => {
+    const dashboard = await openDashboard(name, keys)
     const account = await openAccount(keys)
-    const firstRun = await loadFirstRun(account, project.id)
-
-    // The dashboard itself says no to someone who can only look at it.
-    if (firstRun !== null && firstRun.step !== "pullRequest" && !withRuns) {
-      throw new CommandError(
-        `${firstLine(project.name)} has runs. Its runs and pictures would be gone, too. Add --with-runs to delete them.`,
-        { code: "choiceNeeded" }
-      )
-    }
-
-    await account.ask(`/api/projects/${project.id}`, { method: "DELETE" })
+    const { project } = dashboard
+    const [details, firstRun] = await Promise.all([loadDetails(dashboard), loadFirstRun(account, project.id)])
 
     return {
-      answer: { deleted: { id: project.id, name: project.name } },
-      view: { title: `Deleted ${firstLine(project.name)}`, items: [], next: [] }
+      question: {
+        title: `Delete ${firstLine(details.name)} from ${firstLine(details.organization.name)}?`,
+        detail:
+          firstRun?.step === "pullRequest"
+            ? "It has no runs yet."
+            : "Its runs and pictures are gone then, for everyone.",
+        action: "Delete"
+      },
+      async save() {
+        await account.ask(`/api/projects/${project.id}`, { method: "DELETE" })
+
+        return {
+          answer: { deleted: { id: project.id, name: project.name } },
+          view: { title: `Deleted ${firstLine(project.name)}`, items: [], next: [] }
+        }
+      }
     }
   })
 }
