@@ -95,7 +95,7 @@ export async function describeRun(
     notCaptured: describeNotCaptured(run),
     progress: null,
     failure: null,
-    canChangeReview: run.review !== null,
+    canChangeReview: run.beforeReview !== undefined && !run.isClosed,
     isFirst: isFirstRun(run)
   }
 }
@@ -106,7 +106,7 @@ function describeReviewer({ review }: RunRecord, me: Person, outcome: RunOutcome
       ...(review?.reviewer ? describePerson(review.reviewer) : me),
       job: null,
       group: null,
-      owns: [],
+      owns: null,
       canOpenProject: true
     },
     state: outcome === "approved" || outcome === "rejected" ? outcome : "waiting",

@@ -69,3 +69,11 @@ export const LastOne: Story = {
     next: []
   }
 }
+
+export const TakenBack: Story = {
+  args: {
+    title: "Took your review back",
+    notes: ["4 stories left to review."],
+    next: [{ command: `refracto show button--primary ${run}`, reason: "See what changed" }]
+  }
+}

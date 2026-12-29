@@ -14,6 +14,7 @@ export const RUN_STATES = [
   "rejected",
   "unchanged",
   "closed",
+  "failed",
   "replaced"
 ] as const satisfies readonly RunOutcome[]
 

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add `refracto runs start`, `runs again`, and `settings`, and list the runs that stopped",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

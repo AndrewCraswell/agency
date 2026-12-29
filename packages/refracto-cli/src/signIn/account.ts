@@ -23,9 +23,11 @@ const REFUSALS = new Map<string, ErrorDetails>([
     { code: "connectionExpired", next: "refracto connect", nextReason: "Connect your account again" }
   ],
   ["decisionRefused", { code: "decisionRefused" }],
+  ["notStarted", { code: "notStarted" }],
   ["notConnected", { code: "notConnected", next: "refracto connect", nextReason: "Connect your account" }],
   ["runClosed", { code: "runClosed" }],
-  ["runReplaced", { code: "runReplaced", next: "refracto runs", nextReason: "See the newest ones" }]
+  ["runReplaced", { code: "runReplaced", next: "refracto runs", nextReason: "See the newest ones" }],
+  ["settingsUnreadable", { code: "settingsUnreadable" }]
 ])
 
 export type Account = z.infer<typeof accountSchema>

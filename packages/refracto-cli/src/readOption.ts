@@ -20,6 +20,22 @@ export function readCount(option: string, value: string | undefined, most = Infi
   return count
 }
 
+/** Reads a share of a picture, such as `0.1` or `0.1%`. */
+export function readPercent(option: string, value: string | undefined): number | undefined {
+  if (value === undefined) {
+    return undefined
+  }
+
+  const text = value.replace(/%$/, "")
+  const percent = Number(text)
+
+  if (text.trim() === "" || !(percent >= 0 && percent <= 100)) {
+    throw new CommandError(`--${option} needs a number from 0 to 100, not ${value}.`, { code: "invalidOption" })
+  }
+
+  return percent
+}
+
 /** Reads one of a few words. */
 export function readChoice<const Choice extends string>(
   option: string,

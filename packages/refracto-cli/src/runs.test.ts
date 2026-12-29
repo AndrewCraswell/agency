@@ -3,7 +3,7 @@ import { createKeyStore, prepareProject } from "./fixtures/dashboard.ts"
 import { listRuns, type RunsFlags } from "./runs.ts"
 
 const RUNS = "/projects/shop/api/runs"
-const USUAL = "state=review&state=capturing&state=approved&state=rejected&state=unchanged&state=closed"
+const USUAL = "state=review&state=capturing&state=approved&state=rejected&state=unchanged&state=closed&state=failed"
 const now = () => new Date("2026-03-02T12:00:00Z")
 
 const run = (outcome: string, title: string, number: number | null, id = `run-${number}`) => ({

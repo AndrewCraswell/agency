@@ -130,7 +130,7 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
     findPreviousBaselines: async ({ environment }) => pickPreviousManifests(await readManifests(), environment),
     async updateBaselines(scope, changes) {
       if (changes.length === 0) {
-        return
+        return null
       }
 
       const file = manifestFile(scope.environment.id)
@@ -141,6 +141,8 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
           formatManifest(changeManifest(await readManifest(file), scope.environment, changes))
         )
       })
+
+      return null
     }
   }
 }

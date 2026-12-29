@@ -5,6 +5,7 @@ import type { TerminalStart, TerminalToken } from "@better-apps/refracto/review/
 import type { WorkOS } from "@workos-inc/node"
 import { createEmulator, type Emulator } from "@workos/emulate"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { comments } from "./comments.ts"
 import { withConnectedAccounts } from "./connectedAccounts.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createOrganization } from "./createOrganization.ts"
@@ -17,6 +18,7 @@ import { run } from "./fixtures/shopRun.ts"
 import { hostedProjects } from "./hostedProjects.ts"
 import { organizationPages } from "./organizationPages.ts"
 import { organizationRecords, type OrganizationRecords, type D1Database } from "./organizationRecords.ts"
+import { projectPeople } from "./projectPeople.ts"
 import { r2Binding } from "./r2Binding.ts"
 import { sharedRenewals } from "./sharedRenewals.ts"
 import { storybookSite } from "./storybookSite.ts"
@@ -46,7 +48,12 @@ const forge: RepositoryHost = {
   address: "forge.example",
   readAccess: async () => ({ canRead: false, canPush: false, isPrivate: true }),
   checkProof: async () => null,
-  files: () => ({ list: async () => [], read: async () => "", commit: async () => ({ isSaved: true }) }),
+  files: () => ({
+    list: async () => [],
+    read: async () => "",
+    findNewestCommit: async () => null,
+    commit: async () => ({ isSaved: true, commit: "abc" })
+  }),
   findPullRequests: async () => new Map(),
   proposals: () => ({ find: async () => null, open: async () => ({ kind: "branchRefused" }) }),
   workflowRuns: () => {
@@ -65,7 +72,9 @@ function openDashboard(secret = SECRET) {
     records,
     members,
     hosts: new Map([[forge.address, forge]]),
-    findDomain: async () => null
+    findDomain: async () => null,
+    comments: comments(database),
+    openPeople: projectPeople({ workos, records })
   })
 
   const site = storybookSite({

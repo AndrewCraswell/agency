@@ -1,12 +1,15 @@
-import { isEmptyObject, isEqual, omit } from "es-toolkit"
+import { isEmptyObject, isEqual, omit, pick } from "es-toolkit"
 import type { BaselineChange, BaselineEntry, BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type {
+  Author,
+  BeforeReview,
   Decision,
   IgnoreReasons,
   ImageComparison,
   RunRecord,
   RunReview,
+  StoryDecisions,
   StoryResult
 } from "../contracts/runRecord.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
@@ -221,16 +224,122 @@ export async function saveReview(
         latest.results.some((result) => result.key === key && result.decisions[part] === "accepted")
     )
 
-    const current = takenBack.length > 0 ? await updateApproved(records, latest, decide(takenBack)) : latest
+    const current =
+      takenBack.length > 0 ? await updateApproved(records, latest, decide(takenBack), { takesBack: true }) : latest
+
     const reviewed = { ...applyDecisions(current, decisions).run, review }
 
-    return holdsBackApprovals(reviewed)
+    const saved = holdsBackApprovals(reviewed)
       ? {
           ...reviewed,
           results: reviewed.results.map((result, index) => holdApprovals(result, current.results[index]!))
         }
-      : updateApproved(records, { ...current, review }, decide(decisions))
+      : await updateApproved(records, { ...current, review }, decide(decisions))
+
+    return { ...saved, beforeReview: rememberBefore(latest, saved) }
   })
+}
+
+/** One person can answer in several steps. All of them are one review, so only another person starts a new one. */
+function rememberBefore(before: RunRecord, { results, review }: RunRecord): BeforeReview {
+  const known = before.beforeReview && isSamePerson(before.review?.reviewer, review?.reviewer) && before.beforeReview
+
+  const changed = before.results.flatMap((result, index) => {
+    const decisions = pickDecisions(result)
+
+    return isEqual(decisions, pickDecisions(results[index]!)) ? [] : [[result.key, decisions] as const]
+  })
+
+  return {
+    review: known ? known.review : before.review,
+    results: { ...Object.fromEntries(changed), ...(known && known.results) }
+  }
+}
+
+const pickDecisions = (result: StoryResult): StoryDecisions =>
+  pick(result, ["decisions", "heldApprovals", "ignoreReasons"])
+
+/** Git and the dashboard know people by their email address. Someone without a name in git reviews as nobody. */
+const isSamePerson = (one: Author | null | undefined, other: Author | null | undefined): boolean =>
+  (one?.email || one?.name) === (other?.email || other?.name)
+
+/**
+ * Brings the run and the baselines back to how they were before this person's review. Refuses when the branch or a baseline
+ * has changed since, because that would bring back something old.
+ */
+export async function takeReviewBack(
+  records: RecordStore,
+  run: RunRecord,
+  reviewer: Author | null,
+  checkout: Checkout
+): Promise<RunRecord> {
+  checkBranch(run, checkout)
+
+  return records.updateRun(run.id, async (latest) => {
+    const { beforeReview, review } = latest
+
+    if (!review || !beforeReview) {
+      throw new DecisionRefusedError("This run has no review that you can take back.")
+    }
+
+    if (!isSamePerson(review.reviewer, reviewer)) {
+      const name = review.reviewer?.name ?? "Someone else"
+
+      throw new DecisionRefusedError(`${name} reviewed this run last, so only they can take that review back.`)
+    }
+
+    const restored = await updateApproved(
+      records,
+      { ...latest, review: beforeReview.review },
+      async (current, baselines) => {
+        const changed = changeResults(current, (result) => restoreDecisions(result, beforeReview), baselines)
+        checkUnchanged(current, changed.run, baselines)
+
+        if (changed.changes.length > 0) {
+          await checkNewestCommit(records, latest)
+        }
+
+        return changed
+      },
+      { takesBack: true }
+    )
+
+    // The next run of the branch shows the same changes again, so it has to replace this one.
+    return { ...omit(restored, ["beforeReview", "decisionCommits"]), ...pick(latest, ["decisionCommits"]) }
+  })
+}
+
+function restoreDecisions(result: StoryResult, { results }: BeforeReview): StoryResult {
+  const before = results[result.key]
+
+  return before ? { ...omit(result, ["decisions", "heldApprovals", "ignoreReasons"]), ...before } : result
+}
+
+/** Throws when the baselines no longer say what the review made of them, and not what they said before it either. */
+function checkUnchanged(reviewed: RunRecord, restored: RunRecord, baselines: BaselineManifest["entries"]): void {
+  const outdated = reviewed.results.find((result, index) => {
+    const [after, before] = [result, restored.results[index]!].map(approvedEntry)
+    const current = withoutMark(baselines[result.key] ?? null)
+
+    return !isEqual(after, before) && !isEqual(current, after) && !isEqual(current, before)
+  })
+
+  if (outdated) {
+    throw new DecisionRefusedError(
+      `Someone changed what is approved for ${outdated.key} after your review, so you can’t take it back.`
+    )
+  }
+}
+
+/** Throws when someone else has committed to the branch since the last decision about this run. */
+async function checkNewestCommit(records: RecordStore, run: RunRecord): Promise<void> {
+  const newest = await records.findNewestCommit?.(run)
+
+  if (newest !== undefined && newest !== run.decisionCommits?.at(-1)) {
+    throw new DecisionRefusedError(
+      `The branch ${run.branch} has changed since your review, so you can’t take it back. Review its next run instead.`
+    )
+  }
 }
 
 /** Marks what a review accepted without changing the baselines. What the terminal accepted before is already in them. */
@@ -244,21 +353,26 @@ function holdApprovals(result: StoryResult, before: StoryResult): StoryResult {
   return setHeld(result, heldApprovals)
 }
 
-type ChangeRun = (run: RunRecord, baselines: BaselineManifest["entries"]) => ChangedRun
+type ChangeRun = (run: RunRecord, baselines: BaselineManifest["entries"]) => ChangedRun | Promise<ChangedRun>
 
 function decide(decisions: readonly ReviewDecision[]): ChangeRun {
   return (run, baselines) => applyDecisions(run, decisions, baselines)
 }
 
 /** Changes a run, and the baselines with it. Returns the run, which the caller still has to save. */
-async function updateApproved(records: RecordStore, run: RunRecord, change: ChangeRun): Promise<RunRecord> {
+async function updateApproved(
+  records: RecordStore,
+  run: RunRecord,
+  change: ChangeRun,
+  { takesBack = false } = {}
+): Promise<RunRecord> {
   const { project, branch, commit, environment } = run
   const scope = { project, branch, commit, environment }
   const approved = await records.loadBaselines(scope)
-  const { run: changed, changes } = change(run, approved?.entries ?? {})
-  await records.updateBaselines(scope, changes)
+  const { run: changed, changes } = await change(run, approved?.entries ?? {})
+  const saved = await records.updateBaselines(scope, changes, { takesBack })
 
-  return changed
+  return saved === null ? changed : { ...changed, decisionCommits: [...(changed.decisionCommits ?? []), saved] }
 }
 
 /** Whether a submitted review rejected something, so that its approvals aren't in the baselines. */

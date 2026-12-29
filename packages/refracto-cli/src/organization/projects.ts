@@ -3,6 +3,7 @@ import { plural } from "@better-apps/refracto/plural"
 import { uniqBy } from "es-toolkit"
 import { z } from "zod"
 import { findTextStream, print, printJson } from "../output.ts"
+import { needPullRequest, pullRequestSchema } from "../project/needPullRequest.ts"
 import { openAccount, type DashboardAccount } from "../project/openAccount.ts"
 import { askProject, openDashboard, type DashboardProject } from "../project/openDashboard.ts"
 import { quoteName } from "../repeatOption.ts"
@@ -58,12 +59,6 @@ const detailsSchema = placeSchema.extend({
 })
 
 const firstRunSchema = z.object({ step: z.string().nullable(), problem: z.object({ kind: z.string() }).nullable() })
-
-const setupResultSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("opened"), pullRequest: z.object({ number: z.number(), url: z.string() }) }),
-  z.object({ kind: z.literal("notAllowed"), settingsUrl: z.string().nullable() }),
-  z.object({ kind: z.literal("branchRefused") })
-])
 
 const usageSchema = z.object({ pushes: z.number(), storyFiles: z.number().nullable(), isPublic: z.boolean() })
 
@@ -243,23 +238,10 @@ export async function setUpProject(
       body: { captureOn }
     })
 
-    const result = await dashboard.read(response, setupResultSchema)
-
-    if (result.kind === "branchRefused") {
-      throw new CommandError("The rules of the repository don't let Refracto add a branch.", {
-        code: "notAllowed",
-        next: "refracto init",
-        nextReason: "Add the workflow yourself"
-      })
-    }
-
-    if (result.kind === "notAllowed") {
-      const place = result.settingsUrl === null ? "" : `: ${result.settingsUrl}`
-
-      throw new CommandError(`An admin of the repository has to allow this first${place}`, { code: "notAllowed" })
-    }
-
-    const { number, url } = result.pullRequest
+    const { number, url } = needPullRequest(await dashboard.read(response, pullRequestSchema), {
+      next: "refracto init",
+      nextReason: "Add the workflow yourself"
+    })
 
     return {
       answer: { project: { id: project.id, name: project.name }, pullRequest: { number, url } },

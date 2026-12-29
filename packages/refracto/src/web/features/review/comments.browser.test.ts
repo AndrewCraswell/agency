@@ -4,6 +4,7 @@ import type { Page } from "playwright"
 import { PNG } from "pngjs"
 import { describe, expect, it, vi } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import { ReviewRefusedError } from "../../../review/reviewRefused.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { clickAt } from "../../testing/clickAt.ts"
 import { isShown, prepareApp } from "../../testing/prepareApp.ts"
@@ -96,6 +97,20 @@ describe("commenting on a picture", () => {
         messages: [{ text: "Is this bigger on purpose, @Daisy Phillips", mentions: [{ id: "daisy" }] }]
       })
     await expect.poll(isShown(page.getByText("Comment added"))).toBe(true)
+  })
+
+  it.each([true, false])("only promises an email when one goes out (%s)", async (isEmailed) => {
+    const { page } = await openApp(ON_A_CHECKBOX, {
+      source: { startConversation: async () => ({ conversationId: "new", isEmailed }) }
+    })
+
+    await pointAt(page, 0.55, 0.36)
+    await boxOf(page).pressSequentially("Too big, @dais")
+    await page.getByRole("option", { name: /Daisy Phillips/ }).click()
+    await boxOf(page).press("Enter")
+
+    await page.getByText("Comment added").first().waitFor()
+    expect((await page.getByText("Daisy gets this by email").count()) > 0).toBe(isEmailed)
   })
 
   it("mentions the right person when someone types faster than names arrive", async () => {
@@ -401,6 +416,27 @@ describe("a conversation", () => {
     await expect
       .poll(() => findConversation(source, "Combobox and Select"))
       .toMatchObject({ resolved: { by: { id: "ada" } } })
+  })
+
+  it("says why someone can’t resolve or block, and doesn’t offer to try again", async () => {
+    const refuse = () => Promise.reject(new ReviewRefusedError("viewer", "Only a reviewer can do this."))
+
+    const { page } = await openApp("/runs/1042/button--primary?comment=t2", {
+      source: { updateConversation: refuse, startConversation: refuse }
+    })
+
+    const reason = page.getByText("Only a reviewer can do this.").first()
+    await conversationOf(page).getByRole("button", { name: "Resolve" }).click()
+    await reason.waitFor()
+    expect(await page.getByRole("button", { name: "Try again" }).count()).toBe(0)
+
+    await page.goto(new URL(ON_A_CHECKBOX, page.url()).href)
+    await pointAt(page, 0.55, 0.36)
+    await boxOf(page).fill("Too big")
+    await boxOf(page).press("Enter")
+    await reason.waitFor()
+    expect(await boxOf(page).inputValue()).toBe("Too big")
+    expect(await page.getByRole("button", { name: "Try again" }).count()).toBe(0)
   })
 
   it("lets people take the words out of a comment that has a picture", async () => {

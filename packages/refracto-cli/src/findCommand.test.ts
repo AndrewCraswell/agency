@@ -3,6 +3,8 @@ import { refracto } from "./commands/refracto.ts"
 import { findCommand } from "./findCommand.ts"
 
 it.each([
+  ["runs", "--branch"],
+  ["settings", "--project"],
   ["projects", "--find"],
   ["projects", "--team"],
   ["teams", "--project"],

@@ -17,7 +17,6 @@ import type { Reviewer } from "./signIn.ts"
 
 const ORGANIZATION = "/api/organization"
 const PROJECTS = "/api/organization/projects"
-const SEARCH = "/api/people"
 
 /** Everyone, one person or invitation, and the email of an invitation. */
 const PEOPLE = /^\/api\/organization\/people(?:\/([^/]+)(\/invitation)?)?$/
@@ -75,7 +74,7 @@ export function organizationPages({ workos, records, members }: OrganizationPage
 
   /** Returns null for what this doesn't answer. */
   function find(request: Request): ((look: OrganizationLook) => Promise<Response>) | null {
-    const { pathname, searchParams } = new URL(request.url)
+    const { pathname } = new URL(request.url)
     const [isPeople, part, isEmail] = PEOPLE.exec(pathname) ?? []
 
     if (isPeople) {
@@ -111,7 +110,6 @@ export function organizationPages({ workos, records, members }: OrganizationPage
     return (
       new Map<string, (look: OrganizationLook) => Promise<Response>>([
         [ORGANIZATION, settings.show],
-        [SEARCH, (look) => teams.search(look, searchParams.get("text") ?? "")],
         [PROJECTS, forAdmins(async (look) => Response.json(listProjects(await readOrganizationTeams(records, look))))]
       ]).get(pathname) ?? null
     )

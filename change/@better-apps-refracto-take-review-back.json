@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Let people take their review back in the dashboard, and refuse it once the branch has changed",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

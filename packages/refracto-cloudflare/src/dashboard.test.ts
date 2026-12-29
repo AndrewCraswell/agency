@@ -4,7 +4,7 @@ import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import type { RunStorybook } from "@better-apps/refracto/review/model"
-import { describe, expect, it, onTestFinished } from "vite-plus/test"
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { accessByRepository } from "./accessByRepository.ts"
 import { createDashboard } from "./dashboard.ts"
 import { accountAt } from "./fixtures/accounts.ts"
@@ -46,7 +46,13 @@ async function startFakeGithub() {
 
       const { branch, content } = body
       commits.push({ branch, author: person, content: Buffer.from(content, "base64").toString() })
-      send(200, {})
+      send(200, { commit: { sha: `commit-${commits.length}` } })
+    } else if (commits.length > 0 && request.url?.startsWith("/repos/ada/shop/contents/")) {
+      send(200, [{ name: "linux-a.json", sha: `file-${commits.length}` }])
+    } else if (request.url === `/repos/ada/shop/git/blobs/file-${commits.length}`) {
+      response.end(commits.at(-1)?.content)
+    } else if (request.url === "/repos/ada/shop/git/ref/heads/feature/buttons") {
+      send(200, { object: { sha: `commit-${commits.length}` } })
     } else if (trouble.status) {
       send(trouble.status, { message: "Try again later" })
     } else if (request.url === "/graphql") {
@@ -437,6 +443,36 @@ it("commits an approval to the pull request's branch in the reviewer's name", as
     results: [{ decisions: { image: "accepted" } }],
     review: { reviewer: { name: "ada" } }
   })
+})
+
+it("takes a review back in the reviewer's name, until the pull request is merged", async () => {
+  const { approve, commits, loadRun, pullRequests, send } = await openDashboard()
+
+  const takeBack = (person: string) =>
+    send(`/api/runs/${run.id}/review`, person, {
+      method: "DELETE",
+      headers: { "content-type": "application/json", origin: ORIGIN },
+      body: "{}"
+    })
+
+  await approve("ada")
+  expect((await takeBack("bob")).status).toBe(403)
+  expect((await takeBack("ada")).status).toBe(200)
+  expect(commits).toHaveLength(2)
+  expect(commits[1]).toMatchObject({ branch: "feature/buttons", author: "ada" })
+  expect(commits[1]?.content).not.toContain(image)
+  expect(await loadRun()).toMatchObject({ results: [{ decisions: { image: null } }], review: null })
+
+  await approve("ada")
+  pullRequests.push({ state: "MERGED", closedAt: "2026-01-02T00:00:00Z" })
+  // The dashboard remembers for a minute how the pull request stands.
+  vi.useFakeTimers({ now: Date.now() + 61_000, toFake: ["Date"] })
+  onTestFinished(() => void vi.useRealTimers())
+
+  const refused = await takeBack("ada")
+  expect(refused.status).toBe(409)
+  expect(await refused.json()).toMatchObject({ code: "runClosed" })
+  expect(commits).toHaveLength(3)
 })
 
 it("still opens and approves a run that is too old for the list, because its pull request links to it", async () => {

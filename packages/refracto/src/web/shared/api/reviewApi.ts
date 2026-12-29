@@ -61,7 +61,8 @@ import type {
   NewTeam,
   NewReviewRule,
   ReviewerChoice,
-  ReviewSettingsChange
+  ReviewSettingsChange,
+  StartedConversation
 } from "../../../review/source.ts"
 import { projectAddress } from "../projectAddress.ts"
 
@@ -240,7 +241,7 @@ export const reviewApi = createApi({
     }),
     withdrawReview: build.mutation<void, string>({
       query: (runId) => ({ url: `/runs/${runId}/review`, method: "DELETE", body: {} }),
-      invalidatesTags: ["Runs"]
+      invalidatesTags: ["Accessibility", "Components", "Conversations", "Runs"]
     }),
     findBranches: build.query<readonly Branch[], string>({
       query: (text) => ({ url: "/branches", params: text ? { text } : undefined })
@@ -275,7 +276,7 @@ export const reviewApi = createApi({
         body: {}
       })
     }),
-    startConversation: build.mutation<{ conversationId: string }, { runId: string; conversation: NewConversation }>({
+    startConversation: build.mutation<StartedConversation, { runId: string; conversation: NewConversation }>({
       query: ({ runId, conversation }) => ({
         url: `/runs/${runId}/conversations`,
         method: "POST",

@@ -108,5 +108,6 @@ describe("saying why someone is a good person to ask", () => {
   it("falls back to their job", () => {
     expect(describeSomeone({ ...someone, owns: [] })).toBe("Designer, Contoso Web")
     expect(describeSomeone({ ...someone, owns: [], job: null, group: null })).toBe("Owns no components")
+    expect(describeSomeone({ ...someone, owns: null, job: null, group: null })).toBe("")
   })
 })

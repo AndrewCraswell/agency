@@ -98,27 +98,28 @@ arrive with the hosted record store.
 ### Comments
 
 Every screen is built: comments on a part, an area, or a whole run, replies, reactions, mentions, resolving, and blocking
-an approval. On this computer, the only comment on a run is the note with its review, and sending another says that it
-isn't available.
+an approval. The hosted dashboard and `refracto comments` save them. On this computer, the only comment on a run is the
+note with its review, and sending another says that it isn't available.
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Saving conversations | "Not sent", and the words stay in the box | `@better-apps/comments` for the threads and `@better-apps/reactions` for the emoji |
+| Saving conversations on your own computer | "Not sent", and the words stay in the box | A file next to the runs, if someone needs comments there |
 | Which part of a picture a comment is about | Someone can choose a spot or an area. Parts light up only in the demo | Record the name, role, and box of each element during capture |
-| Following a part to the next run, and saying when it is gone | Only in the demo | An anchor kind for parts of a picture, made with `defineAnchor` from `@better-apps/anchors`. It has to keep the old picture |
+| Following a part to the next run, and saying when it is gone | A comment follows its story to the next run at the same spot. When the story is gone, the comment shows the old picture | Follow the part itself, once a run records where its parts are |
 | Placing a comment without a mouse | Pressing Enter comments on the middle of the picture | Arrow keys that go from part to part |
-| Pictures in a comment | Only in the demo | Upload them to where the screenshots are kept |
+| Deleting the pictures of deleted comments | They stay with the project's files until someone deletes the project. Only people who can open the project can load them | Look for pictures that no comment has, and delete them |
 | Seeing new comments without loading the page again | Not at all | Send changes to the pages that are open |
 
 ### Mentions, reviewers, and approvals
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Finding people and groups | "People didn't load" | A list of members, and the organization's directory for everyone else. `@better-apps/mentions` records who was mentioned where |
+| Telling people that someone mentioned them | A mention is saved with its comment, and nobody hears about it | The inbox below. `@better-apps/mentions` can record who was mentioned where |
+| Finding people on your own computer | "People didn't load" | Nothing, unless comments get built there |
+| What people look after, and their job | The card of a person leaves it out | Component owners, and the organization's directory |
 | Inviting someone who can't open the project | Not reachable, because nobody can be found | WorkOS's invitations |
 | Required and optional reviewers | A run has one reviewer. Choosing another says that it isn't available. Anyone with the files can approve | Better Apps has no approvals module, so write one with `defineFeature`: who has to approve, who did, and when an approval expires |
 | Rules for who has to review what | The Settings page says that they aren't available. The demo saves them, and only the number of approvals has an effect there | Work out who is asked from the rules and what changed, when a run arrives |
-| Changing a review after it was submitted | A message says that it isn't available | Keep the baselines from before the review, so that they can come back |
 | Reminding a reviewer | Not reachable, because there is nobody to remind | The same email as below |
 
 ### Inbox and email

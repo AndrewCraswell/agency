@@ -40,7 +40,14 @@ export interface BaselineStore {
   findPreviousBaselines(scope: BaselineScope): Promise<readonly BaselineManifest[]>
   /**
    * Applies every change or none, and loses nothing when two updates overlap. Rejects if an entry no longer matches the
-   * change's `from`.
+   * change's `from`. Returns the ID of the commit, or null when nothing was committed. `takesBack` only changes what
+   * the commit says.
    */
-  updateBaselines(scope: BaselineScope, changes: readonly BaselineChange[]): Promise<void>
+  updateBaselines(
+    scope: BaselineScope,
+    changes: readonly BaselineChange[],
+    options?: { takesBack?: boolean }
+  ): Promise<string | null>
+  /** Finds the newest commit of the run's branch. Only a store that commits to branches itself has this. */
+  findNewestCommit?(this: void, scope: BaselineScope): Promise<string | null>
 }

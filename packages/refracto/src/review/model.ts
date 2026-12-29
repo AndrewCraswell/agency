@@ -44,8 +44,8 @@ export interface Someone extends Person {
   job: string | null
   /** The part of the organization they work in. */
   group: string | null
-  /** The names of the components they own. */
-  owns: readonly string[]
+  /** The names of the components they own, or null when nobody has said. */
+  owns: readonly string[] | null
   /** False when they can't open this project yet, so a mention wouldn't reach them. */
   canOpenProject: boolean
 }

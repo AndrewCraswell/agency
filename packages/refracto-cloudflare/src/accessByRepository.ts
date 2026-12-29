@@ -1,6 +1,6 @@
 import type { RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import { createMemory } from "./memory.ts"
-import { canCommit, notAnswering, readRepositoryAccess, type ProjectAccess } from "./projectAccess.ts"
+import { canCommit, notAnswering, readRepositoryAccess, type Permission, type ProjectAccess } from "./projectAccess.ts"
 import type { Reviewer } from "./signIn.ts"
 
 const ACCESS_LIFE_MS = 5 * 60_000
@@ -26,23 +26,25 @@ export function accessByRepository({ host, repository }: AccessByRepositoryOptio
     }
   })
 
-  return {
-    async canOpen(reviewer) {
-      const access =
-        known.read(reviewer.id) ?? (await readRepositoryAccess(reviewer, remember(reviewer), { path: repository }))
+  const canReview = (reviewer: Reviewer) => canCommit(reviewer, remember(reviewer), { path: repository })
 
-      if (access === "silent") {
-        return { isGranted: false, status: 503, message: notAnswering(host.name) }
-      }
+  async function canOpen(reviewer: Reviewer): Promise<Permission> {
+    const access =
+      known.read(reviewer.id) ?? (await readRepositoryAccess(reviewer, remember(reviewer), { path: repository }))
 
-      return access instanceof Object && access.canRead
-        ? { isGranted: true }
-        : {
-            isGranted: false,
-            status: 403,
-            message: `You can’t see ${repository} on ${host.name}, so you can’t open its reviews.`
-          }
-    },
-    canReview: (reviewer) => canCommit(reviewer, remember(reviewer), { path: repository })
+    if (access === "silent") {
+      return { isGranted: false, status: 503, message: notAnswering(host.name) }
+    }
+
+    return access instanceof Object && access.canRead
+      ? { isGranted: true }
+      : {
+          isGranted: false,
+          status: 403,
+          message: `You can’t see ${repository} on ${host.name}, so you can’t open its reviews.`
+        }
   }
+
+  // A dashboard without a database has nowhere to save comments, so nobody asks for more than this here.
+  return { canOpen, canReview, canComment: canOpen, canResolve: canReview }
 }

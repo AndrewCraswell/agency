@@ -9,6 +9,36 @@ const isOtherRun = ({ run, project }: { run?: string | undefined; project?: stri
 
 const ALL = { type: "boolean", description: "Decide on every story" } as const
 
+const UNDO = { type: "boolean", description: "Take your whole review back. Needs --run" } as const
+
+interface UndoArguments {
+  _: readonly string[]
+  all?: boolean | undefined
+  json?: boolean | undefined
+  note?: string | undefined
+  project?: string | undefined
+  run?: string | undefined
+}
+
+async function takeBack({ _: names, all, json, note, project, run }: UndoArguments): Promise<void> {
+  if (names.length > 0 || all || note !== undefined) {
+    throw new CommandError("--undo takes your whole review back, so it only goes with --run and --project.", {
+      code: "invalidOption"
+    })
+  }
+
+  if (run === undefined) {
+    throw new CommandError("--undo needs --run, because only a review in the dashboard can be taken back.", {
+      code: "invalidOption",
+      next: "refracto runs"
+    })
+  }
+
+  const command = await import("../decideInDashboard.ts")
+
+  return command.takeBackThere({ json, project, run })
+}
+
 export const status = defineCommand({
   description: "See how the newest run stands, and what is left to review",
   args: {
@@ -60,8 +90,12 @@ export const review = defineCommand({
 
 export const approve = defineCommand({
   description: "Approve pictures",
-  args: { stories: STORIES, all: ALL, run: RUN, project: PROJECT },
+  args: { stories: STORIES, all: ALL, undo: UNDO, run: RUN, project: PROJECT },
   run: async ({ args }) => {
+    if (args.undo) {
+      return takeBack(args)
+    }
+
     if (isOtherRun(args)) {
       const command = await import("../decideInDashboard.ts")
 
@@ -80,10 +114,15 @@ export const reject = defineCommand({
     stories: STORIES,
     all: ALL,
     note: { type: "string", valueHint: "text", description: "What the author has to change. Needs --run" },
+    undo: UNDO,
     run: RUN,
     project: PROJECT
   },
   run: async ({ args }) => {
+    if (args.undo) {
+      return takeBack(args)
+    }
+
     if (isOtherRun(args)) {
       const command = await import("../decideInDashboard.ts")
 

@@ -52,6 +52,35 @@ export const Invited: Story = {
   }
 }
 
+/** What `refracto runs start` prints. */
+export const StartedRun: Story = {
+  args: {
+    title: "Started a run of user/lydia/dialog-buttons",
+    items: [
+      { name: "Newest commit", detail: "Refresh dialog and buttons" },
+      {
+        name: "Address",
+        detail: "https://app.refracto.dev/projects/k3v9x2m7q4w8r1t6y5z0/runs/2026-03-02T10-00-00-5123-1Z"
+      }
+    ],
+    next: [{ command: "refracto runs --branch user/lydia/dialog-buttons", reason: "See how it stands" }]
+  }
+}
+
+/** What `refracto settings set` prints. */
+export const ChangedSettings: Story = {
+  args: {
+    terminal: { ...fullTerminal, rows: 9 },
+    title: "Opened a pull request with the settings",
+    items: [
+      { name: "Ignore changes smaller than", detail: "0.1%" },
+      { name: "Call a story flaky after", detail: "3 of 50 runs" },
+      { name: "Block new accessibility issues", detail: "On" },
+      { name: "#153", detail: "https://github.com/contoso/web-ui/pull/153" }
+    ]
+  }
+}
+
 export const OnlyLetters: Story = { args: { terminal: { ...otherTerminals.onlyLetters, rows: 8 } } }
 
 export const NarrowWindow: Story = { args: { terminal: { ...otherTerminals.narrow, rows: 12 } } }

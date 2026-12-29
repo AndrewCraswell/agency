@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Take reviews back in the hosted dashboard",
+  "packageName": "@better-apps/refracto-cloudflare",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

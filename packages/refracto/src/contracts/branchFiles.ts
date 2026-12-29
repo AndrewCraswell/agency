@@ -16,7 +16,7 @@ export interface FileCommit {
 }
 
 /** `reason` is the host's own explanation, for when trying again doesn't help. */
-export type CommitResult = { isSaved: true } | { isSaved: false; reason: string }
+export type CommitResult = { isSaved: true; commit: string } | { isSaved: false; reason: string }
 
 /**
  * Reads and commits text files in one repository. This is all that a host's adapter needs for baselines. The rules about
@@ -27,6 +27,8 @@ export interface BranchFiles {
   list(branch: string, folder: string): Promise<readonly BranchFile[]>
   /** Returns the listed version, even if the file has changed since. */
   read(file: BranchFile): Promise<string>
+  /** Finds the ID of the branch's newest commit, or null if there is no such branch. */
+  findNewestCommit(branch: string): Promise<string | null>
   /** Saves nothing if the file no longer has the version in `replaces`. Rejects if the host refuses for another reason. */
   commit(change: FileCommit): Promise<CommitResult>
 }

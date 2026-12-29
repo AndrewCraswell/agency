@@ -296,3 +296,20 @@ it("asks a person, and only does it for a yes", async () => {
   expect(await removePerson("lydia@contoso.com", {}, keys)).toBe(0)
   expect(state.people.map(({ id }) => id)).not.toContain("lydia")
 })
+
+it("shows a guest who else can open the project", async () => {
+  const { dashboard, parts, read } = await prepare()
+  const path = "/projects/shop/api"
+  dashboard.answers.set(`${path}/organization/people`, { status: 404, body: { message: "Nothing is here." } })
+  dashboard.answers.set(`${path}/people?text=al`, {
+    body: { people: [{ id: "alex", name: "Alex Kim", email: null }], groups: [], count: 1 }
+  })
+
+  const text = await read(() => listPeople({ find: "al" }, parts))
+  expect(text).toContain("Shop")
+  expect(text).toContain("Can open this project\n | Alex Kim")
+  expect(JSON.parse(await read(() => listPeople({ find: "al", json: true }, parts)))).toEqual({
+    organization: null,
+    people: [{ id: "alex", name: "Alex Kim", email: null }]
+  })
+})

@@ -46,3 +46,12 @@ it("leaves other branches alone, and runs that someone answered", () => {
 
   expect(findReplacedRuns(runs).size).toBe(0)
 })
+
+it("doesn’t count the run that an approval started, once someone took that approval back", () => {
+  const old = { ...run("old", "review", "2026-01-01"), decisionCommits: ["approval"] }
+  const approved = { ...run("approved", "unchanged", "2026-01-02"), commit: "approval" }
+  const next = { ...run("next", "review", "2026-01-03"), commit: "taken-back" }
+
+  expect(findReplacedRuns([old, approved]).size).toBe(0)
+  expect(findReplacedRuns([old, approved, next]).get("old")).toBe("next")
+})

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Let a dashboard save comments, and refuse an approval while a comment blocks it. The app says why someone can't resolve or block, and only promises an email that goes out.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

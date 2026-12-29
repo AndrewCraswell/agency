@@ -1,28 +1,25 @@
-import { uniqBy } from "es-toolkit"
+import { orderBy, uniqBy } from "es-toolkit"
 import type { RunRecord } from "../../contracts/runRecord.ts"
 import type { RunSummary } from "../model.ts"
+
+interface ListedRun extends Pick<RunSummary, "branch" | "id" | "outcome" | "startedAt"> {
+  commit?: string | null
+  /** The commits that brought decisions about this run to its branch. */
+  decisionCommits?: readonly string[] | undefined
+}
 
 /**
  * Finds the runs that nobody has to review anymore, because a newer run of the same branch has results, and the ID of
  * the newest one for each of them. While the newer one still takes pictures, or when it ended without any, the older one
- * keeps waiting.
+ * keeps waiting. An approval starts a run too. If someone takes that approval back, its run says nothing anymore.
  */
-export function findReplacedRuns(
-  runs: readonly Pick<RunSummary, "branch" | "id" | "outcome" | "startedAt">[]
-): ReadonlyMap<string, string> {
-  const newest = new Map<string, { id: string; startedAt: string }>()
-
-  for (const run of runs.filter(hasResults)) {
-    const known = newest.get(run.branch)
-
-    if (known === undefined || known.startedAt < run.startedAt) {
-      newest.set(run.branch, run)
-    }
-  }
+export function findReplacedRuns(runs: readonly ListedRun[]): ReadonlyMap<string, string> {
+  const newestFirst = orderBy(runs.filter(hasResults), ["startedAt"], ["desc"])
+  const byBranch = Map.groupBy(newestFirst, ({ branch }) => branch)
 
   return new Map(
-    runs.flatMap(({ id, branch, outcome, startedAt }) => {
-      const other = newest.get(branch)
+    runs.flatMap(({ id, branch, decisionCommits = [], outcome, startedAt }) => {
+      const other = byBranch.get(branch)?.find(({ commit }) => !commit || !decisionCommits.includes(commit))
 
       return isUnanswered({ outcome }) && other && startedAt < other.startedAt ? [[id, other.id] as const] : []
     })

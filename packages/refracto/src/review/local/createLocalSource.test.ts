@@ -600,6 +600,42 @@ describe("a run whose pull request is closed", () => {
   })
 })
 
+describe("taking a review back", () => {
+  const approveCard = { verdicts: { "card--new": { default: "approved" } }, acceptedIssues: {}, note: "Nice" } as const
+
+  it("lets the run wait for a review again, without its note", async () => {
+    const { source, readBaselines } = await openRun(createRun([createResult(), createChange("card--new")]))
+    expect(await source.loadRun("run-1")).toMatchObject({ canChangeReview: false })
+
+    await source.submitReview("run-1", approveCard)
+    expect(await source.loadRun("run-1")).toMatchObject({ outcome: "approved", canChangeReview: true })
+
+    await source.withdrawReview("run-1")
+
+    expect(await source.loadRun("run-1")).toMatchObject({
+      outcome: "review",
+      canChangeReview: false,
+      counts: { open: 1, approved: 0 }
+    })
+    expect(await source.listConversations("run-1")).toEqual([])
+    expect(await readBaselines()).toEqual({})
+  })
+
+  it("is refused once a newer run replaced this one, or its pull request is closed", async () => {
+    const run = createRun([createResult(), createChange("card--new")])
+    const { source, records, readBaselines } = await openRun(run)
+    await source.submitReview("run-1", approveCard)
+    await records.updateRun("run-1", async (saved) => ({ ...saved, isClosed: true }))
+
+    await expect(source.withdrawReview("run-1")).rejects.toThrow("merged or closed")
+
+    await records.saveRun({ ...run, id: "run-2", title: "Newer", startedAt: "2026-02-01T00:00:00.000Z" })
+
+    await expect(source.withdrawReview("run-1")).rejects.toThrow("“Newer”")
+    expect(Object.keys(await readBaselines())).toEqual(["card--new/default"])
+  })
+})
+
 describe("a run whose branch has a newer one", () => {
   const issue = createResult({
     key: "button--primary/default",

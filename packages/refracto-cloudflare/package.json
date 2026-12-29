@@ -28,8 +28,12 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.900.0",
+    "@better-apps/comments": "^0.6.1",
+    "@better-apps/database-drizzle": "^0.19.0",
+    "@better-apps/reactions": "^0.3.1",
     "@better-apps/refracto": "workspace:*",
     "@workos-inc/node": "^12.6.0",
+    "better-apps": "^0.19.0",
     "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.2"
   },

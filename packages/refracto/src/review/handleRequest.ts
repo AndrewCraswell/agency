@@ -275,7 +275,7 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
     }
 
     if (error instanceof DecisionRefusedError) {
-      return sendProblem(422, error.message)
+      return sendProblem(422, error.message, { code: "decisionRefused" })
     }
 
     if (error instanceof ReplacedRunError) {

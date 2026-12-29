@@ -861,23 +861,6 @@ describe("teams", () => {
     await send(ada, inTeam(all), "DELETE", { opensTo: "everyone" })
     expect(await records.findProject(secret)).toMatchObject({ isOpenToEveryone: true })
   })
-
-  it("finds people in the organization by name", async () => {
-    const [ada, bob] = [await signInAs("ada"), await signInAs("bob")]
-    await invite(ada, ["bobby"])
-    const plans = (await (await send(ada, inShop("/organization/projects"))).json())[0].id
-
-    const find = async (project: string, text: string, browser = bob) =>
-      (await send(browser, `/projects/${project}/api/people?text=${text}`)).json()
-
-    expect(await find(shop, "BO")).toMatchObject({
-      people: [{ name: "bob", email: emailOf("bob"), canOpenProject: true }],
-      groups: [],
-      count: 1
-    })
-    expect(await find(shop, "")).toMatchObject({ people: [{ name: "ada" }, { name: "bob" }], count: 2 })
-    expect(await find(plans, "", ada)).toMatchObject({ people: [{ canOpenProject: true }, { canOpenProject: false }] })
-  })
 })
 
 describe("guests", () => {

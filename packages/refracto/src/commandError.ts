@@ -1,10 +1,12 @@
 /** What a script can act on. These names are part of what the command line promises, so they don't change. */
 export type ErrorCode =
+  | "branchNotFound"
   | "cannotPush"
   | "codeExpired"
   | "choiceNeeded"
   | "confirmationNeeded"
   | "commandNeeded"
+  | "commentNotFound"
   | "connectionExpired"
   | "dashboardNotAnswering"
   | "decisionRefused"
@@ -17,6 +19,7 @@ export type ErrorCode =
   | "nodeModulesNeeded"
   | "notAllowed"
   | "notConnected"
+  | "notStarted"
   | "noRun"
   | "projectNeeded"
   | "personNotFound"
@@ -27,6 +30,7 @@ export type ErrorCode =
   | "runClosed"
   | "runNotFinished"
   | "runReplaced"
+  | "settingsUnreadable"
   | "signInCanceled"
   | "connectionCanceled"
   | "signInNeeded"

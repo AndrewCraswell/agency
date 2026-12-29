@@ -180,6 +180,17 @@ export interface RunReview {
   note: string
 }
 
+/** What a story's result says about decisions. */
+export type StoryDecisions = Pick<StoryResult, "decisions" | "heldApprovals" | "ignoreReasons">
+
+/** How a run was before someone reviewed it, so that they can take the review back. */
+export interface BeforeReview {
+  /** What someone else had sent before. */
+  review: RunReview | null
+  /** Only the results that the review changed, by key. */
+  results: Readonly<Record<string, StoryDecisions>>
+}
+
 /** The width and height of pictures in pixels, by hash. */
 export type PictureSizes = Readonly<Record<string, readonly [width: number, height: number]>>
 
@@ -231,4 +242,8 @@ export interface RunRecord {
   isClosed?: boolean
   /** Null until someone submits a review. */
   review: RunReview | null
+  /** Only while there is a review that its reviewer can take back. */
+  beforeReview?: BeforeReview
+  /** The commits that brought decisions about this run to its branch. Taking a review back isn't one of them. */
+  decisionCommits?: readonly string[]
 }

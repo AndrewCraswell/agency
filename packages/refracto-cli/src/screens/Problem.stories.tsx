@@ -38,6 +38,15 @@ export const WithoutCommand: Story = {
   args: { message: "This run has no story called buton--primary. Did you mean button--primary?", next: null }
 }
 
+/** What `refracto runs start` prints while the workflow only runs by itself. */
+export const NotStarted: Story = {
+  args: {
+    message: "Refracto's workflow can't be started by hand yet.",
+    next: "refracto runs start --set-up",
+    nextReason: "Open a pull request that changes this"
+  }
+}
+
 export const Light: Story = { args: { terminal: { ...otherTerminals.light, rows: 8 } } }
 
 export const NoColor: Story = { args: { terminal: { ...otherTerminals.noColor, rows: 8 } } }

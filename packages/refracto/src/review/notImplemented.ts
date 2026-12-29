@@ -3,7 +3,6 @@ export const remainingFeatures = {
   azureDevOps: "Azure DevOps isn’t available yet",
   captureOnAws: "Taking pictures in your own AWS isn’t available yet",
   captureOnAzure: "Taking pictures in your own Azure isn’t available yet",
-  changedReviews: "Changing a review isn’t available yet",
   organizationPeople: "The list of people isn’t available yet",
   organizationSettings: "Organization settings aren’t available yet",
   organizationTeams: "Teams aren’t available yet",

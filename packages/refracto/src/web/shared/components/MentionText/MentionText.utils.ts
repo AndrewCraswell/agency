@@ -131,7 +131,7 @@ export function keepMentioned(text: string, mentions: readonly Mention[]): Menti
   return kept.filter((mention, index) => sharesName(mention) || kept.findIndex(({ id }) => id === mention.id) === index)
 }
 
-/** Why someone is a good person to ask: what they own, first of all in this run, or what they do. */
+/** Why someone is a good person to ask: what they own, first of all in this run, or what they do. Empty when nobody knows. */
 export function describeSomeone(
   { id, owns, job, group }: Someone,
   run?: Pick<RunDetails, "author"> & { changes: readonly { title: string }[] }
@@ -140,14 +140,14 @@ export function describeSomeone(
     return "Made this run"
   }
 
-  const here = owns.filter((name) => run?.changes.some(({ title }) => title === name))
-  const [first, ...others] = here.length > 0 ? here : owns
+  const here = (owns ?? []).filter((name) => run?.changes.some(({ title }) => title === name))
+  const [first, ...others] = here.length > 0 ? here : (owns ?? [])
 
   if (first) {
     return others.length > 0 ? `Owns ${first} and ${others.length} more` : `Owns ${first}`
   }
 
-  return describeJob({ job, group }) || "Owns no components"
+  return describeJob({ job, group }) || (owns ? "Owns no components" : "")
 }
 
 export function describeJob({ job, group }: Pick<Someone, "group" | "job">): string {
