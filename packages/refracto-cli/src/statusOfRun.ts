@@ -30,8 +30,8 @@ export async function statusOfRun(flags: OtherRunFlags, keys: KeyStore = systemK
   }
 
   const output = findTextStream()
-  const loading = loadDashboardRun(dashboard, name)
-  const saved = await whileAsking("Getting the run", await readTerminal(output), output, loading)
+  const terminal = await readTerminal(output)
+  const saved = await whileAsking("Getting the run", terminal, output, loadDashboardRun(dashboard, name))
   const folder = path.posix.join(DATA_DIR, "cache", `run-${saved.run.id}`)
 
   const { address } = dashboard
