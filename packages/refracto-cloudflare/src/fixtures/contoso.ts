@@ -69,7 +69,7 @@ function toShopRun(change: Partial<RunRecord> = {}): RunRecord {
 
   return {
     ...run,
-    pullRequest: { number: 7, url: "https://forge.example/7" },
+    pullRequest: { number: 7, url: "https://forge.example/7", title: "New buttons" },
     results: [
       {
         ...story!,

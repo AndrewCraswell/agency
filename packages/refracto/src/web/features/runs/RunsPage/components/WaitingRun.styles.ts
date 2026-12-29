@@ -4,9 +4,9 @@ import { PHONE } from "../../../../shared/media.ts"
 export const useWaitingRunStyles = makeStyles({
   card: {
     display: "grid",
-    gridTemplateColumns: "minmax(120px, 168px) minmax(min(256px, 60%), 1fr)",
+    gridTemplateColumns: "minmax(96px, 26%) minmax(0, 1fr)",
     gap: "0",
-    height: "126px",
+    minHeight: "126px",
     padding: "0",
     borderRadius: tokens.borderRadius2XLarge,
     [PHONE]: { gridTemplateColumns: "104px minmax(0, 1fr)" }
@@ -21,7 +21,8 @@ export const useWaitingRunStyles = makeStyles({
     padding: "14px 16px 14px 20px",
     [PHONE]: { padding: "14px" }
   },
-  title: { display: "block", margin: "0", fontSize: "16px", lineHeight: "22px" },
+  title: { margin: "0", fontSize: "16px", lineHeight: "22px", textWrap: "pretty", overflowWrap: "anywhere" },
+  fact: { color: tokens.colorNeutralForeground3 },
   space: { flex: "1" },
   end: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }
 })

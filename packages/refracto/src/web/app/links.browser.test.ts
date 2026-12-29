@@ -45,7 +45,8 @@ const COVERED = [
         .locator(".fui-Card")
         .filter({ has: page.getByRole("link", { name: "Open", exact: true }) })
         .first(),
-    leadsTo: /^\/runs\/\d+$/
+    // An opened run goes on to its first screenshot.
+    leadsTo: /^\/runs\/\d+(?:\/|$)/
   },
   {
     name: "a team",

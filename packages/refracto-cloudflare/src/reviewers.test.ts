@@ -67,7 +67,7 @@ describe("the reviewers of a run", () => {
     await opened.saveRun({ id: NEXT_RUN, startedAt: "2026-01-02T00:00:00.000Z" }, opened.shop)
     expect(await readStates(NEXT_RUN)).toEqual({ bob: "waiting" })
 
-    const other = { number: 8, url: "https://forge.example/8" }
+    const other = { number: 8, url: "https://forge.example/8", title: "New links" }
     await opened.saveRun({ id: "2026-01-03", branch: "other", pullRequest: other }, opened.shop)
     expect(await readStates("2026-01-03")).toEqual({ ada: "waiting" })
 

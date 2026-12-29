@@ -1,4 +1,4 @@
-import { mapValues, omit, orderBy, partition, pick, uniqBy } from "es-toolkit"
+import { mapValues, omit, orderBy, partition, pick, sumBy, uniqBy } from "es-toolkit"
 import { plural } from "../src/plural.ts"
 import { findReplacedRuns } from "../src/review/local/findReplacedRuns.ts"
 import type {
@@ -235,6 +235,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       canChangeReview: hasAnswered && (run.outcome === "review" || submitted.has(run.id)),
       isFirst: false,
       counts: countScreenshots(changes, NO_DECISIONS),
+      storyCount: sumBy(changes, ({ size }) => (size === null ? 1 : Math.floor(size / project.modes.length))),
       preview: run.outcome === "unchanged" ? describeSamples() : [...waiting, ...others].slice(0, PREVIEW_SIZE)
     }
   }

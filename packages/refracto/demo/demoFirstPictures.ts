@@ -88,6 +88,7 @@ function describeRun(changes: readonly Change[], isApproved: boolean): RunDetail
     browser: null,
     comparedWith: null,
     counts: { changed: changes.length, approved: changes.length - open, rejected: 0, open },
+    storyCount: changes.length,
     preview: changes.slice(0, 4),
     replacedBy: null,
     changes: isApproved ? changes.map(approve) : changes,

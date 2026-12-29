@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Name runs after their pull request, and follow its title.",
+  "packageName": "@better-apps/refracto-cloudflare",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

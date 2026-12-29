@@ -4,6 +4,7 @@ import {
   failsToAnswer,
   neverAnswers,
   withClosedPullRequest,
+  withLongTitles,
   withManyWaiting,
   withNothingWaiting
 } from "../../../testing/sources.ts"
@@ -20,6 +21,8 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const ReviewsWaiting: Story = {}
+
+export const LongTitles: Story = { parameters: { source: withLongTitles } }
 
 export const ManyWaiting: Story = { parameters: { source: withManyWaiting } }
 

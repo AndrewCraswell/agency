@@ -63,6 +63,7 @@ export async function summarizeForReview(
       rejected: count("rejected"),
       open: count(null)
     },
+    storyCount: listChangedStories(run).length,
     preview: await Promise.all(preview.map((results) => describeChange(run, results, findPicture)))
   }
 }
@@ -188,6 +189,7 @@ function findOutcome(run: RunRecord, verdicts: readonly (Verdict | null)[]): Run
   return "approved"
 }
 
-export function titleOf({ title, branch }: Pick<RunRecord, "branch" | "title">): string {
-  return title ?? `Run on ${branch}`
+/** A pull request says what it is about. Its newest commit often only says what someone did last, such as a merge. */
+export function titleOf({ pullRequest, title, branch }: Pick<RunRecord, "branch" | "pullRequest" | "title">): string {
+  return pullRequest?.title ?? title ?? `Run on ${branch}`
 }

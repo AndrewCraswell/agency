@@ -4,6 +4,7 @@ import type { ComponentDetails, ComponentStory, ComponentSummary, ComponentVersi
 import { describeChange, findChangedAreas, findVerdict, isChange, listChangedStories } from "./describeChanges.ts"
 import { backgroundOf, describeModes } from "./describeMode.ts"
 import { describePerson } from "./describePerson.ts"
+import { titleOf } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
 import { countOpenIssues, findMainRun } from "./findOpenViolations.ts"
 import { listWaitingRuns } from "./findReplacedRuns.ts"
@@ -154,7 +155,7 @@ async function describeVersions(
 
       return {
         id: run.id,
-        title: run.title ?? `Run on ${run.branch}`,
+        title: titleOf(run),
         author: run.author && describePerson(run.author),
         approvedAt: run.review?.submittedAt ?? run.startedAt,
         shot: shots[0]!

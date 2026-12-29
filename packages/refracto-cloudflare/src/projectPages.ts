@@ -4,12 +4,13 @@ import { imagesIn, runsIn, type StoredRuns } from "@better-apps/refracto/adapter
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
-import type { Author, RunRecord } from "@better-apps/refracto/contracts/runRecord"
+import type { Author, PullRequestLink, RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { DecisionRefusedError } from "@better-apps/refracto/decisionRefused"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
 import { describePerson } from "@better-apps/refracto/review/local/describePerson"
+import { titleOf } from "@better-apps/refracto/review/local/describeRun"
 import type {
   Approver,
   Person,
@@ -283,7 +284,14 @@ export function openProject(options: ProjectOptions): ProjectPages {
     const run = await runs.loadRun(id)
 
     if (run) {
-      await closed.correct(reviewer, [{ ...run, isClosed: run.isClosed === true }])
+      await closed.correct(reviewer, [
+        {
+          ...run,
+          isClosed: run.isClosed === true,
+          pullRequest: run.pullRequest?.number ?? null,
+          title: titleOf(run)
+        }
+      ])
     }
   }
 
@@ -321,7 +329,13 @@ export function openProject(options: ProjectOptions): ProjectPages {
       const saved = await source.loadSavedRun(id)
 
       const candidates = saved?.run
-        ? toOpenRun({ ...saved.run, commit: { id: saved.run.commit }, outcome: saved.outcome })
+        ? toOpenRun({
+            ...saved.run,
+            title: titleOf(saved.run),
+            pullRequest: saved.run.pullRequest ?? null,
+            commit: { id: saved.run.commit },
+            outcome: saved.outcome
+          })
         : []
 
       return (await closed.correct(reviewer, candidates)) ? source.loadSavedRun(id) : saved
@@ -464,14 +478,25 @@ interface View {
   findAddress(this: void, id: string): string | null
 }
 
-interface SummarizedRun extends Pick<RunSummary, "branch" | "id" | "outcome" | "startedAt"> {
+interface SummarizedRun extends Pick<RunSummary, "branch" | "id" | "outcome" | "startedAt" | "title"> {
+  pullRequest: Pick<PullRequestLink, "number"> | null
   commit: Pick<RunSummary["commit"], "id">
 }
 
 /** Only a run that nobody answered can close, or open again. */
-function toOpenRun({ id, branch, commit, startedAt, outcome }: SummarizedRun): OpenRun[] {
+function toOpenRun({ id, title, branch, pullRequest, commit, startedAt, outcome }: SummarizedRun): OpenRun[] {
   return outcome === "review" || outcome === "closed"
-    ? [{ id, branch, commit: commit.id, startedAt, isClosed: outcome === "closed" }]
+    ? [
+        {
+          id,
+          title,
+          branch,
+          pullRequest: pullRequest?.number ?? null,
+          commit: commit.id,
+          startedAt,
+          isClosed: outcome === "closed"
+        }
+      ]
     : []
 }
 

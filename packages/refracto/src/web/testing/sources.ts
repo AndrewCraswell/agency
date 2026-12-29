@@ -58,6 +58,24 @@ export const withManyWaiting: SourceChange = (demo) => ({
   }
 })
 
+const LONG_TITLES = [
+  "fix(components): keep focus inside dialogs, menus, and popovers when someone closes the one on top",
+  "feat(components): move every overlay to the new focus rules, and remove the old ones",
+  "feat(tokens): use the brighter brand blue in buttons, links, and ratings"
+]
+
+const LONG_BRANCH = "user/mona/keep-focus-inside-dialogs-menus-and-popovers-when-the-top-one-closes"
+
+/** Pull requests whose titles say everything, as many teams write them. The branch of one is as long. */
+export const withLongTitles: SourceChange = (demo) => ({
+  listRuns: async () =>
+    (await demo.listRuns()).map((run, index) => ({
+      ...run,
+      title: LONG_TITLES[index % LONG_TITLES.length]!,
+      branch: index % LONG_TITLES.length === 0 ? LONG_BRANCH : run.branch
+    }))
+})
+
 /** Someone merged or closed the pull request of a run before anyone answered it. */
 export const withClosedPullRequest: SourceChange = (demo) => {
   const close = <Run extends RunSummary>(run: Run): Run => (run.id === CLOSED_RUN ? { ...run, outcome: "closed" } : run)

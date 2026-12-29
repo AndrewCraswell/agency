@@ -45,7 +45,7 @@ const buttons: RunRecord = {
   startedAt: "2026-03-02T10:00:00Z",
   branch: "buttons",
   title: "New buttons",
-  pullRequest: { number: 142, url: "https://github.com/contoso/shop/pull/142" },
+  pullRequest: { number: 142, url: "https://github.com/contoso/shop/pull/142", title: "New buttons" },
   pictureSizes: { [image]: [200, 100] }
 }
 

@@ -5,6 +5,7 @@ import { CoverLink } from "../../../../shared/components/CoverLink/CoverLink.tsx
 import { PictureStack } from "../../../../shared/components/PictureStack/PictureStack.tsx"
 import { PullRequestLink } from "../../../../shared/components/PullRequestLink/PullRequestLink.tsx"
 import { StatusIcon } from "../../../../shared/components/StatusIcon/StatusIcon.tsx"
+import { RunFact } from "./RunFact.tsx"
 import { useRunTitleStyles } from "./RunTitle.styles.ts"
 
 export interface RunTitleProps {
@@ -29,7 +30,7 @@ export function RunTitle({ run: { id, title, branch, outcome, preview, pullReque
       )}
       <span className={classes.words}>
         <CoverLink address={{ to: "/runs/$runId", params: { runId: id } }}>
-          <Body1Strong block wrap={false} truncate className={classes.title}>
+          <Body1Strong block className={classes.title}>
             {title}
           </Body1Strong>
         </CoverLink>
@@ -39,12 +40,9 @@ export function RunTitle({ run: { id, title, branch, outcome, preview, pullReque
               <PullRequestLink pullRequest={pullRequest} />
             </Caption1>
           )}
-          <span className={classes.branch}>
-            <BranchFork20Regular fontSize={14} className={classes.branchIcon} />
-            <Caption1 wrap={false} truncate>
-              {branch}
-            </Caption1>
-          </span>
+          <RunFact icon={BranchFork20Regular}>
+            <Caption1>{branch}</Caption1>
+          </RunFact>
         </span>
       </span>
     </span>

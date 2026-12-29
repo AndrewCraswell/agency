@@ -380,7 +380,7 @@ describe("later runs", () => {
 
   it("starts anew with another pull request, and on another branch", async () => {
     await start("bob", "Not yet.")
-    await saveRun({ ...next, pullRequest: { number: 8, url: "https://forge.example/8" } })
+    await saveRun({ ...next, pullRequest: { number: 8, url: "https://forge.example/8", title: "New links" } })
     await saveRun({ ...next, id: "2026-01-03", branch: "another" })
 
     expect(await list("ada", NEXT_RUN)).toEqual([])
