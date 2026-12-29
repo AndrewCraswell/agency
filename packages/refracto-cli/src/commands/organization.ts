@@ -1,7 +1,7 @@
 import { defineCommand as defineGroup } from "citty"
 import { defineCommand } from "../defineCommand.ts"
 import { readChoice } from "../readOption.ts"
-import { OPENS_TO, ORGANIZATION_OF, ROLES } from "./sharedArguments.ts"
+import { OPENS_TO, ORGANIZATION_OF, ROLES, YES } from "./sharedArguments.ts"
 
 const TEAM = { type: "positional", required: true, description: "The name or ID of a team" } as const
 
@@ -74,11 +74,13 @@ export const teams = defineGroup({
           valueHint: "people",
           description: `Who can open the projects that only this team has: ${OPENS_TO.join(" or ")}`
         },
+        yes: YES,
         project: ORGANIZATION_OF
       },
       run: async ({ args: { team, openTo, ...args } }) => {
         const command = await import("../organization/teams.ts")
-        await command.deleteTeam(team, { ...args, opensTo: readChoice("open-to", openTo, OPENS_TO) })
+
+        return command.deleteTeam(team, { ...args, opensTo: readChoice("open-to", openTo, OPENS_TO) })
       }
     }),
     add: defineCommand({
@@ -151,10 +153,11 @@ export const people = defineGroup({
     }),
     remove: defineCommand({
       description: "Remove someone from the organization, or take their invitation back",
-      args: { person: PERSON, project: ORGANIZATION_OF },
+      args: { person: PERSON, yes: YES, project: ORGANIZATION_OF },
       run: async ({ args: { person, ...args } }) => {
         const command = await import("../organization/people.ts")
-        await command.removePerson(person, args)
+
+        return command.removePerson(person, args)
       }
     })
   }

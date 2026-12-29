@@ -4,14 +4,11 @@ import { CommandError } from "@better-apps/refracto/commandError"
 import { runCommand } from "@better-apps/refracto/project/processes"
 import { findTextStream, print, printJson } from "../output.ts"
 import { drawSetup, drawStorybooks, type SetupPart, type SetupView } from "../screens/drawSetup.ts"
-import { createLiveLines } from "../terminal/createLiveLines.ts"
-import { openKeyboard } from "../terminal/keyboard.ts"
-import { readSize, readTerminal } from "../terminal/readTerminal.ts"
+import { STOPPED_EXIT_CODE } from "../stoppedExitCode.ts"
+import { askForKey, openLines, sized } from "../terminal/askForKey.ts"
+import { readTerminal } from "../terminal/readTerminal.ts"
 import type { Terminal } from "../terminal/terminal.ts"
 import { chooseNear, findRepository, findStorybooks, planSetup, type SetupPlan } from "./planSetup.ts"
-
-/** What a shell reports for a command that someone stopped. */
-const STOPPED_EXIT_CODE = 130
 
 const FRAME_MS = 100
 
@@ -181,7 +178,10 @@ function showProgress(view: SetupView, terminal: Terminal) {
 
   const started = Date.now()
   const live = openLines(terminal)
-  const draw = () => live.show({ ...view, tick: Math.floor((Date.now() - started) / FRAME_MS) })
+
+  const draw = () =>
+    live.update((now) => drawSetup({ ...view, tick: Math.floor((Date.now() - started) / FRAME_MS) }, now))
+
   const frames = setInterval(draw, FRAME_MS)
   draw()
 
@@ -190,30 +190,6 @@ function showProgress(view: SetupView, terminal: Terminal) {
       clearInterval(frames)
       live.clear()
     }
-  }
-}
-
-/** Draws a view in the place of the one before, also when the window gets another size. */
-function openLines(terminal: Terminal) {
-  const output = findTextStream()
-  let size = sized(terminal)
-  const lines = createLiveLines({ write: (text) => output.write(text) }, size)
-
-  const update = (draw: (terminal: Terminal) => string[]) => {
-    const now = sized(terminal)
-
-    if (now.columns !== size.columns || now.rows !== size.rows) {
-      size = now
-      lines.resize(size)
-    }
-
-    lines.update(draw(size))
-  }
-
-  return {
-    update,
-    show: (view: SetupView) => update((now) => drawSetup(view, now)),
-    clear: lines.clear
   }
 }
 
@@ -253,35 +229,16 @@ async function askWhich(folders: readonly string[], terminal: Terminal): Promise
 }
 
 /** Shows something until someone agrees or stops. Other keys can change what it shows. */
-async function ask(
-  terminal: Terminal,
-  press: (key: string) => void,
-  draw: (terminal: Terminal) => string[]
-): Promise<boolean> {
-  const keyboard = openKeyboard(process.stdin)
-  const live = openLines(terminal)
-  const redraw = () => live.update(draw)
-  findTextStream().on("resize", redraw)
-
-  try {
-    for (;;) {
-      redraw()
-      const key = await keyboard.read()
-
-      if (CONFIRM_KEYS.has(key) || CANCEL_KEYS.has(key)) {
-        return CONFIRM_KEYS.has(key)
-      }
-
-      press(key)
+const ask = (terminal: Terminal, press: (key: string) => void, draw: (terminal: Terminal) => string[]) =>
+  askForKey(terminal, draw, (key) => {
+    if (CONFIRM_KEYS.has(key) || CANCEL_KEYS.has(key)) {
+      return CONFIRM_KEYS.has(key)
     }
-  } finally {
-    findTextStream().off("resize", redraw)
-    keyboard.close()
-    live.clear()
-  }
-}
 
-const sized = (terminal: Terminal): Terminal => ({ ...terminal, ...readSize(findTextStream()) })
+    press(key)
+
+    return null
+  })
 
 /** Names the first folders, and says how many others there are. */
 function listSome(folders: readonly string[]): string {

@@ -41,3 +41,6 @@ export type Role = (typeof ROLES)[number]
 export const OPENS_TO = ["admins", "everyone"] as const
 
 export type OpensTo = (typeof OPENS_TO)[number]
+
+/** For something that nobody can undo. */
+export const YES = { type: "boolean", description: "Do it without asking. Needed when nobody can answer" } as const

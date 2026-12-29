@@ -527,6 +527,8 @@ yourself out of a team.
 
 A team goes by its name, and a person by email address or name. When one name is wrong, nothing changes.
 
+Removing someone and deleting a team ask first. Where nobody can answer, such as in a script, they need `--yes`.
+
 - `teams delete --open-to admins` or `--open-to everyone` says who can open the projects that only this team has. The
   command stops and asks for it when there are any.
 - `people invite --role <role>` takes `admin`, `reviewer`, or `viewer`. Without it, people become reviewers.
@@ -588,6 +590,9 @@ When a command can't do what you asked, the document only has an `error`:
 | `unexpectedName`, `valueNeeded`       | There is a name too many, or something is missing                                                      |
 | `namesNeeded`                         | Name the stories. For a run on this computer, `--all` works too                                        |
 | `reasonNeeded`                        | Ignoring an issue needs a `--reason`                                                                   |
+| `confirmationNeeded`                  | Nobody can undo this, so it needs `--yes`. The message says what happens                               |
+| `choiceNeeded`                        | Something is left to choose. The message names the options                                             |
+| `personNotFound`, `teamNotFound`      | The organization has nobody or no team with this name, or several people with this name                |
 | `terminalNeeded`                      | `review` asks questions, so it only works for a person. `init` works with `--yes`                      |
 | `repositoryNeeded`, `storybookNeeded` | `init` needs a Git repository with a Storybook in it                                                   |
 | `folderNeeded`                        | There are several Storybooks. Name the folder of one with `--cwd`                                      |
