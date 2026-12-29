@@ -189,6 +189,7 @@ describe("the list", () => {
     }
 
     expect(await load("bob")).toMatchObject({ notices: [{ text: "Is this right?" }], next: null })
+    expect(await count("bob")).toBe(1)
 
     // It doesn't search forever. The rest is one click away.
     for (let sent = 0; sent < 10; sent += 1) {
@@ -211,6 +212,17 @@ describe("the list", () => {
     await markRead("bob", null)
     expect(await count("bob")).toBe(0)
     expect((await load("bob")).notices.every(({ isUnread }) => !isUnread)).toBe(true)
+  })
+
+  it("asks once for the count when the first page has everything", async () => {
+    const listUnread = vi.spyOn(opened.messenger, "listUnread")
+    await start("ada", message("One.", mention("bob")))
+    expect(await count("bob")).toBe(1)
+    expect(listUnread).toHaveBeenCalledTimes(1)
+
+    await start("ada", message("Two.", mention("bob")))
+    await start("ada", message("Three.", mention("bob")))
+    expect(await count("bob")).toBe(3)
   })
 
   it("refuses to mark nothing in particular", async () => {

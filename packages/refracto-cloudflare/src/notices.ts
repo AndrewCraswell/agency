@@ -17,7 +17,10 @@ import type { Reviewer } from "./signIn.ts"
 const NOTIFICATIONS = "/api/notifications"
 
 /** Someone who has lost a busy project can have many pages in a row with nothing to show. */
-const MOST_EMPTY_PAGES = 5
+const MOST_MORE_PAGES = 5
+
+/** The bell shows "99+" from here on. */
+const MOST_COUNTED = 100
 
 /** Something that people should hear about. */
 export interface Happening extends Pick<Message, "about" | "commentId" | "run"> {
@@ -80,24 +83,14 @@ export function notices({ messenger, database, comments, members, records }: Not
     return new Map(organizations.flatMap(({ projects }) => projects.map(({ id, name }) => [id, name])))
   }
 
-  /** Leaves out what can't show, and reads on while that is everything. */
-  async function keepShown(
-    { messages, next }: MessagePage,
-    personId: string,
-    canShow: (message: KeptMessage) => boolean,
-    pagesLeft = MOST_EMPTY_PAGES
-  ): Promise<MessagePage> {
-    const shown = messages.filter(canShow)
-
-    return shown.length > 0 || next === null || pagesLeft === 0
-      ? { messages: shown, next }
-      : keepShown(await messenger.list(personId, next), personId, canShow, pagesLeft - 1)
-  }
-
   async function list({ person, openId }: Look, after: string | null) {
     const [first, projects] = await Promise.all([messenger.list(person.id, after), readProjectNames(person)])
 
-    const { messages: shown, next } = await keepShown(first, person.id, ({ projectId }) => projects.has(projectId))
+    const { messages: shown, next } = await keepShown(first, {
+      projects,
+      enough: 1,
+      readOn: (from) => messenger.list(person.id, from)
+    })
 
     const [said, names] = await Promise.all([
       comments.findSaid(shown.flatMap(({ commentId }) => commentId ?? [])),
@@ -123,11 +116,20 @@ export function notices({ messenger, database, comments, members, records }: Not
 
   /** Counts only what the list shows. */
   async function countUnread({ person }: Look) {
-    const unread = await messenger.listUnread(person.id)
-    // Every open page asks once a minute, and mostly there is nothing new.
-    const projects = unread.length > 0 ? await readProjectNames(person) : new Map<string, string>()
+    const first = await messenger.listUnread(person.id, null)
 
-    return Response.json({ count: unread.filter(({ projectId }) => projects.has(projectId)).length })
+    // Every open page asks once a minute, and mostly there is nothing new.
+    if (first.messages.length === 0 && first.next === null) {
+      return Response.json({ count: 0 })
+    }
+
+    const { messages } = await keepShown(first, {
+      projects: await readProjectNames(person),
+      enough: MOST_COUNTED,
+      readOn: (from) => messenger.listUnread(person.id, from)
+    })
+
+    return Response.json({ count: messages.length })
   }
 
   async function markRead(request: Request, personId: string) {
@@ -180,4 +182,30 @@ export function notices({ messenger, database, comments, members, records }: Not
       return answer
     }
   }
+}
+
+interface KeepShownOptions {
+  /** The ones that someone can open. */
+  projects: ReadonlyMap<string, string>
+  /** With this many, it stops. */
+  enough: number
+  readOn: (after: string) => Promise<MessagePage>
+}
+
+/** Leaves out what someone can't open anymore, and reads on until there is enough. */
+async function keepShown(
+  { messages, next }: MessagePage,
+  options: KeepShownOptions,
+  pagesLeft = MOST_MORE_PAGES
+): Promise<MessagePage> {
+  const { projects, enough, readOn } = options
+  const shown = messages.filter(({ projectId }) => projects.has(projectId))
+
+  if (shown.length >= enough || next === null || pagesLeft === 0) {
+    return { messages: shown, next }
+  }
+
+  const older = await keepShown(await readOn(next), { ...options, enough: enough - shown.length }, pagesLeft - 1)
+
+  return { messages: [...shown, ...older.messages], next: older.next }
 }

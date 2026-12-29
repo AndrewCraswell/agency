@@ -1,4 +1,4 @@
-import type { KeptMessage, Messenger } from "../messenger.ts"
+import type { KeptMessage, MessagePage, Messenger } from "../messenger.ts"
 
 /** Keeps messages for one test. A page has two of them. */
 export function memoryMessenger(): Messenger {
@@ -19,17 +19,22 @@ export function memoryMessenger(): Messenger {
 
       personIds.forEach((id) => boxes.set(id, [kept, ...boxOf(id)]))
     },
-    async list(personId, after) {
-      const box = boxOf(personId)
-      const start = box.findIndex(({ id }) => id === after) + 1
-      const messages = box.slice(start, start + 2)
-
-      return { messages, next: start + 2 < box.length ? messages.at(-1)!.id : null }
-    },
-    listUnread: async (personId) => boxOf(personId).filter(({ isUnread }) => isUnread),
+    list: async (personId, after) => readPage(boxOf(personId), after),
+    listUnread: async (personId, after) =>
+      readPage(
+        boxOf(personId).filter(({ isUnread }) => isUnread),
+        after
+      ),
     async markRead(personId, id) {
       const box = boxOf(personId).map((kept) => (id === null || kept.id === id ? { ...kept, isUnread: false } : kept))
       boxes.set(personId, box)
     }
   }
+}
+
+function readPage(box: readonly KeptMessage[], after: string | null): MessagePage {
+  const start = box.findIndex(({ id }) => id === after) + 1
+  const messages = box.slice(start, start + 2)
+
+  return { messages, next: start + 2 < box.length ? messages.at(-1)!.id : null }
 }

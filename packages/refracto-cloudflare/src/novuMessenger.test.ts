@@ -110,11 +110,14 @@ it("reads a page, without what isn’t complete", async () => {
   )
 })
 
-it("lists what is new, as far as Novu counts", async () => {
+it("lists what is new", async () => {
   const data = [toNotification("1", DATA), toNotification("2", {})]
   const { requests, messenger } = await startNovu(200, { data, hasMore: false, filter: {} })
 
-  expect(await messenger.listUnread("user_bob")).toMatchObject([{ id: "1", projectId: "shop", isUnread: true }])
+  expect(await messenger.listUnread("user_bob", null)).toMatchObject({
+    messages: [{ id: "1", projectId: "shop", isUnread: true }],
+    next: null
+  })
   expect(decodeURIComponent(requests[0]!.address)).toContain('?data={"app":"refracto"}&limit=100&read=false')
 })
 
@@ -135,14 +138,14 @@ it("has nothing for someone who never got a message", async () => {
   const { messenger } = await startNovu(404, problem)
 
   expect(await messenger.list("user_new", null)).toEqual({ messages: [], next: null })
-  expect(await messenger.listUnread("user_new")).toEqual([])
+  expect(await messenger.listUnread("user_new", null)).toEqual({ messages: [], next: null })
   await expect(messenger.markRead("user_new", null)).resolves.toBeUndefined()
 })
 
 it("rejects when Novu refuses the key", async () => {
   const { messenger } = await startNovu(401, { statusCode: 401, timestamp: "", path: "", message: "No such key" })
 
-  await expect(messenger.listUnread("user_bob")).rejects.toThrow("No such key")
+  await expect(messenger.listUnread("user_bob", null)).rejects.toThrow("No such key")
 })
 
 it("has a workflow for every kind, which Novu’s library accepts", () => {

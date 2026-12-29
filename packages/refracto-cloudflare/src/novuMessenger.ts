@@ -5,7 +5,8 @@ import { subscribersNotificationsMarkAsRead } from "@novu/api/funcs/subscribersN
 import { trigger } from "@novu/api/funcs/trigger.js"
 import type { InboxNotificationDto } from "@novu/api/models/components/inboxnotificationdto.js"
 import { NovuError } from "@novu/api/models/errors/novuerror.js"
-import type { KeptMessage, Message, Messenger } from "./messenger.ts"
+import type { SubscribersControllerGetSubscriberNotificationsRequest } from "@novu/api/models/operations/subscriberscontrollergetsubscribernotifications.js"
+import type { KeptMessage, Message, MessagePage, Messenger } from "./messenger.ts"
 import { KINDS, OURS, workflowOf } from "./novuWorkflows.ts"
 
 const TIMEOUT_MS = 8000
@@ -19,8 +20,8 @@ const RETRIES = {
 
 const PER_PAGE = 20
 
-/** Novu lists no more at once, and its own count stops there, too. */
-const MOST_UNREAD = 100
+/** Novu lists no more at once. */
+const MOST_AT_ONCE = 100
 
 /** Other apps can send to the same people. Their notifications are neither listed nor marked. */
 const ONLY_OURS = { data: JSON.stringify(OURS) }
@@ -42,6 +43,18 @@ export interface NovuOptions {
 export function novuMessenger({ secretKey, server }: NovuOptions): Messenger {
   const novu = new NovuCore({ secretKey, serverURL: server, timeoutMs: TIMEOUT_MS, retryConfig: RETRIES })
 
+  async function readPage(request: SubscribersControllerGetSubscriberNotificationsRequest): Promise<MessagePage> {
+    const found = await subscribersNotificationsList(novu, { ...request, ...ONLY_OURS })
+
+    if (!found.ok) {
+      return orNothingYet(found.error, { messages: [], next: null })
+    }
+
+    const { data, hasMore } = found.value.result
+
+    return { messages: data.flatMap(toMessage), next: hasMore ? (data.at(-1)?.id ?? null) : null }
+  }
+
   return {
     async send(personIds, message) {
       const payload = toPayload(message)
@@ -58,33 +71,10 @@ export function novuMessenger({ secretKey, server }: NovuOptions): Messenger {
         }
       }
     },
-    async list(personId, after) {
-      const found = await subscribersNotificationsList(novu, {
-        subscriberId: personId,
-        limit: PER_PAGE,
-        ...ONLY_OURS,
-        after: after ?? undefined
-      })
-
-      if (!found.ok) {
-        return orNothingYet(found.error, { messages: [], next: null })
-      }
-
-      const { data, hasMore } = found.value.result
-
-      return { messages: data.flatMap(toMessage), next: hasMore ? (data.at(-1)?.id ?? null) : null }
-    },
+    list: (personId, after) => readPage({ subscriberId: personId, limit: PER_PAGE, after: after ?? undefined }),
     // Novu can also count them, but not by project.
-    async listUnread(personId) {
-      const found = await subscribersNotificationsList(novu, {
-        subscriberId: personId,
-        limit: MOST_UNREAD,
-        ...ONLY_OURS,
-        read: false
-      })
-
-      return found.ok ? found.value.result.data.flatMap(toMessage) : orNothingYet(found.error, [])
-    },
+    listUnread: (personId, after) =>
+      readPage({ subscriberId: personId, limit: MOST_AT_ONCE, after: after ?? undefined, read: false }),
     async markRead(personId, id) {
       const marked =
         id === null
