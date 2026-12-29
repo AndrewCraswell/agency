@@ -70,12 +70,16 @@ function changeResults(
   run: RunRecord,
   change: (result: StoryResult) => StoryResult,
   baselines: BaselineManifest["entries"] | undefined,
-  /** Whether everyone who had to approve did, so that all approvals count from now on. */
-  isAgreed = false
+  /** Whether everyone who had to approve did, so that all approvals count from now on. Without it, the run says that. */
+  isAgreed?: boolean
 ): ChangedRun {
   const changed = run.results.map(change)
+
   // Approvals that waited for a rejected story count from the moment that nothing is rejected any more.
-  const endsWait = isAgreed || (holdsBackApprovals(run) && !holdsBackApprovals({ ...run, results: changed }))
+  // Where several people answer, only they decide when that is.
+  const endsWait =
+    isAgreed ?? (!run.answers?.length && holdsBackApprovals(run) && !holdsBackApprovals({ ...run, results: changed }))
+
   const results = endsWait ? changed.map((result) => setHeld(result, [])) : changed
 
   const changes = run.results.flatMap((result, index) => {
@@ -173,35 +177,46 @@ export async function saveFlakyMark(
   checkout: Checkout
 ): Promise<RunRecord> {
   checkBranch(run, checkout)
+
+  return records.updateRun(run.id, (latest) => applyFlakyMark(records, latest, { storyIds, isFlaky }))
+}
+
+/** Changes the mark in the baselines, and returns the run with it, which the caller still has to save. */
+export async function applyFlakyMark(
+  records: RecordStore,
+  run: RunRecord,
+  { storyIds, isFlaky }: FlakyMark,
+  /** False while approvals wait for other people, whatever the mark changes. */
+  isAgreed?: false
+): Promise<RunRecord> {
   const earlier = isFlaky ? await records.findPreviousBaselines(run) : []
 
-  return records.updateRun(run.id, (latest) =>
-    updateApproved(records, latest, (current, baselines) => {
-      const approved = [baselines, ...earlier.map(({ entries }) => entries)]
+  return updateApproved(records, run, (current, baselines) => {
+    const approved = [baselines, ...earlier.map(({ entries }) => entries)]
 
-      // Nobody has to look at a flaky story, so without an approved image one that never worked would pass.
-      const canBeFlaky = ({ key, outcome }: StoryResult) =>
-        outcome.status !== "removed" && approved.some((entries) => Boolean(entries[key]?.image))
+    // Nobody has to look at a flaky story, so without an approved image one that never worked would pass.
+    const canBeFlaky = ({ key, outcome }: StoryResult) =>
+      outcome.status !== "removed" && approved.some((entries) => Boolean(entries[key]?.image))
 
-      const marked = current.results.filter(
-        (result) => storyIds.includes(result.storyId) && (!isFlaky || canBeFlaky(result))
+    const marked = current.results.filter(
+      (result) => storyIds.includes(result.storyId) && (!isFlaky || canBeFlaky(result))
+    )
+
+    const refused = isFlaky && storyIds.find((id) => !marked.some(({ storyId }) => storyId === id))
+
+    if (refused) {
+      throw new DecisionRefusedError(
+        `The story ${refused} can’t be flaky. It has no approved picture yet, or it was removed.`
       )
+    }
 
-      const refused = isFlaky && storyIds.find((id) => !marked.some(({ storyId }) => storyId === id))
-
-      if (refused) {
-        throw new DecisionRefusedError(
-          `The story ${refused} can’t be flaky. It has no approved picture yet, or it was removed.`
-        )
-      }
-
-      return changeResults(
-        current,
-        (result) => (marked.includes(result) ? markFlaky(result, isFlaky) : result),
-        baselines
-      )
-    })
-  )
+    return changeResults(
+      current,
+      (result) => (marked.includes(result) ? markFlaky(result, isFlaky) : result),
+      baselines,
+      isAgreed
+    )
+  })
 }
 
 /**

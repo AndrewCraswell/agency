@@ -1,9 +1,9 @@
-import { isEqual, omit } from "es-toolkit"
+import { isEqual, mapValues, omit } from "es-toolkit"
 import type { RecordStore } from "../contracts/recordStore.ts"
-import type { Author, RunAnswer, RunRecord, RunReview } from "../contracts/runRecord.ts"
+import type { Author, BeforeReview, RunAnswer, RunRecord, RunReview, UnownedApprovals } from "../contracts/runRecord.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
 import {
-  applyDecisions,
+  applyFlakyMark,
   approveResults,
   checkBranch,
   holdsBackApprovals,
@@ -11,17 +11,21 @@ import {
   restoreBefore,
   takeOutRejected,
   type Checkout,
+  type FlakyMark,
   type ReviewDecision
 } from "./decisions.ts"
 import {
+  acceptFailures,
   addDecisions,
-  dropExcused,
+  dropRejections,
   findVerdict,
   hasRejected,
   isAllApproved,
   listUnbacked,
   listUnowned,
-  mergeDecisions
+  listUnownedApprovals,
+  mergeDecisions,
+  reopen
 } from "./ownDecisions.ts"
 
 /** Someone who was asked to review a run. */
@@ -56,7 +60,7 @@ export async function saveAnswer(
 
   // Two people can answer at the same time, so this starts from what is saved by now.
   return records.updateRun(run.id, async (latest) => {
-    const before = dropExcused(latest)
+    const before = latest.answers ?? []
     const mine = before.find((answer) => answer.personId === personId)
     const others = before.filter((answer) => answer !== mine)
     const isOptional = isOptionalFor(asked, personId)
@@ -66,22 +70,26 @@ export async function saveAnswer(
     const isOpinion = isOptional && hasRejected(own)
     const answers = [...others, { ...review, personId, verdict: null, decisions: own }]
 
+    const unowned = listUnownedApprovals(latest, before)
+
     const current = isOpinion
-      ? await takeOutUnbacked(records, latest, before, answers, asked)
+      ? await takeOutUnbacked(records, latest, countAnswers(answers, asked), unowned)
       : await takeOutRejected(records, latest, decisions)
 
     const next = judgeRun(current, before, answers, asked)
 
     // An opinion holds nothing up, so the run goes on as it is.
     if (isOpinion && isEqual(next.run.results, latest.results)) {
-      return { ...latest, answers: next.run.answers }
+      // Unless they were the only one who had approved it.
+      const isWithdrawn = countAnswers(before, asked).length > 0 && countAnswers(answers, asked).length === 0
+
+      return { ...latest, answers: next.run.answers, review: isWithdrawn ? null : latest.review }
     }
 
-    const failures = decisions.filter(({ part }) => part === "failure")
-    const reviewed = { ...applyDecisions(next.run, failures).run, review }
+    const agreed = { ...next.agreed, review }
     // Without anyone else, each approval counts right away, also while other pictures are still open.
-    const counts = next.settled === "approved" || (isAlone && !isOpinion && !holdsBackApprovals(reviewed))
-    const saved = counts ? await approveAs(records, { ...current, review }, reviewed) : reviewed
+    const counts = next.settled === "approved" || (isAlone && !isOpinion && !holdsBackApprovals(agreed))
+    const saved = counts ? await approveAs(records, { ...current, review }, agreed) : { ...next.run, review }
     const isSameReview = latest.beforeReview?.personId === personId
     const answer = isSameReview ? latest.beforeReview?.answer : mine
 
@@ -91,7 +99,14 @@ export async function saveAnswer(
       review: counts || (isAlone && !isOpinion) || next.settled === "rejected" ? review : null,
       beforeReview: isOpinion
         ? latest.beforeReview
-        : { ...rememberBefore(latest, saved, isSameReview), personId, ...(answer && { answer }) }
+        : {
+            ...rememberBefore(latest, saved, isSameReview),
+            // A review that comes from the answers goes with them.
+            ...(!isSameReview && before.length > 0 && { review: null }),
+            personId,
+            unowned: (isSameReview ? latest.beforeReview?.unowned : undefined) ?? unowned,
+            ...(answer && { answer })
+          }
     }
   })
 }
@@ -106,12 +121,14 @@ export async function takeAnswerBack(
   checkBranch(run, checkout)
 
   return records.updateRun(run.id, async (latest) => {
-    const before = dropExcused(latest)
+    const before = latest.answers ?? []
     const mine = before.find((answer) => answer.personId === personId)
     const others = before.filter((answer) => answer !== mine)
 
+    const unowned = listUnownedApprovals(latest, before)
+
     if (mine?.isOpinion && latest.beforeReview?.personId !== personId) {
-      const left = await takeOutUnbacked(records, latest, before, others, asked)
+      const left = await takeOutUnbacked(records, latest, countAnswers(others, asked), unowned)
 
       return left === latest
         ? { ...latest, answers: others }
@@ -122,7 +139,7 @@ export async function takeAnswerBack(
     const earlier = await restoreBefore(records, latest, last)
     // They can have answered before someone else did, and that still counts.
     const answers = last.answer ? [...others, last.answer] : others
-    const restored = await takeOutUnbacked(records, earlier, before, answers, asked)
+    const restored = await takeOutUnbacked(records, earlier, countAnswers(answers, asked), last.unowned ?? unowned)
     const next = judgeRun(restored, before, answers, asked)
 
     // Someone can have reviewed the run before several people could.
@@ -157,7 +174,7 @@ export function canTakeBack({ answers = [], beforeReview, isClosed }: RunRecord,
 
 /** Whether a run that waits is over with these reviewers. A changed list can be all that it still waited for. */
 export function settle(run: RunRecord, asked: readonly Asked[]): Settled {
-  const answers = dropExcused(run)
+  const answers = run.answers ?? []
 
   return run.review || answers.length === 0 ? "waiting" : judgeRun(run, answers, answers, asked).settled
 }
@@ -176,7 +193,7 @@ export async function saveSettled(
       return latest
     }
 
-    const answers = dropExcused(latest)
+    const answers = latest.answers ?? []
 
     // Nobody can take back what someone else has settled.
     return omit(await endWait(records, latest, judgeRun(latest, answers, answers, asked)), ["beforeReview"])
@@ -187,19 +204,77 @@ export async function saveSettled(
  * An optional reviewer can reject what they were the only one to approve. That holds nobody up, but it no longer counts as
  * approved either.
  */
-function takeOutUnbacked(
+async function takeOutUnbacked(
   records: RecordStore,
   run: RunRecord,
-  before: readonly RunAnswer[],
-  answers: readonly RunAnswer[],
+  counted: readonly RunAnswer[],
+  unowned: UnownedApprovals
+): Promise<RunRecord> {
+  const unbacked = listUnbacked(run, counted, unowned)
+
+  return unbacked.length > 0 ? reopen(await takeOutRejected(records, run, unbacked), unbacked) : run
+}
+
+/**
+ * Marks stories as flaky for everyone, or takes the mark away. That can be all that a run still waited for, or open one
+ * again.
+ */
+export async function saveSharedFlakyMark(
+  records: RecordStore,
+  run: RunRecord,
+  mark: FlakyMark,
+  checkout: Checkout,
   asked: readonly Asked[]
 ): Promise<RunRecord> {
-  return takeOutRejected(records, run, listUnbacked(run, before, countAnswers(answers, asked), answers))
+  checkBranch(run, checkout)
+
+  return records.updateRun(run.id, async (latest) => {
+    if (!latest.answers?.length && isFree(asked)) {
+      return applyFlakyMark(records, latest, mark)
+    }
+
+    const marked = await applyFlakyMark(records, latest, mark, false)
+
+    // Someone rejected it before several people could review it. Without that rejection, it waits for everyone.
+    if (!latest.answers?.length) {
+      return holdsBackApprovals(latest) && !holdsBackApprovals(marked) ? { ...marked, review: null } : marked
+    }
+
+    const wasFlaky = new Map(latest.results.map(({ key, isFlaky = false }) => [key, isFlaky]))
+    const keys = new Set(marked.results.flatMap(({ key, isFlaky }) => (isFlaky && !wasFlaky.get(key) ? [key] : [])))
+    const answers = latest.answers.map((answer) => dropRejections(answer, keys))
+    const { beforeReview } = marked
+
+    const current = { ...marked, ...(beforeReview && { beforeReview: excuseBefore(beforeReview, keys) }) }
+
+    const next = judgeRun(current, answers, answers, asked)
+    const ended = await endWait(records, current, next)
+
+    const wasSettled = judgeRun(latest, latest.answers, latest.answers, asked).settled === "approved"
+
+    // Nobody can take back what someone else has settled.
+    return next.settled === "approved" && !wasSettled ? omit(ended, ["beforeReview"]) : ended
+  })
+}
+
+/** Taking a review back doesn't bring the rejection of a flaky picture back. */
+function excuseBefore(before: BeforeReview, keys: ReadonlySet<string>): BeforeReview {
+  return {
+    ...before,
+    results: mapValues(before.results, (result, key) =>
+      result.decisions.image === "rejected" && keys.has(key)
+        ? { ...result, decisions: { ...result.decisions, image: null } }
+        : result
+    ),
+    ...(before.answer && { answer: dropRejections(before.answer, keys) })
+  }
 }
 
 interface JudgedRun {
-  /** What everyone's decisions make of it. Nothing of that is in the baselines yet. */
+  /** What everyone's decisions make of it while it waits. Nothing of that is in the baselines yet. */
   run: RunRecord
+  /** The same once it is approved. How a story fails is only recorded then. */
+  agreed: RunRecord
   settled: Settled
 }
 
@@ -212,11 +287,12 @@ function judgeRun(
 ): JudgedRun {
   const counted = countAnswers(answers, asked)
   const merged = { ...run, results: mergeDecisions(run, before, counted) }
+  const agreed = { ...merged, results: acceptFailures(merged, counted) }
 
   // What one person decides can be all that is missing for another one, such as the reason to ignore an issue.
   const judged = answers.map((answer): RunAnswer => ({
     ...omit(answer, ["isOpinion"]),
-    verdict: findVerdict(merged, answer.decisions),
+    verdict: findVerdict(agreed, answer.decisions),
     ...(!counted.includes(answer) && { isOpinion: true })
   }))
 
@@ -224,22 +300,29 @@ function judgeRun(
 
   return {
     run: { ...merged, answers: judged },
-    settled: settled === "approved" && !isAllApproved(merged) ? "waiting" : settled
+    agreed: { ...agreed, answers: judged },
+    settled: settled === "approved" && !isAllApproved(agreed) ? "waiting" : settled
   }
 }
 
 /** Saves a judged run without a new answer. `current` is the run that it was made from. */
-async function endWait(records: RecordStore, current: RunRecord, { run, settled }: JudgedRun): Promise<RunRecord> {
-  const last = run.answers?.findLast(({ verdict }) => verdict === settled)
+async function endWait(
+  records: RecordStore,
+  current: RunRecord,
+  { agreed, run, settled }: JudgedRun
+): Promise<RunRecord> {
+  const last =
+    run.answers?.findLast(({ verdict }) => verdict === settled) ??
+    (settled === "approved" ? run.answers?.findLast(({ isOpinion }) => !isOpinion) : undefined)
 
   if (!last) {
     return { ...run, review: null }
   }
 
   const { reviewer, submittedAt, note } = last
-  const ended = { ...run, review: { reviewer, submittedAt, note } }
+  const review = { reviewer, submittedAt, note }
 
-  return settled === "approved" ? { ...(await approveAs(records, current, ended)), review: ended.review } : ended
+  return settled === "approved" ? { ...(await approveAs(records, current, agreed)), review } : { ...run, review }
 }
 
 /** Puts the approvals of a judged run into the baselines. */
@@ -259,10 +342,13 @@ function decidesAlone(others: readonly RunAnswer[], asked: readonly Asked[], per
   const counted = countAnswers(others, asked)
 
   // While nobody has to answer, the approvals of different people add up.
-  return asked.every(({ isOptional }) => isOptional)
+  return isFree(asked)
     ? !counted.some(({ decisions }) => hasRejected(decisions))
     : !isOptionalFor(asked, personId) && counted.length === 0 && !waitsForOthers(asked, personId)
 }
+
+/** Whether a run waits for nobody in particular. */
+const isFree = (asked: readonly Asked[]) => asked.every(({ isOptional }) => isOptional)
 
 const isOptionalFor = (asked: readonly Asked[], personId: string) =>
   asked.some((person) => person.personId === personId && person.isOptional)
@@ -293,7 +379,10 @@ function judge(answers: readonly RunAnswer[], asked: readonly Asked[]): Settled 
     return "rejected"
   }
 
-  return answers.some(({ verdict }) => verdict === "approved") ? "approved" : "waiting"
+  // While nobody has to answer, the approvals of different people add up.
+  const isEnough = ({ isOpinion, verdict }: RunAnswer) => verdict === "approved" || (!isOpinion && isFree(asked))
+
+  return answers.some(isEnough) ? "approved" : "waiting"
 }
 
 function nameOfLast(answers: readonly RunAnswer[], personId: string | undefined): string {

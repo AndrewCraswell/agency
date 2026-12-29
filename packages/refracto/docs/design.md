@@ -729,8 +729,9 @@ approval.
   it. Someone who changed it on purpose approves the picture in the review app, and the story stays flaky. Ignoring only its
   new issues doesn't approve the picture.
 - **A rejection counts.** Someone who rejects the picture of a flaky story sends the run back, because they looked at it and
-  said no. Marking a story that was already rejected takes the rejection away. A failure in a flaky story can't be approved or
-  rejected, because there is no picture to decide on.
+  said no. Marking a story that was already rejected takes the rejection away, for everyone who rejected it. When a run
+  only waited for that, it's approved right away. A failure in a flaky story can't be approved or rejected, because there is
+  no picture to decide on.
 - **The mark only covers modes that have an approved picture,** here or from an earlier environment. Without one, a story
   that never worked would pass. So a new story can't be marked, also when it fails before its picture is taken, and
   neither can a removed one. The review app and the code that saves the mark both check this.

@@ -1,12 +1,20 @@
 import path from "node:path"
-import { filterAsync, once, orderBy, uniq } from "es-toolkit"
+import { filterAsync, omit, once, orderBy, uniq } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../../checks.ts"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author, RunRecord } from "../../contracts/runRecord.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
 import { DecisionRefusedError } from "../../decisionRefused.ts"
-import { saveAnswer, saveSettled, settle, takeAnswerBack, type Asked, type Panel } from "../../engine/answers.ts"
+import {
+  saveAnswer,
+  saveSettled,
+  saveSharedFlakyMark,
+  settle,
+  takeAnswerBack,
+  type Asked,
+  type Panel
+} from "../../engine/answers.ts"
 import { readBlob } from "../../engine/blobs.ts"
 import {
   applyDecisions,
@@ -37,7 +45,7 @@ import { notImplemented } from "../notImplemented.ts"
 import { findProjects } from "../projects.ts"
 import { ReplacedRunError } from "../replacedRunError.ts"
 import type { AskedReviewer, ReviewedRun, ReviewerStore } from "../reviewerStore.ts"
-import type { ReviewSource } from "../source.ts"
+import type { ReviewSource, SavedRun } from "../source.ts"
 import { describeAccessibility } from "./describeAccessibility.ts"
 import { describeComponent, listComponents } from "./describeComponents.ts"
 import { describeOwnProject } from "./describeOwnProject.ts"
@@ -55,7 +63,7 @@ import { findRuns, matches } from "./findRuns.ts"
 import { listFullRuns } from "./listFullRuns.ts"
 import { listPastApprovers } from "./listPastApprovers.ts"
 import { createPictureFinder } from "./pictures.ts"
-import { showOwnDecisions } from "./showOwnDecisions.ts"
+import { showOwnDecisions, viewRunAs } from "./showOwnDecisions.ts"
 import { toDecisions } from "./toDecisions.ts"
 
 /** Enough history for the eight weeks that the accessibility page shows, in a project that runs a few times a day. */
@@ -160,6 +168,14 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
   /** The run as this person has to review it. */
   const showMine = (run: RunRecord) => (reviewers ? showOwnDecisions(run, reviewers.myId) : run)
+
+  /** What this person decided themself. Null where a run only has one answer, which is then everyone's. */
+  function findMine({ answers = [], review }: RunRecord): SavedRun["mine"] {
+    // They reviewed it before several people could.
+    const isOlder = answers.length === 0 && review !== null && review.reviewer?.email === options.me?.email
+
+    return !reviewers || isOlder ? null : (answers.find(({ personId }) => personId === reviewers.myId)?.decisions ?? {})
+  }
 
   const summarize = async (run: RunRecord, reviewing?: Reviewing) =>
     summarizeForReview(showMine(run), me, findPicture, reviewing ?? (await readReviewing([run])).get(run.id))
@@ -492,7 +508,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
       return (
         details && {
-          run: run && showMine(run),
+          // Who said what is in the list of reviewers. The rest is only for taking an answer back.
+          run: run && omit(showMine(run), ["answers", "beforeReview"]),
+          mine: run && findMine(run),
           outcome: details.outcome,
           replacedBy: details.replacedBy,
           reviewers: details.reviewers
@@ -570,11 +588,15 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       }
 
       // Looks for each approved picture itself, because one that a run has the size of can be gone by now.
-      const decisions = await toDecisions(run, submission, createPictureFinder(blobs, address).find)
+      const own = reviewers ? viewRunAs(run, reviewers.myId) : run
+      const decisions = await toDecisions(own, submission, createPictureFinder(blobs, address).find)
       const [checkout, panel] = await Promise.all([readCheckout(run), readPanel(run)])
       const isWaited = panel?.asked.some(({ isOptional, personId }) => !isOptional && personId !== panel.personId)
 
-      if (!isWaited && leavesOpen(run, submission, decisions)) {
+      // Next to an answer that counts, what this person approves has to wait like everything else.
+      const hasAnswers = run.answers?.some(({ isOpinion, personId }) => !isOpinion || personId === panel?.personId)
+
+      if (!isWaited && !hasAnswers && leavesOpen(run, submission, decisions)) {
         await saveDecisions(records, run, decisions, checkout, review)
       } else if (panel) {
         await saveAnswer(records, run, decisions, review, checkout, panel)
@@ -652,7 +674,11 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         throw new DecisionRefusedError(`This run has no story called ${unknown}.`)
       }
 
-      await saveFlakyMark(records, run, { storyIds, isFlaky }, await readCheckout(run))
+      const [checkout, panel] = await Promise.all([readCheckout(run), readPanel(run)])
+
+      await (panel
+        ? saveSharedFlakyMark(records, run, { storyIds, isFlaky }, checkout, panel.asked)
+        : saveFlakyMark(records, run, { storyIds, isFlaky }, checkout))
     },
     invite: async () => notImplemented("invitations"),
     async loadChecks() {

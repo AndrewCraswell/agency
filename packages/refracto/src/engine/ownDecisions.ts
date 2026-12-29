@@ -1,5 +1,6 @@
-import type { OwnDecisions, RunAnswer, RunRecord, StoryResult } from "../contracts/runRecord.ts"
-import { setHeld, type ReviewDecision } from "./decisions.ts"
+import { mapValues, omit } from "es-toolkit"
+import type { OwnDecisions, RunAnswer, RunRecord, StoryResult, UnownedApprovals } from "../contracts/runRecord.ts"
+import { canRecordFailure, setHeld, type ReviewDecision } from "./decisions.ts"
 import { canReview, hasFailedAccessibility, hasNewFailure, needsReview, type ReviewPart } from "./gate.ts"
 
 const PARTS = ["image", "violations"] as const satisfies readonly ReviewPart[]
@@ -18,7 +19,7 @@ export function addDecisions(
   for (const choice of decisions) {
     const result = results.find(({ key }) => key === choice.key)
 
-    if (choice.part === "failure" || !result || !canReview(result, choice.part)) {
+    if (!result || !(choice.part === "failure" ? canRecordFailure(result) : canReview(result, choice.part))) {
       continue
     }
 
@@ -63,39 +64,43 @@ export function listUnowned({ results }: RunRecord, answers: readonly RunAnswer[
   )
 }
 
-/**
- * Lists what is in the baselines although nobody whose word counts approves it anymore. An answer stops counting when an
- * optional reviewer rejects something in it.
- */
-export function listUnbacked(
-  { results }: RunRecord,
-  before: readonly RunAnswer[],
-  counted: readonly RunAnswer[],
-  answers: readonly RunAnswer[]
-): ReviewDecision[] {
-  const approves = (from: readonly RunAnswer[], key: string, part: ReviewPart) =>
-    from.some(({ decisions }) => decisions[key]?.[part] === "accepted")
+/** What is in the baselines although nobody's answer approves it. It stays, whatever the others say later. */
+export function listUnownedApprovals({ results }: RunRecord, answers: readonly RunAnswer[]): UnownedApprovals {
+  return Object.fromEntries(
+    results.flatMap((result) => {
+      const parts = PARTS.filter((part) => isSaved(result, part) && !isApprovedBy(answers, result.key, part))
 
-  const has = (from: readonly RunAnswer[], id: string) => from.some(({ personId }) => personId === id)
-
-  const uncounted = before.filter(
-    ({ isOpinion, personId }) => !has(counted, personId) && (isOpinion || has(answers, personId))
-  )
-
-  return results.flatMap((result) =>
-    PARTS.flatMap((part): ReviewDecision[] => {
-      const { key } = result
-
-      const isWithdrawn =
-        approves(uncounted, key, part) ||
-        (approves(before, key, part) && answers.some(({ decisions }) => decisions[key]?.[part] === "rejected"))
-
-      return isSaved(result, part) && isWithdrawn && !approves(counted, key, part)
-        ? [{ key, part, decision: "rejected" }]
-        : []
+      return parts.length > 0 ? [[result.key, parts]] : []
     })
   )
 }
+
+/** Lists what is in the baselines although nobody whose word counts approves it anymore. */
+export function listUnbacked(
+  { results }: RunRecord,
+  counted: readonly RunAnswer[],
+  unowned: UnownedApprovals
+): (ReviewDecision & { part: ReviewPart })[] {
+  return results.flatMap((result) =>
+    PARTS.flatMap((part) => {
+      const { key } = result
+      const stays = unowned[key]?.includes(part) || isApprovedBy(counted, key, part)
+
+      return isSaved(result, part) && !stays ? [{ key, part, decision: "rejected" as const }] : []
+    })
+  )
+}
+
+/** Opens parts of a run again, as if nobody had decided on them. */
+export const reopen = (run: RunRecord, parts: readonly { key: string; part: ReviewPart }[]): RunRecord => ({
+  ...run,
+  results: run.results.map((result) =>
+    parts.reduce(
+      (left, { key, part }) => (key === result.key ? setPart(left, part, null, left.heldApprovals ?? []) : left),
+      result
+    )
+  )
+})
 
 /**
  * Works out what a run says from what each person decided. A picture that anyone rejects is rejected, and one that someone
@@ -190,26 +195,33 @@ export function findVerdict(run: RunRecord, own: DecisionsByKey): RunAnswer["ver
 export const hasRejected = (own: DecisionsByKey) =>
   Object.values(own).some(({ image, violations }) => image === "rejected" || violations === "rejected")
 
-/** Marking a rejected picture as flaky takes the rejection back. Nobody has to say that again. */
-export function dropExcused({ answers = [], results }: RunRecord): readonly RunAnswer[] {
-  const excused = new Set(
-    results.flatMap(({ key, decisions, isFlaky }) => (isFlaky && decisions.image === null ? [key] : []))
+/** Marking a rejected picture as flaky takes the rejection back, for everyone who said it. Nobody has to say that again. */
+export function dropRejections<Answer extends Pick<RunAnswer, "decisions">>(
+  answer: Answer,
+  keys: ReadonlySet<string>
+): Answer {
+  return {
+    ...answer,
+    decisions: mapValues(answer.decisions, (own, key) =>
+      own.image === "rejected" && keys.has(key) ? omit(own, ["image"]) : own
+    )
+  }
+}
+
+/** Records how stories fail now, once someone whose word counts has accepted that. */
+export const acceptFailures = ({ results }: RunRecord, counted: readonly RunAnswer[]): StoryResult[] =>
+  results.map((result) =>
+    canRecordFailure(result) && counted.some(({ decisions }) => decisions[result.key]?.failure)
+      ? { ...result, decisions: { ...result.decisions, failure: "accepted" } }
+      : result
   )
 
-  return answers.map((answer) =>
-    answer.isOpinion
-      ? answer
-      : {
-          ...answer,
-          decisions: Object.fromEntries(
-            Object.entries(answer.decisions).map(([key, { image, ...own }]) => [
-              key,
-              image === undefined || (image === "rejected" && excused.has(key)) ? own : { ...own, image }
-            ])
-          )
-        }
+/** Whether nothing in a run is left to decide, whatever the decisions are. */
+export const isDecided = ({ results }: RunRecord) =>
+  results.every(
+    (result) =>
+      isFailing(result) || PARTS.every((part) => !needsReview(result, part) || result.decisions[part] !== null)
   )
-}
 
 /** Whether everything in a run is approved, so that nothing holds it up anymore. */
 export const isAllApproved = (run: RunRecord) => run.results.every(isApproved) && canPass(run)
@@ -225,6 +237,9 @@ const isApproved = (result: StoryResult) =>
 /** Whether an approval is in the baselines. */
 const isSaved = ({ decisions, heldApprovals = [] }: StoryResult, part: ReviewPart) =>
   decisions[part] === "accepted" && !heldApprovals.includes(part)
+
+const isApprovedBy = (answers: readonly RunAnswer[], key: string, part: ReviewPart) =>
+  answers.some(({ decisions }) => decisions[key]?.[part] === "accepted")
 
 const isOwned = (answers: readonly RunAnswer[], key: string, part: ReviewPart) =>
   answers.some(({ decisions }) => decisions[key]?.[part] !== undefined)

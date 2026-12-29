@@ -1,5 +1,5 @@
 import { CommandError } from "@better-apps/refracto/commandError"
-import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
+import type { OwnDecisions, RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { z } from "zod"
 import { findRunId, missingRun } from "./findRun.ts"
 import type { DashboardProject } from "./openDashboard.ts"
@@ -17,9 +17,12 @@ const reviewerSchema = z.object({
 
 export type Reviewer = z.infer<typeof reviewerSchema>
 
+const decisionSchema = z.enum(["accepted", "rejected"]).optional()
+
 const savedRunSchema = z.object({
   // The dashboard has checked the whole run before it saved it. Only the ID becomes the name of a folder here.
   run: z.custom<RunRecord>((value) => namedSchema.safeParse(value).success).nullable(),
+  mine: z.record(z.string(), z.object({ image: decisionSchema, violations: decisionSchema })).nullable(),
   outcome: z.string(),
   replacedBy: z.string().nullable(),
   reviewers: z.array(reviewerSchema)
@@ -27,6 +30,11 @@ const savedRunSchema = z.object({
 
 export interface DashboardRunRecord {
   run: RunRecord
+  /**
+   * What the signed-in person decided themself, by the key of each result. The run can also show what others decided. Null
+   * where a run only has one answer, which the run shows.
+   */
+  mine: Readonly<Record<string, Pick<OwnDecisions, "image" | "violations">>> | null
   outcome: string
   /** The newest run of the branch, for a run that it replaced. */
   replacedBy: string | null

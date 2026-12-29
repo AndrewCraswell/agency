@@ -30,7 +30,8 @@ const beforeReview: Required<BeforeReview> = {
   review: review("before"),
   results: {},
   personId: "user_1",
-  answer: answer("answered-before")
+  answer: answer("answered-before"),
+  unowned: {}
 }
 
 const full: RunRecord = {

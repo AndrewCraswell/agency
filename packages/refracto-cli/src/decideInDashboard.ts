@@ -10,7 +10,7 @@ import {
 } from "@better-apps/refracto/engine/gate"
 import { plural } from "@better-apps/refracto/plural"
 import type { ReviewSubmission, Verdict } from "@better-apps/refracto/review/model"
-import { isEqual, uniq } from "es-toolkit"
+import { uniq } from "es-toolkit"
 import {
   checkNames,
   findByName,
@@ -45,6 +45,7 @@ export interface RejectFlags extends DecisionFlags {
 interface OpenRun {
   dashboard: DashboardProject
   run: RunRecord
+  mine: DashboardRunRecord["mine"]
   /** The options that name exactly this run in the next command, with a space in front. */
   options: string
   json: boolean
@@ -67,7 +68,8 @@ export async function approveThere(
   const chosen = selected.filter((result) => needsReview(result, "image"))
   const flaky = selected.filter(isSetAside)
 
-  if (chosen.some(({ decisions }) => decisions.image !== "accepted")) {
+  // What someone else approved doesn't count as this person's answer.
+  if (chosen.some((result) => findOwn(open, result, "image") !== "accepted")) {
     await sendReview(open, { verdicts: giveVerdict(chosen, "approved") })
   }
 
@@ -92,7 +94,7 @@ export async function rejectThere(
   const chosen = selected.filter((result) => needsReview(result, "image") || needsReview(result, "violations"))
   const note = flags.note?.trim() ?? ""
 
-  if (note !== "" || chosen.some(isRejectionOpen)) {
+  if (note !== "" || chosen.some((result) => isRejectionOpen(open, result))) {
     await sendReview(open, { verdicts: giveVerdict(chosen, "rejected"), note })
   }
 
@@ -111,11 +113,16 @@ export async function takeBackThere(
   keys: KeyStore = systemKeys
 ): Promise<void> {
   const open = await openRun(null, flags, keys)
-  const before = new Map(open.run.results.map(({ key, decisions }) => [key, decisions]))
   await send(open, "review", { method: "DELETE", body: {} })
   const after = await load(open)
-  // An optional reviewer who asked for changes decided on nothing, so nothing changes.
-  const changed = (after?.run ?? open.run).results.filter(({ key, decisions }) => !isEqual(before.get(key), decisions))
+  const parts: readonly ReviewPart[] = ["image", "violations"]
+
+  // The run can now also look different where only someone else has decided.
+  const changed = open.run.results.filter((result) => {
+    const next = after?.run.results.find(({ key }) => key === result.key)
+
+    return after && next && parts.some((part) => findOwn(open, result, part) !== findOwn(after, next, part))
+  })
 
   await report(
     open,
@@ -128,11 +135,15 @@ export async function takeBackThere(
   )
 }
 
+/** What this person decided, which can be something else than what the run shows. */
+const findOwn = ({ mine }: Pick<OpenRun, "mine">, { key, decisions }: StoryResult, part: ReviewPart) =>
+  mine ? (mine[key]?.[part] ?? null) : decisions[part]
+
 /** Whether a rejection changes something. Someone can take back only a part of it, so each part counts. */
-function isRejectionOpen(result: StoryResult): boolean {
+function isRejectionOpen(open: OpenRun, result: StoryResult): boolean {
   const parts: readonly ReviewPart[] = ["image", "violations"]
 
-  return parts.some((part) => needsReview(result, part) && result.decisions[part] !== "rejected")
+  return parts.some((part) => needsReview(result, part) && findOwn(open, result, part) !== "rejected")
 }
 
 /** Ignores new accessibility issues of a run in the dashboard. */
@@ -221,7 +232,7 @@ async function openRun(
   }
 
   const dashboard = await openDashboard(project ?? readProjectOfRun(name), keys)
-  const { run, outcome, replacedBy } = await wait("Getting the run", loadDashboardRun(dashboard, name))
+  const { run, mine, outcome, replacedBy } = await wait("Getting the run", loadDashboardRun(dashboard, name))
 
   if (outcome === "closed") {
     throw new CommandError("The pull request of this run was merged or closed, so nobody has to review it anymore.", {
@@ -237,14 +248,15 @@ async function openRun(
     })
   }
 
-  return { dashboard, run, json, options: repeatRun(run.id, { run: name, project }) }
+  return { dashboard, run, mine, json, options: repeatRun(run.id, { run: name, project }) }
 }
 
 const findNamed = ({ run, options }: OpenRun, names: readonly string[]) =>
   findByName(run.results, names, { run: "This run", options })
 
 /** Fails for a story that nobody can approve, before anything is saved. */
-function checkApproval(selected: readonly StoryResult[], { options }: OpenRun): void {
+function checkApproval(selected: readonly StoryResult[], open: OpenRun): void {
+  const { options } = open
   const failed = selected.find((result) => hasNewFailure(result) || hasFailedAccessibility(result))
 
   if (failed) {
@@ -257,7 +269,10 @@ function checkApproval(selected: readonly StoryResult[], { options }: OpenRun): 
 
   const withIssue = selected.find(
     (result) =>
-      needsReview(result, "image") && needsReview(result, "violations") && result.decisions.violations !== "accepted"
+      needsReview(result, "image") &&
+      needsReview(result, "violations") &&
+      // One reason to ignore an issue is enough for everyone.
+      (findOwn(open, result, "violations") ?? result.decisions.violations) !== "accepted"
   )
 
   if (withIssue) {

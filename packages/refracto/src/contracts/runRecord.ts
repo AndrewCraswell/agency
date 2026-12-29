@@ -196,12 +196,17 @@ export interface RunAnswer extends RunReview {
 export interface OwnDecisions {
   image?: Decision
   violations?: Decision
+  /** Only in the first run of a project, where the way that a story fails can be recorded. */
+  failure?: "accepted"
   /** Why they ignore each new violation, by rule. */
   ignoreReasons?: IgnoreReasons
 }
 
 /** What a story's result says about decisions. */
 export type StoryDecisions = Pick<StoryResult, "decisions" | "heldApprovals" | "ignoreReasons">
+
+/** The approved parts of each result, by its key. */
+export type UnownedApprovals = Readonly<Record<string, readonly ("image" | "violations")[]>>
 
 /** How a run was before someone reviewed it, so that they can take the review back. */
 export interface BeforeReview {
@@ -213,6 +218,8 @@ export interface BeforeReview {
   personId?: string
   /** What the same person had answered before. Someone else can have answered in between. */
   answer?: RunAnswer
+  /** What was approved without anyone's answer, such as before several people could review the run. */
+  unowned?: UnownedApprovals
 }
 
 /** The width and height of pictures in pixels, by hash. */

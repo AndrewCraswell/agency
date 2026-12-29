@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vite-plus/test"
 import type { Decision, RunRecord } from "../contracts/runRecord.ts"
-import { changedCards } from "../fixtures/changedCards.ts"
-import { canTakeBack, saveAnswer, saveSettled, settle, takeAnswerBack, type Asked } from "./answers.ts"
-import { saveFlakyMark, type ReviewDecision } from "./decisions.ts"
+import { BROKEN, changedCards } from "../fixtures/changedCards.ts"
+import {
+  canTakeBack,
+  saveAnswer,
+  saveSettled,
+  saveSharedFlakyMark,
+  settle,
+  takeAnswerBack,
+  type Asked
+} from "./answers.ts"
+import { saveReview, type ReviewDecision } from "./decisions.ts"
 
 const OLD = { card: "old", icon: "old" }
 const NEW = { card: "new", icon: "new" }
@@ -38,7 +46,8 @@ async function prepare(...asked: readonly Asked[]) {
       ),
     takeBack: (personId: string) => takeAnswerBack(records, run, run, { personId, asked }),
     settle: async (next: readonly Asked[]) => saveSettled(records, run, run, next),
-    markFlaky: (storyId: string) => saveFlakyMark(records, run, { storyIds: [storyId], isFlaky: true }, run),
+    markFlaky: (storyId: string) =>
+      saveSharedFlakyMark(records, run, { storyIds: [storyId], isFlaky: true }, run, asked),
     readVerdicts: async () =>
       Object.fromEntries(((await load()).answers ?? []).map(({ personId, verdict }) => [personId, verdict]))
   }
@@ -181,6 +190,92 @@ describe("a run with several reviewers", () => {
 
     await answer("ben", ALL)
     expect(await readImages()).toEqual(NEW)
+  })
+
+  it("still waits for a required reviewer when the last rejected picture is marked as flaky", async () => {
+    const { answer, load, markFlaky, readImages } = await prepare(required("ada"), required("ben"))
+    await answer("ada", { card: "rejected" })
+    await answer("ben", ALL)
+    await markFlaky("card")
+
+    expect(await readImages()).toEqual(OLD)
+    expect((await load()).review).toBeNull()
+
+    await answer("ada", { icon: "accepted" })
+    expect(await readImages()).toEqual(NEW)
+  })
+
+  it("waits for its reviewers after a mark, also when someone reviewed it before they were asked", async () => {
+    const { records, run, readImages } = await changedCards()
+    const review = { reviewer: { name: "Mona", email: "" }, submittedAt: "2026-01-01T00:00:00Z", note: "" }
+    await saveReview(records, run, toDecisions({ card: "rejected", icon: "accepted" }), review, run)
+    const mark = { storyIds: ["card"], isFlaky: true }
+
+    const waiting = await saveSharedFlakyMark(records, run, mark, run, [required("ada")])
+    expect(waiting.review).toBeNull()
+    expect(await readImages()).toEqual(OLD)
+  })
+
+  it("ends the wait when a picture that someone rejected is marked as flaky", async () => {
+    const { answer, load, markFlaky, readImages } = await prepare(required("ada"), required("ben"))
+    await answer("ada", { card: "rejected", icon: "accepted" })
+    await answer("ben", { icon: "accepted", card: "accepted" })
+    expect(await readImages()).toEqual(OLD)
+
+    await markFlaky("card")
+    expect(await readImages()).toEqual(NEW)
+    expect((await load()).review).not.toBeNull()
+    expect(canTakeBack(await load(), "ben")).toBe(false)
+  })
+
+  it("ends the wait when the last person approves and records how a story fails", async () => {
+    const { records, run, readImages } = await changedCards(["card", "icon"], { hasFailure: true })
+    const asked = [required("ada"), required("ben")]
+    const recorded: ReviewDecision = { key: `${BROKEN}/default`, part: "failure", decision: "accepted" }
+    const review = (name: string) => ({ reviewer: { name, email: "" }, submittedAt: "2026-01-01T00:00:00Z", note: "" })
+    await saveAnswer(records, run, toDecisions(ALL), review("ada"), run, { personId: "ada", asked })
+    expect(await readImages()).toMatchObject(OLD)
+
+    const saved = await saveAnswer(records, run, [...toDecisions(ALL), recorded], review("ben"), run, {
+      personId: "ben",
+      asked
+    })
+
+    expect(saved.answers).toMatchObject([
+      { personId: "ada", verdict: "approved" },
+      { personId: "ben", verdict: "approved" }
+    ])
+    expect(saved.review).toMatchObject({ reviewer: { name: "ben" } })
+    expect(await readImages()).toMatchObject(NEW)
+    expect((await records.loadBaselines(run))?.entries[`${BROKEN}/default`]?.failure).toBeDefined()
+  })
+
+  it("keeps an older review when an optional reviewer rejects something twice", async () => {
+    const { records, run, readImages } = await changedCards()
+    const review = { reviewer: { name: "Mona", email: "" }, submittedAt: "2026-01-01T00:00:00Z", note: "" }
+    const asked = [optional("ada")]
+    await saveReview(records, run, toDecisions(ALL), review, run)
+    await saveAnswer(records, run, toDecisions({ card: "rejected" }), review, run, { personId: "ada", asked })
+
+    const saved = await saveAnswer(records, run, toDecisions({ icon: "rejected" }), review, run, {
+      personId: "ada",
+      asked
+    })
+
+    expect(saved.review).toEqual(review)
+    expect(await readImages()).toEqual(NEW)
+  })
+
+  it("leaves nothing approved when both people take back what they said", async () => {
+    const { answer, load, readImages, takeBack } = await prepare(optional("ada"))
+    await answer("ada", ALL)
+    await answer("cleo", { card: "rejected" })
+    await answer("ada", { icon: "rejected" })
+    await takeBack("ada")
+    await takeBack("cleo")
+
+    expect(await readImages()).toEqual(OLD)
+    expect((await load()).review).toBeNull()
   })
 
   it("ends the wait when nobody has to answer anymore", async () => {

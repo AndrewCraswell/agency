@@ -1,13 +1,24 @@
 import { describe, expect, it } from "vite-plus/test"
 import type { Decision, RunRecord } from "../contracts/runRecord.ts"
-import { changedCards } from "../fixtures/changedCards.ts"
-import { canTakeBack, saveAnswer, saveSettled, settle, takeAnswerBack, type Asked } from "./answers.ts"
+import { createChance, type Chance } from "../fixtures/chance.ts"
+import { BROKEN, changedCards } from "../fixtures/changedCards.ts"
+import {
+  canTakeBack,
+  saveAnswer,
+  saveSettled,
+  saveSharedFlakyMark,
+  settle,
+  takeAnswerBack,
+  type Asked
+} from "./answers.ts"
+import { passes } from "./gate.ts"
 
 const PEOPLE = ["ada", "ben", "cleo"]
 const PICTURES = ["card", "icon", "menu"]
 const ORDERS = 1000
 const STEPS = 14
 
+/** What someone says about each picture. For the story that fails, it is whether to record how it does. */
 type Choices = Readonly<Record<string, Decision>>
 
 interface Answered {
@@ -20,30 +31,17 @@ interface Expected {
   said: Map<string, Choices>
   /** Whoever decided last, and what they had said before that. */
   last: Answered | null
+  /** What was in the baselines before that. */
+  savedBefore: ReadonlySet<string>
+  flaky: Set<string>
+  /** No longer flaky, but approved while they were. What is in the baselines counts for everyone. */
+  settled: Set<string>
 }
-
-/** The same numbers for the same seed, so that a failure can be repeated. */
-function createChance(seed: number) {
-  let state = seed + 1
-
-  const next = () => {
-    state = (state * 48_271) % 2_147_483_647
-
-    return state / 2_147_483_647
-  }
-
-  return {
-    happens: (share: number) => next() < share,
-    pick: <T>(from: readonly T[]) => from[Math.floor(next() * from.length)]!
-  }
-}
-
-type Chance = ReturnType<typeof createChance>
 
 const says = (choices: Choices | undefined, decision: Decision) => Object.values(choices ?? {}).includes(decision)
 
 /** Whether everyone who has to approve has last approved every picture. */
-function isAgreed({ said }: Expected, asked: readonly Asked[], pictures: readonly string[]): boolean {
+function isAgreed({ said, flaky, settled }: Expected, asked: readonly Asked[], pictures: readonly string[]): boolean {
   const approves = (id: string, picture: string) => said.get(id)?.[picture] === "accepted"
   const optional = asked.flatMap(({ personId, isOptional }) => (isOptional ? [personId] : []))
   const needed = asked.flatMap(({ personId, isOptional }) => (isOptional ? [] : [personId]))
@@ -51,10 +49,15 @@ function isAgreed({ said }: Expected, asked: readonly Asked[], pictures: readonl
   const counting = PEOPLE.filter((id) => !optional.includes(id) || !says(said.get(id), "rejected"))
 
   return (
+    needed.every((id) => said.has(id)) &&
+    counting.some((id) => said.has(id)) &&
     !counting.some((id) => says(said.get(id), "rejected")) &&
-    // While nobody has to answer, one approval of each picture is enough.
-    pictures.every((picture) =>
-      needed.length > 0 ? needed.every((id) => approves(id, picture)) : counting.some((id) => approves(id, picture))
+    // While nobody has to answer, one approval of each picture is enough. A flaky one needs none.
+    pictures.every(
+      (picture) =>
+        flaky.has(picture) ||
+        settled.has(picture) ||
+        (needed.length > 0 ? needed.every((id) => approves(id, picture)) : counting.some((id) => approves(id, picture)))
     )
   )
 }
@@ -66,7 +69,13 @@ function chooseReviewers(chance: Chance): readonly Asked[] {
   return chance.happens(0.2) ? asked.slice(1) : asked
 }
 
-const chooseDecisions = (chance: Chance, pictures: readonly string[]): Choices => {
+function chooseDecisions(chance: Chance, pictures: readonly string[], recordsFailure = false): Choices {
+  const choices = choosePictures(chance, pictures)
+
+  return recordsFailure ? { ...choices, [BROKEN]: "accepted" } : choices
+}
+
+const choosePictures = (chance: Chance, pictures: readonly string[]): Choices => {
   if (chance.happens(0.4)) {
     return Object.fromEntries(pictures.map((picture) => [picture, "accepted"]))
   }
@@ -77,8 +86,8 @@ const chooseDecisions = (chance: Chance, pictures: readonly string[]): Choices =
   return Object.fromEntries(some.map((picture) => [picture, chance.happens(0.65) ? "accepted" : "rejected"]))
 }
 
-async function prepare(pictures: readonly string[]) {
-  const { records, run, readImages } = await changedCards(pictures)
+async function prepare(pictures: readonly string[], hasFailure = false) {
+  const { records, run, readImages } = await changedCards(pictures, { hasFailure })
   const load = async (): Promise<RunRecord> => (await records.loadRun(run.id))!
 
   return {
@@ -88,7 +97,10 @@ async function prepare(pictures: readonly string[]) {
       saveAnswer(
         records,
         run,
-        Object.entries(choices).map(([story, decision]) => ({ key: `${story}/default`, part: "image", decision })),
+        Object.entries(choices).map(([story, decision]) => ({
+          key: `${story}/default`,
+          ...(story === BROKEN ? { part: "failure", decision: "accepted" } : { part: "image", decision })
+        })),
         {
           reviewer: { name: personId, email: `${personId}@example.com` },
           submittedAt: "2026-01-01T00:00:00.000Z",
@@ -98,6 +110,10 @@ async function prepare(pictures: readonly string[]) {
         { personId, asked }
       ),
     takeBack: (personId: string, asked: readonly Asked[]) => takeAnswerBack(records, run, run, { personId, asked }),
+    markFlaky: (storyId: string, isFlaky: boolean, asked: readonly Asked[]) =>
+      saveSharedFlakyMark(records, run, { storyIds: [storyId], isFlaky }, run, asked),
+    /** Whether the baselines say how the story fails. */
+    isFailureSaved: async () => (await records.loadBaselines(run))?.entries[`${BROKEN}/default`]?.failure !== undefined,
     settle: (asked: readonly Asked[]) => saveSettled(records, run, run, asked)
   }
 }
@@ -129,14 +145,51 @@ function expectTakenBack(expected: Expected, personId: string): void {
   }
 }
 
+/** A flaky picture needs no answer, and nobody's rejection of it counts anymore. */
+function expectMark({ said, last, flaky, settled }: Expected, picture: string, isSaved: boolean): void {
+  if (flaky.delete(picture)) {
+    if (isSaved) {
+      settled.add(picture)
+    }
+
+    return
+  }
+
+  flaky.add(picture)
+
+  const drop = (choices: Choices): Choices =>
+    choices[picture] === "rejected"
+      ? Object.fromEntries(Object.entries(choices).filter(([name]) => name !== picture))
+      : choices
+
+  for (const [id, choices] of said) {
+    said.set(id, drop(choices))
+  }
+
+  if (last?.choices) {
+    last.choices = drop(last.choices)
+  }
+}
+
 /** Plays one random order of answers. Returns what happened up to the first wrong result, or null when all was right. */
 async function play(seed: number): Promise<string | null> {
   const chance = createChance(seed)
   const pictures = chance.happens(0.5) ? PICTURES : PICTURES.slice(0, 2)
+  const hasFailure = chance.happens(0.3)
   const asked = chooseReviewers(chance)
-  const { answer, load, readImages, takeBack } = await prepare(pictures)
-  const expected: Expected = { said: new Map(), last: null }
+  const { answer, isFailureSaved, load, markFlaky, readImages, takeBack } = await prepare(pictures, hasFailure)
+
+  const expected: Expected = {
+    said: new Map(),
+    last: null,
+    flaky: new Set(),
+    settled: new Set(),
+    savedBefore: new Set()
+  }
+
   const story = [`asked: ${JSON.stringify(asked)}`]
+  /** Marked at some time, so that it could be approved without everyone. */
+  const marked = new Set<string>()
 
   for (let step = 0; step < STEPS; step += 1) {
     const personId = chance.pick(PEOPLE)
@@ -144,24 +197,72 @@ async function play(seed: number): Promise<string | null> {
 
     if (chance.happens(0.25) && canTakeBack(run, personId)) {
       story.push(`${personId} takes back`)
+      const before = await readImages()
+      const wasSaved = expected.last?.personId === personId ? expected.savedBefore : new Set<string>()
       await takeBack(personId, asked)
       expectTakenBack(expected, personId)
+      const after = await readImages()
+
+      // The rejection that goes had taken it out of the baselines, where it was approved while it was flaky.
+      for (const picture of marked) {
+        const isBack = wasSaved.has(picture) || before[picture] === "old"
+
+        if (isBack && after[picture] === "new" && !expected.flaky.has(picture)) {
+          expected.settled.add(picture)
+        }
+      }
+    } else if (chance.happens(0.15)) {
+      const picture = chance.pick(pictures)
+      story.push(`${picture} is ${expected.flaky.has(picture) ? "no longer " : ""}flaky`)
+      marked.add(picture)
+      const isKnown = !hasFailure || (await isFailureSaved())
+      const isDone = () => isAgreed(expected, asked, pictures) && (isKnown || acceptsFailure(expected, asked))
+      const wasDone = isDone()
+      await markFlaky(picture, !expected.flaky.has(picture), asked)
+      expectMark(expected, picture, (await readImages())[picture] === "new")
+
+      // Nobody can take back what the mark has settled.
+      if (isDone() && !wasDone) {
+        expected.last = null
+      }
     } else {
-      const choices = chooseDecisions(chance, pictures)
+      const choices = chooseDecisions(chance, pictures, hasFailure && chance.happens(0.3))
+
       story.push(`${personId} says ${JSON.stringify(choices)}`)
+      const before = await readImages()
+      const { last } = expected
       await answer(personId, choices, asked)
       expectAnswer(expected, asked, { personId, choices })
+
+      if (expected.last !== last) {
+        expected.savedBefore = new Set(pictures.filter((picture) => before[picture] === "new"))
+      }
     }
 
     const { answers = [], results, review } = await load()
     const images = await readImages()
 
-    const isApproved =
-      review !== null &&
-      results.every(({ decisions, heldApprovals }) => decisions.image === "accepted" && !heldApprovals) &&
-      pictures.every((picture) => images[picture] === "new")
+    // Someone took it back or rejected it, so everyone has to approve it again.
+    for (const picture of expected.settled) {
+      if (images[picture] !== "new") {
+        expected.settled.delete(picture)
+      }
+    }
 
-    if (isApproved !== isAgreed(expected, asked, pictures)) {
+    const isApproved = review !== null && results.every((result) => passes(result) && !result.heldApprovals)
+    // One person is enough to record how a story fails. That then stays like everything else in the baselines.
+    const isFailureKnown = !hasFailure || (await isFailureSaved())
+    const isAccepted = isFailureKnown || acceptsFailure(expected, asked)
+    const areSaved = pictures.every((picture) => expected.flaky.has(picture) || images[picture] === "new")
+    const isRight = isApproved === (isAgreed(expected, asked, pictures) && isAccepted)
+
+    // Nothing may stay in the baselines that nobody approves anymore.
+    const isBacked = pictures.every(
+      (picture) =>
+        images[picture] !== "new" || expected.settled.has(picture) || isApprovedByAnyone(expected, asked, picture)
+    )
+
+    if (!isRight || !isBacked || (isApproved && !(areSaved && isFailureKnown))) {
       const verdicts = answers.map(({ personId: id, verdict }) => `${id}: ${verdict}`)
 
       return [...story, `approved: ${isApproved}`, ...verdicts, JSON.stringify(images)].join("\n")
@@ -170,6 +271,20 @@ async function play(seed: number): Promise<string | null> {
 
   return null
 }
+
+const isApprovedByAnyone = ({ said }: Expected, asked: readonly Asked[], picture: string) =>
+  PEOPLE.some(
+    (id) =>
+      said.get(id)?.[picture] === "accepted" &&
+      !(asked.some(({ personId, isOptional }) => personId === id && isOptional) && says(said.get(id), "rejected"))
+  )
+
+const acceptsFailure = ({ said }: Expected, asked: readonly Asked[]) =>
+  PEOPLE.some(
+    (id) =>
+      said.get(id)?.[BROKEN] &&
+      !(asked.some(({ personId, isOptional }) => personId === id && isOptional) && says(said.get(id), "rejected"))
+  )
 
 describe("answers in any order", () => {
   it("approves a run as soon as everyone has last approved every picture, and never before", async () => {
@@ -194,7 +309,14 @@ describe("answers in any order", () => {
     for (let seed = 0; seed < ORDERS; seed += 1) {
       const chance = createChance(seed)
       const { answer, load, readImages, settle: end } = await prepare(pictures)
-      const expected: Expected = { said: new Map(), last: null }
+
+      const expected: Expected = {
+        said: new Map(),
+        last: null,
+        flaky: new Set(),
+        settled: new Set(),
+        savedBefore: new Set()
+      }
 
       for (let step = 0; step < 6; step += 1) {
         const answered = { personId: chance.pick(["ada", "ben"]), choices: chooseDecisions(chance, pictures) }

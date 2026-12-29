@@ -1,6 +1,6 @@
 import type { Checks } from "../checks.ts"
 import type { ListedRepository } from "../contracts/repositoryList.ts"
-import type { RunRecord } from "../contracts/runRecord.ts"
+import type { OwnDecisions, RunRecord } from "../contracts/runRecord.ts"
 import type { RepositoryFolder } from "./listFolders.ts"
 import type {
   Approver,
@@ -191,6 +191,11 @@ export interface FoundRuns {
 export interface SavedRun {
   /** Null while there are no results, or when it ended without any. */
   run: RunRecord | null
+  /**
+   * What the one who asks decided themself, by the key of each result. The run can also show what others decided. Null where
+   * a run only has one answer, which the run shows.
+   */
+  mine: Readonly<Record<string, OwnDecisions>> | null
   outcome: RunOutcome
   /** The newest run of the branch, for a run that it replaced. */
   replacedBy: string | null
