@@ -41,12 +41,12 @@ commands come once their server part is there. The table marks them.
 | See usage | `GET projects/:id/usage` | Works | None | `projects usage` |
 | Delete a project without runs | `DELETE projects/:id` | Works | None | `projects delete <project>` |
 | Change its name, folder, or teams | In work | In work | None | `projects edit` |
-| See, create, rename, and delete a team | `GET teams`, `POST teams`, `GET`, `PATCH`, and `DELETE teams/:id` | Works | None | `teams`, `teams show`, `teams create`, `teams rename`, `teams delete` |
-| Add people to a team, or take one out | `POST teams/:id/people`, `DELETE teams/:id/people/:person` | Works | None | `teams add`, `teams remove` |
+| See, create, rename, and delete a team | `GET teams`, `POST teams`, `GET`, `PATCH`, and `DELETE teams/:id` | Works | `teams`, `teams show`, `teams create`, `teams rename`, `teams delete` | The same |
+| Add people to a team, or take one out | `POST teams/:id/people`, `DELETE teams/:id/people/:person` | Works | `teams add`, `teams remove` | The same |
 | Give a team a project, or take it away | `POST teams/:id/projects`, `DELETE teams/:id/projects/:project` | Works | None | `projects edit --team` |
-| See people | `GET organization/people`, `GET people?text=` | Works | None | `people`, `--find`, `people show` |
-| Invite someone, or send the email again | `POST organization/people`, `POST organization/people/:id/invitation` | Works | None | `people invite <email>` |
-| Change someone's role and teams, or remove them | `PATCH` and `DELETE organization/people/:id` | Works | None | `people edit`, `people remove` |
+| See people | `GET organization/people`, `GET people?text=` | Works | `people`, `--find` | The same |
+| Invite someone, or send the email again | `POST organization/people`, `POST organization/people/:id/invitation` | Works | `people invite <emails>` | The same |
+| Change someone's role and teams, or remove them | `PATCH` and `DELETE organization/people/:id` | Works | `people edit`, `people remove` | The same |
 
 The addresses of teams and people start with the project, such as `/projects/<id>/api/teams`. So a command needs one
 project of the organization to find them.
@@ -394,7 +394,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Built |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Built. Taking a review back still has no server |
-| 8 | `projects`, `organizations`, `teams`, and `people` | Waits for 6. The server parts for teams and people are built |
+| 8 | `teams` and `people`, then `projects` and `organizations` | `teams` and `people` are built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
 
 `init` came with the onboarding, and is built.

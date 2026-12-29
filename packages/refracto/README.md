@@ -87,6 +87,8 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | `refracto logout`                | Signs out on this computer                                                              |
 | `refracto whoami`                | Says who is signed in                                                                   |
 | `refracto connect`               | [Connects your GitHub account](#connect-github), so you can approve                     |
+| `refracto teams`                 | [Lists the teams](#manage-teams-and-people), or shows, creates, and changes one         |
+| `refracto people`                | [Lists the people](#manage-teams-and-people), or invites, changes, and removes them     |
 | `refracto failures`              | Lists the stories that [already fail on main](#stories-that-already-fail-on-main)       |
 | `refracto failures record`       | Records them, so that they don't block other branches                                   |
 | `refracto ci build`              | Only builds the Storybook, into `.refracto/storybook`                                   |
@@ -502,6 +504,41 @@ With `--json`, they print the same fields as for a run on your computer, and the
 
 The decision is saved even when `state`, `left`, and `approvalsWait` are `null`. Then the dashboard only didn't answer
 how the run stands now.
+
+### Manage teams and people
+
+These commands are about the organization that has the project of this folder. In another folder, `--project` names one
+of its projects. Everyone in the organization can look, and only admins can change something. You can always take
+yourself out of a team.
+
+| Command                                 | What it does                                                          |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| `refracto teams`                        | Lists the teams. `--find` takes a part of the name                    |
+| `refracto teams show <team>`            | Shows who is in a team, and which projects it has                     |
+| `refracto teams create <name>`          | Creates a team                                                        |
+| `refracto teams rename <team> <name>`   | Gives a team another name                                             |
+| `refracto teams delete <team>`          | Deletes a team. Its people and projects stay                          |
+| `refracto teams add <team> <people>`    | Adds people to a team                                                 |
+| `refracto teams remove <team> <people>` | Takes people out of a team                                            |
+| `refracto people`                       | Lists the people, the guests, and who is invited                      |
+| `refracto people invite <emails>`       | Invites people by email. Someone who is invited already gets it again |
+| `refracto people edit <person>`         | Changes someone's role or teams                                       |
+| `refracto people remove <person>`       | Removes someone, or takes their invitation back                       |
+
+A team goes by its name, and a person by email address or name. When one name is wrong, nothing changes.
+
+- `teams delete --open-to admins` or `--open-to everyone` says who can open the projects that only this team has. The
+  command stops and asks for it when there are any.
+- `people invite --role <role>` takes `admin`, `reviewer`, or `viewer`. Without it, people become reviewers.
+- `people invite --teams "Design, Web platform"` puts them into teams. In `people edit`, it names all teams they are in
+  from now on.
+- `people invite --guest` lets someone into the one project, and not into the organization. `people edit --member` makes
+  a guest a member.
+
+`teams --json` has the `id`, the `name`, `mine`, the `peopleCount`, the `projectCount`, and `allProjects` for each team.
+A team with every project has no `projectCount`. `people --json` has the `state` of each person, which is `member`,
+`guest`, or `invited`, and `invitationEndsAt` for those who are invited. `guestOf` is the only project that a guest can
+open.
 
 ## Use it from a script
 

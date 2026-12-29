@@ -1,20 +1,20 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { fullTerminal, otherTerminals } from "../fixtures/terminals.ts"
 import type { Terminal as TerminalType } from "../terminal/terminal.ts"
-import { drawComponents, type ComponentsView } from "./drawComponents.ts"
+import { drawGroups, type GroupsView } from "./drawGroups.ts"
 import { Terminal } from "./Terminal.tsx"
 
 /** Shows what `refracto components` prints in a terminal. */
-interface ComponentsProps extends Partial<ComponentsView> {
+interface ComponentsProps extends Partial<GroupsView> {
   terminal: TerminalType
 }
 
-const view: ComponentsView = {
-  project: "Contoso web UI",
+const view: GroupsView = {
+  title: "Contoso web UI",
   groups: [
     {
       name: "Inputs",
-      components: [
+      rows: [
         {
           name: "Button",
           details: ["14 stories", "changed 2 hours ago"],
@@ -30,7 +30,7 @@ const view: ComponentsView = {
     },
     {
       name: "Overlays",
-      components: [
+      rows: [
         {
           name: "Dialog",
           details: ["11 stories", "changed yesterday"],
@@ -51,7 +51,7 @@ const meta = {
   title: "Screens/Components",
   args: { terminal: { ...fullTerminal, rows: 20 } },
   render: ({ terminal, ...changes }) => (
-    <Terminal text={drawComponents({ ...view, ...changes }, terminal)} terminal={terminal} />
+    <Terminal text={drawGroups({ ...view, ...changes }, terminal)} terminal={terminal} />
   )
 } satisfies Meta<ComponentsProps>
 

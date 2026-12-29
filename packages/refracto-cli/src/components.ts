@@ -9,7 +9,7 @@ import { findTextStream, print, printJson } from "./output.ts"
 import { askProject, openDashboard, picturesIn, type DashboardProject } from "./project/openDashboard.ts"
 import { repeatOption, repeatProject } from "./repeatOption.ts"
 import { drawComponent } from "./screens/drawComponent.ts"
-import { drawComponents } from "./screens/drawComponents.ts"
+import { drawGroups } from "./screens/drawGroups.ts"
 import type { Row } from "./screens/drawRows.ts"
 import { systemKeys } from "./signIn/keyStore.ts"
 import { readTerminal } from "./terminal/readTerminal.ts"
@@ -97,10 +97,10 @@ export async function listComponents(flags: ComponentsFlags, { keys, now }: type
   const [first] = components
 
   const view = {
-    project: firstLine(dashboard.project.name),
+    title: firstLine(dashboard.project.name),
     groups: [...Map.groupBy(components, ({ kind }) => kind)].map(([kind, members]) => ({
       name: firstLine(kind),
-      components: members.map((component) => describeRow(component, now()))
+      rows: members.map((component) => describeRow(component, now()))
     })),
     empty: all.length === 0 ? "No components yet" : "No components like this",
     next: first
@@ -113,7 +113,7 @@ export async function listComponents(flags: ComponentsFlags, { keys, now }: type
       : []
   }
 
-  print(drawComponents(view, terminal))
+  print(drawGroups(view, terminal))
 }
 
 /** Shows one component: how it looks, its stories, and how it changed. */

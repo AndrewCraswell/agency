@@ -24,3 +24,20 @@ export const PROJECT = {
   valueHint: "project",
   description: "The name or ID of a project, if it isn't the one of this folder"
 } as const
+
+/** The organization follows from one of its projects. */
+export const ORGANIZATION_OF = {
+  type: "string",
+  valueHint: "project",
+  description: "The name or ID of a project in the organization, if it isn't the one of this folder"
+} as const
+
+/** What someone can do in an organization, from the most to the least. */
+export const ROLES = ["admin", "reviewer", "viewer"] as const
+
+export type Role = (typeof ROLES)[number]
+
+/** Who can open the projects that only a deleted team had. */
+export const OPENS_TO = ["admins", "everyone"] as const
+
+export type OpensTo = (typeof OPENS_TO)[number]

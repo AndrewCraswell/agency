@@ -9,7 +9,7 @@ type Sent = boolean | number | string | null | undefined | readonly Sent[] | { r
 const problemSchema = z.object({ message: z.string(), code: z.enum(["failed", "notAnswering", "notBuilt"]) })
 
 export interface DashboardQuestion {
-  method?: "DELETE" | "GET" | "POST" | "PUT"
+  method?: "DELETE" | "GET" | "PATCH" | "POST" | "PUT"
   token?: string
   /** The person's connections, as `CONNECTIONS_HEADER` wants them. */
   connections?: string

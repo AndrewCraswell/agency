@@ -2,6 +2,7 @@
 export type ErrorCode =
   | "cannotPush"
   | "codeExpired"
+  | "choiceNeeded"
   | "commandNeeded"
   | "connectionExpired"
   | "dashboardNotAnswering"
@@ -16,6 +17,7 @@ export type ErrorCode =
   | "notConnected"
   | "noRun"
   | "projectNeeded"
+  | "personNotFound"
   | "projectNotFound"
   | "componentNotFound"
   | "reasonNeeded"
@@ -28,6 +30,7 @@ export type ErrorCode =
   | "signInNeeded"
   | "storybookNeeded"
   | "storyNotFound"
+  | "teamNotFound"
   | "terminalNeeded"
   | "tooManyTries"
   | "unexpectedName"
