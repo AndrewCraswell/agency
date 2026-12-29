@@ -175,6 +175,37 @@ it("draws a video and its controls the same, whatever the video did before", asy
   }
 })
 
+it("shows the first frame of every video on a page that is slow to draw", async () => {
+  const [columns, rows, size] = [8, 6, 40]
+
+  // The shadows take the browser longer than a frame, and only come once every video is on the screen. The videos stop at
+  // different moments, so that some do so while their last frame is still on its way there.
+  const { capture } = await openStories(
+    {
+      slow: `document.body.style.margin = 0
+        root.style.cssText = "width: ${columns * size}px; line-height: 0"
+        root.innerHTML = "<video width='${size}' height='${size}' style='object-fit: fill' src='colors.webm' muted loop></video>".repeat(${columns * rows})
+        await Promise.all([...root.children].map(async (video, index) => {
+          await new Promise((resolve) => video.addEventListener("loadeddata", resolve, { once: true }))
+          video.currentTime = index / 50
+          await video.play()
+        }))
+        await pause(300)
+        root.style.filter = "drop-shadow(0 0 40px #0001) ".repeat(3)
+        await pause(300)`
+    },
+    { files }
+  )
+
+  const taken = await capture("slow")
+
+  const colors = Array.from({ length: columns * rows }, (_, index) =>
+    colorAt(taken, ((index % columns) + 0.5) * size, (Math.floor(index / columns) + 0.5) * size)
+  )
+
+  expect(colors).toEqual(colors.map(() => red))
+})
+
 it("lets a play function start a video and wait for its events", async () => {
   const captureTwice = await openTwice({
     plays: `${show("src='colors.webm' muted")}
