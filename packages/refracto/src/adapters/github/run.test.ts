@@ -42,6 +42,13 @@ async function watch() {
   return { ...github, watcher: watchGithubRun(run, { ...github.api, pollMs: 5 }) }
 }
 
+it("calls a merged pull request by its own title", () => {
+  const message = "Merge pull request #215 from shop/buttons\n\nBigger buttons"
+  const merged = { ...event.workflow_run, head_commit: { ...event.workflow_run.head_commit, message } }
+
+  expect(readGithubRun({ ...event, workflow_run: merged }).title).toBe("Bigger buttons")
+})
+
 it("waits for an artifact, and asks in a way that GitHub doesn't count", async () => {
   const { artifacts, trouble, watcher } = await watch()
   const found = watcher.waitForArtifact("storybook")

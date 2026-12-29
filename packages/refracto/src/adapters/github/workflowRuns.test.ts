@@ -51,7 +51,7 @@ const runWith = (changes: RunChanges = {}): Answer => ({
 
 const tip = (name: string, committedDate: string) => ({
   name,
-  target: { messageHeadline: `Change ${name}`, committedDate, author: { name: "Ada", email: "ada@example.com" } }
+  target: { message: `Change ${name}\n\nMore.`, committedDate, author: { name: "Ada", email: "ada@example.com" } }
 })
 
 const push = (branch: string, type = "push") => ({ activity_type: type, ref: `refs/heads/${branch}` })

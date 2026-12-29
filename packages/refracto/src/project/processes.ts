@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process"
+import { readCommitTitle } from "../commitTitle.ts"
 import type { Author } from "../contracts/runRecord.ts"
 
 const OUTPUT_LIMIT = 8000
@@ -50,7 +51,7 @@ function quoteForWindows(text: string): string {
 export interface GitDetails {
   branch: string
   commit: string
-  /** The first line of the commit message. */
+  /** What the commit is about, or the title of the pull request that it merges. */
   title: string | null
   author: Author | null
 }
@@ -93,7 +94,7 @@ export function parseCommit(details: string): Omit<GitDetails, "branch"> {
 
   return {
     commit: headers.split("\n")[0] || "unknown",
-    title: message.join("\n\n").trim().split("\n")[0] || null,
+    title: readCommitTitle(message.join("\n\n")),
     author: author?.name ? { name: author.name, email: author.email ?? "" } : null
   }
 }

@@ -1,6 +1,7 @@
 import { setTimeout } from "node:timers/promises"
 import { orderBy, uniq } from "es-toolkit"
 import { z } from "zod"
+import { readCommitTitle } from "../../commitTitle.ts"
 import type { BranchTip, RunAgainResult, StartWorkflowResult, WorkflowRuns } from "../../contracts/workflowRuns.ts"
 import { activitySchema, isPush } from "./activity.ts"
 import { checkAnswer, describeAnswer, githubApi, githubRequest, lacksPermission, type GithubApiOptions } from "./api.ts"
@@ -31,7 +32,7 @@ const STILL_GOING_MESSAGE = "This run is going again already."
 const tipSchema = z.object({
   name: z.string(),
   target: z.object({
-    messageHeadline: z.string(),
+    message: z.string(),
     committedDate: z.string(),
     author: z.object({ name: z.string().nullish(), email: z.string().nullish() }).nullish()
   })
@@ -43,8 +44,7 @@ const tipsSchema = z.object({
   })
 })
 
-const TIP =
-  "fragment tip on Ref { name target { ... on Commit { messageHeadline committedDate author { name email } } } }"
+const TIP = "fragment tip on Ref { name target { ... on Commit { message committedDate author { name email } } } }"
 
 const startedSchema = z.object({ workflow_run_id: z.int() })
 
@@ -146,12 +146,12 @@ export function githubWorkflowRuns(options: GithubApiOptions & { lookAgainMs?: n
       const everyone = text || !main || tips.some((tip) => tip.name === main.name) ? tips : [main, ...tips]
 
       const branches = everyone.map(({ name: branch, target }): BranchTip => {
-        const { messageHeadline: title, committedDate: committedAt, author } = target
+        const { message, committedDate: committedAt, author } = target
 
         return {
           name: branch,
           isMain: branch === main?.name,
-          title,
+          title: readCommitTitle(message) ?? "",
           author: author?.name ? { name: author.name, email: author.email ?? "" } : null,
           committedAt
         }
