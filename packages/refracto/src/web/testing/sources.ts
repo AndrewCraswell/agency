@@ -64,10 +64,16 @@ const LONG_TITLES = [
   "feat(tokens): use the brighter brand blue in buttons, links, and ratings"
 ]
 
-/** Pull requests whose titles say everything, as many teams write them. */
+const LONG_BRANCH = "user/mona/keep-focus-inside-dialogs-menus-and-popovers-when-the-top-one-closes"
+
+/** Pull requests whose titles say everything, as many teams write them. The branch of one is as long. */
 export const withLongTitles: SourceChange = (demo) => ({
   listRuns: async () =>
-    (await demo.listRuns()).map((run, index) => ({ ...run, title: LONG_TITLES[index % LONG_TITLES.length]! }))
+    (await demo.listRuns()).map((run, index) => ({
+      ...run,
+      title: LONG_TITLES[index % LONG_TITLES.length]!,
+      branch: index % LONG_TITLES.length === 0 ? LONG_BRANCH : run.branch
+    }))
 })
 
 /** Someone merged or closed the pull request of a run before anyone answered it. */

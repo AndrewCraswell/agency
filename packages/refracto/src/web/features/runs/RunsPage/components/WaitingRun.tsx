@@ -1,5 +1,7 @@
 import { Button, Card, mergeClasses, Subtitle1 } from "@fluentui/react-components"
+import { BranchFork20Regular, Library20Regular } from "@fluentui/react-icons"
 import { useId } from "react"
+import { plural } from "../../../../../plural.ts"
 import type { RunSummary } from "../../../../../review/model.ts"
 import { useCoverLinkStyles } from "../../../../shared/components/CoverLink/CoverLink.styles.ts"
 import { sheetsOf } from "../../../../shared/components/PictureSheet/PictureSheet.tsx"
@@ -8,8 +10,8 @@ import { Quiet } from "../../../../shared/components/Quiet/Quiet.tsx"
 import { inSentence } from "../../../../shared/format.ts"
 import { useAge } from "../../../../shared/hooks/useAge.ts"
 import { useOpenReview } from "../../../../shared/hooks/useOpenReview.ts"
-import { describeSize } from "../../../../shared/state/review.ts"
 import { tintOf } from "../../../../shared/surfaces.ts"
+import { RunFact } from "./RunFact.tsx"
 import { useWaitingRunStyles } from "./WaitingRun.styles.ts"
 
 export interface WaitingRunProps {
@@ -45,9 +47,14 @@ export function WaitingRun({ run }: WaitingRunProps) {
           {run.title}
         </Subtitle1>
         <Quiet>{run.author ? `${run.author.name}, ${inSentence(age)}` : age}</Quiet>
+        <span className={classes.fact}>
+          <RunFact icon={BranchFork20Regular}>{run.branch}</RunFact>
+        </span>
         <span className={classes.space} />
         <span className={classes.end}>
-          <Quiet isTruncated>{describeSize(run)}</Quiet>
+          <span className={classes.fact}>
+            <RunFact icon={Library20Regular}>{plural(run.storyCount, "story", "stories")}</RunFact>
+          </span>
           <Button as="a" {...link} aria-describedby={titleId} className={cover.button}>
             Review
           </Button>

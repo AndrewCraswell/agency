@@ -66,6 +66,7 @@ export async function summarizeForReview(run: RunRecord, me: Person, findPicture
       rejected: count("rejected"),
       open: count(null)
     },
+    storyCount: listChangedStories(run).length,
     preview: await Promise.all(preview.map((results) => describeChange(run, results, findPicture)))
   }
 }

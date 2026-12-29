@@ -10,8 +10,9 @@ import {
   webDarkTheme,
   webLightTheme
 } from "@fluentui/react-components"
-import { ArrowRight20Regular } from "@fluentui/react-icons"
+import { ArrowRight20Regular, BranchFork20Regular, Library20Regular } from "@fluentui/react-icons"
 import { useId } from "react"
+import { plural } from "../../../../../plural.ts"
 import type { RunSummary } from "../../../../../review/model.ts"
 import { useCoverLinkStyles } from "../../../../shared/components/CoverLink/CoverLink.styles.ts"
 import { sheetsOf } from "../../../../shared/components/PictureSheet/PictureSheet.tsx"
@@ -19,6 +20,7 @@ import { PictureSpread } from "../../../../shared/components/PictureSpread/Pictu
 import { useAge } from "../../../../shared/hooks/useAge.ts"
 import { useOpenReview } from "../../../../shared/hooks/useOpenReview.ts"
 import { useFeaturedRunStyles } from "./FeaturedRun.styles.ts"
+import { RunFact } from "./RunFact.tsx"
 
 export interface FeaturedRunProps {
   run: RunSummary
@@ -57,10 +59,14 @@ export function FeaturedRun({ run }: FeaturedRunProps) {
           <Title3 as="h3" id={titleId} className={classes.title}>
             {run.title}
           </Title3>
+          <span className={classes.facts}>
+            <RunFact icon={BranchFork20Regular}>{run.branch}</RunFact>
+            <RunFact icon={Library20Regular}>{plural(run.storyCount, "story", "stories")}</RunFact>
+          </span>
           <span className={classes.space} />
           {decided > 0 && (
             <span className={classes.progress}>
-              <Body1>{changed - decided} left to review</Body1>
+              <Body1>{plural(changed - decided, "screenshot")} left to review</Body1>
               <ProgressBar
                 value={decided}
                 max={changed}

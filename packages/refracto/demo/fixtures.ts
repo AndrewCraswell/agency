@@ -34,6 +34,7 @@ export type DemoRun = Omit<
   | "reviewers"
   | "rules"
   | "storybook"
+  | "storyCount"
 > & { changes: readonly DemoChange[] }
 
 export type DemoChange = Omit<Change, "failsOnMain" | "failure" | "issues" | "needsDecision" | "shots"> & {

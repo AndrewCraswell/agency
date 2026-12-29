@@ -1,5 +1,4 @@
 import { makeStyles, tokens } from "@fluentui/react-components"
-import { clampLines } from "../../../../shared/clampLines.ts"
 import { PHONE } from "../../../../shared/media.ts"
 
 export const useWaitingRunStyles = makeStyles({
@@ -22,7 +21,8 @@ export const useWaitingRunStyles = makeStyles({
     padding: "14px 16px 14px 20px",
     [PHONE]: { padding: "14px" }
   },
-  title: { margin: "0", fontSize: "16px", lineHeight: "22px", overflowWrap: "anywhere", ...clampLines(4) },
+  title: { margin: "0", fontSize: "16px", lineHeight: "22px", textWrap: "pretty", overflowWrap: "anywhere" },
+  fact: { color: tokens.colorNeutralForeground3 },
   space: { flex: "1" },
   end: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }
 })

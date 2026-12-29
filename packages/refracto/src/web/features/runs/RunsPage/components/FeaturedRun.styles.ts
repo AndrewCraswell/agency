@@ -1,5 +1,4 @@
 import { makeStyles, tokens } from "@fluentui/react-components"
-import { clampLines } from "../../../../shared/clampLines.ts"
 import { PHONE } from "../../../../shared/media.ts"
 import { BEAM } from "../../../../shared/surfaces.ts"
 
@@ -30,7 +29,8 @@ export const useFeaturedRunStyles = makeStyles({
   },
   author: { display: "flex", alignItems: "center", gap: "8px" },
   age: { opacity: 0.8, whiteSpace: "nowrap" },
-  title: { margin: "0", textWrap: "pretty", overflowWrap: "anywhere", ...clampLines(4) },
+  title: { margin: "0", textWrap: "pretty", overflowWrap: "anywhere" },
+  facts: { display: "flex", flexWrap: "wrap", gap: "4px 20px", minWidth: "0" },
   space: { flex: "1" },
   progress: { display: "grid", gap: "8px", maxWidth: "220px" },
   track: { background: "rgba(255, 255, 255, .28)" },

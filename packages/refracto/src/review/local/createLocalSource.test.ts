@@ -99,11 +99,12 @@ describe("showing a saved run", () => {
   })
 
   it("lists only the stories that someone has to look at", async () => {
-    const { source } = await openRun(createRun([createResult(), createChange("card--new"), failure]))
+    const inDark = createChange("card--new", { key: "card--new/dark", mode: "dark" })
+    const { source } = await openRun(createRun([createResult(), createChange("card--new"), inDark, failure]))
 
     const run = await source.loadRun("run-1")
 
-    expect(run).toMatchObject({ outcome: "review", counts: { changed: 2, open: 2 } })
+    expect(run).toMatchObject({ outcome: "review", counts: { changed: 3, open: 3 }, storyCount: 2 })
     expect(run?.changes.map(({ id, status }) => [id, status])).toEqual([
       ["card--new", "new"],
       ["dialog--open", "changed"]
