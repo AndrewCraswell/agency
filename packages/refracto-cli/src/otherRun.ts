@@ -88,8 +88,9 @@ export async function readOtherRun<Result>(
   }
 
   const output = findTextStream()
+  const terminal = await readTerminal(output)
   const loading = loadDashboardRun(dashboard, name)
-  const { run, ...rest } = await whileAsking("Getting the run", await readTerminal(output), output, loading)
+  const { run, ...rest } = await whileAsking("Getting the run", terminal, output, loading)
   const folder = path.posix.join(DATA_DIR, "cache", `run-${run.id}`)
   await ignoreLocalData()
 
