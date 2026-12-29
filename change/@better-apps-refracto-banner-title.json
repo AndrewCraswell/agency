@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Give the title of the review to do first the whole width of its card, and leave out the progress bar.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
