@@ -75,19 +75,48 @@ let contoso: string
 let shop: string
 let plans: string
 
+const ADDRESS = /[^\s"@]@[^\s"@]/
+
 const emailOf = (name: string) => `${name}@contoso.example`
 const me = (name: string) => ({ id: emailOf(name), name, email: emailOf(name) })
 const someone = (name: string) => ({ id: people.get(name)!, name, email: null })
 
+/** Someone who has never said their name goes by their address. */
+const NAMELESS = "nora"
+
+const accountNameOf = (name: string) => (name === NAMELESS ? emailOf(name) : name)
+
 async function addPerson(name: string, roleSlug?: string): Promise<string> {
-  const { id } = await workos.userManagement.createUser({ email: emailOf(name), firstName: name, emailVerified: true })
+  const { id } = await workos.userManagement.createUser({
+    email: emailOf(name),
+    firstName: name === NAMELESS ? undefined : name,
+    emailVerified: true
+  })
+
   people.set(name, id)
-  await records.savePerson({ id, name })
+  await records.savePerson({ id, name: accountNameOf(name) })
 
   if (roleSlug) {
     const { data } = await workos.organizations.listOrganizations()
     await workos.userManagement.createOrganizationMembership({ organizationId: data[0]!.id, userId: id, roleSlug })
   }
+
+  return id
+}
+
+/** Lets someone from outside into one project. */
+async function addGuest(name: string, projectId: string): Promise<string> {
+  const id = await addPerson(name)
+  const invitation = { id: `invitation_${name}`, organizationId: contoso, teamIds: [] }
+  await records.saveInvitation({
+    ...invitation,
+    email: emailOf(name),
+    role: "viewer",
+    projectId,
+    invitedBy: "ada",
+    expiresAt: new Date("2100-01-01")
+  })
+  await records.acceptInvitation(invitation, { id, name, email: emailOf(name) })
 
   return id
 }
@@ -139,7 +168,7 @@ async function ask(name: string, path: string, method = "GET", body?: Sent, proj
     new Request(`${ORIGIN}/api${path}`, body ? { method, body: JSON.stringify(body) } : { method }),
     {
       id: people.get(name)!,
-      name,
+      name: accountNameOf(name),
       email: emailOf(name),
       accounts
     }
@@ -187,18 +216,6 @@ async function countRows(table: string): Promise<number> {
   return results.length
 }
 
-/** Without what it still remembers of the people. */
-const openProjects = () =>
-  hostedProjects({
-    objects: r2Binding(bucket),
-    records,
-    members: workosMembers(workos),
-    hosts: new Map([[forge.address, forge]]),
-    findDomain: async () => null,
-    comments: saved,
-    openPeople: projectPeople({ workos, records })
-  })
-
 beforeEach(async () => {
   const roles = ["admin", "reviewer", "viewer"].map((slug) => ({ slug, name: slug }))
   emulator = await createEmulator({ port: 0, seed: { roles } })
@@ -212,7 +229,15 @@ beforeEach(async () => {
   saved = comments(database)
   people = new Map()
   bucket = memoryBucket()
-  projects = openProjects()
+  projects = hostedProjects({
+    objects: r2Binding(bucket),
+    records,
+    members: workosMembers(workos),
+    hosts: new Map([[forge.address, forge]]),
+    findDomain: async () => null,
+    comments: saved,
+    openPeople: projectPeople({ workos, records })
+  })
   contoso = await createOrganization({ workos, records, name: "Contoso", founderId: await addPerson("ada") })
   await addPerson("bob", "reviewer")
   await addPerson("cleo", "viewer")
@@ -407,6 +432,20 @@ describe("reviews", () => {
     })
     expect((await change("ada", "review", note!.messages[0]!.id, { text: "Bad work." })).status).toBe(422)
   })
+
+  it("keeps the note first, even when an answer is saved in the same moment", async () => {
+    vi.useFakeTimers({ now: new Date("2026-01-01T12:00:00.000Z"), toFake: ["Date"] })
+    await review("ada", { note: "Nice work." })
+    const answers = ["One", "Two", "Three", "Four", "Five"]
+
+    for (const answer of answers) {
+      await reply("bob", "review", answer)
+    }
+
+    const [note, ...others] = (await listMessages("ada")).map(({ text }) => text)
+    expect(note).toBe("Nice work.")
+    expect(new Set(others)).toEqual(new Set(answers))
+  })
 })
 
 describe("later runs", () => {
@@ -555,21 +594,7 @@ describe("people", () => {
   })
 
   it("shows a guest who can open the project, and nobody’s address", async () => {
-    const gil = await addPerson("gil")
-    await records.saveInvitation({
-      id: "invitation_gil",
-      organizationId: contoso,
-      email: emailOf("gil"),
-      role: "viewer",
-      projectId: plans,
-      teamIds: [],
-      invitedBy: "ada",
-      expiresAt: new Date("2100-01-01")
-    })
-    await records.acceptInvitation(
-      { id: "invitation_gil", organizationId: contoso, teamIds: [] },
-      { id: gil, name: "gil", email: emailOf("gil") }
-    )
+    const gil = await addGuest("gil", plans)
 
     expect(await find("gil", "", plans)).toMatchObject({
       people: [
@@ -588,17 +613,51 @@ describe("people", () => {
       email: null
     })
     expect((await ask("gil", `/people/${people.get("bob")}`, "GET", undefined, plans)).status).toBe(404)
+  })
 
-    // Someone who has never said their name goes by their address.
-    const email = emailOf("nameless")
-    const { id } = await workos.userManagement.createUser({ email, emailVerified: true })
-    const { data } = await workos.organizations.listOrganizations()
-    const membership = { organizationId: data[0]!.id, userId: id, roleSlug: "admin" }
-    await workos.userManagement.createOrganizationMembership(membership)
-    projects = openProjects()
+  it("never tells a guest an address, not even of someone who goes by theirs", async () => {
+    await addGuest("gil", shop)
+    const id = await addPerson(NAMELESS, "reviewer")
+    const [nora] = (await find("ada", emailOf(NAMELESS))).people
+    expect(nora).toMatchObject({ id, name: NAMELESS, email: emailOf(NAMELESS) })
 
-    expect(await find("ada", email, plans)).toMatchObject({ people: [{ id, name: email, email }] })
-    expect(await find("gil", "nameless", plans)).toMatchObject({ people: [{ id, name: "nameless", email: null }] })
-    expect(await find("gil", email, plans)).toMatchObject({ people: [], count: 0 })
+    /** Everything that a guest gets about the comments and the people of the project. */
+    async function readAsGuest() {
+      const paths = [`/runs/${run.id}/conversations`, "/people?text=", `/people?text=${NAMELESS}`, `/people/${id}`]
+      const answers = await Promise.all(paths.map(async (path) => (await ask("gil", path)).text()))
+
+      return answers.join("\n").replaceAll(emailOf("gil"), "their own")
+    }
+
+    const mentions = [{ id, name: nora!.name, memberCount: null }]
+    const thread = await start("bob", "", { message: message(`What do you think, @${nora!.name}?`, { mentions }) })
+    await reply(NAMELESS, thread, "Fine.")
+    await change("bob", thread, await findFirst("bob"), { reaction: { emoji: "👍", isOn: true } })
+    await change(NAMELESS, thread, await findFirst("bob"), { reaction: { emoji: "👍", isOn: true } })
+    await update(NAMELESS, thread, { isResolved: true })
+    expect((await review(NAMELESS, { note: "Nice work." })).status).toBe(200)
+
+    const author = { name: NAMELESS, email: null }
+    const note = { id: "review", messages: [{ author, text: "Nice work." }] }
+    expect(await list("gil")).toMatchObject([
+      note,
+      {
+        messages: [{ reactions: [{ people: [someone("bob"), { id, ...author }] }] }, { author: { id, ...author } }],
+        resolved: { by: { id, ...author } }
+      }
+    ])
+    expect(await readAsGuest()).not.toMatch(ADDRESS)
+
+    // An answer saves the note, which then outlives the review.
+    await reply("bob", "review", "Thanks!")
+    expect(await list("gil")).toMatchObject([
+      { id: "review", messages: [{ author, text: "Nice work." }, { text: "Thanks!" }] },
+      {}
+    ])
+    expect(await readAsGuest()).not.toMatch(ADDRESS)
+
+    expect((await ask(NAMELESS, `/runs/${run.id}/review`, "DELETE")).status).toBe(200)
+    expect(await list("gil")).toMatchObject([{ messages: [{ author, text: "Nice work." }, {}] }, {}])
+    expect(await readAsGuest()).not.toMatch(ADDRESS)
   })
 })

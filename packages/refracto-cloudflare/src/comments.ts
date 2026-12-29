@@ -29,6 +29,7 @@ import type { commentPictures } from "./commentPictures.ts"
 import * as tables from "./database/comments.ts"
 import { people } from "./database/schema.ts"
 import { isOneOf, type D1Database } from "./organizationRecords.ts"
+import { shownName } from "./personName.ts"
 import type { Reviewer } from "./signIn.ts"
 
 const { comment, commentThread, conversationReads, reaction } = tables
@@ -97,13 +98,16 @@ export function comments(database: D1Database) {
 
   const { comments: threads, reactions } = app.api
 
-  /** The module takes a comment's place in time from its ID, so the oldest comes first here, too. */
+  /**
+   * The oldest comes first. The note of a review is saved together with its first answer, maybe in the same millisecond, and
+   * has to come before it. Only a note has an `external` author, which sorts before `user`.
+   */
   const readComments = (threadIds: readonly string[]) =>
     orm
       .select()
       .from(comment)
       .where(isOneOf(comment.threadId, threadIds))
-      .orderBy(asc(comment.createdAt), asc(comment.id))
+      .orderBy(asc(comment.createdAt), asc(comment.authorType), asc(comment.id))
 
   const readReactions = (threadIds: readonly string[]) =>
     orm
@@ -125,7 +129,7 @@ export function comments(database: D1Database) {
       .from(people)
       .where(isOneOf(people.id, Array.from(userIds)))
 
-    return new Map(found.map(({ id, name }) => [id, name]))
+    return new Map(found.map(({ id, name }) => [id, shownName(name)]))
   }
 
   /** Opens the comments of one project for one person. */
@@ -278,9 +282,14 @@ export function comments(database: D1Database) {
       await threads.editComment({ commentId: saved.id, format: "refracto", body: next }, { actor })
     }
 
-    /** For the note of a review that isn't there any more, for example because someone took the review back. */
-    const toReviewAuthor = ({ authorId }: Comment, name: string): Person =>
-      authorId === me.id ? me : { id: authorId, name, email: null }
+    /** Reviews know people by their address, which not everyone may learn. So `id` stands for whoever wrote the note. */
+    const toNoteAuthor = (author: Pick<Person, "id" | "name">, id: string): Person =>
+      author.id === me.id ? me : { id: `author-of-${id}`, name: shownName(author.name), email: null }
+
+    const describeNote = (note: Conversation): Conversation => ({
+      ...note,
+      messages: note.messages.map((message) => ({ ...message, author: toNoteAuthor(message.author, note.id) }))
+    })
 
     function describeMessage(
       saved: Comment,
@@ -293,7 +302,10 @@ export function comments(database: D1Database) {
 
       return {
         id: saved.id,
-        author: saved.authorName === null ? nameOf(saved.authorId) : toReviewAuthor(saved, saved.authorName),
+        author:
+          saved.authorName === null
+            ? nameOf(saved.authorId)
+            : toNoteAuthor({ id: saved.authorId, name: saved.authorName }, saved.id),
         createdAt: saved.createdAt.toISOString(),
         text: body.text,
         mentions: renameMentions(body.mentions, toOwnId),
@@ -310,7 +322,7 @@ export function comments(database: D1Database) {
       const found = await listThreads(run)
 
       if (found.length === 0) {
-        return run.notes
+        return run.notes.map(describeNote)
       }
 
       const threadIds = found.map(({ id }) => id)
@@ -344,7 +356,8 @@ export function comments(database: D1Database) {
 
       async function describe(thread: Thread): Promise<Conversation[]> {
         const subject = readSubject(thread)
-        const note = findNote(run, subject)
+        const own = findNote(run, subject)
+        const note = own && describeNote(own)
         const { readAt, isUnread } = readOf.get(thread.id) ?? { readAt: NEVER, isUnread: false }
         const saved = commentsOf.get(thread.id) ?? []
 
@@ -379,7 +392,7 @@ export function comments(database: D1Database) {
       const conversations = (await Promise.all(found.map(describe))).flat()
       const known = new Set(conversations.map(({ id }) => id))
 
-      return [...conversations, ...run.notes.filter(({ id }) => !known.has(id))]
+      return [...conversations, ...run.notes.filter(({ id }) => !known.has(id)).map(describeNote)]
     }
 
     async function findComment(run: DiscussedRun, conversationId: string, messageId: string): Promise<Comment> {

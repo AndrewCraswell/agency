@@ -3,6 +3,7 @@ import type { ReviewSource } from "@better-apps/refracto/review/source"
 import { createMemory } from "./memory.ts"
 import { organizationMembers, type OrganizationMembersOptions } from "./organizationMembers.ts"
 import type { OrganizationRecords, Project } from "./organizationRecords.ts"
+import { shownName } from "./personName.ts"
 import type { Reviewer } from "./signIn.ts"
 
 /** Someone types a name letter by letter, and each letter asks for these people again. */
@@ -42,13 +43,6 @@ export type ProjectPeople = Pick<ReviewSource, "findPeople" | "loadGroup" | "loa
 
 export type OpenPeople = (project: OwnProject, reviewer: Reviewer, me: Person) => ProjectPeople
 
-/** Someone who has never said their name goes by their address, so the name hides it as well. */
-const hideAddress = (person: Known): Known => ({
-  ...person,
-  name: person.name === person.email ? person.name.split("@", 1)[0]! : person.name,
-  email: null
-})
-
 /**
  * Finds people for a mention: everyone in the organization, and the project's guests. A guest only finds who can open the
  * project, and nobody's address. Searching for an address doesn't tell them that someone has it.
@@ -77,14 +71,14 @@ export function projectPeople({ workos, records }: ProjectPeopleOptions): OpenPe
     const people = [
       ...members.map(({ id, name, email, role }) => ({
         id,
-        name,
+        name: shownName(name),
         email,
         isGuest: false,
         canOpenProject: role === "admin" || project.isOpenToEveryone || isInTeam(id)
       })),
       ...guests
         .filter(({ projectId }) => projectId === project.id)
-        .map(({ id, name, email }) => ({ id, name, email, isGuest: true, canOpenProject: true }))
+        .map(({ id, name, email }) => ({ id, name: shownName(name), email, isGuest: true, canOpenProject: true }))
     ]
 
     return { people: people.toSorted((one, other) => one.name.localeCompare(other.name, "en")), teams }
@@ -105,7 +99,7 @@ export function projectPeople({ workos, records }: ProjectPeopleOptions): OpenPe
       return {
         people: everyone.people
           .filter(({ canOpenProject }) => canOpenProject)
-          .map((person) => (person.id === reviewer.id ? person : hideAddress(person))),
+          .map((person) => (person.id === reviewer.id ? person : { ...person, email: null })),
         teams: []
       }
     }
