@@ -2,7 +2,7 @@ import { Combobox, Dropdown, Option, Persona } from "@fluentui/react-components"
 import { sortBy } from "es-toolkit"
 import { useEffect, useRef, useState } from "react"
 import type { RunDetails, RunSummary, Someone } from "../../../../../review/model.ts"
-import { useSetReviewerMutation } from "../../../api/reviewApi.ts"
+import { useSetReviewersMutation } from "../../../api/reviewApi.ts"
 import { usePeopleSearch } from "../../../hooks/usePeopleSearch.ts"
 import { useSave } from "../../../hooks/useSave.ts"
 import { describeSomeone } from "../../MentionText/MentionText.utils.ts"
@@ -24,7 +24,7 @@ export function AddReviewer({ run, onDone }: AddReviewerProps) {
   const [isOpen, setIsOpen] = useState(true)
   const [search, setSearch] = useState("")
   const [isOptional, setIsOptional] = useState(true)
-  const [setReviewer] = useSetReviewerMutation()
+  const [setReviewers] = useSetReviewersMutation()
   const text = search.trim()
   const { found, isCurrent, isError, isFetching, refetch } = usePeopleSearch(text)
   const changes = "changes" in run ? run.changes : run.preview
@@ -51,7 +51,7 @@ export function AddReviewer({ run, onDone }: AddReviewerProps) {
     if (person) {
       onDone()
       void save(`${person.name} wasn’t added`, () =>
-        setReviewer({ runId: run.id, choice: { personId: person.id, isOptional } }).unwrap()
+        setReviewers({ runId: run.id, choice: { personIds: [person.id], isOptional } }).unwrap()
       )
     }
   }

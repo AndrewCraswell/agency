@@ -41,6 +41,7 @@ function answer(...pressed: string[]) {
   onTestFinished(() => {
     stdin.isTTY = before.stdin
     stdout.isTTY = before.stdout
+    vi.mocked(readTerminal).mockReset()
   })
 
   vi.mocked(readTerminal).mockResolvedValue(otherTerminals.noColor)
@@ -307,7 +308,7 @@ it("shows a guest who else can open the project", async () => {
 
   const text = await read(() => listPeople({ find: "al" }, parts))
   expect(text).toContain("Shop")
-  expect(text).toContain("Can open this project\n | Alex Kim")
+  expect(text).toContain("Can open this project\nAlex Kim")
   expect(JSON.parse(await read(() => listPeople({ find: "al", json: true }, parts)))).toEqual({
     organization: null,
     people: [{ id: "alex", name: "Alex Kim", email: null }]

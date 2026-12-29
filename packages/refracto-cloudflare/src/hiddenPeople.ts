@@ -1,7 +1,7 @@
 import type { RunStore } from "@better-apps/refracto/contracts/recordStore"
 import type { Author, RunRecord, RunReview } from "@better-apps/refracto/contracts/runRecord"
 import type { StartedRun, StartedRunStore } from "@better-apps/refracto/contracts/startedRun"
-import type { HiddenAuthor } from "@better-apps/refracto/review/local/describeRun"
+import type { HiddenAuthor } from "@better-apps/refracto/review/local/describePerson"
 import { sendProblem } from "@better-apps/refracto/review/sendProblem"
 import type { Fingerprint } from "./fingerprint.ts"
 import { shownName } from "./personName.ts"
@@ -35,20 +35,25 @@ export function hidePeople({ projectId, email, fingerprint }: HiddenPeopleOption
     return { hiddenAs: id, name: shownName(author.name), email: "" }
   }
 
-  const hideReviewer = async (review: RunReview): Promise<RunReview> => ({
+  const hideReviewer = async <Review extends RunReview>(review: Review): Promise<Review> => ({
     ...review,
     reviewer: review.reviewer && (await hide(review.reviewer))
   })
 
   async function hideInRun(run: RunRecord): Promise<RunRecord> {
-    const { author, review, beforeReview, earlyApprovals } = run
+    const { answers, author, review, beforeReview, earlyApprovals } = run
 
     return {
       ...run,
       author: author && (await hide(author)),
       review: review && (await hideReviewer(review)),
+      ...(answers && { answers: await Promise.all(answers.map(hideReviewer)) }),
       ...(beforeReview && {
-        beforeReview: { ...beforeReview, review: beforeReview.review && (await hideReviewer(beforeReview.review)) }
+        beforeReview: {
+          ...beforeReview,
+          review: beforeReview.review && (await hideReviewer(beforeReview.review)),
+          ...(beforeReview.answer && { answer: await hideReviewer(beforeReview.answer) })
+        }
       }),
       ...(earlyApprovals && { earlyApprovals: await Promise.all(earlyApprovals.map(hideReviewer)) })
     }

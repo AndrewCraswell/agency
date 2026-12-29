@@ -118,9 +118,11 @@ note with its review, and sending another says that it isn't available.
 | Finding people on your own computer | "People didn't load" | Nothing, unless comments get built there |
 | What people look after, and their job | The card of a person leaves it out | Component owners, and the organization's directory |
 | Inviting someone who can't open the project | Not reachable, because nobody can be found | WorkOS's invitations |
-| Required and optional reviewers | A run has one reviewer. Choosing another says that it isn't available. Anyone with the files can approve | Better Apps has no approvals module, so write one with `defineFeature`: who has to approve, who did, and when an approval expires |
+| Several reviewers on your own computer | A run has one reviewer. Choosing another says that it isn't available. Anyone with the files can approve | Nothing, because there is nobody else to ask |
+| Asking a whole team to review | Only people can be chosen | Decide whether one of them is enough |
+| Asking for more than one approval without naming people | One approval is enough, next to those of the required reviewers | Read the number from the rules below |
 | Rules for who has to review what | The Settings page says that they aren't available. The demo saves them, and only the number of approvals has an effect there | Work out who is asked from the rules and what changed, when a run arrives |
-| Reminding a reviewer | Not reachable, because there is nobody to remind | The same email as below |
+| Reminding a reviewer, and telling people that someone asked them | **Remind** says that it isn't available, and nobody hears that they were asked | The inbox and the emails below |
 
 ### Inbox and email
 

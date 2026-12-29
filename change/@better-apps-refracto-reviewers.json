@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Let a run have several reviewers. Approvals only count once every required one has approved, and everyone decides for themselves until then.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

@@ -1,11 +1,20 @@
 import path from "node:path"
-import { filterAsync, once, orderBy } from "es-toolkit"
+import { filterAsync, omit, once, orderBy, uniq } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../../checks.ts"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author, RunRecord } from "../../contracts/runRecord.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
 import { DecisionRefusedError } from "../../decisionRefused.ts"
+import {
+  saveAnswer,
+  saveSettled,
+  saveSharedFlakyMark,
+  settle,
+  takeAnswerBack,
+  type Asked,
+  type Panel
+} from "../../engine/answers.ts"
 import { readBlob } from "../../engine/blobs.ts"
 import {
   applyDecisions,
@@ -19,7 +28,8 @@ import {
   type ReviewDecision
 } from "../../engine/decisions.ts"
 import { isFirstRun } from "../../engine/firstRun.ts"
-import { passes } from "../../engine/gate.ts"
+import { passes, summarizeRun } from "../../engine/gate.ts"
+import { rehearse } from "../../engine/rehearse.ts"
 import { ClosedRunError } from "../closedRunError.ts"
 import type { CommentStore, DiscussedRun } from "../commentStore.ts"
 import type {
@@ -35,13 +45,16 @@ import type {
 import { notImplemented } from "../notImplemented.ts"
 import { findProjects } from "../projects.ts"
 import { ReplacedRunError } from "../replacedRunError.ts"
-import type { ReviewSource } from "../source.ts"
+import type { AskedReviewer, ReviewedRun, ReviewerStore } from "../reviewerStore.ts"
+import type { ReviewSource, SavedRun } from "../source.ts"
 import { describeAccessibility } from "./describeAccessibility.ts"
 import { describeComponent, listComponents } from "./describeComponents.ts"
 import { describeOwnProject } from "./describeOwnProject.ts"
+import { describePerson } from "./describePerson.ts"
 import { describeProjectModes } from "./describeProjectModes.ts"
+import type { Reviewing } from "./describeReviewers.ts"
 import { describeReviewNote } from "./describeReviewNote.ts"
-import { describePerson, describeRun, summarizeForReview, titleOf } from "./describeRun.ts"
+import { describeRun, summarizeForReview, titleOf } from "./describeRun.ts"
 import { describeStartedRun, isCapturing, isRecent } from "./describeStartedRun.ts"
 import { describeStories } from "./describeStories.ts"
 import { describeStory } from "./describeStory.ts"
@@ -51,6 +64,7 @@ import { findRuns, matches } from "./findRuns.ts"
 import { listFullRuns } from "./listFullRuns.ts"
 import { listPastApprovers } from "./listPastApprovers.ts"
 import { createPictureFinder } from "./pictures.ts"
+import { showOwnDecisions, viewRunAs } from "./showOwnDecisions.ts"
 import { toDecisions } from "./toDecisions.ts"
 
 /** Enough history for the eight weeks that the accessibility page shows, in a project that runs a few times a day. */
@@ -91,12 +105,20 @@ export interface LocalSourceOptions {
   correctRuns?: (runs: readonly RunSummary[]) => Promise<boolean>
   /** Without this, the only comments are the notes of reviews. */
   comments?: CommentStore
+  /** Without this, a run has one reviewer. */
+  reviewers?: ReviewerStore
+}
+
+interface ReviewerChange {
+  /** Whom the run waits for afterwards. */
+  next: readonly Asked[]
+  save: () => Promise<void>
 }
 
 /** Shows and reviews saved runs. */
 export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const { project, address, projectDir, blobs, records, mostRuns = MANY_RUNS, readCheckout, findStorybook } = options
-  const { comments, correctRuns = async () => false } = options
+  const { comments, correctRuns = async () => false, reviewers } = options
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
   const { find: findPicture, learnSizes } = createPictureFinder(blobs, address)
 
@@ -106,6 +128,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
     return runs
   }
+
+  /** The rest of the dashboard knows the person who is looking by another ID. */
+  const toAccount = (id: string) => (id === me.id && reviewers ? reviewers.myId : id)
 
   /** The ID comes from a web address and can become part of a file path. */
   const isRunId = (id: string) => /^[\w-]+$/.test(id)
@@ -129,6 +154,32 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
     return run
   }
+
+  /** Who can review each run, by its ID. It asks once for all of them. */
+  async function readReviewing(runs: readonly ReviewedRun[]): Promise<ReadonlyMap<string, Reviewing>> {
+    if (!reviewers || runs.length === 0) {
+      return new Map()
+    }
+
+    const { myId, list } = reviewers
+    const asked = await list(runs)
+
+    return new Map(runs.map(({ id }) => [id, { myId, asked: asked.get(id) ?? [] }]))
+  }
+
+  /** The run as this person has to review it. */
+  const showMine = (run: RunRecord) => (reviewers ? showOwnDecisions(run, reviewers.myId) : run)
+
+  /** What this person decided themself. Null where a run only has one answer, which is then everyone's. */
+  function findMine({ answers = [], review }: RunRecord): SavedRun["mine"] {
+    // They reviewed it before several people could.
+    const isOlder = answers.length === 0 && review !== null && review.reviewer?.email === options.me?.email
+
+    return !reviewers || isOlder ? null : (answers.find(({ personId }) => personId === reviewers.myId)?.decisions ?? {})
+  }
+
+  const summarize = async (run: RunRecord, reviewing?: Reviewing) =>
+    summarizeForReview(showMine(run), me, findPicture, reviewing ?? (await readReviewing([run])).get(run.id))
 
   const toApprovedState = (runs: readonly RunRecord[]) =>
     runs.map((run) => ({ ...run, results: run.results.map(withoutHeldApprovals) }))
@@ -160,10 +211,11 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     const started = (await records.started?.list(MOST_STARTED_RUNS)) ?? []
     const finished = new Set(runs.map(({ id }) => id))
     const capturing = started.filter((run) => !finished.has(run.id) && isCapturing(run))
+    const reviewing = await readReviewing(runs)
 
     const summaries: RunSummary[] = [
       ...capturing.map(describeStartedRun),
-      ...(await Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture))))
+      ...(await Promise.all(runs.map((run) => summarize(run, reviewing.get(run.id)))))
     ]
 
     const commits = new Map(runs.map((run) => [run.id, run.decisionCommits]))
@@ -213,7 +265,13 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return loadStartedRun(id)
     }
 
-    const [details, storybook] = await Promise.all([describeRun(run, me, findPicture), describeStorybook(run)])
+    const reviewing = (await readReviewing([run])).get(run.id)
+
+    const [details, storybook] = await Promise.all([
+      describeRun(showMine(run), me, findPicture, reviewing),
+      describeStorybook(run)
+    ])
+
     const replacedBy = await findReplacement(run, details.outcome)
 
     return { ...details, ...(replacedBy && { outcome: "replaced" }), replacedBy, storybook }
@@ -239,14 +297,77 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       describeReviewNote(approval, { id: `approval-${index + 1}`, me, verdict: "approved" })
     )
 
-    if (!run.review) {
-      return early
+    const { answers = [], review } = run
+
+    const answered = answers.flatMap((answer) =>
+      describeReviewNote(answer, { id: `review-${answer.personId}`, me, verdict: answer.verdict })
+    )
+
+    // The review of a run with answers is one of them.
+    if (!review || answers.some(({ submittedAt }) => submittedAt === review.submittedAt)) {
+      return [...early, ...answered]
     }
 
-    const { outcome } = await summarizeForReview(run, me, findPicture)
+    const { outcome } = await summarize(run)
     const verdict = outcome === "rejected" ? "rejected" : "approved"
 
-    return [...early, ...describeReviewNote(run.review, { id: "review", me, verdict })]
+    return [...early, ...describeReviewNote(review, { id: "review", me, verdict }), ...answered]
+  }
+
+  async function readPanel(run: RunRecord): Promise<Panel | null> {
+    const reviewing = (await readReviewing([run])).get(run.id)
+
+    return reviewing ? { personId: reviewing.myId, asked: reviewing.asked } : null
+  }
+
+  const listComments = async (run: RunRecord) => (await comments?.list(await discuss(run))) ?? []
+
+  /**
+   * Saves a change that isn't an approval. It can still be all that a run waited for, and is then refused while a comment
+   * blocks the run.
+   */
+  async function changeUnlessBlocked(run: RunRecord, change: (store: RecordStore) => Promise<RunRecord>) {
+    const isBlocked = (await listComments(run)).some(isBlockingNow)
+
+    if (isBlocked && !summarizeRun(run).passed && summarizeRun(await rehearse(records, run, change)).passed) {
+      throw new DecisionRefusedError(BLOCKED)
+    }
+
+    await change(records)
+  }
+
+  /** Changes who reviews a run. When it waited only for someone who doesn't have to answer anymore, its approvals count now. */
+  async function changeReviewers(
+    runId: string,
+    change: (run: RunRecord, asked: readonly AskedReviewer[], store: ReviewerStore) => Promise<ReviewerChange>
+  ) {
+    if (!reviewers) {
+      return notImplemented("reviewers")
+    }
+
+    const run = await findRunToChange(runId)
+    const { outcome } = await summarize(run)
+    await refuseOutdated(run, outcome)
+
+    if (outcome !== "review") {
+      throw new DecisionRefusedError("Nobody has to review this run anymore, so its reviewers stay as they are.")
+    }
+
+    const asked = (await reviewers.list([run])).get(run.id) ?? []
+    const { next, save } = await change(run, asked, reviewers)
+    const settled = settle(run, next)
+
+    if (settled === "approved") {
+      await reviewers.checkApprover()
+    }
+
+    // This can be refused, and the run then still waits for the same people.
+    if (settled !== "waiting") {
+      const checkout = await readCheckout(run)
+      await changeUnlessBlocked(run, (store) => saveSettled(store, run, checkout, next))
+    }
+
+    await save()
   }
 
   async function discuss(run: RunRecord): Promise<DiscussedRun> {
@@ -356,11 +477,12 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     loadRun,
     async findRuns(search) {
       const newest = new Map<string, Promise<RunRecord | null>>()
+      const reviewing = new Map<string, Reviewing>()
 
       /** A search can go back further than the list of runs, so the branch says which run is its newest. */
       async function describe(run: RunRecord): Promise<RunSummary> {
         learnSizes(run)
-        const summary = await summarizeForReview(run, me, findPicture)
+        const summary = await summarize(run, reviewing.get(run.id))
 
         if (!isUnanswered(summary)) {
           return summary
@@ -380,6 +502,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         async list(limit, filter) {
           const runs = await records.listRuns(limit, filter)
           runs.forEach(({ id }) => read.add(id))
+          const found = await readReviewing(runs)
+          found.forEach((one, id) => reviewing.set(id, one))
 
           return runs
         },
@@ -400,7 +524,16 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     async loadSavedRun(id) {
       const [details, run] = await Promise.all([loadRun(id), findRun(id)])
 
-      return details && { run, outcome: details.outcome, replacedBy: details.replacedBy }
+      return (
+        details && {
+          // Who said what is in the list of reviewers. The rest is only for taking an answer back.
+          run: run && omit(showMine(run), ["answers", "beforeReview"]),
+          mine: run && findMine(run),
+          outcome: details.outcome,
+          replacedBy: details.replacedBy,
+          reviewers: details.reviewers
+        }
+      )
     },
     async listComponents() {
       return listComponents(await loadApprovedState(), findPicture)
@@ -461,23 +594,30 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     },
     async submitReview(runId, submission) {
       const run = await findRunToChange(runId)
-      const { outcome } = await summarizeForReview(run, me, findPicture)
+      const { outcome } = await summarize(run)
       // Someone else can have answered since the page opened, and a second answer would be just as outdated.
       await refuseOutdated(run, outcome === "unchanged" ? outcome : "review")
-      refuseHeldUp(submission, (await comments?.list(await discuss(run))) ?? [])
+      refuseHeldUp(submission, await listComments(run))
 
       const review = {
         reviewer: options.me,
         submittedAt: new Date().toISOString(),
-        note: submission.note || keptNote(run, options.me)
+        note: submission.note || keptNote(run, { me: options.me, myId: reviewers?.myId })
       }
 
       // Looks for each approved picture itself, because one that a run has the size of can be gone by now.
-      const decisions = await toDecisions(run, submission, createPictureFinder(blobs, address).find)
-      const checkout = await readCheckout(run)
+      const own = reviewers ? viewRunAs(run, reviewers.myId) : run
+      const decisions = await toDecisions(own, submission, createPictureFinder(blobs, address).find)
+      const [checkout, panel] = await Promise.all([readCheckout(run), readPanel(run)])
+      const isWaited = panel?.asked.some(({ isOptional, personId }) => !isOptional && personId !== panel.personId)
 
-      if (leavesOpen(run, submission, decisions)) {
+      // Next to an answer that counts, what this person approves has to wait like everything else.
+      const hasAnswers = run.answers?.some(({ isOpinion, personId }) => !isOpinion || personId === panel?.personId)
+
+      if (!isWaited && !hasAnswers && leavesOpen(run, submission, decisions)) {
         await saveDecisions(records, run, decisions, checkout, review)
+      } else if (panel) {
+        await saveAnswer(records, run, decisions, review, checkout, panel)
       } else {
         await saveReview(records, run, decisions, review, checkout)
       }
@@ -486,18 +626,65 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const run = await findRunToChange(runId)
       // Without its review, the run would wait again. So the same runs replace it as before the review.
       await refuseOutdated(run, "review")
-      await takeReviewBack(records, run, options.me, await readCheckout(run))
+      const [checkout, panel] = await Promise.all([readCheckout(run), readPanel(run)])
+
+      // Before several people could review a run, it only had one review.
+      await changeUnlessBlocked(run, (store) =>
+        panel && run.answers
+          ? takeAnswerBack(store, run, checkout, panel)
+          : takeReviewBack(store, run, options.me, checkout)
+      )
     },
     findBranches: async () => notImplemented("startRun"),
     startRun: async () => notImplemented("startRun"),
     openStartPullRequest: async () => notImplemented("startRun"),
     runAgain: async () => notImplemented("runAgain"),
-    setReviewer: async () => notImplemented("reviewers"),
-    removeReviewer: async () => notImplemented("reviewers"),
+    async setReviewers(runId, choice) {
+      const { isOptional } = choice
+      const personIds = uniq(choice.personIds.map(toAccount))
+
+      await changeReviewers(runId, async (run, asked, store) => {
+        // The first one who can't review decides what the message says.
+        for (const personId of personIds) {
+          await store.check(personId)
+        }
+
+        const others = asked.filter(({ personId }) => !personIds.includes(personId))
+
+        return {
+          next: [...others, ...personIds.map((personId) => ({ personId, isOptional }))],
+          save: () => store.save(run, { personIds, isOptional })
+        }
+      })
+    },
+    async removeReviewers(runId, ids) {
+      const personIds = uniq(ids.map(toAccount))
+
+      await changeReviewers(runId, async (run, asked, store) => {
+        for (const personId of personIds) {
+          const person = asked.find((candidate) => candidate.personId === personId)
+          const answer = run.answers?.find((candidate) => candidate.personId === personId)
+
+          if (answer && answer.verdict !== null) {
+            const name = person?.name ?? "This person"
+            throw new DecisionRefusedError(`${name} has reviewed this run already, so they stay in its list.`)
+          }
+
+          if (!person) {
+            throw new DecisionRefusedError("Nobody asked this person to review this run.")
+          }
+        }
+
+        return {
+          next: asked.filter(({ personId }) => !personIds.includes(personId)),
+          save: () => store.remove(run, personIds)
+        }
+      })
+    },
     remindReviewer: async () => notImplemented("reviewers"),
     async setFlaky(runId, storyIds, isFlaky) {
       const run = await findRunToChange(runId)
-      const { outcome } = await summarizeForReview(run, me, findPicture)
+      const { outcome } = await summarize(run)
       await refuseOutdated(run, outcome)
       const unknown = storyIds.find((id) => !run.results.some(({ storyId }) => storyId === id))
 
@@ -505,7 +692,13 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         throw new DecisionRefusedError(`This run has no story called ${unknown}.`)
       }
 
-      await saveFlakyMark(records, run, { storyIds, isFlaky }, await readCheckout(run))
+      const [checkout, panel] = await Promise.all([readCheckout(run), readPanel(run)])
+
+      await changeUnlessBlocked(run, (store) =>
+        panel
+          ? saveSharedFlakyMark(store, run, { storyIds, isFlaky }, checkout, panel.asked)
+          : saveFlakyMark(store, run, { storyIds, isFlaky }, checkout)
+      )
     },
     invite: async () => notImplemented("invitations"),
     async loadChecks() {
@@ -524,6 +717,10 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   }
 }
 
+const BLOCKED = "A comment blocks this approval. Resolve it first."
+
+const isBlockingNow = ({ isBlocking, resolved }: Conversation) => isBlocking && !resolved
+
 /**
  * Refuses an approval while a comment blocks it. Whoever rejects something doesn't have to wait for answers, but can't
  * approve the picture of such a comment along with it.
@@ -531,15 +728,12 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 function refuseHeldUp({ verdicts }: ReviewSubmission, conversations: readonly Conversation[]) {
   const isRejecting = Object.values(verdicts).some((byMode) => Object.values(byMode).includes("rejected"))
 
-  const isHeldUp = conversations.some(
-    ({ isBlocking, resolved, place }) =>
-      isBlocking &&
-      !resolved &&
-      (!isRejecting || (place !== null && verdicts[place.changeId]?.[place.shotId] === "approved"))
-  )
+  const isHeldUp = conversations
+    .filter(isBlockingNow)
+    .some(({ place }) => !isRejecting || (place !== null && verdicts[place.changeId]?.[place.shotId] === "approved"))
 
   if (isHeldUp) {
-    throw new DecisionRefusedError("A comment blocks this approval. Resolve it first.")
+    throw new DecisionRefusedError(BLOCKED)
   }
 }
 
@@ -554,7 +748,13 @@ function leavesOpen(run: RunRecord, { verdicts }: ReviewSubmission, decisions: r
 }
 
 /** One person can answer in several steps. What they said about a rejected story then stays, until they say something else. */
-function keptNote(run: RunRecord, me: Author | null): string {
+function keptNote(run: RunRecord, { me, myId }: { me: Author | null; myId: string | undefined }): string {
+  const mine = run.answers?.find(({ personId }) => personId === myId)
+
+  if (mine) {
+    return mine.verdict === "approved" ? "" : mine.note
+  }
+
   const isOwn = me !== null && run.review?.reviewer?.email === me.email
 
   return isOwn && run.review && holdsBackApprovals(run) ? run.review.note : ""

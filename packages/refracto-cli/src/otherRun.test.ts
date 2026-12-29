@@ -59,7 +59,9 @@ async function prepare() {
   process.chdir(folder)
   onTestFinished(() => process.chdir(start))
 
-  dashboard.answers.set(`${API}/runs/run-142/record`, { body: { run: saved, outcome: "review", replacedBy: null } })
+  dashboard.answers.set(`${API}/runs/run-142/record`, {
+    body: { run: saved, mine: null, outcome: "review", replacedBy: null, reviewers: [] }
+  })
   dashboard.answers.set(`${API}/pictures/${hashBytes(picture)}`, { body: picture })
 
   const read = async (flags: OtherRunFlags & StatusFlags) => {
@@ -126,7 +128,7 @@ it("takes a branch, a commit, or the newest run of a project", async () => {
 it("points to the run that replaced this one", async () => {
   const { dashboard, read } = await prepare()
   dashboard.answers.set(`${API}/runs/run-142/record`, {
-    body: { run: saved, outcome: "replaced", replacedBy: "run-150" }
+    body: { run: saved, mine: null, outcome: "replaced", replacedBy: "run-150", reviewers: [] }
   })
   dashboard.lists.set(`${NEWEST}&branch=buttons`, [listed("run-142")])
 
@@ -154,7 +156,9 @@ it("takes the newest run of a branch, even while an older one still takes pictur
 
 it("asks for no review once the pull request is merged or closed", async () => {
   const { dashboard, read } = await prepare()
-  dashboard.answers.set(`${API}/runs/run-142/record`, { body: { run: saved, outcome: "closed", replacedBy: null } })
+  dashboard.answers.set(`${API}/runs/run-142/record`, {
+    body: { run: saved, mine: null, outcome: "closed", replacedBy: null, reviewers: [] }
+  })
   dashboard.lists.set(`${NEWEST}&branch=buttons`, [listed("run-142")])
 
   const { text } = await read({ run: "buttons" })
@@ -167,7 +171,7 @@ it("says when there is nothing to show yet", async () => {
   const { dashboard, read } = await prepare()
   dashboard.lists.set(`${NEWEST}&branch=new`, [listed("run-151", "capturing")])
   dashboard.answers.set(`${API}/runs/run-151/record`, {
-    body: { run: null, outcome: "capturing", replacedBy: null }
+    body: { run: null, mine: null, outcome: "capturing", replacedBy: null, reviewers: [] }
   })
   await expect(read({ run: "new" })).rejects.toMatchObject({ code: "runNotFinished" })
 
@@ -179,7 +183,7 @@ it("never lets the ID of a run lead to another folder", async () => {
   const { dashboard, read } = await prepare()
   dashboard.lists.set(`${NEWEST}&branch=buttons`, [listed("run-142")])
   dashboard.answers.set(`${API}/runs/run-142/record`, {
-    body: { run: { ...saved, id: "/../../elsewhere" }, outcome: "review", replacedBy: null }
+    body: { run: { ...saved, id: "/../../elsewhere" }, mine: null, outcome: "review", replacedBy: null, reviewers: [] }
   })
 
   await expect(read({ run: "buttons", json: true })).rejects.toMatchObject({ code: "dashboardNotAnswering" })

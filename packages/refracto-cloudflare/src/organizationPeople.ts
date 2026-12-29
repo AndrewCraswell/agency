@@ -6,11 +6,12 @@ import { holdInvitation, holdOrganization, INVITATION_BUSY, type ClaimRecords, t
 import { givePlace } from "./givePlace.ts"
 import { notBuilt } from "./notBuilt.ts"
 import { organizationMembers, type OrganizationMembersOptions, type Member } from "./organizationMembers.ts"
-import type { OrganizationRecords, Invited } from "./organizationRecords.ts"
+import type { AwaitedPlace, Invited, OrganizationRecords } from "./organizationRecords.ts"
 import { readOrganizationTeams, type OrganizationLook } from "./organizationTeams.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
 import type { Role } from "./role.ts"
 import { refuse } from "./sameSite.ts"
+import type { Reviewer } from "./signIn.ts"
 
 const DAYS_TO_ANSWER = 7
 
@@ -51,16 +52,19 @@ export interface OrganizationPeopleOptions {
       | "deleteInvitation"
       | "findOrganizations"
       | "findInvitation"
+      | "listAwaited"
       | "listGuests"
       | "listTeams"
       | "prolongInvitation"
       | "removePerson"
       | "saveInvitation"
     >
+  /** Ends the wait of runs that waited for nobody else, as far as this admin may approve them. */
+  settleRuns(this: void, places: readonly AwaitedPlace[], admin: Reviewer): Promise<void>
 }
 
 /** The people of an organization, and who is invited. WorkOS knows them, and sends the emails. */
-export function organizationPeople({ workos, records }: OrganizationPeopleOptions) {
+export function organizationPeople({ workos, records, settleRuns }: OrganizationPeopleOptions) {
   const { userManagement: users } = workos
   const { readEveryone } = organizationMembers({ workos, records })
 
@@ -461,7 +465,10 @@ export function organizationPeople({ workos, records }: OrganizationPeopleOption
       return takeBack(look, id)
     }
 
-    return holdOrganization(records, look.organization.organizationId, async (keep) => {
+    const { organizationId } = look.organization
+    const awaited = await attempted(records.listAwaited(organizationId, id))
+
+    const answer = await holdOrganization(records, organizationId, async (keep) => {
       const guest = await findGuest(look, id)
 
       if (guest) {
@@ -492,6 +499,21 @@ export function organizationPeople({ workos, records }: OrganizationPeopleOption
 
       return Response.json({})
     })
+
+    if (answer.ok) {
+      await endWaits(awaited, look.person)
+    }
+
+    return answer
+  }
+
+  /** They are removed by now. A run that still waits is up to whoever can approve it. */
+  async function endWaits(awaited: readonly AwaitedPlace[] | Error, admin: Reviewer): Promise<void> {
+    const ended = awaited instanceof Error ? awaited : await attempted(settleRuns(awaited, admin))
+
+    if (ended instanceof Error) {
+      console.error("Runs can still wait for someone who was removed.", ended)
+    }
   }
 
   return { list, invite, sendAgain, change, remove }

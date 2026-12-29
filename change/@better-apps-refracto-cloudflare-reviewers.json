@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Save who reviews a pull request in the hosted dashboard, and wait for the required reviewers. Needs the new table of migration 0008.",
+  "packageName": "@better-apps/refracto-cloudflare",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

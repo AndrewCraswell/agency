@@ -257,16 +257,12 @@ export const reviewApi = createApi({
       query: (runId) => ({ url: `/runs/${runId}/again`, method: "POST", body: {} }),
       invalidatesTags: ["Runs"]
     }),
-    setReviewer: build.mutation<void, { runId: string; choice: ReviewerChoice }>({
-      query: ({ runId, choice: { personId, isOptional } }) => ({
-        url: `/runs/${runId}/reviewers/${personId}`,
-        method: "PUT",
-        body: { isOptional }
-      }),
+    setReviewers: build.mutation<void, { runId: string; choice: ReviewerChoice }>({
+      query: ({ runId, choice }) => ({ url: `/runs/${runId}/reviewers`, method: "PUT", body: choice }),
       invalidatesTags: ["Runs"]
     }),
-    removeReviewer: build.mutation<void, { runId: string; personId: string }>({
-      query: ({ runId, personId }) => ({ url: `/runs/${runId}/reviewers/${personId}`, method: "DELETE", body: {} }),
+    removeReviewers: build.mutation<void, { runId: string; personIds: readonly string[] }>({
+      query: ({ runId, personIds }) => ({ url: `/runs/${runId}/reviewers`, method: "DELETE", body: { personIds } }),
       invalidatesTags: ["Runs"]
     }),
     remindReviewer: build.mutation<void, { runId: string; personId: string }>({
@@ -643,7 +639,7 @@ export const {
   useJoinOrganizationMutation,
   useLazySearchQuery,
   useRemindReviewerMutation,
-  useRemoveReviewerMutation,
+  useRemoveReviewersMutation,
   useRemoveReviewRuleMutation,
   useRunAgainMutation,
   useSaveEmailSettingsMutation,
@@ -651,7 +647,7 @@ export const {
   useSearchQuery,
   useSetFlakyMutation,
   useSetNoticesUnreadMutation,
-  useSetReviewerMutation,
+  useSetReviewersMutation,
   useStartConversationMutation,
   useStartRunMutation,
   useSubmitReviewMutation,

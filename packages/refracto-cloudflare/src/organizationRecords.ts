@@ -26,6 +26,7 @@ import {
   projects,
   projectStates,
   removedPeople,
+  runReviewers,
   teamPeople,
   teamProjects,
   teams,
@@ -86,6 +87,12 @@ export interface NewTeam {
   hasAllProjects?: boolean
   people?: readonly string[]
   projects?: readonly string[]
+}
+
+/** Where a run waits for someone: its pull request, its branch, or only itself. */
+export interface AwaitedPlace {
+  projectId: string
+  place: string
 }
 
 /** The Worker's own database: organizations, their projects and teams, and who was invited or removed. */
@@ -977,6 +984,20 @@ export function organizationRecords(database: D1Database) {
       return new Set(emails.filter((email) => known.has(inSmallLetters(email))))
     },
 
+    /** Finds the runs of this organization that wait for someone. */
+    listAwaited: (organizationId: string, userId: string): Promise<AwaitedPlace[]> =>
+      orm
+        .select({ projectId: runReviewers.projectId, place: runReviewers.place })
+        .from(runReviewers)
+        .innerJoin(projects, eq(projects.id, runReviewers.projectId))
+        .where(
+          and(
+            eq(projects.organizationId, organizationId),
+            eq(runReviewers.userId, userId),
+            eq(runReviewers.isOptional, false)
+          )
+        ),
+
     /** Takes away everything that they were given in this organization, and keeps them out of it. */
     async removePerson(organizationId: string, person: Person) {
       const email = inSmallLetters(person.email)
@@ -995,7 +1016,12 @@ export function organizationRecords(database: D1Database) {
           .delete(teamPeople)
           .where(and(eq(teamPeople.userId, person.id), inArray(teamPeople.teamId, teamsOf(organizationId)))),
         orm.delete(guests).where(and(eq(guests.email, email), inArray(guests.projectId, itsProjects))),
-        // Only teams, the lists of guests, and comments show names. What someone wrote keeps their name.
+        // A run would otherwise wait for them forever.
+        orm
+          .delete(runReviewers)
+          .where(and(eq(runReviewers.userId, person.id), inArray(runReviewers.projectId, itsProjects))),
+        // Only teams, the lists of guests, comments, and reviewers show names. Someone can still be one of those in another
+        // organization, and what they wrote or asked keeps their name.
         orm.delete(people).where(
           and(
             eq(people.id, person.id),
@@ -1006,7 +1032,13 @@ export function organizationRecords(database: D1Database) {
                 .from(comment)
                 .where(and(eq(comment.authorType, "user"), eq(comment.authorId, person.id)))
             ),
-            notExists(orm.select({ id: guests.userId }).from(guests).where(eq(guests.userId, person.id)))
+            notExists(orm.select({ id: guests.userId }).from(guests).where(eq(guests.userId, person.id))),
+            notExists(
+              orm
+                .select({ id: runReviewers.userId })
+                .from(runReviewers)
+                .where(or(eq(runReviewers.userId, person.id), eq(runReviewers.askedBy, person.id)))
+            )
           )
         )
       ])

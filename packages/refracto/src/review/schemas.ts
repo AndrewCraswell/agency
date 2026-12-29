@@ -183,7 +183,7 @@ export const messageChangeSchema = z.object({
   reaction: z.object({ emoji: z.string().min(1), isOn: z.boolean() }).optional()
 })
 
-export const reviewerSchema = z.object({ isOptional: z.boolean() })
+export const reviewersSchema = z.object({ personIds: z.array(z.string()).min(1).max(50), isOptional: z.boolean() })
 
 export const emailSettingsSchema = z.object({
   topics: z.array(z.enum(["mention", "outcome", "reply", "resolved", "review"])),

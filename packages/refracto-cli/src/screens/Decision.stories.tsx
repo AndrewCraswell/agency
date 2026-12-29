@@ -70,6 +70,15 @@ export const LastOne: Story = {
   }
 }
 
+export const WaitingForOthers: Story = {
+  args: {
+    title: "Approved 2 pictures",
+    stories: [{ story: "button--primary", parts: ["light-desktop", "dark-desktop"] }],
+    notes: ["Nothing left to review.", "Still waiting for Mona Kane and Robin Schulz."],
+    next: []
+  }
+}
+
 export const TakenBack: Story = {
   args: {
     title: "Took your review back",

@@ -1,6 +1,6 @@
 import type { Checks } from "../checks.ts"
 import type { ListedRepository } from "../contracts/repositoryList.ts"
-import type { RunRecord } from "../contracts/runRecord.ts"
+import type { OwnDecisions, RunRecord } from "../contracts/runRecord.ts"
 import type { RepositoryFolder } from "./listFolders.ts"
 import type {
   Approver,
@@ -41,6 +41,7 @@ import type {
   WorkflowChoice,
   ProjectStorybook,
   ProjectUsage,
+  Reviewer,
   ReviewAccess,
   ReviewSettings,
   ReviewSubmission,
@@ -99,7 +100,7 @@ export interface MessageChange {
 }
 
 export interface ReviewerChoice {
-  personId: string
+  personIds: readonly string[]
   isOptional: boolean
 }
 
@@ -183,13 +184,23 @@ export interface FoundRuns {
   next: string | null
 }
 
-/** A run as it was saved, for a program that shows it in its own way. */
+/**
+ * A run as it was saved, for a program that shows it in its own way. While it waits for several people, it only has the
+ * decisions of the one who asks.
+ */
 export interface SavedRun {
   /** Null while there are no results, or when it ended without any. */
   run: RunRecord | null
+  /**
+   * What the one who asks decided themself, by the key of each result. The run can also show what others decided. Null where
+   * a run only has one answer, which the run shows.
+   */
+  mine: Readonly<Record<string, OwnDecisions>> | null
   outcome: RunOutcome
   /** The newest run of the branch, for a run that it replaced. */
   replacedBy: string | null
+  /** Who was asked to review it, and what they said. */
+  reviewers: readonly Reviewer[]
 }
 
 /** Everything the review app reads and does. The app's server is the same for every source. */
@@ -306,9 +317,12 @@ export interface ReviewSource {
   /** Opens a pull request, after which people can start runs by hand. */
   openStartPullRequest(): Promise<SetupPullRequest>
   runAgain(runId: string): Promise<RunAgainResult>
-  /** Asks someone for a review, or changes whether the run waits for theirs. */
-  setReviewer(runId: string, choice: ReviewerChoice): Promise<void>
-  removeReviewer(runId: string, personId: string): Promise<void>
+  /**
+   * Asks people for a review, or changes whether the run waits for theirs. A change can end the wait of the run, so it is
+   * one change for all of them, or for none.
+   */
+  setReviewers(runId: string, choice: ReviewerChoice): Promise<void>
+  removeReviewers(runId: string, personIds: readonly string[]): Promise<void>
   remindReviewer(runId: string, personId: string): Promise<void>
   /** Says whether stories change or fail on their own. The mark goes to the branch that the run is from. */
   setFlaky(runId: string, storyIds: readonly string[], isFlaky: boolean): Promise<void>

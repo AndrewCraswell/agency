@@ -1,4 +1,5 @@
 import type { NamedState } from "../nameState.ts"
+import { drawDetails, pad } from "./drawDetails.ts"
 import { cut, measure, type Page } from "./page.ts"
 
 /** A longer branch would leave no room for the title. */
@@ -6,7 +7,7 @@ const MOST_NAME_COLUMNS = 24
 
 const GAP = "  "
 
-/** With less room, a title says nothing, so every run gets two lines. */
+/** With less room, a title says nothing, so the details of every run go below it. */
 const FEWEST_TITLE_COLUMNS = 16
 
 /** A run in the dashboard. */
@@ -31,7 +32,7 @@ export interface RunColumns {
 
 const nameState = ({ state }: ListedRun) => (state ? `${state.symbol ? "* " : ""}${state.label}` : "")
 
-/** The title gives way when a line is too long. */
+/** The title goes on in further lines when a line is too long. */
 export function measureColumns(runs: readonly ListedRun[], width: number): RunColumns {
   const longest = (read: (run: ListedRun) => string) => Math.max(0, ...runs.map((run) => measure(read(run))))
 
@@ -56,30 +57,36 @@ export function measureColumns(runs: readonly ListedRun[], width: number): RunCo
   }
 }
 
-/** Draws one run on a line, or on two where there is too little room. One that needs nobody is less bright. */
-export function drawRunLine({ style, size, line }: Page, run: ListedRun, columns: RunColumns): void {
+/** Draws one run on a line, or its details below it where there is too little room. One that needs nobody is less bright. */
+export function drawRunLine(page: Page, run: ListedRun, columns: RunColumns): void {
+  const { style, size, split, line, width } = page
   const { name, title, author, age, state } = run
-
-  const fit = (text: string, room: number) => {
-    const shown = cut(text, room, style.symbols.more)
-
-    return shown + " ".repeat(Math.max(0, room - measure(shown)))
-  }
-
   const emphasize = state ? (text: string) => text : style.bold
   const mark = state?.symbol ? `${style.symbols[state.symbol]} ` : ""
-  const end = state ? style.text(`${mark}${state.label}`, state.tone) : ""
-  const start = `${style.bold(fit(name, columns.name))}${GAP}`
+  const marks = state ? [{ label: `${mark}${state.label}`, tone: state.tone }] : []
+  const start = `${style.bold(pad(cut(name, columns.name, style.symbols.more), columns.name))}${GAP}`
+  const indent = " ".repeat(columns.name + GAP.length)
 
   if (size === "narrow" || columns.title < Math.min(measure(title), FEWEST_TITLE_COLUMNS)) {
-    line(`${start}${emphasize(title)}`)
-    const details = style.text([author, age].filter(Boolean).join(", "), "dim")
-    // The state comes first, because the end of the line can be cut.
-    line(`${" ".repeat(columns.name)}${GAP}${end && `${end}${GAP}`}${details}`)
+    const hasRoom = width - indent.length >= FEWEST_TITLE_COLUMNS
+    const below = hasRoom ? indent : GAP
+
+    if (!hasRoom) {
+      split(name, width).forEach((part) => line(style.bold(part)))
+    }
+
+    for (const [index, part] of split(title, width - below.length).entries()) {
+      line(`${hasRoom && index === 0 ? start : below}${emphasize(part)}`)
+    }
+
+    drawDetails(page, below, marks, [author, age])
 
     return
   }
 
-  const details = style.text(`${fit(author, columns.author)}${GAP}${end ? fit(age, columns.age) : age}`, "dim")
-  line(`${start}${emphasize(fit(title, columns.title))}${GAP}${details}${end && `${GAP}${end}`}`)
+  const [first = "", ...others] = split(title, columns.title)
+  const end = marks.map(({ label, tone }) => `${GAP}${style.text(label, tone)}`).join("")
+  const details = style.text(`${pad(author, columns.author)}${GAP}${end ? pad(age, columns.age) : age}`, "dim")
+  line(`${start}${emphasize(pad(first, columns.title))}${GAP}${details}${end}`)
+  others.forEach((part) => line(`${indent}${emphasize(part)}`))
 }

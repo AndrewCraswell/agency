@@ -79,7 +79,7 @@ project of the organization to find them.
 | Take a review back | `DELETE runs/:id/review` | Works | `approve --undo`, `reject --undo` | The same |
 | Mark as flaky, or not | `PUT runs/:id/flaky-stories` | Works, except on main | None | `flaky <stories>`, `--off` |
 | Record what already fails on main | Not in the dashboard | Not needed | `accept --failures` | `failures record`, `failures` |
-| Add, remove, or remind a reviewer | `runs/:id/reviewers/:person` | No server yet | None | `reviewers add`, `remove`, `remind` |
+| Add, remove, or remind a reviewer | `runs/:id/reviewers` | Built, except for reminding | `reviewers`, `reviewers add`, `remove` | `reviewers remind` |
 
 ### Comments and inbox
 
@@ -246,7 +246,7 @@ Review
   ignore <story>       Ignore accessibility issues, with a reason
   flaky <stories>      Set stories aside that change on their own
   comments             Read, write, answer, and resolve
-  reviewers            See, add, remove, and remind
+  reviewers            See, add, and remove
 Look around
   runs   accessibility   components   search   inbox   open   pictures   diff
 Set up
@@ -399,7 +399,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Built, with `--undo` to take a review back |
 | 8 | `teams` and `people`, then `projects` and `organizations` | Built |
 | 9 | `runs start`, `runs again`, `settings`, and `settings set` | Built |
-| 10 | `comments`, `reviewers`, `inbox`, `settings rules`, and `settings emails` | `comments` is built. The others wait for their server parts, which nobody has started |
+| 10 | `comments`, `reviewers`, `inbox`, `settings rules`, and `settings emails` | `comments` and `reviewers` are built. The others wait for their server parts, which nobody has started. So does `reviewers remind`, which needs emails |
 
 `init` came with the onboarding, and is built.
 

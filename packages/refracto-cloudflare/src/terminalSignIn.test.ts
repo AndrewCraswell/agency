@@ -21,6 +21,7 @@ import { organizationPages } from "./organizationPages.ts"
 import { organizationRecords, type OrganizationRecords, type D1Database } from "./organizationRecords.ts"
 import { projectPeople } from "./projectPeople.ts"
 import { r2Binding } from "./r2Binding.ts"
+import { reviewers } from "./reviewers.ts"
 import { sharedRenewals } from "./sharedRenewals.ts"
 import { storybookSite } from "./storybookSite.ts"
 import { withTerminals } from "./terminalSignIn.ts"
@@ -76,6 +77,7 @@ function openDashboard(secret = SECRET) {
     hosts: new Map([[forge.address, forge]]),
     findDomain: async () => null,
     comments: comments(database),
+    reviewers: reviewers(database),
     openPeople: projectPeople({ workos, records })
   })
 
@@ -104,7 +106,7 @@ function openDashboard(secret = SECRET) {
       })
     }),
     findProject: async (id) => (id ? projects.findPages(id, site) : null),
-    organization: organizationPages({ workos, records, members })
+    organization: organizationPages({ workos, records, members, settleRuns: () => Promise.resolve() })
   })
 }
 

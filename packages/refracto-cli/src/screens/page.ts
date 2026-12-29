@@ -49,6 +49,10 @@ export interface Page {
   sentence(this: void, text: string): void
   /** Breaks something that people copy, such as an address. A file or another program gets it in one piece. */
   split(this: void, text: string, room: number): readonly string[]
+  /**
+   * Adds what the page is about, on as many lines as it needs. The right part goes below it where that saves a line, or
+   * else beside its first one.
+   */
   heading(this: void, title: string, right?: string): void
   /**
    * Adds pictures next to each other, with lines of text to the right of the last one or from `textColumn` on. A line has
@@ -109,10 +113,23 @@ export function createPage(terminal: Terminal, { isTemporary = false } = {}): Pa
         line(part)
       }
     },
-    heading(title, right) {
-      const mark = style.hasColor && terminal.hasSymbols
-      const logo = `${style.area("▀", "logoBlue")}${style.area("▄", "logoViolet")}  `
-      line(`${mark ? logo : ""}${style.bold(title)}`, right && style.text(right, "dim"))
+    heading(title, right = "") {
+      const hasLogo = style.hasColor && terminal.hasSymbols
+      const logo = hasLogo ? `${style.area("▀", "logoBlue")}${style.area("▄", "logoViolet")}  ` : ""
+      const indent = " ".repeat(measure(logo))
+      const room = width - indent.length
+      const whole = split(title, room)
+      const beside = right === "" ? whole : split(title, room - measure(right) - 1)
+      const isBelow = whole.length + 1 < beside.length
+      const end = right && style.text(right, "dim")
+
+      for (const [index, part] of (isBelow ? whole : beside).entries()) {
+        line(`${index === 0 ? logo : indent}${style.bold(part)}`, index === 0 && !isBelow ? end : "")
+      }
+
+      if (isBelow) {
+        line(`${indent}${end}`)
+      }
     },
     pictures(pictures, texts = [], startOfText) {
       const total = Math.max(...pictures.map(({ row = 0, rows }) => row + rows))
@@ -275,7 +292,7 @@ export function wrapParts(parts: readonly string[], width: number, gap: string):
   for (const part of parts) {
     const line = lines.at(-1)
 
-    if (line !== undefined && measure(line) + gap.length + measure(part) <= width) {
+    if (line !== undefined && measure(line) + measure(gap) + measure(part) <= width) {
       lines[lines.length - 1] = `${line}${gap}${part}`
     } else {
       lines.push(part)

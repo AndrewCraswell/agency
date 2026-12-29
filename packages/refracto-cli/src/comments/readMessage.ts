@@ -3,19 +3,13 @@ import path from "node:path"
 import { CommandError } from "@better-apps/refracto/commandError"
 import { readPngSize } from "@better-apps/refracto/pngSize"
 import type { Mention, Picture } from "@better-apps/refracto/review/model"
-import { z } from "zod"
-import { askProject, type DashboardProject } from "../project/openDashboard.ts"
-import { firstLine } from "../viewRun.ts"
+import { findPersonOrTeam } from "../project/findPersonOrTeam.ts"
+import type { DashboardProject } from "../project/openDashboard.ts"
 
 /** The dashboard takes 8 million characters, and three bytes become four of them. */
 const MOST_PICTURE_BYTES = 5_900_000
 
 const PNG_START = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-
-const foundSchema = z.object({
-  people: z.array(z.object({ id: z.string(), name: z.string(), email: z.string().nullable() })),
-  groups: z.array(z.object({ id: z.string(), name: z.string(), memberCount: z.number() }))
-})
 
 export interface MessageFlags {
   /** The names of people and teams, with commas in between. */
@@ -39,7 +33,7 @@ export async function readMessage(
   const names = mention?.split(",").flatMap((name) => name.trim() || []) ?? []
 
   const [mentions, pictures] = await Promise.all([
-    Promise.all(names.map((name) => findMentioned(dashboard, name))),
+    Promise.all(names.map((name) => findPersonOrTeam(dashboard, name))),
     picture === undefined ? [] : readPicture(picture).then((read) => [read])
   ])
 
@@ -52,32 +46,6 @@ export async function readMessage(
   }
 
   return { text: whole, mentions, pictures }
-}
-
-async function findMentioned(dashboard: DashboardProject, name: string): Promise<Mention> {
-  const isEmail = name.includes("@")
-  const { people, groups } = await askProject(dashboard, `people?text=${encodeURIComponent(name)}`, foundSchema)
-  const wanted = name.toLowerCase()
-
-  const found = [
-    ...people.map(({ email, ...person }) => ({ ...person, email, memberCount: null })),
-    ...groups.map((group) => ({ ...group, email: null }))
-  ]
-
-  const exact = found.filter((one) => [one.name.toLowerCase(), one.email?.toLowerCase()].includes(wanted))
-  const fitting = exact.length > 0 || isEmail ? exact : found
-  const [first] = fitting
-
-  if (!first || fitting.length > 1) {
-    const names = fitting.map((one) => firstLine(one.email ? `${one.name} (${one.email})` : one.name))
-
-    throw new CommandError(
-      first ? `Several people fit ${name}: ${names.join(", ")}.` : `Nobody is called ${name}, or you can't see them.`,
-      { code: "personNotFound", next: "refracto people" }
-    )
-  }
-
-  return { id: first.id, name: first.name, memberCount: first.memberCount }
 }
 
 async function readPicture(file: string): Promise<Picture> {

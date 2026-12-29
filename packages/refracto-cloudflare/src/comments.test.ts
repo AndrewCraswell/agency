@@ -1,8 +1,4 @@
-import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
-import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
-import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
-import { hashBytes } from "@better-apps/refracto/hash"
 import type { Conversation, PeopleSearch, Picture, ReviewSubmission } from "@better-apps/refracto/review/model"
 import type {
   ConversationChange,
@@ -10,174 +6,44 @@ import type {
   NewConversation,
   NewMessage
 } from "@better-apps/refracto/review/source"
-import type { WorkOS } from "@workos-inc/node"
-import { createEmulator, type Emulator } from "@workos/emulate"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
-import { comments, type Comments } from "./comments.ts"
-import { connectWorkos } from "./connectWorkos.ts"
-import { createOrganization } from "./createOrganization.ts"
-import { fingerprintWith } from "./fingerprint.ts"
-import { accountAt } from "./fixtures/accounts.ts"
-import { memoryBucket } from "./fixtures/memoryBucket.ts"
-import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
-import { repositoriesWith } from "./fixtures/repositories.ts"
+import type { Comments } from "./comments.ts"
+import { emailOf, IMAGE, me, NAMELESS, openContoso, PNG, type Contoso } from "./fixtures/contoso.ts"
 import { run } from "./fixtures/shopRun.ts"
-import { hostedProjects } from "./hostedProjects.ts"
-import { organizationRecords, type D1Database, type OrganizationRecords } from "./organizationRecords.ts"
-import { projectPeople } from "./projectPeople.ts"
-import { r2Binding } from "./r2Binding.ts"
-import { workosMembers } from "./workosMembers.ts"
+import type { D1Database, OrganizationRecords } from "./organizationRecords.ts"
 
-const ORIGIN = "https://refracto.example.com"
 const MINUTE = 60_000
 
-/** One pixel. */
-const PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-  "base64"
-)
-
-const IMAGE = hashBytes(PNG)
 const NEXT_RUN = "2026-01-02"
 const PLACE = { changeId: "button--primary", shotId: "default", x: 0.5, y: 0.5, area: null, part: null }
 const VERDICTS: ReviewSubmission["verdicts"] = { "button--primary": { default: "approved" } }
 
-/** Everyone can push to every repository, so only roles count. */
-const forge: RepositoryHost = {
-  name: "Forge",
-  address: "forge.example",
-  readAccess: async () => ({ canRead: true, canPush: true, isPrivate: true }),
-  checkProof: async () => null,
-  files: () => ({
-    list: async () => [],
-    read: async () => "",
-    findNewestCommit: async () => null,
-    commit: async () => ({ isSaved: true, commit: "abc" })
-  }),
-  findPullRequests: async () => new Map(),
-  proposals: () => ({ find: async () => null, open: async () => ({ kind: "branchRefused" }) }),
-  workflowRuns: () => {
-    throw new Error("Nothing here starts a run.")
-  },
-  repositories: () => repositoriesWith()
-}
-
 /** What a page sends. */
 type Sent = ConversationChange | MessageChange | NewConversation | NewMessage | ReviewSubmission
 
-let emulator: Emulator
-let workos: WorkOS
+let opened: Contoso
 let database: D1Database
 let records: OrganizationRecords
 let saved: Comments
-let projects: ReturnType<typeof hostedProjects>
-let people: Map<string, string>
+let people: ReadonlyMap<string, string>
 let contoso: string
 let shop: string
 let plans: string
 
 const ADDRESS = /[^\s"@]@[^\s"@]/
 
-const emailOf = (name: string) => `${name}@contoso.example`
-const me = (name: string) => ({ id: emailOf(name), name, email: emailOf(name) })
 const someone = (name: string) => ({ id: people.get(name)!, name, email: null })
 
-/** Someone who has never said their name goes by their address. */
-const NAMELESS = "nora"
+const ask = (name: string, path: string, method = "GET", body?: Sent, project = shop): Promise<Response> =>
+  opened.ask(name, path, method, body && JSON.stringify(body), project)
 
-const accountNameOf = (name: string) => (name === NAMELESS ? emailOf(name) : name)
-
-async function addPerson(name: string, roleSlug?: string): Promise<string> {
-  const { id } = await workos.userManagement.createUser({
-    email: emailOf(name),
-    firstName: name === NAMELESS ? undefined : name,
-    emailVerified: true
-  })
-
-  people.set(name, id)
-  await records.savePerson({ id, name: accountNameOf(name) })
-
-  if (roleSlug) {
-    const { data } = await workos.organizations.listOrganizations()
-    await workos.userManagement.createOrganizationMembership({ organizationId: data[0]!.id, userId: id, roleSlug })
-  }
-
-  return id
-}
-
-/** Lets someone from outside into one project. */
-async function addGuest(name: string, projectId: string): Promise<string> {
-  const id = await addPerson(name)
-  const invitation = { id: `invitation_${name}`, organizationId: contoso, teamIds: [] }
-  await records.saveInvitation({
-    ...invitation,
-    email: emailOf(name),
-    role: "viewer",
-    projectId,
-    invitedBy: "ada",
-    expiresAt: new Date("2100-01-01")
-  })
-  await records.acceptInvitation(invitation, { id, name, email: emailOf(name) })
-
-  return id
-}
-
-const objectsOf = (project: string, bucket: ReturnType<typeof memoryBucket>) =>
-  projectObjects(r2Binding(bucket), { organization: contoso, project })
-
-function toShopRun(change: Partial<RunRecord> = {}): RunRecord {
-  const [story] = run.results
-
-  return {
-    ...run,
-    pullRequest: { number: 7, url: "https://forge.example/7", title: "New buttons" },
-    results: [
-      {
-        ...story!,
-        outcome: {
-          status: "captured",
-          visual: { status: "new", image: IMAGE, previous: null },
-          accessibility: { status: "off" },
-          content: null
-        }
-      }
-    ],
-    ...change
-  }
-}
-
-let bucket: ReturnType<typeof memoryBucket>
-
-const saveRun = (change: Partial<RunRecord> = {}, project = shop) =>
-  runsIn(objectsOf(project, bucket)).saveRun(toShopRun(change))
-
-async function addProject(name: string, isOpenToEveryone: boolean): Promise<string> {
-  const place = { host: "forge.example", repositoryId: name, repository: `git/${name}`, folder: "" }
-  const id = (await records.addProject({ organizationId: contoso, name, ...place, isOpenToEveryone }))!
-  await saveRun({}, id)
-  await imagesIn(objectsOf(id, bucket)).write(IMAGE, PNG)
-
-  return id
-}
-
-async function ask(name: string, path: string, method = "GET", body?: Sent, project = shop): Promise<Response> {
-  const site = { forProject: () => ({ isolatesRuns: true, has: async () => false, letIn: async () => "" }) }
-  const pages = await projects.findPages(project, site)
-  const accounts = accountAt("forge.example", `@${name}`, name)
-
-  return pages!.answer(
-    new Request(`${ORIGIN}/api${path}`, body ? { method, body: JSON.stringify(body) } : { method }),
-    {
-      id: people.get(name)!,
-      name: accountNameOf(name),
-      email: emailOf(name),
-      accounts
-    }
-  )
-}
+const saveRun = (change: Partial<RunRecord>, project = shop) => opened.saveRun(change, project)
 
 const list = async (name: string, runId = run.id, project = shop): Promise<readonly Conversation[]> =>
   (await ask(name, `/runs/${runId}/conversations`, "GET", undefined, project)).json()
+
+/** The note of someone's review. */
+const noteOf = (name: string) => `review-${people.get(name)}`
 
 /** Of the newest conversation. */
 const listMessages = async (name: string) => (await list(name))[0]!.messages
@@ -237,38 +103,13 @@ async function countRows(table: string): Promise<number> {
 }
 
 beforeEach(async () => {
-  const roles = ["admin", "reviewer", "viewer"].map((slug) => ({ slug, name: slug }))
-  emulator = await createEmulator({ port: 0, seed: { roles } })
-  workos = connectWorkos({
-    clientId: "client",
-    apiKey: emulator.apiKey,
-    server: { apiHostname: "localhost", port: Number(new URL(emulator.url).port), https: false }
-  })
-  database = await memoryDatabase()
-  records = organizationRecords(database)
-  saved = comments(database)
-  people = new Map()
-  bucket = memoryBucket()
-  projects = hostedProjects({
-    hideAddress: fingerprintWith("only-for-this-test"),
-    objects: r2Binding(bucket),
-    records,
-    members: workosMembers(workos),
-    hosts: new Map([[forge.address, forge]]),
-    findDomain: async () => null,
-    comments: saved,
-    openPeople: projectPeople({ workos, records })
-  })
-  contoso = await createOrganization({ workos, records, name: "Contoso", founderId: await addPerson("ada") })
-  await addPerson("bob", "reviewer")
-  await addPerson("cleo", "viewer")
-  shop = await addProject("shop", true)
-  plans = await addProject("plans", false)
+  opened = await openContoso()
+  ;({ database, records, saved, people, contoso, shop, plans } = opened)
 })
 
 afterEach(async () => {
   vi.useRealTimers()
-  await emulator.close()
+  await opened.close()
 })
 
 describe("conversations", () => {
@@ -435,23 +276,23 @@ describe("reviews", () => {
 
   it("lets people answer the note of a review", async () => {
     await review("ada", { note: "Nice work." })
-    expect(await list("bob")).toMatchObject([{ id: "review", verdict: "approved", isUnread: false }])
+    expect(await list("bob")).toMatchObject([{ id: noteOf("ada"), verdict: "approved", isUnread: false }])
 
-    expect((await change("bob", "review", "note", { reaction: { emoji: "🎉", isOn: true } })).status).toBe(200)
-    expect((await reply("bob", "review", "Thanks!")).status).toBe(200)
+    expect((await change("bob", noteOf("ada"), "note", { reaction: { emoji: "🎉", isOn: true } })).status).toBe(200)
+    expect((await reply("bob", noteOf("ada"), "Thanks!")).status).toBe(200)
 
     const [note, ...others] = await list("bob")
 
     expect(others).toEqual([])
     expect(note).toMatchObject({
-      id: "review",
+      id: noteOf("ada"),
       verdict: "approved",
       messages: [
         { text: "Nice work.", author: { name: "ada" }, reactions: [{ emoji: "🎉", people: [me("bob")] }] },
         { text: "Thanks!", author: me("bob") }
       ]
     })
-    expect((await change("ada", "review", note!.messages[0]!.id, { text: "Bad work." })).status).toBe(422)
+    expect((await change("ada", noteOf("ada"), note!.messages[0]!.id, { text: "Bad work." })).status).toBe(422)
   })
 
   it("keeps one conversation and loses nothing when several people answer a note at the same moment", async () => {
@@ -460,17 +301,17 @@ describe("reviews", () => {
     waitForWrites(5)
 
     const answers = await Promise.all([
-      reply("bob", "review", "Thanks!"),
-      reply("cleo", "review", "Agreed."),
-      change("bob", "review", "note", party),
-      change("cleo", "review", "note", party),
-      update("ada", "review", { isResolved: true })
+      reply("bob", noteOf("ada"), "Thanks!"),
+      reply("cleo", noteOf("ada"), "Agreed."),
+      change("bob", noteOf("ada"), "note", party),
+      change("cleo", noteOf("ada"), "note", party),
+      update("ada", noteOf("ada"), { isResolved: true })
     ])
 
     expect(answers.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200])
     const [note, ...others] = await list("ada")
     expect(others).toEqual([])
-    expect(note).toMatchObject({ id: "review", resolved: { by: me("ada") } })
+    expect(note).toMatchObject({ id: noteOf("ada"), resolved: { by: me("ada") } })
 
     const [first, ...replies] = note!.messages
     expect(first).toMatchObject({ text: "Nice work.", reactions: [{ emoji: "🎉" }] })
@@ -480,7 +321,7 @@ describe("reviews", () => {
 
     // A later review has a note of its own.
     await review("ada", { note: "Still nice." })
-    await reply("bob", "review", "Thanks again!")
+    await reply("bob", noteOf("ada"), "Thanks again!")
     expect((await list("ada")).map(({ messages }) => messages[0]!.text).toSorted()).toEqual([
       "Nice work.",
       "Still nice."
@@ -493,7 +334,7 @@ describe("reviews", () => {
     const answers = ["One", "Two", "Three", "Four", "Five"]
 
     for (const answer of answers) {
-      await reply("bob", "review", answer)
+      await reply("bob", noteOf("ada"), answer)
     }
 
     const [note, ...others] = (await listMessages("ada")).map(({ text }) => text)
@@ -522,7 +363,7 @@ describe("later runs", () => {
 
   it("leaves the note of a review with its run", async () => {
     await review("ada", { note: "Nice work." })
-    await reply("bob", "review", "Thanks!")
+    await reply("bob", noteOf("ada"), "Thanks!")
     await saveRun(next)
 
     expect(await list("ada", NEXT_RUN)).toEqual([])
@@ -648,7 +489,7 @@ describe("people", () => {
   })
 
   it("shows a guest who can open the project, and nobody’s address", async () => {
-    const gil = await addGuest("gil", plans)
+    const gil = await opened.addGuest("gil", plans)
 
     expect(await find("gil", "", plans)).toMatchObject({
       people: [
@@ -670,8 +511,8 @@ describe("people", () => {
   })
 
   it("never tells a guest an address, not even of someone who goes by theirs", async () => {
-    await addGuest("gil", shop)
-    const id = await addPerson(NAMELESS, "reviewer")
+    await opened.addGuest("gil", shop)
+    const id = await opened.addPerson(NAMELESS, "reviewer")
     const [nora] = (await find("ada", emailOf(NAMELESS))).people
     expect(nora).toMatchObject({ id, name: NAMELESS, email: emailOf(NAMELESS) })
 
@@ -692,7 +533,7 @@ describe("people", () => {
     expect((await review(NAMELESS, { note: "Nice work." })).status).toBe(200)
 
     const author = { name: NAMELESS, email: null }
-    const note = { id: "review", messages: [{ author, text: "Nice work." }] }
+    const note = { id: noteOf(NAMELESS), messages: [{ author, text: "Nice work." }] }
     expect(await list("gil")).toMatchObject([
       note,
       {
@@ -703,9 +544,9 @@ describe("people", () => {
     expect(await readAsGuest()).not.toMatch(ADDRESS)
 
     // An answer saves the note, which then outlives the review.
-    await reply("bob", "review", "Thanks!")
+    await reply("bob", noteOf(NAMELESS), "Thanks!")
     expect(await list("gil")).toMatchObject([
-      { id: "review", messages: [{ author, text: "Nice work." }, { text: "Thanks!" }] },
+      { id: noteOf(NAMELESS), messages: [{ author, text: "Nice work." }, { text: "Thanks!" }] },
       {}
     ])
     expect(await readAsGuest()).not.toMatch(ADDRESS)

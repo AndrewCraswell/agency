@@ -22,6 +22,7 @@ import { openProject } from "./projectPages.ts"
 import { projectPeople } from "./projectPeople.ts"
 import { projectSetups } from "./projectSetups.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
+import { reviewers } from "./reviewers.ts"
 import { sharedRenewals } from "./sharedRenewals.ts"
 import { storybookSite, type StorybookSite, type StorybookSiteOptions } from "./storybookSite.ts"
 import { withTerminals } from "./terminalSignIn.ts"
@@ -188,6 +189,7 @@ function connectOrganizations(environment: Environment & Settings & Organization
     hosts,
     findDomain: (organizationId) => findOwnDomain(workos, organizationId),
     comments: saidAboutRuns,
+    reviewers: reviewers(environment.DATABASE),
     openPeople: projectPeople({ workos, records }),
     hideAddress: fingerprintWith(secret)
   })
@@ -255,7 +257,12 @@ function connectOrganizations(environment: Environment & Settings & Organization
     }),
     details: projectDetails({ records, members, hosts, onChange: projects.forget }),
     organizations: newOrganizations({ workos, records }),
-    organization: organizationPages({ workos, records, members }),
+    organization: organizationPages({
+      workos,
+      records,
+      members,
+      settleRuns: (places, admin) => projects.settleRuns(places, admin, site)
+    }),
     async findProject(asked) {
       const id = asked ?? firstProject
 

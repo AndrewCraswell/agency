@@ -1,7 +1,7 @@
 import { plural } from "@better-apps/refracto/plural"
 import type { Terminal } from "../terminal/terminal.ts"
 import type { RunOrigin } from "./drawStatus.ts"
-import { createPage, type NextCommand, type Page } from "./page.ts"
+import { createPage, wrapParts, type NextCommand, type Page } from "./page.ts"
 import type { Tone } from "./style.ts"
 
 export interface MessageOnScreen {
@@ -69,13 +69,15 @@ export function drawComments({ origin, done, comments, notes, next }: CommentsVi
 
 function drawComment(page: Page, { about, details, marks, messages }: CommentOnScreen, indent: number): void {
   const { style } = page
-  const place = [style.text(about, "new"), ...details.map((detail) => style.text(detail, "dim"))].join("  ")
   const shown = marks.map(({ label, tone }) => style.text(label, tone)).join("  ")
 
   if (page.size === "narrow") {
-    page.line(place)
+    const names = page.split(about, page.width).map((part) => style.text(part, "new"))
+    const place = [...names, ...details.map((detail) => style.text(detail, "dim"))]
+    wrapParts(place, page.width, "  ").forEach((line) => page.line(line))
     marks.forEach(({ label, tone }) => page.line(style.text(label, tone)))
   } else {
+    const place = [style.text(about, "new"), ...details.map((detail) => style.text(detail, "dim"))].join("  ")
     page.line(place, shown)
   }
 
@@ -89,10 +91,16 @@ function drawMessage(page: Page, message: MessageOnScreen, indent: number): void
   const { number, author, age, isNew, isEdited, lines, pictures, reactions } = message
   const space = " ".repeat(indent)
   const facts = [age, ...(isEdited ? ["edited"] : [])].join(", ")
-  // Next to the name, because a narrow window cuts the end of the line.
+  // Next to the name, because the rest can go below it.
   const mark = isNew ? `  ${style.text("New", "new")}` : ""
+  const start = `${style.bold(number.padEnd(indent))}${style.bold(author)}${mark}`
+  const hasRoom = page.split(`${start}  ${facts}`, width).length === 1
 
-  page.line(`${style.bold(number.padEnd(indent))}${style.bold(author)}${mark}  ${style.text(facts, "dim")}`)
+  page.line(hasRoom ? `${start}  ${style.text(facts, "dim")}` : start)
+
+  if (!hasRoom) {
+    page.line(`${space}${style.text(facts, "dim")}`)
+  }
 
   if (lines === null) {
     page.line(`${space}${style.text("Deleted", "dim")}`)

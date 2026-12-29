@@ -598,7 +598,7 @@ describe("reviewers", () => {
 
   it("decides the run when the last one it waits for becomes optional", async () => {
     const source = createDemoSource()
-    await source.setReviewer("1041", { personId: "daisy", isOptional: false })
+    await source.setReviewers("1041", { personIds: ["daisy"], isOptional: false })
     await source.submitReview("1041", { verdicts: {}, acceptedIssues: {}, note: "" })
     const { page } = await openApp("/runs/1041", { source })
 

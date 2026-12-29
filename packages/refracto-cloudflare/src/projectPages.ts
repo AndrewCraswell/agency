@@ -5,10 +5,12 @@ import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import type { Author, PullRequestLink, RunRecord } from "@better-apps/refracto/contracts/runRecord"
+import { DecisionRefusedError } from "@better-apps/refracto/decisionRefused"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
-import { describePerson, titleOf } from "@better-apps/refracto/review/local/describeRun"
+import { describePerson } from "@better-apps/refracto/review/local/describePerson"
+import { titleOf } from "@better-apps/refracto/review/local/describeRun"
 import type {
   Approver,
   Person,
@@ -33,6 +35,7 @@ import { changesChecks, CHANGING_CHECKS, projectChecks } from "./projectChecks.t
 import type { ProjectPeople } from "./projectPeople.ts"
 import { correctState, fingerprint, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
+import { parsePlace, toPlace, type Reviewers } from "./reviewers.ts"
 import type { Reviewer } from "./signIn.ts"
 import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
 
@@ -44,6 +47,12 @@ export const STORYBOOKS = "/storybooks/"
 
 /** What people say about a run. */
 const COMMENTS = /^\/api\/runs\/[^/]+\/conversations(?:\/|$)/
+
+/** Who reviews a run. */
+const REVIEWERS = /^\/api\/runs\/[^/]+\/reviewers(?:\/|$)/
+
+/** Each flaky mark starts another run, while people still answer the one before it. Nobody makes many in a row. */
+const MOST_UNANSWERED = 5
 
 const NO_RUN = "There is no run at this address."
 
@@ -71,7 +80,9 @@ export interface ProjectOptions {
   states?: StateStore
   /** Without this, people can’t comment. */
   comments?: Comments
-  /** Finds people for a mention. Without this, nobody can be found. */
+  /** Without this, a run has one reviewer. It needs `findPeople`, too. */
+  reviewers?: Reviewers
+  /** Finds people for a mention or a review. Without this, nobody can be found. */
   findPeople?: (reviewer: Reviewer, me: Person) => ProjectPeople
 }
 
@@ -83,6 +94,8 @@ export interface ProjectPages {
   drawCommentPicture(url: URL): Promise<string | null>
   /** Reads the runs, and saves how the project is doing. */
   updateState(this: void): Promise<void>
+  /** Ends the wait of the runs at these places when nobody has to answer them anymore. It leaves out what it can't end. */
+  settleRuns(this: void, places: readonly string[], reviewer: Reviewer): Promise<void>
 }
 
 /** What it remembers is about this project alone. */
@@ -99,6 +112,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     audience,
     states,
     comments,
+    reviewers,
     findPeople,
     findRemoved,
     hideAddress
@@ -169,6 +183,28 @@ export function openProject(options: ProjectOptions): ProjectPages {
     })
   }
 
+  function openReviewers(reviewer: Reviewer) {
+    const found = findPeople?.(reviewer, describePerson(reviewer))
+
+    return (
+      found &&
+      reviewers?.open({
+        projectId: id,
+        reviewer,
+        findReviewer: found.findReviewer,
+        async checkApprover() {
+          const permission = await access.canReview(reviewer)
+
+          if (!permission.isGranted) {
+            throw permission.reason
+              ? new ReviewRefusedError(permission.reason, permission.message)
+              : new DecisionRefusedError(permission.message)
+          }
+        }
+      })
+    )
+  }
+
   function openSource(reviewer: Reviewer, view: View) {
     const { name, email } = reviewer
     const files = openRepositoryFiles(reviewer, host, repository)
@@ -188,6 +224,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
       findStorybook,
       keepApprovers: (approvers) => keepApprovers(approvers, view.findAddress),
       comments: openComments(reviewer),
+      reviewers: openReviewers(reviewer),
       correctRuns: (found) => closed.correct(reviewer, found.flatMap(toOpenRun))
     })
   }
@@ -227,8 +264,38 @@ export function openProject(options: ProjectOptions): ProjectPages {
       return access.canOpen(reviewer)
     }
 
+    const { pathname } = new URL(request.url)
+
+    if (REVIEWERS.test(pathname)) {
+      return canChooseReviewers(reviewer)
+    }
+
     // An approval is a commit, and a comment isn’t.
-    return COMMENTS.test(new URL(request.url).pathname) ? access.canComment(reviewer) : access.canReview(reviewer)
+    return COMMENTS.test(pathname) ? access.canComment(reviewer) : access.canReview(reviewer)
+  }
+
+  async function canChooseReviewers(reviewer: Reviewer): Promise<Permission> {
+    const permission = await access.canResolve(reviewer)
+
+    return !permission.isGranted && permission.reason === "viewer"
+      ? { ...permission, message: "You can look at this project, but only a reviewer can choose who reviews a run." }
+      : permission
+  }
+
+  /** Someone can merge the pull request while a page with its run is open. */
+  async function checkRun(reviewer: Reviewer, id: string) {
+    const run = await runs.loadRun(id)
+
+    if (run) {
+      await closed.correct(reviewer, [
+        {
+          ...run,
+          isClosed: run.isClosed === true,
+          pullRequest: run.pullRequest?.number ?? null,
+          title: titleOf(run)
+        }
+      ])
+    }
   }
 
   async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
@@ -277,22 +344,6 @@ export function openProject(options: ProjectOptions): ProjectPages {
       return (await closed.correct(reviewer, candidates)) ? source.loadSavedRun(id) : saved
     }
 
-    /** Someone can merge the pull request while a page with its run is open. */
-    const checkRun = async (id: string) => {
-      const run = await runs.loadRun(id)
-
-      if (run) {
-        await closed.correct(reviewer, [
-          {
-            ...run,
-            isClosed: run.isClosed === true,
-            pullRequest: run.pullRequest?.number ?? null,
-            title: titleOf(run)
-          }
-        ])
-      }
-    }
-
     const answer = await handleReviewRequest(
       {
         ...source,
@@ -303,15 +354,23 @@ export function openProject(options: ProjectOptions): ProjectPages {
         loadRun,
         loadSavedRun,
         async submitReview(id, submission) {
-          await checkRun(id)
+          await checkRun(reviewer, id)
           await source.submitReview(id, submission)
         },
         async withdrawReview(id) {
-          await checkRun(id)
+          await checkRun(reviewer, id)
           await source.withdrawReview(id)
         },
+        async setReviewers(id, choice) {
+          await checkRun(reviewer, id)
+          await source.setReviewers(id, choice)
+        },
+        async removeReviewers(id, personIds) {
+          await checkRun(reviewer, id)
+          await source.removeReviewers(id, personIds)
+        },
         async setFlaky(id, storyIds, isFlaky) {
-          await checkRun(id)
+          await checkRun(reviewer, id)
           await source.setFlaky(id, storyIds, isFlaky)
         },
         loadReviewAccess: () => readReviewAccess(reviewer),
@@ -357,7 +416,60 @@ export function openProject(options: ProjectOptions): ProjectPages {
     }
   }
 
+  /** Finds the newest run of a pull request or a branch that someone has answered, however many other runs there are. */
+  async function findAnswered(place: string): Promise<RunRecord | null> {
+    const where = parsePlace(place)
+
+    if ("runId" in where) {
+      return runs.loadRun(where.runId)
+    }
+
+    let before: string | undefined
+
+    for (let looked = 0; looked < MOST_UNANSWERED; looked += 1) {
+      const [run] = await runs.listRuns(1, { ...where, before })
+
+      if (!run || run.answers || run.review) {
+        return run ?? null
+      }
+
+      before = run.id
+    }
+
+    return null
+  }
+
+  async function settleRuns(places: readonly string[], reviewer: Reviewer) {
+    const { isGranted } = await access.canReview(reviewer)
+
+    if (!isGranted) {
+      return
+    }
+
+    const source = openSource(reviewer, everything)
+
+    async function settleRun(place: string) {
+      const run = await findAnswered(place)
+
+      if (run?.answers && !run.review && !run.isClosed && toPlace(run) === place) {
+        await checkRun(reviewer, run.id)
+        // Changing nobody is enough: the run then looks again at whom it waits for.
+        await source.setReviewers(run.id, { personIds: [], isOptional: false })
+      }
+    }
+
+    // One after another, because many runs don't fit into a Worker's memory.
+    for (const place of places) {
+      const settled = await attempted(settleRun(place))
+
+      if (settled instanceof Error) {
+        console.error("A run still waits, although nobody has to answer it.", settled)
+      }
+    }
+  }
+
   return {
+    settleRuns,
     async answer(request, reviewer) {
       const { pathname, search } = new URL(request.url)
 

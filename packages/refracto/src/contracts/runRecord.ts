@@ -180,8 +180,33 @@ export interface RunReview {
   note: string
 }
 
+/** What one person said about a run that several people can review. */
+export interface RunAnswer extends RunReview {
+  /** Their account, because an address can change. */
+  personId: string
+  /** Null while they haven't decided on everything. */
+  verdict: "approved" | "rejected" | null
+  /** Whether an optional reviewer asked for changes. That holds nothing up, so the pictures don't know about it. */
+  isOpinion?: true
+  /** What they decided themself, by the key of each result. The run's results say what comes out of everyone's decisions. */
+  decisions: Readonly<Record<string, OwnDecisions>>
+}
+
+/** What one person decided about a result. */
+export interface OwnDecisions {
+  image?: Decision
+  violations?: Decision
+  /** Only in the first run of a project, where the way that a story fails can be recorded. */
+  failure?: "accepted"
+  /** Why they ignore each new violation, by rule. */
+  ignoreReasons?: IgnoreReasons
+}
+
 /** What a story's result says about decisions. */
 export type StoryDecisions = Pick<StoryResult, "decisions" | "heldApprovals" | "ignoreReasons">
+
+/** The approved parts of each result, by its key. */
+export type UnownedApprovals = Readonly<Record<string, readonly ("image" | "violations")[]>>
 
 /** How a run was before someone reviewed it, so that they can take the review back. */
 export interface BeforeReview {
@@ -189,6 +214,12 @@ export interface BeforeReview {
   review: RunReview | null
   /** Only the results that the review changed, by key. */
   results: Readonly<Record<string, StoryDecisions>>
+  /** Whose answer it was, when several people can review the run. */
+  personId?: string
+  /** What the same person had answered before. Someone else can have answered in between. */
+  answer?: RunAnswer
+  /** What was approved without anyone's answer, such as before several people could review the run. */
+  unowned?: UnownedApprovals
 }
 
 /** The width and height of pictures in pixels, by hash. */
@@ -241,8 +272,10 @@ export interface RunRecord {
   earlyApprovals?: readonly RunReview[]
   /** Whether its pull request was merged or closed before anyone answered the run, so nobody has to review it anymore. */
   isClosed?: boolean
-  /** Null until someone submits a review. */
+  /** Null until someone submits a review, and while a required reviewer hasn't answered. */
   review: RunReview | null
+  /** What each person said, the last one at the end. Only where several people can review a run. */
+  answers?: readonly RunAnswer[]
   /** Only while there is a review that its reviewer can take back. */
   beforeReview?: BeforeReview
   /** The commits that brought decisions about this run to its branch. Taking a review back isn't one of them. */

@@ -29,6 +29,7 @@ import { projectLists } from "./projectLists.ts"
 import { projectPeople } from "./projectPeople.ts"
 import { projectSetups } from "./projectSetups.ts"
 import { r2Binding } from "./r2Binding.ts"
+import { reviewers } from "./reviewers.ts"
 import type { Role } from "./role.ts"
 import { storybookSite, storybookFolder, START_PAGE } from "./storybookSite.ts"
 import { workosMembers } from "./workosMembers.ts"
@@ -173,6 +174,7 @@ function openDashboard() {
     hosts,
     findDomain: async () => null,
     comments: comments(database),
+    reviewers: reviewers(database),
     openPeople: projectPeople({ workos, records })
   })
 
@@ -217,7 +219,7 @@ function openDashboard() {
     }),
     details: projectDetails({ records, members, hosts, onChange: projects.forget }),
     organizations: newOrganizations({ workos, records }),
-    organization: organizationPages({ workos, records, members })
+    organization: organizationPages({ workos, records, members, settleRuns: () => Promise.resolve() })
   })
 }
 

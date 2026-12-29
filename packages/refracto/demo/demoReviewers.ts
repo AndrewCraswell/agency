@@ -2,7 +2,7 @@ import type { Reviewer, RunOutcome, Verdict } from "../src/review/model.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { findPerson } from "./demoPeople.ts"
 
-type ReviewerActions = Pick<ReviewSource, "remindReviewer" | "removeReviewer" | "setReviewer">
+type ReviewerActions = Pick<ReviewSource, "remindReviewer" | "removeReviewers" | "setReviewers">
 
 export interface DemoReviewers extends ReviewerActions {
   of: (runId: string) => readonly Reviewer[]
@@ -57,11 +57,12 @@ export function createDemoReviewers(
 
       return approvals >= neededApprovals() ? "approved" : "review"
     },
-    setReviewer: async (runId, { personId, isOptional }) => set(runId, personId, { isOptional }),
-    async removeReviewer(runId, personId) {
+    setReviewers: async (runId, { personIds, isOptional }) =>
+      personIds.forEach((personId) => set(runId, personId, { isOptional })),
+    async removeReviewers(runId, personIds) {
       reviewers.set(
         runId,
-        of(runId).filter(({ person }) => person.id !== personId)
+        of(runId).filter(({ person }) => !personIds.includes(person.id))
       )
     },
     remindReviewer: async () => undefined

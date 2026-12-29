@@ -307,6 +307,19 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   The terminal saves each decision straight away, and a decision there that takes back the last rejection also puts the
   waiting approvals in the baselines. If the review rejects a story that was approved in the terminal, its earlier baseline
   comes back, as with `refracto reject <story>`. `decisionOrder.test.ts` checks these rules for every order of decisions.
+- **A required reviewer holds the approvals back.** The hosted dashboard saves who was asked in its database, by pull request, so
+  the next run asks them again. What they said is saved in the run, together with its decisions, so two people who answer at
+  the same moment can't overwrite each other. The run commits nothing until the last required one has approved every picture.
+  `answers.ts` has these rules. Until someone has answered, `showOwnDecisions.ts` shows them the pictures as undecided, because
+  an approval that is there already is easy to repeat without looking.
+- **Whoever rejected something can always change their mind.** Nobody else can lift their rejection, so "Change your review"
+  also works after other people have answered. It then takes back everything that this person said, keeps what others said, and
+  leaves the baselines alone. Only the last answer can take an approval out of the baselines again.
+  `changeInAnyOrder.test.ts` checks that the dashboard always offers everyone a way to agree.
+- **A comment that blocks holds back everything that would let the run pass.** That includes changes that approve nothing
+  themselves: choosing other reviewers, marking a story as flaky, and taking a rejection back. Refracto works out what the run
+  would become before it saves anything (`rehearse.ts`), and refuses with the same message as for an approval. Removing someone
+  from the organization always works, and the run then keeps waiting.
 - **Nobody approves a change they can't see.** When a changed story's approved image isn't on this computer, the app says so
   instead of calling the story new, and the server refuses the approval. `refracto approve <story>` still works, because it
   names the story. Running Refracto on a version without the change, such as `main`, brings the approved image back, because a
@@ -724,8 +737,9 @@ approval.
   it. Someone who changed it on purpose approves the picture in the review app, and the story stays flaky. Ignoring only its
   new issues doesn't approve the picture.
 - **A rejection counts.** Someone who rejects the picture of a flaky story sends the run back, because they looked at it and
-  said no. Marking a story that was already rejected takes the rejection away. A failure in a flaky story can't be approved or
-  rejected, because there is no picture to decide on.
+  said no. Marking a story that was already rejected takes the rejection away, for everyone who rejected it. When a run
+  only waited for that, it's approved right away. A failure in a flaky story can't be approved or rejected, because there is
+  no picture to decide on.
 - **The mark only covers modes that have an approved picture,** here or from an earlier environment. Without one, a story
   that never worked would pass. So a new story can't be marked, also when it fails before its picture is taken, and
   neither can a removed one. The review app and the code that saves the mark both check this.

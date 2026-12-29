@@ -159,6 +159,11 @@ In a dashboard of several organizations:
 - Only people in the organization see email addresses. Guests, and people who come through the repository, see
   everyone's name, and only their own address. Searching for someone's address doesn't tell them anything either. Text
   that people write themselves, such as comments and commit messages, stays as it is.
+- Whoever can review a project can choose who reviews its runs, and only people who can review it can be asked. While a
+  run waits for a required reviewer, approvals stay in the bucket. The last one who approves commits all of them.
+- When an admin removes someone from the organization, no run waits for them anymore. If nobody else is left to wait
+  for, the approvals are committed immediately, as long as the admin can approve in that project. Otherwise, the run is
+  done once anyone who can approves it.
 - Nobody approves with their role alone. They also have to be able to push to the repository.
 - Someone whom an admin removes can't review from that moment, and can't look after at most 5 minutes. They stay out,
   even with a new account for the same address, until an admin invites them again. Someone whom the organization

@@ -233,6 +233,7 @@ const part = z.object({
     earlyApprovals: approval,
     isClosed: z.never("Only the dashboard says that a pull request is closed.").optional(),
     review: z.null(),
+    answers: z.never("A part has no review.").optional(),
     beforeReview: z.never("A part has no review.").optional(),
     decisionCommits: z.never("A part has no decisions.").optional()
   }),

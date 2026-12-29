@@ -37,6 +37,7 @@ export interface OrganizationPagesOptions {
     OrganizationSettingsOptions["records"] &
     Pick<OrganizationRecords, "findGrants" | "findProject">
   members: Pick<Members, "findRole">
+  settleRuns: OrganizationPeopleOptions["settleRuns"]
 }
 
 /** Answers for the organization that has the open project: its name, what is in it, and its people. */
@@ -45,8 +46,9 @@ export interface OrganizationPages {
   answer(request: Request, reviewer: Reviewer, projectId: string): Promise<Response | null>
 }
 
-export function organizationPages({ workos, records, members }: OrganizationPagesOptions): OrganizationPages {
-  const people = organizationPeople({ workos, records })
+export function organizationPages(options: OrganizationPagesOptions): OrganizationPages {
+  const { workos, records, members, settleRuns } = options
+  const people = organizationPeople({ workos, records, settleRuns })
   const teams = organizationTeamPages({ workos, records })
   const settings = organizationSettings({ workos, records })
 
