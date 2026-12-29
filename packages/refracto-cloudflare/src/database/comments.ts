@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
 /**
@@ -35,7 +36,16 @@ export const commentThread = sqliteTable(
   },
   (table) => [
     index("comment_thread_by_activity").on(table.subjectType, table.subjectId, table.orgId, table.lastActivityAt),
-    index("comment_thread_by_creation").on(table.subjectType, table.subjectId, table.orgId, table.createdAt)
+    index("comment_thread_by_creation").on(table.subjectType, table.subjectId, table.orgId, table.createdAt),
+    // This one is ours. Two people can answer the note of a review at the same moment, and only one of them starts its
+    // conversation. Every other conversation has no note, and SQLite never takes two missing values for the same.
+    // drizzle-kit cuts an expression at each comma, so these have none.
+    uniqueIndex("comment_thread_of_note").on(
+      table.subjectId,
+      sql`${table.metadata} ->> '$.runId'`,
+      sql`${table.metadata} ->> '$.note.id'`,
+      sql`${table.metadata} ->> '$.note.createdAt'`
+    )
   ]
 )
 

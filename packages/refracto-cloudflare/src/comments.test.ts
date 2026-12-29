@@ -210,6 +210,25 @@ const change = (name: string, id: string, messageId: string, changed: MessageCha
 const review = (name: string, submission: Partial<ReviewSubmission> = {}, runId = run.id) =>
   ask(name, `/runs/${runId}/review`, "POST", { verdicts: VERDICTS, acceptedIssues: {}, note: "", ...submission })
 
+/** Lets nobody save anything before this many people want to. So none of them has seen what another one saves. */
+function waitForWrites(count: number) {
+  const batch = database.batch.bind(database)
+  const { promise, resolve } = Promise.withResolvers<void>()
+  let waiting = 0
+
+  vi.spyOn(database, "batch").mockImplementation(async (statements) => {
+    waiting += 1
+
+    if (waiting === count) {
+      resolve()
+    }
+
+    await promise
+
+    return batch(statements)
+  })
+}
+
 async function countRows(table: string): Promise<number> {
   const { results } = await database.prepare(`select * from ${table}`).all()
 
@@ -431,6 +450,39 @@ describe("reviews", () => {
       ]
     })
     expect((await change("ada", "review", note!.messages[0]!.id, { text: "Bad work." })).status).toBe(422)
+  })
+
+  it("keeps one conversation and loses nothing when several people answer a note at the same moment", async () => {
+    await review("ada", { note: "Nice work." })
+    const party = { reaction: { emoji: "🎉", isOn: true } }
+    waitForWrites(5)
+
+    const answers = await Promise.all([
+      reply("bob", "review", "Thanks!"),
+      reply("cleo", "review", "Agreed."),
+      change("bob", "review", "note", party),
+      change("cleo", "review", "note", party),
+      update("ada", "review", { isResolved: true })
+    ])
+
+    expect(answers.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200])
+    const [note, ...others] = await list("ada")
+    expect(others).toEqual([])
+    expect(note).toMatchObject({ id: "review", resolved: { by: me("ada") } })
+
+    const [first, ...replies] = note!.messages
+    expect(first).toMatchObject({ text: "Nice work.", reactions: [{ emoji: "🎉" }] })
+    expect(first!.reactions[0]!.people.map(({ name }) => name).toSorted()).toEqual(["bob", "cleo"])
+    expect(replies.map(({ text }) => text).toSorted()).toEqual(["Agreed.", "Thanks!"])
+    expect(await countRows("comment")).toBe(3)
+
+    // A later review has a note of its own.
+    await review("ada", { note: "Still nice." })
+    await reply("bob", "review", "Thanks again!")
+    expect((await list("ada")).map(({ messages }) => messages[0]!.text).toSorted()).toEqual([
+      "Nice work.",
+      "Still nice."
+    ])
   })
 
   it("keeps the note first, even when an answer is saved in the same moment", async () => {
