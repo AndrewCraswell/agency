@@ -1,6 +1,7 @@
 import { match, P } from "ts-pattern"
 import { z } from "zod"
 import { ChecksFileError, checksSchema } from "../checks.ts"
+import { ClosedRunError } from "./closedRunError.ts"
 import { NotImplementedError } from "./notImplemented.ts"
 import { NotStartedError } from "./notStartedError.ts"
 import { ProjectTakenError } from "./projectTaken.ts"
@@ -267,7 +268,12 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       return sendProblem(400, z.prettifyError(error))
     }
 
-    if (error instanceof NotStartedError || error instanceof ReplacedRunError || error instanceof ChecksFileError) {
+    if (
+      error instanceof ChecksFileError ||
+      error instanceof ClosedRunError ||
+      error instanceof NotStartedError ||
+      error instanceof ReplacedRunError
+    ) {
       return sendProblem(409, error.message)
     }
 

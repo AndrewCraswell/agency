@@ -11,7 +11,14 @@ import type { RunDetails, RunStorybook, RunSummary } from "../../../review/model
 import { ReplacedRunError } from "../../../review/replacedRunError.ts"
 import type { ReviewSource } from "../../../review/source.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
-import { withBlockedStories, withChange, withKnownFailure, withLongTestError } from "../../testing/sources.ts"
+import {
+  CLOSED_RUN,
+  withBlockedStories,
+  withChange,
+  withClosedPullRequest,
+  withKnownFailure,
+  withLongTestError
+} from "../../testing/sources.ts"
 
 const openApp = prepareApp()
 
@@ -1227,6 +1234,18 @@ async function countMarked(page: Page, firstRow = 0): Promise<number> {
       return count
     }, firstRow)
 }
+
+it("offers nothing to decide in a run whose pull request is closed", async () => {
+  const demo = createDemoSource()
+  const page = `/runs/${CLOSED_RUN}/button--primary`
+  const app = await openApp(page, { source: { ...demo, ...withClosedPullRequest(demo) } })
+  await waitForPictures(app.page)
+
+  const names = await app.page.getByRole("main").getByRole("button").allInnerTexts()
+  expect(names.filter((name) => /Approve|Reject|Flaky|Submit|reviewers|newest run/i.test(name))).toEqual([])
+  await app.page.keyboard.press("a")
+  expect(pathOf(app.page)()).toBe(page)
+})
 
 describe("a run that a newer one replaced", () => {
   const replacedPage = "/runs/1041b/button--primary"

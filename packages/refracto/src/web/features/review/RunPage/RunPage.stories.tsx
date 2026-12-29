@@ -3,11 +3,13 @@ import { mapValues } from "es-toolkit"
 import { expect, screen, waitFor, within } from "storybook/test"
 import type { ReviewSource } from "../../../../review/source.ts"
 import {
+  CLOSED_RUN,
   failsToAnswer,
   neverAnswers,
   withApproval,
   withBlockedStories,
   withChange,
+  withClosedPullRequest,
   withConversation,
   withKnownFailure,
   withLongTestError,
@@ -31,6 +33,11 @@ export const JustOpened: Story = {}
 /** A newer run of the same branch has results, so nobody has to review this one anymore. */
 export const Replaced: Story = {
   parameters: { url: "/runs/1041b/button--primary" }
+}
+
+/** Someone merged the pull request before anyone answered the run. */
+export const Closed: Story = {
+  parameters: { url: `/runs/${CLOSED_RUN}/button--primary`, source: withClosedPullRequest }
 }
 
 export const ApprovingAll: Story = {

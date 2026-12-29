@@ -58,6 +58,7 @@ beforeEach(() => {
           return result
         }
       }),
+      findPullRequests: async () => new Map(),
       repositories: () =>
         repositoriesWith(content === null ? {} : { [FILE]: content }, {
           listAccounts: async () => [{ id: "1", name: "Contoso", pictureUrl: "", settingsUrl: SETTINGS }]

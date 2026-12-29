@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { RepositoryHost } from "../../contracts/repositoryHost.ts"
 import { githubApi } from "./api.ts"
 import { githubBranchFiles } from "./branchFiles.ts"
+import { findGithubPullRequests } from "./findPullRequests.ts"
 import { checkGithubProof } from "./proof.ts"
 import { githubProposals } from "./proposals.ts"
 import { githubRepositories } from "./repositories.ts"
@@ -46,6 +47,8 @@ export function githubHost({ apiUrl }: { apiUrl?: string } = {}): RepositoryHost
     checkProof: checkGithubProof,
     files: (token, repository) => githubBranchFiles({ repository, readToken: async () => token, apiUrl }),
     proposals: (token, repository) => githubProposals({ repository, readToken: async () => token, apiUrl }),
+    findPullRequests: (token, repository, branches) =>
+      findGithubPullRequests({ repository, readToken: async () => token, apiUrl }, branches),
     workflowRuns: (token, repository) => githubWorkflowRuns({ repository, readToken: async () => token, apiUrl }),
     repositories: (token) => githubRepositories({ readToken: async () => token, apiUrl })
   }

@@ -14,5 +14,15 @@ export const usePictureStackStyles = makeStyles({
     placeItems: "center",
     overflow: "hidden"
   },
+  status: {
+    position: "absolute",
+    top: "44px",
+    display: "grid",
+    borderRadius: tokens.borderRadiusCircular,
+    background: tokens.colorNeutralBackground1,
+    padding: "1px",
+    transform: "translate(-75%, -75%)",
+    zIndex: "4"
+  },
   sheet: { borderRadius: "2px", boxShadow: tokens.shadow2 }
 })

@@ -1,5 +1,16 @@
-import type { AccessibilityOverview, Change, Conversation, NotCaptured, Shot, Verdict } from "../../review/model.ts"
+import type {
+  AccessibilityOverview,
+  Change,
+  Conversation,
+  NotCaptured,
+  RunSummary,
+  Shot,
+  Verdict
+} from "../../review/model.ts"
 import type { ReviewSource } from "../../review/source.ts"
+
+/** One that waits in the demo. */
+export const CLOSED_RUN = "1042"
 
 const COPIES = 5
 const LONG_ERROR_LINES = 120
@@ -46,6 +57,20 @@ export const withManyWaiting: SourceChange = (demo) => ({
     return [...runs, ...copies.flat()]
   }
 })
+
+/** Someone merged or closed the pull request of a run before anyone answered it. */
+export const withClosedPullRequest: SourceChange = (demo) => {
+  const close = <Run extends RunSummary>(run: Run): Run => (run.id === CLOSED_RUN ? { ...run, outcome: "closed" } : run)
+
+  return {
+    listRuns: async () => (await demo.listRuns()).map(close),
+    async loadRun(id) {
+      const run = await demo.loadRun(id)
+
+      return run && close(run)
+    }
+  }
+}
 
 /** Leaves out the stories that a change can't affect. */
 export const withStoriesNotCaptured: SourceChange = (demo) => ({

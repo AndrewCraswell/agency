@@ -220,6 +220,8 @@ export interface RunRecord {
    * comes once nothing is open.
    */
   earlyApprovals?: readonly RunReview[]
+  /** Whether its pull request was merged or closed before anyone answered the run, so nobody has to review it anymore. */
+  isClosed?: boolean
   /** Null until someone submits a review. */
   review: RunReview | null
 }

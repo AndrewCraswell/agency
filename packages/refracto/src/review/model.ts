@@ -533,8 +533,19 @@ export interface ProjectStorybook extends FoundStorybook {
 
 export type Verdict = "approved" | "rejected"
 
-/** Nobody has to review a run anymore that is `replaced`, because a newer one of its branch has results. */
-export type RunOutcome = "capturing" | "review" | "replaced" | "unchanged" | "rejected" | "approved" | "failed"
+/**
+ * Nobody has to review a run anymore that is `replaced`, because a newer one of its branch has results, or `closed`, because its
+ * pull request was merged or closed.
+ */
+export type RunOutcome =
+  | "capturing"
+  | "review"
+  | "replaced"
+  | "closed"
+  | "unchanged"
+  | "rejected"
+  | "approved"
+  | "failed"
 
 export interface StyleChange {
   property: string
@@ -828,7 +839,10 @@ export interface RunSummary {
     rejected: number
     open: number
   }
-  /** The few changes that show best what the run is about, those that need a decision first. */
+  /**
+   * The few changes that show best what the run is about, those that need a decision first. A run without changes has a few of
+   * its other stories.
+   */
   preview: readonly Change[]
 }
 

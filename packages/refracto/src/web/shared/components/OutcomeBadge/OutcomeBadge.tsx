@@ -13,6 +13,7 @@ const LOOKS: Record<RunOutcome, { label: string; color: BadgeProps["color"] }> =
   capturing: { label: "Capturing", color: "informative" },
   review: { label: "Needs review", color: "brand" },
   replaced: { label: "Replaced", color: "informative" },
+  closed: { label: "Closed", color: "informative" },
   unchanged: { label: "No changes", color: "informative" },
   rejected: { label: "Changes requested", color: "danger" },
   approved: { label: "Approved", color: "success" },

@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router"
 import { plural } from "../../../../../../plural.ts"
+import { isOutdated } from "../../../../../../review/isOutdated.ts"
 import type { Change, Issue, RunDetails, Verdict } from "../../../../../../review/model.ts"
 import { canBeFlaky, listScreenshots, sizeOf, type Screenshot } from "../../../../../../review/verdicts.ts"
 import { capitalize, formatMode } from "../../../../../shared/format.ts"
@@ -37,8 +38,7 @@ export function useCompareActions({ run, current, review, comments, isBroken, on
   const isFlaky = change.flaky !== null
 
   // The last story of a review can be marked by mistake, so taking the mark away works after the review too.
-  const showsFlaky =
-    run.outcome !== "replaced" && change.size === null && (isFlaky || (review.isLive && change.needsDecision))
+  const showsFlaky = !isOutdated(run) && change.size === null && (isFlaky || (review.isLive && change.needsDecision))
 
   const flakyProblem = isFlaky ? null : describeFlakyProblem(change)
 
