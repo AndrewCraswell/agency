@@ -52,10 +52,10 @@
       "breakpoints": true
     },
     {
-      "idx": 8,
+      "idx": 7,
       "version": "6",
       "when": 1798521191982,
-      "tag": "0008_comments",
+      "tag": "0007_comments",
       "breakpoints": true
     }
   ]
