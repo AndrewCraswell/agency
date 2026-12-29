@@ -28,7 +28,8 @@ import {
   type ReviewDecision
 } from "../../engine/decisions.ts"
 import { isFirstRun } from "../../engine/firstRun.ts"
-import { passes } from "../../engine/gate.ts"
+import { passes, summarizeRun } from "../../engine/gate.ts"
+import { rehearse } from "../../engine/rehearse.ts"
 import { ClosedRunError } from "../closedRunError.ts"
 import type { CommentStore, DiscussedRun } from "../commentStore.ts"
 import type {
@@ -319,6 +320,22 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return reviewing ? { personId: reviewing.myId, asked: reviewing.asked } : null
   }
 
+  const listComments = async (run: RunRecord) => (await comments?.list(await discuss(run))) ?? []
+
+  /**
+   * Saves a change that isn't an approval. It can still be all that a run waited for, and is then refused while a comment
+   * blocks the run.
+   */
+  async function changeUnlessBlocked(run: RunRecord, change: (store: RecordStore) => Promise<RunRecord>) {
+    const isBlocked = (await listComments(run)).some(isBlockingNow)
+
+    if (isBlocked && !summarizeRun(run).passed && summarizeRun(await rehearse(records, run, change)).passed) {
+      throw new DecisionRefusedError(BLOCKED)
+    }
+
+    await change(records)
+  }
+
   /** Changes who reviews a run. When it waited only for someone who doesn't have to answer anymore, its approvals count now. */
   async function changeReviewers(
     runId: string,
@@ -346,7 +363,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
     // This can be refused, and the run then still waits for the same people.
     if (settled !== "waiting") {
-      await saveSettled(records, run, await readCheckout(run), next)
+      const checkout = await readCheckout(run)
+      await changeUnlessBlocked(run, (store) => saveSettled(store, run, checkout, next))
     }
 
     await save()
@@ -579,7 +597,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const { outcome } = await summarize(run)
       // Someone else can have answered since the page opened, and a second answer would be just as outdated.
       await refuseOutdated(run, outcome === "unchanged" ? outcome : "review")
-      refuseHeldUp(submission, (await comments?.list(await discuss(run))) ?? [])
+      refuseHeldUp(submission, await listComments(run))
 
       const review = {
         reviewer: options.me,
@@ -611,11 +629,11 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const [checkout, panel] = await Promise.all([readCheckout(run), readPanel(run)])
 
       // Before several people could review a run, it only had one review.
-      if (panel && run.answers) {
-        await takeAnswerBack(records, run, checkout, panel)
-      } else {
-        await takeReviewBack(records, run, options.me, checkout)
-      }
+      await changeUnlessBlocked(run, (store) =>
+        panel && run.answers
+          ? takeAnswerBack(store, run, checkout, panel)
+          : takeReviewBack(store, run, options.me, checkout)
+      )
     },
     findBranches: async () => notImplemented("startRun"),
     startRun: async () => notImplemented("startRun"),
@@ -676,9 +694,11 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
       const [checkout, panel] = await Promise.all([readCheckout(run), readPanel(run)])
 
-      await (panel
-        ? saveSharedFlakyMark(records, run, { storyIds, isFlaky }, checkout, panel.asked)
-        : saveFlakyMark(records, run, { storyIds, isFlaky }, checkout))
+      await changeUnlessBlocked(run, (store) =>
+        panel
+          ? saveSharedFlakyMark(store, run, { storyIds, isFlaky }, checkout, panel.asked)
+          : saveFlakyMark(store, run, { storyIds, isFlaky }, checkout)
+      )
     },
     invite: async () => notImplemented("invitations"),
     async loadChecks() {
@@ -697,6 +717,10 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   }
 }
 
+const BLOCKED = "A comment blocks this approval. Resolve it first."
+
+const isBlockingNow = ({ isBlocking, resolved }: Conversation) => isBlocking && !resolved
+
 /**
  * Refuses an approval while a comment blocks it. Whoever rejects something doesn't have to wait for answers, but can't
  * approve the picture of such a comment along with it.
@@ -704,15 +728,12 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 function refuseHeldUp({ verdicts }: ReviewSubmission, conversations: readonly Conversation[]) {
   const isRejecting = Object.values(verdicts).some((byMode) => Object.values(byMode).includes("rejected"))
 
-  const isHeldUp = conversations.some(
-    ({ isBlocking, resolved, place }) =>
-      isBlocking &&
-      !resolved &&
-      (!isRejecting || (place !== null && verdicts[place.changeId]?.[place.shotId] === "approved"))
-  )
+  const isHeldUp = conversations
+    .filter(isBlockingNow)
+    .some(({ place }) => !isRejecting || (place !== null && verdicts[place.changeId]?.[place.shotId] === "approved"))
 
   if (isHeldUp) {
-    throw new DecisionRefusedError("A comment blocks this approval. Resolve it first.")
+    throw new DecisionRefusedError(BLOCKED)
   }
 }
 

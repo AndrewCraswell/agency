@@ -312,6 +312,10 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   the same moment can't overwrite each other. The run commits nothing until the last required one has approved every picture.
   `answers.ts` has these rules. Until someone has answered, `showOwnDecisions.ts` shows them the pictures as undecided, because
   an approval that is there already is easy to repeat without looking.
+- **A comment that blocks holds back everything that would let the run pass.** That includes changes that approve nothing
+  themselves: choosing other reviewers, marking a story as flaky, and taking a rejection back. Refracto works out what the run
+  would become before it saves anything (`rehearse.ts`), and refuses with the same message as for an approval. Removing someone
+  from the organization always works, and the run then keeps waiting.
 - **Nobody approves a change they can't see.** When a changed story's approved image isn't on this computer, the app says so
   instead of calling the story new, and the server refuses the approval. `refracto approve <story>` still works, because it
   names the story. Running Refracto on a version without the change, such as `main`, brings the approved image back, because a

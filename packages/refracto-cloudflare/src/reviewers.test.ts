@@ -29,6 +29,21 @@ const review = (name: string, verdicts = APPROVED, note = "") =>
 
 const takeBack = (name: string) => ask(name, `/runs/${run.id}/review`, "DELETE", "{}")
 
+/** Bob holds the run up with a comment. Returns how Ada resolves it. */
+async function block() {
+  const comment = { place: null, isBlocking: true, message: { text: "Not yet.", mentions: [], pictures: [] } }
+  const started = await ask("bob", `/runs/${run.id}/conversations`, "POST", JSON.stringify(comment))
+  const { conversationId } = await started.json()
+
+  return () =>
+    ask("ada", `/runs/${run.id}/conversations/${conversationId}`, "PATCH", JSON.stringify({ isResolved: true }))
+}
+
+async function expectBlocked(answer: Response) {
+  expect(answer.status).toBe(422)
+  expect(await answer.json()).toMatchObject({ message: "A comment blocks this approval. Resolve it first." })
+}
+
 /** Who reviews the run, and what they said, as Ada sees it. */
 const readStates = async (runId?: string) =>
   Object.fromEntries(
@@ -296,6 +311,48 @@ describe("a run whose last awaited reviewer leaves the organization", () => {
     await opened.addGuest("gwen", opened.shop, "reviewer")
     await opened.removeFromOrganization("bob", { hasAccount: false })
     expect((await invite("ada", "gwen", true)).status).toBe(200)
+    expect(await open("ada")).toMatchObject({ outcome: "approved" })
+  })
+})
+
+describe("a run that a comment blocks", () => {
+  it("isn’t approved by a change to its reviewers", async () => {
+    await opened.addGuest("gwen", opened.shop, "reviewer")
+    await invite("ada", "bob", false)
+    await review("ada")
+    const resolve = await block()
+
+    await expectBlocked(await invite("ada", "bob", true))
+    await expectBlocked(await remove("ada", "bob"))
+    expect(await readStates()).toEqual({ bob: "waiting", ada: "approved" })
+    expect(await open("ada")).toMatchObject({ outcome: "review" })
+    expect(opened.countCommits()).toBe(0)
+
+    // The run still waits for Bob, so this approves nothing.
+    expect((await invite("ada", "gwen", true)).status).toBe(200)
+
+    await resolve()
+    expect((await remove("ada", "bob")).status).toBe(200)
+    expect(await open("ada")).toMatchObject({ outcome: "approved" })
+  })
+
+  it("still waits after the last awaited reviewer leaves the organization", async () => {
+    await invite("ada", "bob", false)
+    await review("ada")
+    const resolve = await block()
+    const report = vi.spyOn(console, "error").mockReturnValue()
+
+    expect((await opened.removeFromOrganization("bob")).status).toBe(200)
+    expect(report).toHaveBeenCalledOnce()
+    report.mockRestore()
+    expect(await readStates()).toEqual({ ada: "approved" })
+    expect(await open("ada")).toMatchObject({ outcome: "review" })
+    expect(opened.countCommits()).toBe(0)
+
+    // Then anyone who may approve can finish it.
+    await resolve()
+    await opened.addGuest("gwen", opened.shop, "reviewer")
+    expect((await review("gwen")).status).toBe(200)
     expect(await open("ada")).toMatchObject({ outcome: "approved" })
   })
 })
