@@ -49,7 +49,11 @@ export function hidePeople({ projectId, email, fingerprint }: HiddenPeopleOption
       review: review && (await hideReviewer(review)),
       ...(answers && { answers: await Promise.all(answers.map(hideReviewer)) }),
       ...(beforeReview && {
-        beforeReview: { ...beforeReview, review: beforeReview.review && (await hideReviewer(beforeReview.review)) }
+        beforeReview: {
+          ...beforeReview,
+          review: beforeReview.review && (await hideReviewer(beforeReview.review)),
+          ...(beforeReview.answer && { answer: await hideReviewer(beforeReview.answer) })
+        }
       }),
       ...(earlyApprovals && { earlyApprovals: await Promise.all(earlyApprovals.map(hideReviewer)) })
     }
