@@ -18,7 +18,7 @@ const view: NotificationsView = {
       age: "4 minutes ago",
       isNew: true,
       text: "It fits on a phone too. Is blue right here, @Ada Kowalski?",
-      isTitle: false
+      details: ["Dialog default", "Contoso design system"]
     },
     {
       name: "3f29e0",
@@ -26,7 +26,7 @@ const view: NotificationsView = {
       age: "1 hour ago",
       isNew: true,
       text: "Keep focus inside overlays",
-      isTitle: true
+      details: ["3 stories", "Contoso design system"]
     },
     {
       name: "3e81b7",
@@ -34,7 +34,7 @@ const view: NotificationsView = {
       age: "1 day ago",
       isNew: false,
       text: "Every size gets the same corners now, and the small one keeps its padding. I also checked it next to the inputs.",
-      isTitle: false
+      details: ["Button primary", "Contoso web UI"]
     },
     {
       name: "3e80f2",
@@ -42,7 +42,7 @@ const view: NotificationsView = {
       age: "2 days ago",
       isNew: false,
       text: null,
-      isTitle: false
+      details: ["Popover open", "Contoso design system"]
     }
   ],
   next: [
@@ -52,17 +52,21 @@ const view: NotificationsView = {
   ]
 }
 
-/** Titles and comments as long as many teams write them. */
+/** Titles, comments, and names as long as many teams write them. */
 const long: Partial<NotificationsView> = {
   notifications: [
     {
       ...view.notifications[0]!,
-      text: "The buttons fit next to each other on my phone now, but the longer German labels still wrap to a second line. Can we put the main button on top there, @Ada Kowalski? It would also match what the booking team does in its own dialogs."
+      text: "The buttons fit next to each other on my phone now, but the longer German labels still wrap to a second line. Can we put the main button on top there, @Ada Kowalski? It would also match what the booking team does in its own dialogs.",
+      details: [
+        "Dialog with a long description, two buttons, and a link to the terms of use",
+        "Contoso design system for the web and the mobile apps"
+      ]
     },
     {
       ...view.notifications[1]!,
       text: "Keep focus inside dialogs and menus when someone closes the one on top",
-      isTitle: true
+      details: ["18 stories", "Contoso design system for the web and the mobile apps"]
     }
   ]
 }

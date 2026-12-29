@@ -2,6 +2,7 @@ import { CommandError } from "@better-apps/refracto/commandError"
 import { runAddress, storyAddress } from "@better-apps/refracto/reviewAddress"
 import { z } from "zod"
 import type { DashboardAccount } from "../project/openAccount.ts"
+import { MOST_LISTED } from "./mostListed.ts"
 
 const notificationSchema = z.object({
   id: z.string(),
@@ -59,16 +60,22 @@ export async function markRead({ ask }: DashboardAccount, notification: Notifica
   await ask(`${LIST}/read`, { method: "POST", body: { id: notification?.id ?? null } })
 }
 
-/** Finds notifications by the short name from the list, or by the whole ID. Fails when one of them is missing. */
+/**
+ * Finds notifications by the short name from the list, or by the whole ID. Fails when one of them is missing. Two can have
+ * the same short name, so it looks through everything that the list can show before it trusts one.
+ */
 export async function findNotifications(
   account: DashboardAccount,
   names: readonly string[]
 ): Promise<readonly Notification[]> {
   const isCalled = (name: string) => (one: Notification) => one.id === name || shortNameOf(one) === name
 
-  const { notifications } = await readNotifications(account, (found) =>
-    names.every((name) => found.some(isCalled(name)))
-  )
+  const { notifications } = await readNotifications(account, (found) => {
+    const hasAll = names.every((name) => found.some(isCalled(name)))
+    const areWhole = names.every((name) => found.some(({ id }) => id === name))
+
+    return areWhole || (hasAll && found.length >= MOST_LISTED)
+  })
 
   return [...new Set(names)].map((name) => {
     const [found, another] = notifications.filter(isCalled(name))

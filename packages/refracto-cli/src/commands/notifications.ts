@@ -1,9 +1,7 @@
 import { defineCommand as defineGroup } from "citty"
 import { defineCommand } from "../defineCommand.ts"
+import { MOST_LISTED } from "../notifications/mostListed.ts"
 import { readCount } from "../readOption.ts"
-
-/** Each 20 are another question to the dashboard. */
-const MOST_LISTED = 200
 
 export const notifications = defineGroup({
   meta: { description: "See who mentioned you, answered you, or asked for a review" },

@@ -80,8 +80,7 @@ it("lists what is new in every project", async () => {
   expect(text).toMatch(/3f2a1c {2}Kat Larsson mentioned you {2}New +4 minutes ago/)
   expect(text).toContain("Is blue right here, @Alex Kim?\n")
   expect(text).toMatch(/000002 {2}Mona Kane asked you to review +1 day ago/)
-  expect(text).toContain("Keep focus\n")
-  expect(text).not.toContain("3 stories")
+  expect(text).toMatch(/3 stories {2}Mail/)
   expect(text).toMatch(/refracto notifications open 3f2a1c +Answer in the browser/)
   expect(text).toContain("refracto notifications read --all")
   expect(text).not.toContain("--limit")
@@ -170,6 +169,36 @@ it("finds an older one, and refuses a name that two of them have", async () => {
   await readThem(["e-1044"], {}, parts)
   expect(read).toEqual(["notice-1044"])
   await expect(readThem(["abcdef"], {}, parts)).rejects.toThrow("Two notifications end with abcdef")
+})
+
+it("notices that an older one has the same name, unless someone gives the whole ID", async () => {
+  const many = Array.from({ length: 45 }, (_, index) => createNotice({ id: `notice-${1000 + index}` }))
+
+  const { dashboard, parts, read } = await prepare(
+    createNotice({ id: "a-abcdef" }),
+    ...many,
+    createNotice({ id: "b-abcdef" })
+  )
+
+  const listNotices = vi.spyOn(dashboard.source!, "listNotices")
+
+  await expect(readThem(["abcdef"], {}, parts)).rejects.toThrow("Two notifications end with abcdef")
+  expect(read).toEqual([])
+
+  listNotices.mockClear()
+  await readThem(["a-abcdef"], {}, parts)
+  expect(read).toEqual(["a-abcdef"])
+  expect(listNotices).toHaveBeenCalledTimes(1)
+})
+
+it("doesn’t look further than the list can show", async () => {
+  const many = Array.from({ length: 300 }, (_, index) => createNotice({ id: `notice-${1000 + index}` }))
+  const { dashboard, parts, read } = await prepare(...many)
+  const listNotices = vi.spyOn(dashboard.source!, "listNotices")
+
+  await readThem(["e-1000"], {}, parts)
+  expect(read).toEqual(["notice-1000"])
+  expect(listNotices).toHaveBeenCalledTimes(10)
 })
 
 it("opens what one is about, and marks it as read", async () => {
