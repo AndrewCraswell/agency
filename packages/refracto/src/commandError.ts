@@ -6,6 +6,7 @@ export type ErrorCode =
   | "choiceNeeded"
   | "confirmationNeeded"
   | "commandNeeded"
+  | "commentNotFound"
   | "connectionExpired"
   | "dashboardNotAnswering"
   | "decisionRefused"

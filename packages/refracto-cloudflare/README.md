@@ -133,7 +133,8 @@ to `<ADDRESS>/projects/<id>`, so that the links in its pull requests lead there.
 Each one that has its ID in this address gets a comment and statuses of its own on a pull request, named after its
 folder.
 
-To change the tables, edit `src/database/schema.ts` and run `pnpm db:generate --name <what changed>`.
+To change the tables, edit `src/database/schema.ts`, or `src/database/comments.ts` for comments, and run
+`pnpm db:generate --name <what changed>`.
 
 ## Who can do what
 

@@ -4,10 +4,12 @@ import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import { accessByRole } from "./accessByRole.ts"
 import { attempted } from "./attempted.ts"
+import type { Comments } from "./comments.ts"
 import type { Members } from "./members.ts"
 import { createMemory } from "./memory.ts"
 import type { OrganizationRecords, Project } from "./organizationRecords.ts"
 import { MOST_RUNS, openProject, type ProjectPages } from "./projectPages.ts"
+import type { OpenPeople } from "./projectPeople.ts"
 import { fingerprint } from "./projectStates.ts"
 import type { StorybookSite } from "./storybookSite.ts"
 
@@ -34,10 +36,13 @@ export interface HostedProjectsOptions {
   hosts: ReadonlyMap<string, RepositoryHost>
   /** Finds an email domain of an organization, by its ID at WorkOS. Everyone with an address there can join. */
   findDomain(this: void, workosOrganizationId: string): Promise<string | null>
+  comments: Comments
+  openPeople: OpenPeople
 }
 
 /** Finds the projects of all organizations in the database. Each one only gets its own files. */
-export function hostedProjects({ objects, records, members, hosts, findDomain }: HostedProjectsOptions) {
+export function hostedProjects(options: HostedProjectsOptions) {
+  const { objects, records, members, hosts, findDomain, comments, openPeople } = options
   const recent = createMemory<Project>({ lifeMs: PROJECT_LIFE_MS })
   const opened = createMemory<ProjectPages>({ lifeMs: Number.POSITIVE_INFINITY, most: 100 })
 
@@ -71,6 +76,8 @@ export function hostedProjects({ objects, records, members, hosts, findDomain }:
       objects: projectObjects(objects, place),
       access: accessByRole({ project, host, members, records }),
       storybooks: site.forProject(place),
+      comments,
+      findPeople: (reviewer, me) => openPeople(project, reviewer, me),
       findRemoved: (emails) => records.findRemoved(project.organizationId, emails),
       states: {
         find: () => records.findState(project.id),

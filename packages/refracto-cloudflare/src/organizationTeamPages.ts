@@ -1,4 +1,4 @@
-import type { OrganizationTeamDetails, OrganizationTeams, PeopleSearch } from "@better-apps/refracto/review/model"
+import type { OrganizationTeamDetails, OrganizationTeams } from "@better-apps/refracto/review/model"
 import {
   deletedTeamSchema,
   newTeamSchema,
@@ -18,8 +18,6 @@ const NOTHING_CHOSEN = "Choose at least one."
 const PERSON_GONE = "One of these people isn’t in the organization anymore. Choose the people again."
 const PROJECT_GONE = "One of these projects is gone. Choose the projects again."
 const ONLY_YOURSELF = "Only admins can take someone else out of a team."
-
-const MOST_PEOPLE = 20
 
 export interface OrganizationTeamPagesOptions extends OrganizationMembersOptions {
   records: ClaimRecords &
@@ -235,48 +233,7 @@ export function organizationTeamPages({ workos, records }: OrganizationTeamPages
     async (look: OrganizationLook): Promise<Response> =>
       (await findTeam(look, id)) ? work(look) : refuse(404, NO_TEAM)
 
-  /** Finds people in the organization by the start of one of their names. */
-  async function search(look: OrganizationLook, text: string): Promise<Response> {
-    const [{ members }, { teams }] = await Promise.all([
-      readEveryone(look),
-      // Everyone here can see who is in the organization, but not which teams there are. So nothing in the answer is
-      // about teams.
-      readOrganizationTeams(records, { ...look, role: "admin" })
-    ])
-
-    const start = ` ${text.trim().toLowerCase()}`
-    const found = members.filter(({ name }) => ` ${name.toLowerCase()}`.includes(start))
-
-    const canOpen = (userId: string, role: OrganizationLook["role"]) =>
-      role === "admin" ||
-      look.organization.isOpenToEveryone ||
-      teams.some(
-        ({ summary, userIds, projects }) =>
-          userIds.includes(userId) &&
-          (summary.projectCount === null || projects.some(({ id }) => id === look.organization.id))
-      )
-
-    const answer: PeopleSearch = {
-      people: found
-        .toSorted((one, other) => one.name.localeCompare(other.name, "en"))
-        .slice(0, MOST_PEOPLE)
-        .map(({ id, name, email, role }) => ({
-          id,
-          name,
-          email,
-          job: null,
-          group: null,
-          owns: [],
-          canOpenProject: canOpen(id, role)
-        })),
-      groups: [],
-      count: found.length
-    }
-
-    return Response.json(answer)
-  }
-
-  return { list, show, create, rename, remove, addPeople, addProjects, removePerson, removeProject, inTeam, search }
+  return { list, show, create, rename, remove, addPeople, addProjects, removePerson, removeProject, inTeam }
 }
 
 const readJson = async (request: Request) => request.json().catch(() => null)

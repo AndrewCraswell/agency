@@ -8,21 +8,27 @@ import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
+import { describePerson } from "@better-apps/refracto/review/local/describeRun"
 import type {
   Approver,
+  Person,
   ProjectAudience,
   ReviewAccess,
   RunStorybook,
   RunSummary
 } from "@better-apps/refracto/review/model"
+import { ReviewRefusedError } from "@better-apps/refracto/review/reviewRefused"
 import { attempted } from "./attempted.ts"
 import { closedRuns, type OpenRun } from "./closedRuns.ts"
+import { commentPictures } from "./commentPictures.ts"
+import type { Comments } from "./comments.ts"
 import type { SavedState } from "./database/schema.ts"
 import { readLastSteps } from "./lastSteps.ts"
 import { manualRuns, STARTING, startsRuns } from "./manualRuns.ts"
 import { refuseTask, type Task } from "./ownAccount.ts"
-import { refuseWith, type ProjectAccess } from "./projectAccess.ts"
+import { refuseWith, type Permission, type ProjectAccess } from "./projectAccess.ts"
 import { changesChecks, CHANGING_CHECKS, projectChecks } from "./projectChecks.ts"
+import type { ProjectPeople } from "./projectPeople.ts"
 import { correctState, fingerprint, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
 import type { Reviewer } from "./signIn.ts"
@@ -33,6 +39,9 @@ export const MOST_RUNS = 30
 
 /** The dashboard's addresses that lead to Storybooks. */
 export const STORYBOOKS = "/storybooks/"
+
+/** What people say about a run. */
+const COMMENTS = /^\/api\/runs\/[^/]+\/conversations(?:\/|$)/
 
 const NO_RUN = "There is no run at this address."
 
@@ -56,6 +65,10 @@ export interface ProjectOptions {
   findRemoved?: (emails: readonly string[]) => Promise<ReadonlySet<string>>
   /** Where a list of several projects finds how this one is doing. */
   states?: StateStore
+  /** Without this, people can’t comment. */
+  comments?: Comments
+  /** Finds people for a mention. Without this, nobody can be found. */
+  findPeople?: (reviewer: Reviewer, me: Person) => ProjectPeople
 }
 
 /** Answers for one project. The addresses that it gets are without the project's own part. */
@@ -81,12 +94,15 @@ export function openProject(options: ProjectOptions): ProjectPages {
     folder,
     audience,
     states,
+    comments,
+    findPeople,
     findRemoved
   } = options
 
   // Cloudflare keeps a Worker running between requests, so these save reading the same files again.
   const blobs = rememberStarts(imagesIn(objects))
   const address = `/projects/${id}`
+  const pictures = commentPictures(objects, address)
   const savedRuns = runsIn(objects)
   const runs = watchRuns(savedRuns, updateState)
   const closed = closedRuns({ runs: savedRuns, host, repository, onChange: updateState })
@@ -107,6 +123,22 @@ export function openProject(options: ProjectOptions): ProjectPages {
     return approvers.filter(({ person }) => !removed?.has(person.email ?? ""))
   }
 
+  function openComments(reviewer: Reviewer) {
+    return comments?.open({
+      projectId: id,
+      reviewer,
+      me: describePerson(reviewer),
+      pictures,
+      async checkReviewer() {
+        const permission = await access.canResolve(reviewer)
+
+        if (!permission.isGranted) {
+          throw new ReviewRefusedError(permission.reason ?? "viewer", permission.message)
+        }
+      }
+    })
+  }
+
   function openSource(reviewer: Reviewer) {
     const { name, email } = reviewer
     const files = openRepositoryFiles(reviewer, host, repository)
@@ -125,6 +157,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
       me: { name, email },
       findStorybook,
       keepApprovers,
+      comments: openComments(reviewer),
       correctRuns: (found) => closed.correct(reviewer, found.flatMap(toOpenRun))
     })
   }
@@ -159,13 +192,28 @@ export function openProject(options: ProjectOptions): ProjectPages {
       : new Response("This run comes from a fork, so you can’t open its Storybook here.", { status: 403 })
   }
 
+  function checkAccess(request: Request, reviewer: Reviewer): Promise<Permission> {
+    if (request.method === "GET") {
+      return access.canOpen(reviewer)
+    }
+
+    // An approval is a commit, and a comment isn’t.
+    return COMMENTS.test(new URL(request.url).pathname) ? access.canComment(reviewer) : access.canReview(reviewer)
+  }
+
   async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
-    const permission = await (request.method === "GET" ? access.canOpen(reviewer) : access.canReview(reviewer))
+    const permission = await checkAccess(request, reviewer)
 
     if (!permission.isGranted) {
       const task = findTask(request)
 
       return refuseWith(task ? refuseTask(permission, task, { host, repository }) : permission)
+    }
+
+    const picture = await pictures.open(request)
+
+    if (picture) {
+      return picture
     }
 
     const source = openSource(reviewer)
@@ -204,6 +252,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     return handleReviewRequest(
       {
         ...source,
+        ...findPeople?.(reviewer, describePerson(reviewer)),
         ...manualRuns({ project, repository, host, access, runs }, reviewer),
         ...projectChecks({ id, project, repository, folder, host, access }, reviewer),
         listRuns,

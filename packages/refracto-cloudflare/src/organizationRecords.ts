@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core"
+import { comment, commentThread, reaction } from "./database/comments.ts"
 import {
   deletedProjects,
   guests,
@@ -111,7 +112,7 @@ export function createId(): string {
 }
 
 /** A query can only have 100 values, so a list goes in as one. */
-const isOneOf = (column: AnySQLiteColumn, values: readonly string[]) =>
+export const isOneOf = (column: AnySQLiteColumn, values: readonly string[]) =>
   sql`${column} in (select value from json_each(${JSON.stringify(values)}))`
 
 const PROJECT = {
@@ -392,7 +393,7 @@ export function organizationRecords(database: D1Database) {
       ])
     },
 
-    /** Also deletes how it is doing, its place in teams, and its invitations. Its files wait for `takeDeleted`. */
+    /** Also deletes how it is doing, its place in teams, its invitations, and its comments. Its files wait for `takeDeleted`. */
     async deleteProject(id: string) {
       const checkAt = new Date()
 
@@ -410,7 +411,10 @@ export function organizationRecords(database: D1Database) {
           .insert(deletedProjects)
           .select(itsPlace)
           .onConflictDoUpdate({ target: deletedProjects.id, set: { checkAt } }),
-        orm.delete(projects).where(eq(projects.id, id))
+        orm.delete(projects).where(eq(projects.id, id)),
+        // The messages, and who has read them, go along with their conversations.
+        orm.delete(commentThread).where(eq(commentThread.orgId, id)),
+        orm.delete(reaction).where(eq(reaction.orgId, id))
       ])
     },
 
@@ -991,16 +995,20 @@ export function organizationRecords(database: D1Database) {
           .delete(teamPeople)
           .where(and(eq(teamPeople.userId, person.id), inArray(teamPeople.teamId, teamsOf(organizationId)))),
         orm.delete(guests).where(and(eq(guests.email, email), inArray(guests.projectId, itsProjects))),
-        // Only teams and the lists of guests show names.
-        orm
-          .delete(people)
-          .where(
-            and(
-              eq(people.id, person.id),
-              notInArray(people.id, orm.select({ id: teamPeople.userId }).from(teamPeople)),
-              notExists(orm.select({ id: guests.userId }).from(guests).where(eq(guests.userId, person.id)))
-            )
+        // Only teams, the lists of guests, and comments show names. What someone wrote keeps their name.
+        orm.delete(people).where(
+          and(
+            eq(people.id, person.id),
+            notInArray(people.id, orm.select({ id: teamPeople.userId }).from(teamPeople)),
+            notExists(
+              orm
+                .select({ id: comment.id })
+                .from(comment)
+                .where(and(eq(comment.authorType, "user"), eq(comment.authorId, person.id)))
+            ),
+            notExists(orm.select({ id: guests.userId }).from(guests).where(eq(guests.userId, person.id)))
           )
+        )
       ])
     },
 

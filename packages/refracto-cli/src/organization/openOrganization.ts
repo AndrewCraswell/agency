@@ -2,7 +2,7 @@ import { findClosestNames } from "@better-apps/refracto/closestNames"
 import { CommandError, type ErrorCode } from "@better-apps/refracto/commandError"
 import { z } from "zod"
 import { NEW_PEOPLE_ROLES, ROLES, type Role } from "../commands/sharedArguments.ts"
-import { openDashboard, type DashboardProject, type ProjectQuestion } from "../project/openDashboard.ts"
+import { askProject, openDashboard, type DashboardProject, type ProjectQuestion } from "../project/openDashboard.ts"
 import type { KeyStore } from "../signIn/keyStore.ts"
 
 const roleSchema = z.enum(ROLES)
@@ -87,11 +87,24 @@ export interface Organization {
   listTeams(this: void): Promise<z.infer<typeof teamsSchema>>
   readTeam(this: void, id: string): Promise<TeamDetails>
   listPeople(this: void): Promise<OrganizationPeople>
+  /** The same, but returns null for someone who isn't in the organization, such as a guest. */
+  tryListPeople(this: void): Promise<OrganizationPeople | null>
+  /** Finds who this person can see in the project. That also works for guests. */
+  findPeople(this: void, text: string): Promise<VisiblePeople>
   /** Changes something. Fails when it is gone. */
   change(this: void, path: string, question: ProjectQuestion): Promise<void>
   /** Adds a domain, or looks for its record again. */
   changeDomain(this: void, path: string, question: ProjectQuestion): Promise<Domain>
 }
+
+/** Guests aren't in the organization, so they only find who can open the project. */
+const visibleSchema = z.object({
+  people: z.array(z.object({ id: z.string(), name: z.string(), email: z.string().nullable() })),
+  groups: z.array(z.object({ id: z.string(), name: z.string(), memberCount: z.number() })),
+  count: z.number()
+})
+
+export type VisiblePeople = z.infer<typeof visibleSchema>
 
 /** Opens the organization that has the project of this folder, or the one with this name or ID. */
 export async function openOrganization(project: string | undefined, keys: KeyStore): Promise<Organization> {
@@ -116,6 +129,12 @@ export async function openOrganization(project: string | undefined, keys: KeySto
     listTeams: async () => dashboard.read(await ask("teams"), teamsSchema),
     readTeam: async (id) => dashboard.read(await ask(`teams/${encodeURIComponent(id)}`), teamSchema),
     listPeople: async () => dashboard.read(await ask("organization/people"), peopleSchema),
+    async tryListPeople() {
+      const response = await dashboard.ask("organization/people")
+
+      return response && dashboard.read(response, peopleSchema)
+    },
+    findPeople: (text) => askProject(dashboard, `people?text=${encodeURIComponent(text)}`, visibleSchema),
     change: async (path, question) => void (await ask(path, question)),
     changeDomain: async (path, question) => dashboard.read(await ask(path, question), domainSchema)
   }

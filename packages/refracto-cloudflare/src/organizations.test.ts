@@ -5,6 +5,7 @@ import type { OrganizationProjects, ProjectChange, ProjectSummary } from "@bette
 import type { WorkOS } from "@workos-inc/node"
 import { createEmulator, type Emulator } from "@workos/emulate"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { comments } from "./comments.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createOrganization } from "./createOrganization.ts"
 import { createDashboard } from "./dashboard.ts"
@@ -20,9 +21,10 @@ import { listOrganizations } from "./listOrganizations.ts"
 import { newOrganizations } from "./newOrganizations.ts"
 import { newProjects } from "./newProjects.ts"
 import { organizationPages } from "./organizationPages.ts"
-import { organizationRecords, type OrganizationRecords } from "./organizationRecords.ts"
+import { organizationRecords, type D1Database, type OrganizationRecords } from "./organizationRecords.ts"
 import { projectDetails } from "./projectDetails.ts"
 import { projectLists } from "./projectLists.ts"
+import { projectPeople } from "./projectPeople.ts"
 import { projectSetups } from "./projectSetups.ts"
 import { r2Binding } from "./r2Binding.ts"
 import type { Role } from "./role.ts"
@@ -40,6 +42,7 @@ const NO_PROJECT = { message: "There is no such project, or you can’t open it.
 
 let emulator: Emulator
 let workos: WorkOS
+let database: D1Database
 let records: OrganizationRecords
 let people: Map<string, string>
 
@@ -147,7 +150,17 @@ function openDashboard() {
 
   const members = workosMembers(workos)
   const hosts = new Map([[forge.address, forge]])
-  const projects = hostedProjects({ objects, records, members, hosts, findDomain: async () => null })
+
+  const projects = hostedProjects({
+    objects,
+    records,
+    members,
+    hosts,
+    findDomain: async () => null,
+    comments: comments(database),
+    openPeople: projectPeople({ workos, records })
+  })
+
   const cleanUp = deletedFiles({ objects, records })
 
   const site = storybookSite({
@@ -235,7 +248,8 @@ beforeEach(async () => {
     apiKey: emulator.apiKey,
     server: { apiHostname: "localhost", port: Number(new URL(emulator.url).port), https: false }
   })
-  records = organizationRecords(await memoryDatabase())
+  database = await memoryDatabase()
+  records = organizationRecords(database)
   people = new Map()
   unconnected = new Set()
   takenOver = new Set()

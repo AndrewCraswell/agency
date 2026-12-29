@@ -50,6 +50,13 @@
       "when": 1798486739404,
       "tag": "0006_terminal_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798521191982,
+      "tag": "0008_comments",
+      "breakpoints": true
     }
   ]
 }

@@ -40,7 +40,12 @@ beforeEach(() => {
     id: "shop",
     name: "Shop",
     objects: memoryObjects(),
-    access: { canOpen: async () => ({ isGranted: true }), canReview: async () => permission },
+    access: {
+      canOpen: async () => ({ isGranted: true }),
+      canReview: async () => permission,
+      canComment: async () => ({ isGranted: true }),
+      canResolve: async () => permission
+    },
     storybooks: { isolatesRuns: true, has: async () => false, letIn: async () => "" },
     repository: "contoso/web",
     folder: "apps/shop",

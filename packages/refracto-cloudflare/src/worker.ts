@@ -2,6 +2,7 @@ import { githubAccounts } from "@better-apps/refracto/adapters/github/accounts"
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import { accessByRepository } from "./accessByRepository.ts"
+import { comments } from "./comments.ts"
 import { offerConnection, withConnectedAccounts } from "./connectedAccounts.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createDashboard, type DashboardOptions } from "./dashboard.ts"
@@ -17,6 +18,7 @@ import { organizationRecords, type D1Database, type Person } from "./organizatio
 import { projectDetails } from "./projectDetails.ts"
 import { projectLists, type DoLater } from "./projectLists.ts"
 import { openProject } from "./projectPages.ts"
+import { projectPeople } from "./projectPeople.ts"
 import { projectSetups } from "./projectSetups.ts"
 import { r2Binding, type R2Bucket } from "./r2Binding.ts"
 import { sharedRenewals } from "./sharedRenewals.ts"
@@ -175,20 +177,28 @@ function connectOrganizations(environment: Environment & Settings & Organization
   const hosts = new Map([github].map((host) => [host.address, host]))
 
   const people = newPeople({ workos, records })
+  const saidAboutRuns = comments(environment.DATABASE)
 
   const projects = hostedProjects({
     objects,
     records,
     members,
     hosts,
-    findDomain: (organizationId) => findOwnDomain(workos, organizationId)
+    findDomain: (organizationId) => findOwnDomain(workos, organizationId),
+    comments: saidAboutRuns,
+    openPeople: projectPeople({ workos, records })
   })
 
   async function onSignIn(person: Person & { name: string }) {
     await Promise.all([records.savePerson(person), people.letIn(person)])
   }
 
-  const cleanUp = deletedFiles({ objects, records })
+  const deleteFiles = deletedFiles({ objects, records })
+
+  async function cleanUp() {
+    await deleteFiles()
+    await saidAboutRuns.cleanUp()
+  }
 
   const site = openSite(environment, projects.findPlace)
 

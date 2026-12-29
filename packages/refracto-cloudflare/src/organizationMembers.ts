@@ -19,12 +19,17 @@ export interface OrganizationMembersOptions {
   records: Pick<OrganizationRecords, "findRemoved" | "listInvitations">
 }
 
+/** Any of the organization's projects. */
+interface Place {
+  organization: Pick<OrganizationLook["organization"], "organizationId" | "workosOrganizationId">
+}
+
 /** Reads who works at an organization, and who is invited. */
 export function organizationMembers({ workos, records }: OrganizationMembersOptions) {
   const { userManagement: users } = workos
 
   /** Everyone who works there now. */
-  async function readMembers({ organization }: OrganizationLook): Promise<Member[]> {
+  async function readMembers({ organization }: Place): Promise<Member[]> {
     const organizationId = organization.workosOrganizationId
 
     const [memberships, accounts] = await Promise.all([
@@ -60,7 +65,7 @@ export function organizationMembers({ workos, records }: OrganizationMembersOpti
   }
 
   /** Someone can have accepted at WorkOS already. They count as invited until they have joined. */
-  async function readEveryone(look: OrganizationLook) {
+  async function readEveryone(look: Place) {
     const [invited, members] = await Promise.all([
       records.listInvitations(look.organization.organizationId),
       readMembers(look)

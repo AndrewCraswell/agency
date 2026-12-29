@@ -1,4 +1,10 @@
 import { CommandError } from "@better-apps/refracto/commandError"
+import type {
+  ConversationChange,
+  MessageChange,
+  NewConversation,
+  NewMessage
+} from "@better-apps/refracto/review/source"
 import { CONNECTIONS_HEADER } from "@better-apps/refracto/review/terminalSignIn"
 import { z } from "zod"
 
@@ -13,7 +19,7 @@ export interface DashboardQuestion {
   token?: string
   /** The person's connections, as `CONNECTIONS_HEADER` wants them. */
   connections?: string
-  body?: Readonly<Record<string, Sent>>
+  body?: Readonly<Record<string, Sent>> | ConversationChange | MessageChange | NewConversation | NewMessage
   timeoutMs?: number
 }
 

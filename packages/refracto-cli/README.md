@@ -31,6 +31,7 @@ Playwright and without the part that captures. These commands work there:
 | `refracto settings`                                           | [Shows or changes what runs let pass](../refracto/README.md#choose-what-runs-let-pass)       |
 | `refracto status --run <run>`                                 | [Says how one of them stands](../refracto/README.md#see-one-run-of-the-dashboard)            |
 | `refracto approve`, `reject`, `ignore`, `flaky`, with `--run` | [Decide on one of them](../refracto/README.md#decide-on-a-run-of-the-dashboard)              |
+| `refracto comments`                                           | [Read and answer comments on a run](../refracto/README.md#comment-on-a-run)                  |
 
 The others need a project with Refracto, and say so. More commands for the dashboard's runs are
 [planned](../refracto/docs/cli.md).

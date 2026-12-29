@@ -6,7 +6,7 @@ import { MOST_PICTURES } from "./source.ts"
 export const MOST_PICTURE_CHARACTERS = 8_000_000
 
 const share = z.number().min(0).max(1)
-const boxSchema = z.tuple([z.number(), z.number(), z.number(), z.number()])
+const boxSchema = z.tuple([z.number(), z.number(), z.number(), z.number()]).readonly()
 const mentionSchema = z.object({ id: z.string(), name: z.string(), memberCount: z.int().nullable() })
 
 const pictureSchema = z.object({
@@ -135,6 +135,33 @@ export const messageSchema = z
     pictures: z.array(pictureSchema).max(MOST_PICTURES)
   })
   .refine(({ text, pictures }) => text || pictures.length > 0, "Write something, or add a picture.")
+
+/** A message as it is saved. Its pictures are files of the project by then. */
+export const savedMessageSchema = z.object({
+  text: z.string(),
+  mentions: z.array(mentionSchema),
+  pictures: z.array(pictureSchema.omit({ url: true }).extend({ file: z.string() }))
+})
+
+export type SavedMessage = z.infer<typeof savedMessageSchema>
+
+/** What is saved with a conversation, besides who wrote it and whether it is resolved. */
+export const savedSubjectSchema = z.object({
+  runId: z.string(),
+  /** When that run started. Later runs of the same branch show the conversation, too. */
+  runStartedAt: z.string(),
+  pullRequest: z.number().nullable(),
+  isBlocking: z.boolean(),
+  place: placeSchema.nullable(),
+  /** What people were looking at when they wrote it. This one already has an address, because it belongs to a run. */
+  picture: pictureSchema
+    .extend({ url: z.string(), previewUrl: z.string().optional(), content: boxSchema.optional() })
+    .nullable(),
+  /** The review whose note it starts with. */
+  note: z.object({ id: z.string(), createdAt: z.string() }).nullable()
+})
+
+export type SavedSubject = z.infer<typeof savedSubjectSchema>
 
 export const conversationSchema = z.object({
   place: placeSchema.nullable(),

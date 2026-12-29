@@ -85,11 +85,11 @@ project of the organization to find them.
 
 | Action | Address | Server | Today | Planned command |
 |---|---|---|---|---|
-| Read comments | `GET runs/:id/conversations` | Only the notes of reviews | None | `comments` |
-| Add a comment to a run, a story, or a place in a picture | `POST runs/:id/conversations` | No server yet | None | `comments add "…" --story --at 24,16` |
-| Reply | `POST …/messages` | No server yet | None | `comments reply 1 "…"` |
-| Resolve, reopen, or block the approval | `PATCH …/conversations/:id` | No server yet | None | `comments resolve 1`, `reopen`, `block` |
-| Edit, delete, or react | `PATCH …/messages/:id` | No server yet | None | `comments edit`, `delete`, `react` |
+| Read comments, and mark them as read | `GET runs/:id/conversations`, `PATCH …/conversations/:id` | Works | `comments`, `comments read` | The same |
+| Add a comment to a run, a story, or a place in a picture | `POST runs/:id/conversations` | Works | `comments add "…" --story --at 24,16` | The same |
+| Reply | `POST …/messages` | Works | `comments reply 1 "…"` | The same |
+| Resolve, reopen, or block the approval | `PATCH …/conversations/:id` | Works | `comments resolve 1`, `reopen`, `block` | The same |
+| Edit, delete, or react | `PATCH …/messages/:id` | Works | `comments edit`, `delete`, `react` | The same |
 | Read the inbox and mark it as read | `GET inbox`, `PUT inbox` | No server yet | None | `inbox`, `inbox read` |
 
 ### Library, accessibility, and settings
@@ -392,14 +392,14 @@ Each row is one pull request. Every one brings its tests, its part of the README
 |---|---|---|
 | 1 | citty instead of commander, the new names, JSON for every command, and exit codes. Changes the workflows and the action | Built |
 | 2 | [A package of its own](design.md#a-package-of-its-own), `@better-apps/refracto-cli`, which installs without Playwright and the engine | Built |
-| 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built. In a project, `refracto` shows its runs, and comments follow with number 10 |
+| 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built. In a project, `refracto` shows its runs |
 | 4 | The server part of signing in from a terminal, and its pages | Built |
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Built |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Built, with `--undo` to take a review back |
 | 8 | `teams` and `people`, then `projects` and `organizations` | Built |
 | 9 | `runs start`, `runs again`, `settings`, and `settings set` | Built |
-| 10 | `comments`, `reviewers`, `inbox`, `settings rules`, and `settings emails` | Waits for their server parts, which nobody has started |
+| 10 | `comments`, `reviewers`, `inbox`, `settings rules`, and `settings emails` | `comments` is built. The others wait for their server parts, which nobody has started |
 
 `init` came with the onboarding, and is built.
 

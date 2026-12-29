@@ -10,6 +10,7 @@ import type { QuestionView } from "../screens/drawQuestion.ts"
 import type { Row } from "../screens/drawRows.ts"
 import { systemKeys } from "../signIn/keyStore.ts"
 import { readTerminal } from "../terminal/readTerminal.ts"
+import type { Terminal } from "../terminal/terminal.ts"
 import { firstLine } from "../viewRun.ts"
 import { whileAsking } from "../whileAsking.ts"
 import {
@@ -19,7 +20,8 @@ import {
   openOrganization,
   ROLE_NAMES,
   type Organization,
-  type Person
+  type Person,
+  type VisiblePeople
 } from "./openOrganization.ts"
 import { changeTeams, type TeamFlags } from "./teams.ts"
 
@@ -41,8 +43,21 @@ export async function listPeople(
 ): Promise<void> {
   const output = findTextStream()
   const terminal = await readTerminal(output)
-  const load = async () => (await openOrganization(project, keys)).listPeople()
-  const { organization, people: all, canChange } = await whileAsking("Getting the people", terminal, output, load())
+
+  async function load() {
+    const organization = await openOrganization(project, keys)
+    const everyone = await organization.tryListPeople()
+
+    return everyone ? { everyone } : { visible: await organization.findPeople(text ?? ""), ...organization.project }
+  }
+
+  const loaded = await whileAsking("Getting the people", terminal, output, load())
+
+  if (!loaded.everyone) {
+    return showVisible(loaded.visible, { title: firstLine(loaded.name), json, terminal })
+  }
+
+  const { organization, people: all, canChange } = loaded.everyone
   const wanted = text?.toLowerCase() ?? ""
   const people = all.filter(({ name, email }) => `${name ?? ""} ${email ?? ""}`.toLowerCase().includes(wanted))
 
@@ -65,6 +80,29 @@ export async function listPeople(
     next: canChange
       ? [{ command: `refracto people invite <email>${repeatProject(project)}`, reason: "Invite someone" }]
       : []
+  }
+
+  print(drawGroups(view, terminal))
+}
+
+/** Shows a guest who else can open the project. */
+function showVisible(
+  { people, count }: VisiblePeople,
+  { title, json, terminal }: { title: string; json: boolean; terminal: Terminal }
+): void {
+  if (json) {
+    return printJson({ organization: null, people })
+  }
+
+  const rows = people.map(({ name, email }) => ({ name: firstLine(name), details: [firstLine(email ?? "")] }))
+
+  const view = {
+    title,
+    // The dashboard only sends the first ones.
+    right: count > people.length ? `${people.length} of ${count}` : "",
+    groups: rows.length > 0 ? [{ name: "Can open this project", rows }] : [],
+    empty: "Nobody like this",
+    next: []
   }
 
   print(drawGroups(view, terminal))

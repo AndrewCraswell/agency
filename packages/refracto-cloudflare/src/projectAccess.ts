@@ -10,6 +10,10 @@ export interface ProjectAccess {
   canOpen(reviewer: Reviewer): Promise<Permission>
   /** The answer is always new, so someone who just lost their access can't review any more. */
   canReview(reviewer: Reviewer): Promise<Permission>
+  /** Always new, too. Everyone who can open the project may write comments. */
+  canComment(reviewer: Reviewer): Promise<Permission>
+  /** Resolving a comment, or blocking an approval with one, takes a reviewer. It changes nothing in the repository. */
+  canResolve(reviewer: Reviewer): Promise<Permission>
 }
 
 /** Tells the page what would help: connecting an account, or asking someone else. */

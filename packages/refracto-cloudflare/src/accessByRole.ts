@@ -104,6 +104,19 @@ export function accessByRole({ project, host, members, records }: AccessByRoleOp
               reason: "viewer"
             }
           : canCommit(reviewer, host, repository)
+      ),
+    canComment: (reviewer) => decide(readRole(reviewer), () => ({ isGranted: true })),
+    canResolve: (reviewer) =>
+      decide(readRole(reviewer), (role) =>
+        role === "viewer"
+          ? {
+              isGranted: false,
+              status: 403,
+              message:
+                "You can comment on this project, but only a reviewer can resolve a comment or block an approval.",
+              reason: "viewer"
+            }
+          : { isGranted: true }
       )
   }
 }

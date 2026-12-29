@@ -1379,12 +1379,24 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.900.0
         version: 3.1195.0
+      '@better-apps/comments':
+        specifier: ^0.6.1
+        version: 0.6.1(better-apps@0.19.0)(react@19.2.7)
+      '@better-apps/database-drizzle':
+        specifier: ^0.19.0
+        version: 0.19.0(drizzle-orm@0.45.2(@cloudflare/workers-types@5.20261217.1)(@electric-sql/pglite@0.6.4)(@libsql/client-wasm@0.18.0)(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(bun-types@1.3.14)(kysely@0.29.10)(mysql2@3.27.0(@types/node@24.13.2))(pg@8.22.0))
+      '@better-apps/reactions':
+        specifier: ^0.3.1
+        version: 0.3.1(better-apps@0.19.0)(react@19.2.7)
       '@better-apps/refracto':
         specifier: workspace:*
         version: link:../refracto
       '@workos-inc/node':
         specifier: ^12.6.0
         version: 12.6.0
+      better-apps:
+        specifier: ^0.19.0
+        version: 0.19.0
       better-auth:
         specifier: ^1.7.31
         version: 1.7.31(@opentelemetry/api@1.9.1)(drizzle-kit@0.31.10)(drizzle-orm@0.45.2(@cloudflare/workers-types@5.20261217.1)(@electric-sql/pglite@0.6.4)(@libsql/client-wasm@0.18.0)(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(bun-types@1.3.14)(kysely@0.29.10)(mysql2@3.27.0(@types/node@24.13.2))(pg@8.22.0))(mysql2@3.27.0(@types/node@24.13.2))(next@16.3.1(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@playwright/test@1.62.0)(@types/node@24.13.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(sass@1.100.0))(pg@8.22.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(vitest@5.0.5)
@@ -2026,6 +2038,54 @@ packages:
   '@bcoe/v8-coverage@1.0.2':
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
     engines: {node: '>=18'}
+
+  '@better-apps/anchors@0.4.7':
+    resolution: {integrity: sha512-4p3oOuhG9uHrfB2ScRwmphtR4gcWsQRV4m+RUzPNM5GWDqJS/T8Xi1n1Atx6rr0nqn/Gl5vVqz+xvJQBtdcMzw==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      better-apps: 0.19.0
+      react: 19.2.7
+    peerDependenciesMeta:
+      react:
+        optional: true
+
+  '@better-apps/comments@0.6.1':
+    resolution: {integrity: sha512-rB20n0+Zf4wJcIRSCrHfoBHcHp2/Lo8uambJLW7KfTJM19oqiw58JNi8exTZxCoaOBRAmyN6jS3Fj+QCH8GEZA==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      '@better-apps/react': 0.19.0
+      better-apps: 0.19.0
+      react: 19.2.7
+    peerDependenciesMeta:
+      '@better-apps/react':
+        optional: true
+      react:
+        optional: true
+
+  '@better-apps/database-drizzle@0.19.0':
+    resolution: {integrity: sha512-fr0SQftipcPusJSm6nyhYGFNpghKrybRkqDLcMPj1HpV0vXZG9HudxSgCFQMYukV6SgXP/GORr5Btw4THe7H5w==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      drizzle-orm: ^0.45.2
+
+  '@better-apps/mentions@0.4.7':
+    resolution: {integrity: sha512-ly8evXuDokI8x2iQlsuTpLBWXcGGbtNjH3JAt3pfGL9M8gjFf9Tb2wgQ6bKsVAhUr/u8xaJ7Lu5CKpxaHSC1HQ==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      better-apps: 0.19.0
+
+  '@better-apps/reactions@0.3.1':
+    resolution: {integrity: sha512-hR0PJ0YTbzZecrj/WKKS0POVWrhA0QGG3zmRVPmZ4YsWEuDrcM3eACUbZTuaWKWJMgddhB4w+TqYFefOsFg/0A==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      '@better-apps/react': 0.19.0
+      better-apps: 0.19.0
+      react: 19.2.7
+    peerDependenciesMeta:
+      '@better-apps/react':
+        optional: true
+      react:
+        optional: true
 
   '@better-auth/core@1.7.30':
     resolution: {integrity: sha512-Pt9k3Ovf23BTkBIJWmcC0DQtnE+5tkL6Tw5mIRCBQcd3qEos+Bfac23FYYlRM+vN3h8T3Fk6vuAuUGdInPNV/w==}
@@ -10542,6 +10602,10 @@ packages:
   before-after-hook@4.0.0:
     resolution: {integrity: sha512-q6tR3RPqIB1pMiTRMFcZwuG5T8vwp+vUvEG0vuI6B+Rikh5BfPp2fQ82c925FOs+b0lcFQ8CFrL+KbilfZFhOQ==}
 
+  better-apps@0.19.0:
+    resolution: {integrity: sha512-ELD753IEfwD01jszvWk6FCYaBhikbGSVAmTSajZ3lTKBMy7DlxbpOQjtieFT1OE5dd3Kg2/S0QdLV1//ety9PA==}
+    engines: {node: '>=24'}
+
   better-auth@1.7.30:
     resolution: {integrity: sha512-bUt7ZTJzSMkfWRclG1BQavhI4JQnPyucsnL35e27se8n6hUcr7j08oZ7bO4jiT7A58D/4iQLF0d4+u2i/0ifeA==}
     peerDependencies:
@@ -17444,6 +17508,38 @@ snapshots:
       '@types/react': 19.3.4
 
   '@bcoe/v8-coverage@1.0.2': {}
+
+  '@better-apps/anchors@0.4.7(better-apps@0.19.0)(react@19.2.7)':
+    dependencies:
+      better-apps: 0.19.0
+    optionalDependencies:
+      react: 19.2.7
+
+  '@better-apps/comments@0.6.1(better-apps@0.19.0)(react@19.2.7)':
+    dependencies:
+      '@better-apps/anchors': 0.4.7(better-apps@0.19.0)(react@19.2.7)
+      '@better-apps/mentions': 0.4.7(better-apps@0.19.0)
+      better-apps: 0.19.0
+      zod: 4.6.7
+    optionalDependencies:
+      react: 19.2.7
+
+  '@better-apps/database-drizzle@0.19.0(drizzle-orm@0.45.2(@cloudflare/workers-types@5.20261217.1)(@electric-sql/pglite@0.6.4)(@libsql/client-wasm@0.18.0)(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(bun-types@1.3.14)(kysely@0.29.10)(mysql2@3.27.0(@types/node@24.13.2))(pg@8.22.0))':
+    dependencies:
+      better-apps: 0.19.0
+      drizzle-orm: 0.45.2(@cloudflare/workers-types@5.20261217.1)(@electric-sql/pglite@0.6.4)(@libsql/client-wasm@0.18.0)(@opentelemetry/api@1.9.1)(@types/pg@8.20.0)(bun-types@1.3.14)(kysely@0.29.10)(mysql2@3.27.0(@types/node@24.13.2))(pg@8.22.0)
+
+  '@better-apps/mentions@0.4.7(better-apps@0.19.0)':
+    dependencies:
+      better-apps: 0.19.0
+      zod: 4.6.7
+
+  '@better-apps/reactions@0.3.1(better-apps@0.19.0)(react@19.2.7)':
+    dependencies:
+      better-apps: 0.19.0
+      zod: 4.6.7
+    optionalDependencies:
+      react: 19.2.7
 
   '@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.8)(kysely@0.29.10)(nanostores@1.5.5)':
     dependencies:
@@ -27360,6 +27456,8 @@ snapshots:
       - typescript
 
   before-after-hook@4.0.0: {}
+
+  better-apps@0.19.0: {}
 
   better-auth@1.7.30(91042efb7ac259589715f2e9722408d9):
     dependencies:

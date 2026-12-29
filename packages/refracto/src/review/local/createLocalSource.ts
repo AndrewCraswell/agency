@@ -1,5 +1,5 @@
 import path from "node:path"
-import { filterAsync } from "es-toolkit"
+import { filterAsync, once, orderBy } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../../checks.ts"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
@@ -21,7 +21,17 @@ import {
 import { isFirstRun } from "../../engine/firstRun.ts"
 import { passes } from "../../engine/gate.ts"
 import { ClosedRunError } from "../closedRunError.ts"
-import type { Approver, Person, ReviewSubmission, RunDetails, RunOutcome, RunStorybook, RunSummary } from "../model.ts"
+import type { CommentStore, DiscussedRun } from "../commentStore.ts"
+import type {
+  Approver,
+  Conversation,
+  Person,
+  ReviewSubmission,
+  RunDetails,
+  RunOutcome,
+  RunStorybook,
+  RunSummary
+} from "../model.ts"
 import { notImplemented } from "../notImplemented.ts"
 import { findProjects } from "../projects.ts"
 import { ReplacedRunError } from "../replacedRunError.ts"
@@ -79,12 +89,14 @@ export interface LocalSourceOptions {
    * changed any. Without this, the runs stay as they are saved.
    */
   correctRuns?: (runs: readonly RunSummary[]) => Promise<boolean>
+  /** Without this, the only comments are the notes of reviews. */
+  comments?: CommentStore
 }
 
 /** Shows and reviews saved runs. */
 export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const { project, address, projectDir, blobs, records, mostRuns = MANY_RUNS, readCheckout, findStorybook } = options
-  const { correctRuns = async () => false } = options
+  const { comments, correctRuns = async () => false } = options
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
   const { find: findPicture, learnSizes } = createPictureFinder(blobs, address)
 
@@ -219,6 +231,44 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     if (run.isClosed) {
       throw new ClosedRunError()
     }
+  }
+
+  /** The notes of a run's reviews, the oldest first. */
+  async function listNotes(run: RunRecord): Promise<readonly Conversation[]> {
+    const early = (run.earlyApprovals ?? []).flatMap((approval, index) =>
+      describeReviewNote(approval, { id: `approval-${index + 1}`, me, verdict: "approved" })
+    )
+
+    if (!run.review) {
+      return early
+    }
+
+    const { outcome } = await summarizeForReview(run, me, findPicture)
+    const verdict = outcome === "rejected" ? "rejected" : "approved"
+
+    return [...early, ...describeReviewNote(run.review, { id: "review", me, verdict })]
+  }
+
+  async function discuss(run: RunRecord): Promise<DiscussedRun> {
+    const describe = once(() => describeRun(run, me, findPicture))
+
+    return {
+      record: run,
+      notes: await listNotes(run),
+      async findShot({ changeId, shotId }) {
+        const { changes } = await describe()
+
+        return changes.find(({ id }) => id === changeId)?.shots.find(({ id }) => id === shotId) ?? null
+      }
+    }
+  }
+
+  async function openComments(runId: string) {
+    if (!comments) {
+      return notImplemented("comments")
+    }
+
+    return { comments, run: await discuss(await findRunToChange(runId)) }
   }
 
   return {
@@ -375,23 +425,27 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         return []
       }
 
-      const early = (run.earlyApprovals ?? []).flatMap((approval, index) =>
-        describeReviewNote(approval, { id: `approval-${index + 1}`, me, verdict: "approved" })
-      )
-
-      if (!run.review) {
-        return early
-      }
-
-      const { outcome } = await summarizeForReview(run, me, findPicture)
-      const verdict = outcome === "rejected" ? "rejected" : "approved"
-
-      return [...early, ...describeReviewNote(run.review, { id: "review", me, verdict })]
+      return comments
+        ? orderBy(await comments.list(await discuss(run)), [({ messages }) => messages[0]?.createdAt], ["desc"])
+        : listNotes(run)
     },
-    startConversation: async () => notImplemented("comments"),
-    updateConversation: async () => notImplemented("comments"),
-    addMessage: async () => notImplemented("comments"),
-    updateMessage: async () => notImplemented("comments"),
+    async startConversation(runId, conversation) {
+      const { comments: store, run } = await openComments(runId)
+
+      return { conversationId: await store.start(run, conversation) }
+    },
+    async updateConversation(runId, conversationId, change) {
+      const { comments: store, run } = await openComments(runId)
+      await store.update(run, conversationId, change)
+    },
+    async addMessage(runId, conversationId, message) {
+      const { comments: store, run } = await openComments(runId)
+      await store.addMessage(run, conversationId, message)
+    },
+    async updateMessage(runId, conversationId, messageId, change) {
+      const { comments: store, run } = await openComments(runId)
+      await store.updateMessage(run, conversationId, messageId, change)
+    },
     findPeople: async () => notImplemented("people"),
     loadPerson: async () => notImplemented("people"),
     loadGroup: async () => notImplemented("people"),
@@ -409,6 +463,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const { outcome } = await summarizeForReview(run, me, findPicture)
       // Someone else can have answered since the page opened, and a second answer would be just as outdated.
       await refuseOutdated(run, outcome === "unchanged" ? outcome : "review")
+      refuseHeldUp(submission, (await comments?.list(await discuss(run))) ?? [])
 
       const review = {
         reviewer: options.me,
@@ -465,6 +520,25 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     addReviewRule: async () => notImplemented("reviewRules"),
     updateReviewRule: async () => notImplemented("reviewRules"),
     removeReviewRule: async () => notImplemented("reviewRules")
+  }
+}
+
+/**
+ * Refuses an approval while a comment blocks it. Whoever rejects something doesn't have to wait for answers, but can't
+ * approve the picture of such a comment along with it.
+ */
+function refuseHeldUp({ verdicts }: ReviewSubmission, conversations: readonly Conversation[]) {
+  const isRejecting = Object.values(verdicts).some((byMode) => Object.values(byMode).includes("rejected"))
+
+  const isHeldUp = conversations.some(
+    ({ isBlocking, resolved, place }) =>
+      isBlocking &&
+      !resolved &&
+      (!isRejecting || (place !== null && verdicts[place.changeId]?.[place.shotId] === "approved"))
+  )
+
+  if (isHeldUp) {
+    throw new DecisionRefusedError("A comment blocks this approval. Resolve it first.")
   }
 }
 

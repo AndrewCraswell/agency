@@ -1,6 +1,7 @@
 import { defineCommand } from "citty"
 import { connect, login, logout, whoami } from "./account.ts"
 import { run } from "./capture.ts"
+import { comments } from "./comments.ts"
 import { failures } from "./failures.ts"
 import { accessibility, components, diff, open, pictures, runs, search } from "./looking.ts"
 import { domains, organizations, people, projects, teams } from "./organization.ts"
@@ -12,7 +13,7 @@ import { ci } from "./workflows.ts"
 /** The commands in the order that the overview shows them. */
 export const COMMAND_GROUPS = {
   Capture: { run, init },
-  Review: { status, show, review, approve, reject, ignore, flaky },
+  Review: { status, show, review, approve, reject, ignore, flaky, comments },
   "Look around": { runs, accessibility, components, search, open, pictures, diff },
   "Set up": { login, logout, whoami, connect, organizations, domains, projects, teams, people, settings, failures },
   "For workflows": { ci }
@@ -29,6 +30,7 @@ export const refracto = defineCommand({
     reject,
     ignore,
     flaky,
+    comments,
     runs,
     accessibility,
     components,
