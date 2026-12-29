@@ -1,7 +1,7 @@
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { ReviewReason } from "@better-apps/refracto/contracts/reporter"
 import type { Box, RunRecord, StoryResult, Violation } from "@better-apps/refracto/contracts/runRecord"
-import { isUnstable, listReasons, summarizeRun } from "@better-apps/refracto/engine/gate"
+import { hasNewFailure, isUnstable, listReasons, summarizeRun } from "@better-apps/refracto/engine/gate"
 import {
   findComparison,
   findVerdict,
@@ -16,6 +16,7 @@ import { exportPicture, pictureFolder, type PicturePlaces } from "./exportPictur
 import { listBlockingIssues } from "./issues.ts"
 import { measureDifference, type MeasuredDifference } from "./measureDifference.ts"
 import { loadProjectConfig, type ResolvedConfig } from "./openProject.ts"
+import { describeDashboardRun, type OtherRun, type RunInDashboard } from "./otherRun.ts"
 import { findTextStream, print, printJson } from "./output.ts"
 import { listSteps } from "./review.ts"
 import { drawStatus, type StatusView } from "./screens/drawStatus.ts"
@@ -32,8 +33,6 @@ export interface StatusFlags {
   json?: boolean
   /** Lists every story that needs something, however many fit into the window. */
   all?: boolean
-  /** The number of the pull request that the run comes from, if it isn't one of this computer. */
-  run?: number
 }
 
 /** What `--json` prints for a story in one mode. The README explains every field. */
@@ -83,28 +82,71 @@ export async function status({ json = false, all = false }: StatusFlags): Promis
   return standing.passed ? 0 : 1
 }
 
-/**
- * Says how a run from somewhere else stands, and copies its pictures into the folder. Nobody can decide on such a run here,
- * so this never suggests it. Returns the exit code.
- */
-export async function reportFetchedRun(
-  run: RunRecord,
-  places: PicturePlaces,
-  { json = false, all = false, run: pullRequest }: StatusFlags
+/** Says how a run from somewhere else stands. Returns the exit code. */
+export async function reportOtherRun(
+  { run, places, options, decideOptions, newestOptions, dashboard }: OtherRun,
+  { json = false, all = false }: StatusFlags
 ): Promise<number> {
   const standing = findStanding(run)
 
   if (json) {
-    await printForScripts(run, standing, places)
-  } else {
-    const stories = await describeStories(run, standing, places)
-    const hasPictures = stories.some(({ before, after }) => before !== null || after !== null)
-    const notes = hasPictures ? [`The pictures are in ${places.folder}.`] : []
-    const listCommand = `refracto status --run ${pullRequest} --all`
-    await printStatus(run, { blobs: places.blobs, showAll: all, notes, next: [], listCommand })
+    await printForScripts(run, standing, places, dashboard)
+
+    return standing.passed ? 0 : 1
   }
 
+  const isOver = standing.passed || dashboard?.outcome === "closed"
+
+  await printStatus(run, {
+    blobs: places.blobs,
+    showAll: all,
+    notes: dashboard
+      ? [
+          ...explainEnd(dashboard.outcome),
+          `${isOver ? "See it" : "Review it"} in the dashboard: ${runAddress(dashboard.projectAddress, run.id)}`
+        ]
+      : await listFolder(run, standing, places),
+    next: suggestNext(standing, newestOptions, decideOptions),
+    listCommand: `refracto status${options} --all`
+  })
+
   return standing.passed ? 0 : 1
+}
+
+function suggestNext(standing: Standing, newestOptions: string | null, decideOptions: string | null): NextCommand[] {
+  if (newestOptions !== null) {
+    return [{ command: `refracto status${newestOptions}`, reason: "See the newest one" }]
+  }
+
+  return decideOptions === null ? [] : suggestStory(standing, decideOptions)
+}
+
+/** Suggests to look at the first story that someone still has to decide on. That says how to decide, too. */
+export function suggestStory({ open }: Pick<Standing, "open">, options: string): NextCommand[] {
+  const first = open.find(
+    (modes) =>
+      modes.some((result) => listReasons(result).length > 0 && !hasNewFailure(result)) &&
+      !modes.some(({ decisions }) => Object.values(decisions).includes("rejected"))
+  )?.[0]
+
+  return first ? [{ command: `refracto show ${first.storyId}${options}`, reason: "See what changed" }] : []
+}
+
+/** Copies the pictures from GitHub, which has no page to see them on, and says where they are. */
+async function listFolder(run: RunRecord, standing: Standing, places: PicturePlaces): Promise<string[]> {
+  const stories = await describeStories(run, standing, places)
+  const hasPictures = stories.some(({ before, after }) => before !== null || after !== null)
+
+  return hasPictures ? [`The pictures are in ${places.folder}.`] : []
+}
+
+/** Says why nobody has to review a run anymore. */
+function explainEnd(outcome: string): string[] {
+  if (outcome === "replaced") {
+    return ["A newer run of this branch replaced this one."]
+  }
+
+  return outcome === "closed" ? ["Its pull request was merged or closed, so nobody has to review it anymore."] : []
 }
 
 /** Prints a run of this computer for scripts, the same way after `refracto run` and for `refracto status`. */
@@ -112,17 +154,34 @@ export async function printRunForScripts(run: RunRecord, { blobs }: Pick<Resolve
   await printForScripts(run, findStanding(run), { blobs, folder: pictureFolder(run.id) })
 }
 
-async function printForScripts(run: RunRecord, standing: Standing, places: PicturePlaces): Promise<void> {
+async function printForScripts(
+  run: RunRecord,
+  standing: Standing,
+  places: PicturePlaces,
+  dashboard: RunInDashboard | null = null
+): Promise<void> {
   const { left } = standing
   const { branch, commit, startedAt, unreachableHosts, onlyStories = null } = run
   // A script that only reads `passed` must not take a few stories for the whole project.
   const passed = onlyStories ? null : standing.passed
-  const stories = await describeStories(run, standing, places)
-  const report = { branch, commit, startedAt, onlyStories, passed, left, unreachableHosts, stories }
+  const stories = await describeStories(run, standing, places, dashboard?.projectAddress)
+
+  const report = {
+    ...describeDashboardRun(run, dashboard),
+    branch,
+    commit,
+    startedAt,
+    onlyStories,
+    passed,
+    left,
+    unreachableHosts,
+    stories
+  }
+
   printJson(report)
 }
 
-function findStanding(run: RunRecord): Standing {
+export function findStanding(run: RunRecord): Standing {
   const { passed, toReview } = summarizeRun(run)
   const stories = Map.groupBy(run.results, ({ storyId }) => storyId)
 
@@ -145,13 +204,16 @@ function findStanding(run: RunRecord): Standing {
 async function describeStories(
   run: RunRecord,
   { open, stories }: Standing,
-  places: PicturePlaces
+  places: PicturePlaces,
+  dashboardUrl?: string
 ): Promise<StoryStatus[]> {
   const listed = run.onlyStories ? [...new Set([...open, ...stories])] : open
 
   const describe = limitAsync(
     async (result: StoryResult): Promise<StoryStatus | null> =>
-      listReasons(result).length === 0 && !run.onlyStories ? null : describeForScripts(run, result, places),
+      listReasons(result).length === 0 && !run.onlyStories
+        ? null
+        : describeForScripts(run, result, places, dashboardUrl),
     STORIES_AT_ONCE
   )
 
@@ -164,10 +226,10 @@ async function describeStories(
 export async function describeForScripts(
   run: RunRecord,
   result: StoryResult,
-  places: PicturePlaces
+  places: PicturePlaces,
+  // For a run that isn't from the dashboard, only the workflow that saves it there has the address.
+  dashboardUrl = process.env.REFRACTO_ADDRESS
 ): Promise<StoryStatus> {
-  // Only the workflow that saves runs for the dashboard has this address.
-  const dashboardUrl = process.env.REFRACTO_ADDRESS
   const status = listReasons(result)
   const looks = findLooks(result)
   const comparison = findComparison(result)

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test"
 import { createDemoSource } from "../../demo/createDemoSource.ts"
+import { DecisionRefusedError } from "../decisionRefused.ts"
 import { handleReviewRequest } from "./handleRequest.ts"
 import { notImplemented } from "./notImplemented.ts"
 import type { ReviewSource } from "./source.ts"
@@ -16,6 +17,48 @@ describe("answering the review app", () => {
   it("sends one run, and says when there is no such run", async () => {
     expect(await ask("/api/runs/1042")).toMatchObject({ status: 200, body: { id: "1042" } })
     expect(await ask("/api/runs/1")).toMatchObject({ status: 404 })
+  })
+
+  it("searches the runs, and links to the next page", async () => {
+    const demo = createDemoSource()
+    const runs = (await demo.listRuns()).slice(0, 1)
+    const findRuns = vi.fn<ReviewSource["findRuns"]>(async () => ({ runs, next: "2026-01-02" }))
+
+    const load = (query: string) =>
+      handleReviewRequest({ ...demo, findRuns }, new Request(`http://localhost/api/runs${query}`))
+
+    const response = await load("?state=review&state=approved&author=Kat+Larsson&pullRequest=142&limit=1")
+
+    expect(await response.json()).toEqual(runs)
+    expect(response.headers.get("link")).toBe(
+      '<?state=review&state=approved&author=Kat+Larsson&pullRequest=142&limit=1&before=2026-01-02>; rel="next"'
+    )
+    expect(findRuns).toHaveBeenLastCalledWith({
+      limit: 1,
+      author: "Kat Larsson",
+      pullRequest: 142,
+      states: ["review", "approved"]
+    })
+
+    findRuns.mockResolvedValue({ runs: [], next: null })
+
+    expect((await load("?branch=main")).headers.has("link")).toBe(false)
+    expect(findRuns).toHaveBeenLastCalledWith({ limit: 20, branch: "main" })
+  })
+
+  it.each(["state=done", "limit=0", "limit=1000", "before=../x", "commit=main", "pullRequest=x", "autor=ada"])(
+    "refuses a search for %s",
+    async (query) => {
+      expect(await ask(`/api/runs?${query}`)).toMatchObject({ status: 400, body: { code: "invalidRequest" } })
+    }
+  )
+
+  it("sends a run the way it was saved", async () => {
+    const saved = { run: null, outcome: "capturing", replacedBy: null } as const
+    const source = { loadSavedRun: async (id: string) => (id === "1" ? saved : null) }
+
+    expect(await ask("/api/runs/1/record", { source })).toEqual({ status: 200, body: saved })
+    expect(await ask("/api/runs/2/record", { source })).toMatchObject({ status: 404, body: { code: "notFound" } })
   })
 
   it("sends the small copy of a picture, or the picture itself when there is none", async () => {
@@ -43,7 +86,7 @@ describe("answering the review app", () => {
 
     expect(await ask("/api/team", { source })).toEqual({
       status: 501,
-      body: { message: "The team page isn’t available yet", feature: "team" }
+      body: { message: "The team page isn’t available yet", code: "notBuilt", feature: "team" }
     })
   })
 
@@ -110,6 +153,16 @@ describe("answering the review app", () => {
       status: 400
     })
     expect(submitReview).not.toHaveBeenCalled()
+  })
+
+  it("says why it refuses a decision, in a way that a program can tell apart", async () => {
+    const submitReview = () => Promise.reject(new DecisionRefusedError("Button failed, so it can’t be approved."))
+    const body = { verdicts: {}, acceptedIssues: {}, note: "" }
+
+    expect(await ask("/api/runs/1042/review", { method: "POST", body, source: { submitReview } })).toMatchObject({
+      status: 422,
+      body: { code: "decisionRefused", message: "Button failed, so it can’t be approved." }
+    })
   })
 
   it("refuses decisions on a run that a newer one replaced", async () => {

@@ -21,7 +21,7 @@ export function describeStartedRun(run: StartedRun): Omit<RunDetails, "storybook
     title: run.title ?? `Run on ${run.branch}`,
     branch: run.branch,
     isOnMain: isOnMain(run),
-    pullRequest: null,
+    pullRequest: run.pullRequest ?? null,
     commit: describeCommit(run),
     author: run.author && describePerson(run.author),
     reviewers: [],

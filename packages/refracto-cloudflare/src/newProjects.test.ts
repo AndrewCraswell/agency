@@ -152,7 +152,7 @@ describe("what someone can choose from", () => {
 
     expect(await send("new-project")).toEqual({
       status: 503,
-      body: { message: "Forge isn’t answering right now. Try again in a minute." }
+      body: { message: "Forge isn’t answering right now. Try again in a minute.", code: "notAnswering" }
     })
     expect(report).toHaveBeenCalled()
   })
@@ -232,7 +232,7 @@ describe("the Storybooks of a repository", () => {
 
     expect(await send(`${SHOP_FILES}/${part}`)).toEqual({
       status: 403,
-      body: { message: "Your Forge account can’t open contoso/shop." }
+      body: { message: "Your Forge account can’t open contoso/shop.", code: "notAllowed" }
     })
   })
 
@@ -265,7 +265,7 @@ describe("creating a project", () => {
 
     expect(await create({ organizationId: "fabrikam" })).toEqual({
       status: 409,
-      body: { message: "This folder is already a project. It may be one that you can’t open." }
+      body: { message: "This folder is already a project. It may be one that you can’t open.", code: "conflict" }
     })
     expect((await create({ folder: "apps/blog" }))?.status).toBe(200)
   })
@@ -276,7 +276,7 @@ describe("creating a project", () => {
     roles.set("org_contoso", "viewer")
     expect(await create()).toEqual({
       status: 403,
-      body: { message: "You can’t create projects in this organization." }
+      body: { message: "You can’t create projects in this organization.", code: "notAllowed" }
     })
   })
 
@@ -285,7 +285,7 @@ describe("creating a project", () => {
 
     expect(await create()).toEqual({
       status: 403,
-      body: { message: "You need write access to contoso/shop to create a project." }
+      body: { message: "You need write access to contoso/shop to create a project.", code: "notAllowed" }
     })
   })
 
@@ -336,7 +336,7 @@ describe("creating a project", () => {
   ])("refuses %o", async (change) => {
     expect(await create(change)).toEqual({
       status: 400,
-      body: { message: "Refracto doesn’t understand this project." }
+      body: { message: "Refracto doesn’t understand this project.", code: "invalidRequest" }
     })
   })
 })

@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add refracto runs, which lists the runs in the dashboard, and let refracto status --run take any of them.",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

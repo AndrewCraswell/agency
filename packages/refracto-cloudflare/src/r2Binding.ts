@@ -16,7 +16,7 @@ export interface R2Bucket {
     value: Uint8Array,
     options: { httpMetadata: { contentType: string; cacheControl?: string }; onlyIf?: { etagMatches: string } }
   ): Promise<object | null>
-  list(options: { prefix: string; limit: number; cursor?: string }): Promise<{
+  list(options: { prefix: string; limit: number; cursor?: string; startAfter?: string }): Promise<{
     objects: readonly { key: string; etag: string }[]
     truncated: boolean
     cursor?: string
@@ -42,12 +42,18 @@ export function r2Binding(bucket: R2Bucket): DeletableObjects {
 
       return saved !== null
     },
-    async list(prefix, limit) {
+    async list(prefix, limit, after) {
       const found: ObjectVersion[] = []
       let cursor: string | undefined
 
       do {
-        const page = await bucket.list({ prefix, limit: Math.min(limit - found.length, PAGE_SIZE), cursor })
+        const page = await bucket.list({
+          prefix,
+          limit: Math.min(limit - found.length, PAGE_SIZE),
+          cursor,
+          startAfter: after
+        })
+
         found.push(...page.objects.map(({ key, etag }) => ({ key, version: etag })))
         cursor = page.truncated ? page.cursor : undefined
       } while (cursor && found.length < limit)

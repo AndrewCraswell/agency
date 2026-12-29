@@ -124,7 +124,8 @@ export function openProject(options: ProjectOptions): ProjectPages {
       readCheckout: async ({ branch, commit }) => ({ branch, commit }),
       me: { name, email },
       findStorybook,
-      keepApprovers
+      keepApprovers,
+      correctRuns: (found) => closed.correct(reviewer, found.flatMap(toOpenRun))
     })
   }
 
@@ -181,6 +182,16 @@ export function openProject(options: ProjectOptions): ProjectPages {
       return run && (await closed.correct(reviewer, toOpenRun(run))) ? source.loadRun(id) : run
     }
 
+    const loadSavedRun = async (id: string) => {
+      const saved = await source.loadSavedRun(id)
+
+      const candidates = saved?.run
+        ? toOpenRun({ ...saved.run, commit: { id: saved.run.commit }, outcome: saved.outcome })
+        : []
+
+      return (await closed.correct(reviewer, candidates)) ? source.loadSavedRun(id) : saved
+    }
+
     /** Someone can merge the pull request while a page with its run is open. */
     const checkRun = async (id: string) => {
       const run = await runs.loadRun(id)
@@ -197,6 +208,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
         ...projectChecks({ id, project, repository, folder, host, access }, reviewer),
         listRuns,
         loadRun,
+        loadSavedRun,
         async submitReview(id, submission) {
           await checkRun(id)
           await source.submitReview(id, submission)
@@ -274,8 +286,12 @@ export function openProject(options: ProjectOptions): ProjectPages {
   }
 }
 
+interface SummarizedRun extends Pick<RunSummary, "branch" | "id" | "outcome" | "startedAt"> {
+  commit: Pick<RunSummary["commit"], "id">
+}
+
 /** Only a run that nobody answered can close, or open again. */
-function toOpenRun({ id, branch, commit, startedAt, outcome }: RunSummary): OpenRun[] {
+function toOpenRun({ id, branch, commit, startedAt, outcome }: SummarizedRun): OpenRun[] {
   return outcome === "review" || outcome === "closed"
     ? [{ id, branch, commit: commit.id, startedAt, isClosed: outcome === "closed" }]
     : []

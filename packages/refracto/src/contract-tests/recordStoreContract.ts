@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import type { BaselineScope } from "../contracts/baselines.ts"
-import type { RecordStore } from "../contracts/recordStore.ts"
+import type { RecordStore, RunFilter } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 
 const scope: BaselineScope = {
@@ -89,6 +89,31 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       await store.saveRun({ ...createRun("2026-01-05"), branch: "buttons", onlyStories: ["button"] })
 
       expect((await store.findNewestRun("buttons"))?.id).toBe("2026-01-02")
+    })
+
+    it("lists older runs, and those of one branch or pull request", async () => {
+      const store = await createStore()
+      const pullRequest = { number: 142, url: "https://github.com/ada/shop/pull/142" }
+
+      for (const [id, branch, changes] of [
+        ["2026-01-01", "buttons", { pullRequest }],
+        ["2026-01-02", "main", {}],
+        ["2026-01-03", "buttons", { pullRequest }],
+        ["2026-01-04", "forms", { pullRequest: { ...pullRequest, number: 14 } }],
+        ["2026-01-05", "buttons", { pullRequest, onlyStories: ["button"] }]
+      ] as const) {
+        await store.saveRun({ ...createRun(id), branch, ...changes })
+      }
+
+      const list = async (limit: number, filter: RunFilter) => (await store.listRuns(limit, filter)).map(({ id }) => id)
+
+      expect(await list(2, { before: "2026-01-04" })).toEqual(["2026-01-03", "2026-01-02"])
+      expect(await list(5, { before: "2026-01-01" })).toEqual([])
+      expect(await list(5, { branch: "buttons" })).toEqual(["2026-01-03", "2026-01-01"])
+      expect(await list(5, { branch: "buttons", before: "2026-01-03" })).toEqual(["2026-01-01"])
+      expect(await list(1, { pullRequest: 142 })).toEqual(["2026-01-03"])
+      expect(await list(5, { pullRequest: 1 })).toEqual([])
+      expect((await store.listRuns(1, { pullRequest: 142 }))[0]?.pullRequest).toEqual(pullRequest)
     })
 
     it("starts each change to a run from what the one before it saved", async () => {

@@ -316,6 +316,7 @@ describe("someone else", () => {
       expect(answer.status).toBe(403)
       expect(await answer.json()).toEqual({
         message: "Your terminal is signed in as someone else.",
+        code: "otherPerson",
         reason: "otherPerson"
       })
     }

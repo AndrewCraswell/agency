@@ -1,4 +1,4 @@
-import type { RunRecord } from "./runRecord.ts"
+import type { PullRequestLink, RunRecord } from "./runRecord.ts"
 
 /** One line in the list of checks on a pull request. */
 export interface ReviewStatus {
@@ -60,6 +60,8 @@ export interface ReviewComment {
 
 /** Shows how a run is going on its pull request. Each host has an adapter. */
 export interface PullRequests {
+  /** Finds the open pull request that the commit is the newest one of. */
+  find(change: Pick<RunRecord, "branch" | "commit">): Promise<PullRequestLink | null>
   /** Shows a status on a commit. It takes the place of an earlier one with the same name. */
   showStatus(commit: string, status: ReviewStatus): Promise<void>
   /**

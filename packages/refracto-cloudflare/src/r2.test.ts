@@ -38,7 +38,7 @@ async function startFakeBucket() {
         response.writeHead(200, { etag: versionOf(bytes) }).end()
       }
     } else if (searchParams.has("list-type")) {
-      const after = searchParams.get("continuation-token") ?? ""
+      const after = searchParams.get("continuation-token") ?? searchParams.get("start-after") ?? ""
 
       const matching = [...objects.keys()]
         .filter((name) => name.startsWith(searchParams.get("prefix") ?? "") && name > after)

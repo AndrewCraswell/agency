@@ -1,6 +1,6 @@
 import { defineCommand as defineGroup } from "citty"
 import { defineCommand } from "../defineCommand.ts"
-import { STORIES } from "./stories.ts"
+import { STORIES } from "./sharedArguments.ts"
 
 export const failures = defineGroup({
   meta: { description: "See which stories already fail on main, or record them" },

@@ -10,7 +10,7 @@ import { fetchRun } from "@better-apps/refracto/project/fetchRun"
 import { startPart } from "@better-apps/refracto/project/partFiles"
 import { runOrFail } from "@better-apps/refracto/project/processes"
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
-import { reportFetchedRun, type StatusFlags } from "./status.ts"
+import { reportOtherRun, type StatusFlags } from "./status.ts"
 
 const COMMIT = "9b1f0c4e7a52d83f6e0b9c7d15a4f2836bd07e91"
 const STARTED = "2026-01-07T12:00:00Z"
@@ -127,7 +127,16 @@ async function fetchFrom(github: FakeGithub, flags: StatusFlags = {}) {
   const write = vi.spyOn(process.stdout, "write").mockClear().mockReturnValue(true)
 
   try {
-    const code = await fetchRun(12, ({ run, ...places }) => reportFetchedRun(run, places, flags), github)
+    const code = await fetchRun(
+      12,
+      ({ run, ...places }) =>
+        reportOtherRun(
+          { run, places, options: " --run 12", decideOptions: null, newestOptions: null, dashboard: null },
+          flags
+        ),
+      github
+    )
+
     const output = write.mock.calls.map(([text]) => String(text)).join("")
 
     return { code, output: stripVTControlCharacters(output) }

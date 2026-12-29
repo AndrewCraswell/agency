@@ -32,21 +32,23 @@ commands come once their server part is there. The table marks them.
 
 | Action | Address | Server | Today | Planned command |
 |---|---|---|---|---|
-| Create an organization | `POST organizations` | Works | None | `organizations create <name>` |
-| Join an organization or accept an invitation | `POST organizations/:id/join`, `POST invitations/:id/accept` | No server yet | None | `organizations join [invitation]` |
-| List and find projects, by team or by repository | `GET projects`, `GET projects/teams/:id` | Works | None | `projects`, `--find`, `--team` |
-| Create a project | `POST projects`, `GET new-project` and the lists of repositories, Storybooks, and folders | No server yet | None | `projects create` |
-| See the setup and the first run | `GET projects/:id/setup`, `GET projects/:id/first-run` | Works | None | `projects show` |
-| Open the pull request with the workflow | `POST projects/:id/pull-request` | Works | None | `projects setup` |
-| See usage | `GET projects/:id/usage` | Works | None | `projects usage` |
-| Delete a project without runs | `DELETE projects/:id` | Works | None | `projects delete <project>` |
-| Change its name, folder, or teams | In work | In work | None | `projects edit` |
-| See, create, rename, and delete a team | `GET teams`, `POST teams`, `GET`, `PATCH`, and `DELETE teams/:id` | Works | None | `teams`, `teams show`, `teams create`, `teams rename`, `teams delete` |
-| Add people to a team, or take one out | `POST teams/:id/people`, `DELETE teams/:id/people/:person` | Works | None | `teams add`, `teams remove` |
-| Give a team a project, or take it away | `POST teams/:id/projects`, `DELETE teams/:id/projects/:project` | Works | None | `projects edit --team` |
-| See people | `GET organization/people`, `GET people?text=` | Works | None | `people`, `--find`, `people show` |
-| Invite someone, or send the email again | `POST organization/people`, `POST organization/people/:id/invitation` | Works | None | `people invite <email>` |
-| Change someone's role and teams, or remove them | `PATCH` and `DELETE organization/people/:id` | Works | None | `people edit`, `people remove` |
+| Create an organization | `POST organizations` | Works | `organizations create <name>` | The same |
+| Join an organization or accept an invitation | `POST organizations/:id/join`, `POST invitations/:id/accept` | Works | `organizations join [name or link]` | The same |
+| See and change an organization's settings | `GET` and `PATCH organization` | Works | `organizations show`, `organizations edit` | The same |
+| See, add, check, and remove its email domains | `POST organization/domains`, `POST organization/domains/:name/check`, `DELETE organization/domains/:name` | Works | `domains`, `domains add`, `domains check`, `domains remove` | The same |
+| List and find projects, by team or by repository | `GET projects`, `GET projects/teams/:id` | Works | `projects`, `--find`, `--team` | The same |
+| Create a project | `POST projects`, `GET new-project` and the lists of repositories, Storybooks, and folders | Works | `projects create` | The same |
+| See the setup and the first run | `GET projects/:id/setup`, `GET projects/:id/first-run` | Works | `projects show` | The same |
+| Open the pull request with the workflow | `POST projects/:id/pull-request` | Works | `projects setup` | The same |
+| See usage | `GET projects/:id/usage` | Works | `projects usage` | The same |
+| Delete a project | `DELETE projects/:id` | Works | `projects delete <project>` | The same |
+| Change its name, folder, or teams | `GET project/details`, `PATCH project` | Works, except for the folder | `projects edit` | The same |
+| See, create, rename, and delete a team | `GET teams`, `POST teams`, `GET`, `PATCH`, and `DELETE teams/:id` | Works | `teams`, `teams show`, `teams create`, `teams rename`, `teams delete` | The same |
+| Add people to a team, or take one out | `POST teams/:id/people`, `DELETE teams/:id/people/:person` | Works | `teams add`, `teams remove` | The same |
+| Give a team a project, or take it away | `POST teams/:id/projects`, `DELETE teams/:id/projects/:project` | Works | `projects edit --teams` | The same |
+| See people | `GET organization/people`, `GET people?text=` | Works | `people`, `--find` | The same |
+| Invite someone, or send the email again | `POST organization/people`, `POST organization/people/:id/invitation` | Works | `people invite <emails>` | The same |
+| Change someone's role and teams, or remove them | `PATCH` and `DELETE organization/people/:id` | Works | `people edit`, `people remove` | The same |
 
 The addresses of teams and people start with the project, such as `/projects/<id>/api/teams`. So a command needs one
 project of the organization to find them.
@@ -55,15 +57,15 @@ project of the organization to find them.
 
 | Action | Address | Server | Today | Planned command |
 |---|---|---|---|---|
-| See the runs | `GET runs` | Works, but only the newest 30 and without filters | None | `runs`, with `--branch`, `--author`, `--state`, `--before` |
-| See one run | `GET runs/:id` | Works | `status`, on this computer | `status --run 142` |
-| Search | `GET search` | Works in one project | None | `search <text>` |
+| See the runs | `GET runs` | Works, with filters and pages | `runs`, with `--branch`, `--author`, `--state`, `--before`, `--limit` | The same |
+| See one run | `GET runs/:id/record` | Works | `status`, and `status --run 142` | The same |
+| Search | `GET search` | Works in one project | `search <text>` | The same |
 | Find a branch to start a run for | `GET branches?text=` | Works | None | `runs start` |
 | Start a run or run one again | `POST runs`, `POST runs/:id/again` | Works | None | `runs start`, `runs again` |
 | Let people start the workflow by hand, in a pull request | `POST branches/pull-request` | Works | None | `runs start` |
-| See one changed story | `GET runs/:id` | Works | `status --json` | `show <story>` |
-| Get the pictures | `GET pictures/:hash` | Works | `status --json`, `fetch` | `show <story>`, `pictures [stories]` |
-| See the difference | `GET pictures/:hash` | Works | `diff`, for two files | `show <story>`, `diff <before> <after>` |
+| See one changed story | `GET runs/:id` | Works | `show <story>`, and `show <story> --run 142` | The same |
+| Get the pictures | `GET pictures/:hash` | Works | `show <story>`, `pictures [stories]` | The same |
+| See the difference | `GET pictures/:hash` | Works | `show <story>`, `diff <before> <after>` | The same |
 | Open the Storybook of a run | `/storybooks/<run>/` | Works | None | `open <story> --storybook` |
 | Open the page | None needed | Works | `open`, on this computer | `open [story] --run 142` |
 
@@ -94,9 +96,9 @@ project of the organization to find them.
 
 | Action | Address | Server | Today | Planned command |
 |---|---|---|---|---|
-| See components and their history | `GET components`, `GET components/:id` | Works | None | `components`, `components show <name>` |
-| See accessibility issues of the project | `GET accessibility` | Works | None | `accessibility` |
-| See the issues of one story in a run | `GET runs/:id` | Works | `status --json` | `accessibility <story>` |
+| See components and their history | `GET components`, `GET components/:id` | Works | `components`, `components show <name>` | The same |
+| See accessibility issues of the project | `GET accessibility` | Works | `accessibility` | The same |
+| See the issues of one story in a run | `GET runs/:id` | Works | `accessibility <story>`, also with `--run` | The same |
 | Change the project's settings, rules for reviews, or emails | `PUT settings`, `settings/reviews`, `settings/email` | Reading works, saving has no server yet | None | `settings`, `settings set`, `settings rules` |
 
 Theme and keyboard shortcuts belong to the web page and get no command. Ignoring an area of a picture stays in the code
@@ -108,9 +110,9 @@ These gaps are in addresses that already work.
 
 | Gap | Why a terminal needs it | Change |
 |---|---|---|
-| Runs have no pages and no filters | Only the newest 30 can be found | `before`, `limit`, `branch`, `author`, `state`, `pullRequest`, and `commit` |
-| The number of the pull request is missing from runs | People type `--run 142` | Fill in `pullRequest` |
-| Most errors have a sentence, but no code | An agent must not read sentences | A fixed `code` for each error |
+| Runs had no pages and no filters | Only the newest 30 could be found | Built: `before`, `limit`, `branch`, `author`, `state`, `pullRequest`, and `commit` |
+| The number of the pull request was missing from runs | People type `--run 142` | Built, for every run that starts from now on |
+| Most errors had a sentence, but no code | An agent must not read sentences | Built: each error has a fixed `code` |
 | Neither side knows the other's version | An old command line would fail in odd ways | The server names the oldest version that it supports, and the command line says how to update |
 
 Story IDs, such as `button--primary`, and mode IDs, such as `light-desktop`, are stable already. So
@@ -214,12 +216,16 @@ The command looks at the repository and the folder, and finds the project. There
 save. It asks for `GET projects?host=github.com&repository=contoso/shop`, which has every project of this repository that
 the person can open, and takes the one whose folder is the closest. For a fork, it goes on with the other remotes.
 
-`--project` or `REFRACTO_PROJECT` will name another one, starting with the first command that needs it. The organization
-follows from the project, so only `projects create` and `organizations` ever ask for it.
+`--project` or `REFRACTO_PROJECT` names another one. The organization follows from the project, so only `projects create`
+and `organizations` ever ask for it.
 
-Without `--run`, a command takes the newest run of this branch on this computer, and otherwise the newest one in the
-dashboard. The first lines always say which run it is. `--run` takes the number of a pull request, a branch, a commit, an
-address, or the ID of a run.
+Without `--run` and `--project`, a command takes the newest run on this computer. With only `--project`, it takes the
+newest one in the dashboard. A decision always needs `--run`, so that nobody decides on a run they didn't look at. The
+first lines always say which run it is. `--run` takes the number of a pull request, a
+branch, a commit, an address, or the ID of a run.
+
+GitHub has the pictures of a pull request, too. So `status --run 142` gets them there for someone who isn't signed in, or
+whose project isn't in the dashboard.
 
 ## Commands
 
@@ -388,9 +394,9 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 3 | The new look for `refracto`, `run`, `status`, and `review`, with pictures, `show` for a run on this computer, and a story for each screen | Built. In a project, `refracto` shows its runs, and comments follow with number 9 |
 | 4 | The server part of signing in from a terminal, and its pages | Built |
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built |
-| 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Next |
-| 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Waits for 6 |
-| 8 | `projects`, `organizations`, `teams`, and `people` | Waits for 6. The server parts for teams and people are built |
+| 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Built |
+| 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Built. Taking a review back still has no server |
+| 8 | `teams` and `people`, then `projects` and `organizations` | Built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
 
 `init` came with the onboarding, and is built.

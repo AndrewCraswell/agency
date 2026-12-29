@@ -164,6 +164,8 @@ async function startFollowing({
   }
 }
 
+const pullRequest = { number: 7, url: "https://github.com/ada/shop/pull/7" }
+
 it("links to the Storybook while pictures are taken, and then to the review, in the same comment", async () => {
   const { addStorybook, comments, finishWith, following, links, runs, save, statuses } = await startFollowing()
   addStorybook()
@@ -183,12 +185,15 @@ it("links to the Storybook while pictures are taken, and then to the review, in 
     branch: "buttons",
     commit: "new",
     title: "Bigger buttons",
+    pullRequest,
     isUploadingStorybook: false,
     hasStopped: false
   })
 
   await finishWith(changed)
   await following
+
+  expect(await runs.loadRun(ID)).toMatchObject({ branch: "buttons", commit: "new", pullRequest })
 
   expect(comments).toHaveLength(1)
   expect(comments[0]?.body).toContain("1 of 1 story to review")

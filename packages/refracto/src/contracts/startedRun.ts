@@ -3,7 +3,7 @@ import type { RunRecord } from "./runRecord.ts"
 /** A run that another machine is still working on. Its results come later, as a `RunRecord` with the same ID. */
 export interface StartedRun extends Pick<
   RunRecord,
-  "id" | "project" | "branch" | "commit" | "title" | "author" | "startedAt"
+  "id" | "project" | "branch" | "commit" | "title" | "author" | "pullRequest" | "startedAt"
 > {
   isUploadingStorybook: boolean
   /** It ended without results, for example because of a newer push. */

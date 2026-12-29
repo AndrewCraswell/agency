@@ -424,7 +424,10 @@ describe("disconnecting", () => {
     const answer = browser.keepCookies(await signIn.finish(toDelete(browser)))
 
     expect(answer.status).toBe(503)
-    expect(await answer.json()).toEqual({ message: "Forge isn’t answering right now. Try again in a minute." })
+    expect(await answer.json()).toEqual({
+      message: "Forge isn’t answering right now. Try again in a minute.",
+      code: "notAnswering"
+    })
     expect(await findAccount(browser)).toBeDefined()
   })
 

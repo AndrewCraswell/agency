@@ -26,6 +26,26 @@ const placeSchema = z.object({
   part: z.string().nullable()
 })
 
+/** How many runs one answer has at most. */
+export const MOST_FOUND_RUNS = 50
+
+/** What someone looks for in the list of runs. An unknown name is an error, so that a typo doesn't list everything. */
+export const runSearchSchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(MOST_FOUND_RUNS).default(20),
+  before: z
+    .string()
+    .regex(/^[\w-]+$/, "Expected the ID of a run.")
+    .optional(),
+  branch: z.string().optional(),
+  pullRequest: z.coerce.number().int().positive().optional(),
+  commit: z
+    .string()
+    .regex(/^[\da-f]{4,64}$/, "Expected at least 4 characters of a commit’s ID.")
+    .optional(),
+  author: z.string().min(1).optional(),
+  state: z.array(z.enum(["capturing", "review", "replaced", "closed", "unchanged", "rejected", "approved", "failed"]))
+})
+
 export const submissionSchema = z.object({
   verdicts: z.record(z.string(), z.record(z.string(), z.enum(["approved", "rejected"]))),
   acceptedIssues: z.record(z.string(), z.record(z.string(), z.string())),

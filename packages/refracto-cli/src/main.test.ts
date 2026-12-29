@@ -90,6 +90,22 @@ it("counts an issue once for every mode of a story, and only mentions those that
   ])
 })
 
+it("marks a story as flaky, and takes the mark off", async () => {
+  const story = changedStory("chart", { status: "unavailable" })
+  const project = await createRepository(createRun([story]))
+  await project.saveBaselines({ "chart/default": story.baseline! })
+
+  const marked = await project.refracto("flaky", "chart")
+  expect(marked.output).toContain("Marked 1 story as flaky.")
+  expect(await project.readBaselines()).toEqual({ "chart/default": { ...story.baseline, flaky: true } })
+
+  await project.refracto("flaky", "chart", "--off")
+  expect(await project.readBaselines()).toEqual({ "chart/default": story.baseline })
+
+  expect((await project.refracto("flaky")).output).toContain("Name the stories to decide on")
+  expect((await project.refracto("reject", "chart", "--note", "No")).output).toContain("--note needs --run")
+})
+
 it("leaves out only the stories that look different when approving everything after a browser upgrade", async () => {
   const run = upgradedRun()
 
@@ -227,6 +243,16 @@ it.each(["approve", "reject"])("doesn't %s stories from a branch that isn't chec
   expect(code).toBe(2)
   expect(await project.readBaselines()).toBeUndefined()
   expect(await project.readRun()).toEqual(run)
+})
+
+it("stays with the run on this computer when a variable only names the project", async () => {
+  vi.stubEnv("REFRACTO_PROJECT", "shop")
+  onTestFinished(() => void vi.unstubAllEnvs())
+  const project = await createRepository(createRun([newStory("button")]))
+  const { code, output } = await project.refracto("status", "--json")
+
+  expect(code).toBe(1)
+  expect(JSON.parse(output)).toMatchObject({ left: 1, stories: [{ id: "button" }] })
 })
 
 it("says how the run stands without colors for another program, and ends with the code that fits", async () => {

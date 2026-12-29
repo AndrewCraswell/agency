@@ -52,6 +52,17 @@ export function testPullRequests(name: string, open: (branch: string) => Promise
       expect(readComments()).toEqual([])
     })
 
+    it("knows the pull request of its newest commit only", async () => {
+      const { pullRequests } = await open(change.branch)
+
+      expect(await pullRequests.find(change)).toEqual({
+        number: expect.any(Number),
+        url: expect.stringMatching(/^http/)
+      })
+      expect(await pullRequests.find({ ...change, commit: "old" })).toBeNull()
+      expect(await pullRequests.find({ ...change, branch: "main" })).toBeNull()
+    })
+
     it("finds a fork's pull request", async () => {
       const { pullRequests, readComments } = await open("ada:buttons")
       await pullRequests.comment({ ...change, branch: "ada:buttons" }, createComment(), { isOnlyUpdate: false })

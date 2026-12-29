@@ -1,5 +1,6 @@
 import type { Checks } from "../checks.ts"
 import type { ListedRepository } from "../contracts/repositoryList.ts"
+import type { RunRecord } from "../contracts/runRecord.ts"
 import type { RepositoryFolder } from "./listFolders.ts"
 import type {
   Approver,
@@ -46,6 +47,7 @@ import type {
   RuleCondition,
   RunAgainResult,
   RunDetails,
+  RunOutcome,
   RunSummary,
   SomeoneDetails,
   StartRunResult,
@@ -153,6 +155,37 @@ export interface OrganizationPersonChange {
   isGuest?: false
 }
 
+/** Which runs someone looks for. */
+export interface RunSearch {
+  /** How many to return. The ones that still take pictures come on top of that, on the first page. */
+  limit: number
+  /** Only runs that are older than the one with this ID. */
+  before?: string | undefined
+  branch?: string | undefined
+  /** The number of a pull request. */
+  pullRequest?: number | undefined
+  /** A commit's ID, or how it starts. */
+  commit?: string | undefined
+  /** A part of the author's name, or their whole email address. */
+  author?: string | undefined
+  states?: readonly RunOutcome[] | undefined
+}
+
+export interface FoundRuns {
+  runs: readonly RunSummary[]
+  /** The run to go on before, for more. There can be more even when this page found none. */
+  next: string | null
+}
+
+/** A run as it was saved, for a program that shows it in its own way. */
+export interface SavedRun {
+  /** Null while there are no results, or when it ended without any. */
+  run: RunRecord | null
+  outcome: RunOutcome
+  /** The newest run of the branch, for a run that it replaced. */
+  replacedBy: string | null
+}
+
 /** Everything the review app reads and does. The app's server is the same for every source. */
 export interface ReviewSource {
   /** The projects that the person can open, by organization and team. With a text, only those that match it. */
@@ -228,6 +261,9 @@ export interface ReviewSource {
   /** The newest first. */
   listRuns(): Promise<readonly RunSummary[]>
   loadRun(id: string): Promise<RunDetails | null>
+  /** Finds older runs, too. */
+  findRuns(search: RunSearch): Promise<FoundRuns>
+  loadSavedRun(id: string): Promise<SavedRun | null>
   listComponents(): Promise<readonly ComponentSummary[]>
   loadComponent(id: string): Promise<ComponentDetails | null>
   loadAccessibility(): Promise<AccessibilityOverview>

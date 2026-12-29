@@ -149,7 +149,10 @@ it("keeps an invitation for its own address, whoever tries it first", async () =
   })
   const refused = await accept(eve, token)
   expect(refused.status).toBe(403)
-  expect(await refused.json()).toEqual({ message: "This invitation isn’t for eve@contoso.example." })
+  expect(await refused.json()).toEqual({
+    message: "This invitation isn’t for eve@contoso.example.",
+    code: "notAllowed"
+  })
   expect((await send(eve, inShop("/organization"))).status).toBe(404)
 
   // The page for the wrong account leads back to itself.
@@ -278,7 +281,10 @@ describe("inviting", () => {
     ]
 
     expect(answers.map(({ status }) => status)).toEqual([409, 409, 409, 400, 400, 400, 400, 409])
-    expect(await answers[0]!.json()).toEqual({ message: "kim@contoso.example is on the list already." })
+    expect(await answers[0]!.json()).toEqual({
+      message: "kim@contoso.example is on the list already.",
+      code: "conflict"
+    })
     expect(namesIn(await listPeople(ada))).toEqual([emailOf("kim"), "ada", "bob"])
   })
 
@@ -297,7 +303,10 @@ describe("inviting", () => {
     const answer = await invite(ada, ["kim", "zoe"])
 
     expect(answer.status).toBe(503)
-    expect(await answer.json()).toEqual({ message: "1 of 2 invitations were sent. The list shows which ones." })
+    expect(await answer.json()).toEqual({
+      message: "1 of 2 invitations were sent. The list shows which ones.",
+      code: "notAnswering"
+    })
     expect(namesIn(await listPeople(ada))).toEqual([emailOf("kim"), "ada", "bob"])
   })
 
@@ -465,7 +474,7 @@ describe("changing people", () => {
 
     const refused = await change(ada, me.id, { role: "viewer" })
     expect(refused.status).toBe(409)
-    expect(await refused.json()).toEqual({ message: "Make someone else an admin first." })
+    expect(await refused.json()).toEqual({ message: "Make someone else an admin first.", code: "conflict" })
     expect((await remove(ada, me.id)).status).toBe(409)
     expect(await findInvited(ada, "ada")).toMatchObject({ role: "admin" })
 
@@ -517,7 +526,8 @@ describe("changing people", () => {
     expect((await accept(kim, token)).status).toBe(200)
     expect(meanwhile.map(({ status }) => status)).toEqual([409, 409, 409, 409])
     expect(await meanwhile[0]!.json()).toEqual({
-      message: "Someone is using this invitation right now. Try again in a moment."
+      message: "Someone is using this invitation right now. Try again in a moment.",
+      code: "conflict"
     })
     expect(await findInvited(ada, "kim")).toMatchObject({ role: "reviewer", teams: [{ id: design }], expiresAt: null })
   })
@@ -577,10 +587,11 @@ describe("changing people", () => {
     expect((await change(ada, me.id, { role: "viewer" })).status).toBe(200)
     expect(meanwhile.map(({ status }) => status)).toEqual([409, 409])
     expect(await meanwhile[0]!.json()).toEqual({
-      message: "Someone else is changing the organization right now. Try again in a moment."
+      message: "Someone else is changing the organization right now. Try again in a moment.",
+      code: "conflict"
     })
     const last = await change(bob, other.id, { role: "viewer" })
-    expect(await last.json()).toEqual({ message: "Make someone else an admin first." })
+    expect(await last.json()).toEqual({ message: "Make someone else an admin first.", code: "conflict" })
   })
 
   it("stops a change that took so long that another request has taken over", async () => {
@@ -730,7 +741,7 @@ describe("teams", () => {
     ]
 
     expect(answers.map(({ status }) => status)).toEqual([409, 400, 409, 409, 403])
-    expect(await answers[0]!.json()).toEqual({ message: "There is already a team called design." })
+    expect(await answers[0]!.json()).toEqual({ message: "There is already a team called design.", code: "conflict" })
   })
 
   it("only gives a name to one of two teams that are made at once", async () => {

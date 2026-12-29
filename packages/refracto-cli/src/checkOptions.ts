@@ -81,7 +81,7 @@ function checkNeeded(nameCount: number, options: ReadonlySet<string>, definition
 }
 
 /** Says what Node has to know about each option. What is `buildDir` in code is `--build-dir` for people. */
-function listOptions(definitions: ArgsDef): ParseArgsOptionsConfig {
+export function listOptions(definitions: ArgsDef): ParseArgsOptionsConfig {
   return Object.fromEntries(
     Object.entries(definitions).flatMap(([name, { type }]) =>
       type === "positional" ? [] : [[kebabCase(name), { type: type === "boolean" ? "boolean" : "string" }]]

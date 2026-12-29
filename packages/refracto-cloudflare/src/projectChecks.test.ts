@@ -124,7 +124,10 @@ describe("reading the settings", () => {
 
     expect(await send("GET", "checks")).toEqual({
       status: 409,
-      answer: { message: `Refracto can’t read the settings in ${FILE}. Check the file for typing mistakes.` }
+      answer: {
+        message: `Refracto can’t read the settings in ${FILE}. Check the file for typing mistakes.`,
+        code: "settingsUnreadable"
+      }
     })
   })
 
@@ -142,14 +145,18 @@ describe("reading the settings", () => {
   it("needs an account that can open the repository", async () => {
     expect(await send("GET", "checks", { isConnected: false })).toEqual({
       status: 403,
-      answer: { message: "Connect your Forge account to see and change these settings.", reason: "notConnected" }
+      answer: {
+        message: "Connect your Forge account to see and change these settings.",
+        reason: "notConnected",
+        code: "notConnected"
+      }
     })
 
     permission = CANNOT_PUSH
     repositoryAccess = { canRead: false, canPush: false, isPrivate: true }
     expect(await send("GET", "checks")).toEqual({
       status: 403,
-      answer: { message: "Your Forge account can’t open contoso/web.", reason: "cannotPush" }
+      answer: { message: "Your Forge account can’t open contoso/web.", reason: "cannotPush", code: "cannotPush" }
     })
   })
 
@@ -160,7 +167,7 @@ describe("reading the settings", () => {
 
     expect(await send("GET", "checks")).toEqual({
       status: 500,
-      answer: { message: "Forge isn’t answering right now. Try again in a minute." }
+      answer: { message: "Forge isn’t answering right now. Try again in a minute.", code: "failed" }
     })
     expect(log).toHaveBeenCalledOnce()
     log.mockRestore()
@@ -189,7 +196,11 @@ describe("changing the settings", () => {
 
     expect(await open()).toEqual({
       status: 403,
-      answer: { message: "On Forge, you can look at contoso/web but not push to it.", reason: "cannotPush" }
+      answer: {
+        message: "On Forge, you can look at contoso/web but not push to it.",
+        reason: "cannotPush",
+        code: "cannotPush"
+      }
     })
     expect(proposed).toEqual([])
   })

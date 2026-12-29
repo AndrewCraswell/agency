@@ -1,6 +1,7 @@
 import { readProjectFolder } from "@better-apps/refracto/project/processes"
 import { uniqBy } from "es-toolkit"
 import { z } from "zod"
+import { checkAccess } from "../signIn/account.ts"
 import { askAs } from "../signIn/askAs.ts"
 import { readAnswer } from "../signIn/askDashboard.ts"
 import type { SavedSignIn } from "../signIn/savedSignIn.ts"
@@ -39,7 +40,7 @@ export async function findProject(
   const [remotes, place] = await Promise.all([readRemotes(folder), readProjectFolder(folder)])
 
   for (const remote of remotes) {
-    const projects = await listProjects(signIn, remote, timeoutMs)
+    const projects = await listProjects(signIn, describeRemote(remote), timeoutMs)
 
     if (projects.length > 0) {
       return chooseProject(projects, place)
@@ -49,18 +50,24 @@ export async function findProject(
   return null
 }
 
-async function listProjects(
-  signIn: SavedSignIn,
-  { host, path }: Remote,
-  timeoutMs: number
-): Promise<readonly FoundProject[]> {
+function describeRemote({ host, path }: Remote): URLSearchParams {
   const question = new URLSearchParams({ repository: path })
 
   if (host !== null) {
     question.set("host", host)
   }
 
+  return question
+}
+
+/** Lists the projects that the person can open, and that fit the question. */
+export async function listProjects(
+  signIn: SavedSignIn,
+  question: URLSearchParams,
+  timeoutMs: number
+): Promise<readonly FoundProject[]> {
   const response = await askAs(signIn, `/api/projects?${question}`, { timeoutMs })
+  await checkAccess(signIn, response)
   const organizations = await readAnswer(response, organizationsSchema, signIn.address)
 
   const found = organizations.flatMap(({ name: organization, projects, teams }) =>

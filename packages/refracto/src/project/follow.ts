@@ -129,6 +129,8 @@ export async function followRun(options: FollowOptions): Promise<void> {
     commit,
     title,
     author,
+    // The number only helps to find the run, so it's saved without one when nobody answers.
+    pullRequest: saved ? (saved.pullRequest ?? null) : await pullRequests.find(run).catch(() => null),
     startedAt,
     isUploadingStorybook: store !== undefined && !hasStorybook,
     hasStopped: false
@@ -233,7 +235,12 @@ export async function followRun(options: FollowOptions): Promise<void> {
       throw new Error("These results are too large for the dashboard.")
     }
 
-    const { run: joined } = await saveJoinedRun(config, { id, branch, commit }, report)
+    const { run: joined } = await saveJoinedRun(
+      config,
+      { id, branch, commit, pullRequest: started.pullRequest },
+      report
+    )
+
     await reportRun(joined, config.reporters, findCiProvider(), report)
 
     return finish(joined)

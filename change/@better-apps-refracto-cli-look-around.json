@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add refracto accessibility, refracto components, and refracto search, which read the project in the dashboard.",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

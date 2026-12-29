@@ -181,7 +181,7 @@ describe("starting a run", () => {
   it("passes on what the service says", async () => {
     startResult = { kind: "refused", message: "The workflow is turned off." }
 
-    expect(await start()).toEqual({ status: 409, body: { message: "The workflow is turned off." } })
+    expect(await start()).toEqual({ status: 409, body: { message: "The workflow is turned off.", code: "notStarted" } })
   })
 
   it("keeps the reason to itself when the service fails", async () => {
@@ -190,7 +190,7 @@ describe("starting a run", () => {
 
     expect(await start()).toEqual({
       status: 500,
-      body: { message: "Forge isn’t answering right now. Try again in a minute." }
+      body: { message: "Forge isn’t answering right now. Try again in a minute.", code: "failed" }
     })
   })
 })
@@ -202,7 +202,7 @@ describe("someone who may not start runs", () => {
     ["viewer", "You can look at this project, but not start its runs."]
   ] as const)("hears why, and nothing happens (%s)", async (reason, message) => {
     permission = { isGranted: false, status: 403, reason, message: "About reviews." }
-    const refusal = { status: 403, body: { message, reason } }
+    const refusal = { status: 403, body: { message, reason, code: reason } }
 
     expect(await ask("branches")).toEqual(refusal)
     expect(await start()).toEqual(refusal)
@@ -246,7 +246,7 @@ describe("starting a run again", () => {
   it("only takes a run of this project", async () => {
     expect(await ask(`runs/${RUN_ID}/again`, "POST")).toEqual({
       status: 409,
-      body: { message: "This run isn’t here anymore." }
+      body: { message: "This run isn’t here anymore.", code: "notStarted" }
     })
     expect(asked).toEqual([])
   })

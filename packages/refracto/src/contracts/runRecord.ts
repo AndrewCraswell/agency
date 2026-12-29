@@ -183,6 +183,11 @@ export interface RunReview {
 /** The width and height of pictures in pixels, by hash. */
 export type PictureSizes = Readonly<Record<string, readonly [width: number, height: number]>>
 
+export interface PullRequestLink {
+  number: number
+  url: string
+}
+
 export interface RunRecord {
   formatVersion: 1
   id: string
@@ -193,6 +198,8 @@ export interface RunRecord {
   title: string | null
   /** Who wrote the commit. */
   author: Author | null
+  /** The one that the branch is in. Only a run in the dashboard knows it. */
+  pullRequest?: PullRequestLink | null
   startedAt: string
   /** From the start until every result was ready. Closing the browsers afterward isn't included. */
   captureMs: number

@@ -1,6 +1,7 @@
 import { match, P } from "ts-pattern"
 import { z } from "zod"
 import { ChecksFileError, checksSchema } from "../checks.ts"
+import { DecisionRefusedError } from "../decisionRefused.ts"
 import { ClosedRunError } from "./closedRunError.ts"
 import { NotImplementedError } from "./notImplemented.ts"
 import { NotStartedError } from "./notStartedError.ts"
@@ -28,6 +29,7 @@ import {
   reviewerSchema,
   reviewSettingsChangeSchema,
   ruleSchema,
+  runSearchSchema,
   submissionSchema,
   teamApprovalSchema,
   teamNameSchema,
@@ -35,6 +37,7 @@ import {
 } from "./schemas.ts"
 import { SEARCH_KINDS } from "./search/kinds.ts"
 import { search } from "./search/search.ts"
+import { sendProblem } from "./sendProblem.ts"
 import type { ReviewSource } from "./source.ts"
 
 /** Answers one request from the review app. It works wherever `Request` and `Response` exist, so tests can call it too. */
@@ -179,7 +182,9 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 
         return Response.json(await search(source, { text: searchParams.get("text") ?? "", kind }))
       })
-      .with(["GET", "runs"], async () => Response.json(await source.listRuns()))
+      .with(["GET", "runs"], async () =>
+        searchParams.size === 0 ? Response.json(await source.listRuns()) : sendFoundRuns(source, request.url)
+      )
       .with(["POST", "runs"], async () => {
         const { branch } = await readBody(z.object({ branch: z.string().min(1) }))
 
@@ -188,6 +193,7 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["GET", "branches"], async () => Response.json(await source.findBranches(searchParams.get("text") ?? "")))
       .with(["POST", "branches", "pull-request"], async () => Response.json(await source.openStartPullRequest()))
       .with(["GET", "runs", P.string], async ([, , id]) => jsonOrMissing(await source.loadRun(id)))
+      .with(["GET", "runs", P.string, "record"], async ([, , id]) => jsonOrMissing(await source.loadSavedRun(id)))
       .with(["POST", "runs", P.string, "again"], async ([, , id]) => Response.json(await source.runAgain(id)))
       .with(["POST", "runs", P.string, "review"], async ([, , id]) =>
         done(source.submitReview(id, await readBody(submissionSchema)))
@@ -253,32 +259,59 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .otherwise(() => sendProblem(404, "There is nothing at this address."))
   } catch (error) {
     if (error instanceof NotImplementedError) {
-      return Response.json({ message: error.message, feature: error.feature }, { status: 501 })
+      return sendProblem(501, error.message, { feature: error.feature })
     }
 
     if (error instanceof ReviewRefusedError) {
-      return Response.json({ message: error.message, reason: error.reason }, { status: 403 })
+      return sendProblem(403, error.message, { reason: error.reason })
     }
 
     if (error instanceof ProjectTakenError) {
-      return sendProblem(409, error.message)
+      return sendProblem(409, error.message, { code: "projectTaken" })
     }
 
     if (error instanceof z.ZodError) {
       return sendProblem(400, z.prettifyError(error))
     }
 
-    if (
-      error instanceof ChecksFileError ||
-      error instanceof ClosedRunError ||
-      error instanceof NotStartedError ||
-      error instanceof ReplacedRunError
-    ) {
-      return sendProblem(409, error.message)
+    if (error instanceof DecisionRefusedError) {
+      return sendProblem(422, error.message)
+    }
+
+    if (error instanceof ReplacedRunError) {
+      return sendProblem(409, error.message, { code: "runReplaced" })
+    }
+
+    if (error instanceof ClosedRunError) {
+      return sendProblem(409, error.message, { code: "runClosed" })
+    }
+
+    if (error instanceof ChecksFileError) {
+      return sendProblem(409, error.message, { code: "settingsUnreadable" })
+    }
+
+    if (error instanceof NotStartedError) {
+      return sendProblem(409, error.message, { code: "notStarted" })
     }
 
     return sendProblem(500, error instanceof Error ? error.message : String(error))
   }
+}
+
+/** The next page is in the `link` header, so that the answer is a list of runs either way. */
+async function sendFoundRuns(source: ReviewSource, url: string): Promise<Response> {
+  const { searchParams } = new URL(url)
+  const search = runSearchSchema.parse({ ...Object.fromEntries(searchParams), state: searchParams.getAll("state") })
+  const { state, ...rest } = search
+  const { runs, next } = await source.findRuns({ ...rest, states: state.length > 0 ? state : undefined })
+  const headers = new Headers()
+
+  if (next !== null) {
+    searchParams.set("before", next)
+    headers.set("link", `<?${searchParams}>; rel="next"`)
+  }
+
+  return Response.json(runs, { headers })
 }
 
 async function done(work: Promise<void>): Promise<Response> {
@@ -297,8 +330,4 @@ function sendPicture(bytes: Uint8Array | null, type = "image/png"): Response {
         headers: { "cache-control": "public, max-age=31536000, immutable", "content-type": type }
       })
     : sendProblem(404, "This picture isn’t on this machine.")
-}
-
-function sendProblem(status: number, message: string): Response {
-  return Response.json({ message }, { status })
 }

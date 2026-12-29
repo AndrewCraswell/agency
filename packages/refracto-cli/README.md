@@ -18,16 +18,19 @@ Then run `pnpm exec refracto` to see every command. The README of Refracto expla
 You can also install only this package, for example on a devbox. It then takes much less space, because it comes without
 Playwright and without the part that captures. These commands work there:
 
-| Command                          | What it does                                                                                 |
-| -------------------------------- | -------------------------------------------------------------------------------------------- |
-| `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red                      |
-| `refracto init`                  | [Adds Refracto to a repository](#add-refracto-to-a-repository)                               |
-| `refracto login`                 | [Signs in to the dashboard](../refracto/README.md#sign-in-from-a-terminal) with your browser |
-| `refracto logout`                | Signs out on this computer                                                                   |
-| `refracto whoami`                | Says who is signed in                                                                        |
-| `refracto connect`               | [Connects your GitHub account](../refracto/README.md#connect-github), so you can approve     |
+| Command                                                       | What it does                                                                                 |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `refracto diff <before> <after>`                              | Compares any two PNG files, and saves a picture with the changes in red                      |
+| `refracto init`                                               | [Adds Refracto to a repository](#add-refracto-to-a-repository)                               |
+| `refracto login`                                              | [Signs in to the dashboard](../refracto/README.md#sign-in-from-a-terminal) with your browser |
+| `refracto logout`                                             | Signs out on this computer                                                                   |
+| `refracto whoami`                                             | Says who is signed in                                                                        |
+| `refracto connect`                                            | [Connects your GitHub account](../refracto/README.md#connect-github), so you can approve     |
+| `refracto runs`                                               | [Lists the runs in the dashboard](../refracto/README.md#see-the-runs-in-the-dashboard)       |
+| `refracto status --run <run>`                                 | [Says how one of them stands](../refracto/README.md#see-one-run-of-the-dashboard)            |
+| `refracto approve`, `reject`, `ignore`, `flaky`, with `--run` | [Decide on one of them](../refracto/README.md#decide-on-a-run-of-the-dashboard)              |
 
-The others need a project with Refracto, and say so. Commands for the dashboard's runs, which don't need a project, are
+The others need a project with Refracto, and say so. More commands for the dashboard's runs are
 [planned](../refracto/docs/cli.md).
 
 ## Add Refracto to a repository

@@ -5,6 +5,15 @@ import type { StartedRunStore } from "./startedRun.ts"
 /** Keeps run records and approved baselines. */
 export interface RecordStore extends RunStore, BaselineStore {}
 
+/** Which runs to list. A list of one branch or pull request leaves out runs of named stories. */
+export interface RunFilter {
+  /** Only runs that are older than the one with this ID. */
+  before?: string | undefined
+  branch?: string | undefined
+  /** The number of a pull request. */
+  pullRequest?: number | undefined
+}
+
 /** Keeps the records of runs, and what people decided about them. */
 export interface RunStore {
   name: string
@@ -17,7 +26,7 @@ export interface RunStore {
   /** Without an ID, returns the latest run. */
   loadRun(this: void, id?: string): Promise<RunRecord | null>
   /** Returns up to `limit` runs, the newest first. */
-  listRuns(limit: number): Promise<readonly RunRecord[]>
+  listRuns(limit: number, filter?: RunFilter): Promise<readonly RunRecord[]>
   /** Finds a branch's newest run of every story, no matter how many other runs there were since. */
   findNewestRun(branch: string): Promise<RunRecord | null>
   /** Only a store that several machines use has this. */

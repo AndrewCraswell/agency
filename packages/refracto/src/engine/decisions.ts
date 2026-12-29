@@ -9,6 +9,7 @@ import type {
   RunReview,
   StoryResult
 } from "../contracts/runRecord.ts"
+import { DecisionRefusedError } from "../decisionRefused.ts"
 import { countViolations } from "./accessibility.ts"
 import { canReview, hasFailedAccessibility, hasNewFailure } from "./gate.ts"
 import { toRecordedFailure } from "./knownFailures.ts"
@@ -185,7 +186,9 @@ export async function saveFlakyMark(
       const refused = isFlaky && storyIds.find((id) => !marked.some(({ storyId }) => storyId === id))
 
       if (refused) {
-        throw new Error(`The story ${refused} can’t be flaky. It has no approved picture yet, or it was removed.`)
+        throw new DecisionRefusedError(
+          `The story ${refused} can’t be flaky. It has no approved picture yet, or it was removed.`
+        )
       }
 
       return changeResults(

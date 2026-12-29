@@ -29,7 +29,7 @@ const SECRET = "a-long-secret-that-only-this-test-knows"
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 const LAPTOP = { computer: "ADA-LAPTOP", system: "windows" }
-const SIGNED_OUT = { message: "You’re signed out. Reload the page to sign in." }
+const SIGNED_OUT = { message: "You’re signed out. Reload the page to sign in.", code: "signedOut" }
 
 let emulator: Emulator
 let workos: WorkOS

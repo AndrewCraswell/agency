@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add `refracto organizations` and `refracto domains`, which create, join, and change an organization",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

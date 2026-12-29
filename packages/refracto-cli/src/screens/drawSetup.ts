@@ -130,6 +130,7 @@ export function drawStorybooks({ folders, chosen }: StorybooksView, terminal: Te
   return [...page.lines]
 }
 
-function drawKeys(page: Page, keys: readonly (readonly [name: string, label: string])[]): void {
+/** Draws which keys there are, and what they do. */
+export function drawKeys(page: Page, keys: readonly (readonly [name: string, label: string])[]): void {
   page.line(keys.map(([name, label]) => `${page.style.key(name)} ${label}`).join(KEY_GAP))
 }

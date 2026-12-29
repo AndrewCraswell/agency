@@ -61,38 +61,50 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 
 ## Commands
 
-| Command                          | What it does                                                                            |
-| -------------------------------- | --------------------------------------------------------------------------------------- |
-| `refracto`                       | Lists every command, or [what waits in your project](#see-what-waits-in-your-project)   |
-| `refracto init`                  | [Adds Refracto to a repository](../refracto-cli/README.md#add-refracto-to-a-repository) |
-| `refracto run`                   | Builds the Storybook, captures every story, and compares it with its baseline           |
-| `refracto run <stories>`         | Captures [only the stories you name](#capture-only-the-stories-you-name)                |
-| `refracto status`                | Says how the newest run stands                                                          |
-| `refracto status --run <number>` | Gets [the pictures of a pull request](#get-the-pictures-of-a-pull-request) from GitHub  |
-| `refracto show <story>`          | Shows [everything about one story](#see-one-story)                                      |
-| `refracto review`                | Goes through the newest run in the terminal                                             |
-| `refracto approve <stories>`     | Approves images without asking. Use story IDs, such as `button--primary`, or `--all`    |
-| `refracto reject <stories>`      | Rejects images and new accessibility issues without asking                              |
-| `refracto ignore <stories>`      | Ignores new accessibility issues without asking. Needs a `--reason`                     |
-| `refracto open`                  | Opens the review app in the browser                                                     |
-| `refracto open <story>`          | Opens it with a story of the newest run                                                 |
-| `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red                 |
-| `refracto login`                 | [Signs in to the dashboard](#sign-in-from-a-terminal) with your browser                 |
-| `refracto logout`                | Signs out on this computer                                                              |
-| `refracto whoami`                | Says who is signed in                                                                   |
-| `refracto connect`               | [Connects your GitHub account](#connect-github), so you can approve                     |
-| `refracto failures`              | Lists the stories that [already fail on main](#stories-that-already-fail-on-main)       |
-| `refracto failures record`       | Records them, so that they don't block other branches                                   |
-| `refracto ci build`              | Only builds the Storybook, into `.refracto/storybook`                                   |
-| `refracto ci parts`              | Says how to share a run between [several machines](#use-it-in-ci)                       |
-| `refracto ci merge`              | Joins what these machines captured                                                      |
+| Command                          | What it does                                                                                              |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `refracto`                       | Lists every command, or [what waits in your project](#see-what-waits-in-your-project)                     |
+| `refracto init`                  | [Adds Refracto to a repository](../refracto-cli/README.md#add-refracto-to-a-repository)                   |
+| `refracto run`                   | Builds the Storybook, captures every story, and compares it with its baseline                             |
+| `refracto run <stories>`         | Captures [only the stories you name](#capture-only-the-stories-you-name)                                  |
+| `refracto status`                | Says how the newest run stands                                                                            |
+| `refracto status --run <run>`    | Says how [a run in the dashboard](#see-one-run-of-the-dashboard) stands                                   |
+| `refracto runs`                  | Lists [the runs in the dashboard](#see-the-runs-in-the-dashboard)                                         |
+| `refracto show <story>`          | Shows [everything about one story](#see-one-story)                                                        |
+| `refracto accessibility [story]` | Lists [accessibility issues](#see-accessibility-issues) of the project or a story                         |
+| `refracto components`            | Lists the [components](#see-the-components), or shows one                                                 |
+| `refracto search <text>`         | [Finds](#search) runs, components, stories, projects, and teams                                           |
+| `refracto pictures [stories]`    | Saves [the pictures of a run](#save-the-pictures-of-a-run) as files                                       |
+| `refracto review`                | Goes through the newest run in the terminal                                                               |
+| `refracto approve <stories>`     | Approves images without asking. Use story IDs, such as `button--primary`, or `--all`                      |
+| `refracto reject <stories>`      | Rejects images and new accessibility issues without asking                                                |
+| `refracto ignore <stories>`      | Ignores new accessibility issues without asking. Needs a `--reason`                                       |
+| `refracto flaky <stories>`       | Marks stories as [flaky](#flaky-stories)                                                                  |
+| `refracto open`                  | Opens the review app in the browser                                                                       |
+| `refracto open <story>`          | Opens it with a story of the newest run                                                                   |
+| `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red                                   |
+| `refracto login`                 | [Signs in to the dashboard](#sign-in-from-a-terminal) with your browser                                   |
+| `refracto logout`                | Signs out on this computer                                                                                |
+| `refracto whoami`                | Says who is signed in                                                                                     |
+| `refracto connect`               | [Connects your GitHub account](#connect-github), so you can approve                                       |
+| `refracto organizations`         | [Lists your organizations](#manage-organizations), or shows, creates, joins, and changes one              |
+| `refracto domains`               | [Lists the email domains](#manage-organizations) whose people can join, or adds, checks, and removes them |
+| `refracto projects`              | [Lists your projects](#manage-projects), or shows, creates, and changes one                               |
+| `refracto teams`                 | [Lists the teams](#manage-teams-and-people), or shows, creates, and changes one                           |
+| `refracto people`                | [Lists the people](#manage-teams-and-people), or invites, changes, and removes them                       |
+| `refracto failures`              | Lists the stories that [already fail on main](#stories-that-already-fail-on-main)                         |
+| `refracto failures record`       | Records them, so that they don't block other branches                                                     |
+| `refracto ci build`              | Only builds the Storybook, into `.refracto/storybook`                                                     |
+| `refracto ci parts`              | Says how to share a run between [several machines](#use-it-in-ci)                                         |
+| `refracto ci merge`              | Joins what these machines captured                                                                        |
 
 - `run --build-dir <folder>` uses a Storybook that is already built.
 - `run --workers <count>` sets how many stories to capture at once.
 - `run --no-accessibility` skips accessibility checks.
 - `status --all` lists every story that needs something, however many fit into the window.
 - `show --area <number>` shows another part of a large picture.
-- `ignore --reason <text>` says why, and Refracto saves that with the run.
+- `ignore --reason <text>` says why, and Refracto saves that with the run. `--rule <rules>` names the rules you mean.
+- `flaky --off` takes the mark off again.
 - `open --port <number>` changes the port from 6116, and `open --no-browser` only prints the address.
 - `login --no-browser` only prints the address and the code, and `login --address <address>` signs in to your own
   dashboard.
@@ -269,6 +281,59 @@ story in [`refracto status --json`](#see-how-the-latest-run-stands), and the exa
 
 The command ends with 0 when the story passed and 1 when it didn't.
 
+Add `--run 142` to see a story of [a run in the dashboard](#see-one-run-of-the-dashboard). Then `run` also has the
+fields `state`, `pullRequest`, `replacedBy`, and `address`, as in `refracto status --run 142 --json`.
+
+## Save the pictures of a run
+
+`refracto pictures` saves the pictures of every story that changed in the newest run: before, after, and the difference.
+It says which ones there are, and in which folder. Name stories to get only theirs, also if they didn't change:
+
+```sh
+refracto pictures button--primary card--default/dark
+```
+
+`--all` saves those of every story, and `--run 142` those of a run in the dashboard. With `--json`, `folder` is where
+the pictures are, and `pictures` has one entry for each story and mode, with its `id`, its `mode`, and the paths
+`before`, `after`, and `difference`. A path is `null` when there is no such picture.
+
+The folder is inside `.refracto/cache`, which Git ignores.
+
+## See accessibility issues
+
+`refracto accessibility` lists the issues that are open on the main branch of the project in the dashboard, the worst
+first, with the stories that have them. `--rule color-contrast` shows every place of one rule. It also says when new
+issues wait for a review.
+
+Name a story to see each of its elements, what is wrong with it, and what passes. That is about the newest run on this
+computer, or with `--run 142` about a run in the dashboard:
+
+```sh
+refracto accessibility button--primary --run 142
+```
+
+With `--json`, the project has `problems`, each with its `rule`, its `level`, and its `places`. In `waiting` is the
+story of a run with new issues. A story has `issues`, and the `state` of each one is `new`, `known` when it was there
+before, or `ignored`, with the `reason`. In `problem` is why the check didn't finish. For a story, the command ends with
+1 when something is new or wasn't checked. For the project it ends with 0.
+
+## See the components
+
+`refracto components` lists the components on the main branch, in the groups of the Storybook, and says which ones wait
+for a review, have accessibility issues, or are flaky. `--find button` lists only some of them.
+
+`refracto components show button` shows how a component looks, its stories, and the newest approved changes. It takes
+the name or the ID, which scripts get from `refracto components --json`.
+
+## Search
+
+`refracto search button` looks for pull requests, commits, components, stories, projects, and teams with this in their
+name. When there is none, it looks for a similar name and says so. `--kind stories` finds only one kind, and more of it.
+
+With `--json`, `counts` says how many there are of each kind, and each entry of `results` has a `kind`, with the names
+that `--kind` takes. When the results are for a similar name, that is in `correctedText`. When they are of other kinds
+than the one that you asked for, `otherKinds` is `true`.
+
 ## Fields of an accessibility issue
 
 | Field      | What it says                                                                                   |
@@ -285,6 +350,7 @@ The command ends with 0 when the story passed and 1 when it didn't.
 
 ## Get the pictures of a pull request
 
+Without [signing in to the dashboard](#sign-in-from-a-terminal), or when your project isn't there,
 `refracto status --run` gets what [the workflow on GitHub](#use-it-in-ci) captured for a pull request. Run it in the
 project's folder, with the pull request's number:
 
@@ -304,7 +370,7 @@ Fetching the same pull request again replaces the folder.
 - `before` is `null` when GitHub didn't have the approved picture, or when the pull request uses a version of Refracto
   that doesn't save it with the run yet.
 - GitHub keeps the pictures for 3 days. After that, start the Refracto check again.
-- You can only look at the run. `refracto approve`, `refracto review`, and the review app still use your own latest run.
+- You can only look at the run. To decide on it in the terminal, [sign in](#sign-in-from-a-terminal) first.
 
 It ends with 0 when the run passed, 1 when something needs a review, and 4 while GitHub is still taking pictures.
 
@@ -357,6 +423,183 @@ a repository with several projects, it can't tell which one you mean, so go to t
 It lists the commands instead when you aren't signed in, when there is no such project in the dashboard, and when the
 dashboard doesn't answer. `refracto --help` always lists them, and so does `refracto` for a script or an agent.
 
+### See the runs in the dashboard
+
+`refracto runs` lists the newest runs of your project: first those that need a review, then those that are still taking
+pictures, then all others. A run without a pull request has the name of its branch.
+
+```sh
+refracto runs --author Lydia --state review
+```
+
+| Option                | What it does                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `--branch <branch>`   | Only runs of this branch                                                                               |
+| `--author <name>`     | Only runs of this person, by a part of their name or their email address                               |
+| `--state <state>`     | Only runs that are `review`, `capturing`, `approved`, `rejected`, `unchanged`, `closed`, or `replaced` |
+| `--before <run>`      | Only runs that are older than this one                                                                 |
+| `--limit <number>`    | How many to list, up to 200. Without it, 20                                                            |
+| `--project <project>` | Another project than the one of this folder, by its name or ID. `REFRACTO_PROJECT` does the same       |
+
+A run is `closed` when its pull request was merged or closed before anyone reviewed it. A run is `replaced` when it
+needed a review, and its branch has a newer one with results. The list leaves these out unless you ask for them. With a
+filter, one command looks through a few hundred runs. When it stops before it has enough, it says so, and how to go on.
+With `--json`, `next` isn't `null` then.
+
+### See one run of the dashboard
+
+`refracto status --run` says how a run stands, the same way as for [the latest run](#see-how-the-latest-run-stands) on
+your computer. It takes the number of a pull request, a branch, a commit, or the address or ID of a run:
+
+```sh
+refracto status --run 153
+refracto status --run https://app.refracto.dev/projects/k3v9x2m7q4w8r1t6y5z0/runs/2026-03-02T10-00-00-5123-1Z
+```
+
+For a pull request, a branch, or a commit, it takes the newest run. With `--project` and without `--run`, it takes the
+newest one of that project. `REFRACTO_PROJECT` only says which project, so without an option, `refracto status` is still
+about the run on your computer.
+
+With `--json`, it prints the same fields as [`refracto status --json`](#see-how-the-latest-run-stands), and these:
+
+| Field         | Meaning                                                                    |
+| ------------- | -------------------------------------------------------------------------- |
+| `id`          | The ID of the run                                                          |
+| `state`       | How it stands, with the words that `--state` takes                         |
+| `pullRequest` | Its `number` and `url`, or `null`                                          |
+| `replacedBy`  | The ID of the newest run of the same branch, if that one replaced this one |
+| `address`     | Where to review it                                                         |
+
+It copies the pictures into `.refracto/cache`, in the folder that you are in, and `before`, `after`, and `difference`
+lead there.
+
+### Decide on a run of the dashboard
+
+With `--run`, these commands decide on a run in the dashboard:
+
+```sh
+refracto approve button--primary card--default --run 153
+refracto reject input--error --run 153 --note "The red border is gone"
+refracto ignore input--error --run 153 --rule label --reason "Fix is planned"
+refracto flaky chart--animated --run 153
+```
+
+They need the permission to push to the repository, and your GitHub account from [`refracto connect`](#connect-github).
+Each command adds one commit to the pull request's branch, in your name. So name all stories in one command.
+
+- `--run` takes the same names as [`refracto status --run`](#see-one-run-of-the-dashboard). A newer run can start while
+  you look at this one, so use the ID of the run to be sure which pictures you decide on. `refracto show` suggests
+  commands with it.
+- Name each story. `--all` only works for a run on your computer.
+- When one of the names is wrong, or nobody can approve one of the stories, nothing is saved.
+- Nobody can approve a story with a new accessibility issue. Ignore the issue first, or reject the story.
+- All new issues of a story are ignored together. With `--rule`, the command fails when the story has another new one.
+- While a story of the run is rejected or fails, approvals are saved, but they don't count yet.
+- Nobody can decide on a run that a newer one replaced, or whose pull request is merged or closed.
+
+With `--json`, they print the same fields as for a run on your computer, and these:
+
+| Field           | Meaning                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| `run`           | The `id`, `state`, `pullRequest`, `replacedBy`, and `address` of the run, after the decision |
+| `left`          | How many stories still need a decision or a fix                                              |
+| `approvalsWait` | Whether approvals don't count yet, because a story is rejected or fails                      |
+
+The decision is saved even when `state`, `left`, and `approvalsWait` are `null`. Then the dashboard only didn't answer
+how the run stands now.
+
+### Manage organizations
+
+| Command                                | What it does                                                         |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| `refracto organizations`               | Lists the organizations that you are in, and those that you can join |
+| `refracto organizations create <name>` | Creates one. You become its first admin                              |
+| `refracto organizations join [name]`   | Joins one that is open to your email address                         |
+| `refracto organizations join <link>`   | Accepts an invitation, with the link from the email                  |
+| `refracto organizations show`          | Shows its settings                                                   |
+| `refracto organizations edit`          | Changes its name with `--name`, or the role of new people            |
+| `refracto domains`                     | Lists its email domains, and the records that they still need        |
+| `refracto domains add <domain>`        | Lets everyone with an address there join, once the record is found   |
+| `refracto domains check <domain>`      | Looks for the record again                                           |
+| `refracto domains remove <domain>`     | Removes a domain. The people who joined with it stay                 |
+
+`show`, `edit`, and the commands for domains are about the organization that has the project of this folder. In another
+folder, `--project` names one of its projects. Only admins can change something.
+
+Removing a domain asks first, and needs `--yes` where nobody can answer.
+
+`edit --new-people` takes `reviewer` or `viewer`, for the people who join by themselves. Put the link of an invitation
+in quotes, because it can have signs that your terminal understands in another way.
+
+`organizations --json` has the `organizations` that you are in and those that you `canJoin`. `domains --json` has the
+`state` of each domain, which is `verified`, `waiting`, or `notFound`, and the `record` to add until it is verified.
+
+### Manage projects
+
+`refracto projects` lists every project that you can open, by team, and says where a review waits.
+
+| Command                              | What it does                                                        |
+| ------------------------------------ | ------------------------------------------------------------------- |
+| `refracto projects`                  | Lists the projects. `--find` and `--team` choose some of them       |
+| `refracto projects show [project]`   | Shows where a project is, who can open it, and whether it is set up |
+| `refracto projects create`           | Creates a project for the Storybook of this folder                  |
+| `refracto projects setup [project]`  | Opens a pull request that adds the workflow                         |
+| `refracto projects usage [project]`  | Counts what a project would capture                                 |
+| `refracto projects edit [project]`   | Changes its name with `--name`, or who can open it                  |
+| `refracto projects delete <project>` | Deletes a project, with its runs and pictures                       |
+
+Without a name, they are about the project of this folder.
+
+Deleting a project asks first. Where nobody can answer, such as in a script, it needs `--yes`.
+
+- `create` needs `--teams "Design, Web platform"` or `--open-to everyone`, so that nobody opens a project to everyone by
+  accident. `edit` takes the same options, and its `--teams` names all teams that have the project from now on.
+- `create --folder` names the Storybook when the repository has several. `--repository` names another repository, and
+  `--organization` the organization when you are in several.
+- `setup --capture-on refracto` takes pictures on Refracto's machines. Without it, the workflow takes them itself.
+- `create`, `setup`, and `usage` read the repository with [your GitHub account](#connect-github).
+
+`projects --json` has the `waitingRuns`, the `newestRun`, and `needsSetup` for each project. `projects show --json` has
+`setup`, which is `done` once there are runs, and otherwise what the project waits for. It is null when setting up the
+project isn't for you.
+
+### Manage teams and people
+
+These commands are about the organization that has the project of this folder. In another folder, `--project` names one
+of its projects. Everyone in the organization can look, and only admins can change something. You can always take
+yourself out of a team.
+
+| Command                                 | What it does                                                          |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| `refracto teams`                        | Lists the teams. `--find` takes a part of the name                    |
+| `refracto teams show <team>`            | Shows who is in a team, and which projects it has                     |
+| `refracto teams create <name>`          | Creates a team                                                        |
+| `refracto teams rename <team> <name>`   | Gives a team another name                                             |
+| `refracto teams delete <team>`          | Deletes a team. Its people and projects stay                          |
+| `refracto teams add <team> <people>`    | Adds people to a team                                                 |
+| `refracto teams remove <team> <people>` | Takes people out of a team                                            |
+| `refracto people`                       | Lists the people, the guests, and who is invited                      |
+| `refracto people invite <emails>`       | Invites people by email. Someone who is invited already gets it again |
+| `refracto people edit <person>`         | Changes someone's role or teams                                       |
+| `refracto people remove <person>`       | Removes someone, or takes their invitation back                       |
+
+A team goes by its name, and a person by email address or name. When one name is wrong, nothing changes.
+
+Removing someone and deleting a team ask first. Where nobody can answer, such as in a script, they need `--yes`.
+
+- `teams delete --open-to admins` or `--open-to everyone` says who can open the projects that only this team has. The
+  command stops and asks for it when there are any.
+- `people invite --role <role>` takes `admin`, `reviewer`, or `viewer`. Without it, people become reviewers.
+- `people invite --teams "Design, Web platform"` puts them into teams. In `people edit`, it names all teams they are in
+  from now on.
+- `people invite --guest` lets someone into the one project, and not into the organization. `people edit --member` makes
+  a guest a member.
+
+`teams --json` has the `id`, the `name`, `mine`, the `peopleCount`, the `projectCount`, and `allProjects` for each team.
+A team with every project has no `projectCount`. `people --json` has the `state` of each person, which is `member`,
+`guest`, or `invited`, and `invitationEndsAt` for those who are invited. `guestOf` is the only project that a guest can
+open.
+
 ## Use it from a script
 
 With `--json`, every command prints one JSON document on standard output. What it tells people, such as the progress of
@@ -365,10 +608,12 @@ a run, goes to standard error. A script or an agent is never asked anything.
 | Command                     | What the document has                                                                    |
 | --------------------------- | ---------------------------------------------------------------------------------------- |
 | `status`, `run`, `ci merge` | [How the run stands](#see-how-the-latest-run-stands). For one part of a run, only `part` |
+| `runs`                      | The `project`, its `runs`, and `next`, the run to go on with after `--before`, or `null` |
 | `show`                      | [Everything about one story](#see-one-story)                                             |
 | `approve`                   | `approved`, `skipped` with the `reason` for each, and the `openIssues` of these stories  |
 | `reject`                    | `rejected`, and the `issues` that it also rejected                                       |
 | `ignore`                    | `ignored`, and the `reason`                                                              |
+| `flaky`                     | `stories`, and `flaky`, which is `false` with `--off`                                    |
 | `failures`                  | `failures`, each with its `message`                                                      |
 | `failures record`           | `recorded`, and what is `fixed` and no longer on the list                                |
 | `diff`                      | [How the pictures differ](#compare-any-two-pictures)                                     |
@@ -401,16 +646,28 @@ When a command can't do what you asked, the document only has an `error`:
 | `unknownCommand`, `commandNeeded`     | There is no such command, or only the name of a group                                                  |
 | `unknownOption`, `invalidOption`      | There is no such option, or its value doesn't fit                                                      |
 | `unexpectedName`, `valueNeeded`       | There is a name too many, or something is missing                                                      |
-| `namesNeeded`                         | Name the stories, or use `--all`                                                                       |
+| `namesNeeded`                         | Name the stories. For a run on this computer, `--all` works too                                        |
 | `reasonNeeded`                        | Ignoring an issue needs a `--reason`                                                                   |
+| `confirmationNeeded`                  | Nobody can undo this, so it needs `--yes`. The message says what happens                               |
+| `invitationEnded`                     | The invitation is too old, or someone took it back. Ask for a new one                                  |
+| `choiceNeeded`                        | Something is left to choose. The message names the options                                             |
+| `personNotFound`, `teamNotFound`      | The organization has nobody or no team with this name, or several people with this name                |
 | `terminalNeeded`                      | `review` asks questions, so it only works for a person. `init` works with `--yes`                      |
 | `repositoryNeeded`, `storybookNeeded` | `init` needs a Git repository with a Storybook in it                                                   |
 | `folderNeeded`                        | There are several Storybooks. Name the folder of one with `--cwd`                                      |
 | `installFailed`                       | `init` couldn't add the packages. It added no files                                                    |
 | `nodeModulesNeeded`                   | The project uses Yarn without a `node_modules` folder. Add `nodeLinker: node-modules` to `.yarnrc.yml` |
-| `noRun`                               | There is no run on this computer yet                                                                   |
+| `noRun`                               | There is no such run                                                                                   |
 | `storyNotFound`                       | The run has no story with this name. Nothing was saved                                                 |
-| `runNotFinished`                      | The run of the pull request is still going. Try again later                                            |
+| `runNotFinished`                      | The run is still going. Try again later                                                                |
+| `runReplaced`                         | A newer run replaced this one, so nobody can decide on it. Look at the newest one                      |
+| `runClosed`                           | The pull request was merged or closed, so nobody can decide on its run                                 |
+| `decisionRefused`                     | Nobody can decide this. The message says why, such as a story that failed                              |
+| `notConnected`, `connectionExpired`   | Connect your GitHub account with `refracto connect`                                                    |
+| `cannotPush`                          | This person can't push to the repository, or to this branch                                            |
+| `componentNotFound`                   | The project has no component with this name or ID, or several with this name                           |
+| `projectNotFound`                     | The dashboard has no such project, or this person can't open it. Name one with `--project`             |
+| `notAllowed`                          | This person may not do that. The message says why                                                      |
 | `signInNeeded`                        | Nobody is signed in, or the sign-in has ended                                                          |
 | `codeExpired`, `signInCanceled`       | Nobody confirmed the code in time, or someone said no                                                  |
 | `tooManyTries`                        | Wait a minute before you sign in again                                                                 |
@@ -427,7 +684,7 @@ Every command ends with one of these exit codes:
 | 0         | All good, or the change is saved                    |
 | 1         | Something is left to review, or two pictures differ |
 | 2         | Refracto couldn't do it. `error` says why           |
-| 3         | Sign in first                                       |
+| 3         | Sign in first, or this person may not do that       |
 | 4         | The run isn't finished yet                          |
 
 ## Compare any two pictures
@@ -505,8 +762,9 @@ to change more code. 2 means that the command couldn't finish. The `error` that 
 
 Leave every decision to a person:
 
-- Never run `refracto approve`, `refracto ignore`, `refracto reject`, `refracto failures record`, or `refracto review`,
-  even when Refracto suggests it, and never edit `.refracto/baselines`.
+- Never run `refracto approve`, `refracto ignore`, `refracto reject`, `refracto flaky`, `refracto failures record`, or
+  `refracto review`, even when Refracto suggests it, unless a person told you to do that for exactly these stories.
+  Never edit `.refracto/baselines`.
 - Never make a difference go away by skipping a story, marking it as flaky, ignoring an element, or changing Refracto's
   settings, unless someone asked you to.
 
@@ -587,7 +845,7 @@ off the list. Failures can only be recorded from a run on `main` or `master`.
 
 Some stories look different now and then, or fail now and then, although nobody changed them. Fix such a story if you
 can: [Keep captures repeatable](#keep-captures-repeatable) lists the usual causes. Until then, open it in the review app
-and choose **Flaky** in the bar over the picture.
+and choose **Flaky** in the bar over the picture, or run `refracto flaky <story>`.
 
 Refracto still captures a flaky story and lists it, but a changed picture or a failure in it doesn't block the merge.
 Its approved picture stays the same, unless you approve the new one in the review app. If you reject it, the run is sent
@@ -595,7 +853,8 @@ back like for any other story. New accessibility issues still need a decision, a
 the story or one of its modes. A story without an approved picture can't be flaky yet.
 
 The mark is saved with the baselines, so commit `.refracto/baselines` to share it. The hosted review app commits it to
-the pull request's branch. When the story is fixed, choose **Flaky** again to take the mark away.
+the pull request's branch. When the story is fixed, choose **Flaky** again to take the mark away, or run
+`refracto flaky <story> --off`.
 
 ## Choose what runs let pass
 

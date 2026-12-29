@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Add `refracto teams` and `refracto people`",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

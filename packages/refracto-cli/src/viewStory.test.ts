@@ -5,7 +5,7 @@ import { expect, it } from "vite-plus/test"
 import { viewStory } from "./viewStory.ts"
 
 const options = {
-  blobs: { name: "nothing", read: async () => null, write: async () => undefined },
+  places: { blobs: { name: "nothing", read: async () => null, write: async () => undefined }, folder: "pictures" },
   now: new Date("2026-01-01T02:00:00.000Z")
 }
 

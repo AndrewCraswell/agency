@@ -19,9 +19,9 @@ export function memoryObjects(): DeletableObjects {
 
       return true
     },
-    async list(prefix, limit) {
+    async list(prefix, limit, after = "") {
       return [...objects]
-        .flatMap(([key, { version }]) => (key.startsWith(prefix) ? [{ key, version }] : []))
+        .flatMap(([key, { version }]) => (key.startsWith(prefix) && key > after ? [{ key, version }] : []))
         .toSorted((a, b) => (a.key < b.key ? -1 : 1))
         .slice(0, limit)
     },

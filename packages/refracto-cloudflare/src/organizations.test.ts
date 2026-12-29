@@ -36,7 +36,7 @@ const STORYBOOK_RUN = "2026-01-07T12-00-00-000Z"
 const EARLIER = "2025-12-31T00:00:00.000Z"
 const FIVE_MINUTES = 5 * 60_000
 const DAY_MS = 24 * 60 * 60_000
-const NO_PROJECT = { message: "There is no such project, or you can’t open it." }
+const NO_PROJECT = { message: "There is no such project, or you can’t open it.", code: "notFound" }
 
 let emulator: Emulator
 let workos: WorkOS
@@ -310,6 +310,7 @@ describe("in their own organization", () => {
     expect(await askWhyNot("bob", shop)).toEqual({
       status: 403,
       message: "Connect your Forge account to review changes.",
+      code: "notConnected",
       reason: "notConnected"
     })
 
@@ -329,14 +330,16 @@ describe("in their own organization", () => {
     rights.set("bob at git/shop", null)
     expect(await askWhyNot("bob", shop)).toEqual({
       status: 503,
-      message: "Forge isn’t answering right now. Try again in a minute."
+      message: "Forge isn’t answering right now. Try again in a minute.",
+      code: "notAnswering"
     })
 
     rights.set("bob at git/shop", CAN_PUSH)
     isForgeGone = true
     expect(await askWhyNot("bob", shop)).toEqual({
       status: 503,
-      message: "Forge isn’t answering right now. Try again in a minute."
+      message: "Forge isn’t answering right now. Try again in a minute.",
+      code: "notAnswering"
     })
     // Looking doesn't need the service.
     expect(await open("bob", shop)).toBe(200)

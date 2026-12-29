@@ -12,8 +12,11 @@ export interface ObjectStore {
    * other's changes. Returns whether it saved.
    */
   write(key: string, bytes: Uint8Array, options: WriteOptions): Promise<boolean>
-  /** Returns the first `limit` objects whose names start with `prefix`, in the order of their names. */
-  list(prefix: string, limit: number): Promise<readonly ObjectVersion[]>
+  /**
+   * Returns the first `limit` objects whose names start with `prefix`, in the order of their names. With `after`, it starts
+   * behind that name, whether there is such an object or not.
+   */
+  list(prefix: string, limit: number, after?: string): Promise<readonly ObjectVersion[]>
 }
 
 /** Only a dashboard that deletes whole projects needs this. What runs in CI, or on a farm, never gets it. */

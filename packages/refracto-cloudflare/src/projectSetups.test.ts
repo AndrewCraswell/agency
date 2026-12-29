@@ -27,7 +27,7 @@ const FILES = {
 
 const PULL_REQUEST = { title: "Add Refracto", number: 412, url: "https://forge.example/contoso/shop/412" }
 
-const NO_PROJECT = { message: "There is no such project, or you can’t open it." }
+const NO_PROJECT = { message: "There is no such project, or you can’t open it.", code: "notFound" }
 
 let records: OrganizationRecords
 let roles: Map<string, Role | "inactive">
@@ -202,7 +202,11 @@ describe("the pull request", () => {
     expect(await ask("bob", `projects/${shop}/setup`)).toMatchObject({ status: 200, body: { canPush: false } })
     expect(await openPullRequest()).toEqual({
       status: 403,
-      body: { message: "Only people who can push to contoso/shop can add its workflow.", reason: "cannotPush" }
+      body: {
+        message: "Only people who can push to contoso/shop can add its workflow.",
+        code: "cannotPush",
+        reason: "cannotPush"
+      }
     })
     expect(proposed).toEqual([])
   })
@@ -252,7 +256,7 @@ describe("the usage", () => {
 
     expect(await ask("bob", `projects/${shop}/usage`)).toEqual({
       status: 503,
-      body: { message: "Forge isn’t answering right now. Try again in a minute." }
+      body: { message: "Forge isn’t answering right now. Try again in a minute.", code: "notAnswering" }
     })
     expect(report).toHaveBeenCalled()
   })
@@ -304,7 +308,7 @@ describe("who can set up a project", () => {
 
     expect(await ask("cleo", `projects/${shop}${part}`, { method })).toEqual({
       status: 403,
-      body: { message: "You can look at this project, but not set it up.", reason: "viewer" }
+      body: { message: "You can look at this project, but not set it up.", code: "viewer", reason: "viewer" }
     })
 
     for (const name of ["dan", "gus", "eve"]) {
@@ -329,7 +333,11 @@ describe("who can set up a project", () => {
 
     expect(await ask("bob", path, { isConnected: false })).toEqual({
       status: 403,
-      body: { message: "Connect your Forge account to set up this project.", reason: "notConnected" }
+      body: {
+        message: "Connect your Forge account to set up this project.",
+        code: "notConnected",
+        reason: "notConnected"
+      }
     })
 
     access = "expired"
@@ -338,7 +346,7 @@ describe("who can set up a project", () => {
     access = { canRead: false, canPush: false, isPrivate: false }
     expect(await ask("bob", path)).toEqual({
       status: 403,
-      body: { message: "Your Forge account can’t open contoso/shop." }
+      body: { message: "Your Forge account can’t open contoso/shop.", code: "notAllowed" }
     })
 
     access = null
@@ -365,7 +373,7 @@ describe("deleting a project", () => {
 
     expect(await ask("bob", `projects/${shop}`, { method: "DELETE" })).toEqual({
       status: 403,
-      body: { message: "This project has runs now, so only admins can delete it." }
+      body: { message: "This project has runs now, so only admins can delete it.", code: "notAllowed" }
     })
     expect(await records.findProject(shop)).not.toBeNull()
     expect(deleted).toEqual([])

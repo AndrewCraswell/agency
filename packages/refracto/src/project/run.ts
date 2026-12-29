@@ -1,7 +1,6 @@
 import path from "node:path"
 import { uniq } from "es-toolkit"
 import { findCiProvider } from "../adapters/ciProviders.ts"
-import { fileExists, writeFileSafely } from "../adapters/files.ts"
 import type { FarmSession } from "../contracts/captureFarm.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { runStorybook } from "../engine/run.ts"
@@ -10,7 +9,7 @@ import { buildStorybook } from "./buildStorybook.ts"
 import { readCaptures, writeCaptures } from "./capturesFile.ts"
 import { readChecks } from "./checksFile.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
-import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
+import { ignoreLocalData, STORYBOOK_DIR, DATA_DIR } from "./dataDir.ts"
 import { startPart } from "./partFiles.ts"
 import { readGitDetails } from "./processes.ts"
 import type { ReportProgress } from "./progress.ts"
@@ -175,13 +174,4 @@ export async function build(report: ReportProgress): Promise<string> {
   await buildStorybook({ projectDir: process.cwd(), outputDir: path.resolve(STORYBOOK_DIR), buildScript }, report)
 
   return STORYBOOK_DIR
-}
-
-/** Keeps everything except the approved baselines out of git. */
-export async function ignoreLocalData(): Promise<void> {
-  const file = path.join(DATA_DIR, ".gitignore")
-
-  if (!(await fileExists(file))) {
-    await writeFileSafely(file, ["cache/", "images/", "parts/", "runs/", "storybook/", ""].join("\n"))
-  }
 }

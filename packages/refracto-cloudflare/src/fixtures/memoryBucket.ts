@@ -28,7 +28,7 @@ export function memoryBucket(): R2Bucket {
 
       return saved
     },
-    async list({ prefix, limit, cursor = "" }) {
+    async list({ prefix, limit, startAfter = "", cursor = startAfter }) {
       const matching = [...objects.keys()].filter((key) => key.startsWith(prefix) && key > cursor).toSorted()
       const keys = matching.slice(0, Math.min(limit, MOST_LISTED))
 

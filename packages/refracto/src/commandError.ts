@@ -1,24 +1,38 @@
 /** What a script can act on. These names are part of what the command line promises, so they don't change. */
 export type ErrorCode =
+  | "cannotPush"
   | "codeExpired"
+  | "choiceNeeded"
+  | "confirmationNeeded"
   | "commandNeeded"
+  | "connectionExpired"
   | "dashboardNotAnswering"
+  | "decisionRefused"
   | "failed"
   | "folderNeeded"
   | "installFailed"
   | "invalidOption"
+  | "invitationEnded"
   | "namesNeeded"
   | "nodeModulesNeeded"
+  | "notAllowed"
+  | "notConnected"
   | "noRun"
   | "projectNeeded"
+  | "personNotFound"
+  | "projectNotFound"
+  | "componentNotFound"
   | "reasonNeeded"
   | "repositoryNeeded"
+  | "runClosed"
   | "runNotFinished"
+  | "runReplaced"
   | "signInCanceled"
   | "connectionCanceled"
   | "signInNeeded"
   | "storybookNeeded"
   | "storyNotFound"
+  | "teamNotFound"
   | "terminalNeeded"
   | "tooManyTries"
   | "unexpectedName"
@@ -33,14 +47,18 @@ const EXIT_NO_ACCESS = 3
 const EXIT_NOT_FINISHED = 4
 
 const EXIT_CODES: Partial<Record<ErrorCode, number>> = {
+  cannotPush: EXIT_NO_ACCESS,
   codeExpired: EXIT_NO_ACCESS,
+  connectionExpired: EXIT_NO_ACCESS,
+  notAllowed: EXIT_NO_ACCESS,
+  notConnected: EXIT_NO_ACCESS,
   runNotFinished: EXIT_NOT_FINISHED,
   signInCanceled: EXIT_NO_ACCESS,
   connectionCanceled: EXIT_NO_ACCESS,
   signInNeeded: EXIT_NO_ACCESS
 }
 
-interface ErrorDetails {
+export interface ErrorDetails {
   code: ErrorCode
   /** The command that helps, when there is one. */
   next?: string
@@ -69,7 +87,7 @@ export class CommandError extends Error {
 /** Says what to tell about anything that a command threw, and which exit code goes with it. */
 export function describeError<Thrown>(thrown: Thrown) {
   const isExpected = isCommandError(thrown)
-  const code: ErrorCode = isExpected ? thrown.code : "failed"
+  const code = findCode(thrown)
   const message = thrown instanceof Error ? thrown.message : String(thrown)
 
   return {
@@ -78,6 +96,14 @@ export function describeError<Thrown>(thrown: Thrown) {
     nextReason: isExpected ? thrown.nextReason : null,
     exitCode: EXIT_CODES[code] ?? EXIT_FAILED
   }
+}
+
+function findCode<Thrown>(thrown: Thrown): ErrorCode {
+  if (isCommandError(thrown)) {
+    return thrown.code
+  }
+
+  return thrown instanceof Error && thrown.name === "DecisionRefusedError" ? "decisionRefused" : "failed"
 }
 
 function isCommandError<Thrown>(thrown: Thrown): thrown is Thrown & CommandError {

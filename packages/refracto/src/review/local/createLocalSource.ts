@@ -1,12 +1,15 @@
 import path from "node:path"
+import { filterAsync } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../../checks.ts"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author, RunRecord } from "../../contracts/runRecord.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
+import { DecisionRefusedError } from "../../decisionRefused.ts"
 import { readBlob } from "../../engine/blobs.ts"
 import {
   applyDecisions,
+  holdsBackApprovals,
   saveDecisions,
   saveFlakyMark,
   saveReview,
@@ -33,6 +36,7 @@ import { describeStories } from "./describeStories.ts"
 import { describeStory } from "./describeStory.ts"
 import { findMainRun } from "./findOpenViolations.ts"
 import { findReplacedRuns, isUnanswered } from "./findReplacedRuns.ts"
+import { findRuns, matches } from "./findRuns.ts"
 import { listFullRuns } from "./listFullRuns.ts"
 import { listPastApprovers } from "./listPastApprovers.ts"
 import { createPictureFinder } from "./pictures.ts"
@@ -69,11 +73,17 @@ export interface LocalSourceOptions {
   findStorybook: (run: Pick<RunRecord, "id" | "branch">) => Promise<RunStorybook>
   /** Leaves out people who can't approve anymore. Without this, everyone who once approved something still counts. */
   keepApprovers?: (approvers: readonly Approver[]) => Promise<readonly Approver[]>
+  /**
+   * Saves which of these runs ended with their pull request, before a search says how they stand. Returns whether that
+   * changed any. Without this, the runs stay as they are saved.
+   */
+  correctRuns?: (runs: readonly RunSummary[]) => Promise<boolean>
 }
 
 /** Shows and reviews saved runs. */
 export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const { project, address, projectDir, blobs, records, mostRuns = MANY_RUNS, readCheckout, findStorybook } = options
+  const { correctRuns = async () => false } = options
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
   const { find: findPicture, learnSizes } = createPictureFinder(blobs, address)
 
@@ -178,6 +188,19 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return findReplacedRuns([{ ...run, outcome }, ...others]).get(run.id) ?? null
   }
 
+  async function loadRun(id: string): Promise<RunDetails | null> {
+    const run = await findRun(id)
+
+    if (!run) {
+      return loadStartedRun(id)
+    }
+
+    const [details, storybook] = await Promise.all([describeRun(run, me, findPicture), describeStorybook(run)])
+    const replacedBy = await findReplacement(run, details.outcome)
+
+    return { ...details, ...(replacedBy && { outcome: "replaced" }), replacedBy, storybook }
+  }
+
   /** A page can be older than the newest run, or than the end of the pull request, so it can still offer decisions. */
   async function refuseOutdated(run: RunRecord, outcome: RunOutcome) {
     const id = await findReplacement(run, outcome)
@@ -274,17 +297,54 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       }
     },
     listRuns: async () => describeRuns(await loadRuns()),
-    async loadRun(id) {
-      const run = await findRun(id)
+    loadRun,
+    async findRuns(search) {
+      const newest = new Map<string, Promise<RunRecord | null>>()
 
-      if (!run) {
-        return loadStartedRun(id)
+      /** A search can go back further than the list of runs, so the branch says which run is its newest. */
+      async function describe(run: RunRecord): Promise<RunSummary> {
+        learnSizes(run)
+        const summary = await summarizeForReview(run, me, findPicture)
+
+        if (!isUnanswered(summary)) {
+          return summary
+        }
+
+        const finding = newest.get(run.branch) ?? records.findNewestRun(run.branch)
+        newest.set(run.branch, finding)
+        const other = await finding
+        const isReplaced = other !== null && other.id !== run.id && other.startedAt > run.startedAt
+
+        return isReplaced ? { ...summary, outcome: "replaced" } : summary
       }
 
-      const [details, storybook] = await Promise.all([describeRun(run, me, findPicture), describeStorybook(run)])
-      const replacedBy = await findReplacement(run, details.outcome)
+      const read = new Set<string>()
 
-      return { ...details, ...(replacedBy && { outcome: "replaced" }), replacedBy, storybook }
+      const found = await findRuns(search, {
+        async list(limit, filter) {
+          const runs = await records.listRuns(limit, filter)
+          runs.forEach(({ id }) => read.add(id))
+
+          return runs
+        },
+        describe,
+        correct: correctRuns
+      })
+
+      const isWanted = search.before === undefined && (search.states?.includes("capturing") ?? true)
+      const started = isWanted ? ((await records.started?.list(MOST_STARTED_RUNS)) ?? []) : []
+
+      const capturing = await filterAsync(
+        started.filter((run) => !read.has(run.id) && isCapturing(run) && matches(run, search)),
+        async ({ id }) => (await records.loadRun(id)) === null
+      )
+
+      return { ...found, runs: [...capturing.map(describeStartedRun), ...found.runs] }
+    },
+    async loadSavedRun(id) {
+      const [details, run] = await Promise.all([loadRun(id), findRun(id)])
+
+      return details && { run, outcome: details.outcome, replacedBy: details.replacedBy }
     },
     async listComponents() {
       return listComponents(await loadApprovedState(), findPicture)
@@ -347,7 +407,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const review = {
         reviewer: options.me,
         submittedAt: new Date().toISOString(),
-        note: submission.note
+        note: submission.note || keptNote(run, options.me)
       }
 
       // Looks for each approved picture itself, because one that a run has the size of can be gone by now.
@@ -375,7 +435,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const unknown = storyIds.find((id) => !run.results.some(({ storyId }) => storyId === id))
 
       if (unknown !== undefined) {
-        throw new Error(`This run has no story called ${unknown}.`)
+        throw new DecisionRefusedError(`This run has no story called ${unknown}.`)
       }
 
       await saveFlakyMark(records, run, { storyIds, isFlaky }, await readCheckout(run))
@@ -405,6 +465,13 @@ function leavesOpen(run: RunRecord, { verdicts }: ReviewSubmission, decisions: r
   const hasRejected = Object.values(verdicts).some((byMode) => Object.values(byMode).includes("rejected"))
 
   return isFirstRun(run) && !hasRejected && !applyDecisions(run, decisions).run.results.every(passes)
+}
+
+/** One person can answer in several steps. What they said about a rejected story then stays, until they say something else. */
+function keptNote(run: RunRecord, me: Author | null): string {
+  const isOwn = me !== null && run.review?.reviewer?.email === me.email
+
+  return isOwn && run.review && holdsBackApprovals(run) ? run.review.note : ""
 }
 
 function countStories(run: RunRecord | undefined): number {

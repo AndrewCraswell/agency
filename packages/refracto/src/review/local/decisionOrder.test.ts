@@ -151,16 +151,27 @@ function submitReview(verdicts: Readonly<Record<string, Verdict>>): Step {
         verdicts: Object.fromEntries(
           Object.entries(verdicts).map(([story, verdict]) => [`${story}--default`, { default: verdict }])
         ),
-        acceptedIssues: { "card--default": reasons },
+        // The app sends a reason with the story that it belongs to.
+        acceptedIssues: verdicts["card"] ? { "card--default": reasons } : {},
         note: "Please check"
       })
   }
+}
+
+/** A review can also only ignore the issues, and leave the picture for later. */
+const ignoreInReview: Step = {
+  name: "review (card issues ignored)",
+  decisions: { "card violations": "accepted" },
+  isInTerminal: false,
+  take: ({ source }) =>
+    source.submitReview(run.id, { verdicts: {}, acceptedIssues: { "card--default": reasons }, note: "" })
 }
 
 const VERDICTS = ["approved", "rejected"] as const
 
 const steps = [
   ...PARTS.flatMap((part) => (["accepted", "rejected"] as const).map((decision) => decideInTerminal(part, decision))),
+  ignoreInReview,
   // The app leaves a story out of a review when it is set aside as flaky.
   ...VERDICTS.flatMap((card) => [
     submitReview({ card }),

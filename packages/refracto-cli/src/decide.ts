@@ -8,7 +8,7 @@ import { isNamed } from "@better-apps/refracto/engine/namedStories"
 import { plural } from "@better-apps/refracto/plural"
 import { readGitDetails } from "@better-apps/refracto/project/processes"
 import { uniqBy } from "es-toolkit"
-import { countNewIssues, ignoreNewIssues, listNewIssues, rejectNewIssues } from "./issues.ts"
+import { checkRules, countNewIssues, ignoreNewIssues, listNewIssues, rejectNewIssues } from "./issues.ts"
 import { loadProjectConfig, type ResolvedConfig } from "./openProject.ts"
 import { describeMissingImages, print, printJson } from "./output.ts"
 
@@ -18,7 +18,9 @@ export interface DecisionFlags {
 }
 
 export interface IgnoreFlags extends DecisionFlags {
-  reason?: string
+  reason?: string | undefined
+  /** The rules that someone means, separated by commas. */
+  rule?: string | undefined
 }
 
 interface Selection {
@@ -94,14 +96,10 @@ export async function approve(names: readonly string[], flags: DecisionFlags): P
 
 /** Ignores new accessibility issues without prompts. Nobody can do that without saying why. */
 export async function ignore(names: readonly string[], flags: IgnoreFlags): Promise<void> {
-  const why = flags.reason?.trim()
-
-  if (!why) {
-    throw new CommandError('Give a reason, such as `--reason "Fix is planned"`.', { code: "reasonNeeded" })
-  }
-
+  const why = readReason(flags)
   const selection = await selectResults(names, flags)
   const withIssues = selection.selected.filter((result) => needsReview(result, "violations"))
+  checkRules(withIssues, readRules(flags) ?? listNewIssues(withIssues).map(({ rule }) => rule))
   await saveSelected(selection, ignoreNewIssues(withIssues, why))
   print(`Ignored ${countNewIssues(withIssues)}.`)
 
@@ -126,7 +124,36 @@ export async function reject(names: readonly string[], flags: DecisionFlags): Pr
   }
 }
 
-export async function selectResults(names: readonly string[], { all = false }: DecisionFlags): Promise<Selection> {
+export function readReason({ reason }: Pick<IgnoreFlags, "reason">): string {
+  const why = reason?.trim()
+
+  if (!why) {
+    throw new CommandError('Give a reason, such as `--reason "Fix is planned"`.', { code: "reasonNeeded" })
+  }
+
+  return why
+}
+
+/** Reads the rules that someone named. Without any, they mean every new issue. */
+export function readRules({ rule }: Pick<IgnoreFlags, "rule">): string[] | null {
+  const rules = rule
+    ?.split(",")
+    .map((name) => name.trim())
+    .filter(Boolean)
+
+  return rules && rules.length > 0 ? rules : null
+}
+
+export async function selectResults(names: readonly string[], flags: DecisionFlags): Promise<Selection> {
+  checkNames(names, flags)
+  const config = await loadProjectConfig()
+  const run = await loadLatestRun(config)
+
+  return { config, run, selected: flags.all ? run.results : findByName(run.results, names) }
+}
+
+/** Fails unless someone either named stories or asked for all of them. */
+export function checkNames(names: readonly string[], { all = false }: Pick<DecisionFlags, "all">, options = ""): void {
   if (all && names.length > 0) {
     throw new CommandError("Use story names or --all, not both.", { code: "invalidOption" })
   }
@@ -134,14 +161,9 @@ export async function selectResults(names: readonly string[], { all = false }: D
   if (!all && names.length === 0) {
     throw new CommandError("Name the stories to decide on, or use --all.", {
       code: "namesNeeded",
-      next: "refracto status --json"
+      next: `refracto status${options} --json`
     })
   }
-
-  const config = await loadProjectConfig()
-  const run = await loadLatestRun(config)
-
-  return { config, run, selected: all ? run.results : findByName(run.results, names) }
 }
 
 export async function saveSelected({ config, run }: Selection, decisions: readonly ReviewDecision[]): Promise<void> {
@@ -169,7 +191,7 @@ async function decideOnImages(
 }
 
 /** Names each new issue once for a story, however many of its modes have it. */
-function listIssues(results: readonly StoryResult[]) {
+export function listIssues(results: readonly StoryResult[]) {
   return [...Map.groupBy(results, ({ storyId }) => storyId)].flatMap(([story, modes]) =>
     listNewIssues(modes).map(({ rule }) => ({ story, rule }))
   )
@@ -185,12 +207,12 @@ export async function loadLatestRun(config: ResolvedConfig): Promise<RunRecord> 
   return run
 }
 
-function looksDifferentAfterUpgrade(result: StoryResult): boolean {
+export function looksDifferentAfterUpgrade(result: StoryResult): boolean {
   return findPreviousComparison(result)?.status === "different"
 }
 
 /** Whether nobody can see what changed, because the approved image wasn't on this machine during the run. */
-function isUncompared(result: StoryResult): boolean {
+export function isUncompared(result: StoryResult): boolean {
   const { outcome } = result
 
   const comparison =
@@ -202,12 +224,34 @@ function isUncompared(result: StoryResult): boolean {
 }
 
 /** Whether a new story looked different in its two captures, so either image could be the wrong one. */
-function isUnstableAndNew({ outcome }: StoryResult): boolean {
+export function isUnstableAndNew({ outcome }: StoryResult): boolean {
   return outcome.status === "captured" && outcome.visual.status === "new" && outcome.visual.unstable === true
 }
 
+/** Finds whole stories, for a decision that covers every mode. */
+export function findStories(
+  results: readonly StoryResult[],
+  names: readonly string[],
+  place?: { run: string; options: string }
+): string[] {
+  const found = findByName(results, names, place)
+  const withMode = names.find((name) => !found.some(({ storyId }) => storyId === name))
+
+  if (withMode !== undefined) {
+    const { storyId } = found.find(({ key }) => key === withMode)!
+
+    throw new CommandError(`This is always about every mode of a story. Use ${storyId}.`, { code: "invalidOption" })
+  }
+
+  return [...new Set(found.map(({ storyId }) => storyId))]
+}
+
 /** Finds results by story ID, which covers every mode, or by story ID and mode. */
-export function findByName(results: readonly StoryResult[], names: readonly string[]): StoryResult[] {
+export function findByName(
+  results: readonly StoryResult[],
+  names: readonly string[],
+  { run, options } = { run: "The newest run", options: "" }
+): StoryResult[] {
   const unknown = names.filter((name) => !results.some((result) => isNamed(result, [name])))
 
   if (unknown.length > 0) {
@@ -216,9 +260,9 @@ export function findByName(results: readonly StoryResult[], names: readonly stri
     const [closest] = unknown.length === 1 ? findClosestNames(unknown[0]!, known) : []
     const hint = closest ? `Did you mean ${closest}?` : "Use a story ID, such as button--primary."
 
-    throw new CommandError(`The newest run has no story named ${unknown.join(", ")}. ${hint}`, {
+    throw new CommandError(`${run} has no story named ${unknown.join(", ")}. ${hint}`, {
       code: "storyNotFound",
-      next: "refracto status --json"
+      next: `refracto status${options} --json`
     })
   }
 

@@ -1,5 +1,6 @@
 import { z } from "zod"
 import type { PullRequests } from "../../contracts/pullRequests.ts"
+import type { PullRequestLink, RunRecord } from "../../contracts/runRecord.ts"
 import { isForkBranch } from "../../forkBranch.ts"
 import { checkAnswer, githubApi, type GithubApiOptions } from "./api.ts"
 import { drawComment } from "./drawComment.ts"
@@ -8,7 +9,9 @@ import { drawComment } from "./drawComment.ts"
 const AUTHOR = "github-actions[bot]"
 const PAGE_SIZE = 100
 
-const pullRequestsSchema = z.array(z.object({ number: z.int(), head: z.object({ sha: z.string() }) }))
+const pullRequestsSchema = z.array(
+  z.object({ number: z.int(), html_url: z.string(), head: z.object({ sha: z.string() }) })
+)
 
 const commentsSchema = z.array(
   z.object({
@@ -51,7 +54,17 @@ export function githubPullRequests({ folder, ...options }: GithubPullRequestsOpt
     }
   }
 
+  /** Someone can push again while a run is captured. The pull request then belongs to the newer run. */
+  async function list({ branch, commit }: Pick<RunRecord, "branch" | "commit">): Promise<PullRequestLink[]> {
+    const owner = options.repository.split("/")[0]!
+    const head = isForkBranch(branch) ? branch : `${owner}:${branch}`
+    const pullRequests = await read(`pulls?state=open&head=${encodeURIComponent(head)}`, pullRequestsSchema)
+
+    return pullRequests.flatMap(({ number, html_url: url, head: { sha } }) => (sha === commit ? [{ number, url }] : []))
+  }
+
   return {
+    find: async (change) => (await list(change))[0] ?? null,
     async showStatus(commit, { name, state, description, url }) {
       const body = JSON.stringify({
         context: folder ? `${name} (${folder})` : name,
@@ -62,14 +75,10 @@ export function githubPullRequests({ folder, ...options }: GithubPullRequestsOpt
 
       await checkAnswer(await send(`statuses/${commit}`, { method: "POST", body }))
     },
-    async comment({ branch, commit }, content, { isOnlyUpdate }) {
-      const owner = options.repository.split("/")[0]!
-      const head = isForkBranch(branch) ? branch : `${owner}:${branch}`
-      const pullRequests = await read(`pulls?state=open&head=${encodeURIComponent(head)}`, pullRequestsSchema)
+    async comment(change, content, { isOnlyUpdate }) {
       const body = JSON.stringify({ body: `${mark}\n${drawComment(content)}` })
 
-      // Someone can push again while a run is captured. The newer run then writes the comment.
-      for (const { number } of pullRequests.filter(({ head: { sha } }) => sha === commit)) {
+      for (const { number } of await list(change)) {
         const comment = await findComment(number)
 
         if (comment !== null) {

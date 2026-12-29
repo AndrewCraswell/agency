@@ -4,7 +4,7 @@ import { readBlob } from "@better-apps/refracto/engine/blobs"
 import { readPng } from "@better-apps/refracto/engine/pngFiles"
 import { findComparison } from "@better-apps/refracto/review/local/describeChanges"
 import { findLooks } from "@better-apps/refracto/review/local/findPictures"
-import { exportPicture, pictureFolder } from "./exportPicture.ts"
+import { exportPicture, type PicturePlaces } from "./exportPicture.ts"
 import type { Pixels } from "./terminal/scalePicture.ts"
 
 /** The pictures of a story in one mode, as far as they are on this computer. */
@@ -19,15 +19,14 @@ export interface StoryPictures {
 }
 
 /** Reads the pictures of a story, and copies them to where people can open them. */
-export async function readPictures(runId: string, result: StoryResult, blobs: BlobStore): Promise<StoryPictures> {
+export async function readPictures(result: StoryResult, places: PicturePlaces): Promise<StoryPictures> {
   const looks = findLooks(result)
   const comparison = findComparison(result)
-  const places = { blobs, folder: pictureFolder(runId) }
   const isUnchanged = result.outcome.status === "captured" && result.outcome.visual.status === "unchanged"
 
   const read = async (name: "after" | "before" | "difference", image: string | null | undefined) => {
     const [file, pixels] = image
-      ? await Promise.all([exportPicture(places, result, name, image), readPixels(blobs, image)])
+      ? await Promise.all([exportPicture(places, result, name, image), readPixels(places.blobs, image)])
       : [null, null]
 
     return { file, pixels }

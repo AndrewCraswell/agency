@@ -6,7 +6,7 @@ import { backgroundOf, describeModes } from "./describeMode.ts"
 import { describePerson } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
 import { countOpenIssues, findMainRun } from "./findOpenViolations.ts"
-import { listNewestOfBranches } from "./findReplacedRuns.ts"
+import { listWaitingRuns } from "./findReplacedRuns.ts"
 import { framePicture } from "./frameContent.ts"
 import type { FindPicture } from "./pictures.ts"
 
@@ -59,7 +59,7 @@ export async function describeComponent(
     return null
   }
 
-  const openRun = listNewestOfBranches(runs).find((run) => findComponentsInReview([run]).has(id))
+  const openRun = listWaitingRuns(runs).find((run) => findComponentsInReview([run]).has(id))
   const openChange = openRun && listChangedStories(openRun).find(([first]) => first && describeStory(first).id === id)
 
   const [summary, stories, versions] = await Promise.all([
@@ -216,8 +216,7 @@ export interface SavedStory {
 
 /** Lists the stories that someone still has to look at. The newest run comes first. */
 export function listWaitingStories(runs: readonly RunRecord[]): SavedStory[] {
-  return listNewestOfBranches(runs)
-    .filter(({ review }) => !review)
+  return listWaitingRuns(runs)
     .flatMap((run) => listChangedStories(run).map((results) => ({ run, results })))
     .filter(({ run, results }) => results.some((result) => isChange(result) && findVerdict(run, result) === null))
 }
