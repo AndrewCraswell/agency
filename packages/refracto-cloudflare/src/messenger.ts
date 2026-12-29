@@ -28,7 +28,8 @@ export interface Messenger {
   send(this: void, personIds: readonly string[], message: Message): Promise<void>
   /** The newest first. `after` is the `next` of the page before. */
   list(this: void, personId: string, after: string | null): Promise<MessagePage>
-  countUnread(this: void, personId: string): Promise<number>
+  /** The newest hundred that they haven't read. */
+  listUnread(this: void, personId: string): Promise<readonly KeptMessage[]>
   /** Marks one as read, or all of them. */
   markRead(this: void, personId: string, id: string | null): Promise<void>
 }

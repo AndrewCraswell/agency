@@ -2,20 +2,17 @@ import { Button, CounterBadge, mergeClasses, Popover, PopoverSurface, PopoverTri
 import { Alert20Filled, Alert20Regular } from "@fluentui/react-icons"
 import { useMediaQuery } from "@mantine/hooks"
 import { useId, useState } from "react"
-import { useGetUnreadNoticeCountQuery } from "../../../../shared/api/reviewApi.ts"
 import { PHONE_QUERY } from "../../../../shared/media.ts"
-import { CHECK_AGAIN } from "./checkAgain.ts"
 import { Notifications } from "./Notifications.tsx"
 import { useNotificationsPopoverStyles } from "./NotificationsPopover.styles.ts"
 
 const MOST_SHOWN = 99
 
-export function NotificationsPopover() {
+export function NotificationsPopover({ unreadCount }: { unreadCount: number }) {
   const classes = useNotificationsPopoverStyles()
   const titleId = useId()
   const isPhone = useMediaQuery(PHONE_QUERY)
   const [isOpen, setIsOpen] = useState(false)
-  const { data: unreadCount = 0 } = useGetUnreadNoticeCountQuery(undefined, CHECK_AGAIN)
 
   return (
     <Popover

@@ -1,12 +1,26 @@
 import type { Page } from "playwright"
-import { describe, expect, it } from "vite-plus/test"
+import { describe, expect, it, vi, type Mock } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import { notImplemented } from "../../../review/notImplemented.ts"
 import { isShown, pathOf, prepareApp } from "../../testing/prepareApp.ts"
 
 const openApp = prepareApp()
 
 const bellOf = (page: Page) => page.getByRole("button", { name: /^Notifications/ })
 const listOf = (page: Page) => page.getByRole("dialog", { name: "Notifications" })
+
+const MINUTE = 60_000
+
+type CountUnread = () => Promise<number>
+
+/** Loads the page again, with a clock that a test can turn. Only what is asked from then on counts. */
+async function startOverWithClock(page: Page, countUnread: Mock<CountUnread>) {
+  await expect.poll(() => countUnread.mock.calls.length).toBe(1)
+  await page.clock.install()
+  countUnread.mockClear()
+  await page.reload()
+  await expect.poll(() => countUnread.mock.calls.length).toBe(1)
+}
 
 describe("the notifications", () => {
   it("lead to what they are about, and count as read then", async () => {
@@ -79,14 +93,26 @@ describe("the notifications", () => {
     expect(box).toMatchObject({ x: 0, y: 56, width: 390 })
   })
 
-  it("aren’t there on a server without them", async () => {
-    const demo = createDemoSource()
-
-    const { page } = await openApp("/library", {
-      source: { ...demo, countUnreadNotices: () => Promise.reject(new Error("Not set up.")) }
-    })
-
-    await expect.poll(isShown(page.getByRole("button", { name: "Keyboard shortcuts" }))).toBe(true)
+  it("come back after the first request has failed", async () => {
+    const countUnreadNotices = vi.fn<CountUnread>().mockRejectedValue(new Error("No answer."))
+    const { page } = await openApp("/library", { source: { countUnreadNotices } })
+    await startOverWithClock(page, countUnreadNotices)
     expect(await bellOf(page).count()).toBe(0)
+
+    countUnreadNotices.mockResolvedValue(2)
+    await page.clock.runFor(MINUTE)
+    await expect.poll(isShown(page.getByRole("button", { name: "Notifications, 2 unread" }))).toBe(true)
+  })
+
+  it("aren’t there on a server without them, which nobody asks again", async () => {
+    const countUnreadNotices = vi.fn<CountUnread>(async () => notImplemented("notifications"))
+    const { page } = await openApp("/library", { source: { countUnreadNotices } })
+    await startOverWithClock(page, countUnreadNotices)
+
+    await page.clock.runFor(3 * MINUTE)
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+    await page.clock.runFor(1000)
+    expect(await bellOf(page).count()).toBe(0)
+    expect(countUnreadNotices).toHaveBeenCalledTimes(1)
   })
 })

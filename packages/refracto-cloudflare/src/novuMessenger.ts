@@ -1,5 +1,4 @@
 import { NovuCore } from "@novu/api/core.js"
-import { subscribersNotificationsCount } from "@novu/api/funcs/subscribersNotificationsCount.js"
 import { subscribersNotificationsList } from "@novu/api/funcs/subscribersNotificationsList.js"
 import { subscribersNotificationsMarkAllAsRead } from "@novu/api/funcs/subscribersNotificationsMarkAllAsRead.js"
 import { subscribersNotificationsMarkAsRead } from "@novu/api/funcs/subscribersNotificationsMarkAsRead.js"
@@ -19,6 +18,9 @@ const RETRIES = {
 } as const
 
 const PER_PAGE = 20
+
+/** Novu lists no more at once, and its own count stops there, too. */
+const MOST_UNREAD = 100
 
 /** One request can't reach more people. */
 const MOST_PEOPLE = 100
@@ -68,10 +70,15 @@ export function novuMessenger({ secretKey, server }: NovuOptions): Messenger {
 
       return { messages: data.flatMap(toMessage), next: hasMore ? (data.at(-1)?.id ?? null) : null }
     },
-    async countUnread(personId) {
-      const found = await subscribersNotificationsCount(novu, personId, JSON.stringify([{ read: false }]))
+    // Novu can also count them, but not by project.
+    async listUnread(personId) {
+      const found = await subscribersNotificationsList(novu, {
+        subscriberId: personId,
+        limit: MOST_UNREAD,
+        read: false
+      })
 
-      return found.ok ? (found.value.result[0]?.count ?? 0) : orNothingYet(found.error, 0)
+      return found.ok ? found.value.result.data.flatMap(toMessage) : orNothingYet(found.error, [])
     },
     async markRead(personId, id) {
       const marked =

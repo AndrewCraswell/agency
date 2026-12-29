@@ -26,7 +26,7 @@ export function memoryMessenger(): Messenger {
 
       return { messages, next: start + 2 < box.length ? messages.at(-1)!.id : null }
     },
-    countUnread: async (personId) => boxOf(personId).filter(({ isUnread }) => isUnread).length,
+    listUnread: async (personId) => boxOf(personId).filter(({ isUnread }) => isUnread),
     async markRead(personId, id) {
       const box = boxOf(personId).map((kept) => (id === null || kept.id === id ? { ...kept, isUnread: false } : kept))
       boxes.set(personId, box)

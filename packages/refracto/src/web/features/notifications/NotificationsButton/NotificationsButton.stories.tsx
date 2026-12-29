@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { screen, within } from "storybook/test"
+import { notImplemented } from "../../../../review/notImplemented.ts"
 import { AppFrame } from "../../../app/AppFrame/AppFrame.tsx"
 import {
   failsToAnswer,
@@ -115,4 +116,6 @@ export const NothingNew: Story = { parameters: { source: withCount(0) } }
 export const MoreThan99New: Story = { parameters: { source: withCount(128) } }
 
 /** A server without a messenger. */
-export const NotSetUp: Story = { parameters: { source: () => ({ countUnreadNotices: failsToAnswer }) } }
+export const NotSetUp: Story = {
+  parameters: { source: () => ({ countUnreadNotices: async () => notImplemented("notifications") }) }
+}

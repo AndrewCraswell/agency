@@ -162,9 +162,11 @@ describe("the list", () => {
   it("leaves out a project that someone has lost", async () => {
     await start("ada", message("Is this right?", mention("bob")))
     expect(await read("bob")).toHaveLength(1)
+    expect(await count("bob")).toBe(1)
 
     await opened.removeFromOrganization("bob")
     expect(await read("bob")).toEqual([])
+    expect(await count("bob")).toBe(0)
   })
 
   it("counts what is new, until someone has read it", async () => {

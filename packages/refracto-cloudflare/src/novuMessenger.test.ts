@@ -108,11 +108,12 @@ it("reads a page, without what another app has sent", async () => {
   expect(requests[0]?.address).toContain("GET /v2/subscribers/user_bob/notifications?after=0")
 })
 
-it("counts what is new", async () => {
-  const { requests, messenger } = await startNovu(200, [{ count: 4, filter: { read: false } }])
+it("lists what is new, as far as Novu counts", async () => {
+  const data = [toNotification("1", DATA), toNotification("2", {})]
+  const { requests, messenger } = await startNovu(200, { data, hasMore: false, filter: {} })
 
-  expect(await messenger.countUnread("user_bob")).toBe(4)
-  expect(decodeURIComponent(requests[0]!.address)).toContain('/notifications/count?filters=[{"read":false}]')
+  expect(await messenger.listUnread("user_bob")).toMatchObject([{ id: "1", projectId: "shop", isUnread: true }])
+  expect(requests[0]?.address).toContain("/notifications?limit=100&read=false")
 })
 
 it("marks one as read, or all", async () => {
@@ -130,14 +131,14 @@ it("has nothing for someone who never got a message", async () => {
   const { messenger } = await startNovu(404, problem)
 
   expect(await messenger.list("user_new", null)).toEqual({ messages: [], next: null })
-  expect(await messenger.countUnread("user_new")).toBe(0)
+  expect(await messenger.listUnread("user_new")).toEqual([])
   await expect(messenger.markRead("user_new", null)).resolves.toBeUndefined()
 })
 
 it("rejects when Novu refuses the key", async () => {
   const { messenger } = await startNovu(401, { statusCode: 401, timestamp: "", path: "", message: "No such key" })
 
-  await expect(messenger.countUnread("user_bob")).rejects.toThrow("No such key")
+  await expect(messenger.listUnread("user_bob")).rejects.toThrow("No such key")
 })
 
 it("has a workflow for every kind, which Novu’s library accepts", () => {

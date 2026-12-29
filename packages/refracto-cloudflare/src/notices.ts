@@ -71,15 +71,17 @@ export function notices({ messenger, database, comments, members, records }: Not
   }
 
   /** Someone can have lost a project since. Then they see nothing of it anymore. */
-  async function list({ person, openId }: Look, after: string | null) {
-    const [{ messages, next }, organizations] = await Promise.all([
-      messenger.list(person.id, after),
-      listOrganizations({ person, members, records })
-    ])
+  async function readProjectNames(person: Look["person"]): Promise<ReadonlyMap<string, string>> {
+    const organizations = await listOrganizations({ person, members, records })
 
-    const projects = new Map(
-      organizations.flatMap((organization) => organization.projects.map(({ id, name }) => [id, name]))
-    )
+    return new Map(organizations.flatMap(({ projects }) => projects.map(({ id, name }) => [id, name])))
+  }
+
+  async function list({ person, openId }: Look, after: string | null) {
+    const [{ messages, next }, projects] = await Promise.all([
+      messenger.list(person.id, after),
+      readProjectNames(person)
+    ])
 
     const shown = messages.filter(({ projectId }) => projects.has(projectId))
 
@@ -105,6 +107,15 @@ export function notices({ messenger, database, comments, members, records }: Not
     return Response.json({ notices: shown.map(describe), next })
   }
 
+  /** Counts only what the list shows. */
+  async function countUnread({ person }: Look) {
+    const unread = await messenger.listUnread(person.id)
+    // Every open page asks once a minute, and mostly there is nothing new.
+    const projects = unread.length > 0 ? await readProjectNames(person) : new Map<string, string>()
+
+    return Response.json({ count: unread.filter(({ projectId }) => projects.has(projectId)).length })
+  }
+
   async function markRead(request: Request, personId: string) {
     const { data } = readNoticesSchema.safeParse(await request.json().catch(() => null))
 
@@ -124,7 +135,7 @@ export function notices({ messenger, database, comments, members, records }: Not
       case `GET ${NOTIFICATIONS}`:
         return list(look, searchParams.get("after"))
       case `GET ${NOTIFICATIONS}/unread`:
-        return messenger.countUnread(look.person.id).then((count) => Response.json({ count }))
+        return countUnread(look)
       case `POST ${NOTIFICATIONS}/read`:
         return markRead(request, look.person.id)
       default:
