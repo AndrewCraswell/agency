@@ -128,7 +128,7 @@ export function reviewers(database: D1Database) {
  * Another push to a pull request keeps its reviewers. Every run on the main branch stands for itself, and a branch can have
  * another pull request later.
  */
-function toPlace({ id, branch, pullRequest }: ReviewedRun & Pick<RunRecord, "branch">): string {
+export function toPlace({ id, branch, pullRequest }: ReviewedRun & Pick<RunRecord, "branch">): string {
   if (pullRequest) {
     return `pull request ${pullRequest.number}`
   }

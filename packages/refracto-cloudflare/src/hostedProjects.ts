@@ -8,11 +8,12 @@ import type { Comments } from "./comments.ts"
 import type { Fingerprint } from "./fingerprint.ts"
 import type { Members } from "./members.ts"
 import { createMemory } from "./memory.ts"
-import type { OrganizationRecords, Project } from "./organizationRecords.ts"
+import type { AwaitedPlace, OrganizationRecords, Project } from "./organizationRecords.ts"
 import { MOST_RUNS, openProject, type ProjectPages } from "./projectPages.ts"
 import type { OpenPeople } from "./projectPeople.ts"
 import { fingerprint } from "./projectStates.ts"
 import type { Reviewers } from "./reviewers.ts"
+import type { Reviewer } from "./signIn.ts"
 import type { StorybookSite } from "./storybookSite.ts"
 
 /** Every picture on a page asks for its project, so this doesn't read the database each time. */
@@ -129,6 +130,21 @@ export function hostedProjects(options: HostedProjectsOptions) {
       const version = versionOf(project)
 
       return opened.read(version) ?? opened.keep(version, open(project, host, site))
+    },
+    /** Ends the wait of runs that nobody has to answer anymore, as far as this person may approve them. */
+    async settleRuns(places: readonly AwaitedPlace[], reviewer: Reviewer, site: Site): Promise<void> {
+      const byProject = Map.groupBy(places, ({ projectId }) => projectId)
+
+      // One after another, because the runs of many projects don't fit into a Worker's memory.
+      for (const [id, awaited] of byProject) {
+        const names = awaited.map(({ place }) => place)
+
+        const settled = await attempted(this.findPages(id, site).then((pages) => pages?.settleRuns(names, reviewer)))
+
+        if (settled instanceof Error) {
+          console.error("The runs of a project can still wait for someone who was removed.", settled)
+        }
+      }
     },
     /** CI saves runs straight into the storage, so the list of projects looks there for new ones. */
     async checkRuns(this: void, ids: readonly string[], site: Site): Promise<void> {

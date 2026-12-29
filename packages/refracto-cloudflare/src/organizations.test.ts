@@ -219,7 +219,7 @@ function openDashboard() {
     }),
     details: projectDetails({ records, members, hosts, onChange: projects.forget }),
     organizations: newOrganizations({ workos, records }),
-    organization: organizationPages({ workos, records, members })
+    organization: organizationPages({ workos, records, members, settleRuns: () => Promise.resolve() })
   })
 }
 

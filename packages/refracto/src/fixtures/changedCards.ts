@@ -7,14 +7,14 @@ import { createResult, createRun } from "./results.ts"
 
 const folder = ".refracto/baselines"
 
-/** A run on a branch of a repository where the pictures of a card and an icon changed. */
-export async function changedCards() {
+/** A run on a branch of a repository where the pictures of these stories changed. */
+export async function changedCards(storyIds: readonly string[] = ["card", "icon"]) {
   const { commits, files } = memoryBranchFiles()
   const records: RecordStore = { ...memoryRecords(), ...gitBaselines(files, { folder }) }
 
   const run: RunRecord = {
     ...createRun(
-      ["card", "icon"].map((storyId) =>
+      storyIds.map((storyId) =>
         createResult({
           key: `${storyId}/default`,
           storyId,

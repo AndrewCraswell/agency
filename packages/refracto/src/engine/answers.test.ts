@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test"
 import type { Decision, RunRecord } from "../contracts/runRecord.ts"
 import { changedCards } from "../fixtures/changedCards.ts"
 import { canTakeBack, saveAnswer, saveSettled, settle, takeAnswerBack, type Asked } from "./answers.ts"
-import type { ReviewDecision } from "./decisions.ts"
+import { saveFlakyMark, type ReviewDecision } from "./decisions.ts"
 
 const OLD = { card: "old", icon: "old" }
 const NEW = { card: "new", icon: "new" }
@@ -38,6 +38,7 @@ async function prepare(...asked: readonly Asked[]) {
       ),
     takeBack: (personId: string) => takeAnswerBack(records, run, run, { personId, asked }),
     settle: async (next: readonly Asked[]) => saveSettled(records, run, run, next),
+    markFlaky: (storyId: string) => saveFlakyMark(records, run, { storyIds: [storyId], isFlaky: true }, run),
     readVerdicts: async () =>
       Object.fromEntries(((await load()).answers ?? []).map(({ personId, verdict }) => [personId, verdict]))
   }
@@ -126,6 +127,29 @@ describe("a run with several reviewers", () => {
     await answer("ada", { card: "accepted" })
 
     expect(await readImages()).toEqual(NEW)
+  })
+
+  it("keeps two people's rejections apart", async () => {
+    const { answer, readImages, readVerdicts } = await prepare(required("ada"), required("ben"))
+    await answer("ada", { card: "rejected", icon: "accepted" })
+    await answer("ben", { card: "accepted", icon: "rejected" })
+    await answer("ada", { card: "accepted" })
+    expect(await readVerdicts()).toEqual({ ada: "approved", ben: "rejected" })
+    expect(await readImages()).toEqual(OLD)
+
+    await answer("ben", { icon: "accepted" })
+    expect(await readVerdicts()).toEqual({ ada: "approved", ben: "approved" })
+    expect(await readImages()).toEqual(NEW)
+  })
+
+  it("no longer needs an answer about a rejected picture that someone marks as flaky", async () => {
+    const { answer, markFlaky, readVerdicts, load } = await prepare(required("ada"), required("ben"))
+    await answer("ada", { card: "rejected", icon: "accepted" })
+    await markFlaky("card")
+    await answer("ben", { icon: "accepted" })
+
+    expect(await readVerdicts()).toEqual({ ada: "approved", ben: "approved" })
+    expect((await load()).review).toMatchObject({ reviewer: { name: "ben" } })
   })
 
   it("lets an optional reviewer ask for changes without holding anything up", async () => {

@@ -228,7 +228,7 @@ export async function saveReview(
 }
 
 /** Decides for the whole run, and changes the baselines unless something is rejected. */
-export async function reviewRun(
+async function reviewRun(
   records: RecordStore,
   latest: RunRecord,
   decisions: readonly ReviewDecision[],
@@ -239,9 +239,7 @@ export async function reviewRun(
 
   return holdsBackApprovals(reviewed)
     ? holdNewApprovals(reviewed, current)
-    : updateApproved(records, { ...current, review }, (run, baselines) =>
-        changeResults(run, (result) => decideResult(result, decisions), baselines, true)
-      )
+    : approveResults(records, { ...current, review }, (result) => decideResult(result, decisions))
 }
 
 /** The terminal puts an accepted story in the baselines straight away, so rejecting it now takes it out again. */
@@ -260,14 +258,21 @@ export async function takeOutRejected(
 }
 
 /** Saves the new approvals of a run without changing the baselines. */
-export const holdNewApprovals = (reviewed: RunRecord, before: RunRecord): RunRecord => ({
+const holdNewApprovals = (reviewed: RunRecord, before: RunRecord): RunRecord => ({
   ...reviewed,
   results: reviewed.results.map((result, index) => holdApprovals(result, before.results[index]!))
 })
 
-/** Puts every approval that waited into the baselines. */
-export const releaseApprovals = (records: RecordStore, run: RunRecord): Promise<RunRecord> =>
-  updateApproved(records, run, (current, baselines) => changeResults(current, (result) => result, baselines, true))
+/**
+ * Changes the results of a run, and puts every approval into the baselines, also those that waited. `change` gets each
+ * result as the run has it now.
+ */
+export const approveResults = (
+  records: RecordStore,
+  run: RunRecord,
+  change: (result: StoryResult) => StoryResult
+): Promise<RunRecord> =>
+  updateApproved(records, run, (current, baselines) => changeResults(current, change, baselines, true))
 
 /** One person can answer in several steps. All of them are one review, so only another person starts a new one. */
 export function rememberBefore(before: RunRecord, { results }: RunRecord, isSameReview: boolean): BeforeReview {

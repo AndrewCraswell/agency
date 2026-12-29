@@ -34,7 +34,7 @@ import { changesChecks, CHANGING_CHECKS, projectChecks } from "./projectChecks.t
 import type { ProjectPeople } from "./projectPeople.ts"
 import { correctState, fingerprint, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
-import type { Reviewers } from "./reviewers.ts"
+import { toPlace, type Reviewers } from "./reviewers.ts"
 import type { Reviewer } from "./signIn.ts"
 import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
 
@@ -90,6 +90,8 @@ export interface ProjectPages {
   drawCommentPicture(url: URL): Promise<string | null>
   /** Reads the runs, and saves how the project is doing. */
   updateState(this: void): Promise<void>
+  /** Ends the wait of the runs at these places when nobody has to answer them anymore. It leaves out what it can't end. */
+  settleRuns(this: void, places: readonly string[], reviewer: Reviewer): Promise<void>
 }
 
 /** What it remembers is about this project alone. */
@@ -276,6 +278,15 @@ export function openProject(options: ProjectOptions): ProjectPages {
       : permission
   }
 
+  /** Someone can merge the pull request while a page with its run is open. */
+  async function checkRun(reviewer: Reviewer, id: string) {
+    const run = await runs.loadRun(id)
+
+    if (run) {
+      await closed.correct(reviewer, [{ ...run, isClosed: run.isClosed === true }])
+    }
+  }
+
   async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
     const permission = await checkAccess(request, reviewer)
 
@@ -316,15 +327,6 @@ export function openProject(options: ProjectOptions): ProjectPages {
       return (await closed.correct(reviewer, candidates)) ? source.loadSavedRun(id) : saved
     }
 
-    /** Someone can merge the pull request while a page with its run is open. */
-    const checkRun = async (id: string) => {
-      const run = await runs.loadRun(id)
-
-      if (run) {
-        await closed.correct(reviewer, [{ ...run, isClosed: run.isClosed === true }])
-      }
-    }
-
     const answer = await handleReviewRequest(
       {
         ...source,
@@ -335,23 +337,23 @@ export function openProject(options: ProjectOptions): ProjectPages {
         loadRun,
         loadSavedRun,
         async submitReview(id, submission) {
-          await checkRun(id)
+          await checkRun(reviewer, id)
           await source.submitReview(id, submission)
         },
         async withdrawReview(id) {
-          await checkRun(id)
+          await checkRun(reviewer, id)
           await source.withdrawReview(id)
         },
         async setReviewers(id, choice) {
-          await checkRun(id)
+          await checkRun(reviewer, id)
           await source.setReviewers(id, choice)
         },
         async removeReviewers(id, personIds) {
-          await checkRun(id)
+          await checkRun(reviewer, id)
           await source.removeReviewers(id, personIds)
         },
         async setFlaky(id, storyIds, isFlaky) {
-          await checkRun(id)
+          await checkRun(reviewer, id)
           await source.setFlaky(id, storyIds, isFlaky)
         },
         loadReviewAccess: () => readReviewAccess(reviewer),
@@ -397,7 +399,34 @@ export function openProject(options: ProjectOptions): ProjectPages {
     }
   }
 
+  async function settleRuns(places: readonly string[], reviewer: Reviewer) {
+    const { isGranted } = await access.canReview(reviewer)
+
+    if (!isGranted) {
+      return
+    }
+
+    const source = openSource(reviewer, everything)
+    const saved = await runs.listRuns(MOST_RUNS)
+
+    const waiting = saved.filter(
+      (run) => run.review === null && run.answers && !run.isClosed && places.includes(toPlace(run))
+    )
+
+    for (const { id } of waiting) {
+      // Changing nobody is enough: the run then looks again at whom it waits for.
+      const settled = await attempted(
+        checkRun(reviewer, id).then(() => source.setReviewers(id, { personIds: [], isOptional: false }))
+      )
+
+      if (settled instanceof Error) {
+        console.error("A run still waits, although nobody has to answer it.", settled)
+      }
+    }
+  }
+
   return {
+    settleRuns,
     async answer(request, reviewer) {
       const { pathname, search } = new URL(request.url)
 

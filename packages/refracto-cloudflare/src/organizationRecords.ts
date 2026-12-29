@@ -89,6 +89,12 @@ export interface NewTeam {
   projects?: readonly string[]
 }
 
+/** Where a run waits for someone: its pull request, its branch, or only itself. */
+export interface AwaitedPlace {
+  projectId: string
+  place: string
+}
+
 /** The Worker's own database: organizations, their projects and teams, and who was invited or removed. */
 export type OrganizationRecords = ReturnType<typeof organizationRecords>
 
@@ -977,6 +983,20 @@ export function organizationRecords(database: D1Database) {
 
       return new Set(emails.filter((email) => known.has(inSmallLetters(email))))
     },
+
+    /** Finds the runs of this organization that wait for someone. */
+    listAwaited: (organizationId: string, userId: string): Promise<AwaitedPlace[]> =>
+      orm
+        .select({ projectId: runReviewers.projectId, place: runReviewers.place })
+        .from(runReviewers)
+        .innerJoin(projects, eq(projects.id, runReviewers.projectId))
+        .where(
+          and(
+            eq(projects.organizationId, organizationId),
+            eq(runReviewers.userId, userId),
+            eq(runReviewers.isOptional, false)
+          )
+        ),
 
     /** Takes away everything that they were given in this organization, and keeps them out of it. */
     async removePerson(organizationId: string, person: Person) {

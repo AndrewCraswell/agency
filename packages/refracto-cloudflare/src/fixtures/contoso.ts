@@ -9,10 +9,12 @@ import { connectWorkos } from "../connectWorkos.ts"
 import { createOrganization } from "../createOrganization.ts"
 import { fingerprintWith } from "../fingerprint.ts"
 import { hostedProjects } from "../hostedProjects.ts"
+import { organizationPages } from "../organizationPages.ts"
 import { organizationRecords } from "../organizationRecords.ts"
 import { projectPeople } from "../projectPeople.ts"
 import { r2Binding } from "../r2Binding.ts"
 import { reviewers } from "../reviewers.ts"
+import type { Reviewer } from "../signIn.ts"
 import { workosMembers } from "../workosMembers.ts"
 import { accountAt } from "./accounts.ts"
 import { memoryBucket } from "./memoryBucket.ts"
@@ -105,8 +107,13 @@ export async function openContoso() {
   const saved = comments(database)
   const people = new Map<string, string>()
   let commitCount = 0
+  let isForgeDown = false
 
   const forge = forgeWith(() => {
+    if (isForgeDown) {
+      throw new Error("The forge isn’t answering.")
+    }
+
     commitCount += 1
   })
 
@@ -175,6 +182,15 @@ export async function openContoso() {
     return id
   }
 
+  const site = { forProject: () => ({ isolatesRuns: true, has: async () => false, letIn: async () => "" }) }
+
+  const toReviewer = (name: string): Reviewer => ({
+    id: people.get(name)!,
+    name: accountNameOf(name),
+    email: emailOf(name),
+    accounts: accountAt("forge.example", `@${name}`, name)
+  })
+
   /** `body` is JSON. */
   async function ask(
     name: string,
@@ -183,16 +199,26 @@ export async function openContoso() {
     body: string | undefined,
     project: string
   ): Promise<Response> {
-    const site = { forProject: () => ({ isolatesRuns: true, has: async () => false, letIn: async () => "" }) }
     const pages = await projects.findPages(project, site)
-    const accounts = accountAt("forge.example", `@${name}`, name)
+    const request = new Request(`${ORIGIN}/api${path}`, body === undefined ? { method } : { method, body })
 
-    return pages!.answer(new Request(`${ORIGIN}/api${path}`, body === undefined ? { method } : { method, body }), {
-      id: people.get(name)!,
-      name: accountNameOf(name),
-      email: emailOf(name),
-      accounts
-    })
+    return pages!.answer(request, toReviewer(name))
+  }
+
+  const organization = organizationPages({
+    workos,
+    records,
+    members: workosMembers(workos),
+    settleRuns: (places, admin) => projects.settleRuns(places, admin, site)
+  })
+
+  /** Ada removes someone from the organization. Without an account at the forge, she can't approve anything. */
+  async function removeFromOrganization(name: string, { hasAccount = true } = {}): Promise<Response> {
+    const request = new Request(`${ORIGIN}/api/organization/people/${people.get(name)!}`, { method: "DELETE" })
+    const ada = toReviewer("ada")
+    const answer = await organization.answer(request, hasAccount ? ada : { ...ada, accounts: new Map() }, shop)
+
+    return answer!
   }
 
   await addPerson("bob", "reviewer")
@@ -213,7 +239,11 @@ export async function openContoso() {
     addGuest,
     saveRun,
     ask,
+    removeFromOrganization,
     countCommits: () => commitCount,
+    setForgeDown: (isDown: boolean) => {
+      isForgeDown = isDown
+    },
     close: () => emulator.close()
   }
 }

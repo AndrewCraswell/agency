@@ -554,7 +554,8 @@ all approvals count from the last one on. Everyone decides for themselves: a run
 answered, too.
 
 - When a required reviewer rejects something, the run stays rejected until they approve it. An optional reviewer can
-  reject a run without holding it up, and their approval counts like any other.
+  reject a run without holding it up, and their approval counts like any other. When they reject something later, their
+  earlier approval no longer counts.
 - Someone who reviews a run without being asked counts as required.
 - The later runs of a pull request keep its reviewers. Each run on the main branch has its own.
 - To change whether a run waits for someone, use `reviewers add` again, with or without `--required`. When nobody is

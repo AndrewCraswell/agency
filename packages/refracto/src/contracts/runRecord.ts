@@ -188,8 +188,16 @@ export interface RunAnswer extends RunReview {
   verdict: "approved" | "rejected" | null
   /** Whether an optional reviewer asked for changes. That holds nothing up, so the pictures don't know about it. */
   isOpinion?: true
-  /** The results they approved themself so far, also when they rejected others. */
-  approvedKeys?: readonly string[]
+  /** What they decided themself, by the key of each result. The run's results say what comes out of everyone's decisions. */
+  decisions: Readonly<Record<string, OwnDecisions>>
+}
+
+/** What one person decided about a result. */
+export interface OwnDecisions {
+  image?: Decision
+  violations?: Decision
+  /** Why they ignore each new violation, by rule. */
+  ignoreReasons?: IgnoreReasons
 }
 
 /** What a story's result says about decisions. */
@@ -203,6 +211,8 @@ export interface BeforeReview {
   results: Readonly<Record<string, StoryDecisions>>
   /** Whose answer it was, when several people can review the run. */
   personId?: string
+  /** What the same person had answered before. Someone else can have answered in between. */
+  answer?: RunAnswer
 }
 
 /** The width and height of pictures in pixels, by hash. */

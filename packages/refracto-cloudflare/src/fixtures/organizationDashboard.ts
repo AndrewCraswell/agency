@@ -51,7 +51,12 @@ export async function startOrganizationDashboard() {
     }),
     findProject: async () => null,
     organizations: newOrganizations({ workos, records }),
-    organization: organizationPages({ workos, records, members: workosMembers(workos) })
+    organization: organizationPages({
+      workos,
+      records,
+      members: workosMembers(workos),
+      settleRuns: () => Promise.resolve()
+    })
   })
 
   /** Finds an organization at WorkOS by its ID here. */

@@ -1,5 +1,5 @@
 import type { Person, ReviewSubmission, RunDetails } from "@better-apps/refracto/review/model"
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { createOrganization } from "./createOrganization.ts"
 import { emailOf, me, openContoso, type Contoso } from "./fixtures/contoso.ts"
 import { run } from "./fixtures/shopRun.ts"
@@ -234,6 +234,68 @@ describe("a run that waits for several people", () => {
     await review("ada")
     expect((await remove("bob", "ada")).status).toBe(422)
     expect((await remove("ada", "bob")).status).toBe(200)
+    expect(await open("ada")).toMatchObject({ outcome: "approved" })
+  })
+})
+
+describe("a run whose last awaited reviewer leaves the organization", () => {
+  beforeEach(async () => {
+    await invite("ada", "bob", false)
+    await review("ada")
+  })
+
+  it("is approved when the admin may approve it", async () => {
+    expect((await opened.removeFromOrganization("bob")).status).toBe(200)
+
+    expect(await open("ada")).toMatchObject({ outcome: "approved" })
+    expect(await readStates()).toEqual({ ada: "approved" })
+    expect(opened.countCommits()).toBe(1)
+  })
+
+  it("still waits when it waits for someone else, too", async () => {
+    await opened.addGuest("gwen", opened.shop, "reviewer")
+    await invite("ada", "gwen", false)
+    expect((await opened.removeFromOrganization("bob")).status).toBe(200)
+
+    expect(await readStates()).toEqual({ gwen: "waiting", ada: "approved" })
+    expect(opened.countCommits()).toBe(0)
+
+    expect((await opened.removeFromOrganization("gwen")).status).toBe(200)
+    expect(await open("ada")).toMatchObject({ outcome: "approved" })
+  })
+
+  it("can be finished by anyone who may approve when the admin may not", async () => {
+    await opened.addGuest("gwen", opened.shop, "reviewer")
+    expect((await opened.removeFromOrganization("bob", { hasAccount: false })).status).toBe(200)
+    expect(await open("ada")).toMatchObject({ outcome: "review", canChangeReview: true })
+    expect(opened.countCommits()).toBe(0)
+
+    expect((await review("gwen")).status).toBe(200)
+    expect(await open("ada")).toMatchObject({ outcome: "approved" })
+    expect(opened.countCommits()).toBe(1)
+  })
+
+  it("doesn't keep anyone in the organization when the approval can't be saved", async () => {
+    const report = vi.spyOn(console, "error").mockReturnValue()
+    opened.setForgeDown(true)
+    expect((await opened.removeFromOrganization("bob")).status).toBe(200)
+    expect(report).toHaveBeenCalledOnce()
+    report.mockRestore()
+    expect(await readStates()).toEqual({ ada: "approved" })
+    expect(await open("ada")).toMatchObject({ outcome: "review" })
+
+    // Whoever approved it last can also change their own answer.
+    opened.setForgeDown(false)
+    await takeBack("ada")
+    await review("ada")
+    expect(await open("ada")).toMatchObject({ outcome: "approved" })
+    expect(opened.countCommits()).toBe(1)
+  })
+
+  it("can also be finished by asking someone who doesn't have to answer", async () => {
+    await opened.addGuest("gwen", opened.shop, "reviewer")
+    await opened.removeFromOrganization("bob", { hasAccount: false })
+    expect((await invite("ada", "gwen", true)).status).toBe(200)
     expect(await open("ada")).toMatchObject({ outcome: "approved" })
   })
 })

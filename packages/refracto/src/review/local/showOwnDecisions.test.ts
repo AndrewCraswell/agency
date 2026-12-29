@@ -9,6 +9,7 @@ const answer = (personId: string, change: Partial<RunAnswer> = {}): RunAnswer =>
   submittedAt: "2026-01-01T00:00:00.000Z",
   note: "",
   verdict: "approved",
+  decisions: {},
   ...change
 })
 
@@ -40,7 +41,11 @@ describe("showOwnDecisions", () => {
   })
 
   it("keeps what someone approved before they were done", () => {
-    const started = { ...run, answers: [...run.answers!, answer("ben", { verdict: null, approvedKeys: ["held"] })] }
+    const started = {
+      ...run,
+      answers: [...run.answers!, answer("ben", { verdict: null, decisions: { held: { image: "accepted" } } })]
+    }
+
     expect(read(started, "ben")).toEqual({ held: "accepted", rejected: null, saved: "accepted" })
   })
 

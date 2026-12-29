@@ -106,7 +106,7 @@ function openDashboard(secret = SECRET) {
       })
     }),
     findProject: async (id) => (id ? projects.findPages(id, site) : null),
-    organization: organizationPages({ workos, records, members })
+    organization: organizationPages({ workos, records, members, settleRuns: () => Promise.resolve() })
   })
 }
 
