@@ -12,6 +12,7 @@ import type { OrganizationRecords, Project } from "./organizationRecords.ts"
 import { MOST_RUNS, openProject, type ProjectPages } from "./projectPages.ts"
 import type { OpenPeople } from "./projectPeople.ts"
 import { fingerprint } from "./projectStates.ts"
+import type { Reviewers } from "./reviewers.ts"
 import type { StorybookSite } from "./storybookSite.ts"
 
 /** Every picture on a page asks for its project, so this doesn't read the database each time. */
@@ -38,6 +39,7 @@ export interface HostedProjectsOptions {
   /** Finds an email domain of an organization, by its ID at WorkOS. Everyone with an address there can join. */
   findDomain(this: void, workosOrganizationId: string): Promise<string | null>
   comments: Comments
+  reviewers: Reviewers
   openPeople: OpenPeople
   /** Stands for the address of someone that not everyone may learn. */
   hideAddress: Fingerprint
@@ -45,7 +47,7 @@ export interface HostedProjectsOptions {
 
 /** Finds the projects of all organizations in the database. Each one only gets its own files. */
 export function hostedProjects(options: HostedProjectsOptions) {
-  const { objects, records, members, hosts, findDomain, comments, openPeople, hideAddress } = options
+  const { objects, records, members, hosts, findDomain, comments, reviewers, openPeople, hideAddress } = options
   const recent = createMemory<Project>({ lifeMs: PROJECT_LIFE_MS })
   const opened = createMemory<ProjectPages>({ lifeMs: Number.POSITIVE_INFINITY, most: 100 })
 
@@ -80,6 +82,7 @@ export function hostedProjects(options: HostedProjectsOptions) {
       access: accessByRole({ project, host, members, records }),
       storybooks: site.forProject(place),
       comments,
+      reviewers,
       hideAddress,
       findPeople: (reviewer, me) => openPeople(project, reviewer, me),
       findRemoved: (emails) => records.findRemoved(project.organizationId, emails),

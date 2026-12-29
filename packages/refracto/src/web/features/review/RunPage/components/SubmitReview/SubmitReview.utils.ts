@@ -71,14 +71,13 @@ export function describeResult(
     }
   }
 
-  if (!pullRequest) {
-    return { title: "Run approved", body: "Its pictures are the new baseline." }
-  }
-
   const waiting = [...against, ...quiet]
 
-  if (waiting.length === 0 && missingCount === 0) {
-    return { title: "Run approved", body: "The pull request can merge now." }
+  if (waiting.length === 0 && (missingCount === 0 || !pullRequest)) {
+    return {
+      title: "Run approved",
+      body: pullRequest ? "The pull request can merge now." : "Its pictures are the new baseline."
+    }
   }
 
   return { title: "Your approval is in", body: describeWaiting(waiting) }

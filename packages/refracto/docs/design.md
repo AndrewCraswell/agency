@@ -307,6 +307,11 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   The terminal saves each decision straight away, and a decision there that takes back the last rejection also puts the
   waiting approvals in the baselines. If the review rejects a story that was approved in the terminal, its earlier baseline
   comes back, as with `refracto reject <story>`. `decisionOrder.test.ts` checks these rules for every order of decisions.
+- **A required reviewer holds the approvals back.** The hosted dashboard saves who was asked in its database, by pull request, so
+  the next run asks them again. What they said is saved in the run, together with its decisions, so two people who answer at
+  the same moment can't overwrite each other. The run commits nothing until the last required one has approved every picture.
+  `answers.ts` has these rules. Until someone has answered, `showOwnDecisions.ts` shows them the pictures as undecided, because
+  an approval that is there already is easy to repeat without looking.
 - **Nobody approves a change they can't see.** When a changed story's approved image isn't on this computer, the app says so
   instead of calling the story new, and the server refuses the approval. `refracto approve <story>` still works, because it
   names the story. Running Refracto on a version without the change, such as `main`, brings the approved image back, because a

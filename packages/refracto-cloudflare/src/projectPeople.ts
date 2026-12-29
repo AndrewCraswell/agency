@@ -20,6 +20,7 @@ type OwnProject = Pick<Project, "id" | "isOpenToEveryone" | "organizationId" | "
 interface Known extends Person {
   isGuest: boolean
   canOpenProject: boolean
+  canReview: boolean
 }
 
 interface Team {
@@ -39,12 +40,15 @@ export interface ProjectPeopleOptions extends OrganizationMembersOptions {
     Pick<OrganizationRecords, "listAudience" | "listGuests" | "listTeams">
 }
 
-export type ProjectPeople = Pick<ReviewSource, "findPeople" | "loadGroup" | "loadPerson">
+export interface ProjectPeople extends Pick<ReviewSource, "findPeople" | "loadGroup" | "loadPerson"> {
+  /** Finds someone who can open the project, by their account, and says whether they can review it. */
+  findReviewer(this: void, id: string): Promise<Pick<Known, "canReview" | "name"> | null>
+}
 
 export type OpenPeople = (project: OwnProject, reviewer: Reviewer, me: Person) => ProjectPeople
 
 /**
- * Finds people for a mention: everyone in the organization, and the project's guests. A guest only finds who can open the
+ * Finds people for a mention or a review: everyone in the organization, and the project's guests. A guest only finds who can open the
  * project, and nobody's address. Searching for an address doesn't tell them that someone has it.
  */
 export function projectPeople({ workos, records }: ProjectPeopleOptions): OpenPeople {
@@ -74,11 +78,19 @@ export function projectPeople({ workos, records }: ProjectPeopleOptions): OpenPe
         name: shownName(name),
         email,
         isGuest: false,
-        canOpenProject: role === "admin" || project.isOpenToEveryone || isInTeam(id)
+        canOpenProject: role === "admin" || project.isOpenToEveryone || isInTeam(id),
+        canReview: role !== "viewer"
       })),
       ...guests
         .filter(({ projectId }) => projectId === project.id)
-        .map(({ id, name, email }) => ({ id, name: shownName(name), email, isGuest: true, canOpenProject: true }))
+        .map(({ id, name, email, role }) => ({
+          id,
+          name: shownName(name),
+          email,
+          isGuest: true,
+          canOpenProject: true,
+          canReview: role !== "viewer"
+        }))
     ]
 
     return { people: people.toSorted((one, other) => one.name.localeCompare(other.name, "en")), teams }
@@ -133,6 +145,24 @@ export function projectPeople({ workos, records }: ProjectPeopleOptions): OpenPe
           groups: teams.filter((team) => team.userIds.size > 0 && fits(team)).map(describeTeam),
           count: found.length
         }
+      },
+      async findReviewer(id) {
+        const find = async () => {
+          const { people } = await readVisible()
+
+          return people.find((person) => person.id === id && person.canOpenProject) ?? null
+        }
+
+        const known = await find()
+
+        if (known?.canReview) {
+          return known
+        }
+
+        // They can have got their role since.
+        recent.forget(project.id)
+
+        return find()
       },
       async loadPerson(id) {
         const { people } = await readVisible()

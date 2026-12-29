@@ -41,6 +41,7 @@ import type {
   WorkflowChoice,
   ProjectStorybook,
   ProjectUsage,
+  Reviewer,
   ReviewAccess,
   ReviewSettings,
   ReviewSubmission,
@@ -183,13 +184,18 @@ export interface FoundRuns {
   next: string | null
 }
 
-/** A run as it was saved, for a program that shows it in its own way. */
+/**
+ * A run as it was saved, for a program that shows it in its own way. While it waits for several people, it only has the
+ * decisions of the one who asks.
+ */
 export interface SavedRun {
   /** Null while there are no results, or when it ended without any. */
   run: RunRecord | null
   outcome: RunOutcome
   /** The newest run of the branch, for a run that it replaced. */
   replacedBy: string | null
+  /** Who was asked to review it, and what they said. */
+  reviewers: readonly Reviewer[]
 }
 
 /** Everything the review app reads and does. The app's server is the same for every source. */

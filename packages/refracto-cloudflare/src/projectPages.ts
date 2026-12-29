@@ -5,10 +5,11 @@ import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import type { Author, RunRecord } from "@better-apps/refracto/contracts/runRecord"
+import { DecisionRefusedError } from "@better-apps/refracto/decisionRefused"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
-import { describePerson } from "@better-apps/refracto/review/local/describeRun"
+import { describePerson } from "@better-apps/refracto/review/local/describePerson"
 import type {
   Approver,
   Person,
@@ -33,6 +34,7 @@ import { changesChecks, CHANGING_CHECKS, projectChecks } from "./projectChecks.t
 import type { ProjectPeople } from "./projectPeople.ts"
 import { correctState, fingerprint, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
+import type { Reviewers } from "./reviewers.ts"
 import type { Reviewer } from "./signIn.ts"
 import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
 
@@ -44,6 +46,9 @@ export const STORYBOOKS = "/storybooks/"
 
 /** What people say about a run. */
 const COMMENTS = /^\/api\/runs\/[^/]+\/conversations(?:\/|$)/
+
+/** Who reviews a run. */
+const REVIEWERS = /^\/api\/runs\/[^/]+\/reviewers(?:\/|$)/
 
 const NO_RUN = "There is no run at this address."
 
@@ -71,7 +76,9 @@ export interface ProjectOptions {
   states?: StateStore
   /** Without this, people can’t comment. */
   comments?: Comments
-  /** Finds people for a mention. Without this, nobody can be found. */
+  /** Without this, a run has one reviewer. It needs `findPeople`, too. */
+  reviewers?: Reviewers
+  /** Finds people for a mention or a review. Without this, nobody can be found. */
   findPeople?: (reviewer: Reviewer, me: Person) => ProjectPeople
 }
 
@@ -99,6 +106,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     audience,
     states,
     comments,
+    reviewers,
     findPeople,
     findRemoved,
     hideAddress
@@ -169,6 +177,28 @@ export function openProject(options: ProjectOptions): ProjectPages {
     })
   }
 
+  function openReviewers(reviewer: Reviewer) {
+    const found = findPeople?.(reviewer, describePerson(reviewer))
+
+    return (
+      found &&
+      reviewers?.open({
+        projectId: id,
+        reviewer,
+        findReviewer: found.findReviewer,
+        async checkApprover() {
+          const permission = await access.canReview(reviewer)
+
+          if (!permission.isGranted) {
+            throw permission.reason
+              ? new ReviewRefusedError(permission.reason, permission.message)
+              : new DecisionRefusedError(permission.message)
+          }
+        }
+      })
+    )
+  }
+
   function openSource(reviewer: Reviewer, view: View) {
     const { name, email } = reviewer
     const files = openRepositoryFiles(reviewer, host, repository)
@@ -188,6 +218,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
       findStorybook,
       keepApprovers: (approvers) => keepApprovers(approvers, view.findAddress),
       comments: openComments(reviewer),
+      reviewers: openReviewers(reviewer),
       correctRuns: (found) => closed.correct(reviewer, found.flatMap(toOpenRun))
     })
   }
@@ -227,8 +258,22 @@ export function openProject(options: ProjectOptions): ProjectPages {
       return access.canOpen(reviewer)
     }
 
+    const { pathname } = new URL(request.url)
+
+    if (REVIEWERS.test(pathname)) {
+      return canChooseReviewers(reviewer)
+    }
+
     // An approval is a commit, and a comment isn’t.
-    return COMMENTS.test(new URL(request.url).pathname) ? access.canComment(reviewer) : access.canReview(reviewer)
+    return COMMENTS.test(pathname) ? access.canComment(reviewer) : access.canReview(reviewer)
+  }
+
+  async function canChooseReviewers(reviewer: Reviewer): Promise<Permission> {
+    const permission = await access.canResolve(reviewer)
+
+    return !permission.isGranted && permission.reason === "viewer"
+      ? { ...permission, message: "You can look at this project, but only a reviewer can choose who reviews a run." }
+      : permission
   }
 
   async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
@@ -296,6 +341,14 @@ export function openProject(options: ProjectOptions): ProjectPages {
         async withdrawReview(id) {
           await checkRun(id)
           await source.withdrawReview(id)
+        },
+        async setReviewer(id, choice) {
+          await checkRun(id)
+          await source.setReviewer(id, choice)
+        },
+        async removeReviewer(id, personId) {
+          await checkRun(id)
+          await source.removeReviewer(id, personId)
         },
         async setFlaky(id, storyIds, isFlaky) {
           await checkRun(id)

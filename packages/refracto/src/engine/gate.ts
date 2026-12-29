@@ -116,7 +116,8 @@ export function summarizeRun(run: RunRecord): RunSummary {
   const countVisual = (status: VisualResult["status"]) => count((result) => hasPicture(result, status))
 
   return {
-    passed: run.results.every(passes),
+    // An approval that waits for someone else doesn't count yet.
+    passed: run.results.every((result) => passes(result) && !result.heldApprovals),
     total: run.results.length,
     notCaptured: count(({ unchangedSince }) => unchangedSince !== undefined),
     unchanged: countVisual("unchanged"),

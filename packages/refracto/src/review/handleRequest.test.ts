@@ -54,7 +54,7 @@ describe("answering the review app", () => {
   )
 
   it("sends a run the way it was saved", async () => {
-    const saved = { run: null, outcome: "capturing", replacedBy: null } as const
+    const saved = { run: null, outcome: "capturing", replacedBy: null, reviewers: [] } as const
     const source = { loadSavedRun: async (id: string) => (id === "1" ? saved : null) }
 
     expect(await ask("/api/runs/1/record", { source })).toEqual({ status: 200, body: saved })

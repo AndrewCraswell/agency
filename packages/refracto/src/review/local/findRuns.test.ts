@@ -161,9 +161,15 @@ it("hands out a run the way it was saved", async () => {
   expect(await source.loadSavedRun(idOf(1))).toEqual({
     run: await stored.loadRun(idOf(1)),
     outcome: "replaced",
-    replacedBy: idOf(2)
+    replacedBy: idOf(2),
+    reviewers: [expect.objectContaining({ state: "waiting" })]
   })
-  expect(await source.loadSavedRun(idOf(3))).toEqual({ run: null, outcome: "capturing", replacedBy: null })
+  expect(await source.loadSavedRun(idOf(3))).toEqual({
+    run: null,
+    outcome: "capturing",
+    replacedBy: null,
+    reviewers: []
+  })
   expect(await source.loadSavedRun("nowhere")).toBeNull()
   expect(await source.loadSavedRun("../runs/1")).toBeNull()
 })

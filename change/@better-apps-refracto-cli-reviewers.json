@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "List, add, and remove the reviewers of a run with `refracto reviewers`, and say whom an approved run still waits for.",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

@@ -180,6 +180,18 @@ export interface RunReview {
   note: string
 }
 
+/** What one person said about a run that several people can review. */
+export interface RunAnswer extends RunReview {
+  /** Their account, because an address can change. */
+  personId: string
+  /** Null while they haven't decided on everything. */
+  verdict: "approved" | "rejected" | null
+  /** Whether an optional reviewer asked for changes. That holds nothing up, so the pictures don't know about it. */
+  isOpinion?: true
+  /** The results they approved so far, while they haven't decided on everything. */
+  approvedKeys?: readonly string[]
+}
+
 /** What a story's result says about decisions. */
 export type StoryDecisions = Pick<StoryResult, "decisions" | "heldApprovals" | "ignoreReasons">
 
@@ -189,6 +201,8 @@ export interface BeforeReview {
   review: RunReview | null
   /** Only the results that the review changed, by key. */
   results: Readonly<Record<string, StoryDecisions>>
+  /** Whose answer it was, when several people can review the run. */
+  personId?: string
 }
 
 /** The width and height of pictures in pixels, by hash. */
@@ -240,8 +254,10 @@ export interface RunRecord {
   earlyApprovals?: readonly RunReview[]
   /** Whether its pull request was merged or closed before anyone answered the run, so nobody has to review it anymore. */
   isClosed?: boolean
-  /** Null until someone submits a review. */
+  /** Null until someone submits a review, and while a required reviewer hasn't answered. */
   review: RunReview | null
+  /** What each person said, the last one at the end. Only where several people can review a run. */
+  answers?: readonly RunAnswer[]
   /** Only while there is a review that its reviewer can take back. */
   beforeReview?: BeforeReview
   /** The commits that brought decisions about this run to its branch. Taking a review back isn't one of them. */

@@ -1,0 +1,28 @@
+import type { RunRecord } from "../contracts/runRecord.ts"
+import type { ReviewerChoice } from "./source.ts"
+
+/** Someone who was asked to review a run. */
+export interface AskedReviewer {
+  /** Their account, which their answers have too. */
+  personId: string
+  name: string
+  isOptional: boolean
+  /** Null when nobody knows anymore. */
+  askedBy: { id: string; name: string } | null
+}
+
+export type ReviewedRun = Pick<RunRecord, "branch" | "id" | "pullRequest">
+
+/** Keeps who was asked to review the runs of one project, for the person who is looking. */
+export interface ReviewerStore {
+  /** The account of the person who is looking. */
+  myId: string
+  /** Who was asked, by the ID of each run. Those of a pull request stay the same after another push. */
+  list(this: void, runs: readonly ReviewedRun[]): Promise<ReadonlyMap<string, readonly AskedReviewer[]>>
+  /** Rejects for someone who can't review the project. */
+  check(this: void, personId: string): Promise<void>
+  save(this: void, run: ReviewedRun, choice: ReviewerChoice): Promise<void>
+  remove(this: void, run: ReviewedRun, personId: string): Promise<void>
+  /** Rejects when this person can't approve. A change to the reviewers can end the wait of an approval. */
+  checkApprover(this: void): Promise<void>
+}

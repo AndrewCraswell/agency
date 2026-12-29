@@ -141,6 +141,25 @@ export const teamProjects = sqliteTable(
   ]
 )
 
+/** Who was asked to review a pull request, or a run without one. What they said is saved with the run. */
+export const runReviewers = sqliteTable(
+  "run_reviewers",
+  {
+    projectId: partOf(() => projects.id),
+    /** Such as `pull request 7`. */
+    place: text().notNull(),
+    userId: text().notNull(),
+    /** The run doesn't wait for them. */
+    isOptional: integer({ mode: "boolean" }).notNull(),
+    askedBy: text().notNull(),
+    createdAt: createdAt()
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.place, table.userId] }),
+    index("run_reviewers_user").on(table.userId)
+  ]
+)
+
 /** Someone from outside, who sees this one project. They may not have an account yet, so their address stands for them. */
 export const guests = sqliteTable(
   "guests",

@@ -26,6 +26,7 @@ import {
   projects,
   projectStates,
   removedPeople,
+  runReviewers,
   teamPeople,
   teamProjects,
   teams,
@@ -995,6 +996,10 @@ export function organizationRecords(database: D1Database) {
           .delete(teamPeople)
           .where(and(eq(teamPeople.userId, person.id), inArray(teamPeople.teamId, teamsOf(organizationId)))),
         orm.delete(guests).where(and(eq(guests.email, email), inArray(guests.projectId, itsProjects))),
+        // A run would otherwise wait for them forever.
+        orm
+          .delete(runReviewers)
+          .where(and(eq(runReviewers.userId, person.id), inArray(runReviewers.projectId, itsProjects))),
         // Only teams, the lists of guests, and comments show names. What someone wrote keeps their name.
         orm.delete(people).where(
           and(

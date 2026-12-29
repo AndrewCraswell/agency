@@ -1,12 +1,13 @@
 import { capitalize, orderBy, uniq, uniqBy } from "es-toolkit"
 import type { CaptureEnvironment } from "../../contracts/baselines.ts"
-import type { Author, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
+import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
+import { canTakeBack } from "../../engine/answers.ts"
 import { describeEnvironmentChange } from "../../engine/environmentChange.ts"
 import { isFirstRun } from "../../engine/firstRun.ts"
 import { hasNewFailure } from "../../engine/gate.ts"
 import { isOnMain } from "../../engine/mainBranch.ts"
 import { describeUnreachableHosts } from "../../engine/unreachableHosts.ts"
-import type { Person, Reviewer, RunDetails, RunOutcome, RunSummary, Verdict } from "../model.ts"
+import type { Person, RunDetails, RunOutcome, RunSummary, Verdict } from "../model.ts"
 import {
   describeChange,
   findComparison,
@@ -17,6 +18,8 @@ import {
 } from "./describeChanges.ts"
 import { describeNotCaptured } from "./describeNotCaptured.ts"
 import { describePassedRules } from "./describePassedRules.ts"
+import { describePerson } from "./describePerson.ts"
+import { describeReviewers, type Reviewing } from "./describeReviewers.ts"
 import { describeStory } from "./describeStory.ts"
 import { findContent } from "./frameContent.ts"
 import type { FindPicture } from "./pictures.ts"
@@ -26,18 +29,13 @@ const PREVIEW_SIZE = 4
 /** One picture in a list is as wide as this many fit. */
 const SAMPLE_SIZE = 3
 
-/** Someone in a run whose address the one who is looking may not learn. Then it is empty, and no saved run has this. */
-export interface HiddenAuthor extends Author {
-  /** Tells them apart from everyone else. */
-  hiddenAs: string
-}
-
-export function describePerson({ hiddenAs, name, email }: Author & Partial<HiddenAuthor>): Person {
-  return { id: hiddenAs ?? (email || name), name, email: email || null }
-}
-
 /** Describes a run for a list. It reads only the pictures that a list shows. */
-export async function summarizeForReview(run: RunRecord, me: Person, findPicture: FindPicture): Promise<RunSummary> {
+export async function summarizeForReview(
+  run: RunRecord,
+  me: Person,
+  findPicture: FindPicture,
+  reviewing?: Reviewing
+): Promise<RunSummary> {
   const verdicts = run.results.filter(isChange).map((result) => findVerdict(run, result))
   const count = (wanted: Verdict | null) => verdicts.filter((verdict) => verdict === wanted).length
   const outcome = findOutcome(run, verdicts)
@@ -51,8 +49,7 @@ export async function summarizeForReview(run: RunRecord, me: Person, findPicture
     pullRequest: run.pullRequest ?? null,
     commit: describeCommit(run),
     author: run.author && describePerson(run.author),
-    // Runs on this computer wait for the person who uses it, and for nobody else.
-    reviewers: [describeReviewer(run, me, outcome)],
+    reviewers: describeReviewers(run, me, outcome, reviewing),
     neededApprovals: 1,
     outcome,
     startedAt: run.startedAt,
@@ -83,10 +80,11 @@ function describeBrowser({ browser, browserVersion }: CaptureEnvironment): strin
 export async function describeRun(
   run: RunRecord,
   me: Person,
-  findPicture: FindPicture
+  findPicture: FindPicture,
+  reviewing?: Reviewing
 ): Promise<Omit<RunDetails, "replacedBy" | "storybook">> {
   const [summary, changes] = await Promise.all([
-    summarizeForReview(run, me, findPicture),
+    summarizeForReview(run, me, findPicture, reviewing),
     Promise.all(
       [...listChangedStories(run), ...listStoriesSetAside(run)].map((results) =>
         describeChange(run, results, findPicture)
@@ -101,24 +99,9 @@ export async function describeRun(
     notCaptured: describeNotCaptured(run),
     progress: null,
     failure: null,
-    canChangeReview: run.beforeReview !== undefined && !run.isClosed,
+    canChangeReview:
+      reviewing && run.answers ? canTakeBack(run, reviewing.myId) : run.beforeReview !== undefined && !run.isClosed,
     isFirst: isFirstRun(run)
-  }
-}
-
-function describeReviewer({ review }: RunRecord, me: Person, outcome: RunOutcome): Reviewer {
-  return {
-    person: {
-      ...(review?.reviewer ? describePerson(review.reviewer) : me),
-      job: null,
-      group: null,
-      owns: null,
-      canOpenProject: true
-    },
-    state: outcome === "approved" || outcome === "rejected" ? outcome : "waiting",
-    answeredAt: review?.submittedAt ?? null,
-    isOptional: false,
-    reason: null
   }
 }
 
@@ -194,6 +177,11 @@ function findOutcome(run: RunRecord, verdicts: readonly (Verdict | null)[]): Run
 
   // Without a submitted review, someone can still change a decision made in the terminal.
   if (verdicts.includes("rejected")) {
+    return run.review ? "rejected" : waiting
+  }
+
+  // Every picture is approved, and the approvals wait for someone who hasn't answered or who asked for changes.
+  if (run.results.some(({ heldApprovals }) => heldApprovals)) {
     return run.review ? "rejected" : waiting
   }
 

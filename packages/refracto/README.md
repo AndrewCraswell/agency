@@ -517,6 +517,7 @@ Each command adds one commit to the pull request's branch, in your name. So name
 - Nobody can approve a story with a new accessibility issue. Ignore the issue first, or reject the story.
 - All new issues of a story are ignored together. With `--rule`, the command fails when the story has another new one.
 - While a story of the run is rejected or fails, approvals are saved, but they don't count yet.
+- While the run waits for [other reviewers](#ask-people-to-review-a-run), approvals don't count yet either.
 - Nobody can decide on a run that a newer one replaced, or whose pull request is merged or closed.
 
 `refracto approve --undo --run 153` takes your whole review of a run back, and `refracto reject --undo` does the same.
@@ -526,15 +527,49 @@ dashboard, this is **Change your review**.
 
 With `--json`, they print the same fields as for a run on your computer, and these:
 
-| Field           | Meaning                                                                                      |
-| --------------- | -------------------------------------------------------------------------------------------- |
-| `run`           | The `id`, `state`, `pullRequest`, `replacedBy`, and `address` of the run, after the decision |
-| `left`          | How many stories still need a decision or a fix                                              |
-| `approvalsWait` | Whether approvals don't count yet, because a story is rejected or fails                      |
-| `takenBack`     | Only with `--undo`: the stories and modes that your review had decided on                    |
+| Field           | Meaning                                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `run`           | The `id`, `state`, `pullRequest`, `replacedBy`, and `address` of the run, after the decision                         |
+| `left`          | How many stories still need a decision or a fix                                                                      |
+| `approvalsWait` | Whether approvals don't count yet, because a story is rejected or fails, or because someone else has to approve, too |
+| `takenBack`     | Only with `--undo`: the stories and modes that your review had decided on                                            |
 
 The decision is saved even when `state`, `left`, and `approvalsWait` are `null`. Then the dashboard only didn't answer
 how the run stands now.
+
+### Ask people to review a run
+
+| Command                              | What it does                                                                       |
+| ------------------------------------ | ---------------------------------------------------------------------------------- |
+| `refracto reviewers`                 | Lists who reviews the newest run, or another one with `--run`, and what they said  |
+| `refracto reviewers add <people>`    | Asks people for their opinion. With `--required`, the run waits for their approval |
+| `refracto reviewers remove <people>` | Takes people out who haven't answered yet                                          |
+
+```sh
+refracto reviewers add "Lydia Bauer" mona@contoso.com --required --run 153
+```
+
+One approval is enough for a run, unless it has required reviewers. Then each of them has to approve every picture, and
+all approvals count from the last one on. Everyone decides for themselves: a run shows what others decided once you have
+answered, too.
+
+- When a required reviewer rejects something, the run stays rejected until they approve it. An optional reviewer can
+  reject a run without holding it up, and their approval counts like any other.
+- Someone who reviews a run without being asked counts as required.
+- The later runs of a pull request keep its reviewers. Each run on the main branch has its own.
+- To change whether a run waits for someone, use `reviewers add` again, with or without `--required`. When nobody is
+  left to wait for, the approvals count immediately.
+- Only people who can review the project can be asked, and only they can ask others. Nobody gets a message about it yet.
+
+With `--json`, each command prints the `run` and all its `reviewers`. Each has these fields:
+
+| Field                 | Meaning                                                                   |
+| --------------------- | ------------------------------------------------------------------------- |
+| `id`, `name`, `email` | Who it is. `email` can be `null`                                          |
+| `state`               | `waiting`, `approved`, or `rejected`                                      |
+| `answeredAt`          | When they answered, or `null`                                             |
+| `optional`            | Whether the run doesn't wait for them                                     |
+| `reason`              | Who asked them, such as `Asked by Lydia Bauer`, or `null` when nobody did |
 
 ### Comment on a run
 

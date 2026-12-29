@@ -1,7 +1,7 @@
 import { orderBy, uniqBy } from "es-toolkit"
 import type { Decision, RunRecord, RunReview, StoryResult } from "../../contracts/runRecord.ts"
 import type { Approver, Person } from "../model.ts"
-import { describePerson } from "./describeRun.ts"
+import { describePerson } from "./describePerson.ts"
 
 /** Lists everyone but this person who approved something in these runs, with their last approval. The last one comes first. */
 export function listPastApprovers(runs: readonly RunRecord[], me: Person): readonly Approver[] {
@@ -14,7 +14,11 @@ export function listPastApprovers(runs: readonly RunRecord[], me: Person): reado
   return uniqBy(orderBy(approvals, [({ approvedAt }) => Date.parse(approvedAt)], ["desc"]), ({ person }) => person.id)
 }
 
-function listApprovals({ earlyApprovals = [], review, results }: RunRecord): readonly RunReview[] {
+function listApprovals({ answers, earlyApprovals = [], review, results }: RunRecord): readonly RunReview[] {
+  if (answers) {
+    return [...earlyApprovals, ...answers.filter(({ verdict }) => verdict === "approved")]
+  }
+
   return review && approvesSomething(results) ? [...earlyApprovals, review] : earlyApprovals
 }
 

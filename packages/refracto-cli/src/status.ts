@@ -19,6 +19,7 @@ import { loadProjectConfig, type ResolvedConfig } from "./openProject.ts"
 import { describeDashboardRun, type OtherRun, type RunInDashboard } from "./otherRun.ts"
 import { findTextStream, print, printJson } from "./output.ts"
 import { listSteps } from "./review.ts"
+import { describeWaiting } from "./reviewers/describeReviewers.ts"
 import { drawStatus, type StatusView } from "./screens/drawStatus.ts"
 import type { NextCommand } from "./screens/page.ts"
 import { readTerminal } from "./terminal/readTerminal.ts"
@@ -103,6 +104,7 @@ export async function reportOtherRun(
     notes: dashboard
       ? [
           ...explainEnd(dashboard.outcome),
+          ...explainWait(standing, dashboard),
           `${isOver ? "See it" : "Review it"} in the dashboard: ${runAddress(dashboard.projectAddress, run.id)}`
         ]
       : await listFolder(run, standing, places),
@@ -138,6 +140,13 @@ async function listFolder(run: RunRecord, standing: Standing, places: PicturePla
   const hasPictures = stories.some(({ before, after }) => before !== null || after !== null)
 
   return hasPictures ? [`The pictures are in ${places.folder}.`] : []
+}
+
+/** Says whom a run waits for that this person has nothing left to decide on. */
+function explainWait({ left }: Standing, { outcome, reviewers }: NonNullable<OtherRun["dashboard"]>): string[] {
+  const waiting = left === 0 && outcome === "review" ? describeWaiting(reviewers) : null
+
+  return waiting ? [waiting] : []
 }
 
 /** Says why nobody has to review a run anymore. */

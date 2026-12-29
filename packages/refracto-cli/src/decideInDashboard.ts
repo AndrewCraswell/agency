@@ -10,7 +10,7 @@ import {
 } from "@better-apps/refracto/engine/gate"
 import { plural } from "@better-apps/refracto/plural"
 import type { ReviewSubmission, Verdict } from "@better-apps/refracto/review/model"
-import { uniq } from "es-toolkit"
+import { isEqual, uniq } from "es-toolkit"
 import {
   checkNames,
   findByName,
@@ -26,9 +26,10 @@ import { checkRules, countNewIssues, listNewIssues } from "./issues.ts"
 import { describeDashboardRun, repeatRun, type OtherRunFlags } from "./otherRun.ts"
 import { findTextStream, print, printJson } from "./output.ts"
 import { readProjectOfRun } from "./project/findRun.ts"
-import { loadDashboardRun } from "./project/loadDashboardRun.ts"
+import { loadDashboardRun, type DashboardRunRecord } from "./project/loadDashboardRun.ts"
 import { openDashboard, type DashboardProject, type ProjectQuestion } from "./project/openDashboard.ts"
 import { repeatOption, repeatProject } from "./repeatOption.ts"
+import { describeWaiting } from "./reviewers/describeReviewers.ts"
 import { drawDecision, type DecisionView } from "./screens/drawDecision.ts"
 import { systemKeys, type KeyStore } from "./signIn/keyStore.ts"
 import { findStanding, suggestStory } from "./status.ts"
@@ -110,15 +111,21 @@ export async function takeBackThere(
   keys: KeyStore = systemKeys
 ): Promise<void> {
   const open = await openRun(null, flags, keys)
-  const before = open.run.beforeReview?.results ?? {}
+  const before = new Map(open.run.results.map(({ key, decisions }) => [key, decisions]))
   await send(open, "review", { method: "DELETE", body: {} })
-  const changed = open.run.results.filter(({ key }) => key in before)
+  const after = await load(open)
+  // An optional reviewer who asked for changes decided on nothing, so nothing changes.
+  const changed = (after?.run ?? open.run).results.filter(({ key, decisions }) => !isEqual(before.get(key), decisions))
 
-  await report(open, {
-    title: "Took your review back",
-    stories: listModes(changed),
-    report: { takenBack: changed.map(({ key }) => key) }
-  })
+  await report(
+    open,
+    {
+      title: "Took your review back",
+      stories: listModes(changed),
+      report: { takenBack: changed.map(({ key }) => key) }
+    },
+    after
+  )
 }
 
 /** Whether a rejection changes something. Someone can take back only a part of it, so each part counts. */
@@ -297,11 +304,18 @@ async function send({ dashboard, run }: OpenRun, path: string, question: Project
   }
 }
 
+/** The decision is saved by now, so not knowing how the run stands is no reason to fail. */
+const load = ({ dashboard, run }: OpenRun) =>
+  wait("Getting the run", loadDashboardRun(dashboard, run.id)).catch(() => null)
+
 /** Says what was saved, and how the run stands now. */
-async function report(open: OpenRun, { title, stories, report: details }: Made): Promise<void> {
+async function report(
+  open: OpenRun,
+  { title, stories, report: details }: Made,
+  found?: DashboardRunRecord | null
+): Promise<void> {
   const { dashboard, json, options } = open
-  // The decision is saved by now, so not knowing how the run stands is no reason to fail.
-  const after = await wait("Getting the run", loadDashboardRun(dashboard, open.run.id)).catch(() => null)
+  const after = found === undefined ? await load(open) : found
   const run = after?.run ?? open.run
   const standing = after && findStanding(run)
 
@@ -313,7 +327,7 @@ async function report(open: OpenRun, { title, stories, report: details }: Made):
       ...details,
       run: { ...described, state: after?.outcome ?? null },
       left: standing?.left ?? null,
-      approvalsWait: after && holdsBackApprovals(run)
+      approvalsWait: after && (holdsBackApprovals(run) || run.results.some(({ heldApprovals }) => heldApprovals))
     })
   }
 
@@ -321,16 +335,19 @@ async function report(open: OpenRun, { title, stories, report: details }: Made):
     origin: describeOrigin(run, new Date()),
     title,
     stories,
-    notes: standing ? describeStanding(run, standing.left) : [],
+    notes: standing ? describeStanding(after, standing.left) : [],
     next: standing ? suggestStory(standing, options) : []
   }
 
   print(drawDecision(view, await readTerminal(findTextStream())))
 }
 
-function describeStanding(run: RunRecord, left: number): string[] {
+function describeStanding({ run, outcome, reviewers }: DashboardRunRecord, left: number): string[] {
+  const waiting = left === 0 && outcome === "review" ? describeWaiting(reviewers) : null
+
   return [
     left === 0 ? "Nothing left to review." : `${plural(left, "story", "stories")} left to review.`,
+    ...(waiting ? [waiting] : []),
     ...(holdsBackApprovals(run) ? ["Approvals only count once no story of this run is rejected or fails."] : [])
   ]
 }

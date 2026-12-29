@@ -7,7 +7,7 @@ import type { PicturePlaces } from "./exportPicture.ts"
 import { openProject } from "./openProject.ts"
 import { findTextStream } from "./output.ts"
 import { readProjectOfRun, readRunName } from "./project/findRun.ts"
-import { loadDashboardRun } from "./project/loadDashboardRun.ts"
+import { loadDashboardRun, type DashboardRunRecord } from "./project/loadDashboardRun.ts"
 import { openDashboard, picturesIn, type DashboardProject } from "./project/openDashboard.ts"
 import { repeatOption, repeatProject } from "./repeatOption.ts"
 import { systemKeys, type KeyStore } from "./signIn/keyStore.ts"
@@ -34,7 +34,7 @@ export interface OtherRun {
   /** The same for the newest run of the branch, when that one replaced this run. */
   newestOptions: string | null
   /** Null for a run that comes from the files on GitHub. */
-  dashboard: RunInDashboard | null
+  dashboard: (Pick<DashboardRunRecord, "reviewers"> & RunInDashboard) | null
 }
 
 export interface RunInDashboard {

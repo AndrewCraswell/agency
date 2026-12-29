@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vite-plus/test"
-import { gitBaselines } from "../adapters/gitBaselines.ts"
-import type { RecordStore } from "../contracts/recordStore.ts"
-import type { Decision, RunRecord } from "../contracts/runRecord.ts"
-import { memoryBranchFiles } from "../fixtures/memoryBranchFiles.ts"
-import { memoryRecords } from "../fixtures/memoryRecords.ts"
-import { createResult, createRun } from "../fixtures/results.ts"
+import type { Decision } from "../contracts/runRecord.ts"
+import { changedCards } from "../fixtures/changedCards.ts"
 import { saveFlakyMark, saveReview, takeReviewBack, type ReviewDecision } from "./decisions.ts"
 
-const folder = ".refracto/baselines"
 const ada = { name: "Ada", email: "ada@example.com" }
 const ben = { name: "Ben", email: "ben@example.com" }
 
@@ -19,47 +14,8 @@ const decide = (story: string, decision: Decision): ReviewDecision => ({
 
 const reviewBy = (reviewer: typeof ada, note = "") => ({ reviewer, submittedAt: "2026-01-02T00:00:00.000Z", note })
 
-/** A run on a branch of a repository where the pictures of a card and an icon changed. */
 async function prepare() {
-  const { commits, files } = memoryBranchFiles()
-  const records: RecordStore = { ...memoryRecords(), ...gitBaselines(files, { folder }) }
-
-  const run: RunRecord = {
-    ...createRun(
-      ["card", "icon"].map((storyId) =>
-        createResult({
-          key: `${storyId}/default`,
-          storyId,
-          baseline: { image: "old", violations: {} },
-          outcome: {
-            status: "captured",
-            visual: {
-              status: "changed",
-              image: "new",
-              baseline: "old",
-              comparison: { status: "unavailable" },
-              unstable: false
-            },
-            accessibility: { status: "off" },
-            content: null
-          }
-        })
-      )
-    ),
-    branch: "cards"
-  }
-
-  await records.saveRun(run)
-  await records.updateBaselines(
-    run,
-    run.results.map(({ key, baseline }) => ({ key, from: null, to: baseline }))
-  )
-
-  const readImages = async () => {
-    const { entries = {} } = (await records.loadBaselines(run)) ?? {}
-
-    return Object.fromEntries(Object.entries(entries).map(([key, { image }]) => [key.split("/")[0], image]))
-  }
+  const { commits, files, records, run, readImages } = await changedCards()
 
   return {
     commits,
