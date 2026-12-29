@@ -17,7 +17,7 @@ export interface ChangeView {
 export function drawChange({ title, items, next }: ChangeView, terminal: Terminal): string {
   const page = createPage(terminal)
   const { style } = page
-  const rows = items.map(({ name, detail }) => ({ name, details: [detail] }))
+  const rows = items.map(({ name, detail }) => ({ name, details: [detail], isWhole: true }))
 
   page.line()
   page.sentence(`${style.text(style.symbols.done, "good")} ${style.bold(title)}`)

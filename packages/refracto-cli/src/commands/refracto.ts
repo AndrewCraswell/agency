@@ -3,7 +3,7 @@ import { connect, login, logout, whoami } from "./account.ts"
 import { run } from "./capture.ts"
 import { failures } from "./failures.ts"
 import { accessibility, components, diff, open, pictures, runs, search } from "./looking.ts"
-import { people, projects, teams } from "./organization.ts"
+import { domains, organizations, people, projects, teams } from "./organization.ts"
 import { approve, flaky, ignore, reject, review, show, status } from "./reviewing.ts"
 import { init } from "./setup.ts"
 import { ci } from "./workflows.ts"
@@ -13,7 +13,7 @@ export const COMMAND_GROUPS = {
   Capture: { run, init },
   Review: { status, show, review, approve, reject, ignore, flaky },
   "Look around": { runs, accessibility, components, search, open, pictures, diff },
-  "Set up": { login, logout, whoami, connect, projects, teams, people, failures },
+  "Set up": { login, logout, whoami, connect, organizations, domains, projects, teams, people, failures },
   "For workflows": { ci }
 }
 
@@ -39,6 +39,8 @@ export const refracto = defineCommand({
     logout,
     whoami,
     connect,
+    organizations,
+    domains,
     projects,
     teams,
     people,

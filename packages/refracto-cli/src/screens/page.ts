@@ -47,6 +47,8 @@ export interface Page {
   line(this: void, left?: string, right?: string): void
   /** Adds a sentence, on as many lines as it needs. */
   sentence(this: void, text: string): void
+  /** Breaks something that people copy, such as an address. A file or another program gets it in one piece. */
+  split(this: void, text: string, room: number): readonly string[]
   heading(this: void, title: string, right?: string): void
   /**
    * Adds pictures next to each other, with lines of text to the right of the last one or from `textColumn` on. A line has
@@ -90,6 +92,7 @@ export function createPage(terminal: Terminal, { isTemporary = false } = {}): Pa
   }
 
   const line = (left = "", right = "") => add(align(left, right, width))
+  const split = (text: string, room: number) => (terminal.isInteractive ? wrap(text, room) : [text])
 
   return {
     style,
@@ -100,6 +103,7 @@ export function createPage(terminal: Terminal, { isTemporary = false } = {}): Pa
       return lines.length
     },
     line,
+    split,
     sentence(text) {
       for (const part of wrap(text, width)) {
         line(part)
@@ -162,8 +166,7 @@ export function createPage(terminal: Terminal, { isTemporary = false } = {}): Pa
         }
 
         // Nobody can copy a command that is cut.
-        const parts = terminal.isInteractive ? wrap(command, width - 2) : [command]
-        parts.forEach((part, index) => line(`${index === 0 ? sign : "  "}${style.bold(part)}`))
+        split(command, width - 2).forEach((part, index) => line(`${index === 0 ? sign : "  "}${style.bold(part)}`))
       }
     }
   }

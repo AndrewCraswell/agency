@@ -11,6 +11,7 @@ export type ErrorCode =
   | "folderNeeded"
   | "installFailed"
   | "invalidOption"
+  | "invitationEnded"
   | "namesNeeded"
   | "nodeModulesNeeded"
   | "notAllowed"

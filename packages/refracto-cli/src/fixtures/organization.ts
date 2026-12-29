@@ -4,6 +4,9 @@ import { memoryRecords } from "@better-apps/refracto/fixtures/memoryRecords"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
 import type {
   FirstRun,
+  NewOrganizationOptions,
+  OrganizationDetails,
+  OrganizationDomain,
   OrganizationPerson,
   ProjectChoice,
   ProjectSummary,
@@ -25,6 +28,10 @@ interface FakeProject extends ProjectSummary {
 }
 
 interface FakeOrganization {
+  details: OrganizationDetails
+  /** What someone can join. */
+  options: NewOrganizationOptions
+  joined: string[]
   projects: FakeProject[]
   /** What happens in the project "Shop" next. Null once it has pictures. */
   step: FirstRun["step"]
@@ -61,6 +68,15 @@ const createProject = (project: Partial<FakeProject> & Pick<FakeProject, "id" | 
   ...project
 })
 
+const createDomain = (name: string, domain: Partial<OrganizationDomain> = {}): OrganizationDomain => ({
+  name,
+  state: "waiting",
+  checkedAt: null,
+  record: { name: `_refracto.${name}`, value: "refracto-verification=k3v9x2m7" },
+  isShared: false,
+  ...domain
+})
+
 const createPerson = (person: Partial<OrganizationPerson> & Pick<OrganizationPerson, "id">): OrganizationPerson => ({
   name: null,
   email: null,
@@ -77,6 +93,18 @@ export function createOrganization() {
   const design = { id: "team-1", name: "Design" }
 
   const state: FakeOrganization = {
+    details: {
+      id: "contoso",
+      name: "Contoso",
+      domains: [
+        { name: "contoso.com", state: "verified", checkedAt: null, record: null, isShared: false },
+        createDomain("fabrikam.com", { state: "notFound", checkedAt: "2026-03-02T10:00:00Z" })
+      ],
+      newPeopleRole: "reviewer",
+      canChange: true
+    },
+    options: { invitation: null, organizations: [{ id: "fabrikam", name: "Fabrikam", peopleCount: 4 }] },
+    joined: [],
     projects: [
       createProject({
         id: "shop",
@@ -159,6 +187,30 @@ export function createOrganization() {
       me: null,
       findStorybook: async () => ({ state: "missing" })
     }),
+    loadOrganization: async () => state.details,
+    updateOrganization: async (next) => {
+      state.details = { ...state.details, ...next }
+    },
+    addDomain: async (name) => {
+      const domain = createDomain(name)
+      state.details = { ...state.details, domains: [...state.details.domains, domain] }
+
+      return domain
+    },
+    checkDomain: async (name) =>
+      name === "contoso.com" ? createDomain(name, { state: "verified", record: null }) : createDomain(name),
+    removeDomain: async (name) => {
+      state.details = { ...state.details, domains: state.details.domains.filter((domain) => domain.name !== name) }
+    },
+    loadNewOrganizationOptions: async (token) =>
+      token === null ? { ...state.options, invitation: null } : state.options,
+    createOrganization: async (name) => {
+      state.joined.push(name)
+
+      return { organizationId: "created" }
+    },
+    joinOrganization: async (id) => void state.joined.push(id),
+    acceptInvitation: async (token) => void state.joined.push(token),
     listProjects: async () => [
       {
         id: "contoso",

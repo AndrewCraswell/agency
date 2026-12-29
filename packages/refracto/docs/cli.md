@@ -32,8 +32,10 @@ commands come once their server part is there. The table marks them.
 
 | Action | Address | Server | Today | Planned command |
 |---|---|---|---|---|
-| Create an organization | `POST organizations` | Works | None | `organizations create <name>` |
-| Join an organization or accept an invitation | `POST organizations/:id/join`, `POST invitations/:id/accept` | No server yet | None | `organizations join [invitation]` |
+| Create an organization | `POST organizations` | Works | `organizations create <name>` | The same |
+| Join an organization or accept an invitation | `POST organizations/:id/join`, `POST invitations/:id/accept` | Works | `organizations join [name or link]` | The same |
+| See and change an organization's settings | `GET` and `PATCH organization` | Works | `organizations show`, `organizations edit` | The same |
+| See, add, check, and remove its email domains | `POST organization/domains`, `POST organization/domains/:name/check`, `DELETE organization/domains/:name` | Works | `domains`, `domains add`, `domains check`, `domains remove` | The same |
 | List and find projects, by team or by repository | `GET projects`, `GET projects/teams/:id` | Works | `projects`, `--find`, `--team` | The same |
 | Create a project | `POST projects`, `GET new-project` and the lists of repositories, Storybooks, and folders | Works | `projects create` | The same |
 | See the setup and the first run | `GET projects/:id/setup`, `GET projects/:id/first-run` | Works | `projects show` | The same |
@@ -394,7 +396,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Built |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Built. Taking a review back still has no server |
-| 8 | `teams` and `people`, then `projects` and `organizations` | `teams`, `people`, and `projects` are built |
+| 8 | `teams` and `people`, then `projects` and `organizations` | Built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
 
 `init` came with the onboarding, and is built.

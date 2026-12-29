@@ -37,6 +37,9 @@ export const ROLES = ["admin", "reviewer", "viewer"] as const
 
 export type Role = (typeof ROLES)[number]
 
+/** What people can do who join an organization by themselves. */
+export const NEW_PEOPLE_ROLES = ["reviewer", "viewer"] as const
+
 /** Who can open the projects that only a deleted team had. */
 export const OPENS_TO = ["admins", "everyone"] as const
 

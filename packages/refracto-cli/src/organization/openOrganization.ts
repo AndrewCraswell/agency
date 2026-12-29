@@ -1,7 +1,7 @@
 import { findClosestNames } from "@better-apps/refracto/closestNames"
 import { CommandError, type ErrorCode } from "@better-apps/refracto/commandError"
 import { z } from "zod"
-import { ROLES, type Role } from "../commands/sharedArguments.ts"
+import { NEW_PEOPLE_ROLES, ROLES, type Role } from "../commands/sharedArguments.ts"
 import { openDashboard, type DashboardProject, type ProjectQuestion } from "../project/openDashboard.ts"
 import type { KeyStore } from "../signIn/keyStore.ts"
 
@@ -51,6 +51,27 @@ const peopleSchema = z.object({
   canChange: z.boolean()
 })
 
+const domainSchema = z.object({
+  /** Such as `contoso.com`. */
+  name: z.string(),
+  state: z.enum(["verified", "waiting", "notFound"]),
+  checkedAt: z.string().nullable(),
+  /** What shows who the domain belongs to. Null once it is verified. */
+  record: z.object({ name: z.string(), value: z.string() }).nullable(),
+  /** Whether another organization has it, too. */
+  isShared: z.boolean()
+})
+
+const organizationSchema = placeSchema.extend({
+  domains: z.array(domainSchema),
+  newPeopleRole: z.enum(NEW_PEOPLE_ROLES),
+  canChange: z.boolean()
+})
+
+export type OrganizationDetails = z.infer<typeof organizationSchema>
+
+export type Domain = z.infer<typeof domainSchema>
+
 export type Team = z.infer<typeof teamsSchema>["teams"][number]
 
 export type TeamDetails = z.infer<typeof teamSchema>
@@ -62,11 +83,14 @@ export type Person = OrganizationPeople["people"][number]
 /** The organization of a project, and the way to ask about it. */
 export interface Organization {
   project: DashboardProject["project"]
+  readDetails(this: void): Promise<OrganizationDetails>
   listTeams(this: void): Promise<z.infer<typeof teamsSchema>>
   readTeam(this: void, id: string): Promise<TeamDetails>
   listPeople(this: void): Promise<OrganizationPeople>
   /** Changes something. Fails when it is gone. */
   change(this: void, path: string, question: ProjectQuestion): Promise<void>
+  /** Adds a domain, or looks for its record again. */
+  changeDomain(this: void, path: string, question: ProjectQuestion): Promise<Domain>
 }
 
 /** Opens the organization that has the project of this folder, or the one with this name or ID. */
@@ -88,10 +112,12 @@ export async function openOrganization(project: string | undefined, keys: KeySto
 
   return {
     project: dashboard.project,
+    readDetails: async () => dashboard.read(await ask("organization"), organizationSchema),
     listTeams: async () => dashboard.read(await ask("teams"), teamsSchema),
     readTeam: async (id) => dashboard.read(await ask(`teams/${encodeURIComponent(id)}`), teamSchema),
     listPeople: async () => dashboard.read(await ask("organization/people"), peopleSchema),
-    change: async (path, question) => void (await ask(path, question))
+    change: async (path, question) => void (await ask(path, question)),
+    changeDomain: async (path, question) => dashboard.read(await ask(path, question), domainSchema)
   }
 }
 

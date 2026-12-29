@@ -176,7 +176,9 @@ export async function showProject(
   const view = {
     title: firstLine(details.name),
     right: firstLine(details.organization.name),
-    groups: [{ name: "", rows: facts.map((fact) => ({ name: fact.name, details: [firstLine(fact.detail)] })) }],
+    groups: [
+      { name: "", rows: facts.map((fact) => ({ name: fact.name, details: [firstLine(fact.detail)], isWhole: true })) }
+    ],
     empty: "",
     next: isWaiting
       ? [{ command: `refracto projects setup ${shown}`, reason: "Open a pull request with the workflow" }]
@@ -342,7 +344,7 @@ export async function deleteProject(
 }
 
 /** The list has only the first few projects of each team, so this asks for the rest. */
-async function loadEverything({ read }: DashboardAccount): Promise<Organizations> {
+export async function loadEverything({ read }: DashboardAccount): Promise<Organizations> {
   const organizations = await read("/api/projects", organizationsSchema)
 
   const complete = async (team: z.infer<typeof teamSchema>) =>

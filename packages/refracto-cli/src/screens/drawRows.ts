@@ -13,6 +13,8 @@ export interface Row {
   details: readonly string[]
   /** What someone should know about it, such as that it waits for a review. */
   marks?: readonly { label: string; tone: Tone }[]
+  /** For something that people copy, such as an address. It goes on in the next line, because a part of it is no use. */
+  isWhole?: boolean
 }
 
 export type RowColumns = readonly number[]
@@ -30,7 +32,7 @@ export function measureRows(rows: readonly Row[]): RowColumns {
 }
 
 /** Draws each row on a line, or on two where there is too little room. */
-export function drawRows({ line, size, style, width }: Page, rows: readonly Row[], columns: RowColumns): void {
+export function drawRows({ line, size, split, style, width }: Page, rows: readonly Row[], columns: RowColumns): void {
   const fit = (text: string, room: number) => {
     const shown = cut(text, room, style.symbols.more)
 
@@ -44,11 +46,17 @@ export function drawRows({ line, size, style, width }: Page, rows: readonly Row[
   const isNarrow = size === "narrow" || room < Math.min(longest, FEWEST_NAME_COLUMNS)
 
   for (const row of rows) {
-    const { name, details, marks = [] } = row
+    const { name, details, marks = [], isWhole = false } = row
     const end = marks.map(({ label, tone }) => style.text(label, tone)).join(style.text(", ", "dim"))
 
     if (isNarrow) {
       line(style.bold(name))
+
+      if (isWhole) {
+        split(details.join(", "), width - GAP.length).forEach((part) => line(`${GAP}${style.text(part, "dim")}`))
+        continue
+      }
+
       const text = style.text(details.filter(Boolean).join(", "), "dim")
       const below = [end, details.some(Boolean) ? text : ""].filter(Boolean).join(GAP)
 

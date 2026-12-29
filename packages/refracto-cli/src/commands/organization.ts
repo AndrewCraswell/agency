@@ -1,7 +1,7 @@
 import { defineCommand as defineGroup } from "citty"
 import { defineCommand } from "../defineCommand.ts"
 import { readChoice } from "../readOption.ts"
-import { OPENS_TO, ORGANIZATION_OF, PROJECT_AUDIENCES, ROLES } from "./sharedArguments.ts"
+import { NEW_PEOPLE_ROLES, OPENS_TO, ORGANIZATION_OF, PROJECT_AUDIENCES, ROLES } from "./sharedArguments.ts"
 
 const TEAM = { type: "positional", required: true, description: "The name or ID of a team" } as const
 
@@ -21,6 +21,112 @@ const ROLE = {
 } as const
 
 const FIND = { type: "string", valueHint: "text", description: "Only those with this in their name" } as const
+
+const DOMAIN = {
+  type: "positional",
+  required: true,
+  description: "The part of email addresses after the @, such as contoso.com"
+} as const
+
+export const organizations = defineGroup({
+  meta: { description: "List your organizations, or see, create, join, and change one" },
+  default: "list",
+  subCommands: {
+    list: defineCommand({
+      description: "List the organizations that you are in, and those that you can join",
+      args: {},
+      run: async ({ args }) => {
+        const command = await import("../organization/organizations.ts")
+        await command.listOrganizations(args)
+      }
+    }),
+    show: defineCommand({
+      description: "See the settings of an organization",
+      args: { project: ORGANIZATION_OF },
+      run: async ({ args }) => {
+        const command = await import("../organization/organizations.ts")
+        await command.showOrganization(args)
+      }
+    }),
+    create: defineCommand({
+      description: "Create an organization, and become its first admin",
+      args: { name: { type: "positional", required: true, description: "What to call it" } },
+      run: async ({ args: { name, json } }) => {
+        const command = await import("../organization/organizations.ts")
+        await command.createOrganization(name, { json })
+      }
+    }),
+    join: defineCommand({
+      description: "Join an organization, or accept an invitation",
+      args: {
+        organization: {
+          type: "positional",
+          required: false,
+          description: "Its name, or the link from the email. Not needed when there is only one that you can join"
+        }
+      },
+      run: async ({ args: { organization, json } }) => {
+        const command = await import("../organization/organizations.ts")
+        await command.joinOrganization(organization, { json })
+      }
+    }),
+    edit: defineCommand({
+      description: "Change the name of an organization, or what new people can do",
+      args: {
+        name: { type: "string", valueHint: "name", description: "The new name" },
+        newPeople: {
+          type: "string",
+          valueHint: "role",
+          description: `The role of people who join by themselves: ${NEW_PEOPLE_ROLES.join(" or ")}`
+        },
+        project: ORGANIZATION_OF
+      },
+      run: async ({ args: { newPeople, ...args } }) => {
+        const command = await import("../organization/organizations.ts")
+        await command.editOrganization({ ...args, newPeople: readChoice("new-people", newPeople, NEW_PEOPLE_ROLES) })
+      }
+    })
+  }
+})
+
+export const domains = defineGroup({
+  meta: { description: "List the email domains whose people can join, or add, check, and remove them" },
+  default: "list",
+  subCommands: {
+    list: defineCommand({
+      description: "List the domains, and the records that they still need",
+      args: { project: ORGANIZATION_OF },
+      run: async ({ args }) => {
+        const command = await import("../organization/domains.ts")
+        await command.listDomains(args)
+      }
+    }),
+    add: defineCommand({
+      description: "Let everyone with an email address at a domain join",
+      args: { domain: DOMAIN, project: ORGANIZATION_OF },
+      run: async ({ args: { domain, ...args } }) => {
+        const command = await import("../organization/domains.ts")
+        await command.addDomain(domain, args)
+      }
+    }),
+    check: defineCommand({
+      description: "Look for the record of a domain again",
+      args: { domain: DOMAIN, project: ORGANIZATION_OF },
+      run: async ({ args: { domain, ...args } }) => {
+        const command = await import("../organization/domains.ts")
+        await command.checkDomain(domain, args)
+      }
+    }),
+    remove: defineCommand({
+      description: "Remove a domain. The people who joined with it stay",
+      args: { domain: DOMAIN, project: ORGANIZATION_OF },
+      run: async ({ args: { domain, ...args } }) => {
+        const command = await import("../organization/domains.ts")
+        await command.removeDomain(domain, args)
+      }
+    })
+  }
+})
 
 const ONE_PROJECT = {
   type: "positional",

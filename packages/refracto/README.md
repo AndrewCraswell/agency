@@ -61,40 +61,42 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 
 ## Commands
 
-| Command                          | What it does                                                                            |
-| -------------------------------- | --------------------------------------------------------------------------------------- |
-| `refracto`                       | Lists every command, or [what waits in your project](#see-what-waits-in-your-project)   |
-| `refracto init`                  | [Adds Refracto to a repository](../refracto-cli/README.md#add-refracto-to-a-repository) |
-| `refracto run`                   | Builds the Storybook, captures every story, and compares it with its baseline           |
-| `refracto run <stories>`         | Captures [only the stories you name](#capture-only-the-stories-you-name)                |
-| `refracto status`                | Says how the newest run stands                                                          |
-| `refracto status --run <run>`    | Says how [a run in the dashboard](#see-one-run-of-the-dashboard) stands                 |
-| `refracto runs`                  | Lists [the runs in the dashboard](#see-the-runs-in-the-dashboard)                       |
-| `refracto show <story>`          | Shows [everything about one story](#see-one-story)                                      |
-| `refracto accessibility [story]` | Lists [accessibility issues](#see-accessibility-issues) of the project or a story       |
-| `refracto components`            | Lists the [components](#see-the-components), or shows one                               |
-| `refracto search <text>`         | [Finds](#search) runs, components, stories, projects, and teams                         |
-| `refracto pictures [stories]`    | Saves [the pictures of a run](#save-the-pictures-of-a-run) as files                     |
-| `refracto review`                | Goes through the newest run in the terminal                                             |
-| `refracto approve <stories>`     | Approves images without asking. Use story IDs, such as `button--primary`, or `--all`    |
-| `refracto reject <stories>`      | Rejects images and new accessibility issues without asking                              |
-| `refracto ignore <stories>`      | Ignores new accessibility issues without asking. Needs a `--reason`                     |
-| `refracto flaky <stories>`       | Marks stories as [flaky](#flaky-stories)                                                |
-| `refracto open`                  | Opens the review app in the browser                                                     |
-| `refracto open <story>`          | Opens it with a story of the newest run                                                 |
-| `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red                 |
-| `refracto login`                 | [Signs in to the dashboard](#sign-in-from-a-terminal) with your browser                 |
-| `refracto logout`                | Signs out on this computer                                                              |
-| `refracto whoami`                | Says who is signed in                                                                   |
-| `refracto connect`               | [Connects your GitHub account](#connect-github), so you can approve                     |
-| `refracto projects`              | [Lists your projects](#manage-projects), or shows, creates, and changes one             |
-| `refracto teams`                 | [Lists the teams](#manage-teams-and-people), or shows, creates, and changes one         |
-| `refracto people`                | [Lists the people](#manage-teams-and-people), or invites, changes, and removes them     |
-| `refracto failures`              | Lists the stories that [already fail on main](#stories-that-already-fail-on-main)       |
-| `refracto failures record`       | Records them, so that they don't block other branches                                   |
-| `refracto ci build`              | Only builds the Storybook, into `.refracto/storybook`                                   |
-| `refracto ci parts`              | Says how to share a run between [several machines](#use-it-in-ci)                       |
-| `refracto ci merge`              | Joins what these machines captured                                                      |
+| Command                          | What it does                                                                                              |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `refracto`                       | Lists every command, or [what waits in your project](#see-what-waits-in-your-project)                     |
+| `refracto init`                  | [Adds Refracto to a repository](../refracto-cli/README.md#add-refracto-to-a-repository)                   |
+| `refracto run`                   | Builds the Storybook, captures every story, and compares it with its baseline                             |
+| `refracto run <stories>`         | Captures [only the stories you name](#capture-only-the-stories-you-name)                                  |
+| `refracto status`                | Says how the newest run stands                                                                            |
+| `refracto status --run <run>`    | Says how [a run in the dashboard](#see-one-run-of-the-dashboard) stands                                   |
+| `refracto runs`                  | Lists [the runs in the dashboard](#see-the-runs-in-the-dashboard)                                         |
+| `refracto show <story>`          | Shows [everything about one story](#see-one-story)                                                        |
+| `refracto accessibility [story]` | Lists [accessibility issues](#see-accessibility-issues) of the project or a story                         |
+| `refracto components`            | Lists the [components](#see-the-components), or shows one                                                 |
+| `refracto search <text>`         | [Finds](#search) runs, components, stories, projects, and teams                                           |
+| `refracto pictures [stories]`    | Saves [the pictures of a run](#save-the-pictures-of-a-run) as files                                       |
+| `refracto review`                | Goes through the newest run in the terminal                                                               |
+| `refracto approve <stories>`     | Approves images without asking. Use story IDs, such as `button--primary`, or `--all`                      |
+| `refracto reject <stories>`      | Rejects images and new accessibility issues without asking                                                |
+| `refracto ignore <stories>`      | Ignores new accessibility issues without asking. Needs a `--reason`                                       |
+| `refracto flaky <stories>`       | Marks stories as [flaky](#flaky-stories)                                                                  |
+| `refracto open`                  | Opens the review app in the browser                                                                       |
+| `refracto open <story>`          | Opens it with a story of the newest run                                                                   |
+| `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red                                   |
+| `refracto login`                 | [Signs in to the dashboard](#sign-in-from-a-terminal) with your browser                                   |
+| `refracto logout`                | Signs out on this computer                                                                                |
+| `refracto whoami`                | Says who is signed in                                                                                     |
+| `refracto connect`               | [Connects your GitHub account](#connect-github), so you can approve                                       |
+| `refracto organizations`         | [Lists your organizations](#manage-organizations), or shows, creates, joins, and changes one              |
+| `refracto domains`               | [Lists the email domains](#manage-organizations) whose people can join, or adds, checks, and removes them |
+| `refracto projects`              | [Lists your projects](#manage-projects), or shows, creates, and changes one                               |
+| `refracto teams`                 | [Lists the teams](#manage-teams-and-people), or shows, creates, and changes one                           |
+| `refracto people`                | [Lists the people](#manage-teams-and-people), or invites, changes, and removes them                       |
+| `refracto failures`              | Lists the stories that [already fail on main](#stories-that-already-fail-on-main)                         |
+| `refracto failures record`       | Records them, so that they don't block other branches                                                     |
+| `refracto ci build`              | Only builds the Storybook, into `.refracto/storybook`                                                     |
+| `refracto ci parts`              | Says how to share a run between [several machines](#use-it-in-ci)                                         |
+| `refracto ci merge`              | Joins what these machines captured                                                                        |
 
 - `run --build-dir <folder>` uses a Storybook that is already built.
 - `run --workers <count>` sets how many stories to capture at once.
@@ -505,6 +507,30 @@ With `--json`, they print the same fields as for a run on your computer, and the
 
 The decision is saved even when `state`, `left`, and `approvalsWait` are `null`. Then the dashboard only didn't answer
 how the run stands now.
+
+### Manage organizations
+
+| Command                                | What it does                                                         |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| `refracto organizations`               | Lists the organizations that you are in, and those that you can join |
+| `refracto organizations create <name>` | Creates one. You become its first admin                              |
+| `refracto organizations join [name]`   | Joins one that is open to your email address                         |
+| `refracto organizations join <link>`   | Accepts an invitation, with the link from the email                  |
+| `refracto organizations show`          | Shows its settings                                                   |
+| `refracto organizations edit`          | Changes its name with `--name`, or the role of new people            |
+| `refracto domains`                     | Lists its email domains, and the records that they still need        |
+| `refracto domains add <domain>`        | Lets everyone with an address there join, once the record is found   |
+| `refracto domains check <domain>`      | Looks for the record again                                           |
+| `refracto domains remove <domain>`     | Removes a domain. The people who joined with it stay                 |
+
+`show`, `edit`, and the commands for domains are about the organization that has the project of this folder. In another
+folder, `--project` names one of its projects. Only admins can change something.
+
+`edit --new-people` takes `reviewer` or `viewer`, for the people who join by themselves. Put the link of an invitation
+in quotes, because it can have signs that your terminal understands in another way.
+
+`organizations --json` has the `organizations` that you are in and those that you `canJoin`. `domains --json` has the
+`state` of each domain, which is `verified`, `waiting`, or `notFound`, and the `record` to add until it is verified.
 
 ### Manage projects
 

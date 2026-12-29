@@ -20,7 +20,11 @@ const view: GroupsView = {
         { name: "Folder", details: ["packages/web"] },
         { name: "Open to", details: ["Design, Web platform"] },
         { name: "Setup", details: ["Waits for its workflow"] },
-        { name: "Address", details: ["https://app.refracto.dev/projects/k3v9x2m7q4w8r1t6y5z0"] }
+        {
+          name: "Address",
+          details: ["https://app.refracto.dev/projects/k3v9x2m7q4w8r1t6y5z0"],
+          isWhole: true
+        }
       ]
     }
   ],
