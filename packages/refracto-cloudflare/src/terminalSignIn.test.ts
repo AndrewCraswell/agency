@@ -46,7 +46,12 @@ const forge: RepositoryHost = {
   address: "forge.example",
   readAccess: async () => ({ canRead: false, canPush: false, isPrivate: true }),
   checkProof: async () => null,
-  files: () => ({ list: async () => [], read: async () => "", commit: async () => ({ isSaved: true }) }),
+  files: () => ({
+    list: async () => [],
+    read: async () => "",
+    findNewestCommit: async () => null,
+    commit: async () => ({ isSaved: true, commit: "abc" })
+  }),
   findPullRequests: async () => new Map(),
   proposals: () => ({ find: async () => null, open: async () => ({ kind: "branchRefused" }) }),
   workflowRuns: () => {

@@ -104,6 +104,23 @@ export async function rejectThere(
   })
 }
 
+/** Takes everything back that this person said about a run in the dashboard, so that it waits for a review again. */
+export async function takeBackThere(
+  flags: OtherRunFlags & Pick<DecisionFlags, "json">,
+  keys: KeyStore = systemKeys
+): Promise<void> {
+  const open = await openRun(null, flags, keys)
+  const before = open.run.beforeReview?.results ?? {}
+  await send(open, "review", { method: "DELETE", body: {} })
+  const changed = open.run.results.filter(({ key }) => key in before)
+
+  await report(open, {
+    title: "Took your review back",
+    stories: listModes(changed),
+    report: { takenBack: changed.map(({ key }) => key) }
+  })
+}
+
 /** Whether a rejection changes something. Someone can take back only a part of it, so each part counts. */
 function isRejectionOpen(result: StoryResult): boolean {
   const parts: readonly ReviewPart[] = ["image", "violations"]
@@ -171,7 +188,8 @@ export async function markFlakyThere(
 
 /** Opens a run that someone can decide on. GitHub's own files are no help here, so this always needs a sign-in. */
 async function openRun(
-  names: readonly string[],
+  /** Null for a command that is about the whole run. */
+  names: readonly string[] | null,
   { run: name, project, all = false, json = false }: DecisionFlags & OtherRunFlags,
   keys: KeyStore
 ): Promise<OpenRun> {
@@ -191,7 +209,10 @@ async function openRun(
     })
   }
 
-  checkNames(names, {}, typed)
+  if (names) {
+    checkNames(names, {}, typed)
+  }
+
   const dashboard = await openDashboard(project ?? readProjectOfRun(name), keys)
   const { run, outcome, replacedBy } = await wait("Getting the run", loadDashboardRun(dashboard, name))
 

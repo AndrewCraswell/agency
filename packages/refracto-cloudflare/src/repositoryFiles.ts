@@ -24,6 +24,7 @@ export function openRepositoryFiles(
   return {
     list: async (branch, folder) => (await open()).list(branch, folder),
     read: async (file) => (await open()).read(file),
+    findNewestCommit: async (branch) => (await open()).findNewestCommit(branch),
     commit: async (change) => (await open()).commit(change)
   }
 }

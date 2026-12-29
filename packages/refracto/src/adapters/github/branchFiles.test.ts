@@ -18,6 +18,8 @@ async function startFakeGithub() {
   const branches = new Map<string, Map<string, string>>()
   /** Every content that was ever committed. Git keeps the old ones too. */
   const blobs = new Map<string, string>()
+  const newest = new Map<string, string>()
+  let commits = 0
   const shaOf = (content: string) => createHash("sha1").update(content).digest("hex")
 
   const server = createServer(async (request, response) => {
@@ -33,6 +35,9 @@ async function startFakeGithub() {
     } else if (path.startsWith("git/blobs/")) {
       const content = blobs.get(path.slice("git/blobs/".length))
       send(content === undefined ? 404 : 200, content ?? { message: "Not Found" })
+    } else if (path.startsWith("git/ref/heads/")) {
+      const commit = newest.get(path.slice("git/ref/heads/".length))
+      send(commit ? 200 : 404, commit ? { object: { sha: commit } } : { message: "Not Found" })
     } else if (method === "PUT") {
       const body = z
         .object({ branch: z.string(), content: z.string(), sha: z.string().optional(), message: z.string() })
@@ -47,7 +52,9 @@ async function startFakeGithub() {
         const content = Buffer.from(body.content!, "base64").toString()
         blobs.set(shaOf(content), content)
         branches.set(body.branch!, files.set(path, content))
-        send(200, {})
+        const commit = shaOf(`commit ${(commits += 1)}`)
+        newest.set(body.branch, commit)
+        send(200, { commit: { sha: commit } })
       }
     } else {
       const files = [...(branches.get(searchParams.get("ref") ?? "") ?? [])]

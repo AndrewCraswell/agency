@@ -8,7 +8,7 @@ import { hashBytes } from "@better-apps/refracto/hash"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
 import { PNG } from "pngjs"
 import { expect, it } from "vite-plus/test"
-import { approveThere, ignoreThere, markFlakyThere, rejectThere } from "./decideInDashboard.ts"
+import { approveThere, ignoreThere, markFlakyThere, rejectThere, takeBackThere } from "./decideInDashboard.ts"
 import { prepareProject } from "./fixtures/dashboard.ts"
 
 const draw = (width: number) => PNG.sync.write(new PNG({ width, height: 20 }))
@@ -299,4 +299,38 @@ it.each([
   dashboard.answers.set(`/projects/shop/api/runs/${buttons.id}/review`, { status, body: { message: "No.", code } })
 
   await expect(approveThere(["button--primary"], here, keys)).rejects.toMatchObject({ message: "No.", code, next })
+})
+
+it("takes a whole review back, and says what waits again", async () => {
+  const { keys, read, loadBaselines, loadRun } = await prepare()
+  await approveThere(["button--primary/light"], here, keys)
+  await rejectThere(["input--error"], { ...here, note: "Too red" }, keys)
+  await approveThere(["button--primary/dark"], here, keys)
+
+  const text = await read(() => takeBackThere(here, keys))
+  expect(text).toContain("Took your review back")
+  expect(text).toMatch(/button--primary +light, dark/)
+  expect(text).toContain("2 stories left to review.")
+
+  expect(await loadRun()).toMatchObject({ review: null })
+  expect(await loadBaselines()).toMatchObject({
+    "button--primary/light": { image: hashBytes(old) },
+    "button--primary/dark": { image: hashBytes(old) }
+  })
+})
+
+it("tells a script what was taken back, and why it can’t be", async () => {
+  const { keys, read } = await prepare()
+  await approveThere(["button--primary/dark"], here, keys)
+
+  expect(JSON.parse(await read(() => takeBackThere({ ...here, json: true }, keys)))).toMatchObject({
+    takenBack: ["button--primary/dark"],
+    run: { id: buttons.id, state: "review" },
+    left: 2
+  })
+
+  await expect(takeBackThere(here, keys)).rejects.toMatchObject({
+    code: "decisionRefused",
+    message: "This run has no review that you can take back."
+  })
 })

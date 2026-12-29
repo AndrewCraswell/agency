@@ -118,7 +118,6 @@ isn't available.
 | Inviting someone who can't open the project | Not reachable, because nobody can be found | WorkOS's invitations |
 | Required and optional reviewers | A run has one reviewer. Choosing another says that it isn't available. Anyone with the files can approve | Better Apps has no approvals module, so write one with `defineFeature`: who has to approve, who did, and when an approval expires |
 | Rules for who has to review what | The Settings page says that they aren't available. The demo saves them, and only the number of approvals has an effect there | Work out who is asked from the rules and what changed, when a run arrives |
-| Changing a review after it was submitted | A message says that it isn't available | Keep the baselines from before the review, so that they can come back |
 | Reminding a reviewer | Not reachable, because there is nobody to remind | The same email as below |
 
 ### Inbox and email

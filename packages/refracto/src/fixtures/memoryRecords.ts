@@ -74,6 +74,8 @@ export function memoryRecords(
         createdAt: current?.createdAt ?? new Date().toISOString(),
         entries: Object.fromEntries(entries)
       })
+
+      return null
     }
   }
 }

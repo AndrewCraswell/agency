@@ -50,9 +50,10 @@ export function gitBaselines(files: BranchFiles, { folder, mainBranch = "main" }
 
       return pickPreviousManifests(await Promise.all(listed.map(readManifest)), environment)
     },
-    async updateBaselines({ branch, environment }, changes) {
+    findNewestCommit: ({ branch }) => files.findNewestCommit(branch),
+    async updateBaselines({ branch, environment }, changes, { takesBack = false } = {}) {
       if (changes.length === 0) {
-        return
+        return null
       }
 
       checkBranch(branch, mainBranch)
@@ -65,12 +66,12 @@ export function gitBaselines(files: BranchFiles, { folder, mainBranch = "main" }
           branch,
           path: pathOf(environment.id),
           text: formatManifest(manifest),
-          message: describeCommit(changes),
+          message: takesBack ? `Take back ${plural(changes.length, "approval")} in Refracto` : describeCommit(changes),
           replaces: file && file.version
         })
 
         if (result.isSaved) {
-          return
+          return result.commit
         }
 
         if (attempt === ATTEMPTS) {

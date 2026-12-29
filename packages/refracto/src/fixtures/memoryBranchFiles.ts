@@ -6,6 +6,7 @@ export function memoryBranchFiles() {
   /** The content of every version, because git keeps the old ones too. */
   const contents = new Map<string, string>()
   const commits: string[] = []
+  const newest = new Map<string, string>()
 
   const files: BranchFiles = {
     async list(branch, folder) {
@@ -13,6 +14,7 @@ export function memoryBranchFiles() {
         path.slice(0, path.lastIndexOf("/")) === folder ? [{ path, version }] : []
       )
     },
+    findNewestCommit: async (branch) => newest.get(branch) ?? null,
     read: async ({ version }) => contents.get(version)!,
     async commit({ branch, path, text, message, replaces }) {
       const versions = branches.get(branch) ?? new Map<string, string>()
@@ -26,7 +28,10 @@ export function memoryBranchFiles() {
       branches.set(branch, versions.set(path, version))
       commits.push(`${branch}: ${message}`)
 
-      return { isSaved: true }
+      const commit = `commit-${commits.length}`
+      newest.set(branch, commit)
+
+      return { isSaved: true, commit }
     }
   }
 

@@ -13,6 +13,7 @@ import {
   saveDecisions,
   saveFlakyMark,
   saveReview,
+  takeReviewBack,
   withoutHeldApprovals,
   type Checkout,
   type ReviewDecision
@@ -153,7 +154,11 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       ...(await Promise.all(runs.map((run) => summarizeForReview(run, me, findPicture))))
     ]
 
-    const replaced = findReplacedRuns(summaries)
+    const commits = new Map(runs.map((run) => [run.id, run.decisionCommits]))
+
+    const replaced = findReplacedRuns(
+      summaries.map((run) => ({ ...run, commit: run.commit.id, decisionCommits: commits.get(run.id) }))
+    )
 
     return summaries.map((run) => (replaced.has(run.id) ? { ...run, outcome: "replaced" as const } : run))
   }
@@ -178,9 +183,10 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     // Every run that is newer than a listed one is in the list, too.
     const newest = listed.some(({ id }) => id === run.id) ? null : await records.findNewestRun(run.branch)
 
-    const others = [...listed, ...(newest ? [newest] : [])].map(({ id, branch, startedAt }) => ({
+    const others = [...listed, ...(newest ? [newest] : [])].map(({ id, branch, commit, startedAt }) => ({
       id,
       branch,
+      commit,
       startedAt,
       outcome: "unchanged" as const
     }))
@@ -420,7 +426,12 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         await saveReview(records, run, decisions, review, checkout)
       }
     },
-    withdrawReview: async () => notImplemented("changedReviews"),
+    async withdrawReview(runId) {
+      const run = await findRunToChange(runId)
+      // Without its review, the run would wait again. So the same runs replace it as before the review.
+      await refuseOutdated(run, "review")
+      await takeReviewBack(records, run, options.me, await readCheckout(run))
+    },
     findBranches: async () => notImplemented("startRun"),
     startRun: async () => notImplemented("startRun"),
     openStartPullRequest: async () => notImplemented("startRun"),

@@ -95,7 +95,7 @@ export async function describeRun(
     notCaptured: describeNotCaptured(run),
     progress: null,
     failure: null,
-    canChangeReview: run.review !== null,
+    canChangeReview: run.beforeReview !== undefined && !run.isClosed,
     isFirst: isFirstRun(run)
   }
 }

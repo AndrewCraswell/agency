@@ -126,10 +126,11 @@ const forge: RepositoryHost = {
   files: (_token, repository) => ({
     list: async () => [],
     read: async () => "",
+    findNewestCommit: async () => null,
     async commit() {
       commits.push(repository)
 
-      return { isSaved: true }
+      return { isSaved: true, commit: `commit-${commits.length}` }
     }
   }),
   findPullRequests: async () => new Map(),

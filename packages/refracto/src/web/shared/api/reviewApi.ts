@@ -240,7 +240,7 @@ export const reviewApi = createApi({
     }),
     withdrawReview: build.mutation<void, string>({
       query: (runId) => ({ url: `/runs/${runId}/review`, method: "DELETE", body: {} }),
-      invalidatesTags: ["Runs"]
+      invalidatesTags: ["Accessibility", "Components", "Conversations", "Runs"]
     }),
     findBranches: build.query<readonly Branch[], string>({
       query: (text) => ({ url: "/branches", params: text ? { text } : undefined })

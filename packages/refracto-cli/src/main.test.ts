@@ -104,6 +104,8 @@ it("marks a story as flaky, and takes the mark off", async () => {
 
   expect((await project.refracto("flaky")).output).toContain("Name the stories to decide on")
   expect((await project.refracto("reject", "chart", "--note", "No")).output).toContain("--note needs --run")
+  expect((await project.refracto("approve", "--undo")).output).toContain("--undo needs --run")
+  expect((await project.refracto("reject", "chart", "--undo", "--run", "1")).output).toContain("your whole review")
 })
 
 it("leaves out only the stories that look different when approving everything after a browser upgrade", async () => {

@@ -518,6 +518,11 @@ Each command adds one commit to the pull request's branch, in your name. So name
 - While a story of the run is rejected or fails, approvals are saved, but they don't count yet.
 - Nobody can decide on a run that a newer one replaced, or whose pull request is merged or closed.
 
+`refracto approve --undo --run 153` takes your whole review of a run back, and `refracto reject --undo` does the same.
+It puts the pictures from before your review back with a commit of its own, and the run waits for a review again. You
+can only do that while nobody else has committed to the branch since, and until someone else reviews the run. In the
+dashboard, this is **Change your review**.
+
 With `--json`, they print the same fields as for a run on your computer, and these:
 
 | Field           | Meaning                                                                                      |
@@ -525,6 +530,7 @@ With `--json`, they print the same fields as for a run on your computer, and the
 | `run`           | The `id`, `state`, `pullRequest`, `replacedBy`, and `address` of the run, after the decision |
 | `left`          | How many stories still need a decision or a fix                                              |
 | `approvalsWait` | Whether approvals don't count yet, because a story is rejected or fails                      |
+| `takenBack`     | Only with `--undo`: the stories and modes that your review had decided on                    |
 
 The decision is saved even when `state`, `left`, and `approvalsWait` are `null`. Then the dashboard only didn't answer
 how the run stands now.

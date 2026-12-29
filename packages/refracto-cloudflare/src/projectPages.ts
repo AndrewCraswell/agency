@@ -213,6 +213,10 @@ export function openProject(options: ProjectOptions): ProjectPages {
           await checkRun(id)
           await source.submitReview(id, submission)
         },
+        async withdrawReview(id) {
+          await checkRun(id)
+          await source.withdrawReview(id)
+        },
         async setFlaky(id, storyIds, isFlaky) {
           await checkRun(id)
           await source.setFlaky(id, storyIds, isFlaky)

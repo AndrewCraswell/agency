@@ -76,7 +76,7 @@ project of the organization to find them.
 | Approve pictures | `POST runs/:id/review` | Works | `accept`, on this computer | `approve <stories>`, `--all` |
 | Reject pictures | `POST runs/:id/review` | Works | `reject`, on this computer | `reject <stories>`, `--all` |
 | Ignore an accessibility issue with a reason | `POST runs/:id/review` | Works | `ignore`, on this computer | `ignore <story> --rule --reason` |
-| Take a review back | `DELETE runs/:id/review` | No server yet | None | `approve --undo`, `reject --undo` |
+| Take a review back | `DELETE runs/:id/review` | Works | `approve --undo`, `reject --undo` | The same |
 | Mark as flaky, or not | `PUT runs/:id/flaky-stories` | Works, except on main | None | `flaky <stories>`, `--off` |
 | Record what already fails on main | Not in the dashboard | Not needed | `accept --failures` | `failures record`, `failures` |
 | Add, remove, or remind a reviewer | `runs/:id/reviewers/:person` | No server yet | None | `reviewers add`, `remove`, `remind` |
@@ -396,10 +396,10 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 4 | The server part of signing in from a terminal, and its pages | Built |
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Built |
-| 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Built. Taking a review back still has no server |
+| 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Built, with `--undo` to take a review back |
 | 8 | `teams` and `people`, then `projects` and `organizations` | Built |
 | 9 | `runs start`, `runs again`, `settings`, and `settings set` | Built |
-| 10 | `comments`, `reviewers`, `inbox`, taking a review back, `settings rules`, and `settings emails` | Waits for their server parts, which nobody has started |
+| 10 | `comments`, `reviewers`, `inbox`, `settings rules`, and `settings emails` | Waits for their server parts, which nobody has started |
 
 `init` came with the onboarding, and is built.
 

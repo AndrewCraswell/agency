@@ -11,6 +11,8 @@ const change = {
   replaces: null
 }
 
+const saved = { isSaved: true, commit: expect.stringMatching(/\w/) }
+
 async function findFile(files: BranchFiles, path = change.path): Promise<BranchFile> {
   const listed = await files.list(change.branch, FOLDER)
 
@@ -28,7 +30,7 @@ export function testBranchFiles(name: string, createFiles: () => Promise<BranchF
 
       expect(await files.list(change.branch, FOLDER)).toEqual([])
 
-      expect(await files.commit({ ...change, text: "Größe ✓" })).toEqual({ isSaved: true })
+      expect(await files.commit({ ...change, text: "Größe ✓" })).toEqual(saved)
       await files.commit({ ...change, path: `${FOLDER}/two.json`, text: "second" })
 
       const listed = await files.list(change.branch, FOLDER)
@@ -43,7 +45,7 @@ export function testBranchFiles(name: string, createFiles: () => Promise<BranchF
       await files.commit(change)
       const { version } = await findFile(files)
 
-      expect(await files.commit({ ...change, text: "second", replaces: version })).toEqual({ isSaved: true })
+      expect(await files.commit({ ...change, text: "second", replaces: version })).toEqual(saved)
 
       for (const replaces of [version, null]) {
         expect(await files.commit({ ...change, text: "too late", replaces })).toEqual({
@@ -53,6 +55,19 @@ export function testBranchFiles(name: string, createFiles: () => Promise<BranchF
       }
 
       expect(await files.read(await findFile(files))).toBe("second")
+    })
+
+    it("finds the newest commit of a branch", async () => {
+      const files = await createFiles()
+
+      expect(await files.findNewestCommit(change.branch)).toBeNull()
+
+      const first = await files.commit(change)
+      expect(first).toEqual({ isSaved: true, commit: await files.findNewestCommit(change.branch) })
+
+      await files.commit({ ...change, path: `${FOLDER}/two.json` })
+      expect(first).not.toEqual({ isSaved: true, commit: await files.findNewestCommit(change.branch) })
+      expect(await files.findNewestCommit("feature/cards")).toBeNull()
     })
 
     it("still reads the version that it listed after the file has changed", async () => {

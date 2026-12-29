@@ -7,13 +7,18 @@ const NOT_FOUND = 404
 /** GitHub's answers when the file isn't the one that the change started from. */
 const CONFLICTS = new Set([409, 422])
 
+const savedSchema = z.object({ commit: z.object({ sha: z.string() }) })
 const folderSchema = z.array(z.object({ name: z.string(), sha: z.string() }))
 
-const addressOf = (path: string) =>
-  `contents/${path
+const refSchema = z.object({ object: z.object({ sha: z.string() }) })
+
+const encodePath = (path: string) =>
+  path
     .split("/")
     .flatMap((part) => (part ? [encodeURIComponent(part)] : []))
-    .join("/")}`
+    .join("/")
+
+const addressOf = (path: string) => `contents/${encodePath(path)}`
 
 /** Reads and commits files through GitHub. A file's version is the hash that git gives its content. */
 export function githubBranchFiles(options: GithubApiOptions): BranchFiles {
@@ -40,6 +45,17 @@ export function githubBranchFiles(options: GithubApiOptions): BranchFiles {
 
       return response.text()
     },
+    async findNewestCommit(branch) {
+      const response = await send(`git/ref/heads/${encodePath(branch)}`)
+
+      if (response.status === NOT_FOUND) {
+        return null
+      }
+
+      await checkAnswer(response)
+
+      return refSchema.parse(await response.json()).object.sha
+    },
     async commit({ branch, path, text, message, replaces }) {
       const response = await send(addressOf(path), {
         method: "PUT",
@@ -57,7 +73,7 @@ export function githubBranchFiles(options: GithubApiOptions): BranchFiles {
 
       await checkAnswer(response)
 
-      return { isSaved: true }
+      return { isSaved: true, commit: savedSchema.parse(await response.json()).commit.sha }
     }
   }
 }

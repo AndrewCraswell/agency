@@ -232,7 +232,9 @@ const part = z.object({
     pullRequest: z.never("Only the service that has the repository knows the pull request.").optional(),
     earlyApprovals: approval,
     isClosed: z.never("Only the dashboard says that a pull request is closed.").optional(),
-    review: z.null()
+    review: z.null(),
+    beforeReview: z.never("A part has no review.").optional(),
+    decisionCommits: z.never("A part has no decisions.").optional()
   }),
   captures: savedCapturesSchema.nullable()
 })
