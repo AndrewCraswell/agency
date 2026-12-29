@@ -589,7 +589,7 @@ refracto notifications read 3f2a1c 3f29e0
 ```
 
 The list shows a short name for each, such as `3f2a1c`. It is the end of the ID, and it stays the same when something
-new arrives.
+new arrives. Of a long comment, it shows only the start. `--json` has everything.
 
 With `--json`, the list has these fields:
 

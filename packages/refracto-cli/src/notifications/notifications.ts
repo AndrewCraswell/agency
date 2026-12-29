@@ -155,7 +155,7 @@ function describeForScripts(notification: Notification, account: DashboardAccoun
 
 /** Other people wrote it, so nothing in it may control the terminal. */
 function describeOnScreen(notification: Notification, now: Date): NotificationOnScreen {
-  const { about, createdAt, isUnread, project, text } = notification
+  const { createdAt, isUnread, kind, text } = notification
 
   return {
     name: firstLine(shortNameOf(notification)),
@@ -163,7 +163,7 @@ function describeOnScreen(notification: Notification, now: Date): NotificationOn
     age: describeAge(createdAt, now),
     isNew: isUnread,
     text: text === null ? null : cleanText(text).replaceAll(/[\s\p{Cc}]+/gu, " "),
-    details: [about, project.name].map(firstLine)
+    isTitle: kind === "review"
   }
 }
 

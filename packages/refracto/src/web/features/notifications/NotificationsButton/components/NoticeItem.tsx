@@ -29,7 +29,8 @@ export function NoticeItem({ notice, age, onLeave }: NoticeItemProps) {
   const { link: coverLink } = useCoverLinkStyles()
   const save = useSave()
   const [markNoticesRead] = useMarkNoticesReadMutation()
-  const { id, by, kind, text, about, project, run, conversation, isUnread } = notice
+  const { id, by, kind, text, project, run, conversation, isUnread } = notice
+  const isTitle = kind === "review"
 
   const markRead = () => save("This wasn’t marked as read", () => markNoticesRead({ id }).unwrap())
 
@@ -50,7 +51,6 @@ export function NoticeItem({ notice, age, onLeave }: NoticeItemProps) {
 
   // Another project loads the app again, so that nothing of this one stays in its memory.
   const link = project.isOpen ? inApp : { href: inProject(project.id, inApp.href), onClick: handleOpen }
-  const details = [age, about, project.name].filter(Boolean).join(", ")
 
   return (
     <ListItem className={classes.item}>
@@ -59,8 +59,12 @@ export function NoticeItem({ notice, age, onLeave }: NoticeItemProps) {
         <Link {...link} className={coverLink}>
           <Body1 className={mergeClasses(isUnread && classes.unread)}>{describeEvent(notice)}</Body1>
         </Link>
-        {text === null ? <Quiet>This comment was deleted</Quiet> : <Body1 className={classes.text}>{text}</Body1>}
-        <Quiet isSmall>{details}</Quiet>
+        {text === null ? (
+          <Quiet>This comment was deleted</Quiet>
+        ) : (
+          <Body1 className={mergeClasses(classes.text, !isTitle && classes.comment)}>{text}</Body1>
+        )}
+        {age && <Quiet isSmall>{age}</Quiet>}
       </span>
       <span className={classes.end}>
         {isUnread && (

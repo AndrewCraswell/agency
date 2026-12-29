@@ -20,6 +20,8 @@ export const useNoticeItemStyles = makeStyles({
   words: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", flex: "1", minWidth: "0", overflowWrap: "anywhere" },
   unread: { fontWeight: tokens.fontWeightSemibold },
   text: { color: tokens.colorNeutralForeground2 },
+  /** Enough to know what it is about. The rest is one click away. */
+  comment: { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden" },
   /** Holds the dot, or the button that takes its place. */
   end: {
     flex: "none",

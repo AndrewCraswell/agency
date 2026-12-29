@@ -50,7 +50,7 @@ const notifications = {
       age: "20 minutes ago",
       isNew: true,
       text: title,
-      details: [title, "Contoso design system for the web and the mobile apps"]
+      isTitle: true
     }
   ],
   next: []
@@ -79,11 +79,14 @@ describe("a text that is longer than the window", () => {
     }
   })
 
-  it("doesn’t cut the names in a notification", () => {
-    const words = wordsOf(drawNotifications(notifications, narrow))
+  it("is cut in the second line when it is a comment", () => {
+    const [notification] = notifications.notifications
+    const comment = { ...notification!, text: `${title}. ${title}.`, isTitle: false }
+    const lines = linesOf(drawNotifications({ ...notifications, notifications: [comment] }, narrow))
+    const start = lines.findIndex((line) => line.includes("Refresh dialog"))
 
-    expect(words.split(title)).toHaveLength(3)
-    expect(words).toContain("Contoso design system for the web and the mobile apps")
+    expect(lines[start + 1]).toMatch(/…$/)
+    expect(lines[start + 2]?.trim()).toBe("20 minutes ago")
   })
 
   it("keeps what belongs together on one line", () => {

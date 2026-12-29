@@ -1,5 +1,5 @@
 import type { Terminal } from "../terminal/terminal.ts"
-import { createPage, wrapParts, type NextCommand, type Page } from "./page.ts"
+import { createPage, type NextCommand, type Page } from "./page.ts"
 
 export interface NotificationOnScreen {
   /** What a command calls it, such as "3f2a1c". */
@@ -10,8 +10,8 @@ export interface NotificationOnScreen {
   isNew: boolean
   /** What they said, or the title of the run. Null for something that its author deleted. */
   text: string | null
-  /** What it is about, and the project. */
-  details: readonly string[]
+  /** A title shows in full. Of what someone said, only the start does. */
+  isTitle: boolean
 }
 
 export interface NotificationsView {
@@ -48,7 +48,7 @@ export function drawNotifications({ unread, notifications, next }: Notifications
 
 function drawNotification(page: Page, notification: NotificationOnScreen, indent: number): void {
   const { size, split, style, width } = page
-  const { name, event, age, isNew, text, details } = notification
+  const { name, event, age, isNew, text, isTitle } = notification
   const isNarrow = size === "narrow"
   const space = " ".repeat(isNarrow ? 2 : indent)
   const room = width - space.length
@@ -62,12 +62,17 @@ function drawNotification(page: Page, notification: NotificationOnScreen, indent
     page.line(`${style.text(name.padEnd(indent), "dim")}${say(event)}${mark && `  ${mark}`}`, style.text(age, "dim"))
   }
 
-  const lines = text === null ? [style.text("Deleted", "dim")] : split(text, room)
-  lines.forEach((line) => page.line(`${space}${line}`))
+  if (text === null) {
+    page.line(`${space}${style.text("Deleted", "dim")}`)
+  } else {
+    const [first = "", ...others] = split(text, room)
+    // What doesn't fit in a line is cut there.
+    const rest = isTitle || others.length === 0 ? others : [others.join(" ")]
+    const rows = [first, ...rest]
+    rows.forEach((row) => page.line(`${space}${row}`))
+  }
 
-  const facts = [...(isNarrow ? [age] : []), ...details]
-  // A name that needs several lines has them to itself. Nothing is cut.
-  const areShort = facts.every((fact) => split(fact, room).length === 1)
-  const rows = areShort ? wrapParts(facts, room, "  ") : facts.flatMap((fact) => split(fact, room))
-  rows.forEach((row) => page.line(`${space}${style.text(row, "dim")}`))
+  if (isNarrow) {
+    page.line(`${space}${style.text(age, "dim")}`)
+  }
 }

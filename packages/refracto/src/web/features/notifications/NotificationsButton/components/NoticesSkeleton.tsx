@@ -4,9 +4,9 @@ import { roundPlaceholder } from "../../../../shared/geometry.ts"
 import { useNoticesSkeletonStyles } from "./NoticesSkeleton.styles.ts"
 
 const ROWS = [
-  { event: "56%", text: "80%", details: "44%" },
-  { event: "50%", text: "65%", details: "53%" },
-  { event: "62%", text: "74%", details: "41%" }
+  { event: "56%", text: "80%", age: "20%" },
+  { event: "50%", text: "65%", age: "18%" },
+  { event: "62%", text: "74%", age: "22%" }
 ]
 
 export function NoticesSkeleton() {
@@ -14,13 +14,13 @@ export function NoticesSkeleton() {
 
   return (
     <Skeleton aria-label="Loading your notifications" className={classes.root}>
-      {ROWS.map(({ event, text, details }) => (
+      {ROWS.map(({ event, text, age }) => (
         <span key={event} className={classes.row}>
           <SkeletonItem {...roundPlaceholder} size={36} />
           <span className={classes.words}>
             <SkeletonLine width={event} height={16} />
             <SkeletonLine width={text} height={16} />
-            <SkeletonLine width={details} />
+            <SkeletonLine width={age} />
           </span>
         </span>
       ))}
