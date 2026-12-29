@@ -43,6 +43,11 @@ export interface ProjectPeopleOptions extends OrganizationMembersOptions {
 export interface ProjectPeople extends Pick<ReviewSource, "findPeople" | "loadGroup" | "loadPerson"> {
   /** Finds someone who can open the project, by their account, and says whether they can review it. */
   findReviewer(this: void, id: string): Promise<Pick<Known, "canReview" | "name"> | null>
+  /**
+   * Finds the accounts of everyone who can open the project, by the IDs of people and of teams. An address works too, for the
+   * author of a review's note.
+   */
+  findRecipients(this: void, ids: readonly string[]): Promise<readonly string[]>
 }
 
 export type OpenPeople = (project: OwnProject, reviewer: Reviewer, me: Person) => ProjectPeople
@@ -163,6 +168,18 @@ export function projectPeople({ workos, records }: ProjectPeopleOptions): OpenPe
         recent.forget(project.id)
 
         return find()
+      },
+      async findRecipients(ids) {
+        if (ids.length === 0) {
+          return []
+        }
+
+        const { people, teams } = await readRecent(project)
+        const wanted = new Set([...ids, ...teams.flatMap((team) => (ids.includes(team.id) ? [...team.userIds] : []))])
+
+        return people.flatMap(({ id, email, canOpenProject }) =>
+          canOpenProject && (wanted.has(id) || (email !== null && wanted.has(email))) ? [id] : []
+        )
       },
       async loadPerson(id) {
         const { people } = await readVisible()

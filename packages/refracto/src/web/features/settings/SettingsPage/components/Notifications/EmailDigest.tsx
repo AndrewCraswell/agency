@@ -41,7 +41,7 @@ export function EmailDigest({ samples, isDaily }: EmailDigestProps) {
           ))}
         </div>
         <Button appearance="primary" className={classes.action}>
-          Open inbox
+          Open Refracto
         </Button>
       </div>
     </EmailPaper>

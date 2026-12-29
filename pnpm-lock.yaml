@@ -1391,6 +1391,9 @@ importers:
       '@better-apps/refracto':
         specifier: workspace:*
         version: link:../refracto
+      '@novu/api':
+        specifier: ^3.22.0
+        version: 3.22.0
       '@workos-inc/node':
         specifier: ^12.6.0
         version: 12.6.0
@@ -5335,6 +5338,9 @@ packages:
   '@nodelib/fs.walk@1.2.8':
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
+
+  '@novu/api@3.22.0':
+    resolution: {integrity: sha512-fxLV+WFftk046W0Eibvzci17TaI+3g8J9X4QIWV6zeFixviyZ8M76uj1zu95ZSQnQOlI/jFTEnHcLu9YObeVcA==}
 
   '@octokit/auth-token@6.0.0':
     resolution: {integrity: sha512-P4YJBPdPSpWTQ1NU4XYdvHvXJJDxM6YwpS0FZHRgP7YFkdVxsWcpWGy/NVqlAA7PcPCnMacXlRm1y2PFZRWL/w==}
@@ -21330,6 +21336,10 @@ snapshots:
     dependencies:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.1
+
+  '@novu/api@3.22.0':
+    dependencies:
+      zod: 4.6.7
 
   '@octokit/auth-token@6.0.0': {}
 

@@ -5,6 +5,7 @@ import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { DecisionRefusedError } from "@better-apps/refracto/decisionRefused"
 import { isOnMain } from "@better-apps/refracto/engine/mainBranch"
 import type { CommentStore, DiscussedRun } from "@better-apps/refracto/review/commentStore"
+import { titleOf } from "@better-apps/refracto/review/local/describeRun"
 import type {
   CommentPlace,
   Conversation,
@@ -28,6 +29,7 @@ import { attempted } from "./attempted.ts"
 import type { commentPictures } from "./commentPictures.ts"
 import * as tables from "./database/comments.ts"
 import { people } from "./database/schema.ts"
+import type { Tell } from "./notices.ts"
 import { isOneOf, type D1Database } from "./organizationRecords.ts"
 import { shownName } from "./personName.ts"
 import type { Reviewer } from "./signIn.ts"
@@ -51,7 +53,7 @@ type Comment = typeof comment.$inferSelect
 
 /**
  * Keeps the text apart from the names in it and the pictures under it, as the page does. The mentions stay in the message,
- * because nothing tells people about them yet.
+ * because Refracto itself tells people about them.
  */
 const refractoFormat = defineFormat({
   name: "refracto",
@@ -68,6 +70,15 @@ export interface CommentsOptions {
   pictures: ReturnType<typeof commentPictures>
   /** Rejects when they may not resolve comments, or block an approval with one. */
   checkReviewer(this: void): Promise<void>
+  tell: Tell
+}
+
+/** What someone wrote, for a list that isn't about a run. */
+export interface Said {
+  projectId: string
+  conversation: Pick<Conversation, "id" | "place">
+  /** Null when they deleted it. */
+  text: string | null
 }
 
 export type Comments = ReturnType<typeof comments>
@@ -123,6 +134,12 @@ export function comments(database: D1Database) {
       .from(conversationReads)
       .where(and(isOneOf(conversationReads.threadId, threadIds), eq(conversationReads.userId, userId)))
 
+  async function readPlace(threadId: string): Promise<CommentPlace | null> {
+    const thread = await orm.select().from(commentThread).where(eq(commentThread.id, threadId)).get()
+
+    return thread ? readSubject(thread).place : null
+  }
+
   async function readNames(userIds: ReadonlySet<string>): Promise<ReadonlyMap<string, string>> {
     const found = await orm
       .select()
@@ -133,7 +150,7 @@ export function comments(database: D1Database) {
   }
 
   /** Opens the comments of one project for one person. */
-  function open({ projectId, reviewer, me, pictures, checkReviewer }: CommentsOptions): CommentStore {
+  function open({ projectId, reviewer, me, pictures, checkReviewer, tell }: CommentsOptions): CommentStore {
     const actor = { userId: reviewer.id, orgId: projectId, roles: [] }
     const author = { type: "user", userId: reviewer.id } as const
 
@@ -149,6 +166,30 @@ export function comments(database: D1Database) {
         text,
         mentions: renameMentions(mentions, toSavedId),
         pictures: await Promise.all(added.map((picture) => pictures.save(picture)))
+      }
+    }
+
+    const describeAbout = async (run: DiscussedRun, place: CommentPlace | null) => ({
+      run: { id: run.record.id, title: titleOf(run.record) },
+      about: (place && (await run.nameStory(place))) ?? "Whole run"
+    })
+
+    const idsOf = (mentions: readonly Mention[]) => mentions.map(({ id }) => toSavedId(id))
+
+    /** Everyone who said something in a conversation. The note of a review has the address of its author. */
+    const findSpeakers = async (threadId: string) =>
+      (await readComments([threadId])).filter((saved) => !isHidden(saved)).map(({ authorId }) => authorId)
+
+    /** Whoever resolves a comment often says why, and that is the news then. */
+    async function describeResolved(run: DiscussedRun, thread: Thread) {
+      const saved = (await readComments([thread.id])).filter((message) => !isHidden(message))
+      const [first] = saved
+      const answer = saved.findLast(({ authorId }) => authorId === reviewer.id)
+
+      return {
+        ...(await describeAbout(run, readSubject(thread).place)),
+        commentId: (answer ?? first)?.id ?? null,
+        news: [{ kind: "resolved" as const, to: first ? [first.authorId] : [] }]
       }
     }
 
@@ -429,7 +470,7 @@ export function comments(database: D1Database) {
         const metadata: SavedSubject = { ...describeRunOf(run), isBlocking, place, picture, note: null }
         const body = await toBody(message)
 
-        const { thread } = await explained(
+        const { thread, comment: written } = await explained(
           threads.createThread(
             { ...placeIn(projectId, run), metadata: { ...metadata }, comment: { format: "refracto", body } },
             { actor }
@@ -437,6 +478,12 @@ export function comments(database: D1Database) {
         )
 
         await markRead(thread.id)
+
+        tell(async () => ({
+          ...(await describeAbout(run, place)),
+          commentId: written.id,
+          news: [{ kind: "mention", to: idsOf(message.mentions) }]
+        }))
 
         return thread.id
       },
@@ -454,6 +501,10 @@ export function comments(database: D1Database) {
 
         if (isResolved !== undefined) {
           await (isResolved ? threads.resolveThread : threads.reopenThread)({ threadId: thread.id }, { author })
+
+          if (isResolved && !thread.resolvedAt) {
+            tell(() => describeResolved(run, thread))
+          }
         }
 
         if (isUnread !== undefined) {
@@ -461,10 +512,20 @@ export function comments(database: D1Database) {
         }
       },
       async addMessage(run, conversationId, message) {
-        const { id: threadId } = await findOrSave(run, conversationId)
+        const thread = await findOrSave(run, conversationId)
+        const threadId = thread.id
         const body = await toBody(message)
-        await explained(threads.reply({ threadId, format: "refracto", body }, { actor }))
+        const { comment: written } = await explained(threads.reply({ threadId, format: "refracto", body }, { actor }))
         await markRead(threadId)
+
+        tell(async () => ({
+          ...(await describeAbout(run, readSubject(thread).place)),
+          commentId: written.id,
+          news: [
+            { kind: "mention", to: idsOf(message.mentions) },
+            { kind: "reply", to: await findSpeakers(threadId) }
+          ]
+        }))
       },
       async updateMessage(run, conversationId, messageId, { text, mentions, isDeleted, reaction: chosen }) {
         const saved = await findComment(run, conversationId, messageId)
@@ -475,6 +536,17 @@ export function comments(database: D1Database) {
 
         if (text !== undefined || mentions) {
           await explained(edit(saved, { text, mentions }))
+        }
+
+        if (mentions) {
+          const before = new Set(savedMessageSchema.parse(saved.body).mentions.map(({ id }) => id))
+          const added = idsOf(mentions).filter((id) => !before.has(id))
+
+          tell(async () => ({
+            ...(await describeAbout(run, await readPlace(saved.threadId))),
+            commentId: saved.id,
+            news: [{ kind: "mention", to: added }]
+          }))
         }
 
         if (isDeleted !== undefined) {
@@ -510,6 +582,29 @@ export function comments(database: D1Database) {
 
   return {
     open,
+    /** Finds what people wrote, by the IDs of their messages. Whoever asks says first which projects it may be from. */
+    async findSaid(this: void, ids: readonly string[]): Promise<ReadonlyMap<string, Said>> {
+      const found = await orm
+        .select({ comment, thread: commentThread })
+        .from(comment)
+        .innerJoin(commentThread, eq(commentThread.id, comment.threadId))
+        .where(isOneOf(comment.id, ids))
+
+      return new Map(
+        found.map(({ comment: saved, thread }): [string, Said] => {
+          const { note, place } = readSubject(thread)
+
+          return [
+            saved.id,
+            {
+              projectId: projectOf(thread.subjectId),
+              conversation: { id: note?.id ?? thread.id, place },
+              text: isHidden(saved) ? null : savedMessageSchema.parse(saved.body).text
+            }
+          ]
+        })
+      )
+    },
     /**
      * Deletes the words of a comment for good, once nobody can undo that any more. It does one at a time, because a request
      * can only ask the database so often. It never rejects.

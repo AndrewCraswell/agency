@@ -1022,13 +1022,22 @@ export interface Notice {
   by: Person
   createdAt: string
   isUnread: boolean
+  /** They come from all projects, and not just from the open one. */
+  project: { id: string; name: string; isOpen: boolean }
   run: { id: string; title: string }
-  /** Null for a request to review. */
-  conversationId: string | null
+  /** Null for a request to review, and for a conversation that is gone. */
+  conversation: Pick<Conversation, "id" | "place"> | null
   /** The story it is about, "Whole run", or how much the run changed. */
   about: string
-  /** What they said, or the run's title. */
-  text: string
+  /** What they said, or the run's title. Null when they deleted what they said. */
+  text: string | null
+}
+
+/** Some of them, the newest first. */
+export interface NoticePage {
+  notices: readonly Notice[]
+  /** Asks for the older ones. Null at the end. */
+  next: string | null
 }
 
 /** What someone can get an email about. An outcome is the end of the review of their own run. */

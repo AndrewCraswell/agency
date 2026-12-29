@@ -8,6 +8,7 @@ import type { Comments } from "./comments.ts"
 import type { Fingerprint } from "./fingerprint.ts"
 import type { Members } from "./members.ts"
 import { createMemory } from "./memory.ts"
+import type { Notices } from "./notices.ts"
 import type { AwaitedPlace, OrganizationRecords, Project } from "./organizationRecords.ts"
 import { MOST_RUNS, openProject, type ProjectPages } from "./projectPages.ts"
 import type { OpenPeople } from "./projectPeople.ts"
@@ -42,13 +43,17 @@ export interface HostedProjectsOptions {
   comments: Comments
   reviewers: Reviewers
   openPeople: OpenPeople
+  /** Without this, nobody hears about what others want from them. */
+  notices?: Pick<Notices, "tell"> | undefined
   /** Stands for the address of someone that not everyone may learn. */
   hideAddress: Fingerprint
 }
 
 /** Finds the projects of all organizations in the database. Each one only gets its own files. */
 export function hostedProjects(options: HostedProjectsOptions) {
-  const { objects, records, members, hosts, findDomain, comments, reviewers, openPeople, hideAddress } = options
+  const { objects, records, members, hosts, findDomain, comments, reviewers, openPeople, notices, hideAddress } =
+    options
+
   const recent = createMemory<Project>({ lifeMs: PROJECT_LIFE_MS })
   const opened = createMemory<ProjectPages>({ lifeMs: Number.POSITIVE_INFINITY, most: 100 })
 
@@ -84,6 +89,7 @@ export function hostedProjects(options: HostedProjectsOptions) {
       storybooks: site.forProject(place),
       comments,
       reviewers,
+      ...(notices && { notices }),
       hideAddress,
       findPeople: (reviewer, me) => openPeople(project, reviewer, me),
       findRemoved: (emails) => records.findRemoved(project.organizationId, emails),

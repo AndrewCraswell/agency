@@ -29,7 +29,7 @@ const NOT_CAPTURED: NotCaptured = {
   ]
 }
 
-type SourceChange = (demo: ReviewSource) => Partial<ReviewSource>
+export type SourceChange = (demo: ReviewSource) => Partial<ReviewSource>
 
 /** Never answers, so that a page stays in its loading state. */
 export function neverAnswers(): Promise<never> {
@@ -281,9 +281,49 @@ export const withApproval: SourceChange = (demo) => ({
   }
 })
 
-/** This person read every message. */
+/** This person read every notification. */
 export const withNothingUnread: SourceChange = (demo) => ({
-  listNotices: async () => (await demo.listNotices()).map((notice) => ({ ...notice, isUnread: false }))
+  async listNotices(after) {
+    const { notices, next } = await demo.listNotices(after)
+
+    return { notices: notices.map((notice) => ({ ...notice, isUnread: false })), next }
+  },
+  countUnreadNotices: async () => 0
+})
+
+/** The newest comment is gone, and people still heard about it. */
+export const withDeletedComment: SourceChange = (demo) => ({
+  async listNotices(after) {
+    const { notices, next } = await demo.listNotices(after)
+
+    return { notices: notices.map((notice, index) => (index === 0 ? { ...notice, text: null } : notice)), next }
+  }
+})
+
+const LONG_COMMENTS = [
+  "The buttons fit next to each other on my phone now, but the longer German labels still wrap to a second line. Can we put the main button on top there, @Ada Kowalski? It would also match what the booking team does in its own dialogs.",
+  "Every size gets the same corners now, and the small one keeps its padding. I also checked it next to the inputs."
+]
+
+const LONG_TITLES_OF_RUNS = [
+  "Keep focus inside dialogs and menus when someone closes the one on top",
+  "Use the brighter brand blue in all buttons, links, and star ratings"
+]
+
+/** Titles and comments as long as many teams write them. */
+export const withLongNotices: SourceChange = (demo) => ({
+  async listNotices(after) {
+    const { notices, next } = await demo.listNotices(after)
+
+    return {
+      notices: notices.map((notice, index) => {
+        const texts = notice.kind === "review" ? LONG_TITLES_OF_RUNS : LONG_COMMENTS
+
+        return { ...notice, text: texts[index % texts.length]! }
+      }),
+      next
+    }
+  }
 })
 
 /** Captures its stories in more modes than most projects do. */
@@ -303,3 +343,8 @@ export const withManyModes: SourceChange = (demo) => ({
     return { ...project, modes: [...project.modes, ...copies] }
   }
 })
+
+/** The first notifications load, and the older ones do something else. */
+export const withoutOlderNotices =
+  (loadOlder: () => Promise<never>): SourceChange =>
+  (demo) => ({ listNotices: (after) => (after === null ? demo.listNotices(null) : loadOlder()) })

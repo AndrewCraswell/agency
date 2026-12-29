@@ -73,12 +73,6 @@ const COVERED = [
     leadsTo: /^\/accessibility\/[\w-]+\?issue=/
   },
   {
-    name: "a message",
-    url: "/inbox/i1",
-    find: (page: Page) => page.getByRole("listitem").filter({ hasText: "Lydia Bauer replied to you" }),
-    leadsTo: /^\/inbox\/i3$/
-  },
-  {
     name: "a conversation",
     url: "/runs/1042?comments=open",
     find: (page: Page) =>

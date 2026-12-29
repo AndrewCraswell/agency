@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "List notifications, open them, and mark them as read with `refracto notifications`.",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

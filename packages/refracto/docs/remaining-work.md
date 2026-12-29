@@ -43,7 +43,7 @@ The code is there. These need someone's approval, an account, or another compute
 | Build without a script on Windows with the first version of Yarn | `yarn exec` doesn't find any program there. Projects with a `build-storybook` script, which Storybook adds by itself, aren't affected |
 | Try the image with Apple's tool | It has only run with Docker and Podman on GitHub, and with WSL on Windows |
 | Hold still the videos that Refracto can't reach | Videos in an iframe, in a closed shadow root, or drawn on a canvas still give another picture each time. A live stream, such as a camera, stops at the frame that it happens to show |
-| Show the other pages with all of someone's projects | Only the Projects page does. `/runs`, `/inbox`, and the others without a project in the address show one project from before addresses had one, or nothing |
+| Show the other pages with all of someone's projects | Only the Projects page does. `/runs`, `/library`, and the others without a project in the address show one project from before addresses had one, or nothing |
 | Copy today's files before the dashboard is updated | They are in `images/`, `previews/`, and `projects/<name>/`, and have to be copied into `<organization>/<project>/`. Copy them instead of moving them, so that the version before still works |
 | Recognize a farm's repositories by their ID | The setting `PROJECTS` only has their names. After a repository gets another name, someone else can take the old one and use the farm for that project. GitHub's proof already carries the ID |
 | Keep organizations apart on a farm that they share | The farm's key works for every project on the farm's list. That is right for a farm of your own, where one person has the key | On a farm for many organizations, nobody outside Refracto may get that key. Someone who captures from their own computer needs a key for their project alone |
@@ -114,7 +114,6 @@ note with its review, and sending another says that it isn't available.
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| Telling people that someone mentioned them | A mention is saved with its comment, and nobody hears about it | The inbox below. `@better-apps/mentions` can record who was mentioned where |
 | Finding people on your own computer | "People didn't load" | Nothing, unless comments get built there |
 | What people look after, and their job | The card of a person leaves it out | Component owners, and the organization's directory |
 | Inviting someone who can't open the project | Not reachable, because nobody can be found | WorkOS's invitations |
@@ -122,15 +121,18 @@ note with its review, and sending another says that it isn't available.
 | Asking a whole team to review | Only people can be chosen | Decide whether one of them is enough |
 | Asking for more than one approval without naming people | One approval is enough, next to those of the required reviewers | Read the number from the rules below |
 | Rules for who has to review what | The Settings page says that they aren't available. The demo saves them, and only the number of approvals has an effect there | Work out who is asked from the rules and what changed, when a run arrives |
-| Reminding a reviewer, and telling people that someone asked them | **Remind** says that it isn't available, and nobody hears that they were asked | The inbox and the emails below |
+| Reminding a reviewer | **Remind** says that it isn't available | The emails below |
 
-### Inbox and email
+### Notifications and email
 
 | Feature | In the app until then | To build |
 |---|---|---|
-| The inbox | It says that it isn't available | One message for each mention, reply, resolved comment, and review that someone asked for |
-| Emails about them | Nothing is sent | The Settings page shows how each of them looks. Send them with the hosted record store |
-| Choosing which emails to get | The Settings page says that they aren't available, and the inbox's button for it is left out | Save each person's choice, then send right away, once an hour, or once a day |
+| Notifications on your own computer | The bell is left out | Nothing, unless comments get built there |
+| Trying them with the real Novu | The tests use a stand-in for Novu's server | A Novu account, its keys, and the four workflows that `setUpNovu.ts` adds |
+| Seeing a new notification right away | The bell asks once a minute | Novu's socket, which needs its browser library |
+| Keeping notifications for more than 30 days | Novu's free plan deletes older ones | A paid plan |
+| Emails about them | Nothing is sent | The Settings page shows how each of them looks. Send them through Novu, which then also needs people's email addresses |
+| Choosing which emails to get | The Settings page says that they aren't available, | Save each person's choice in Novu. Try first whether it can send once an hour to one person and once a day to another |
 
 ## Runs and pull requests
 

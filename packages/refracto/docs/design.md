@@ -320,6 +320,11 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   themselves: choosing other reviewers, marking a story as flaky, and taking a rejection back. Refracto works out what the run
   would become before it saves anything (`rehearse.ts`), and refuses with the same message as for an approval. Removing someone
   from the organization always works, and the run then keeps waiting.
+- **Someone else's service keeps the notifications, and Refracto keeps the words.** Novu stores who has to hear about what, and
+  what they have read. It only gets names, titles, and IDs. The dashboard adds what was said when someone opens the list, and
+  leaves out the projects that they can't open anymore. So nothing stays there that was deleted here. Telling people happens
+  after a comment is saved, and a service that doesn't answer never stops anyone from commenting. Only `novuMessenger.ts` and
+  `novuWorkflows.ts` know Novu.
 - **Nobody approves a change they can't see.** When a changed story's approved image isn't on this computer, the app says so
   instead of calling the story new, and the server refuses the approval. `refracto approve <story>` still works, because it
   names the story. Running Refracto on a version without the change, such as `main`, brings the approved image back, because a

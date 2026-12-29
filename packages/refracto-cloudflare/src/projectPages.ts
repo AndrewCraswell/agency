@@ -29,9 +29,11 @@ import type { Fingerprint } from "./fingerprint.ts"
 import { hideInRefusal, hidePeople } from "./hiddenPeople.ts"
 import { readLastSteps } from "./lastSteps.ts"
 import { manualRuns, STARTING, startsRuns } from "./manualRuns.ts"
+import type { Notices, Tell } from "./notices.ts"
 import { refuseTask, type Task } from "./ownAccount.ts"
 import { refuseWith, type Permission, type ProjectAccess } from "./projectAccess.ts"
 import { changesChecks, CHANGING_CHECKS, projectChecks } from "./projectChecks.ts"
+import type { DoLater } from "./projectLists.ts"
 import type { ProjectPeople } from "./projectPeople.ts"
 import { correctState, fingerprint, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
@@ -53,6 +55,9 @@ const REVIEWERS = /^\/api\/runs\/[^/]+\/reviewers(?:\/|$)/
 
 /** Each flaky mark starts another run, while people still answer the one before it. Nobody makes many in a row. */
 const MOST_UNANSWERED = 5
+
+/** On a computer that stays on, work after the answer goes on by itself. */
+const goOn: DoLater = () => undefined
 
 const NO_RUN = "There is no run at this address."
 
@@ -84,12 +89,14 @@ export interface ProjectOptions {
   reviewers?: Reviewers
   /** Finds people for a mention or a review. Without this, nobody can be found. */
   findPeople?: (reviewer: Reviewer, me: Person) => ProjectPeople
+  /** Without this, nobody hears about a mention, an answer, or a review that someone asks for. It needs `findPeople`, too. */
+  notices?: Pick<Notices, "tell">
 }
 
 /** Answers for one project. The addresses that it gets are without the project's own part. */
 export interface ProjectPages {
   /** The data of the review app, and the way into the Storybooks. */
-  answer(request: Request, reviewer: Reviewer): Promise<Response>
+  answer(request: Request, reviewer: Reviewer, doLater?: DoLater): Promise<Response>
   /** Needs no sign-in. Returns null when there is no such picture. */
   drawCommentPicture(url: URL): Promise<string | null>
   /** Reads the runs, and saves how the project is doing. */
@@ -115,6 +122,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     reviewers,
     findPeople,
     findRemoved,
+    notices,
     hideAddress
   } = options
 
@@ -167,12 +175,23 @@ export function openProject(options: ProjectOptions): ProjectPages {
     return { runs: hideIn(runs), describeAuthor: async (author) => describePerson(await hide(author)), findAddress }
   }
 
-  function openComments(reviewer: Reviewer) {
+  function tellAs(by: Reviewer, doLater: DoLater): Tell {
+    const found = findPeople?.(by, describePerson(by))
+
+    return (describe) => {
+      if (notices && found) {
+        doLater(notices.tell({ projectId: id, by, findRecipients: found.findRecipients, describe }))
+      }
+    }
+  }
+
+  function openComments(reviewer: Reviewer, doLater: DoLater) {
     return comments?.open({
       projectId: id,
       reviewer,
       me: describePerson(reviewer),
       pictures,
+      tell: tellAs(reviewer, doLater),
       async checkReviewer() {
         const permission = await access.canResolve(reviewer)
 
@@ -183,7 +202,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     })
   }
 
-  function openReviewers(reviewer: Reviewer) {
+  function openReviewers(reviewer: Reviewer, doLater: DoLater) {
     const found = findPeople?.(reviewer, describePerson(reviewer))
 
     return (
@@ -192,6 +211,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
         projectId: id,
         reviewer,
         findReviewer: found.findReviewer,
+        tell: tellAs(reviewer, doLater),
         async checkApprover() {
           const permission = await access.canReview(reviewer)
 
@@ -205,7 +225,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     )
   }
 
-  function openSource(reviewer: Reviewer, view: View) {
+  function openSource(reviewer: Reviewer, view: View, doLater: DoLater = goOn) {
     const { name, email } = reviewer
     const files = openRepositoryFiles(reviewer, host, repository)
     const baselines = gitBaselines(files, { folder: `${folder}/.refracto/baselines` })
@@ -223,8 +243,8 @@ export function openProject(options: ProjectOptions): ProjectPages {
       me: { name, email },
       findStorybook,
       keepApprovers: (approvers) => keepApprovers(approvers, view.findAddress),
-      comments: openComments(reviewer),
-      reviewers: openReviewers(reviewer),
+      comments: openComments(reviewer, doLater),
+      reviewers: openReviewers(reviewer, doLater),
       correctRuns: (found) => closed.correct(reviewer, found.flatMap(toOpenRun))
     })
   }
@@ -298,7 +318,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     }
   }
 
-  async function answerData(request: Request, reviewer: Reviewer): Promise<Response> {
+  async function answerData(request: Request, reviewer: Reviewer, doLater: DoLater): Promise<Response> {
     const permission = await checkAccess(request, reviewer)
 
     if (!permission.isGranted) {
@@ -314,7 +334,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     }
 
     const view = await chooseView(request, reviewer)
-    const source = openSource(reviewer, view)
+    const source = openSource(reviewer, view, doLater)
 
     const listRuns = async () => {
       const [list] = await Promise.all([source.listRuns(), checkState()])
@@ -470,11 +490,11 @@ export function openProject(options: ProjectOptions): ProjectPages {
 
   return {
     settleRuns,
-    async answer(request, reviewer) {
+    async answer(request, reviewer, doLater = goOn) {
       const { pathname, search } = new URL(request.url)
 
       if (!pathname.startsWith(STORYBOOKS)) {
-        return answerData(request, reviewer)
+        return answerData(request, reviewer, doLater)
       }
 
       const storybook = parseStorybookPath(pathname.slice(STORYBOOKS.length - 1))

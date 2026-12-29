@@ -113,7 +113,7 @@
       "ignoreDependencies": ["pixelmatch", "@storybook/addon-a11y", "@storybook/addon-vitest"]
     },
     "packages/refracto-cloudflare": {
-      "entry": ["src/farm/farmWorker.ts!", "src/worker.ts!"],
+      "entry": ["src/farm/farmWorker.ts!", "src/setUpNovu.ts!", "src/worker.ts!"],
       "ignoreDependencies": ["cloudflare"]
     },
     "packages/refracto-container": {

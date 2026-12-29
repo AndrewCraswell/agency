@@ -221,7 +221,13 @@ describe("writing", () => {
     expect(text).toContain("@Mona Kane What do you think, @Design?")
     expect(text).toContain("1 picture")
 
-    const [saved] = await comments.list({ record: buttons, notes: [], findShot: async () => null })
+    const [saved] = await comments.list({
+      record: buttons,
+      notes: [],
+      findShot: async () => null,
+      nameStory: async () => null
+    })
+
     expect(saved).toMatchObject({
       isBlocking: true,
       messages: [

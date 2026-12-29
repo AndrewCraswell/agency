@@ -19,6 +19,7 @@ export type ErrorCode =
   | "nodeModulesNeeded"
   | "notAllowed"
   | "notConnected"
+  | "notificationNotFound"
   | "notStarted"
   | "noRun"
   | "projectNeeded"

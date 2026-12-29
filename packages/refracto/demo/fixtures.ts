@@ -52,7 +52,10 @@ export type DemoShot = Omit<
   "checkOffBy" | "hasFailed" | "modeName" | "modeSize" | "parts" | "passedRules" | "test" | "toDecide"
 >
 
-export type DemoNotice = Omit<Notice, "about" | "run" | "text"> & { runId: string }
+export type DemoNotice = Omit<Notice, "about" | "conversation" | "project" | "run" | "text"> & {
+  runId: string
+  conversationId: string | null
+}
 
 export type DemoComponent = Omit<ComponentDetails, "hasFlakyStory" | "openChange" | "stories"> & {
   stories: { id: string; name: string; file: string; pictures: Record<string, Picture> }[]

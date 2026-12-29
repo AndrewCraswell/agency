@@ -11,6 +11,7 @@ import { TERMINAL_PAGE } from "@better-apps/refracto/review/terminalSignIn"
 import { attempted } from "./attempted.ts"
 import type { NewOrganizations } from "./newOrganizations.ts"
 import type { NewProjects } from "./newProjects.ts"
+import type { Notices } from "./notices.ts"
 import type { OrganizationPages } from "./organizationPages.ts"
 import { NO_PROJECT, NOT_ANSWERING } from "./projectAccess.ts"
 import type { ProjectDetailsPages } from "./projectDetails.ts"
@@ -70,11 +71,19 @@ export interface DashboardOptions {
   organizations?: NewOrganizations
   /** Only there, a project's organization has people to show and invite. */
   organization?: OrganizationPages
+  /** Without this, nobody gets notifications. */
+  notices?: Pick<Notices, "answer"> | undefined
+}
+
+/** The same, with everything that a project has to know about who is looking. */
+interface ProjectLook extends Look {
+  person: Reviewer
 }
 
 /** Answers every request to the dashboard. Who someone is comes first, then the project, then what they may do there. */
 export function createDashboard(options: DashboardOptions) {
-  const { assets, signIn, findProject, lists, newProjects, setups, details, organizations, organization } = options
+  const { assets, signIn, findProject, lists, newProjects, setups, details, organizations, organization, notices } =
+    options
 
   async function tryToFind(projectId: string | null): Promise<ProjectPages | "unknown" | null> {
     const project = await attempted(findProject(projectId))
@@ -121,15 +130,15 @@ export function createDashboard(options: DashboardOptions) {
   }
 
   /** A project that someone can't open and one that doesn't exist look the same. */
-  async function answerProject(projectId: string | null, request: Request, reviewer: Reviewer): Promise<Response> {
+  async function answerProject({ person, openId, doLater }: ProjectLook, request: Request): Promise<Response> {
     const { pathname } = new URL(request.url)
-    const project = await tryToFind(projectId)
+    const project = await tryToFind(openId)
 
     if (project === "unknown") {
       return turnAway(pathname, 503, NOT_ANSWERING)
     }
 
-    return project ? project.answer(request, reviewer) : turnAway(pathname, 404, NO_PROJECT)
+    return project ? project.answer(request, person, doLater) : turnAway(pathname, 404, NO_PROJECT)
   }
 
   /** Returns null for every other address. */
@@ -158,7 +167,7 @@ export function createDashboard(options: DashboardOptions) {
   }
 
   /** Everything that isn't a page. What belongs to no open project comes first. */
-  async function answerData(look: Look, request: Request, session: Session): Promise<Response> {
+  async function answerData(look: ProjectLook, request: Request, session: Session): Promise<Response> {
     const { reviewer, terminalId } = session
 
     if (request.method !== "GET" && !terminalId && !isSameSite(request)) {
@@ -168,7 +177,10 @@ export function createDashboard(options: DashboardOptions) {
     const [, asked] = ACCESS.exec(new URL(request.url).pathname) ?? []
 
     if (asked && request.method === "GET") {
-      return answerProject(asked, new Request(new URL(`${DATA}review-access`, request.url), request), reviewer)
+      return answerProject(
+        { ...look, openId: asked },
+        new Request(new URL(`${DATA}review-access`, request.url), request)
+      )
     }
 
     const answerInProject = async (openId: string) =>
@@ -179,8 +191,9 @@ export function createDashboard(options: DashboardOptions) {
       (await newProjects?.answer(request, reviewer, look.openId)) ??
       (await setups?.answer(request, reviewer, look.doLater)) ??
       (await organizations?.answer(request, reviewer)) ??
+      (await notices?.answer(request, look)) ??
       (look.openId === null ? null : await answerInProject(look.openId)) ??
-      (await answerProject(look.openId, request, reviewer))
+      (await answerProject(look, request))
     )
   }
 

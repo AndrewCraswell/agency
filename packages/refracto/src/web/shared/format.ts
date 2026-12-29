@@ -3,7 +3,10 @@ import type { ScreenSize } from "../../review/model.ts"
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 
-const dayAndMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" })
+const dayAndMonth = {
+  short: new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }),
+  long: new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" })
+}
 
 export function formatNumber(value: number): string {
   return value.toLocaleString("en-US")
@@ -37,12 +40,12 @@ export function formatRunTime(milliseconds: number): string {
   return rest > 0 ? `${minutes} min ${rest} s` : `${minutes} min`
 }
 
-export function formatDate(time: string): string {
-  return dayAndMonth.format(new Date(time))
+export function formatDate(time: string, month: keyof typeof dayAndMonth = "short"): string {
+  return dayAndMonth[month].format(new Date(time))
 }
 
-/** Names the day something happened, such as "Today" or "20 Dec". */
-export function formatDay(time: string, now: Date): string {
+/** Names the day something happened, such as "Today" or "20 Dec". A heading has room for the whole month. */
+export function formatDay(time: string, now: Date, month: keyof typeof dayAndMonth = "short"): string {
   const day = new Date(time).toDateString()
   const yesterday = new Date(now)
   yesterday.setDate(now.getDate() - 1)
@@ -51,7 +54,7 @@ export function formatDay(time: string, now: Date): string {
     return "Today"
   }
 
-  return day === yesterday.toDateString() ? "Yesterday" : formatDate(time)
+  return day === yesterday.toDateString() ? "Yesterday" : formatDate(time, month)
 }
 
 /** Says how long ago something was, and gives the date once that is easier to place. */

@@ -21,7 +21,7 @@ export function isHoldingUp({ isBlocking, resolved }: Conversation): boolean {
 }
 
 /** Where a conversation is, for the router: beside the picture that it is about, or beside the run. */
-export function linkToConversation(runId: string, { id, place }: Conversation) {
+export function linkToConversation(runId: string, { id, place }: Pick<Conversation, "id" | "place">) {
   return place
     ? ({
         to: "/runs/$runId/$changeId",

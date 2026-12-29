@@ -14,6 +14,8 @@ import { hostedProjects } from "./hostedProjects.ts"
 import { newOrganizations } from "./newOrganizations.ts"
 import { newPeople } from "./newPeople.ts"
 import { newProjects } from "./newProjects.ts"
+import { notices } from "./notices.ts"
+import { novuMessenger } from "./novuMessenger.ts"
 import { organizationPages } from "./organizationPages.ts"
 import { organizationRecords, type D1Database, type Person } from "./organizationRecords.ts"
 import { projectDetails } from "./projectDetails.ts"
@@ -69,7 +71,15 @@ interface OrganizationsSettings {
   GITHUB_APP: string
 }
 
-interface Environment extends Partial<Settings & OneProjectSettings & OrganizationsSettings> {
+/** Without a key, nobody gets notifications, and everything else works. */
+interface NotificationSettings {
+  /** It is a secret. */
+  NOVU_SECRET_KEY: string
+  /** Novu's address for data outside the United States, such as `https://eu.api.novu.co`. */
+  NOVU_SERVER: string
+}
+
+interface Environment extends Partial<Settings & OneProjectSettings & OrganizationsSettings & NotificationSettings> {
   /** Who signs people in: `github`, or `workos`. Without it, GitHub does. */
   SIGN_IN?: string
 }
@@ -182,6 +192,18 @@ function connectOrganizations(environment: Environment & Settings & Organization
   const people = newPeople({ workos, records })
   const saidAboutRuns = comments(environment.DATABASE)
 
+  const { NOVU_SECRET_KEY: secretKey, NOVU_SERVER: server } = environment
+
+  const told = secretKey
+    ? notices({
+        messenger: novuMessenger({ secretKey, server }),
+        database: environment.DATABASE,
+        comments: saidAboutRuns,
+        members,
+        records
+      })
+    : undefined
+
   const projects = hostedProjects({
     objects,
     records,
@@ -191,6 +213,7 @@ function connectOrganizations(environment: Environment & Settings & Organization
     comments: saidAboutRuns,
     reviewers: reviewers(environment.DATABASE),
     openPeople: projectPeople({ workos, records }),
+    notices: told,
     hideAddress: fingerprintWith(secret)
   })
 
@@ -256,6 +279,7 @@ function connectOrganizations(environment: Environment & Settings & Organization
       }
     }),
     details: projectDetails({ records, members, hosts, onChange: projects.forget }),
+    notices: told,
     organizations: newOrganizations({ workos, records }),
     organization: organizationPages({
       workos,

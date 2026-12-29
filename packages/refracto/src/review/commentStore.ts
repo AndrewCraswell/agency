@@ -4,11 +4,13 @@ import type { ConversationChange, MessageChange, NewConversation, NewMessage } f
 
 /** The run that people talk about. */
 export interface DiscussedRun {
-  record: Pick<RunRecord, "branch" | "id" | "pullRequest" | "startedAt">
+  record: Pick<RunRecord, "branch" | "id" | "pullRequest" | "startedAt" | "title">
   /** The notes of its reviews. People can answer them like everything else. */
   notes: readonly Conversation[]
   /** Returns null when the run has nothing to show there. */
   findShot(this: void, place: Pick<CommentPlace, "changeId" | "shotId">): Promise<Shot | null>
+  /** Names the story at a place, such as "Dialog default". Returns null when the run doesn't have it. */
+  nameStory(this: void, place: Pick<CommentPlace, "changeId">): Promise<string | null>
 }
 
 /** Keeps what people say about the runs of one project, for the person who is looking. */
