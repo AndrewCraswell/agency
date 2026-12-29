@@ -4,7 +4,7 @@ import { uniqBy } from "es-toolkit"
 import type { OpensTo } from "../commands/sharedArguments.ts"
 import { findTextStream, print, printJson } from "../output.ts"
 import { quoteName, repeatProject } from "../repeatOption.ts"
-import { drawChange, type ChangeView } from "../screens/drawChange.ts"
+import { saveChange, type Changed } from "../saveChange.ts"
 import { drawGroups } from "../screens/drawGroups.ts"
 import type { Row } from "../screens/drawRows.ts"
 import { systemKeys } from "../signIn/keyStore.ts"
@@ -240,29 +240,13 @@ export async function removeFromTeam(
   })
 }
 
-interface Changed<Answer> {
-  /** What scripts read. */
-  answer: Answer
-  view: ChangeView
-}
-
 /** Changes something in an organization, and says what. */
-export async function changeTeams<Answer>(
-  { json = false, project }: TeamFlags,
+export const changeTeams = <Answer>(
+  { json, project }: TeamFlags,
   keys: typeof systemKeys,
   work: (organization: Organization, place: string) => Promise<Changed<Answer>>
-): Promise<void> {
-  const output = findTextStream()
-  const terminal = await readTerminal(output)
-  const change = async () => work(await openOrganization(project, keys), repeatProject(project))
-  const { answer, view } = await whileAsking("Saving the change", terminal, output, change())
-
-  if (json) {
-    printJson(answer)
-  } else {
-    print(drawChange(view, terminal))
-  }
-}
+): Promise<void> =>
+  saveChange({ json }, async () => work(await openOrganization(project, keys), repeatProject(project)))
 
 /** Finds the team and everyone before anything changes, so that a typing mistake changes nothing. */
 async function findBoth({ listTeams: readTeams, listPeople }: Organization, name: string, names: readonly string[]) {

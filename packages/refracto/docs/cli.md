@@ -34,16 +34,16 @@ commands come once their server part is there. The table marks them.
 |---|---|---|---|---|
 | Create an organization | `POST organizations` | Works | None | `organizations create <name>` |
 | Join an organization or accept an invitation | `POST organizations/:id/join`, `POST invitations/:id/accept` | No server yet | None | `organizations join [invitation]` |
-| List and find projects, by team or by repository | `GET projects`, `GET projects/teams/:id` | Works | None | `projects`, `--find`, `--team` |
-| Create a project | `POST projects`, `GET new-project` and the lists of repositories, Storybooks, and folders | No server yet | None | `projects create` |
-| See the setup and the first run | `GET projects/:id/setup`, `GET projects/:id/first-run` | Works | None | `projects show` |
-| Open the pull request with the workflow | `POST projects/:id/pull-request` | Works | None | `projects setup` |
-| See usage | `GET projects/:id/usage` | Works | None | `projects usage` |
-| Delete a project without runs | `DELETE projects/:id` | Works | None | `projects delete <project>` |
-| Change its name, folder, or teams | In work | In work | None | `projects edit` |
+| List and find projects, by team or by repository | `GET projects`, `GET projects/teams/:id` | Works | `projects`, `--find`, `--team` | The same |
+| Create a project | `POST projects`, `GET new-project` and the lists of repositories, Storybooks, and folders | Works | `projects create` | The same |
+| See the setup and the first run | `GET projects/:id/setup`, `GET projects/:id/first-run` | Works | `projects show` | The same |
+| Open the pull request with the workflow | `POST projects/:id/pull-request` | Works | `projects setup` | The same |
+| See usage | `GET projects/:id/usage` | Works | `projects usage` | The same |
+| Delete a project without runs | `DELETE projects/:id` | Works | `projects delete <project>`, `--with-runs` | The same |
+| Change its name, folder, or teams | `GET project/details`, `PATCH project` | Works, except for the folder | `projects edit` | The same |
 | See, create, rename, and delete a team | `GET teams`, `POST teams`, `GET`, `PATCH`, and `DELETE teams/:id` | Works | `teams`, `teams show`, `teams create`, `teams rename`, `teams delete` | The same |
 | Add people to a team, or take one out | `POST teams/:id/people`, `DELETE teams/:id/people/:person` | Works | `teams add`, `teams remove` | The same |
-| Give a team a project, or take it away | `POST teams/:id/projects`, `DELETE teams/:id/projects/:project` | Works | None | `projects edit --team` |
+| Give a team a project, or take it away | `POST teams/:id/projects`, `DELETE teams/:id/projects/:project` | Works | `projects edit --teams` | The same |
 | See people | `GET organization/people`, `GET people?text=` | Works | `people`, `--find` | The same |
 | Invite someone, or send the email again | `POST organization/people`, `POST organization/people/:id/invitation` | Works | `people invite <emails>` | The same |
 | Change someone's role and teams, or remove them | `PATCH` and `DELETE organization/people/:id` | Works | `people edit`, `people remove` | The same |
@@ -394,7 +394,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 5 | `login`, `logout`, `whoami`, `connect`, and finding the project | Built |
 | 6 | Pages, filters, and codes for errors on the server, then `runs`, `status`, and `show` for every run, `pictures`, `accessibility`, `components`, and `search` | Built |
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Built. Taking a review back still has no server |
-| 8 | `teams` and `people`, then `projects` and `organizations` | `teams` and `people` are built |
+| 8 | `teams` and `people`, then `projects` and `organizations` | `teams`, `people`, and `projects` are built |
 | 9 | `comments`, `reviewers`, `inbox`, `runs start`, and saving `settings` | Waits for their server parts, which nobody has started |
 
 `init` came with the onboarding, and is built.

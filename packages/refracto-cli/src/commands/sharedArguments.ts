@@ -41,3 +41,6 @@ export type Role = (typeof ROLES)[number]
 export const OPENS_TO = ["admins", "everyone"] as const
 
 export type OpensTo = (typeof OPENS_TO)[number]
+
+/** Who can open a project. */
+export const PROJECT_AUDIENCES = ["everyone", "teams"] as const

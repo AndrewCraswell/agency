@@ -1,7 +1,7 @@
 import { defineCommand as defineGroup } from "citty"
 import { defineCommand } from "../defineCommand.ts"
 import { readChoice } from "../readOption.ts"
-import { OPENS_TO, ORGANIZATION_OF, ROLES } from "./sharedArguments.ts"
+import { OPENS_TO, ORGANIZATION_OF, PROJECT_AUDIENCES, ROLES } from "./sharedArguments.ts"
 
 const TEAM = { type: "positional", required: true, description: "The name or ID of a team" } as const
 
@@ -21,6 +21,114 @@ const ROLE = {
 } as const
 
 const FIND = { type: "string", valueHint: "text", description: "Only those with this in their name" } as const
+
+const ONE_PROJECT = {
+  type: "positional",
+  required: false,
+  description: "The name or ID of a project, if it isn't the one of this folder"
+} as const
+
+const OPEN_TO = {
+  type: "string",
+  valueHint: "people",
+  description: "Who can open it: everyone in the organization, or only its teams"
+} as const
+
+export const projects = defineGroup({
+  meta: { description: "List the projects, or see, create, and change one" },
+  default: "list",
+  subCommands: {
+    list: defineCommand({
+      description: "List the projects that you can open",
+      args: {
+        find: {
+          type: "string",
+          valueHint: "text",
+          description: "Only those with this in their name, repository, or team"
+        },
+        team: { type: "string", valueHint: "team", description: "Only those of this team" }
+      },
+      run: async ({ args }) => {
+        const command = await import("../organization/projects.ts")
+        await command.listProjects(args)
+      }
+    }),
+    show: defineCommand({
+      description: "See where a project is, who can open it, and whether it's set up",
+      args: { project: ONE_PROJECT },
+      run: async ({ args: { project, json } }) => {
+        const command = await import("../organization/projects.ts")
+        await command.showProject(project, { json })
+      }
+    }),
+    create: defineCommand({
+      description: "Create a project for the Storybook of this folder",
+      args: {
+        name: { type: "string", valueHint: "name", description: "What to call it, if not like the Storybook" },
+        teams: { type: "string", valueHint: "teams", description: "The teams that have it, with commas in between" },
+        openTo: OPEN_TO,
+        folder: { type: "string", valueHint: "folder", description: "The Storybook's folder in the repository" },
+        repository: { type: "string", valueHint: "name", description: "Another repository, such as contoso/shop" },
+        organization: { type: "string", valueHint: "name", description: "The organization, if you are in several" }
+      },
+      run: async ({ args: { openTo, ...args } }) => {
+        const command = await import("../organization/createProject.ts")
+        await command.createProject({ ...args, openTo: readChoice("open-to", openTo, PROJECT_AUDIENCES) })
+      }
+    }),
+    setup: defineCommand({
+      description: "Open a pull request that adds the workflow",
+      args: {
+        project: ONE_PROJECT,
+        captureOn: {
+          type: "string",
+          valueHint: "place",
+          description: "Where to take pictures: refracto, or the address of your own capture service"
+        }
+      },
+      run: async ({ args: { project, captureOn, json } }) => {
+        const command = await import("../organization/projects.ts")
+        await command.setUpProject(project, { json, captureOn })
+      }
+    }),
+    usage: defineCommand({
+      description: "See how much a project would capture",
+      args: { project: ONE_PROJECT },
+      run: async ({ args: { project, json } }) => {
+        const command = await import("../organization/projects.ts")
+        await command.showUsage(project, { json })
+      }
+    }),
+    edit: defineCommand({
+      description: "Change a project's name, and who can open it",
+      args: {
+        project: ONE_PROJECT,
+        name: { type: "string", valueHint: "name", description: "The new name" },
+        teams: {
+          type: "string",
+          valueHint: "teams",
+          description: "All teams that have it from now on, with commas in between"
+        },
+        openTo: OPEN_TO
+      },
+      run: async ({ args: { project, openTo, ...args } }) => {
+        const command = await import("../organization/projects.ts")
+        await command.editProject(project, { ...args, openTo: readChoice("open-to", openTo, PROJECT_AUDIENCES) })
+      }
+    }),
+    delete: defineCommand({
+      description: "Delete a project",
+      args: {
+        project: { ...ONE_PROJECT, required: true, description: "The name or ID of a project" },
+        withRuns: { type: "boolean", description: "Also when it has runs, which are gone then" }
+      },
+      run: async ({ args: { project, withRuns, json } }) => {
+        const command = await import("../organization/projects.ts")
+        await command.deleteProject(project, { json, withRuns })
+      }
+    })
+  }
+})
 
 export const teams = defineGroup({
   meta: { description: "List the teams, or see, create, and change one" },

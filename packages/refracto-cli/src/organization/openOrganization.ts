@@ -96,7 +96,7 @@ export async function openOrganization(project: string | undefined, keys: KeySto
 }
 
 /** Two teams never have the same name. Capital letters make no difference. */
-export function findTeam(teams: readonly Team[], name: string): Team {
+export function findTeam<Found extends Pick<Team, "id" | "name">>(teams: readonly Found[], name: string): Found {
   const wanted = name.toLowerCase()
   const team = teams.find(({ id }) => id === name) ?? teams.find((other) => other.name.toLowerCase() === wanted)
 
@@ -111,6 +111,14 @@ export function findTeam(teams: readonly Team[], name: string): Team {
 
   return team
 }
+
+/** Finds teams by their names, with commas in between. */
+export const findTeams = <Found extends Pick<Team, "id" | "name">>(teams: readonly Found[], names: string): Found[] =>
+  names
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .map((name) => findTeam(teams, name))
 
 /** Finds someone by their email address, name, or ID. Someone who was invited has no name yet. */
 export function findPerson(people: readonly Person[], name: string): Person {

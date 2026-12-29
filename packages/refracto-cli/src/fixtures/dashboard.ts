@@ -179,9 +179,14 @@ export async function openDashboard() {
           return send(401, { message: "You're signed out." })
         }
 
-        const [, path] = /^\/projects\/shop(\/api\/.+)$/.exec(`${request.url}`) ?? []
+        const [, path] = /^(?:\/projects\/shop)?(\/api\/.+)$/.exec(`${request.url}`) ?? []
 
-        if (dashboard.source && path && !dashboard.answers.has(`${request.url}`)) {
+        if (
+          dashboard.source &&
+          path &&
+          !dashboard.answers.has(`${request.url}`) &&
+          !dashboard.lists.has(`${request.url}`)
+        ) {
           const { method = "GET" } = request
           const body = method === "GET" ? undefined : Buffer.concat(await request.toArray())
 
@@ -195,7 +200,7 @@ export async function openDashboard() {
 
           return response
             .writeHead(answered.status, Object.fromEntries(answered.headers))
-            .end(Buffer.from(await answered.arrayBuffer()))
+            .end(answered.status === 204 ? undefined : Buffer.from(await answered.arrayBuffer()))
         }
 
         const special = dashboard.answers.get(`${request.url}`)

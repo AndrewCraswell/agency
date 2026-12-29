@@ -87,6 +87,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | `refracto logout`                | Signs out on this computer                                                              |
 | `refracto whoami`                | Says who is signed in                                                                   |
 | `refracto connect`               | [Connects your GitHub account](#connect-github), so you can approve                     |
+| `refracto projects`              | [Lists your projects](#manage-projects), or shows, creates, and changes one             |
 | `refracto teams`                 | [Lists the teams](#manage-teams-and-people), or shows, creates, and changes one         |
 | `refracto people`                | [Lists the people](#manage-teams-and-people), or invites, changes, and removes them     |
 | `refracto failures`              | Lists the stories that [already fail on main](#stories-that-already-fail-on-main)       |
@@ -504,6 +505,33 @@ With `--json`, they print the same fields as for a run on your computer, and the
 
 The decision is saved even when `state`, `left`, and `approvalsWait` are `null`. Then the dashboard only didn't answer
 how the run stands now.
+
+### Manage projects
+
+`refracto projects` lists every project that you can open, by team, and says where a review waits.
+
+| Command                              | What it does                                                        |
+| ------------------------------------ | ------------------------------------------------------------------- |
+| `refracto projects`                  | Lists the projects. `--find` and `--team` choose some of them       |
+| `refracto projects show [project]`   | Shows where a project is, who can open it, and whether it is set up |
+| `refracto projects create`           | Creates a project for the Storybook of this folder                  |
+| `refracto projects setup [project]`  | Opens a pull request that adds the workflow                         |
+| `refracto projects usage [project]`  | Counts what a project would capture                                 |
+| `refracto projects edit [project]`   | Changes its name with `--name`, or who can open it                  |
+| `refracto projects delete <project>` | Deletes a project. One with runs also needs `--with-runs`           |
+
+Without a name, they are about the project of this folder.
+
+- `create` needs `--teams "Design, Web platform"` or `--open-to everyone`, so that nobody opens a project to everyone by
+  accident. `edit` takes the same options, and its `--teams` names all teams that have the project from now on.
+- `create --folder` names the Storybook when the repository has several. `--repository` names another repository, and
+  `--organization` the organization when you are in several.
+- `setup --capture-on refracto` takes pictures on Refracto's machines. Without it, the workflow takes them itself.
+- `create`, `setup`, and `usage` read the repository with [your GitHub account](#connect-github).
+
+`projects --json` has the `waitingRuns`, the `newestRun`, and `needsSetup` for each project. `projects show --json` has
+`setup`, which is `done` once there are runs, and otherwise what the project waits for. It is null when setting up the
+project isn't for you.
 
 ### Manage teams and people
 

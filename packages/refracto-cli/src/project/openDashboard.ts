@@ -5,8 +5,9 @@ import { checkAccess } from "../signIn/account.ts"
 import { askAs } from "../signIn/askAs.ts"
 import { nameDashboard, readAnswer, type DashboardQuestion } from "../signIn/askDashboard.ts"
 import { systemKeys, type KeyStore } from "../signIn/keyStore.ts"
-import { readSignIn, type SavedSignIn } from "../signIn/savedSignIn.ts"
+import type { SavedSignIn } from "../signIn/savedSignIn.ts"
 import { findProject, listProjects, type FoundProject } from "./findProject.ts"
+import { needSignIn } from "./openAccount.ts"
 
 const TIMEOUT_MS = 15_000
 
@@ -34,16 +35,7 @@ export async function openDashboard(
   name = process.env.REFRACTO_PROJECT || undefined,
   keys: KeyStore = systemKeys
 ): Promise<DashboardProject> {
-  const signIn = await readSignIn(keys)
-
-  if (!signIn) {
-    throw new CommandError("Sign in to see the runs in the dashboard.", {
-      code: "signInNeeded",
-      next: "refracto login",
-      nextReason: "Sign in with your browser"
-    })
-  }
-
+  const signIn = await needSignIn(keys)
   const project = name === undefined ? await findHere(signIn) : await findNamed(signIn, name)
   const place = `/projects/${project.id}`
 

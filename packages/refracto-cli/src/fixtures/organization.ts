@@ -2,7 +2,13 @@ import { imagesIn } from "@better-apps/refracto/adapters/objectStorage"
 import { memoryObjects } from "@better-apps/refracto/fixtures/memoryObjects"
 import { memoryRecords } from "@better-apps/refracto/fixtures/memoryRecords"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
-import type { OrganizationPerson, ProjectChoice } from "@better-apps/refracto/review/model"
+import type {
+  FirstRun,
+  OrganizationPerson,
+  ProjectChoice,
+  ProjectSummary,
+  SetupPullRequest
+} from "@better-apps/refracto/review/model"
 import type { ReviewSource } from "@better-apps/refracto/review/source"
 
 interface FakeTeam {
@@ -13,7 +19,19 @@ interface FakeTeam {
   projects: ProjectChoice[]
 }
 
+interface FakeProject extends ProjectSummary {
+  teamIds: readonly string[]
+  isOpenToEveryone: boolean
+}
+
 interface FakeOrganization {
+  projects: FakeProject[]
+  /** What happens in the project "Shop" next. Null once it has pictures. */
+  step: FirstRun["step"]
+  setup: SetupPullRequest
+  /** Where the workflow of the last pull request takes pictures. */
+  captureOn: string | null
+  storybooks: { folder: string; name: string; projectId: string | null }[]
   teams: FakeTeam[]
   people: OrganizationPerson[]
   /** Who got an email, in order. */
@@ -29,6 +47,19 @@ const shop: ProjectChoice = {
   folder: "packages/web",
   picture: null
 }
+
+const createProject = (project: Partial<FakeProject> & Pick<FakeProject, "id" | "name">): FakeProject => ({
+  repository: "contoso/shop",
+  folder: null,
+  pictures: [],
+  storyCount: null,
+  newestRun: null,
+  waiting: null,
+  isOpen: false,
+  teamIds: [],
+  isOpenToEveryone: false,
+  ...project
+})
 
 const createPerson = (person: Partial<OrganizationPerson> & Pick<OrganizationPerson, "id">): OrganizationPerson => ({
   name: null,
@@ -46,6 +77,35 @@ export function createOrganization() {
   const design = { id: "team-1", name: "Design" }
 
   const state: FakeOrganization = {
+    projects: [
+      createProject({
+        id: "shop",
+        name: "Shop",
+        folder: "packages/web",
+        storyCount: 312,
+        newestRun: { outcome: "review", startedAt: "2026-03-02T10:00:00Z" },
+        waiting: { count: 2, startedAt: "2026-03-02T10:00:00Z" },
+        teamIds: ["team-1", "team-2"]
+      }),
+      createProject({
+        id: "icons",
+        name: "Icons",
+        repository: "contoso/icons",
+        isSettingUp: true,
+        teamIds: ["team-2"]
+      }),
+      createProject({ id: "docs", name: "Docs", repository: "contoso/docs", isOpenToEveryone: true })
+    ],
+    step: null,
+    setup: {
+      kind: "opened",
+      pullRequest: { title: "Set up Refracto", number: 12, url: "https://github.com/contoso/shop/pull/12" }
+    },
+    captureOn: null,
+    storybooks: [
+      { folder: "packages/web", name: "web", projectId: null },
+      { folder: "packages/mail", name: "mail", projectId: null }
+    ],
     teams: [
       { ...design, hasAllProjects: false, projects: [shop] },
       { id: "team-2", name: "Web platform", hasAllProjects: true, projects: [] }
@@ -76,6 +136,18 @@ export function createOrganization() {
 
   const peopleIn = (teamId: string) => state.people.filter(({ teams }) => teams.some(({ id }) => id === teamId))
 
+  const describeProjects = (team: { id: string; name: string | null }, projects: readonly FakeProject[]) => ({
+    ...team,
+    position: 0,
+    isMine: team.id === "team-1",
+    people: [],
+    repositoryCount: projects.length,
+    projectCount: projects.length,
+    projects
+  })
+
+  const inTeam = (id: string) => state.projects.filter(({ teamIds }) => teamIds.includes(id))
+
   const source: ReviewSource = {
     ...createLocalSource({
       project: "shop",
@@ -87,6 +159,103 @@ export function createOrganization() {
       me: null,
       findStorybook: async () => ({ state: "missing" })
     }),
+    listProjects: async () => [
+      {
+        id: "contoso",
+        name: "Contoso",
+        canCreate: true,
+        projects: [],
+        teams: [
+          // The real one also has only the first few of each team.
+          ...state.teams.map((team) => {
+            const all = describeProjects({ id: team.id, name: team.name }, inTeam(team.id))
+
+            return { ...all, projects: all.projects.slice(0, 1) }
+          }),
+          describeProjects(
+            { id: "contoso-none", name: null },
+            state.projects.filter(({ teamIds }) => teamIds.length === 0)
+          )
+        ]
+      }
+    ],
+    loadTeamProjects: async (id) => {
+      const team = state.teams.find((other) => other.id === id)
+
+      return team ? { ...describeProjects({ id, name: team.name }, inTeam(id)), canCreate: true } : null
+    },
+    loadNewProjectOptions: async () => ({
+      organizations: [
+        {
+          id: "contoso",
+          name: "Contoso",
+          canCreate: true,
+          teams: state.teams.map(({ id, name }) => ({ id, name, isMine: true }))
+        },
+        { id: "fabrikam", name: "Fabrikam", canCreate: false, teams: [] }
+      ],
+      isConnected: true,
+      accounts: [],
+      addAccountUrl: "https://github.com/apps/refracto"
+    }),
+    findStorybooks: async () =>
+      state.storybooks.map(({ folder, name, projectId }) => ({
+        folder,
+        name,
+        storyFiles: 4,
+        project: state.projects.find(({ id }) => id === projectId) ?? null
+      })),
+    createProject: async ({ name, repository, folder, teamIds, isOpenToEveryone }) => {
+      state.projects.push(createProject({ id: "created", name, repository, folder, teamIds, isOpenToEveryone }))
+
+      return { projectId: "created" }
+    },
+    loadProjectDetails: async () => {
+      const [project] = state.projects
+
+      return {
+        id: "shop",
+        name: project?.name ?? "",
+        repository: "contoso/shop",
+        isPrivate: true,
+        folder: "packages/web",
+        organization: { name: "Contoso", teams: state.teams.map(({ id, name }) => ({ id, name, isMine: true })) },
+        teamIds: project?.teamIds ?? [],
+        isOpenToEveryone: project?.isOpenToEveryone ?? false,
+        canChange: true
+      }
+    },
+    updateProject: async ({ name, teamIds, isOpenToEveryone }) => {
+      state.projects = state.projects.map((project) =>
+        project.id === "shop"
+          ? {
+              ...project,
+              name: name ?? project.name,
+              teamIds: teamIds ?? project.teamIds,
+              isOpenToEveryone: isOpenToEveryone ?? project.isOpenToEveryone
+            }
+          : project
+      )
+    },
+    loadFirstRun: async () => ({
+      step: state.step,
+      runId: null,
+      pullRequest: null,
+      buildSeconds: null,
+      componentCount: null,
+      progress: null,
+      storybookUrl: null,
+      problem: null
+    }),
+    openSetupPullRequest: async (_id, { captureOn }) => {
+      state.captureOn = captureOn
+
+      return state.setup
+    },
+    loadProjectUsage: async () => ({ pushes: 420, storyFiles: 96, isPublic: false }),
+    deleteProject: async (id) => {
+      state.projects = state.projects.filter((project) => project.id !== id)
+    },
     listOrganizationTeams: async () => ({
       organization: "Contoso",
       canChange: true,

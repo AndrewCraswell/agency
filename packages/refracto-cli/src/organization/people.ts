@@ -12,7 +12,7 @@ import { firstLine } from "../viewRun.ts"
 import { whileAsking } from "../whileAsking.ts"
 import {
   findPerson,
-  findTeam,
+  findTeams,
   nameOf,
   openOrganization,
   ROLE_NAMES,
@@ -229,13 +229,7 @@ async function findTeamIds({ listTeams }: Organization, names: string | undefine
     return []
   }
 
-  const { teams } = await listTeams()
-
-  return names
-    .split(",")
-    .map((name) => name.trim())
-    .filter(Boolean)
-    .map((name) => findTeam(teams, name).id)
+  return findTeams((await listTeams()).teams, names).map(({ id }) => id)
 }
 
 /** The README explains every field. */
