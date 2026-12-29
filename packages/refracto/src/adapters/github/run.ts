@@ -1,5 +1,6 @@
 import { setTimeout } from "node:timers/promises"
 import { z } from "zod"
+import { readCommitTitle } from "../../commitTitle.ts"
 import type { RunRecord } from "../../contracts/runRecord.ts"
 import { nameForkBranch } from "../../forkBranch.ts"
 import { checkAnswer, githubApi, type GithubApiOptions } from "./api.ts"
@@ -57,7 +58,7 @@ export function readGithubRun<Input>(event: Input): GithubRun {
     id: run.run_started_at.replaceAll(":", "-").replace(/(\.\d+)?Z$/, `-${run.id}-${run.run_attempt}Z`),
     branch: isFork ? nameForkBranch(origin?.owner.login ?? "unknown", branch) : branch,
     commit: run.head_sha,
-    title: commit?.message.split("\n")[0] || null,
+    title: commit && readCommitTitle(commit.message),
     author: commit?.author ?? null,
     startedAt: run.run_started_at,
     workflowRun: run.id,

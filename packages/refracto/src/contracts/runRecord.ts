@@ -237,7 +237,7 @@ export interface RunRecord {
   project: string
   branch: string
   commit: string
-  /** The first line of the commit message, or null outside a git repository. */
+  /** What the commit is about, or the title of the pull request that it merges. Null outside a git repository. */
   title: string | null
   /** Who wrote the commit. */
   author: Author | null
