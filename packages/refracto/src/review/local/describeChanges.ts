@@ -32,7 +32,7 @@ const STORY_FAILURES: Record<Exclude<FailureReason, "play">, Omit<StoryFailure, 
 }
 
 /** Groups a run's results by story, and keeps the stories that a person has to look at. */
-export function listChangedStories(run: RunRecord): StoryResult[][] {
+export function listChangedStories(run: Pick<RunRecord, "results">): StoryResult[][] {
   return listStories(run).filter((results) => results.some(isChange))
 }
 
@@ -46,7 +46,7 @@ export function listStoriesSetAside(run: RunRecord): StoryResult[][] {
   return [...flaky, ...rest.filter((results) => results.some(hasKnownFailure))]
 }
 
-function listStories(run: RunRecord): StoryResult[][] {
+function listStories(run: Pick<RunRecord, "results">): StoryResult[][] {
   return Object.values(groupBy(run.results, ({ storyId }) => storyId))
 }
 

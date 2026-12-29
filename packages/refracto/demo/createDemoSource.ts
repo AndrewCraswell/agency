@@ -41,6 +41,7 @@ const MAIN_BRANCH = "main"
 const BROWSER = "Chromium 151"
 const RUN_IN_REVIEW = "1042"
 const SAMPLE_SIZE = 3
+const NOTICES_PER_PAGE = 10
 const RUN_IN_PROGRESS = "1044"
 
 /** Higher than the number of any other run. */
@@ -56,7 +57,7 @@ const ONLY_TO_LOOK_AT = new Set(["booking", "brand", "emails", "storefront"])
 const APPROVERS = 3
 
 export interface DemoOptions {
-  /** Adds a run with many changes, many reviews at once, and a full inbox. */
+  /** Adds a run with many changes, many reviews at once, and many notifications. */
   isCrowded?: boolean
 }
 
@@ -240,12 +241,12 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     }
   }
 
-  function describeNotice({ runId, ...notice }: DemoNotice): Notice[] {
+  function describeNotice({ runId, conversationId, ...notice }: DemoNotice): Notice[] {
     const run = findRun(runId)
-    const { counts, title, changes } = describe(run)
-    const conversation = notice.conversationId ? conversations.find(notice.conversationId) : undefined
+    const { storyCount, title, changes } = describe(run)
+    const conversation = conversationId ? conversations.find(conversationId) : undefined
 
-    if (notice.conversationId && !conversation) {
+    if (conversationId && !conversation) {
       return []
     }
 
@@ -256,8 +257,10 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     return [
       {
         ...notice,
+        project: { ...pick(details, ["id", "name"]), isOpen: true },
         run: { id: runId, title },
-        about: conversation ? place : plural(counts.changed, "screenshot"),
+        conversation: conversation ? pick(conversation, ["id", "place"]) : null,
+        about: conversation ? place : plural(storyCount, "story", "stories"),
         text: said?.text ?? title
       }
     ]
@@ -535,9 +538,16 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     addMessage: conversations.addMessage,
     updateMessage: conversations.updateMessage,
     ...createDemoPeople(components, members),
-    listNotices: async () => toNow(orderBy(notices.flatMap(describeNotice), ["createdAt"], ["desc"])),
-    async setNoticesUnread(ids, isUnread) {
-      notices = notices.map((notice) => (ids.includes(notice.id) ? { ...notice, isUnread } : notice))
+    async listNotices(after) {
+      const all = toNow(orderBy(notices.flatMap(describeNotice), ["createdAt"], ["desc"]))
+      const start = all.findIndex((notice) => notice.id === after) + 1
+      const shown = all.slice(start, start + NOTICES_PER_PAGE)
+
+      return { notices: shown, next: start + shown.length < all.length ? (shown.at(-1)?.id ?? null) : null }
+    },
+    countUnreadNotices: async () => notices.flatMap(describeNotice).filter(({ isUnread }) => isUnread).length,
+    async markNoticesRead(id) {
+      notices = notices.map((notice) => (id === null || notice.id === id ? { ...notice, isUnread: false } : notice))
     },
     async setFlaky(runId, storyIds, isFlaky) {
       refuseReplaced(runId)

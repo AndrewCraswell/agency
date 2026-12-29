@@ -2,7 +2,6 @@ import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/
 import { TERMINAL_PAGE } from "../../review/terminalSignIn.ts"
 import { AccessibilityPage } from "../features/accessibility/AccessibilityPage/AccessibilityPage.tsx"
 import { ProblemPage } from "../features/accessibility/ProblemPage/ProblemPage.tsx"
-import { InboxPage } from "../features/inbox/InboxPage/InboxPage.tsx"
 import { ComponentPage } from "../features/library/ComponentPage/ComponentPage.tsx"
 import { LibraryPage } from "../features/library/LibraryPage/LibraryPage.tsx"
 import { FirstRunPage } from "../features/projects/FirstRunPage/FirstRunPage.tsx"
@@ -69,8 +68,6 @@ const firstPicturesRoute = createRoute({
 })
 
 const changeRoute = createRoute({ ...inFrame, path: "/runs/$runId/$changeId", component: RunPage })
-const inboxRoute = createRoute({ ...inFrame, path: "/inbox", component: InboxPage })
-const noticeRoute = createRoute({ ...inFrame, path: "/inbox/$noticeId", component: InboxPage })
 const libraryRoute = createRoute({ ...inFrame, path: "/library", component: LibraryPage })
 const componentRoute = createRoute({ ...inFrame, path: "/library/$componentId", component: ComponentPage })
 const accessibilityRoute = createRoute({ ...inFrame, path: "/accessibility", component: AccessibilityPage })
@@ -96,8 +93,6 @@ const routeTree = rootRoute.addChildren([
     lastStepsRoute,
     firstPicturesRoute,
     changeRoute,
-    inboxRoute,
-    noticeRoute,
     libraryRoute,
     componentRoute,
     accessibilityRoute,

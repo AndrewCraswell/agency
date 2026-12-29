@@ -9,6 +9,7 @@ import { connectWorkos } from "../connectWorkos.ts"
 import { createOrganization } from "../createOrganization.ts"
 import { fingerprintWith } from "../fingerprint.ts"
 import { hostedProjects } from "../hostedProjects.ts"
+import { notices } from "../notices.ts"
 import { organizationPages } from "../organizationPages.ts"
 import { organizationRecords } from "../organizationRecords.ts"
 import { projectPeople } from "../projectPeople.ts"
@@ -19,6 +20,7 @@ import { workosMembers } from "../workosMembers.ts"
 import { accountAt } from "./accounts.ts"
 import { memoryBucket } from "./memoryBucket.ts"
 import { memoryDatabase } from "./memoryDatabase.ts"
+import { memoryMessenger } from "./memoryMessenger.ts"
 import { repositoriesWith } from "./repositories.ts"
 import { run } from "./shopRun.ts"
 
@@ -118,6 +120,8 @@ export async function openContoso() {
   })
 
   const objects = r2Binding(memoryBucket())
+  const messenger = memoryMessenger()
+  const told = notices({ messenger, database, comments: saved, members: workosMembers(workos), records })
 
   const projects = hostedProjects({
     hideAddress: fingerprintWith("only-for-this-test"),
@@ -128,7 +132,8 @@ export async function openContoso() {
     findDomain: async () => null,
     comments: saved,
     reviewers: reviewers(database),
-    openPeople: projectPeople({ workos, records })
+    openPeople: projectPeople({ workos, records }),
+    notices: told
   })
 
   async function addPerson(name: string, roleSlug?: string): Promise<string> {
@@ -193,6 +198,9 @@ export async function openContoso() {
     accounts: accountAt("forge.example", `@${name}`, name)
   })
 
+  /** What goes on after an answer. */
+  const later: Promise<void>[] = []
+
   /** `body` is JSON. */
   async function ask(
     name: string,
@@ -204,7 +212,18 @@ export async function openContoso() {
     const pages = await projects.findPages(project, site)
     const request = new Request(`${ORIGIN}/api${path}`, body === undefined ? { method } : { method, body })
 
-    return pages!.answer(request, toReviewer(name))
+    return pages!.answer(request, toReviewer(name), (work) => {
+      later.push(work)
+    })
+  }
+
+  /** What someone asks about their notifications, once everything that happened has arrived. */
+  async function askNotices(name: string, path = "", body?: string): Promise<Response> {
+    await Promise.all(later)
+    const request = new Request(`${ORIGIN}/api/notifications${path}`, body ? { method: "POST", body } : {})
+    const answer = await told.answer(request, { person: toReviewer(name), openId: shop, doLater: () => undefined })
+
+    return answer!
   }
 
   const organization = organizationPages({
@@ -242,6 +261,8 @@ export async function openContoso() {
     saveRun,
     loadRun,
     ask,
+    askNotices,
+    messenger,
     removeFromOrganization,
     countCommits: () => commitCount,
     setForgeDown: (isDown: boolean) => {

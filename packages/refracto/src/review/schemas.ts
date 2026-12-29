@@ -202,4 +202,5 @@ export const ruleSchema = z.object({
   isOptional: z.boolean()
 })
 
-export const noticesSchema = z.object({ ids: z.array(z.string()), isUnread: z.boolean() })
+/** Null marks all of them as read. */
+export const readNoticesSchema = z.object({ id: z.string().min(1).nullable() })

@@ -111,6 +111,21 @@ nothing else. Its callback address is `<ADDRESS>/auth/connections/github.com/cal
 its own repositories. A connected account stays in the person's browser, encrypted with `SIGN_IN_SECRET`, so a new
 secret disconnects everyone.
 
+People can get notifications about mentions, answers, resolved comments, and reviews. [Novu](https://novu.co) keeps
+them. Without it, the dashboard has no bell, and everything else works. To turn them on:
+
+1. Create a Novu account, and choose whether its data stays in the United States or in the European Union.
+2. Set `NOVU_SECRET_KEY` to the secret key of its Development environment in your terminal. For the European Union, also
+   set `NOVU_SERVER` to `https://eu.api.novu.co`.
+3. Run `node packages/refracto-cloudflare/src/setUpNovu.ts`. It adds the four workflows that are missing, and changes
+   none that are there.
+4. In Novu, publish the changes to Production.
+5. Give the Worker the secret key of Production as the secret `NOVU_SECRET_KEY`, and the same `NOVU_SERVER`.
+
+Novu gets the name of the person who did something, the title of the run, the name of the story, and IDs. It gets no
+text of a comment, no picture, and no email address. The dashboard adds the text when someone opens the list, so a
+deleted comment is gone there, too.
+
 People can also sign in from a terminal with `refracto login`. The terminal gets a token that works for 90 days, and the
 database only has a fingerprint of it. `refracto connect` connects a GitHub account to a terminal, which keeps the
 connection itself, encrypted with `SIGN_IN_SECRET`. A new `SIGN_IN_SECRET` signs out every terminal.

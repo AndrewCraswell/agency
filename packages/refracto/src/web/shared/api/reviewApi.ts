@@ -18,7 +18,7 @@ import type {
   EmailSettings,
   NewOrganizationOptions,
   NewProjectOptions,
-  Notice,
+  NoticePage,
   OpensTo,
   PeopleGroupDetails,
   PeopleSearch,
@@ -86,7 +86,6 @@ export const reviewApi = createApi({
     "Conversations",
     "EmailSettings",
     "NewProject",
-    "Notices",
     "Project",
     "ProjectDetails",
     "ReviewSettings",
@@ -215,7 +214,14 @@ export const reviewApi = createApi({
       query: (runId) => `/runs/${encodeURIComponent(runId)}/conversations`,
       providesTags: ["Conversations"]
     }),
-    getNotices: build.query<readonly Notice[], void>({ query: () => "/inbox", providesTags: ["Notices"] }),
+    getNotices: build.infiniteQuery<NoticePage, void, string | null>({
+      query: ({ pageParam }) => ({ url: "/notifications", params: pageParam ? { after: pageParam } : undefined }),
+      infiniteQueryOptions: { initialPageParam: null, getNextPageParam: ({ next }) => next ?? undefined }
+    }),
+    getUnreadNoticeCount: build.query<number, void>({
+      query: () => "/notifications/unread",
+      transformResponse: ({ count }: { count: number }) => count
+    }),
     getEmailSettings: build.query<EmailSettings, void>({
       query: () => "/settings/email",
       providesTags: ["EmailSettings"]
@@ -307,9 +313,33 @@ export const reviewApi = createApi({
       }),
       invalidatesTags: ["Conversations"]
     }),
-    setNoticesUnread: build.mutation<void, { ids: readonly string[]; isUnread: boolean }>({
-      query: (body) => ({ url: "/inbox", method: "PUT", body }),
-      invalidatesTags: ["Notices"]
+    markNoticesRead: build.mutation<void, { id: string | null }>({
+      // The link to another project loads the app again, and this has to arrive anyway.
+      query: (body) => ({ url: "/notifications/read", method: "POST", body, keepalive: true }),
+      async onQueryStarted({ id }, { dispatch, queryFulfilled }) {
+        const patches = [
+          dispatch(
+            reviewApi.util.updateQueryData("getNotices", undefined, ({ pages }) => {
+              pages.forEach((page) => {
+                page.notices = page.notices.map((notice) =>
+                  id === null || notice.id === id ? { ...notice, isUnread: false } : notice
+                )
+              })
+            })
+          ),
+          dispatch(
+            reviewApi.util.updateQueryData("getUnreadNoticeCount", undefined, (count) =>
+              id === null ? 0 : Math.max(0, count - 1)
+            )
+          )
+        ]
+
+        try {
+          await queryFulfilled
+        } catch {
+          patches.forEach((patch) => patch.undo())
+        }
+      }
     }),
     setFlaky: build.mutation<void, { runId: string; storyIds: readonly string[]; isFlaky: boolean }>({
       query: ({ runId, ...body }) => ({ url: `/runs/${runId}/flaky-stories`, method: "PUT", body }),
@@ -615,7 +645,7 @@ export const {
   useGetLastStepsQuery,
   useGetNewOrganizationOptionsQuery,
   useGetNewProjectOptionsQuery,
-  useGetNoticesQuery,
+  useGetNoticesInfiniteQuery,
   useGetPersonQuery,
   useGetProjectDetailsQuery,
   useGetProjectQuery,
@@ -630,6 +660,8 @@ export const {
   useGetProjectUsageQuery,
   useGetRepositoriesQuery,
   useGetTeamProjectsQuery,
+  useGetUnreadNoticeCountQuery,
+  useMarkNoticesReadMutation,
   useGetReviewAccessQuery,
   useGetReviewSettingsQuery,
   useGetRunQuery,
@@ -646,7 +678,6 @@ export const {
   useUpdateProjectMutation,
   useSearchQuery,
   useSetFlakyMutation,
-  useSetNoticesUnreadMutation,
   useSetReviewersMutation,
   useStartConversationMutation,
   useStartRunMutation,

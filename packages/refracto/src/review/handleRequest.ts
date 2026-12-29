@@ -22,10 +22,10 @@ import {
   newInvitationsSchema,
   newProjectSchema,
   newTeamSchema,
-  noticesSchema,
   personIdsSchema,
   projectChangeSchema,
   projectIdsSchema,
+  readNoticesSchema,
   reviewersSchema,
   reviewSettingsChangeSchema,
   ruleSchema,
@@ -235,11 +235,12 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
       .with(["GET", "components"], async () => Response.json(await source.listComponents()))
       .with(["GET", "components", P.string], async ([, , id]) => jsonOrMissing(await source.loadComponent(id)))
       .with(["GET", "accessibility"], async () => Response.json(await source.loadAccessibility()))
-      .with(["GET", "inbox"], async () => Response.json(await source.listNotices()))
-      .with(["PUT", "inbox"], async () => {
-        const { ids, isUnread } = await readBody(noticesSchema)
+      .with(["GET", "notifications"], async () => Response.json(await source.listNotices(searchParams.get("after"))))
+      .with(["GET", "notifications", "unread"], async () => Response.json({ count: await source.countUnreadNotices() }))
+      .with(["POST", "notifications", "read"], async () => {
+        const { id } = await readBody(readNoticesSchema)
 
-        return done(source.setNoticesUnread(ids, isUnread))
+        return done(source.markNoticesRead(id))
       })
       .with(["GET", "people"], async () => Response.json(await source.findPeople(searchParams.get("text") ?? "")))
       .with(["GET", "people", P.string], async ([, , id]) => jsonOrMissing(await source.loadPerson(id)))

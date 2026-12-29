@@ -29,7 +29,7 @@ const NOT_CAPTURED: NotCaptured = {
   ]
 }
 
-type SourceChange = (demo: ReviewSource) => Partial<ReviewSource>
+export type SourceChange = (demo: ReviewSource) => Partial<ReviewSource>
 
 /** Never answers, so that a page stays in its loading state. */
 export function neverAnswers(): Promise<never> {
@@ -281,9 +281,23 @@ export const withApproval: SourceChange = (demo) => ({
   }
 })
 
-/** This person read every message. */
+/** This person read every notification. */
 export const withNothingUnread: SourceChange = (demo) => ({
-  listNotices: async () => (await demo.listNotices()).map((notice) => ({ ...notice, isUnread: false }))
+  async listNotices(after) {
+    const { notices, next } = await demo.listNotices(after)
+
+    return { notices: notices.map((notice) => ({ ...notice, isUnread: false })), next }
+  },
+  countUnreadNotices: async () => 0
+})
+
+/** The newest comment is gone, and people still heard about it. */
+export const withDeletedComment: SourceChange = (demo) => ({
+  async listNotices(after) {
+    const { notices, next } = await demo.listNotices(after)
+
+    return { notices: notices.map((notice, index) => (index === 0 ? { ...notice, text: null } : notice)), next }
+  }
 })
 
 /** Captures its stories in more modes than most projects do. */
@@ -303,3 +317,8 @@ export const withManyModes: SourceChange = (demo) => ({
     return { ...project, modes: [...project.modes, ...copies] }
   }
 })
+
+/** The first notifications load, and the older ones do something else. */
+export const withoutOlderNotices =
+  (loadOlder: () => Promise<never>): SourceChange =>
+  (demo) => ({ listNotices: (after) => (after === null ? demo.listNotices(null) : loadOlder()) })

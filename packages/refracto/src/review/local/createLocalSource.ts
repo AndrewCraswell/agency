@@ -372,14 +372,18 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
   async function discuss(run: RunRecord): Promise<DiscussedRun> {
     const describe = once(() => describeRun(run, me, findPicture))
+    const findChange = async (changeId: string) => (await describe()).changes.find(({ id }) => id === changeId)
 
     return {
       record: run,
       notes: await listNotes(run),
       async findShot({ changeId, shotId }) {
-        const { changes } = await describe()
+        return (await findChange(changeId))?.shots.find(({ id }) => id === shotId) ?? null
+      },
+      async nameStory({ changeId }) {
+        const change = await findChange(changeId)
 
-        return changes.find(({ id }) => id === changeId)?.shots.find(({ id }) => id === shotId) ?? null
+        return change ? `${change.title} ${change.subtitle}` : null
       }
     }
   }
@@ -583,8 +587,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     findPeople: async () => notImplemented("people"),
     loadPerson: async () => notImplemented("people"),
     loadGroup: async () => notImplemented("people"),
-    listNotices: async () => notImplemented("inbox"),
-    setNoticesUnread: async () => notImplemented("inbox"),
+    listNotices: async () => notImplemented("notifications"),
+    countUnreadNotices: async () => notImplemented("notifications"),
+    markNoticesRead: async () => notImplemented("notifications"),
     async readPicture(id) {
       // The ID comes from a web address and becomes part of a file path.
       return HASH.test(id) ? readBlob(blobs, id) : null

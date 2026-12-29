@@ -26,7 +26,7 @@ import type {
   Mention,
   NewOrganizationOptions,
   NewProjectOptions,
-  Notice,
+  NoticePage,
   OpensTo,
   PeopleGroupDetails,
   PeopleSearch,
@@ -304,9 +304,11 @@ export interface ReviewSource {
   loadPerson(id: string): Promise<SomeoneDetails | null>
   loadGroup(id: string): Promise<PeopleGroupDetails | null>
 
-  /** What reached the person who is looking, the newest first. */
-  listNotices(): Promise<readonly Notice[]>
-  setNoticesUnread(ids: readonly string[], isUnread: boolean): Promise<void>
+  /** What reached the person who is looking, in all projects. `after` is the `next` of the page before. */
+  listNotices(after: string | null): Promise<NoticePage>
+  countUnreadNotices(): Promise<number>
+  /** Marks one as read, or all of them. */
+  markNoticesRead(id: string | null): Promise<void>
 
   submitReview(runId: string, submission: ReviewSubmission): Promise<void>
   /** Takes the person's review back, so that they can send another one. */

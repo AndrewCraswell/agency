@@ -11,7 +11,7 @@ export interface AskedReviewer {
   askedBy: { id: string; name: string } | null
 }
 
-export type ReviewedRun = Pick<RunRecord, "branch" | "id" | "pullRequest">
+export type ReviewedRun = Pick<RunRecord, "branch" | "id" | "pullRequest" | "results" | "title">
 
 /** Keeps who was asked to review the runs of one project, for the person who is looking. */
 export interface ReviewerStore {

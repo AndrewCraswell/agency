@@ -50,8 +50,9 @@ describe("moving between the settings", () => {
     await expect.poll(isShown(page.getByRole("heading", { level: 2, name: "Modes" }))).toBe(true)
   })
 
-  it("is one click away from the inbox and from the team", async () => {
-    const { page, goTo } = await openApp("/inbox")
+  it("is one click away from the notifications and from the team", async () => {
+    const { page, goTo } = await openApp("/library")
+    await page.getByRole("button", { name: /^Notifications/ }).click()
     await page.getByRole("link", { name: "Choose what reaches you" }).click()
     await expect.poll(isShown(page.getByRole("heading", { level: 2, name: "Email me when" }))).toBe(true)
 

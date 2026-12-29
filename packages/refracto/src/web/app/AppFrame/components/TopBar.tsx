@@ -1,6 +1,7 @@
 import { Button, Link, mergeClasses, Subtitle2 } from "@fluentui/react-components"
 import { QuestionCircle20Regular } from "@fluentui/react-icons"
 import { useState } from "react"
+import { NotificationsButton } from "../../../features/notifications/NotificationsButton/NotificationsButton.tsx"
 import { GlobalSearch } from "../../../features/search/GlobalSearch.tsx"
 import { Hint } from "../../../shared/components/Hint/Hint.tsx"
 import { Logo } from "../../../shared/components/Logo/Logo.tsx"
@@ -30,6 +31,7 @@ export function TopBar({ onShowShortcuts }: TopBarProps) {
       </Link>
       <GlobalSearch isOpen={isSearching} onOpenChange={setIsSearching} />
       <div className={mergeClasses(classes.end, isSearching && classes.aside)}>
+        <NotificationsButton />
         <Hint label="Keyboard shortcuts">
           <Button appearance="transparent" icon={<QuestionCircle20Regular />} onClick={onShowShortcuts} />
         </Hint>

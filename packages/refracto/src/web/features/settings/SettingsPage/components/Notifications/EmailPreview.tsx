@@ -29,7 +29,7 @@ export function EmailPreview({ settings: { topics, pace }, topic }: EmailPreview
     return (
       <div className={classes.table}>
         <Placeholder isSmall icon={<MailOffRegular />} title="No email">
-          Everything still shows up in your inbox.
+          Everything still shows up in your notifications.
         </Placeholder>
       </div>
     )

@@ -2,11 +2,15 @@ import type { RunFilter } from "@better-apps/refracto/contracts/recordStore"
 import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { DecisionRefusedError } from "@better-apps/refracto/decisionRefused"
 import { isOnMain } from "@better-apps/refracto/engine/mainBranch"
+import { plural } from "@better-apps/refracto/plural"
+import { listChangedStories } from "@better-apps/refracto/review/local/describeChanges"
+import { titleOf } from "@better-apps/refracto/review/local/describeRun"
 import type { AskedReviewer, ReviewedRun, ReviewerStore } from "@better-apps/refracto/review/reviewerStore"
 import { and, asc, eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import { alias } from "drizzle-orm/sqlite-core"
 import { people, runReviewers } from "./database/schema.ts"
+import type { Tell } from "./notices.ts"
 import { isOneOf, type D1Database } from "./organizationRecords.ts"
 import { shownName } from "./personName.ts"
 import type { ProjectPeople } from "./projectPeople.ts"
@@ -18,6 +22,7 @@ export interface ReviewersOptions {
   findReviewer: ProjectPeople["findReviewer"]
   /** Rejects when they can't approve. */
   checkApprover(this: void): Promise<void>
+  tell: Tell
 }
 
 export type Reviewers = ReturnType<typeof reviewers>
@@ -28,7 +33,7 @@ export function reviewers(database: D1Database) {
   const askers = alias(people, "askers")
 
   /** Opens the reviewers of one project for one person, who was let into it before. */
-  function open({ projectId, reviewer, findReviewer, checkApprover }: ReviewersOptions): ReviewerStore {
+  function open({ projectId, reviewer, findReviewer, checkApprover, tell }: ReviewersOptions): ReviewerStore {
     async function check(personId: string) {
       const found = await findReviewer(personId)
 
@@ -92,6 +97,11 @@ export function reviewers(database: D1Database) {
           personIds.map(async (personId) => ({ id: personId, name: (await check(personId)).name }))
         )
 
+        const known = await orm
+          .select({ id: runReviewers.userId })
+          .from(runReviewers)
+          .where(and(eq(runReviewers.projectId, projectId), eq(runReviewers.place, place)))
+
         // A query can only have 100 values, so everyone has their own ones.
         const [first, ...others] = found.flatMap((person) => [
           orm.insert(people).values(person).onConflictDoNothing(),
@@ -106,6 +116,13 @@ export function reviewers(database: D1Database) {
 
         if (first) {
           await orm.batch([first, ...others])
+
+          tell(async () => ({
+            run: { id: run.id, title: titleOf(run) },
+            about: plural(listChangedStories(run).length, "story", "stories"),
+            commentId: null,
+            news: [{ kind: "review", to: personIds.filter((personId) => known.every(({ id }) => id !== personId)) }]
+          }))
         }
       },
       async remove(run, personIds) {

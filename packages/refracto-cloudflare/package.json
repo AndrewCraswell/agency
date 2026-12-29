@@ -32,6 +32,7 @@
     "@better-apps/database-drizzle": "^0.19.0",
     "@better-apps/reactions": "^0.3.1",
     "@better-apps/refracto": "workspace:*",
+    "@novu/api": "^3.22.0",
     "@workos-inc/node": "^12.6.0",
     "better-apps": "^0.19.0",
     "better-auth": "^1.7.31",

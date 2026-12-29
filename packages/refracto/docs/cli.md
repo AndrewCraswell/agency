@@ -81,7 +81,7 @@ project of the organization to find them.
 | Record what already fails on main | Not in the dashboard | Not needed | `accept --failures` | `failures record`, `failures` |
 | Add, remove, or remind a reviewer | `runs/:id/reviewers` | Built, except for reminding | `reviewers`, `reviewers add`, `remove` | `reviewers remind` |
 
-### Comments and inbox
+### Comments and notifications
 
 | Action | Address | Server | Today | Planned command |
 |---|---|---|---|---|
@@ -90,7 +90,7 @@ project of the organization to find them.
 | Reply | `POST …/messages` | Works | `comments reply 1 "…"` | The same |
 | Resolve, reopen, or block the approval | `PATCH …/conversations/:id` | Works | `comments resolve 1`, `reopen`, `block` | The same |
 | Edit, delete, or react | `PATCH …/messages/:id` | Works | `comments edit`, `delete`, `react` | The same |
-| Read the inbox and mark it as read | `GET inbox`, `PUT inbox` | No server yet | None | `inbox`, `inbox read` |
+| Read notifications and mark them as read | `GET /api/notifications`, `GET …/unread`, `POST …/read` | Works, when the dashboard uses Novu | `notifications`, `notifications open`, `notifications read` | The same |
 
 ### Library, accessibility, and settings
 
@@ -248,7 +248,7 @@ Review
   comments             Read, write, answer, and resolve
   reviewers            See, add, and remove
 Look around
-  runs   accessibility   components   search   inbox   open   pictures   diff
+  runs   notifications   accessibility   components   search   open   pictures   diff
 Set up
   login   logout   whoami   connect
   projects   teams   people   organizations   settings   failures
@@ -399,7 +399,7 @@ Each row is one pull request. Every one brings its tests, its part of the README
 | 7 | `approve`, `reject`, `ignore`, and `flaky` for runs in the dashboard | Built, with `--undo` to take a review back |
 | 8 | `teams` and `people`, then `projects` and `organizations` | Built |
 | 9 | `runs start`, `runs again`, `settings`, and `settings set` | Built |
-| 10 | `comments`, `reviewers`, `inbox`, `settings rules`, and `settings emails` | `comments` and `reviewers` are built. The others wait for their server parts, which nobody has started. So does `reviewers remind`, which needs emails |
+| 10 | `comments`, `reviewers`, `notifications`, `settings rules`, and `settings emails` | `comments`, `reviewers`, and `notifications` are built. The others wait for their server parts, which nobody has started. So does `reviewers remind`, which needs emails |
 
 `init` came with the onboarding, and is built.
 
