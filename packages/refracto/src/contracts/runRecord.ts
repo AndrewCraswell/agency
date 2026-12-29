@@ -197,8 +197,7 @@ export type PictureSizes = Readonly<Record<string, readonly [width: number, heig
 export interface PullRequestLink {
   number: number
   url: string
-  /** Older runs don't have it. */
-  title?: string
+  title: string
 }
 
 export interface RunRecord {

@@ -100,18 +100,22 @@ it("keeps a run waiting when its branch went on after the pull request", async (
 })
 
 it("follows the title of the pull request, but not of another one from the same branch", async () => {
-  const pullRequest = { number: 7, url: "https://forge.example/7" }
+  const pullRequest = { number: 7, url: "https://forge.example/7", title: "Round buttons" }
   saved.set("buttons-1", { ...run, id: "buttons-1", pullRequest })
-  saved.set("buttons-0", { ...run, id: "buttons-0", pullRequest: { ...pullRequest, number: 3 } })
+  saved.set("buttons-0", {
+    ...run,
+    id: "buttons-0",
+    pullRequest: { ...pullRequest, number: 3, title: "Try round buttons" }
+  })
   pullRequests = new Map([["buttons", { ...OPEN, title: "Round every button" }]])
   const earlier = { ...waiting, id: "buttons-0", pullRequest: 3, title: "Try round buttons" }
 
-  expect(await closed.correct(ada, [{ ...waiting, title: "Merge main" }, earlier])).toBe(true)
+  expect(await closed.correct(ada, [{ ...waiting, title: "Round buttons" }, earlier])).toBe(true)
   expect(saved.get("buttons-1")).toMatchObject({
     isClosed: false,
     pullRequest: { number: 7, title: "Round every button" }
   })
-  expect(saved.get("buttons-0")!.pullRequest).not.toHaveProperty("title")
+  expect(saved.get("buttons-0")).toMatchObject({ pullRequest: { number: 3, title: "Try round buttons" } })
 })
 
 it("never asks about main", async () => {

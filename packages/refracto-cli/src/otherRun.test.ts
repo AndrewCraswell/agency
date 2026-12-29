@@ -32,7 +32,7 @@ const saved: RunRecord = {
   ...createRun([added]),
   id: "run-142",
   branch: "buttons",
-  pullRequest: { number: 142, url: "https://github.com/contoso/shop/pull/142" }
+  pullRequest: { number: 142, url: "https://github.com/contoso/shop/pull/142", title: "New buttons" }
 }
 
 const listed = (id: string, outcome = "review") => ({

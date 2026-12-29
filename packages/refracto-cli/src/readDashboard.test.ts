@@ -34,7 +34,11 @@ const run = (hour: number, changes: Partial<RunRecord>): RunRecord => ({
   ...changes
 })
 
-const linkTo = (number: number) => ({ number, url: `https://github.com/contoso/shop/pull/${number}` })
+const linkTo = (number: number, title: string) => ({
+  number,
+  title,
+  url: `https://github.com/contoso/shop/pull/${number}`
+})
 
 /** Opens a dashboard with the server's own code behind it, so that both sides have to agree. */
 async function prepare() {
@@ -44,10 +48,10 @@ async function prepare() {
   await writeBlob(blobs, picture)
 
   for (const saved of [
-    run(5, { branch: "links", title: "Links", pullRequest: linkTo(135) }),
-    run(6, { branch: "buttons", title: "First try", pullRequest: linkTo(142), results: [added] }),
-    run(7, { branch: "icons", title: "Larger icons", pullRequest: linkTo(141) }),
-    run(8, { branch: "buttons", title: "New buttons", pullRequest: linkTo(142), results: [added] })
+    run(5, { branch: "links", title: "Links", pullRequest: linkTo(135, "Links") }),
+    run(6, { branch: "buttons", title: "First try", pullRequest: linkTo(142, "First try"), results: [added] }),
+    run(7, { branch: "icons", title: "Larger icons", pullRequest: linkTo(141, "Larger icons") }),
+    run(8, { branch: "buttons", title: "New buttons", pullRequest: linkTo(142, "New buttons"), results: [added] })
   ]) {
     await records.saveRun(saved)
   }

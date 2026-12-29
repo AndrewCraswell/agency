@@ -93,7 +93,7 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
 
     it("lists older runs, and those of one branch or pull request", async () => {
       const store = await createStore()
-      const pullRequest = { number: 142, url: "https://github.com/ada/shop/pull/142" }
+      const pullRequest = { number: 142, url: "https://github.com/ada/shop/pull/142", title: "New buttons" }
 
       for (const [id, branch, changes] of [
         ["2026-01-01", "buttons", { pullRequest }],
