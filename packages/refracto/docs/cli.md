@@ -6,11 +6,10 @@ says what is missing, how signing in works, what each command is called, how it 
 
 ## What exists today
 
-The command line covers runs on your own computer: take pictures, see what changed, approve, reject, and ignore
-accessibility issues. It can sign in, but it doesn't know the dashboard's runs yet, except for `status --run`, which gets the
-pictures of a pull request through the `gh` command.
+The command line covers runs on your own computer and those in the dashboard, and everything around them that the server
+can do.
 
-Many actions of the dashboard have no server behind them yet. A command can't do more than the server does, so those
+Some actions of the dashboard have no server behind them yet. A command can't do more than the server does, so those
 commands come once their server part is there. The table marks them.
 
 - **Works** means that the hosted dashboard does it today.
@@ -66,19 +65,19 @@ project of the organization to find them.
 | See one changed story | `GET runs/:id` | Works | `show <story>`, and `show <story> --run 142` | The same |
 | Get the pictures | `GET pictures/:hash` | Works | `show <story>`, `pictures [stories]` | The same |
 | See the difference | `GET pictures/:hash` | Works | `show <story>`, `diff <before> <after>` | The same |
-| Open the Storybook of a run | `/storybooks/<run>/` | Works | None | `open <story> --storybook` |
-| Open the page | None needed | Works | `open`, on this computer | `open [story] --run 142` |
+| Open the Storybook of a run | `/storybooks/<run>/` | Works | `open [story] --storybook`, also with `--run` | The same |
+| Open the page | None needed | Works | `open [story]`, also with `--run` | The same |
 
 ### Reviewing
 
 | Action | Address | Server | Today | Planned command |
 |---|---|---|---|---|
-| Approve pictures | `POST runs/:id/review` | Works | `accept`, on this computer | `approve <stories>`, `--all` |
-| Reject pictures | `POST runs/:id/review` | Works | `reject`, on this computer | `reject <stories>`, `--all` |
-| Ignore an accessibility issue with a reason | `POST runs/:id/review` | Works | `ignore`, on this computer | `ignore <story> --rule --reason` |
+| Approve pictures | `POST runs/:id/review` | Works | `approve <stories>`, also with `--run`. `--all` only on this computer | The same |
+| Reject pictures | `POST runs/:id/review` | Works | `reject <stories>`, in the same way | The same |
+| Ignore an accessibility issue with a reason | `POST runs/:id/review` | Works | `ignore <story> --rule --reason`, also with `--run` | The same |
 | Take a review back | `DELETE runs/:id/review` | Works | `approve --undo`, `reject --undo` | The same |
-| Mark as flaky, or not | `PUT runs/:id/flaky-stories` | Works, except on main | None | `flaky <stories>`, `--off` |
-| Record what already fails on main | Not in the dashboard | Not needed | `accept --failures` | `failures record`, `failures` |
+| Mark as flaky, or not | `PUT runs/:id/flaky-stories` | Works, except on main | `flaky <stories>`, `--off` | The same |
+| Record what already fails on main | Not in the dashboard | Not needed | `failures record`, `failures` | The same |
 | Add, remove, or remind a reviewer | `runs/:id/reviewers` | Built, except for reminding | `reviewers`, `reviewers add`, `remove` | `reviewers remind` |
 
 ### Comments and notifications
