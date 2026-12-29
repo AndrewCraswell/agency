@@ -4,8 +4,6 @@ import {
   Button,
   Card,
   FluentProvider,
-  mergeClasses,
-  ProgressBar,
   Title3,
   webDarkTheme,
   webLightTheme
@@ -28,10 +26,10 @@ export interface FeaturedRunProps {
 
 /** Where each picture lies on the card, the clearest one on top. */
 const PLACES = [
-  { left: "80%", top: "54%", width: 320, height: 166, maxWidth: "36%", rotation: 0 },
-  { left: "71%", top: "17%", width: 200, height: 104, maxWidth: "24%", rotation: -5 },
-  { left: "93%", top: "20%", width: 210, height: 109, maxWidth: "24%", rotation: 5 },
-  { left: "95%", top: "88%", width: 200, height: 104, maxWidth: "24%", rotation: -4 }
+  { left: "55%", top: "60%", width: 320, height: 166, maxWidth: "62%", rotation: 0 },
+  { left: "22%", top: "52%", width: 200, height: 104, maxWidth: "40%", rotation: -6 },
+  { left: "88%", top: "38%", width: 210, height: 109, maxWidth: "42%", rotation: 5 },
+  { left: "94%", top: "94%", width: 200, height: 104, maxWidth: "40%", rotation: -4 }
 ]
 
 const FEWEST_WAITING = 3
@@ -42,13 +40,13 @@ export function FeaturedRun({ run }: FeaturedRunProps) {
   const cover = useCoverLinkStyles()
   const titleId = useId()
   const ageOf = useAge()
-  const { changed, decided, waiting, link } = useOpenReview(run)
+  const { decided, waiting, link } = useOpenReview(run)
   const shown = waiting.length >= FEWEST_WAITING ? waiting : run.preview
 
   return (
     <FluentProvider theme={webDarkTheme} className={classes.provider}>
       <Card aria-label={run.title} focusMode="off" className={classes.card}>
-        <div className={classes.words}>
+        <div className={classes.heading}>
           {run.author && (
             <span className={classes.author}>
               <Avatar name={run.author.name} size={24} color="colorful" aria-hidden />
@@ -59,24 +57,12 @@ export function FeaturedRun({ run }: FeaturedRunProps) {
           <Title3 as="h3" id={titleId} className={classes.title}>
             {run.title}
           </Title3>
+        </div>
+        <div className={classes.details}>
           <span className={classes.facts}>
             <RunFact icon={BranchFork20Regular}>{run.branch}</RunFact>
             <RunFact icon={Library20Regular}>{plural(run.storyCount, "story", "stories")}</RunFact>
           </span>
-          <span className={classes.space} />
-          {decided > 0 && (
-            <span className={classes.progress}>
-              <Body1>{plural(changed - decided, "screenshot")} left to review</Body1>
-              <ProgressBar
-                value={decided}
-                max={changed}
-                aria-hidden
-                thickness="large"
-                className={classes.track}
-                bar={{ className: classes.bar }}
-              />
-            </span>
-          )}
           <FluentProvider theme={webLightTheme} className={classes.provider}>
             <Button
               as="a"
@@ -85,7 +71,7 @@ export function FeaturedRun({ run }: FeaturedRunProps) {
               size="large"
               icon={<ArrowRight20Regular />}
               iconPosition="after"
-              className={mergeClasses(classes.action, cover.button)}
+              className={cover.button}
             >
               {decided > 0 ? "Continue review" : "Start review"}
             </Button>

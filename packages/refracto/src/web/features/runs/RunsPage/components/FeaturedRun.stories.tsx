@@ -13,7 +13,11 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const HalfReviewed: Story = { args: { run: sampleRun("1042") } }
+export const HalfReviewed: Story = {
+  args: {
+    run: { ...sampleRun("1042"), title: "feat(tokens): use the brighter brand blue in buttons, links, and ratings" }
+  }
+}
 
 export const NotStarted: Story = { args: { run: sampleRun("1041") } }
 
@@ -22,7 +26,8 @@ export const LongTitleWithoutAuthor: Story = {
     run: {
       ...sampleRun("1041"),
       author: null,
-      title: "Move every overlay to the new focus rules and remove the old ones"
+      title:
+        "fix(components): keep focus inside dialogs, menus, and popovers when someone closes the one on top, and give it back to the button that opened them"
     }
   }
 }
