@@ -113,7 +113,7 @@ interface DashboardFlags extends Pick<StatusFlags, "all" | "json"> {
   address: string
   /** The option that names the project again in the next command. Empty for the one of this folder. */
   place: string
-  /** The option that names this run again. Empty for the newest one of the project. */
+  /** The options that name this run again. Empty for the newest one of this folder's project. */
   name: string
 }
 
@@ -145,7 +145,7 @@ export async function reportDashboardRun(
       showAll: all,
       notes: [...(replacedBy === null ? [] : ["A newer run of this branch replaced this one."]), link],
       next: replacedBy === null ? [] : [newer],
-      listCommand: `refracto status${name}${place} --all`
+      listCommand: `refracto status${name} --all`
     })
   }
 

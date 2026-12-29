@@ -125,6 +125,23 @@ it("points to the run that replaced this one", async () => {
   const { text } = await read({ run: "buttons" })
   expect(text).toContain("A newer run of this branch replaced this one.")
   expect(text).toContain("refracto status --run run-150")
+  expect(text).not.toContain("--project")
+
+  dashboard.lists.set("/api/projects?text=shop", [
+    { name: "Contoso", projects: [{ id: "shop", name: "Shop", folder: "" }], teams: [] }
+  ])
+
+  // Someone can open an address outside of the project's folder, where the ID alone wouldn't be enough.
+  const opened = await read({ run: `${dashboard.address}/projects/shop/runs/run-142` })
+  expect(opened.text).toContain("refracto status --run run-150 --project shop")
+})
+
+it("takes the newest run of a branch, even while an older one still takes pictures", async () => {
+  const { dashboard, read } = await prepare()
+  const older = { ...listed("run-141", "capturing"), startedAt: "2020-01-01T10:00:00Z" }
+  dashboard.lists.set(`${NEWEST}&branch=buttons`, [older, listed("run-142")])
+
+  expect((await read({ run: "buttons" })).text).toContain("runs/run-142")
 })
 
 it("says when there is nothing to show yet", async () => {

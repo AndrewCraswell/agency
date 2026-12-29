@@ -41,12 +41,13 @@ export async function statusOfRun(flags: OtherRunFlags, keys: KeyStore = systemK
     await ignoreLocalData()
   }
 
-  const place = repeatProject(flags.project)
+  // An address says which project it's about, and the ID of another run doesn't.
+  const place = repeatProject(flags.project ?? (name && readProjectOfRun(name)))
 
   return reportDashboardRun(
     saved,
     { blobs: picturesIn(dashboard), folder },
-    { json, all, address, place, name: repeatOption("run", name) }
+    { json, all, address, place, name: `${repeatOption("run", name)}${repeatProject(flags.project)}` }
   )
 }
 
