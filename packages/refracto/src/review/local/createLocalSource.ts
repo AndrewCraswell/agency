@@ -1,5 +1,5 @@
 import path from "node:path"
-import { filterAsync, once, orderBy } from "es-toolkit"
+import { filterAsync, once, orderBy, uniq } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../../checks.ts"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
@@ -599,35 +599,45 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     startRun: async () => notImplemented("startRun"),
     openStartPullRequest: async () => notImplemented("startRun"),
     runAgain: async () => notImplemented("runAgain"),
-    async setReviewer(runId, choice) {
+    async setReviewers(runId, choice) {
       const { isOptional } = choice
-      const personId = toAccount(choice.personId)
+      const personIds = uniq(choice.personIds.map(toAccount))
 
       await changeReviewers(runId, async (run, asked, store) => {
-        await store.check(personId)
-        const others = asked.filter((person) => person.personId !== personId)
+        // The first one who can't review decides what the message says.
+        for (const personId of personIds) {
+          await store.check(personId)
+        }
+
+        const others = asked.filter(({ personId }) => !personIds.includes(personId))
 
         return {
-          next: [...others, { personId, isOptional }],
-          save: () => store.save(run, { personId, isOptional })
+          next: [...others, ...personIds.map((personId) => ({ personId, isOptional }))],
+          save: () => store.save(run, { personIds, isOptional })
         }
       })
     },
-    async removeReviewer(runId, id) {
-      const personId = toAccount(id)
+    async removeReviewers(runId, ids) {
+      const personIds = uniq(ids.map(toAccount))
 
       await changeReviewers(runId, async (run, asked, store) => {
-        if (run.answers?.some((answer) => answer.personId === personId && answer.verdict !== null)) {
-          throw new DecisionRefusedError("They have reviewed this run already, so they stay in its list.")
-        }
+        for (const personId of personIds) {
+          const person = asked.find((candidate) => candidate.personId === personId)
+          const answer = run.answers?.find((candidate) => candidate.personId === personId)
 
-        if (!asked.some((person) => person.personId === personId)) {
-          throw new DecisionRefusedError("Nobody asked them to review this run.")
+          if (answer && answer.verdict !== null) {
+            const name = person?.name ?? "This person"
+            throw new DecisionRefusedError(`${name} has reviewed this run already, so they stay in its list.`)
+          }
+
+          if (!person) {
+            throw new DecisionRefusedError("Nobody asked this person to review this run.")
+          }
         }
 
         return {
-          next: asked.filter((person) => person.personId !== personId),
-          save: () => store.remove(run, personId)
+          next: asked.filter(({ personId }) => !personIds.includes(personId)),
+          save: () => store.remove(run, personIds)
         }
       })
     },

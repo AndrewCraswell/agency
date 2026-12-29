@@ -26,7 +26,7 @@ import {
   personIdsSchema,
   projectChangeSchema,
   projectIdsSchema,
-  reviewerSchema,
+  reviewersSchema,
   reviewSettingsChangeSchema,
   ruleSchema,
   runSearchSchema,
@@ -199,12 +199,14 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
         done(source.submitReview(id, await readBody(submissionSchema)))
       )
       .with(["DELETE", "runs", P.string, "review"], ([, , id]) => done(source.withdrawReview(id)))
-      .with(["PUT", "runs", P.string, "reviewers", P.string], async ([, , id, , personId]) =>
-        done(source.setReviewer(id, { personId, ...(await readBody(reviewerSchema)) }))
+      .with(["PUT", "runs", P.string, "reviewers"], async ([, , id]) =>
+        done(source.setReviewers(id, await readBody(reviewersSchema)))
       )
-      .with(["DELETE", "runs", P.string, "reviewers", P.string], ([, , id, , personId]) =>
-        done(source.removeReviewer(id, personId))
-      )
+      .with(["DELETE", "runs", P.string, "reviewers"], async ([, , id]) => {
+        const { personIds } = await readBody(reviewersSchema.pick({ personIds: true }))
+
+        return done(source.removeReviewers(id, personIds))
+      })
       .with(["POST", "runs", P.string, "reviewers", P.string, "reminder"], ([, , id, , personId]) =>
         done(source.remindReviewer(id, personId))
       )

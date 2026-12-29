@@ -79,7 +79,7 @@ project of the organization to find them.
 | Take a review back | `DELETE runs/:id/review` | Works | `approve --undo`, `reject --undo` | The same |
 | Mark as flaky, or not | `PUT runs/:id/flaky-stories` | Works, except on main | None | `flaky <stories>`, `--off` |
 | Record what already fails on main | Not in the dashboard | Not needed | `accept --failures` | `failures record`, `failures` |
-| Add, remove, or remind a reviewer | `runs/:id/reviewers/:person` | Built, except for reminding | `reviewers`, `reviewers add`, `remove` | `reviewers remind` |
+| Add, remove, or remind a reviewer | `runs/:id/reviewers` | Built, except for reminding | `reviewers`, `reviewers add`, `remove` | `reviewers remind` |
 
 ### Comments and inbox
 

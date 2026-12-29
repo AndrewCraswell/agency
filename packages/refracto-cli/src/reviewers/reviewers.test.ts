@@ -163,12 +163,13 @@ describe("refracto reviewers", () => {
 
   it("changes everyone, even when one of them ends the wait", async () => {
     for (const change of [removeReviewers, addReviewers]) {
-      const { keys, read } = await prepare()
+      const { keys, listChanges, read } = await prepare()
       await addReviewers(["lydia"], { ...here, required: true }, keys)
       await addReviewers(["mona"], here, keys)
       await approveThere(["button--primary"], here, keys)
 
       const text = await read(() => change(["lydia", "mona"], here, keys))
+      expect(listChanges()).toHaveLength(3)
       expect(text).toMatch(/2 (reviewers|people).*The run is approved now/)
       expect(text).toMatch(/Lydia Bauer.*\n +Mona Kane/)
     }

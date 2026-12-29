@@ -100,7 +100,7 @@ export interface MessageChange {
 }
 
 export interface ReviewerChoice {
-  personId: string
+  personIds: readonly string[]
   isOptional: boolean
 }
 
@@ -312,9 +312,12 @@ export interface ReviewSource {
   /** Opens a pull request, after which people can start runs by hand. */
   openStartPullRequest(): Promise<SetupPullRequest>
   runAgain(runId: string): Promise<RunAgainResult>
-  /** Asks someone for a review, or changes whether the run waits for theirs. */
-  setReviewer(runId: string, choice: ReviewerChoice): Promise<void>
-  removeReviewer(runId: string, personId: string): Promise<void>
+  /**
+   * Asks people for a review, or changes whether the run waits for theirs. A change can end the wait of the run, so it is
+   * one change for all of them, or for none.
+   */
+  setReviewers(runId: string, choice: ReviewerChoice): Promise<void>
+  removeReviewers(runId: string, personIds: readonly string[]): Promise<void>
   remindReviewer(runId: string, personId: string): Promise<void>
   /** Says whether stories change or fail on their own. The mark goes to the branch that the run is from. */
   setFlaky(runId: string, storyIds: readonly string[], isFlaky: boolean): Promise<void>

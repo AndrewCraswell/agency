@@ -1,7 +1,7 @@
 import { Avatar, Body1, Body1Strong, Button, Subtitle1 } from "@fluentui/react-components"
 import { PersonAdd20Regular } from "@fluentui/react-icons"
 import type { RunDetails } from "../../../../../review/model.ts"
-import { useGetPersonQuery, useSetReviewerMutation } from "../../../api/reviewApi.ts"
+import { useGetPersonQuery, useSetReviewersMutation } from "../../../api/reviewApi.ts"
 import { inSentence } from "../../../format.ts"
 import { useAge } from "../../../hooks/useAge.ts"
 import { useNotify } from "../../../hooks/useNotify.tsx"
@@ -28,7 +28,7 @@ export function PersonCard({ id, run }: PersonCardProps) {
   const notify = useNotify()
   const save = useSave()
   const { data: person, isError, isFetching, refetch } = useGetPersonQuery(id)
-  const [setReviewer] = useSetReviewerMutation()
+  const [setReviewers] = useSetReviewersMutation()
 
   if (!person) {
     return <CardPlaceholder hasFailed={isError && !isFetching} onRetry={refetch} />
@@ -39,9 +39,9 @@ export function PersonCard({ id, run }: PersonCardProps) {
   const canAsk = run.outcome === "review" && !review && run.author?.id !== id
 
   async function handleAsk() {
-    const choice = { personId: id, isOptional: true }
+    const choice = { personIds: [id], isOptional: true }
 
-    if (await save(`${name} wasn’t added`, () => setReviewer({ runId: run.id, choice }).unwrap())) {
+    if (await save(`${name} wasn’t added`, () => setReviewers({ runId: run.id, choice }).unwrap())) {
       notify({ title: `Asked ${firstNameOf(name)} to review` })
     }
   }

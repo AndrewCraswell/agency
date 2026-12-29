@@ -17,16 +17,18 @@ export function memoryReviewers(names: Readonly<Record<string, string>>, viewers
           throw new DecisionRefusedError(`${nameOf(personId)} can only look at this project.`)
         }
       },
-      async save(_, { personId, isOptional }) {
-        asked.set(personId, {
-          personId,
-          name: nameOf(personId),
-          isOptional,
-          askedBy: asked.get(personId)?.askedBy ?? { id: myId, name: nameOf(myId) }
-        })
+      async save(_, { personIds, isOptional }) {
+        for (const personId of personIds) {
+          asked.set(personId, {
+            personId,
+            name: nameOf(personId),
+            isOptional,
+            askedBy: asked.get(personId)?.askedBy ?? { id: myId, name: nameOf(myId) }
+          })
+        }
       },
-      async remove(_, personId) {
-        asked.delete(personId)
+      async remove(_, personIds) {
+        personIds.forEach((personId) => asked.delete(personId))
       },
       checkApprover: async () => Promise.resolve()
     }

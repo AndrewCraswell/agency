@@ -342,13 +342,13 @@ export function openProject(options: ProjectOptions): ProjectPages {
           await checkRun(id)
           await source.withdrawReview(id)
         },
-        async setReviewer(id, choice) {
+        async setReviewers(id, choice) {
           await checkRun(id)
-          await source.setReviewer(id, choice)
+          await source.setReviewers(id, choice)
         },
-        async removeReviewer(id, personId) {
+        async removeReviewers(id, personIds) {
           await checkRun(id)
-          await source.removeReviewer(id, personId)
+          await source.removeReviewers(id, personIds)
         },
         async setFlaky(id, storyIds, isFlaky) {
           await checkRun(id)

@@ -1,6 +1,6 @@
 import { CommandError } from "@better-apps/refracto/commandError"
 import { plural } from "@better-apps/refracto/plural"
-import { sortBy, uniqBy } from "es-toolkit"
+import { uniqBy } from "es-toolkit"
 import { describeDashboardRun, repeatRun, type OtherRunFlags } from "../otherRun.ts"
 import { findTextStream, print, printJson } from "../output.ts"
 import { findPersonOrTeam } from "../project/findPersonOrTeam.ts"
@@ -73,7 +73,7 @@ export async function addReviewers(
 
   await changeReviewers(flags, keys, {
     find: async ({ dashboard }) => Promise.all(names.map((name) => findPerson(dashboard, name))),
-    question: { method: "PUT", body: { isOptional: !required } },
+    ask: (personIds) => ({ method: "PUT", body: { personIds, isOptional: !required } }),
     describe: (people) => ({
       title: `Asked ${plural(people.length, "person", "people")} to review this run`,
       detail: required ? "Required" : "Optional"
@@ -91,7 +91,7 @@ export async function removeReviewers(
 
   await changeReviewers(flags, keys, {
     find: async (open) => names.map((name) => findReviewer(open, name)),
-    question: { method: "DELETE", body: {} },
+    ask: (personIds) => ({ method: "DELETE", body: { personIds } }),
     describe: (people) => ({ title: `Removed ${plural(people.length, "reviewer")}`, detail: "" })
   })
 }
@@ -101,11 +101,11 @@ async function changeReviewers(
   keys: KeyStore,
   {
     find,
-    question,
+    ask,
     describe
   }: {
     find: (open: OpenRun) => Promise<readonly Chosen[]>
-    question: ProjectQuestion
+    ask: (personIds: readonly string[]) => ProjectQuestion
     describe: (people: readonly Chosen[]) => { title: string; detail: string }
   }
 ): Promise<void> {
@@ -113,15 +113,11 @@ async function changeReviewers(
     const open = await openRun(flags, keys)
     // Everyone is known before the first change, so a wrong name changes nothing.
     const people = uniqBy(await find(open), ({ id }) => id)
-    const awaited = new Set(open.reviewers.flatMap(({ person, isOptional }) => (isOptional ? [] : [person.id])))
-    const address = `runs/${encodeURIComponent(open.run.id)}/reviewers`
+    const question = ask(people.map(({ id }) => id))
 
-    // The last person whom the run waits for ends its review, and nobody can change its reviewers after that. So those go
-    // last, one after the other.
-    for (const { id } of sortBy(people, [({ id }) => Number(awaited.has(id))])) {
-      if (!(await open.dashboard.ask(`${address}/${encodeURIComponent(id)}`, question))) {
-        throw new CommandError("You can't open this run anymore, or it's gone.", { code: "noRun" })
-      }
+    // This can end the wait of the run, and nobody can change its reviewers after that. So it is one change for all.
+    if (!(await open.dashboard.ask(`runs/${encodeURIComponent(open.run.id)}/reviewers`, question))) {
+      throw new CommandError("You can't open this run anymore, or it's gone.", { code: "noRun" })
     }
 
     const after = { ...open, ...(await loadDashboardRun(open.dashboard, open.run.id)) }

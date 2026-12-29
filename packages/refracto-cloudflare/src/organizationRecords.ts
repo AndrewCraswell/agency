@@ -1000,7 +1000,8 @@ export function organizationRecords(database: D1Database) {
         orm
           .delete(runReviewers)
           .where(and(eq(runReviewers.userId, person.id), inArray(runReviewers.projectId, itsProjects))),
-        // Only teams, the lists of guests, and comments show names. What someone wrote keeps their name.
+        // Only teams, the lists of guests, comments, and reviewers show names. Someone can still be one of those in another
+        // organization, and what they wrote or asked keeps their name.
         orm.delete(people).where(
           and(
             eq(people.id, person.id),
@@ -1011,7 +1012,13 @@ export function organizationRecords(database: D1Database) {
                 .from(comment)
                 .where(and(eq(comment.authorType, "user"), eq(comment.authorId, person.id)))
             ),
-            notExists(orm.select({ id: guests.userId }).from(guests).where(eq(guests.userId, person.id)))
+            notExists(orm.select({ id: guests.userId }).from(guests).where(eq(guests.userId, person.id))),
+            notExists(
+              orm
+                .select({ id: runReviewers.userId })
+                .from(runReviewers)
+                .where(or(eq(runReviewers.userId, person.id), eq(runReviewers.askedBy, person.id)))
+            )
           )
         )
       ])

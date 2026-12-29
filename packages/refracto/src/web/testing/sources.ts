@@ -231,8 +231,8 @@ export const withNothingSaved: SourceChange = () => ({
   updateConversation: failsToAnswer,
   addMessage: failsToAnswer,
   updateMessage: failsToAnswer,
-  setReviewer: failsToAnswer,
-  removeReviewer: failsToAnswer
+  setReviewers: failsToAnswer,
+  removeReviewers: failsToAnswer
 })
 
 /** Decides about every screenshot of a story that needs it. */

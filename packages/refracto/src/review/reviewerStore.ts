@@ -21,8 +21,9 @@ export interface ReviewerStore {
   list(this: void, runs: readonly ReviewedRun[]): Promise<ReadonlyMap<string, readonly AskedReviewer[]>>
   /** Rejects for someone who can't review the project. */
   check(this: void, personId: string): Promise<void>
+  /** Saves all of them, or none. */
   save(this: void, run: ReviewedRun, choice: ReviewerChoice): Promise<void>
-  remove(this: void, run: ReviewedRun, personId: string): Promise<void>
+  remove(this: void, run: ReviewedRun, personIds: readonly string[]): Promise<void>
   /** Rejects when this person can't approve. A change to the reviewers can end the wait of an approval. */
   checkApprover(this: void): Promise<void>
 }

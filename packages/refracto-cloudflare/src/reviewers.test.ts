@@ -1,5 +1,6 @@
 import type { Person, ReviewSubmission, RunDetails } from "@better-apps/refracto/review/model"
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test"
+import { createOrganization } from "./createOrganization.ts"
 import { emailOf, me, openContoso, type Contoso } from "./fixtures/contoso.ts"
 import { run } from "./fixtures/shopRun.ts"
 
@@ -18,9 +19,10 @@ async function ask(name: string, path: string, method = "GET", body?: string, pr
 const open = async (name: string, runId = run.id): Promise<RunDetails> => (await ask(name, `/runs/${runId}`)).json()
 
 const invite = (name: string, asked: string, isOptional: boolean, runId = run.id) =>
-  ask(name, `/runs/${runId}/reviewers/${idOf(asked)}`, "PUT", JSON.stringify({ isOptional }))
+  ask(name, `/runs/${runId}/reviewers`, "PUT", JSON.stringify({ personIds: [idOf(asked)], isOptional }))
 
-const remove = (name: string, asked: string) => ask(name, `/runs/${run.id}/reviewers/${idOf(asked)}`, "DELETE", "{}")
+const remove = (name: string, ...asked: readonly string[]) =>
+  ask(name, `/runs/${run.id}/reviewers`, "DELETE", JSON.stringify({ personIds: asked.map(idOf) }))
 
 const review = (name: string, verdicts = APPROVED, note = "") =>
   ask(name, `/runs/${run.id}/review`, "POST", JSON.stringify({ verdicts, acceptedIssues: {}, note }))
@@ -122,6 +124,50 @@ describe("the reviewers of a run", () => {
     await invite("ada", "bob", false)
     await opened.records.removePerson(opened.contoso, { id: idOf("bob"), email: emailOf("bob") })
     expect(await readStates()).toEqual({ ada: "waiting" })
+  })
+
+  it("stay when another organization removes them or whoever asked them", async () => {
+    const { workos, records } = opened
+    const fabrikam = await createOrganization({ workos, records, name: "Fabrikam", founderId: idOf("ada") })
+    await invite("ada", "bob", false)
+
+    for (const name of ["ada", "bob"]) {
+      await records.removePerson(fabrikam, { id: idOf(name), email: emailOf(name) })
+    }
+
+    expect((await open("ada")).reviewers).toMatchObject([
+      { person: { id: idOf("bob"), name: "bob" }, state: "waiting", isOptional: false, reason: "Asked by you" }
+    ])
+  })
+
+  it("still hold a run up when nobody knows their name", async () => {
+    await invite("ada", "bob", false)
+    await opened.database.prepare("delete from people where id = ?").bind(idOf("bob")).run()
+    expect(await readStates()).toEqual({ Someone: "waiting" })
+
+    await review("ada")
+    expect(await open("ada")).toMatchObject({ outcome: "review" })
+    expect(opened.countCommits()).toBe(0)
+  })
+
+  it("change together, or not at all", async () => {
+    const askAll = (names: readonly string[], isOptional: boolean) =>
+      ask("ada", `/runs/${run.id}/reviewers`, "PUT", JSON.stringify({ personIds: names.map(idOf), isOptional }))
+
+    await opened.addGuest("gwen", opened.shop, "reviewer")
+    expect((await askAll(["bob", "cleo"], false)).status).toBe(422)
+    expect(await readStates()).toEqual({ ada: "waiting" })
+
+    expect((await askAll(["bob", "gwen"], false)).status).toBe(200)
+    await review("ada")
+    expect((await remove("ada", "bob", "ada")).status).toBe(422)
+    expect(await readStates()).toEqual({ bob: "waiting", gwen: "waiting", ada: "approved" })
+
+    // The run waits for nobody after this, and it is still one change.
+    expect((await remove("ada", "bob", "gwen")).status).toBe(200)
+    expect(await readStates()).toEqual({ ada: "approved" })
+    expect(await open("ada")).toMatchObject({ outcome: "approved" })
+    expect(opened.countCommits()).toBe(1)
   })
 })
 

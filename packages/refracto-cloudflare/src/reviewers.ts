@@ -61,7 +61,8 @@ export function reviewers(database: D1Database) {
             askerName: askers.name
           })
           .from(runReviewers)
-          .innerJoin(people, eq(people.id, runReviewers.userId))
+          // The run waits for them even when nobody knows their name anymore.
+          .leftJoin(people, eq(people.id, runReviewers.userId))
           .leftJoin(askers, eq(askers.id, runReviewers.askedBy))
           .where(and(eq(runReviewers.projectId, projectId), isOneOf(runReviewers.place, [...placeOf.values()])))
           .orderBy(asc(runReviewers.createdAt), asc(runReviewers.userId))
@@ -76,35 +77,44 @@ export function reviewers(database: D1Database) {
           askerName
         }: (typeof found)[number]): AskedReviewer => ({
           personId,
-          name: shownName(name),
+          name: name === null ? "Someone" : shownName(name),
           isOptional,
           askedBy: askerName === null ? null : { id: askedBy, name: shownName(askerName) }
         })
 
         return new Map(Array.from(placeOf, ([id, place]) => [id, (byPlace.get(place) ?? []).map(describe)]))
       },
-      async save(run, { personId, isOptional }) {
-        const { name } = await check(personId)
+      async save(run, { personIds, isOptional }) {
+        const place = toPlace(run)
 
-        await orm.batch([
-          orm.insert(people).values({ id: personId, name }).onConflictDoNothing(),
+        const found = await Promise.all(
+          personIds.map(async (personId) => ({ id: personId, name: (await check(personId)).name }))
+        )
+
+        // A query can only have 100 values, so everyone has their own ones.
+        const [first, ...others] = found.flatMap((person) => [
+          orm.insert(people).values(person).onConflictDoNothing(),
           orm
             .insert(runReviewers)
-            .values({ projectId, place: toPlace(run), userId: personId, isOptional, askedBy: reviewer.id })
+            .values({ projectId, place, userId: person.id, isOptional, askedBy: reviewer.id })
             .onConflictDoUpdate({
               target: [runReviewers.projectId, runReviewers.place, runReviewers.userId],
               set: { isOptional }
             })
         ])
+
+        if (first) {
+          await orm.batch([first, ...others])
+        }
       },
-      async remove(run, personId) {
+      async remove(run, personIds) {
         await orm
           .delete(runReviewers)
           .where(
             and(
               eq(runReviewers.projectId, projectId),
               eq(runReviewers.place, toPlace(run)),
-              eq(runReviewers.userId, personId)
+              isOneOf(runReviewers.userId, personIds)
             )
           )
       }

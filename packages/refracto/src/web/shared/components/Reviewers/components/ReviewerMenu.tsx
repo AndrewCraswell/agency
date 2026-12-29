@@ -7,7 +7,11 @@ import {
   PersonQuestionMark20Regular
 } from "@fluentui/react-icons"
 import type { Reviewer } from "../../../../../review/model.ts"
-import { useRemindReviewerMutation, useRemoveReviewerMutation, useSetReviewerMutation } from "../../../api/reviewApi.ts"
+import {
+  useRemindReviewerMutation,
+  useRemoveReviewersMutation,
+  useSetReviewersMutation
+} from "../../../api/reviewApi.ts"
 import { useMe } from "../../../hooks/useMe.ts"
 import { useNotify } from "../../../hooks/useNotify.tsx"
 import { useSave } from "../../../hooks/useSave.ts"
@@ -25,8 +29,8 @@ export function ReviewerMenu({ runId, reviewer, hasFocus, onMove }: ReviewerMenu
   const save = useSave()
   const { isMe } = useMe()
   const [remindReviewer] = useRemindReviewerMutation()
-  const [removeReviewer] = useRemoveReviewerMutation()
-  const [setReviewer] = useSetReviewerMutation()
+  const [removeReviewers] = useRemoveReviewersMutation()
+  const [setReviewers] = useSetReviewersMutation()
   const { person, state, isOptional } = reviewer
   const target = { runId, personId: person.id }
   const isOther = !isMe(person)
@@ -40,7 +44,7 @@ export function ReviewerMenu({ runId, reviewer, hasFocus, onMove }: ReviewerMenu
   function handleMove() {
     onMove()
     void save("The change wasn’t saved", () =>
-      setReviewer({ runId, choice: { personId: person.id, isOptional: !isOptional } }).unwrap()
+      setReviewers({ runId, choice: { personIds: [person.id], isOptional: !isOptional } }).unwrap()
     )
   }
 
@@ -73,7 +77,11 @@ export function ReviewerMenu({ runId, reviewer, hasFocus, onMove }: ReviewerMenu
           {isOther && state === "waiting" && (
             <MenuItem
               icon={<PersonDelete20Regular />}
-              onClick={() => void save(`${person.name} wasn’t removed`, () => removeReviewer(target).unwrap())}
+              onClick={() =>
+                void save(`${person.name} wasn’t removed`, () =>
+                  removeReviewers({ runId, personIds: [person.id] }).unwrap()
+                )
+              }
             >
               Remove
             </MenuItem>

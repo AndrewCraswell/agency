@@ -519,12 +519,12 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
       }
     }),
     runAgain: async () => ({ kind: "started", runId: RUN_IN_PROGRESS }),
-    async setReviewer(runId, choice) {
-      await reviewers.setReviewer(runId, choice)
+    async setReviewers(runId, choice) {
+      await reviewers.setReviewers(runId, choice)
       judgeWaiting(runId)
     },
-    async removeReviewer(runId, personId) {
-      await reviewers.removeReviewer(runId, personId)
+    async removeReviewers(runId, personIds) {
+      await reviewers.removeReviewers(runId, personIds)
       judgeWaiting(runId)
     },
     remindReviewer: reviewers.remindReviewer,
