@@ -1,6 +1,6 @@
 import { CommandError } from "@better-apps/refracto/commandError"
 import { plural } from "@better-apps/refracto/plural"
-import { uniqBy } from "es-toolkit"
+import { sortBy, uniqBy } from "es-toolkit"
 import { describeDashboardRun, repeatRun, type OtherRunFlags } from "../otherRun.ts"
 import { findTextStream, print, printJson } from "../output.ts"
 import { findPersonOrTeam } from "../project/findPersonOrTeam.ts"
@@ -113,10 +113,12 @@ async function changeReviewers(
     const open = await openRun(flags, keys)
     // Everyone is known before the first change, so a wrong name changes nothing.
     const people = uniqBy(await find(open), ({ id }) => id)
+    const awaited = new Set(open.reviewers.flatMap(({ person, isOptional }) => (isOptional ? [] : [person.id])))
     const address = `runs/${encodeURIComponent(open.run.id)}/reviewers`
 
-    // Each one can end the wait of the run, so they go one after the other.
-    for (const { id } of people) {
+    // The last person whom the run waits for ends its review, and nobody can change its reviewers after that. So those go
+    // last, one after the other.
+    for (const { id } of sortBy(people, [({ id }) => Number(awaited.has(id))])) {
       if (!(await open.dashboard.ask(`${address}/${encodeURIComponent(id)}`, question))) {
         throw new CommandError("You can't open this run anymore, or it's gone.", { code: "noRun" })
       }

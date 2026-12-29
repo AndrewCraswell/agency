@@ -161,6 +161,19 @@ describe("refracto reviewers", () => {
     )
   })
 
+  it("changes everyone, even when one of them ends the wait", async () => {
+    for (const change of [removeReviewers, addReviewers]) {
+      const { keys, read } = await prepare()
+      await addReviewers(["lydia"], { ...here, required: true }, keys)
+      await addReviewers(["mona"], here, keys)
+      await approveThere(["button--primary"], here, keys)
+
+      const text = await read(() => change(["lydia", "mona"], here, keys))
+      expect(text).toMatch(/2 (reviewers|people).*The run is approved now/)
+      expect(text).toMatch(/Lydia Bauer.*\n +Mona Kane/)
+    }
+  })
+
   it("takes the opinion of an optional reviewer back", async () => {
     const { keys, read, signInAs, parts } = await prepare()
     await addReviewers(["lydia"], here, keys)

@@ -104,6 +104,30 @@ describe("a run with several reviewers", () => {
     expect(await readImages()).toEqual(NEW)
   })
 
+  it("remembers what someone approved beside a picture that they rejected", async () => {
+    const { answer, readImages, readVerdicts } = await prepare(required("ada"), required("ben"))
+    await answer("ada", { card: "rejected", icon: "accepted" })
+    await answer("ben", ALL)
+    await answer("ada", { card: "accepted" })
+
+    expect(await readVerdicts()).toEqual({ ada: "approved", ben: "approved" })
+    expect(await readImages()).toEqual(NEW)
+  })
+
+  it("remembers it for someone who approved everything before, too", async () => {
+    const { answer, readImages, readVerdicts } = await prepare(required("ada"), required("ben"))
+    await answer("ada", ALL)
+    await answer("ada", { card: "rejected" })
+    await answer("ben", ALL)
+
+    expect(await readVerdicts()).toMatchObject({ ada: "rejected" })
+    expect(await readImages()).toEqual(OLD)
+
+    await answer("ada", { card: "accepted" })
+
+    expect(await readImages()).toEqual(NEW)
+  })
+
   it("lets an optional reviewer ask for changes without holding anything up", async () => {
     const { answer, load, readImages, readVerdicts, takeBack } = await prepare(required("ada"), optional("cleo"))
     await answer("cleo", { card: "rejected", icon: "accepted" })

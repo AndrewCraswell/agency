@@ -1,4 +1,4 @@
-import { omit } from "es-toolkit"
+import { omit, uniq } from "es-toolkit"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, RunAnswer, RunRecord, RunReview, StoryResult } from "../contracts/runRecord.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
@@ -51,12 +51,15 @@ export async function saveAnswer(
     const others = answers.filter((answer) => answer !== mine)
     const isOptional = isOptionalFor(asked, personId)
     const isRejecting = decisions.some(({ decision }) => decision === "rejected")
+    // Someone who rejects one picture has still approved the others, and doesn't have to do that again.
+    const approvedKeys = listAllApproved(mine, latest, decisions)
 
     if (isOptional && isRejecting) {
-      return { ...latest, answers: [...others, { ...review, personId, verdict: "rejected", isOpinion: true }] }
+      const opinion: RunAnswer = { ...review, personId, verdict: "rejected", isOpinion: true, approvedKeys }
+
+      return { ...latest, answers: [...others, opinion] }
     }
 
-    const approvedKeys = [...(mine?.approvedKeys ?? []), ...listApproved(latest, decisions)]
     const reviewed = applyDecisions(latest, decisions).run
     const isComplete = coversAll(reviewed, approvedKeys)
     // What others approved doesn't count before this person has approved it, too.
@@ -69,8 +72,7 @@ export async function saveAnswer(
 
     const verdict = waits ? findOwnVerdict(saved, { isRejecting, isComplete, before: mine }) : findSharedVerdict(saved)
 
-    const answer: RunAnswer = { ...review, personId, verdict, ...(verdict === null && { approvedKeys }) }
-    const next = [...others, answer]
+    const next: readonly RunAnswer[] = [...others, { ...review, personId, verdict, approvedKeys }]
     const isSameReview = latest.beforeReview?.personId === personId
 
     return {
@@ -253,6 +255,17 @@ const coversAll = ({ results }: RunRecord, approvedKeys: readonly string[]) =>
   results.every(
     (result) => isApproved(result) && (isFailing(result) || !result.heldApprovals || approvedKeys.includes(result.key))
   )
+
+/** The results that someone has approved so far, with these decisions. */
+function listAllApproved(
+  before: RunAnswer | undefined,
+  run: RunRecord,
+  decisions: readonly ReviewDecision[]
+): readonly string[] {
+  const rejected = new Set(decisions.flatMap(({ key, decision }) => (decision === "rejected" ? [key] : [])))
+
+  return uniq([...(before?.approvedKeys ?? []), ...listApproved(run, decisions)]).filter((key) => !rejected.has(key))
+}
 
 /** The results that these decisions approve. Ignoring an issue doesn't approve the picture that has it. */
 const listApproved = ({ results }: RunRecord, decisions: readonly ReviewDecision[]): string[] =>

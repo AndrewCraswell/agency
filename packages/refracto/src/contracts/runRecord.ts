@@ -188,7 +188,7 @@ export interface RunAnswer extends RunReview {
   verdict: "approved" | "rejected" | null
   /** Whether an optional reviewer asked for changes. That holds nothing up, so the pictures don't know about it. */
   isOpinion?: true
-  /** The results they approved so far, while they haven't decided on everything. */
+  /** The results they approved themself so far, also when they rejected others. */
   approvedKeys?: readonly string[]
 }
 
