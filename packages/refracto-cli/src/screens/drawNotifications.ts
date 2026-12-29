@@ -65,6 +65,9 @@ function drawNotification(page: Page, notification: NotificationOnScreen, indent
   const lines = text === null ? [style.text("Deleted", "dim")] : split(text, room)
   lines.forEach((line) => page.line(`${space}${line}`))
 
-  const facts = [...(isNarrow ? [age] : []), ...details].map((detail) => style.text(detail, "dim"))
-  wrapParts(facts, room, "  ").forEach((line) => page.line(`${space}${line}`))
+  const facts = [...(isNarrow ? [age] : []), ...details]
+  // A name that needs several lines has them to itself. Nothing is cut.
+  const areShort = facts.every((fact) => split(fact, room).length === 1)
+  const rows = areShort ? wrapParts(facts, room, "  ") : facts.flatMap((fact) => split(fact, room))
+  rows.forEach((row) => page.line(`${space}${style.text(row, "dim")}`))
 }

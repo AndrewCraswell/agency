@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test"
 import { fullTerminal, otherTerminals } from "../fixtures/terminals.ts"
 import type { Terminal } from "../terminal/terminal.ts"
 import { drawGroups } from "./drawGroups.ts"
+import { drawNotifications } from "./drawNotifications.ts"
 import { drawRuns } from "./drawRuns.ts"
 import { measure } from "./page.ts"
 
@@ -40,6 +41,21 @@ const runs = {
   next: []
 }
 
+const notifications = {
+  unread: 0,
+  notifications: [
+    {
+      name: "3f2a1c",
+      event: "Christopher Montgomery asked you to review",
+      age: "20 minutes ago",
+      isNew: true,
+      text: title,
+      details: [title, "Contoso design system for the web and the mobile apps"]
+    }
+  ],
+  next: []
+}
+
 const linesOf = (text: string) => stripVTControlCharacters(text).split("\n")
 const wordsOf = (text: string) => linesOf(text).join(" ").replaceAll(/\s+/g, " ")
 
@@ -50,13 +66,24 @@ describe("a text that is longer than the window", () => {
     ["narrow", narrow],
     ["very small", smallest]
   ])("comes through in full in a %s one", (_name, terminal) => {
-    for (const text of [drawGroups(groups, terminal), drawRuns(runs, terminal)]) {
+    for (const text of [
+      drawGroups(groups, terminal),
+      drawRuns(runs, terminal),
+      drawNotifications(notifications, terminal)
+    ]) {
       expect(Math.max(...text.split("\n").map(measure))).toBeLessThanOrEqual(terminal.columns)
 
       for (const word of [...title.split(" "), "Christopher Montgomery", "20 minutes ago"]) {
         expect(wordsOf(text)).toContain(word)
       }
     }
+  })
+
+  it("doesn’t cut the names in a notification", () => {
+    const words = wordsOf(drawNotifications(notifications, narrow))
+
+    expect(words.split(title)).toHaveLength(3)
+    expect(words).toContain("Contoso design system for the web and the mobile apps")
   })
 
   it("keeps what belongs together on one line", () => {

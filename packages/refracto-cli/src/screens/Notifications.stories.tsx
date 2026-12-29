@@ -52,6 +52,25 @@ const view: NotificationsView = {
   ]
 }
 
+/** Titles, comments, and names as long as many teams write them. */
+const long: Partial<NotificationsView> = {
+  notifications: [
+    {
+      ...view.notifications[0]!,
+      text: "The buttons fit next to each other on my phone now, but the longer German labels still wrap to a second line. Can we put the main button on top there, @Ada Kowalski? It would also match what the booking team does in its own dialogs.",
+      details: [
+        "Dialog with a long description, two buttons, and a link to the terms of use",
+        "Contoso design system for the web and the mobile apps"
+      ]
+    },
+    {
+      ...view.notifications[1]!,
+      text: "Keep focus inside dialogs and menus when someone closes the one on top",
+      details: ["18 stories", "Contoso design system for the web and the mobile apps"]
+    }
+  ]
+}
+
 const meta = {
   title: "Screens/Notifications",
   args: { terminal: { ...fullTerminal, rows: 27 } },
@@ -71,6 +90,10 @@ export const Light: Story = { args: { terminal: { ...otherTerminals.light, rows:
 export const OnlyLetters: Story = { args: { terminal: { ...otherTerminals.onlyLetters, rows: 27 } } }
 
 export const NarrowWindow: Story = { args: { terminal: { ...otherTerminals.narrow, rows: 42 } } }
+
+export const LongTexts: Story = { args: { ...long, terminal: { ...fullTerminal, rows: 20 } } }
+
+export const LongTextsInNarrowWindow: Story = { args: { ...long, terminal: { ...otherTerminals.narrow, rows: 34 } } }
 
 export const NothingYet: Story = {
   args: { terminal: { ...fullTerminal, rows: 7 }, unread: 0, notifications: [], next: [] }

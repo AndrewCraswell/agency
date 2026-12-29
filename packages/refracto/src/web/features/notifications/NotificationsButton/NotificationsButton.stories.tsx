@@ -6,6 +6,7 @@ import {
   failsToAnswer,
   neverAnswers,
   withDeletedComment,
+  withLongNotices,
   withNothingUnread,
   withoutOlderNotices,
   type SourceChange
@@ -71,6 +72,8 @@ export const DeletedComment: Story = {
   parameters: { source: withDeletedComment },
   play: openUntil("This comment was deleted")
 }
+
+export const LongTexts: Story = { parameters: { source: withLongNotices }, play: openUntil(EVENT) }
 
 export const ButtonToMarkOne: Story = {
   play: async (context) => {

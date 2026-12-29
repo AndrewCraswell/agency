@@ -169,6 +169,37 @@ describe("the list", () => {
     expect(await count("bob")).toBe(0)
   })
 
+  it("reads on when everything on a page is from a project that someone has lost", async () => {
+    await start("ada", message("Is this right?", mention("bob")))
+    await opened.askNotices("bob")
+
+    const lost = {
+      kind: "mention",
+      by: { id: idOf("ada"), name: "ada" },
+      projectId: "lost",
+      about: "",
+      commentId: null
+    } as const
+
+    const send = () => opened.messenger.send([idOf("bob")], { ...lost, run: { id: "1", title: "" } })
+
+    // Two on each page.
+    for (let sent = 0; sent < 5; sent += 1) {
+      await send()
+    }
+
+    expect(await load("bob")).toMatchObject({ notices: [{ text: "Is this right?" }], next: null })
+
+    // It doesn't search forever. The rest is one click away.
+    for (let sent = 0; sent < 10; sent += 1) {
+      await send()
+    }
+
+    const { notices, next } = await load("bob")
+    expect(notices).toEqual([])
+    expect((await load("bob", next!)).notices).toMatchObject([{ text: "Is this right?" }])
+  })
+
   it("counts what is new, until someone has read it", async () => {
     await start("ada", message("One.", mention("bob")))
     await start("ada", message("Two.", mention("bob")))

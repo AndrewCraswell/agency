@@ -5,7 +5,7 @@ import { attempted } from "./attempted.ts"
 import type { Comments } from "./comments.ts"
 import { people } from "./database/schema.ts"
 import { listOrganizations, type ListOrganizationsOptions } from "./listOrganizations.ts"
-import type { KeptMessage, Message, Messenger } from "./messenger.ts"
+import type { KeptMessage, Message, MessagePage, Messenger } from "./messenger.ts"
 import { isOneOf, type D1Database } from "./organizationRecords.ts"
 import { shownName } from "./personName.ts"
 import { NOT_ANSWERING } from "./projectAccess.ts"
@@ -15,6 +15,9 @@ import { refuse } from "./sameSite.ts"
 import type { Reviewer } from "./signIn.ts"
 
 const NOTIFICATIONS = "/api/notifications"
+
+/** Someone who has lost a busy project can have many pages in a row with nothing to show. */
+const MOST_EMPTY_PAGES = 5
 
 /** Something that people should hear about. */
 export interface Happening extends Pick<Message, "about" | "commentId" | "run"> {
@@ -77,13 +80,24 @@ export function notices({ messenger, database, comments, members, records }: Not
     return new Map(organizations.flatMap(({ projects }) => projects.map(({ id, name }) => [id, name])))
   }
 
-  async function list({ person, openId }: Look, after: string | null) {
-    const [{ messages, next }, projects] = await Promise.all([
-      messenger.list(person.id, after),
-      readProjectNames(person)
-    ])
+  /** Leaves out what can't show, and reads on while that is everything. */
+  async function keepShown(
+    { messages, next }: MessagePage,
+    personId: string,
+    canShow: (message: KeptMessage) => boolean,
+    pagesLeft = MOST_EMPTY_PAGES
+  ): Promise<MessagePage> {
+    const shown = messages.filter(canShow)
 
-    const shown = messages.filter(({ projectId }) => projects.has(projectId))
+    return shown.length > 0 || next === null || pagesLeft === 0
+      ? { messages: shown, next }
+      : keepShown(await messenger.list(personId, next), personId, canShow, pagesLeft - 1)
+  }
+
+  async function list({ person, openId }: Look, after: string | null) {
+    const [first, projects] = await Promise.all([messenger.list(person.id, after), readProjectNames(person)])
+
+    const { messages: shown, next } = await keepShown(first, person.id, ({ projectId }) => projects.has(projectId))
 
     const [said, names] = await Promise.all([
       comments.findSaid(shown.flatMap(({ commentId }) => commentId ?? [])),

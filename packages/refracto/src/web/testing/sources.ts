@@ -300,6 +300,39 @@ export const withDeletedComment: SourceChange = (demo) => ({
   }
 })
 
+const LONG_COMMENTS = [
+  {
+    about: "Dialog with a long description, two buttons, and a link to the terms of use",
+    text: "The buttons fit next to each other on my phone now, but the longer German labels still wrap to a second line. Can we put the main button on top there, @Ada Kowalski? It would also match what the booking team does in its own dialogs."
+  },
+  {
+    about: "Dropdown with several selected options in a narrow form",
+    text: "Every size gets the same corners now, and the small one keeps its padding. I also checked it next to the inputs."
+  }
+]
+
+const LONG_REQUESTS = [
+  { about: "18 stories", text: "Keep focus inside dialogs and menus when someone closes the one on top" },
+  { about: "179 stories", text: "Use the brighter brand blue in all buttons, links, and star ratings" }
+]
+
+/** Titles, comments, and names as long as many teams write them. */
+export const withLongNotices: SourceChange = (demo) => ({
+  async listNotices(after) {
+    const { notices, next } = await demo.listNotices(after)
+
+    return {
+      notices: notices.map((notice, index) => {
+        const texts = notice.kind === "review" ? LONG_REQUESTS : LONG_COMMENTS
+        const project = { ...notice.project, name: "Contoso design system for the web and the mobile apps" }
+
+        return { ...notice, ...texts[index % texts.length]!, project }
+      }),
+      next
+    }
+  }
+})
+
 /** Captures its stories in more modes than most projects do. */
 export const withManyModes: SourceChange = (demo) => ({
   async loadProject() {
