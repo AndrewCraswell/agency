@@ -201,23 +201,32 @@ export function comments(database: D1Database) {
 
       const { name } = message.author
 
-      await threads.createThread(
-        {
-          ...placeIn(projectId, run),
-          metadata: {
-            ...describeRunOf(run),
-            isBlocking: false,
-            place: null,
-            picture: null,
-            note: { id, createdAt: message.createdAt }
-          } satisfies SavedSubject,
-          comment: { format: "refracto", body: { text: message.text, mentions: [], pictures: [] } }
-        },
-        // Reviews know people by their address, and not by their account.
-        { author: { type: "external", name, id: message.author.id } }
+      const created = await attempted(
+        threads.createThread(
+          {
+            ...placeIn(projectId, run),
+            metadata: {
+              ...describeRunOf(run),
+              isBlocking: false,
+              place: null,
+              picture: null,
+              note: { id, createdAt: message.createdAt }
+            } satisfies SavedSubject,
+            comment: { format: "refracto", body: { text: message.text, mentions: [], pictures: [] } }
+          },
+          // Reviews know people by their address, and not by their account.
+          { author: { type: "external", name, id: message.author.id } }
+        )
       )
 
-      return findOrSave(run, id)
+      // Someone else can have been faster. The database then refuses a second conversation, and the first one counts.
+      const thread = await find(run, id)
+
+      if (!thread) {
+        throw created instanceof Error ? created : new DecisionRefusedError(GONE)
+      }
+
+      return thread
     }
 
     /** Saves everything at once, because each update replaces all of it. */

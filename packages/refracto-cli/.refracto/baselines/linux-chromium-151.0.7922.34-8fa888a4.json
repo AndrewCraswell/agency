@@ -35,6 +35,7 @@
     "screens-choosestorybook--narrow-window/default": {"image":"c73b6370992a5fd90eca315eb9f5a3c8fad23e27c9a091070fb767bacd641c65","violations":{}},
     "screens-choosestorybook--only-letters/default": {"image":"b40f33808fe583f30e9fd8be764148edfa4d016d52f2b5fa59bb3f23fbb08dbe","violations":{}},
     "screens-comments--default/default": {"image":"5b295a1885edc5b64797e2ae837a9603e831e482f82ddf3a32990629168a19cd","violations":{}},
+    "screens-comments--deleted/default": {"image":"c31cc888607bcbec50932ac802bf6c777bcb8bb90b249be9f866515fa7e27774","violations":{}},
     "screens-comments--from-an-earlier-run/default": {"image":"5ef78801e5c0cd69800b6117091998bd0f4e62630c0966421ac8c38bfbf30bd8","violations":{}},
     "screens-comments--light/default": {"image":"9ea527a0534b638ef1a893b1e05c7da2476d2ad152dffb5a757d744d5cf37489","violations":{}},
     "screens-comments--narrow-window/default": {"image":"1b16bcab3f28b7da466559831af9e4aaa5d901fb892a11856171a3937bdc7775","violations":{}},

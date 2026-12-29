@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "dc1e2388-b8f7-43fe-8646-bd24d94b9364",
+  "id": "8f548efa-8287-41e6-81b1-98520d96b1d8",
   "prevId": "1138b522-1ac6-45d3-a104-b0ac00b07274",
   "tables": {
     "deleted_projects": {
@@ -1238,6 +1238,16 @@
           "name": "comment_thread_by_creation",
           "columns": ["subject_type", "subject_id", "org_id", "created_at"],
           "isUnique": false
+        },
+        "comment_thread_of_note": {
+          "name": "comment_thread_of_note",
+          "columns": [
+            "subject_id",
+            "\"metadata\" ->> '$.runId'",
+            "\"metadata\" ->> '$.note.id'",
+            "\"metadata\" ->> '$.note.createdAt'"
+          ],
+          "isUnique": true
         }
       },
       "foreignKeys": {},
@@ -1480,6 +1490,20 @@
     "columns": {}
   },
   "internal": {
-    "indexes": {}
+    "indexes": {
+      "comment_thread_of_note": {
+        "columns": {
+          "\"metadata\" ->> '$.runId'": {
+            "isExpression": true
+          },
+          "\"metadata\" ->> '$.note.id'": {
+            "isExpression": true
+          },
+          "\"metadata\" ->> '$.note.createdAt'": {
+            "isExpression": true
+          }
+        }
+      }
+    }
   }
 }

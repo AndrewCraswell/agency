@@ -57,6 +57,7 @@ CREATE TABLE `comment_thread` (
 --> statement-breakpoint
 CREATE INDEX `comment_thread_by_activity` ON `comment_thread` (`subject_type`,`subject_id`,`org_id`,`last_activity_at`);--> statement-breakpoint
 CREATE INDEX `comment_thread_by_creation` ON `comment_thread` (`subject_type`,`subject_id`,`org_id`,`created_at`);--> statement-breakpoint
+CREATE UNIQUE INDEX `comment_thread_of_note` ON `comment_thread` (`subject_id`,"metadata" ->> '$.runId',"metadata" ->> '$.note.id',"metadata" ->> '$.note.createdAt');--> statement-breakpoint
 CREATE TABLE `conversation_reads` (
 	`thread_id` text NOT NULL,
 	`user_id` text NOT NULL,
