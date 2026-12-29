@@ -6,7 +6,7 @@ import { trigger } from "@novu/api/funcs/trigger.js"
 import type { InboxNotificationDto } from "@novu/api/models/components/inboxnotificationdto.js"
 import { NovuError } from "@novu/api/models/errors/novuerror.js"
 import type { KeptMessage, Message, Messenger } from "./messenger.ts"
-import { KINDS, workflowOf } from "./novuWorkflows.ts"
+import { KINDS, OURS, workflowOf } from "./novuWorkflows.ts"
 
 const TIMEOUT_MS = 8000
 
@@ -21,6 +21,9 @@ const PER_PAGE = 20
 
 /** Novu lists no more at once, and its own count stops there, too. */
 const MOST_UNREAD = 100
+
+/** Other apps can send to the same people. Their notifications are neither listed nor marked. */
+const ONLY_OURS = { data: JSON.stringify(OURS) }
 
 /** One request can't reach more people. */
 const MOST_PEOPLE = 100
@@ -59,6 +62,7 @@ export function novuMessenger({ secretKey, server }: NovuOptions): Messenger {
       const found = await subscribersNotificationsList(novu, {
         subscriberId: personId,
         limit: PER_PAGE,
+        ...ONLY_OURS,
         after: after ?? undefined
       })
 
@@ -75,6 +79,7 @@ export function novuMessenger({ secretKey, server }: NovuOptions): Messenger {
       const found = await subscribersNotificationsList(novu, {
         subscriberId: personId,
         limit: MOST_UNREAD,
+        ...ONLY_OURS,
         read: false
       })
 
@@ -83,7 +88,7 @@ export function novuMessenger({ secretKey, server }: NovuOptions): Messenger {
     async markRead(personId, id) {
       const marked =
         id === null
-          ? await subscribersNotificationsMarkAllAsRead(novu, {}, personId)
+          ? await subscribersNotificationsMarkAllAsRead(novu, ONLY_OURS, personId)
           : await subscribersNotificationsMarkAsRead(novu, { subscriberId: personId, notificationId: id })
 
       if (!marked.ok) {
@@ -120,7 +125,7 @@ const toPayload = ({ kind, by, projectId, run, about, commentId }: Message) => (
 
 const shorten = (text: string) => (text.length > MOST_LETTERS ? `${text.slice(0, MOST_LETTERS - 1)}…` : text)
 
-/** Leaves out what another app has sent to the same person. */
+/** Leaves out what isn't complete. */
 function toMessage({ id, createdAt, isRead, data = {} }: InboxNotificationDto): KeptMessage[] {
   const read = (name: keyof ReturnType<typeof toPayload>) => String(data[name] ?? "")
   const kind = KINDS.find((known) => known === data.kind)

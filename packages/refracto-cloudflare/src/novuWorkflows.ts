@@ -10,6 +10,9 @@ const TEXTS: Record<Notice["kind"], { name: string; event: string }> = {
   review: { name: "Requests to review", event: "asked you to review" }
 }
 
+/** Next to every notification, because other apps can send to the same people. */
+export const OURS = { app: "refracto" } as const
+
 const DATA = ["kind", "by", "byName", "project", "run", "runTitle", "about", "comment"] as const
 
 export const workflowOf = (kind: Notice["kind"]) => `refracto-${kind}`
@@ -28,7 +31,7 @@ export const novuWorkflows: readonly CreateWorkflowDto[] = KINDS.map((kind) => (
         body: "{{payload.runTitle}}",
         // Only our own page shows it, and never as HTML. Otherwise, an "&" in a title arrives as "&amp;".
         disableOutputSanitization: true,
-        data: Object.fromEntries(DATA.map((name) => [name, `{{payload.${name}}}`]))
+        data: { ...OURS, ...Object.fromEntries(DATA.map((name) => [name, `{{payload.${name}}}`])) }
       }
     }
   ]

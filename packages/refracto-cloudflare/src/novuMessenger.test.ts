@@ -92,7 +92,7 @@ it("shortens a title that is too long for Novu", async () => {
   expect(requests[0]?.body).toMatchObject({ payload: { runTitle: `${"a".repeat(255)}…` } })
 })
 
-it("reads a page, without what another app has sent", async () => {
+it("reads a page, without what isn’t complete", async () => {
   const { requests, messenger } = await startNovu(200, {
     data: [toNotification("1", DATA), toNotification("2", {}), toNotification("3", { ...DATA, comment: "" }, true)],
     hasMore: true,
@@ -105,7 +105,9 @@ it("reads a page, without what another app has sent", async () => {
     messages: [kept, { ...kept, id: "3", isUnread: false, commentId: null }],
     next: "3"
   })
-  expect(requests[0]?.address).toContain("GET /v2/subscribers/user_bob/notifications?after=0")
+  expect(decodeURIComponent(requests[0]!.address)).toBe(
+    'GET /v2/subscribers/user_bob/notifications?after=0&data={"app":"refracto"}&limit=20'
+  )
 })
 
 it("lists what is new, as far as Novu counts", async () => {
@@ -113,17 +115,19 @@ it("lists what is new, as far as Novu counts", async () => {
   const { requests, messenger } = await startNovu(200, { data, hasMore: false, filter: {} })
 
   expect(await messenger.listUnread("user_bob")).toMatchObject([{ id: "1", projectId: "shop", isUnread: true }])
-  expect(requests[0]?.address).toContain("/notifications?limit=100&read=false")
+  expect(decodeURIComponent(requests[0]!.address)).toContain('?data={"app":"refracto"}&limit=100&read=false')
 })
 
-it("marks one as read, or all", async () => {
+it("marks one as read, or all of Refracto’s", async () => {
   const one = await startNovu(200, toNotification("1", DATA, true))
   await one.messenger.markRead("user_bob", "1")
   expect(one.requests[0]?.address).toBe("PATCH /v2/subscribers/user_bob/notifications/1/read")
 
   const all = await startNovu(204, {})
   await all.messenger.markRead("user_bob", null)
-  expect(all.requests[0]?.address).toBe("POST /v2/subscribers/user_bob/notifications/read")
+  expect(all.requests).toMatchObject([
+    { address: "POST /v2/subscribers/user_bob/notifications/read", body: { data: '{"app":"refracto"}' } }
+  ])
 })
 
 it("has nothing for someone who never got a message", async () => {
@@ -143,6 +147,9 @@ it("rejects when Novu refuses the key", async () => {
 
 it("has a workflow for every kind, which Novu’s library accepts", () => {
   expect(novuWorkflows.map(({ workflowId }) => workflowId)).toContain(workflowOf("review"))
+  expect(novuWorkflows).toMatchObject(
+    novuWorkflows.map(() => ({ steps: [{ controlValues: { data: { app: "refracto" } } }] }))
+  )
 
   for (const createWorkflowDto of novuWorkflows) {
     expect(workflowSchema.safeParse({ createWorkflowDto }).success).toBe(true)
