@@ -196,6 +196,31 @@ it("rejects a story with a note, and holds back what was approved", async () => 
   expect(await loadBaselines()).toMatchObject({ "button--primary/light": { image: hashBytes(old) } })
 })
 
+it("rejects again what someone took back, and sends nothing when all of it is rejected", async () => {
+  const { keys, read, loadRun, listChanges } = await prepare()
+  const reject = async () => read(() => rejectThere(["input--error"], here, keys))
+
+  const loadDecisions = async () =>
+    (await loadRun()).results.find(({ storyId }) => storyId === "input--error")?.decisions
+
+  const rejected = { image: "rejected", violations: "rejected" }
+
+  await reject()
+  await reject()
+  expect(listChanges()).toHaveLength(1)
+
+  await ignoreThere(["input--error"], { ...here, reason }, keys)
+  expect(await loadDecisions()).toMatchObject({ image: "rejected", violations: "accepted" })
+  await reject()
+  expect(await loadDecisions()).toMatchObject(rejected)
+
+  await markFlakyThere(["input--error"], here, keys)
+  await markFlakyThere(["input--error"], { ...here, off: true }, keys)
+  expect(await loadDecisions()).toMatchObject({ image: null, violations: "rejected" })
+  await reject()
+  expect(await loadDecisions()).toMatchObject(rejected)
+})
+
 it("marks a story as flaky, and takes the mark off", async () => {
   const { keys, read, loadRun, listChanges } = await prepare()
 

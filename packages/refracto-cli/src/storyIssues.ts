@@ -1,3 +1,5 @@
+import { findClosestNames } from "@better-apps/refracto/closestNames"
+import { CommandError } from "@better-apps/refracto/commandError"
 import type { RunRecord, StoryResult, Violation } from "@better-apps/refracto/contracts/runRecord"
 import { describeIssues } from "@better-apps/refracto/review/local/describeIssues"
 import type { Issue } from "@better-apps/refracto/review/model"
@@ -39,6 +41,12 @@ async function showIssuesIn(
   const violations = joinIssues(results, listViolations)
   const storyId = results[0]!.storyId
 
+  const problem = findCheckProblem(results)
+
+  if (rule !== undefined && problem === null) {
+    checkRule(rule, violations, `refracto accessibility ${name}${options}`)
+  }
+
   const issues = describeIssues(results).flatMap((issue) => {
     const violation = violations.find((found) => found.rule === issue.rule)
 
@@ -46,7 +54,6 @@ async function showIssuesIn(
   })
 
   const hasNew = issues.some(({ issue }) => stateOf(issue) === "new")
-  const problem = findCheckProblem(results)
   const code = hasNew || problem !== null ? 1 : 0
 
   if (json) {
@@ -77,7 +84,7 @@ async function showIssuesIn(
     file: firstLine(results[0]!.file ?? ""),
     age: describeAge(run.startedAt, new Date()),
     problem: problem === null ? null : firstLine(problem),
-    empty: describeEmpty(results, rule),
+    empty: describeEmpty(results),
     issues: issues.map(({ issue, violation }) => {
       const having = Object.keys(issue.states)
 
@@ -145,11 +152,21 @@ function findCheckProblem(results: readonly StoryResult[]): string | null {
   return messages[0] ?? null
 }
 
-function describeEmpty(results: readonly StoryResult[], rule: string | undefined): string {
-  if (rule !== undefined) {
-    return `No issues with the rule ${firstLine(rule)}`
-  }
+/** Fails for a rule that the story doesn't break. A mistyped one would otherwise look like a story without issues. */
+function checkRule(rule: string, violations: readonly Violation[], next: string): void {
+  const rules = violations.map((violation) => violation.rule)
 
+  if (!rules.includes(rule)) {
+    const [closest] = findClosestNames(rule, rules)
+
+    throw new CommandError(`This story doesn't break the rule ${rule}.${closest ? ` Did you mean ${closest}?` : ""}`, {
+      code: "invalidOption",
+      next
+    })
+  }
+}
+
+function describeEmpty(results: readonly StoryResult[]): string {
   const wasChecked = results.some(
     ({ outcome }) => outcome.status === "captured" && outcome.accessibility.status === "checked"
   )

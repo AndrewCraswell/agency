@@ -1,7 +1,13 @@
 import { CommandError } from "@better-apps/refracto/commandError"
 import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
 import { holdsBackApprovals } from "@better-apps/refracto/engine/decisions"
-import { hasFailedAccessibility, hasNewFailure, isSetAside, needsReview } from "@better-apps/refracto/engine/gate"
+import {
+  hasFailedAccessibility,
+  hasNewFailure,
+  isSetAside,
+  needsReview,
+  type ReviewPart
+} from "@better-apps/refracto/engine/gate"
 import { plural } from "@better-apps/refracto/plural"
 import type { ReviewSubmission, Verdict } from "@better-apps/refracto/review/model"
 import { uniq } from "es-toolkit"
@@ -85,7 +91,7 @@ export async function rejectThere(
   const chosen = selected.filter((result) => needsReview(result, "image") || needsReview(result, "violations"))
   const note = flags.note?.trim() ?? ""
 
-  if (note !== "" || chosen.some((result) => !Object.values(result.decisions).includes("rejected"))) {
+  if (note !== "" || chosen.some(isRejectionOpen)) {
     await sendReview(open, { verdicts: giveVerdict(chosen, "rejected"), note })
   }
 
@@ -96,6 +102,13 @@ export async function rejectThere(
     stories: listModes(chosen),
     report: { rejected: chosen.map(({ key }) => key), issues: listIssues(withIssues) }
   })
+}
+
+/** Whether a rejection changes something. Someone can take back only a part of it, so each part counts. */
+function isRejectionOpen(result: StoryResult): boolean {
+  const parts: readonly ReviewPart[] = ["image", "violations"]
+
+  return parts.some((part) => needsReview(result, part) && result.decisions[part] !== "rejected")
 }
 
 /** Ignores new accessibility issues of a run in the dashboard. */

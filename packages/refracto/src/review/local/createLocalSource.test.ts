@@ -703,6 +703,19 @@ describe("a run whose branch has a newer one", () => {
     expect(await source.loadComponent("button")).toMatchObject({ isInReview: false, openChange: null })
     expect(await source.loadAccessibility()).toMatchObject({ stopped: null })
   })
+
+  it("isn’t open anywhere either once its pull request is closed", async () => {
+    const { source, records } = await openTwoRuns()
+    const findOpen = async () => (await source.loadSearchable()).stories.flatMap(({ openChange }) => openChange ?? [])
+    expect(await findOpen()).toContainEqual(expect.objectContaining({ runId: "run-1" }))
+
+    await records.saveRun({ ...(await records.loadRun("run-1"))!, isClosed: true })
+
+    expect(await findOpen()).toEqual([])
+    expect((await source.listComponents()).some(({ isInReview }) => isInReview)).toBe(false)
+    expect(await source.loadComponent("button")).toMatchObject({ isInReview: false, openChange: null })
+    expect(await source.loadAccessibility()).toMatchObject({ stopped: null })
+  })
 })
 
 describe("what a search can find", () => {

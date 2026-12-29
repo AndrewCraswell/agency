@@ -1,7 +1,9 @@
-import { parseArgs } from "node:util"
+import { parseArgs, type ParseArgsOptionsConfig } from "node:util"
 import { findClosestNames } from "@better-apps/refracto/closestNames"
 import { CommandError } from "@better-apps/refracto/commandError"
 import type { CommandDef, CommandMeta, SubCommandsDef } from "citty"
+import { listOptions } from "./checkOptions.ts"
+import { sharedOptions } from "./defineCommand.ts"
 
 // Each command takes other options, and only this type can hold them all. citty's own list of commands uses it, too.
 // oxlint-disable-next-line typescript/no-explicit-any
@@ -17,26 +19,21 @@ export interface FoundCommand {
 
 /** Finds the command that someone typed. The options that every command has can come before its name. */
 export async function findCommand(root: AnyCommand, args: readonly string[]): Promise<FoundCommand> {
-  const { tokens } = parseArgs({
-    args: [...args],
-    options: { cwd: { type: "string" } },
-    allowPositionals: true,
-    strict: false,
-    tokens: true
-  })
-
-  const names = tokens.flatMap((token) => (token.kind === "positional" ? [token] : []))
   const used = new Set<number>()
+  const options = listOptions(sharedOptions)
   let command = root
   let name = "refracto"
+  let commands = await resolve(command.subCommands)
 
-  for (const { index, value } of names) {
-    const commands = await resolve(command.subCommands)
+  while (commands) {
+    Object.assign(options, await listDefaultOptions(command, commands))
+    const typed = listNames(args, options).find(({ index }) => !used.has(index))
 
-    if (!commands) {
+    if (!typed) {
       break
     }
 
+    const { index, value } = typed
     const next = Object.hasOwn(commands, value) ? await resolve(commands[value]) : undefined
 
     if (!next) {
@@ -52,9 +49,27 @@ export async function findCommand(root: AnyCommand, args: readonly string[]): Pr
     command = next
     name = `${name} ${value}`
     used.add(index)
+    commands = await resolve(command.subCommands)
   }
 
   return { command, name, rest: args.filter((_arg, index) => !used.has(index)) }
+}
+
+/**
+ * A noun without a verb takes the options of its default command. Without knowing them, `Shop` in `projects --find Shop`
+ * would look like a verb.
+ */
+async function listDefaultOptions(command: AnyCommand, commands: SubCommandsDef): Promise<ParseArgsOptionsConfig> {
+  const chosen: AnyCommand | undefined = await resolve(commands[(await resolve(command.default)) ?? ""])
+
+  return listOptions((await resolve(chosen?.args)) ?? {})
+}
+
+/** Lists what is neither an option nor the value of one, with its place. */
+function listNames(args: readonly string[], options: ParseArgsOptionsConfig): { index: number; value: string }[] {
+  const { tokens } = parseArgs({ args: [...args], options, allowPositionals: true, strict: false, tokens: true })
+
+  return tokens.flatMap((token) => (token.kind === "positional" ? [token] : []))
 }
 
 /** Lists the commands that are for people, without the internal ones. */

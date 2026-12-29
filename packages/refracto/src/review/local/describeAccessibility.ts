@@ -8,7 +8,7 @@ import { describeLevel, describeStandard } from "./describeIssues.ts"
 import { backgroundOf } from "./describeMode.ts"
 import { describeStory } from "./describeStory.ts"
 import { countOpenIssues, findMainRun, findOpenViolations, type OpenViolation } from "./findOpenViolations.ts"
-import { listNewestOfBranches } from "./findReplacedRuns.ts"
+import { listWaitingRuns } from "./findReplacedRuns.ts"
 import { framePicture } from "./frameContent.ts"
 import type { FindPicture } from "./pictures.ts"
 import { describeRule } from "./rules.ts"
@@ -131,7 +131,7 @@ async function describeStopped(
   runs: readonly RunRecord[],
   findPicture: FindPicture
 ): Promise<AccessibilityOverview["stopped"]> {
-  for (const run of listNewestOfBranches(runs).filter(({ review }) => !review)) {
+  for (const run of listWaitingRuns(runs)) {
     const stories = listChangedStories(run).filter((results) =>
       results.every(({ decisions }) => decisions.violations === null)
     )

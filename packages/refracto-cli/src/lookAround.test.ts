@@ -127,6 +127,19 @@ it("shows what is wrong with each element of a story, and how to ignore it in ex
   })
 })
 
+it("shows one rule of a story, and helps with a mistyped one", async () => {
+  const { keys, read } = await prepare()
+  const show = (rule: string) => showStoryIssues("inputs-button--primary", { run: "142", rule }, keys)
+
+  expect(await read(() => show("color-contrast"))).toContain(contrast.elements[0]!.html)
+
+  await expect(show("colour-contrast")).rejects.toMatchObject({
+    code: "invalidOption",
+    message: "This story doesn't break the rule colour-contrast. Did you mean color-contrast?",
+    next: "refracto accessibility inputs-button--primary --run 142"
+  })
+})
+
 it("lists the components in their groups, and finds some of them", async () => {
   const { parts, read } = await prepare()
 
