@@ -73,20 +73,26 @@ export function drawStoryIssues(view: StoryIssuesView, terminal: Terminal): stri
   return page.lines.join("\n").trimEnd()
 }
 
-function drawIssue(page: Page, { elements, state, reason, ...issue }: StoryIssue, terminal: Terminal): void {
+function drawIssue(page: Page, { elements, onlyIn, state, reason, ...issue }: StoryIssue, terminal: Terminal): void {
   const { line, style, width } = page
   const indent = " ".repeat(page.size === "narrow" ? 2 : IMPACT_COLUMNS)
   const shown = terminal.isInteractive ? elements.slice(0, FEW_ELEMENTS) : elements
   const add = (text: string) => wrap(text, width - indent.length).forEach((part) => line(`${indent}${part}`))
-  const lines = listIssueLines(page, { ...issue, html: "", elements: 1, boxes: [] })
+
+  const addDim = (text: string) =>
+    wrap(text, width - indent.length).forEach((part) => line(`${indent}${style.text(part, "dim")}`))
+
+  const lines = listIssueLines(page, { ...issue, html: "", elements: 1, boxes: [], onlyIn: null })
   // The last line is for one element, and here each one has more to say.
   lines.slice(0, -1).forEach((parts) => line(...parts))
 
+  if (onlyIn !== null) {
+    addDim(`Only in ${onlyIn}`)
+  }
+
   if (state !== "new") {
     const label = state === "known" ? "Also on the main branch" : "Ignored"
-    wrap(reason === "" ? label : `${label}: ${reason}`, width - indent.length).forEach((part) =>
-      line(`${indent}${style.text(part, "dim")}`)
-    )
+    addDim(reason === "" ? label : `${label}: ${reason}`)
   }
 
   for (const [index, { html, message, contrast }] of shown.entries()) {
