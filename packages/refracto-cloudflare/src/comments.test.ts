@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { comments, type Comments } from "./comments.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createOrganization } from "./createOrganization.ts"
+import { fingerprintWith } from "./fingerprint.ts"
 import { accountAt } from "./fixtures/accounts.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
@@ -249,6 +250,7 @@ beforeEach(async () => {
   people = new Map()
   bucket = memoryBucket()
   projects = hostedProjects({
+    hideAddress: fingerprintWith("only-for-this-test"),
     objects: r2Binding(bucket),
     records,
     members: workosMembers(workos),

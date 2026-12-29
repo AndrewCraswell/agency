@@ -156,6 +156,9 @@ In a dashboard of several organizations:
 - People without any of these roles can still get in through the repository, once they have connected their account.
   Whoever can push to it can review, and whoever can read a private repository can look. This only counts for projects
   that are open to everyone in the organization.
+- Only people in the organization see email addresses. Guests, and people who come through the repository, see
+  everyone's name, and only their own address. Searching for someone's address doesn't tell them anything either. Text
+  that people write themselves, such as comments and commit messages, stays as it is.
 - Nobody approves with their role alone. They also have to be able to push to the repository.
 - Someone whom an admin removes can't review from that moment, and can't look after at most 5 minutes. They stay out,
   even with a new account for the same address, until an admin invites them again. Someone whom the organization

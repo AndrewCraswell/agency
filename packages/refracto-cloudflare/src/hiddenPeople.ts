@@ -1,0 +1,106 @@
+import type { RunStore } from "@better-apps/refracto/contracts/recordStore"
+import type { Author, RunRecord, RunReview } from "@better-apps/refracto/contracts/runRecord"
+import type { StartedRun, StartedRunStore } from "@better-apps/refracto/contracts/startedRun"
+import type { HiddenAuthor } from "@better-apps/refracto/review/local/describeRun"
+import { sendProblem } from "@better-apps/refracto/review/sendProblem"
+import type { Fingerprint } from "./fingerprint.ts"
+import { shownName } from "./personName.ts"
+
+/** Runs, and the ones that have no results yet. */
+type Runs = RunStore & { started: StartedRunStore }
+
+export interface HiddenPeopleOptions {
+  /** Someone has another ID in each project, so nobody can tell that it is the same person. */
+  projectId: string
+  /** The one who is looking. They still see their own address. */
+  email: string
+  fingerprint: Fingerprint
+}
+
+/**
+ * Runs know people by their address, and not everyone who can open a project may learn those. This leaves them out of what
+ * someone reads. The saved runs stay as they are, so a change to a run must never start from one of these.
+ */
+export function hidePeople({ projectId, email, fingerprint }: HiddenPeopleOptions) {
+  const addresses = new Map<string, string>()
+
+  async function hide(author: Author): Promise<Author | HiddenAuthor> {
+    if (author.email.toLowerCase() === email.toLowerCase()) {
+      return author
+    }
+
+    const id = await fingerprint(`person in ${projectId}`, (author.email || author.name).toLowerCase())
+    addresses.set(id, author.email)
+
+    return { hiddenAs: id, name: shownName(author.name), email: "" }
+  }
+
+  const hideReviewer = async (review: RunReview): Promise<RunReview> => ({
+    ...review,
+    reviewer: review.reviewer && (await hide(review.reviewer))
+  })
+
+  async function hideInRun(run: RunRecord): Promise<RunRecord> {
+    const { author, review, beforeReview, earlyApprovals } = run
+
+    return {
+      ...run,
+      author: author && (await hide(author)),
+      review: review && (await hideReviewer(review)),
+      ...(beforeReview && {
+        beforeReview: { ...beforeReview, review: beforeReview.review && (await hideReviewer(beforeReview.review)) }
+      }),
+      ...(earlyApprovals && { earlyApprovals: await Promise.all(earlyApprovals.map(hideReviewer)) })
+    }
+  }
+
+  const hideInStarted = async (run: StartedRun): Promise<StartedRun> => ({
+    ...run,
+    author: run.author && (await hide(run.author))
+  })
+
+  return {
+    hide,
+    /** Finds the address again of someone whom this has hidden, for what the server itself has to look up. */
+    findAddress: (id: string) => addresses.get(id) ?? null,
+    /** Reads the same runs, without the addresses. */
+    hideIn<Store extends Runs>(this: void, runs: Store): Store {
+      const { started } = runs
+
+      return {
+        ...runs,
+        async loadRun(id) {
+          const run = await runs.loadRun(id)
+
+          return run && hideInRun(run)
+        },
+        listRuns: async (limit, filter) => Promise.all((await runs.listRuns(limit, filter)).map(hideInRun)),
+        async findNewestRun(branch) {
+          const run = await runs.findNewestRun(branch)
+
+          return run && hideInRun(run)
+        },
+        started: {
+          ...started,
+          async load(id) {
+            const run = await started.load(id)
+
+            return run && hideInStarted(run)
+          },
+          list: async (limit) => Promise.all((await started.list(limit)).map(hideInStarted))
+        }
+      }
+    }
+  }
+}
+
+interface Problem {
+  message: string
+}
+
+/** The reason for a refusal can name whoever was faster, and someone without a name goes by their address. */
+export async function hideInRefusal(answer: Response): Promise<Response> {
+  const { message, ...rest }: Problem = await answer.json()
+
+  return sendProblem(answer.status, shownName(message), rest)
+}

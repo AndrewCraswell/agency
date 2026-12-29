@@ -10,6 +10,7 @@ import { withConnectedAccounts } from "./connectedAccounts.ts"
 import { connectWorkos } from "./connectWorkos.ts"
 import { createOrganization } from "./createOrganization.ts"
 import { createDashboard } from "./dashboard.ts"
+import { fingerprintWith } from "./fingerprint.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import { openBrowser as openBrowserAt } from "./fixtures/openBrowser.ts"
@@ -68,6 +69,7 @@ function openDashboard(secret = SECRET) {
   const members = workosMembers(workos)
 
   const projects = hostedProjects({
+    hideAddress: fingerprintWith("only-for-this-test"),
     objects,
     records,
     members,

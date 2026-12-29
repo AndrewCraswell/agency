@@ -1,10 +1,10 @@
 import { drawCommentPicture, parseCommentPicture } from "@better-apps/refracto/adapters/commentPicture"
 import { gitBaselines } from "@better-apps/refracto/adapters/gitBaselines"
-import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
+import { imagesIn, runsIn, type StoredRuns } from "@better-apps/refracto/adapters/objectStorage"
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
-import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
+import type { Author, RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
@@ -23,6 +23,8 @@ import { closedRuns, type OpenRun } from "./closedRuns.ts"
 import { commentPictures } from "./commentPictures.ts"
 import type { Comments } from "./comments.ts"
 import type { SavedState } from "./database/schema.ts"
+import type { Fingerprint } from "./fingerprint.ts"
+import { hideInRefusal, hidePeople } from "./hiddenPeople.ts"
 import { readLastSteps } from "./lastSteps.ts"
 import { manualRuns, STARTING, startsRuns } from "./manualRuns.ts"
 import { refuseTask, type Task } from "./ownAccount.ts"
@@ -63,6 +65,8 @@ export interface ProjectOptions {
   audience?: () => Promise<ProjectAudience>
   /** Finds out which of these addresses belong to people whom the organization removed. */
   findRemoved?: (emails: readonly string[]) => Promise<ReadonlySet<string>>
+  /** Stands for the address of someone that not everyone may learn. */
+  hideAddress: Fingerprint
   /** Where a list of several projects finds how this one is doing. */
   states?: StateStore
   /** Without this, people can’t comment. */
@@ -96,7 +100,8 @@ export function openProject(options: ProjectOptions): ProjectPages {
     states,
     comments,
     findPeople,
-    findRemoved
+    findRemoved,
+    hideAddress
   } = options
 
   // Cloudflare keeps a Worker running between requests, so these save reading the same files again.
@@ -106,6 +111,12 @@ export function openProject(options: ProjectOptions): ProjectPages {
   const savedRuns = runsIn(objects)
   const runs = watchRuns(savedRuns, updateState)
   const closed = closedRuns({ runs: savedRuns, host, repository, onChange: updateState })
+
+  const everything: View = {
+    runs,
+    describeAuthor: async (author) => describePerson(author),
+    findAddress: () => null
+  }
 
   /** Where all Storybooks share one address, code in one can read the others. So a fork's Storybook doesn't open there. */
   const canOpenStorybook = (branch: string) => storybooks.isolatesRuns || !isForkBranch(branch)
@@ -117,10 +128,29 @@ export function openProject(options: ProjectOptions): ProjectPages {
   }
 
   /** A saved run still names people who are gone since. */
-  async function keepApprovers(approvers: readonly Approver[]): Promise<readonly Approver[]> {
-    const removed = await findRemoved?.(approvers.flatMap(({ person }) => person.email ?? []))
+  async function keepApprovers(
+    approvers: readonly Approver[],
+    findAddress: View["findAddress"]
+  ): Promise<readonly Approver[]> {
+    const addressOf = ({ person }: Approver) => person.email ?? findAddress(person.id) ?? ""
+    const removed = await findRemoved?.(approvers.flatMap((approver) => addressOf(approver) || []))
 
-    return approvers.filter(({ person }) => !removed?.has(person.email ?? ""))
+    return approvers.filter((approver) => !removed?.has(addressOf(approver)))
+  }
+
+  /** A change always starts from the runs as they are saved. So its answer has nobody in it, except in a refusal. */
+  async function chooseView(request: Request, reviewer: Reviewer): Promise<View> {
+    if (request.method !== "GET" || (await access.canSeeAddresses(reviewer))) {
+      return everything
+    }
+
+    const { hide, hideIn, findAddress } = hidePeople({
+      projectId: id,
+      email: reviewer.email,
+      fingerprint: hideAddress
+    })
+
+    return { runs: hideIn(runs), describeAuthor: async (author) => describePerson(await hide(author)), findAddress }
   }
 
   function openComments(reviewer: Reviewer) {
@@ -139,7 +169,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     })
   }
 
-  function openSource(reviewer: Reviewer) {
+  function openSource(reviewer: Reviewer, view: View) {
     const { name, email } = reviewer
     const files = openRepositoryFiles(reviewer, host, repository)
     const baselines = gitBaselines(files, { folder: `${folder}/.refracto/baselines` })
@@ -150,13 +180,13 @@ export function openProject(options: ProjectOptions): ProjectPages {
       projectDir: folder,
       configFile: null,
       blobs,
-      records: { ...baselines, ...runs },
+      records: { ...baselines, ...view.runs },
       mostRuns: MOST_RUNS,
       // An approval goes to the branch that the run is from.
       readCheckout: async ({ branch, commit }) => ({ branch, commit }),
       me: { name, email },
       findStorybook,
-      keepApprovers,
+      keepApprovers: (approvers) => keepApprovers(approvers, view.findAddress),
       comments: openComments(reviewer),
       correctRuns: (found) => closed.correct(reviewer, found.flatMap(toOpenRun))
     })
@@ -166,7 +196,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     const nobody = { id: "", name: "", email: "", accounts: new Map() }
     // The versions first. When a run changes in between, the state counts as old, and someone works it out again.
     const versions = await runs.listVersions(MOST_RUNS)
-    const [organization] = await openSource(nobody).listProjects("")
+    const [organization] = await openSource(nobody, everything).listProjects("")
     const { newestRun, pictures, storyCount, waiting } = organization!.projects[0]!
 
     const isSettingUp = versions.length === 0
@@ -216,7 +246,8 @@ export function openProject(options: ProjectOptions): ProjectPages {
       return picture
     }
 
-    const source = openSource(reviewer)
+    const view = await chooseView(request, reviewer)
+    const source = openSource(reviewer, view)
 
     const listRuns = async () => {
       const [list] = await Promise.all([source.listRuns(), checkState()])
@@ -249,11 +280,11 @@ export function openProject(options: ProjectOptions): ProjectPages {
       }
     }
 
-    return handleReviewRequest(
+    const answer = await handleReviewRequest(
       {
         ...source,
         ...findPeople?.(reviewer, describePerson(reviewer)),
-        ...manualRuns({ project, repository, host, access, runs }, reviewer),
+        ...manualRuns({ project, repository, host, access, runs, describeAuthor: view.describeAuthor }, reviewer),
         ...projectChecks({ id, project, repository, folder, host, access }, reviewer),
         listRuns,
         loadRun,
@@ -274,10 +305,14 @@ export function openProject(options: ProjectOptions): ProjectPages {
         // Without an organization, someone set the project up by hand, and its workflow says nothing about this
         // address.
         loadLastSteps: async () =>
-          audience ? readLastSteps({ address, repository, folder, host, access, audience, runs }, reviewer) : null
+          audience
+            ? readLastSteps({ address, repository, folder, host, access, audience, runs: view.runs }, reviewer)
+            : null
       },
       request
     )
+
+    return answer.ok || (await access.canSeeAddresses(reviewer)) ? answer : hideInRefusal(answer)
   }
 
   /** Asks before someone approves, so that nobody finds out only afterwards. */
@@ -337,6 +372,14 @@ export function openProject(options: ProjectOptions): ProjectPages {
     },
     updateState
   }
+}
+
+/** What someone may learn about the people in the runs. */
+interface View {
+  runs: StoredRuns
+  describeAuthor(this: void, author: Author): Promise<Person>
+  /** Finds the address of someone in an answer that doesn't have it. */
+  findAddress(this: void, id: string): string | null
 }
 
 interface SummarizedRun extends Pick<RunSummary, "branch" | "id" | "outcome" | "startedAt"> {

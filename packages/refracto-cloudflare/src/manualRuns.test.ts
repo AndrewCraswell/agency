@@ -9,6 +9,7 @@ import type {
 import { memoryObjects } from "@better-apps/refracto/fixtures/memoryObjects"
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { fingerprintWith } from "./fingerprint.ts"
 import { accountAt } from "./fixtures/accounts.ts"
 import { repositoriesWith } from "./fixtures/repositories.ts"
 import type { Permission } from "./projectAccess.ts"
@@ -63,6 +64,7 @@ beforeEach(() => {
   runs = runsIn(objects)
 
   project = openProject({
+    hideAddress: fingerprintWith("only-for-this-test"),
     id: "shop",
     name: "Shop",
     objects,
@@ -70,7 +72,8 @@ beforeEach(() => {
       canOpen: async () => ({ isGranted: true }),
       canReview: async () => permission,
       canComment: async () => ({ isGranted: true }),
-      canResolve: async () => permission
+      canResolve: async () => permission,
+      canSeeAddresses: async () => true
     },
     storybooks: { isolatesRuns: true, has: async () => false, letIn: async () => "" },
     repository: "contoso/shop",

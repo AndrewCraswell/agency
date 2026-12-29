@@ -7,6 +7,7 @@ import type { RunStorybook } from "@better-apps/refracto/review/model"
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { accessByRepository } from "./accessByRepository.ts"
 import { createDashboard } from "./dashboard.ts"
+import { fingerprintWith } from "./fingerprint.ts"
 import { accountAt } from "./fixtures/accounts.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { image, picture, run } from "./fixtures/shopRun.ts"
@@ -111,6 +112,7 @@ async function openDashboardOf(
   const objects = projectObjects(r2Binding(bucket), organization)
 
   const project = openProject({
+    hideAddress: fingerprintWith("only-for-this-test"),
     id: organization.project,
     name: "@contoso/shop",
     objects,

@@ -26,8 +26,14 @@ const PREVIEW_SIZE = 4
 /** One picture in a list is as wide as this many fit. */
 const SAMPLE_SIZE = 3
 
-export function describePerson({ name, email }: Author): Person {
-  return { id: email || name, name, email: email || null }
+/** Someone in a run whose address the one who is looking may not learn. Then it is empty, and no saved run has this. */
+export interface HiddenAuthor extends Author {
+  /** Tells them apart from everyone else. */
+  hiddenAs: string
+}
+
+export function describePerson({ hiddenAs, name, email }: Author & Partial<HiddenAuthor>): Person {
+  return { id: hiddenAs ?? (email || name), name, email: email || null }
 }
 
 /** Describes a run for a list. It reads only the pictures that a list shows. */

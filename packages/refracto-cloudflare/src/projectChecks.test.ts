@@ -5,6 +5,7 @@ import { memoryBranchFiles } from "@better-apps/refracto/fixtures/memoryBranchFi
 import { memoryObjects } from "@better-apps/refracto/fixtures/memoryObjects"
 import type { ProjectChecks } from "@better-apps/refracto/review/model"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { fingerprintWith } from "./fingerprint.ts"
 import { accountAt } from "./fixtures/accounts.ts"
 import { repositoriesWith } from "./fixtures/repositories.ts"
 import type { Permission } from "./projectAccess.ts"
@@ -37,6 +38,7 @@ beforeEach(() => {
   branches = memoryBranchFiles()
 
   project = openProject({
+    hideAddress: fingerprintWith("only-for-this-test"),
     id: "shop",
     name: "Shop",
     objects: memoryObjects(),
@@ -44,7 +46,8 @@ beforeEach(() => {
       canOpen: async () => ({ isGranted: true }),
       canReview: async () => permission,
       canComment: async () => ({ isGranted: true }),
-      canResolve: async () => permission
+      canResolve: async () => permission,
+      canSeeAddresses: async () => true
     },
     storybooks: { isolatesRuns: true, has: async () => false, letIn: async () => "" },
     repository: "contoso/web",

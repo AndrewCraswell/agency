@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Show email addresses only to people in the organization, and not to guests or people who come through the repository.",
+  "packageName": "@better-apps/refracto-cloudflare",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
