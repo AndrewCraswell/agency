@@ -46,5 +46,6 @@ export function accessByRepository({ host, repository }: AccessByRepositoryOptio
   }
 
   // A dashboard without a database has nowhere to save comments, so nobody asks for more than this here.
-  return { canOpen, canReview, canComment: canOpen, canResolve: canReview }
+  // It has no organization either, and the repository tells everyone who can open it who wrote its commits.
+  return { canOpen, canReview, canComment: canOpen, canResolve: canReview, canSeeAddresses: async () => true }
 }

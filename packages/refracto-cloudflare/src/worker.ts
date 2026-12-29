@@ -8,6 +8,7 @@ import { connectWorkos } from "./connectWorkos.ts"
 import { createDashboard, type DashboardOptions } from "./dashboard.ts"
 import { deletedFiles } from "./deletedFiles.ts"
 import { findOwnDomain } from "./emailDomains.ts"
+import { fingerprintWith } from "./fingerprint.ts"
 import { githubSignIn } from "./githubSignIn.ts"
 import { hostedProjects } from "./hostedProjects.ts"
 import { newOrganizations } from "./newOrganizations.ts"
@@ -148,7 +149,8 @@ function connectOneProject(environment: Settings & OneProjectSettings): Answer {
     storybooks: site.forProject(place),
     host,
     repository,
-    folder: environment.FOLDER
+    folder: environment.FOLDER,
+    hideAddress: fingerprintWith(secret)
   })
 
   const dashboard = createDashboard({
@@ -186,7 +188,8 @@ function connectOrganizations(environment: Environment & Settings & Organization
     hosts,
     findDomain: (organizationId) => findOwnDomain(workos, organizationId),
     comments: saidAboutRuns,
-    openPeople: projectPeople({ workos, records })
+    openPeople: projectPeople({ workos, records }),
+    hideAddress: fingerprintWith(secret)
   })
 
   async function onSignIn(person: Person & { name: string }) {

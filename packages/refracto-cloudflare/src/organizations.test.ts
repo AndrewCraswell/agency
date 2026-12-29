@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import type { RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
@@ -10,6 +11,7 @@ import { connectWorkos } from "./connectWorkos.ts"
 import { createOrganization } from "./createOrganization.ts"
 import { createDashboard } from "./dashboard.ts"
 import { deletedFiles } from "./deletedFiles.ts"
+import { fingerprintWith } from "./fingerprint.ts"
 import { accountAt } from "./fixtures/accounts.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
@@ -138,9 +140,21 @@ const forge: RepositoryHost = {
   }),
   findPullRequests: async () => new Map(),
   proposals: () => ({ find: async () => null, open: async () => ({ kind: "branchRefused" }) }),
-  workflowRuns: () => {
-    throw new Error("Nothing here starts a run.")
-  },
+  workflowRuns: () => ({
+    async findBranches() {
+      const author = { name: emailOf("nora"), email: emailOf("nora") }
+
+      return [
+        { name: "feature/buttons", commit: "abc", title: "Bigger buttons", author, committedAt: EARLIER, isMain: false }
+      ]
+    },
+    async start() {
+      throw new Error("Nothing here starts a run.")
+    },
+    async startAgain() {
+      throw new Error("Nothing here starts a run.")
+    }
+  }),
   repositories: () => repositoriesWith()
 }
 
@@ -152,6 +166,7 @@ function openDashboard() {
   const hosts = new Map([[forge.address, forge]])
 
   const projects = hostedProjects({
+    hideAddress: fingerprintWith("only-for-this-test"),
     objects,
     records,
     members,
@@ -481,6 +496,221 @@ describe("guests", () => {
     expect(await askWhyNot("kim", plans)).toMatchObject({ reason: "cannotPush" })
     rights.set("kim at git/plans", CAN_PUSH)
     expect(await approve("kim", plans)).toBe(200)
+  })
+})
+
+describe("what people from outside learn about others", () => {
+  const author = (name: string) => ({ name, email: emailOf(name) })
+
+  /** Nora has never said her name, so she goes by her address. */
+  const nora = { name: emailOf("nora"), email: emailOf("nora") }
+
+  /** The answer always says this about the one who asks. */
+  const own = { id: emailOf("kim"), name: "kim", email: emailOf("kim") }
+
+  const review = (reviewer: typeof nora, note = "") => ({ reviewer, submittedAt: EARLIER, note })
+
+  const accepted = run.results.map((result) => ({
+    ...result,
+    decisions: { image: "accepted", violations: null } as const
+  }))
+
+  const filesOf = (project: string) => runsIn(projectObjects(r2Binding(bucket), { organization: contoso, project }))
+
+  const read = (name: string, path: string) => ask(name, `/projects/${plans}/api${path}`)
+
+  /** Every address that shows something, from the code that answers them. So a new one is in here, too. */
+  async function listAddresses(): Promise<readonly string[]> {
+    const code = await readFile(new URL("../../refracto/src/review/handleRequest.ts", import.meta.url), "utf8")
+    const components: { id: string }[] = await (await read("ada", "/components")).json()
+
+    const examples = new Map([
+      ["accounts", "forge"],
+      ["components", components[0]!.id],
+      ["groups", "designers"],
+      ["people", people.get("bob")!],
+      ["pictures", image],
+      ["previews", image],
+      ["projects", plans],
+      ["repositories", encodeURIComponent("git/plans")],
+      ["runs", run.id],
+      ["teams", "designers"]
+    ])
+
+    const patterns = Array.from(code.matchAll(/\["GET", ([^\]]+)\]/g), ([, parts]) => parts!.split(", "))
+
+    const paths = patterns.map((parts) =>
+      parts.map((part, index) => (part === "P.string" ? examples.get(JSON.parse(parts[index - 1]!)) : JSON.parse(part)))
+    )
+
+    // Whoever adds an address with another ID in it says here what the ID can be.
+    expect(paths.filter((parts) => parts.includes(undefined))).toEqual([])
+
+    return [
+      ...paths.map((parts) => `/${parts.join("/")}`),
+      `/runs/${STORYBOOK_RUN}`,
+      `/runs/${STARTED}`,
+      "/runs?limit=10",
+      "/runs?author=n",
+      "/search?text=n",
+      "/search?text=button",
+      "/people?text=n"
+    ]
+  }
+
+  const STARTED = "2026-01-08T12-00-00-000Z"
+
+  /** Reads all of them, and returns those that say someone else's address. */
+  async function findAddressesIn(name: string, paths: readonly string[]) {
+    const answers = await Promise.all(
+      paths.map(async (path) => {
+        const answer = await read(name, path)
+
+        return { path, status: answer.status, text: (await answer.text()).replaceAll(emailOf(name), "their own") }
+      })
+    )
+
+    return {
+      opened: answers.filter(({ status }) => status === 200).map(({ path }) => path),
+      withAddresses: answers.filter(({ text }) => text.includes("@example.com")).map(({ path }) => path)
+    }
+  }
+
+  beforeEach(async () => {
+    await records.inviteGuest(plans, emailOf("kim"), "reviewer")
+    rights.set("kim at git/plans", CAN_PUSH)
+    const files = filesOf(plans)
+
+    await files.updateRun(run.id, async (saved) => ({
+      ...saved,
+      author: nora,
+      results: accepted,
+      earlyApprovals: [review(nora, "A good start."), review(author("bob"))],
+      review: review(nora, "Nice work."),
+      beforeReview: { review: review(author("bob")), results: {} }
+    }))
+    await files.updateRun(STORYBOOK_RUN, async (saved) => ({ ...saved, author: author("kim") }))
+    await files.started.save({
+      id: STARTED,
+      project: "plans",
+      branch: "smaller",
+      commit: "def",
+      title: "Smaller buttons",
+      author: nora,
+      startedAt: new Date().toISOString(),
+      isUploadingStorybook: false,
+      hasStopped: false
+    })
+  })
+
+  it("never includes an address, wherever they look", async () => {
+    const paths = await listAddresses()
+    const [member, guest] = [await findAddressesIn("ada", paths), await findAddressesIn("kim", paths)]
+
+    expect(guest.withAddresses).toEqual([])
+    // People in the organization see some on the same pages, so there was something to leave out.
+    expect(member.withAddresses.filter((path) => guest.opened.includes(path))).toEqual([
+      "/last-steps",
+      "/search",
+      "/runs",
+      "/branches",
+      `/runs/${run.id}`,
+      `/runs/${run.id}/record`,
+      "/components/button",
+      "/people",
+      "/approvers",
+      `/runs/${STORYBOOK_RUN}`,
+      `/runs/${STARTED}`,
+      "/runs?limit=10",
+      "/runs?author=n",
+      "/search?text=n",
+      "/search?text=button"
+    ])
+  })
+
+  it("also leaves them out for people who come through the repository", async () => {
+    await filesOf(shop).updateRun(run.id, async (saved) => ({ ...saved, author: nora, review: review(nora) }))
+    rights.set("kim at git/shop", CAN_PUSH)
+
+    const readRun = async (name: string) => (await ask(name, `/projects/${shop}/api/runs/${run.id}`)).json()
+
+    expect(await readRun("kim")).toMatchObject({ author: { name: "nora", email: null } })
+    expect(await readRun("cleo")).toMatchObject({ author: { id: nora.email, ...nora } })
+  })
+
+  it("still tells people apart, and says who they are themselves", async () => {
+    const readRun = async (id: string) => (await read("kim", `/runs/${id}`)).json()
+    const readRecord = async (id: string) => (await (await read("kim", `/runs/${id}/record`)).json()).run
+    const { author: writer, reviewers } = await readRun(run.id)
+    const runs = await (await read("kim", "/runs")).json()
+    const approvers = await (await read("kim", "/approvers")).json()
+
+    expect(reviewers).toMatchObject([{ person: writer }])
+    expect(runs).toMatchObject([{ author: writer }, { author: own }, { author: writer }])
+    expect(approvers).toMatchObject([{ person: writer }, { person: { name: "bob", email: null } }])
+    expect(approvers[1].person.id).not.toBe(writer.id)
+
+    expect(await readRun(STORYBOOK_RUN)).toMatchObject({ author: own })
+    expect(await readRecord(STORYBOOK_RUN)).toMatchObject({ author: author("kim") })
+    expect(await (await read("kim", "/project")).json()).toMatchObject({ me: own })
+  })
+
+  it("doesn't tell them who has an address when they search for one", async () => {
+    const countRuns = async (name: string, wanted: string) =>
+      (await (await read(name, `/runs?author=${encodeURIComponent(wanted)}`)).json()).length
+
+    expect(await Promise.all([nora.email, "example", "nora"].map((text) => countRuns("ada", text)))).toEqual([2, 2, 2])
+    expect(await Promise.all([nora.email, "example", "nora"].map((text) => countRuns("kim", text)))).toEqual([0, 0, 2])
+    expect(await countRuns("kim", emailOf("kim"))).toBe(1)
+
+    const find = async (text: string) => (await read("kim", `/search?text=${encodeURIComponent(text)}`)).json()
+    expect((await find(nora.email)).results).toEqual([])
+    expect((await find("example")).results).toEqual([])
+    expect((await find("nora")).results).not.toEqual([])
+  })
+
+  it("doesn't name people whom the organization removed", async () => {
+    await records.removePerson(contoso, { id: people.get("bob")!, email: emailOf("bob") })
+
+    expect(await (await read("kim", "/approvers")).json()).toMatchObject([{ person: { name: "nora", email: null } }])
+  })
+
+  it("stays in the saved runs when they change one", async () => {
+    const path = `/projects/${plans}/api/runs/${run.id}/review`
+    const refused = await send("kim", path, "DELETE")
+    expect(refused.status).toBe(422)
+    expect((await refused.json()).message).toBe("nora reviewed this run last, so only they can take that review back.")
+
+    expect(await approve("kim", plans)).toBe(200)
+    expect(await filesOf(plans).loadRun(run.id)).toMatchObject({
+      author: nora,
+      review: { reviewer: author("kim") },
+      earlyApprovals: [{ reviewer: nora }, { reviewer: author("bob") }],
+      beforeReview: { review: { reviewer: nora } }
+    })
+
+    expect((await send("kim", path, "DELETE")).status).toBe(200)
+    expect(await filesOf(plans).loadRun(run.id)).toMatchObject({ author: nora, review: { reviewer: nora } })
+  })
+
+  it("leaves a note to whoever wrote it when they answer it", async () => {
+    await hire("nora", contoso, "admin")
+    const path = `/projects/${plans}/api/runs/${run.id}/conversations/review/messages`
+    const answer = { text: "Thanks!", mentions: [], pictures: [] }
+    expect((await send("kim", path, "POST", answer)).status).toBe(200)
+
+    const readNote = async (name: string) =>
+      (await (await read(name, `/runs/${run.id}/conversations`)).json()).find(
+        ({ id }: { id: string }) => id === "review"
+      )
+
+    const written = { text: "Nice work." }
+    expect(await readNote("nora")).toMatchObject({
+      messages: [{ ...written, author: { id: nora.email } }, { text: "Thanks!" }]
+    })
+    expect(await readNote("kim")).toMatchObject({
+      messages: [{ ...written, author: { name: "nora", email: null } }, { author: own }]
+    })
   })
 })
 
