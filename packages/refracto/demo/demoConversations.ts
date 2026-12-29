@@ -74,7 +74,12 @@ export function createDemoConversations(
     listConversations: async (runId) =>
       conversations.filter((conversation) => conversation.runId === runId && hasMessages(conversation)).map(describe),
     async startConversation(runId, { place, isBlocking, message }) {
-      return { conversationId: begin(runId, { place, isBlocking, verdict: null }, write(message)) }
+      const written = write(message)
+
+      return {
+        conversationId: begin(runId, { place, isBlocking, verdict: null }, written),
+        isEmailed: written.isEmailed
+      }
     },
     async updateConversation(_, id, { isResolved, isBlocking, isUnread, place }) {
       change(id, (conversation) => ({

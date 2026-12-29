@@ -67,6 +67,12 @@ export interface NewMessage {
   pictures: readonly Picture[]
 }
 
+export interface StartedConversation {
+  conversationId: string
+  /** The people it mentions get it by email. */
+  isEmailed: boolean
+}
+
 export interface NewConversation {
   /** Null to talk about the whole run. */
   place: CommentPlace | null
@@ -276,7 +282,7 @@ export interface ReviewSource {
 
   /** What people said about a run, the newest conversation first. */
   listConversations(runId: string): Promise<readonly Conversation[]>
-  startConversation(runId: string, conversation: NewConversation): Promise<{ conversationId: string }>
+  startConversation(runId: string, conversation: NewConversation): Promise<StartedConversation>
   updateConversation(runId: string, conversationId: string, change: ConversationChange): Promise<void>
   /** Adds a message, and opens the conversation again if someone had resolved it. */
   addMessage(runId: string, conversationId: string, message: NewMessage): Promise<void>

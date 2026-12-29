@@ -32,10 +32,11 @@ async function save<Result>(
     return true
   } catch (error) {
     const { notify, report } = messengers
-    const { message, isNotImplemented } = describeError(error)
+    const { message, isNotImplemented, isRefused } = describeError(error)
     const onRetry = () => void save(problemTitle, request, messengers)
 
-    if (isNotImplemented) {
+    // Trying again wouldn’t help.
+    if (isNotImplemented || isRefused) {
       notify({ title: message, intent: "info" })
     } else if (report) {
       report({ title: problemTitle, onRetry })

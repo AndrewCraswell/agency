@@ -18,10 +18,12 @@ export function useSend() {
 
       return true
     } catch (error) {
-      const { message, isNotImplemented } = describeError(error)
-      setStatus(isNotImplemented ? null : "failed")
+      const { message, isNotImplemented, isRefused } = describeError(error)
+      // Trying again wouldn’t help.
+      const isFinal = isNotImplemented || isRefused
+      setStatus(isFinal ? null : "failed")
 
-      if (isNotImplemented) {
+      if (isFinal) {
         notify({ title: message, intent: "info" })
       }
 

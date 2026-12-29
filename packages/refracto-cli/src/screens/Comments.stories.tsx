@@ -98,7 +98,7 @@ export const Deleted: Story = {
     comments: [
       {
         ...aboutLabel,
-        messages: aboutLabel.messages.map((one, index) => (index === 1 ? { ...one, lines: null, isNew: false } : one))
+        messages: aboutLabel.messages.map((one, index) => (index === 0 ? { ...one, lines: null, reactions: [] } : one))
       }
     ],
     notes: ["You can bring it back for 10 minutes."],

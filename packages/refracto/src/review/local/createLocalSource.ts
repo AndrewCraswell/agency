@@ -432,7 +432,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     async startConversation(runId, conversation) {
       const { comments: store, run } = await openComments(runId)
 
-      return { conversationId: await store.start(run, conversation) }
+      // Nothing sends emails yet.
+      return { conversationId: await store.start(run, conversation), isEmailed: false }
     },
     async updateConversation(runId, conversationId, change) {
       const { comments: store, run } = await openComments(runId)

@@ -106,7 +106,7 @@ function describeReviewer({ review }: RunRecord, me: Person, outcome: RunOutcome
       ...(review?.reviewer ? describePerson(review.reviewer) : me),
       job: null,
       group: null,
-      owns: [],
+      owns: null,
       canOpenProject: true
     },
     state: outcome === "approved" || outcome === "rejected" ? outcome : "waiting",

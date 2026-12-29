@@ -28,7 +28,7 @@ export function AddReviewer({ run, onDone }: AddReviewerProps) {
   const text = search.trim()
   const { found, isCurrent, isError, isFetching, refetch } = usePeopleSearch(text)
   const changes = "changes" in run ? run.changes : run.preview
-  const ownsSome = ({ owns }: Someone) => changes.some(({ title }) => owns.includes(title))
+  const ownsSome = ({ owns }: Someone) => changes.some(({ title }) => owns?.includes(title))
   const isAsked = ({ id }: Someone) => id === run.author?.id || run.reviewers.some(({ person }) => person.id === id)
 
   const candidates = sortBy(found?.people.filter((person) => person.canOpenProject && !isAsked(person)) ?? [], [

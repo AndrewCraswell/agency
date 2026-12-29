@@ -246,7 +246,7 @@ describe("writing", () => {
     expect(await read(() => editComment("1.1", "Because.", here, parts))).toMatch(/ago, edited\n +Because\./)
 
     const deleted = await read(() => deleteComment("1.1", here, parts))
-    expect(deleted).toMatch(/1\.1 .+\n +Deleted\n/)
+    expect(deleted).not.toMatch(/1\.1|Because/)
     expect(deleted).toContain(`refracto comments delete comment-1/message-2 --undo --run ${buttons.id}`)
     expect(deleted).toContain("You can bring it back for 10 minutes.")
     expect(await read(() => deleteComment("comment-1/message-2", { ...here, undo: true }, parts))).toContain("Because.")
@@ -255,6 +255,14 @@ describe("writing", () => {
       code: "decisionRefused",
       message: "Only the person who wrote a comment can change it."
     })
+  })
+
+  it("keeps the place of a deleted comment that has an answer", async () => {
+    const { parts, read } = await prepare()
+    await addComment("Why?", here, parts)
+    await replyToComment("1", "Never mind.", here, parts)
+
+    expect(await read(() => deleteComment("1", here, parts))).toMatch(/1 .+\n +Deleted\n1\.1 .+\n +Never mind\./)
   })
 
   it("moves a comment, and reacts to one", async () => {

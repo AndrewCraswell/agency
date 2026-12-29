@@ -107,7 +107,7 @@ export function projectPeople({ workos, records }: ProjectPeopleOptions): OpenPe
       ...(id === reviewer.id ? me : { id, name, email }),
       job: null,
       group: null,
-      owns: [],
+      owns: null,
       components: [],
       canOpenProject
     })

@@ -31,14 +31,13 @@ export function NewConversation({ run, change, place, onClose }: NewConversation
   async function handleSend() {
     const message = toMessage(draft)
     const conversation = { place, isBlocking: draft.isBlocking, message }
-    const isSent = await send(() => startConversation({ runId: run.id, conversation }).unwrap())
 
-    if (isSent) {
-      notify({ title: "Comment added", body: describeEmail(message, me?.id) ?? undefined })
+    return send(async () => {
+      const { isEmailed } = await startConversation({ runId: run.id, conversation }).unwrap()
+      const email = isEmailed ? describeEmail(message, me?.id) : null
+      notify({ title: "Comment added", body: email ?? undefined })
       onClose()
-    }
-
-    return isSent
+    })
   }
 
   return (

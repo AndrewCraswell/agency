@@ -60,10 +60,16 @@ export function memoryComments(me: Person, start: Date): MemoryComments {
     return found
   }
 
-  const isShown = ({ messages }: Conversation) => messages.some(({ isDeleted }) => !isDeleted)
+  /** Like the hosted dashboard: a deleted message only keeps its place while there is an answer below it. */
+  function toShown(conversation: Conversation): Conversation[] {
+    const { messages } = conversation
+    const shown = messages.slice(0, messages.findLastIndex(({ isDeleted }) => !isDeleted) + 1)
+
+    return shown.length > 0 ? [{ ...conversation, messages: shown }] : []
+  }
 
   return {
-    list: async ({ notes }: DiscussedRun) => [...notes, ...Array.from(conversations.values()).filter(isShown)],
+    list: async ({ notes }: DiscussedRun) => [...notes, ...Array.from(conversations.values()).flatMap(toShown)],
     start: async (_run, { place, isBlocking, message }) => add(write(me, message), { place, isBlocking }),
     async update(_run, id, { isResolved, place, ...change }) {
       const found = find(id)

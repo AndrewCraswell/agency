@@ -38,9 +38,11 @@ export function MentionOption({ id, candidate, query, isActive, onPick }: Mentio
             <span className={classes.hit}>{hit}</span>
             {after}
           </Body1>
-          <Quiet isSmall isTruncated>
-            {note}
-          </Quiet>
+          {note && (
+            <Quiet isSmall isTruncated>
+              {note}
+            </Quiet>
+          )}
         </span>
       </span>
     </Option>
