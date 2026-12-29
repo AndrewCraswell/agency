@@ -72,11 +72,11 @@ async function prepare() {
   dashboard.source = {
     ...source,
     findPeople: async (text) => ({
-      people: [lydia, { ...lydia, id: "mona", name: "Mona Kane", email: "mona@contoso.com" }].flatMap((person) =>
-        person.name.toLowerCase().includes(text.toLowerCase())
-          ? [{ ...person, job: null, group: null, owns: [], components: [], canOpenProject: true }]
-          : []
-      ),
+      people: [lydia, { ...lydia, id: "mona", name: "Mona Kane", email: "mona@contoso.com" }]
+        .filter(({ name, email }) => `${name} ${email}`.toLowerCase().includes(text.toLowerCase()))
+        // Like the dashboard, it only sends the first ones.
+        .slice(0, 1)
+        .map((person) => ({ ...person, job: null, group: null, owns: null, components: [], canOpenProject: true })),
       groups: [{ id: "design", name: "Design", memberCount: 3 }].filter(({ name }) => name.includes(text)),
       count: 2
     })

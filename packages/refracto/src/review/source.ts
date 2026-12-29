@@ -288,7 +288,7 @@ export interface ReviewSource {
   addMessage(runId: string, conversationId: string, message: NewMessage): Promise<void>
   updateMessage(runId: string, conversationId: string, messageId: string, change: MessageChange): Promise<void>
 
-  /** Finds people and groups by name. Without a text, it finds those who are closest to the project. */
+  /** Finds people and groups by name, and people by their address if it may be seen. Without a text, it finds those who are closest to the project. */
   findPeople(text: string): Promise<PeopleSearch>
   loadPerson(id: string): Promise<SomeoneDetails | null>
   loadGroup(id: string): Promise<PeopleGroupDetails | null>

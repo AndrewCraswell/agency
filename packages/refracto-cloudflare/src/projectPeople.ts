@@ -42,9 +42,16 @@ export type ProjectPeople = Pick<ReviewSource, "findPeople" | "loadGroup" | "loa
 
 export type OpenPeople = (project: OwnProject, reviewer: Reviewer, me: Person) => ProjectPeople
 
+/** Someone who has never said their name goes by their address, so the name hides it as well. */
+const hideAddress = (person: Known): Known => ({
+  ...person,
+  name: person.name === person.email ? person.name.split("@", 1)[0]! : person.name,
+  email: null
+})
+
 /**
  * Finds people for a mention: everyone in the organization, and the project's guests. A guest only finds who can open the
- * project, and nobody's address.
+ * project, and nobody's address. Searching for an address doesn't tell them that someone has it.
  */
 export function projectPeople({ workos, records }: ProjectPeopleOptions): OpenPeople {
   const { readEveryone } = organizationMembers({ workos, records })
@@ -98,7 +105,7 @@ export function projectPeople({ workos, records }: ProjectPeopleOptions): OpenPe
       return {
         people: everyone.people
           .filter(({ canOpenProject }) => canOpenProject)
-          .map((person) => ({ ...person, email: null })),
+          .map((person) => (person.id === reviewer.id ? person : hideAddress(person))),
         teams: []
       }
     }
@@ -117,9 +124,14 @@ export function projectPeople({ workos, records }: ProjectPeopleOptions): OpenPe
     return {
       async findPeople(text): Promise<PeopleSearch> {
         const { people, teams } = await readVisible()
-        const start = ` ${text.trim().toLowerCase()}`
-        const fits = ({ name }: { name: string }) => ` ${name.toLowerCase()}`.includes(start)
-        const found = people.filter(fits)
+        const wanted = text.trim().toLowerCase()
+        const fits = ({ name }: { name: string }) => ` ${name.toLowerCase()}`.includes(` ${wanted}`)
+        // Only with an "@", so that letters don't find people whose name says something else.
+        const isAddress = wanted.includes("@")
+
+        const found = people.filter(
+          (person) => fits(person) || (isAddress && person.email?.toLowerCase().startsWith(wanted))
+        )
 
         return {
           people: found.slice(0, MOST_PEOPLE).map(describe),

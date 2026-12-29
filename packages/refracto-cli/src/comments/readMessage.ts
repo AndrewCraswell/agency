@@ -56,8 +56,7 @@ export async function readMessage(
 
 async function findMentioned(dashboard: DashboardProject, name: string): Promise<Mention> {
   const isEmail = name.includes("@")
-  const text = isEmail ? "" : name
-  const { people, groups } = await askProject(dashboard, `people?text=${encodeURIComponent(text)}`, foundSchema)
+  const { people, groups } = await askProject(dashboard, `people?text=${encodeURIComponent(name)}`, foundSchema)
   const wanted = name.toLowerCase()
 
   const found = [

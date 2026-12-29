@@ -216,19 +216,30 @@ export function comments(database: D1Database) {
       return findOrSave(run, id)
     }
 
-    async function setSubject(thread: Thread, change: Partial<SavedSubject>) {
-      const metadata = { ...readSubject(thread), ...change }
+    /** Saves everything at once, because each update replaces all of it. */
+    async function setSubject(
+      run: DiscussedRun,
+      thread: Thread,
+      { isBlocking, place }: { isBlocking?: boolean | undefined; place?: CommentPlace | undefined }
+    ) {
+      const before = readSubject(thread)
+
+      const metadata = {
+        ...before,
+        ...(place && (await findNewPlace(run, thread, place))),
+        isBlocking: isBlocking ?? before.isBlocking
+      }
+
       await threads.updateThread({ threadId: thread.id, metadata }, { author })
     }
 
-    async function move(run: DiscussedRun, thread: Thread, place: CommentPlace) {
+    async function findNewPlace(run: DiscussedRun, thread: Thread, place: CommentPlace) {
       if (thread.createdBy !== reviewer.id) {
         await checkReviewer()
       }
 
-      const picture = await findPicture(run, place)
       // From now on, it is about what this run shows.
-      await setSubject(thread, { ...describeRunOf(run), place, picture })
+      return { ...describeRunOf(run), place, picture: await findPicture(run, place) }
     }
 
     async function setDeleted({ id, authorId, authorType }: Comment, isDeleted: boolean) {
@@ -414,16 +425,13 @@ export function comments(database: D1Database) {
 
         const thread = await findOrSave(run, conversationId)
 
+        // This can still be refused, so it comes before anything else is saved.
+        if (isBlocking !== undefined || place) {
+          await setSubject(run, thread, { isBlocking, place })
+        }
+
         if (isResolved !== undefined) {
           await (isResolved ? threads.resolveThread : threads.reopenThread)({ threadId: thread.id }, { author })
-        }
-
-        if (isBlocking !== undefined) {
-          await setSubject(thread, { isBlocking })
-        }
-
-        if (place) {
-          await move(run, thread, place)
         }
 
         if (isUnread !== undefined) {

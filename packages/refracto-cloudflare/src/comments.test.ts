@@ -187,6 +187,18 @@ async function countRows(table: string): Promise<number> {
   return results.length
 }
 
+/** Without what it still remembers of the people. */
+const openProjects = () =>
+  hostedProjects({
+    objects: r2Binding(bucket),
+    records,
+    members: workosMembers(workos),
+    hosts: new Map([[forge.address, forge]]),
+    findDomain: async () => null,
+    comments: saved,
+    openPeople: projectPeople({ workos, records })
+  })
+
 beforeEach(async () => {
   const roles = ["admin", "reviewer", "viewer"].map((slug) => ({ slug, name: slug }))
   emulator = await createEmulator({ port: 0, seed: { roles } })
@@ -200,15 +212,7 @@ beforeEach(async () => {
   saved = comments(database)
   people = new Map()
   bucket = memoryBucket()
-  projects = hostedProjects({
-    objects: r2Binding(bucket),
-    records,
-    members: workosMembers(workos),
-    hosts: new Map([[forge.address, forge]]),
-    findDomain: async () => null,
-    comments: saved,
-    openPeople: projectPeople({ workos, records })
-  })
+  projects = openProjects()
   contoso = await createOrganization({ workos, records, name: "Contoso", founderId: await addPerson("ada") })
   await addPerson("bob", "reviewer")
   await addPerson("cleo", "viewer")
@@ -458,6 +462,20 @@ describe("later runs", () => {
     expect(await list("ada")).toMatchObject([{ place }])
     expect((await update("bob", id, { place: { ...PLACE, changeId: "gone" } })).status).toBe(422)
   })
+
+  it("moves a pin and changes whether it blocks at once, or does neither", async () => {
+    const id = await start("ada", "Here.", { place: PLACE })
+    const place = { ...PLACE, x: 0.25 }
+
+    expect((await update("bob", id, { place, isBlocking: true })).status).toBe(200)
+    expect(await list("ada")).toMatchObject([{ place, isBlocking: true }])
+    expect((await update("bob", id, { place: PLACE, isBlocking: false })).status).toBe(200)
+    expect(await list("ada")).toMatchObject([{ place: PLACE, isBlocking: false }])
+
+    const gone = { ...PLACE, changeId: "gone" }
+    expect((await update("bob", id, { place: gone, isBlocking: true, isResolved: true })).status).toBe(422)
+    expect(await list("ada")).toMatchObject([{ place: PLACE, isBlocking: false, resolved: null }])
+  })
 })
 
 describe("pictures in comments", () => {
@@ -526,6 +544,8 @@ describe("people", () => {
     })
     // The team’s name could tell about the other project.
     expect(await find("cleo", "b")).toMatchObject({ people: [{ name: "bob" }], groups: [] })
+    expect(await find("cleo", "BOB@contoso.example")).toMatchObject({ people: [{ name: "bob" }], count: 1 })
+    expect(await find("cleo", "contoso.example")).toMatchObject({ people: [], count: 0 })
 
     expect(await (await ask("bob", `/groups/${id}`, "GET", undefined, plans)).json()).toMatchObject({
       name: "Buttons",
@@ -558,6 +578,9 @@ describe("people", () => {
       ],
       count: 2
     })
+    expect(await find("gil", emailOf("gil"), plans)).toMatchObject({ people: [me("gil")], count: 1 })
+    // Someone else’s address finds as little as one that nobody has.
+    expect(await find("gil", emailOf("ada"), plans)).toEqual(await find("gil", emailOf("nobody"), plans))
     expect(await find("ada", "gil", plans)).toMatchObject({ people: [{ id: gil, email: emailOf("gil") }] })
     expect(await find("ada", "gil")).toMatchObject({ people: [] })
     expect(await (await ask("gil", `/people/${people.get("ada")}`, "GET", undefined, plans)).json()).toMatchObject({
@@ -565,5 +588,17 @@ describe("people", () => {
       email: null
     })
     expect((await ask("gil", `/people/${people.get("bob")}`, "GET", undefined, plans)).status).toBe(404)
+
+    // Someone who has never said their name goes by their address.
+    const email = emailOf("nameless")
+    const { id } = await workos.userManagement.createUser({ email, emailVerified: true })
+    const { data } = await workos.organizations.listOrganizations()
+    const membership = { organizationId: data[0]!.id, userId: id, roleSlug: "admin" }
+    await workos.userManagement.createOrganizationMembership(membership)
+    projects = openProjects()
+
+    expect(await find("ada", email, plans)).toMatchObject({ people: [{ id, name: email, email }] })
+    expect(await find("gil", "nameless", plans)).toMatchObject({ people: [{ id, name: "nameless", email: null }] })
+    expect(await find("gil", email, plans)).toMatchObject({ people: [], count: 0 })
   })
 })
