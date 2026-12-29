@@ -81,12 +81,11 @@ export const Unchanged: Story = { args: { story: "unchanged" } }
 
 export const Approved: Story = { args: { story: "approved" } }
 
-/** Nobody can decide on a run of the dashboard here, so it says where the story is. */
 export const InTheDashboard: Story = {
   args: {
-    toDecide: { image: false, violations: false },
     canOpen: false,
     options: " --run 142",
+    decideOptions: " --run 2026-03-02T10-00-00-5123-1Z",
     address:
       "https://app.refracto.dev/projects/k3v9x2m7q4w8r1t6y5z0/runs/2026-03-02T10-00-00-5123-1Z/dialog--with-a-form"
   }

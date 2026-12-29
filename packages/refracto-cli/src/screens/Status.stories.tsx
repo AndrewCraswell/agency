@@ -61,13 +61,17 @@ export const NothingLeft: Story = {
   args: { counts: { approved: 8, unchanged: 310 }, stories: [], next: [] }
 }
 
-/** Nobody can decide on a run of the dashboard here, so it says where. */
 export const InTheDashboard: Story = {
   args: {
     notes: [
       "Review it in the dashboard: https://app.refracto.dev/projects/k3v9x2m7q4w8r1t6y5z0/runs/2026-03-02T10-00-00-5123-1Z"
     ],
-    next: [],
+    next: [
+      {
+        command: "refracto show button--in-a-form --run 2026-03-02T10-00-00-5123-1Z",
+        reason: "See what changed"
+      }
+    ],
     listCommand: "refracto status --run 142 --all"
   }
 }
