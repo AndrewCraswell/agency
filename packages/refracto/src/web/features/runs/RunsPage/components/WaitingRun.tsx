@@ -17,9 +17,9 @@ export interface WaitingRunProps {
 }
 
 const PLACES = [
-  { left: "50%", top: "58%", width: 116, height: 76, rotation: 0 },
-  { left: "38%", top: "38%", width: 88, height: 58, rotation: -5 },
-  { left: "62%", top: "38%", width: 88, height: 58, rotation: 5 }
+  { left: "50%", top: "58%", width: 116, height: 76, maxWidth: "80%", rotation: 0 },
+  { left: "38%", top: "38%", width: 88, height: 58, maxWidth: "60%", rotation: -5 },
+  { left: "62%", top: "38%", width: 88, height: 58, maxWidth: "60%", rotation: 5 }
 ]
 
 /** A review that can wait for the first one. */
@@ -41,7 +41,7 @@ export function WaitingRun({ run }: WaitingRunProps) {
         />
       </span>
       <div className={classes.words}>
-        <Subtitle1 as="h3" id={titleId} wrap={false} truncate className={classes.title}>
+        <Subtitle1 as="h3" id={titleId} className={classes.title}>
           {run.title}
         </Subtitle1>
         <Quiet>{run.author ? `${run.author.name}, ${inSentence(age)}` : age}</Quiet>

@@ -164,7 +164,7 @@ async function startFollowing({
   }
 }
 
-const pullRequest = { number: 7, url: "https://github.com/ada/shop/pull/7" }
+const pullRequest = { number: 7, title: "Rounder buttons", url: "https://github.com/ada/shop/pull/7" }
 
 it("links to the Storybook while pictures are taken, and then to the review, in the same comment", async () => {
   const { addStorybook, comments, finishWith, following, links, runs, save, statuses } = await startFollowing()

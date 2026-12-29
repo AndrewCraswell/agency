@@ -6,7 +6,7 @@ import {
   FluentProvider,
   mergeClasses,
   ProgressBar,
-  Title2,
+  Title3,
   webDarkTheme,
   webLightTheme
 } from "@fluentui/react-components"
@@ -26,10 +26,10 @@ export interface FeaturedRunProps {
 
 /** Where each picture lies on the card, the clearest one on top. */
 const PLACES = [
-  { left: "69%", top: "55%", width: 364, height: 189, rotation: 0 },
-  { left: "55%", top: "21%", width: 230, height: 120, rotation: -5 },
-  { left: "89%", top: "24%", width: 240, height: 125, rotation: 5 },
-  { left: "94%", top: "84%", width: 214, height: 111, rotation: -4 }
+  { left: "80%", top: "54%", width: 320, height: 166, maxWidth: "36%", rotation: 0 },
+  { left: "71%", top: "17%", width: 200, height: 104, maxWidth: "24%", rotation: -5 },
+  { left: "93%", top: "20%", width: 210, height: 109, maxWidth: "24%", rotation: 5 },
+  { left: "95%", top: "88%", width: 200, height: 104, maxWidth: "24%", rotation: -4 }
 ]
 
 const FEWEST_WAITING = 3
@@ -54,9 +54,9 @@ export function FeaturedRun({ run }: FeaturedRunProps) {
               <Body1 className={classes.age}>{ageOf(run.startedAt)}</Body1>
             </span>
           )}
-          <Title2 as="h3" id={titleId} className={classes.title}>
+          <Title3 as="h3" id={titleId} className={classes.title}>
             {run.title}
-          </Title2>
+          </Title3>
           <span className={classes.space} />
           {decided > 0 && (
             <span className={classes.progress}>

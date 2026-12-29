@@ -819,6 +819,13 @@ describe("what a search can find", () => {
     expect(await withGit.source.listRuns()).toMatchObject([{ commit: { id: commit, title: "Round the corners" } }])
     expect(await withoutGit.source.listRuns()).toMatchObject([{ commit: { id: null, title: "Run on unknown" } }])
   })
+
+  it("names a run after its pull request, not after its newest commit", async () => {
+    const pullRequest = { number: 7, url: "https://example.com/7", title: "Rounder buttons" }
+    const { source } = await openRun({ ...createRun([]), title: "Merge main", pullRequest })
+
+    expect(await source.listRuns()).toMatchObject([{ title: "Rounder buttons", commit: { title: "Merge main" } }])
+  })
 })
 
 describe("the people to ask for an approval", () => {

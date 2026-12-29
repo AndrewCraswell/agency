@@ -49,7 +49,14 @@ export async function startFakeGithub(label: string, comments: FakeComment[] = [
       send(
         200,
         searchParams.get("head") === label
-          ? [{ number: 7, html_url: "https://github.com/ada/shop/pull/7", head: { sha: "new" } }]
+          ? [
+              {
+                number: 7,
+                title: "Rounder buttons",
+                html_url: "https://github.com/ada/shop/pull/7",
+                head: { sha: "new" }
+              }
+            ]
           : []
       )
     } else if (route === "GET issues/7/comments") {

@@ -23,7 +23,9 @@ async function openGithub(pullRequests: Record<string, FakePullRequest[]>) {
     const { variables } = requestSchema.parse(await json(request))
 
     const lists = Object.entries(variables).flatMap(([key, name]) => {
-      const nodes = (pullRequests[name] ?? []).map(({ state, commit, owner = "Shop" }) => ({
+      const nodes = (pullRequests[name] ?? []).map(({ state, commit, owner = "Shop" }, index) => ({
+        number: index + 1,
+        title: `Change ${name}`,
         state,
         closedAt: state === "OPEN" ? null : EARLIER,
         headRefOid: commit,
@@ -49,9 +51,9 @@ it("finds the pull requests of several branches with one request", async () => {
   })
 
   expect(Object.fromEntries(await find("merged", "closed", "open", "without-one"))).toEqual({
-    merged: { isOpen: false, closedAt: EARLIER, commit: "a" },
-    closed: { isOpen: false, closedAt: EARLIER, commit: "b" },
-    open: { isOpen: true, closedAt: null, commit: "c" }
+    merged: { number: 1, title: "Change merged", isOpen: false, closedAt: EARLIER, commit: "a" },
+    closed: { number: 1, title: "Change closed", isOpen: false, closedAt: EARLIER, commit: "b" },
+    open: { number: 1, title: "Change open", isOpen: true, closedAt: null, commit: "c" }
   })
 
   expect(requests).toEqual(["/graphql"])

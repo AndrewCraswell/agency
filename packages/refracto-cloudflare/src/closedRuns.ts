@@ -18,12 +18,20 @@ export interface ClosedRunsOptions {
   onChange: () => Promise<void>
 }
 
-/** What has to be known about a run to say whether it still waits. */
-export type OpenRun = Pick<RunRecord, "branch" | "id" | "startedAt"> & { commit: string | null; isClosed: boolean }
+/** What has to be known about a run to say whether it still waits, and what it is about. */
+export interface OpenRun extends Pick<RunRecord, "branch" | "id" | "startedAt"> {
+  commit: string | null
+  isClosed: boolean
+  /** The number of its pull request, or null when the run doesn't know it. */
+  pullRequest: number | null
+  /** What people see. */
+  title: string
+}
 
 /**
  * Runs wait for a review only while their pull request is open. The server has no account of its own to follow pull requests
- * with, so it looks with the account of whoever opens the runs, and saves the answer for everyone else.
+ * with, so it looks with the account of whoever opens the runs, and saves the answer for everyone else. Someone can also give
+ * the pull request another title, which its runs then have, too.
  */
 export function closedRuns({ runs, host, repository, onChange }: ClosedRunsOptions) {
   const known = createMemory<BranchPullRequest | null>({ lifeMs: REMEMBER_MS })
@@ -49,14 +57,27 @@ export function closedRuns({ runs, host, repository, onChange }: ClosedRunsOptio
       [...branches].filter((branch) => known.read(branch) === undefined)
     )
 
-    const outdated = open.filter((run) => {
+    const outdated = open.flatMap((run) => {
       const pullRequest = known.read(run.branch)
 
-      return pullRequest && endedWith(run, pullRequest) !== run.isClosed
+      if (!pullRequest) {
+        return []
+      }
+
+      const isClosed = endedWith(run, pullRequest)
+      const hasNewTitle = run.pullRequest === pullRequest.number && run.title !== pullRequest.title
+
+      return isClosed !== run.isClosed || hasNewTitle ? [{ id: run.id, isClosed, pullRequest }] : []
     })
 
     await Promise.all(
-      outdated.map(({ id, isClosed }) => runs.updateRun(id, async (run) => ({ ...run, isClosed: !isClosed })))
+      outdated.map(({ id, isClosed, pullRequest: { number, title } }) =>
+        runs.updateRun(id, async (run) => ({
+          ...run,
+          isClosed,
+          ...(run.pullRequest?.number === number && { pullRequest: { ...run.pullRequest, title } })
+        }))
+      )
     )
 
     if (outdated.length > 0) {
@@ -67,12 +88,12 @@ export function closedRuns({ runs, host, repository, onChange }: ClosedRunsOptio
   }
 
   return {
-    /** Saves which of these runs are closed, and which are open again. Returns whether any of them changed. Never rejects. */
+    /** Saves which of these runs are closed or open again, and their new titles. Returns whether any changed. Never rejects. */
     async correct(reviewer: Reviewer, candidates: readonly OpenRun[]): Promise<boolean> {
       const result = await attempted(correct(reviewer, candidates))
 
       if (result instanceof Error) {
-        console.error(`${host.name} didn’t say which pull requests are closed.`, result)
+        console.error(`${host.name} didn’t say how the pull requests are doing.`, result)
 
         return false
       }

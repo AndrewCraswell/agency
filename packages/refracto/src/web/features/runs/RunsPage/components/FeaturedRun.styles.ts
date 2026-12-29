@@ -6,31 +6,31 @@ import { BEAM } from "../../../../shared/surfaces.ts"
 export const useFeaturedRunStyles = makeStyles({
   provider: { background: "transparent", minWidth: "0" },
   card: {
-    display: "block",
+    display: "grid",
+    height: "100%",
+    boxSizing: "border-box",
     position: "relative",
     isolation: "isolate",
-    height: "268px",
+    minHeight: "268px",
     padding: "0",
     background: BEAM,
     borderRadius: tokens.borderRadius2XLarge,
     boxShadow: "0 12px 32px rgba(15, 60, 130, .28)",
     ":hover": { background: BEAM },
-    ":active": { background: BEAM },
-    [PHONE]: { height: "auto" }
+    ":active": { background: BEAM }
   },
   words: {
     display: "flex",
     flexDirection: "column",
     gap: "10px",
-    width: "min(42%, 320px)",
-    height: "100%",
+    width: "56%",
     padding: "28px 0 28px 32px",
     boxSizing: "border-box",
-    [PHONE]: { width: "100%", height: "auto", padding: "208px 20px 20px" }
+    [PHONE]: { width: "100%", padding: "208px 20px 20px" }
   },
   author: { display: "flex", alignItems: "center", gap: "8px" },
   age: { opacity: 0.8, whiteSpace: "nowrap" },
-  title: { margin: "0", textWrap: "balance", ...clampLines(2) },
+  title: { margin: "0", textWrap: "pretty", overflowWrap: "anywhere", ...clampLines(4) },
   space: { flex: "1" },
   progress: { display: "grid", gap: "8px", maxWidth: "220px" },
   track: { background: "rgba(255, 255, 255, .28)" },
@@ -49,8 +49,8 @@ export const useFeaturedRunStyles = makeStyles({
     [PHONE]: {
       right: "auto",
       bottom: "auto",
-      left: "-33%",
-      width: "185%",
+      left: "-150%",
+      width: "385%",
       height: "300px",
       transform: "scale(.65)",
       transformOrigin: "0 0"

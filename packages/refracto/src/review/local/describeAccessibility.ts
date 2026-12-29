@@ -6,6 +6,7 @@ import { isOpenIssue } from "../verdicts.ts"
 import { describeChange, listChangedStories } from "./describeChanges.ts"
 import { describeLevel, describeStandard } from "./describeIssues.ts"
 import { backgroundOf } from "./describeMode.ts"
+import { titleOf } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
 import { countOpenIssues, findMainRun, findOpenViolations, type OpenViolation } from "./findOpenViolations.ts"
 import { listWaitingRuns } from "./findReplacedRuns.ts"
@@ -144,7 +145,7 @@ async function describeStopped(
       return {
         count: stopped.flatMap(({ issues }) => issues.filter(isOpenIssue)).length,
         runId: run.id,
-        runTitle: run.title ?? `Run on ${run.branch}`,
+        runTitle: titleOf(run),
         changeId: stopped[0].id,
         kind: stopped[0].kind,
         picture: shot.after,

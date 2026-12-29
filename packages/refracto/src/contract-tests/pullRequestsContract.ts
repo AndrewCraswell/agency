@@ -57,6 +57,7 @@ export function testPullRequests(name: string, open: (branch: string) => Promise
 
       expect(await pullRequests.find(change)).toEqual({
         number: expect.any(Number),
+        title: expect.any(String),
         url: expect.stringMatching(/^http/)
       })
       expect(await pullRequests.find({ ...change, commit: "old" })).toBeNull()

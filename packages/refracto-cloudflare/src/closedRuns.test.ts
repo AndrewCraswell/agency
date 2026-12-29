@@ -12,11 +12,13 @@ const waiting: OpenRun = {
   branch: "buttons",
   commit: "abc",
   startedAt: "2026-01-01T10:00:00.000Z",
-  isClosed: false
+  isClosed: false,
+  pullRequest: 7,
+  title: "Rounder buttons"
 }
 
-const OPEN: BranchPullRequest = { isOpen: true, closedAt: null, commit: "abc" }
-const MERGED: BranchPullRequest = { isOpen: false, closedAt: "2026-01-01T12:00:00Z", commit: "def" }
+const OPEN: BranchPullRequest = { number: 7, title: "Rounder buttons", isOpen: true, closedAt: null, commit: "abc" }
+const MERGED: BranchPullRequest = { ...OPEN, isOpen: false, closedAt: "2026-01-01T12:00:00Z", commit: "def" }
 
 let pullRequests: Map<string, BranchPullRequest>
 let saved: Map<string, RunRecord>
@@ -95,6 +97,21 @@ it("keeps a run waiting when its branch went on after the pull request", async (
 
   expect(await closed.correct(ada, [{ ...waiting, startedAt: "2026-01-01T13:00:00.000Z" }])).toBe(false)
   expect(await closed.correct(ada, [{ ...waiting, startedAt: "2026-01-01T13:00:00.000Z", commit: "def" }])).toBe(true)
+})
+
+it("follows the title of the pull request, but not of another one from the same branch", async () => {
+  const pullRequest = { number: 7, url: "https://forge.example/7" }
+  saved.set("buttons-1", { ...run, id: "buttons-1", pullRequest })
+  saved.set("buttons-0", { ...run, id: "buttons-0", pullRequest: { ...pullRequest, number: 3 } })
+  pullRequests = new Map([["buttons", { ...OPEN, title: "Round every button" }]])
+  const earlier = { ...waiting, id: "buttons-0", pullRequest: 3, title: "Try round buttons" }
+
+  expect(await closed.correct(ada, [{ ...waiting, title: "Merge main" }, earlier])).toBe(true)
+  expect(saved.get("buttons-1")).toMatchObject({
+    isClosed: false,
+    pullRequest: { number: 7, title: "Round every button" }
+  })
+  expect(saved.get("buttons-0")!.pullRequest).not.toHaveProperty("title")
 })
 
 it("never asks about main", async () => {

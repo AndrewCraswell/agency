@@ -10,7 +10,7 @@ const AUTHOR = "github-actions[bot]"
 const PAGE_SIZE = 100
 
 const pullRequestsSchema = z.array(
-  z.object({ number: z.int(), html_url: z.string(), head: z.object({ sha: z.string() }) })
+  z.object({ number: z.int(), title: z.string(), html_url: z.string(), head: z.object({ sha: z.string() }) })
 )
 
 const commentsSchema = z.array(
@@ -60,7 +60,9 @@ export function githubPullRequests({ folder, ...options }: GithubPullRequestsOpt
     const head = isForkBranch(branch) ? branch : `${owner}:${branch}`
     const pullRequests = await read(`pulls?state=open&head=${encodeURIComponent(head)}`, pullRequestsSchema)
 
-    return pullRequests.flatMap(({ number, html_url: url, head: { sha } }) => (sha === commit ? [{ number, url }] : []))
+    return pullRequests.flatMap(({ number, title, html_url: url, head: { sha } }) =>
+      sha === commit ? [{ number, url, title }] : []
+    )
   }
 
   return {

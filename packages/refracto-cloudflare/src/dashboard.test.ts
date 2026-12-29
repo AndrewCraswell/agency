@@ -58,6 +58,8 @@ async function startFakeGithub() {
     } else if (request.url === "/graphql") {
       const nodes = pullRequests.map((pullRequest) => ({
         ...pullRequest,
+        number: 7,
+        title: "Round every button",
         headRefOid: "abc",
         headRepositoryOwner: { login: "ada" }
       }))
