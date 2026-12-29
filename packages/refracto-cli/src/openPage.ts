@@ -4,7 +4,7 @@ import { readStorybookRun, serveSavedStorybook } from "@better-apps/refracto/pro
 import { runAddress, storyAddress } from "@better-apps/refracto/reviewAddress"
 import { z } from "zod"
 import { findByName, loadLatestRun } from "./decide.ts"
-import { openExternally } from "./openExternally.ts"
+import { openAddress } from "./openExternally.ts"
 import { loadProjectConfig, openProject } from "./openProject.ts"
 import { isOtherRun, repeatRun, type OtherRunFlags } from "./otherRun.ts"
 import { findTextStream, print, printJson } from "./output.ts"
@@ -38,7 +38,7 @@ export interface OpenFlags extends OtherRunFlags {
 }
 
 /** What tests replace. */
-const PARTS = { keys: systemKeys, openBrowser: openExternally }
+const PARTS = { keys: systemKeys, openBrowser: openAddress }
 
 /** Opens a run, a story in it, or its Storybook. Without a run or a project, it serves those of this computer. */
 export async function openPage(flags: OpenFlags, { keys, openBrowser }: typeof PARTS = PARTS): Promise<void> {

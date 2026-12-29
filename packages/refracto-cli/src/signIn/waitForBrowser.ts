@@ -7,7 +7,7 @@ import {
   type TerminalStart
 } from "@better-apps/refracto/review/terminalSignIn"
 import { z } from "zod"
-import { openExternally } from "../openExternally.ts"
+import { openAddress } from "../openExternally.ts"
 import { findTextStream } from "../output.ts"
 import { STOPPED_EXIT_CODE } from "../stoppedExitCode.ts"
 import { readTerminal } from "../terminal/readTerminal.ts"
@@ -38,7 +38,7 @@ const problemSchema = z.object({ reason: z.enum(TERMINAL_PROBLEMS) })
 
 /** What tests replace. */
 export const BROWSER_PARTS = {
-  openBrowser: openExternally,
+  openBrowser: openAddress,
   exit: (code: number): void => process.exit(code)
 }
 

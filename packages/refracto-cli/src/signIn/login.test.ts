@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises"
 import { describe, expect, it, vi } from "vite-plus/test"
 import { createKeyStore, openDashboard, prepareComputer } from "../fixtures/dashboard.ts"
-import type { openExternally } from "../openExternally.ts"
+import type { openAddress } from "../openExternally.ts"
 import { login } from "./login.ts"
 import { logout } from "./logout.ts"
 import { readSignIn } from "./savedSignIn.ts"
@@ -12,7 +12,7 @@ async function prepare({ isMissing = false } = {}) {
   const store = createKeyStore({ isMissing })
 
   // The person says yes as soon as the page is open.
-  const openBrowser = vi.fn<typeof openExternally>(() => {
+  const openBrowser = vi.fn<typeof openAddress>(() => {
     dashboard.state = "approved"
   })
 

@@ -2,7 +2,7 @@ import type { StoryResult } from "@better-apps/refracto/contracts/runRecord"
 import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import { expect, it, vi } from "vite-plus/test"
 import { prepareProject } from "./fixtures/dashboard.ts"
-import type { openExternally } from "./openExternally.ts"
+import type { openAddress } from "./openExternally.ts"
 import { openPage, type OpenFlags } from "./openPage.ts"
 
 const API = "/projects/shop/api"
@@ -36,7 +36,7 @@ const listed = {
 
 async function prepare(storybook: Readonly<Record<string, string>> = { state: "missing" }) {
   const { dashboard, keys, readOutput, clearOutput } = await prepareProject()
-  const openBrowser = vi.fn<typeof openExternally>()
+  const openBrowser = vi.fn<typeof openAddress>()
   dashboard.lists.set(`${API}/runs?limit=1&pullRequest=142`, [listed])
   dashboard.lists.set(`${API}/runs?limit=1`, [listed])
   dashboard.lists.set("/api/projects?text=shop", [
