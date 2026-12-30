@@ -1,8 +1,10 @@
 import { isEqual } from "es-toolkit"
+import { collect } from "../collect.ts"
 import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { isIncluded } from "../runFilter.ts"
+import { joinRun, openSlices, takeSlice } from "../slicedRun.ts"
 
 interface MemoryRecords extends RecordStore {
   /** Starts another store with the same runs and baselines. */
@@ -32,7 +34,7 @@ export function memoryRecords(
           throw new Error(`There is no run called ${id}.`)
         }
 
-        const next = await change(run)
+        const next = await joinRun(await change(sliceByResult(run)))
         savedRuns.set(id, next)
 
         return next
@@ -53,7 +55,8 @@ export function memoryRecords(
       [...savedManifests.values()]
         .filter(({ environment }) => environment.id !== id && environment.os === os && environment.browser === browser)
         .toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
-    async updateBaselines({ environment }, changes) {
+    async updateBaselines({ environment }, approved) {
+      const changes = await collect(approved)
       const current = savedManifests.get(environment.id)
       const entries = new Map(Object.entries(current?.entries ?? {}))
 
@@ -79,3 +82,14 @@ export function memoryRecords(
     }
   }
 }
+
+/** The smallest slices that there can be. Whatever only looks at one slice then misses something. */
+export const sliceByResult = (run: RunRecord) =>
+  openSlices({
+    head: takeSlice(run, []),
+    async *read() {
+      for (const result of run.results) {
+        yield takeSlice(run, [result])
+      }
+    }
+  })

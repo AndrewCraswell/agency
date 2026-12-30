@@ -12,6 +12,7 @@ import { memoryObjects } from "../../fixtures/memoryObjects.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { capturedOutcome, contrast, createResult, createRun } from "../../fixtures/results.ts"
 import { createTemporaryFolder } from "../../fixtures/temporaryFolder.ts"
+import { changeSlices } from "../../slicedRun.ts"
 import { NotImplementedError } from "../notImplemented.ts"
 import { createLocalSource, type LocalSourceOptions } from "./createLocalSource.ts"
 
@@ -626,7 +627,7 @@ describe("taking a review back", () => {
     const run = createRun([createResult(), createChange("card--new")])
     const { source, records, readBaselines } = await openRun(run)
     await source.submitReview("run-1", approveCard)
-    await records.updateRun("run-1", async (saved) => ({ ...saved, isClosed: true }))
+    await records.updateRun("run-1", async (sliced) => changeSlices(sliced, (saved) => ({ ...saved, isClosed: true })))
 
     await expect(source.withdrawReview("run-1")).rejects.toThrow("merged or closed")
 

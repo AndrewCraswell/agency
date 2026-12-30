@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test"
 import type { Decision, RunRecord } from "../contracts/runRecord.ts"
 import { createChance, type Chance } from "../fixtures/chance.ts"
 import { BROKEN, changedCards } from "../fixtures/changedCards.ts"
+import { sliceRun } from "../slicedRun.ts"
 import {
   canTakeBack,
   saveAnswer,
@@ -16,6 +17,7 @@ import { passes } from "./gate.ts"
 const PEOPLE = ["ada", "ben", "cleo"]
 const PICTURES = ["card", "icon", "menu"]
 const ORDERS = 1000
+const PARTS = [0, 1, 2, 3]
 const STEPS = 14
 
 /** What someone says about each picture. For the story that fails, it is whether to record how it does. */
@@ -313,19 +315,23 @@ const acceptsFailure = ({ said }: Expected, asked: readonly Asked[]) =>
   )
 
 describe("answers in any order", () => {
-  it("approves a run as soon as everyone has last approved every picture, and never before", async () => {
-    const wrong: string[] = []
+  // All orders in one test take too long on a slow computer.
+  it.each(PARTS)(
+    "approves a run as soon as everyone has last approved every picture, and never before (part %i)",
+    async (part) => {
+      const wrong: string[] = []
 
-    for (let seed = 0; seed < ORDERS; seed += 1) {
-      const problem = await play(seed)
+      for (let seed = part; seed < ORDERS; seed += PARTS.length) {
+        const problem = await play(seed)
 
-      if (problem) {
-        wrong.push(`order ${seed}\n${problem}`)
+        if (problem) {
+          wrong.push(`order ${seed}\n${problem}`)
+        }
       }
-    }
 
-    expect(wrong.join("\n\n")).toBe("")
-  })
+      expect(wrong.join("\n\n")).toBe("")
+    }
+  )
 
   it("approves it when the last person whom it waited for leaves", async () => {
     const pictures = PICTURES.slice(0, 2)
@@ -351,7 +357,7 @@ describe("answers in any order", () => {
       }
 
       const left = asked.slice(0, 2)
-      const isOver = settle(await load(), left) === "approved"
+      const isOver = (await settle(sliceRun(await load()), left)) === "approved"
       await end(left)
       const isSaved = Object.values(await readImages()).every((image) => image === "new")
 

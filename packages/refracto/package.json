@@ -71,6 +71,7 @@
     "./project/savedStorybook": "./src/project/savedStorybook.ts",
     "./review/*": "./src/review/*.ts",
     "./reviewAddress": "./src/reviewAddress.ts",
+    "./slicedRun": "./src/slicedRun.ts",
     "./story": "./src/story.ts",
     "./unchangedResults": "./src/unchangedResults.ts"
   },

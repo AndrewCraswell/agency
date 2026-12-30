@@ -2,6 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import type { BaselineScope } from "../contracts/baselines.ts"
 import type { RecordStore, RunFilter } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
+import { changeSlices } from "../slicedRun.ts"
 
 const scope: BaselineScope = {
   project: "shop",
@@ -123,7 +124,9 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       await store.saveRun({ ...createRun("2026-01-01"), title: "" })
 
       const add = (letter: string) =>
-        store.updateRun("2026-01-01", async (run) => ({ ...run, title: `${run.title}${letter}` }))
+        store.updateRun("2026-01-01", async (saved) =>
+          changeSlices(saved, (run) => ({ ...run, title: `${run.title}${letter}` }))
+        )
 
       const changed = await Promise.all(["a", "b", "c", "d", "e"].map(add))
 
@@ -139,7 +142,13 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       await expect(store.updateRun(run.id, () => Promise.reject(new Error("Not now")))).rejects.toThrow("Not now")
       await expect(store.updateRun("2026-01-02", async (missing) => missing)).rejects.toBeInstanceOf(Error)
       expect(await store.listRuns(5)).toEqual([run])
-      expect((await store.updateRun(run.id, async (saved) => ({ ...saved, title: "Later" }))).title).toBe("Later")
+      expect(
+        (
+          await store.updateRun(run.id, async (saved) =>
+            changeSlices(saved, (changed) => ({ ...changed, title: "Later" }))
+          )
+        ).title
+      ).toBe("Later")
     })
 
     it("adds, replaces, and removes baselines", async () => {
@@ -156,6 +165,22 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       expect((await store.loadBaselines(scope))?.entries).toEqual({
         "button/default": { image: "two", violations: {} }
       })
+    })
+
+    it("finds what is approved for some keys, whatever else there is", async () => {
+      const store = await createStore()
+      const keys = ["button--small/default", "Button--small/default", `${"long-name-".repeat(30)}--one/dark`]
+      await store.updateBaselines(
+        scope,
+        keys.map((key) => ({ key, from: null, to: { ...entry, image: key } }))
+      )
+
+      for (const key of keys) {
+        expect((await store.loadBaselines(scope, [key]))?.entries[key]?.image).toBe(key)
+        expect((await store.findPreviousBaselines(upgraded, [key]))[0]?.entries[key]?.image).toBe(key)
+      }
+
+      expect(Object.keys((await store.loadBaselines(scope))?.entries ?? {}).toSorted()).toEqual(keys.toSorted())
     })
 
     it("keeps how a story fails with its baseline", async () => {
@@ -201,6 +226,28 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       expect(Object.keys((await store.loadBaselines(scope))?.entries ?? {})).toEqual(["button/default"])
     })
 
+    it("takes changes that come one by one, and applies none when reading them fails", async () => {
+      const store = await createStore()
+
+      async function* list(isBroken: boolean) {
+        yield { key: "button/default", from: null, to: entry }
+        await Promise.resolve()
+
+        if (isBroken) {
+          throw new Error("Not now")
+        }
+
+        yield { key: "card/default", from: null, to: entry }
+      }
+
+      await expect(store.updateBaselines(scope, list(true))).rejects.toThrow("Not now")
+      expect(await store.loadBaselines(scope)).toBeNull()
+
+      await store.updateBaselines(scope, list(false))
+
+      expect(Object.keys((await store.loadBaselines(scope))?.entries ?? {})).toEqual(["button/default", "card/default"])
+    })
+
     it("keeps every baseline when several updates are saved at the same time", async () => {
       const store = await createStore()
       const keys = ["a", "b", "c", "d", "e"].map((name) => `${name}/default`)
@@ -234,6 +281,16 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
         "oldest"
       ])
       expect(await store.findPreviousBaselines(linux)).toEqual([])
+
+      // It stays the oldest, also once everything from its first day is gone.
+      vi.setSystemTime(new Date(2026, 0, 4))
+      await store.updateBaselines(oldest, [{ key: "card/default", from: null, to: entry }])
+      await store.updateBaselines(oldest, [{ key: "button/default", from: { ...entry, image: "oldest" }, to: null }])
+
+      expect((await store.findPreviousBaselines(upgraded)).map(({ environment }) => environment.id)).toEqual([
+        scope.environment.id,
+        "oldest"
+      ])
     })
   })
 }

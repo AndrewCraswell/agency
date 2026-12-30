@@ -53,8 +53,8 @@ const forge: RepositoryHost = {
   checkProof: async () => null,
   files: () => ({
     list: async () => [],
-    read: async () => "",
-    findNewestCommit: async () => null,
+    read: async (_commit, paths) => paths.map(() => null),
+    findNewestCommit: async () => "abc",
     commit: async () => ({ isSaved: true, commit: "abc" })
   }),
   findPullRequests: async () => new Map(),

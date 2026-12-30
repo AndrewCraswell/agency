@@ -1,4 +1,4 @@
-import { readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { readdir, readFile, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { createFakeStorybook } from "@better-apps/refracto/fixtures/fakeStorybook"
 import { expect, it } from "vite-plus/test"
@@ -9,11 +9,16 @@ const heading = (text: string) => `root.innerHTML = "<h1>${text}</h1>"`
 
 /** Makes the current baselines look as if an older Chromium had captured them. */
 async function upgradeChromium(baselines: string): Promise<void> {
-  const [file] = await readdir(baselines)
-  const manifest = JSON.parse(await readFile(path.join(baselines, file!), "utf8"))
-  const environment = { ...manifest.environment, id: "windows-older", browserVersion: "100.0" }
-  await writeFile(path.join(baselines, "windows-older.json"), JSON.stringify({ ...manifest, environment }))
-  await rm(path.join(baselines, file!))
+  const [current] = await readdir(baselines)
+  const older = path.join(baselines, "windows-older")
+  await rename(path.join(baselines, current!), older)
+
+  for (const name of await readdir(older)) {
+    const file = path.join(older, name)
+    const manifest = JSON.parse(await readFile(file, "utf8"))
+    const environment = { ...manifest.environment, id: "windows-older", browserVersion: "100.0" }
+    await writeFile(file, JSON.stringify({ ...manifest, environment }))
+  }
 }
 
 it(
@@ -27,9 +32,9 @@ it(
       project.refracto("run", "--build-dir", await createFakeStorybook(stories))
 
     const readApproved = async () => {
-      const file = (await readdir(baselines)).find((name) => name !== "windows-older.json")
+      const current = (await readdir(baselines)).find((name) => name !== "windows-older")
 
-      return JSON.parse(await readFile(path.join(baselines, file!), "utf8")).entries
+      return (await readdir(path.join(baselines, current!))).toSorted()
     }
 
     await capture({ same: heading("Same"), edited: heading("Before"), faint: faint("Before") })
@@ -44,7 +49,7 @@ it(
     expect(first.output).toContain("1 story looks the same as before. 2 stories look different.")
     expect(first.code).toBe(1)
     expect((await project.refracto("approve", "--all")).output).toContain("2 stories look different")
-    expect(Object.keys(await readApproved())).toEqual(["same/default"])
+    expect(await readApproved()).toEqual(["same.json"])
 
     // The new browser has baselines now, and the project has a story that the old one never saw.
     const second = await capture({ ...after, added: heading("Added") })
@@ -58,7 +63,7 @@ it(
 
     expect(output).toContain("Approved 1 image.")
     expect(output).toContain("2 stories look different")
-    expect(Object.keys(await readApproved())).toEqual(["added/default", "same/default"])
+    expect(await readApproved()).toEqual(["added.json", "same.json"])
 
     await project.refracto("approve", "edited", "faint")
     const last = await capture({ ...after, added: heading("Added") })

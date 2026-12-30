@@ -30,6 +30,7 @@ import { isFirstRun } from "../../engine/firstRun.ts"
 import { passes, summarizeRun } from "../../engine/gate.ts"
 import { rehearse } from "../../engine/rehearse.ts"
 import { createRunId } from "../../engine/runParts.ts"
+import { sliceRun } from "../../slicedRun.ts"
 import type { BriefStore, RunBrief } from "../briefStore.ts"
 import { ClosedRunError } from "../closedRunError.ts"
 import type { CommentStore, DiscussedRun } from "../commentStore.ts"
@@ -448,7 +449,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
     const asked = (await reviewers.list([run])).get(run.id) ?? []
     const { next, save } = await change(run, asked, reviewers)
-    const settled = settle(run, next)
+    const settled = await settle(sliceRun(run), next)
 
     if (settled === "approved") {
       await reviewers.checkApprover()

@@ -3,6 +3,7 @@ import type { RunStore } from "@better-apps/refracto/contracts/recordStore"
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { isOnMain } from "@better-apps/refracto/engine/mainBranch"
+import { changeSlices } from "@better-apps/refracto/slicedRun"
 import { attempted } from "./attempted.ts"
 import { createMemory } from "./memory.ts"
 import type { Reviewer } from "./signIn.ts"
@@ -73,11 +74,13 @@ export function closedRuns({ runs, host, repository, onChange }: ClosedRunsOptio
 
     await Promise.all(
       outdated.map(({ id, isClosed, pullRequest: { number, title } }) =>
-        runs.updateRun(id, async (run) => ({
-          ...run,
-          isClosed,
-          ...(run.pullRequest?.number === number && { pullRequest: { ...run.pullRequest, title } })
-        }))
+        runs.updateRun(id, async (saved) =>
+          changeSlices(saved, (run) => ({
+            ...run,
+            isClosed,
+            ...(run.pullRequest?.number === number && { pullRequest: { ...run.pullRequest, title } })
+          }))
+        )
       )
     )
 

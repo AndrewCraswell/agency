@@ -1,34 +1,37 @@
-/** A file on a branch. */
-export interface BranchFile {
-  /** Starts at the repository's root, such as `apps/shop/.refracto/baselines/linux-a.json`. */
-  path: string
-  /** Names this content of the file, in the host's own way. It changes with every commit that changes the file. */
-  version: string
+export interface BranchCommit {
+  branch: string
+  /** The commit that the change started from. */
+  parent: string
+  /** Each file comes once. Hosts send them in groups, so that nobody needs all of them at once. */
+  files: Iterable<BranchFile> | AsyncIterable<BranchFile>
+  /** Returns the message, once every file was read. */
+  describe(this: void): string
 }
 
-export interface FileCommit {
-  branch: string
-  path: string
-  text: string
-  message: string
-  /** The version that the change started from, or null for a new file. */
-  replaces: string | null
-}
+/** A file's path and its new content, or null to delete one that `parent` has. */
+export type BranchFile = readonly [path: string, content: string | null]
 
 /** `reason` is the host's own explanation, for when trying again doesn't help. */
 export type CommitResult = { isSaved: true; commit: string } | { isSaved: false; reason: string }
 
 /**
- * Reads and commits text files in one repository. This is all that a host's adapter needs for baselines. The rules about
- * approvals are the same for every host, and `gitBaselines` has them.
+ * Reads and commits text files in one repository. Every path starts at its root, such as `apps/shop/.refracto/checks.json`.
+ * This is all that a host's adapter needs for baselines. The rules about approvals are the same for every host, and
+ * `gitBaselines` has them.
  */
 export interface BranchFiles {
-  /** Lists what a folder holds, one level deep. Returns nothing if the branch doesn't have the folder. */
-  list(branch: string, folder: string): Promise<readonly BranchFile[]>
-  /** Returns the listed version, even if the file has changed since. */
-  read(file: BranchFile): Promise<string>
   /** Finds the ID of the branch's newest commit, or null if there is no such branch. */
   findNewestCommit(branch: string): Promise<string | null>
-  /** Saves nothing if the file no longer has the version in `replaces`. Rejects if the host refuses for another reason. */
-  commit(change: FileCommit): Promise<CommitResult>
+  /**
+   * Lists the names in a folder, one level deep. Returns nothing if the commit doesn't have the folder. Rejects if the host
+   * leaves some out.
+   */
+  list(commit: string, folder: string): Promise<readonly string[]>
+  /** Reads files in the order of their paths, with null for each one that the commit doesn't have. */
+  read(commit: string, paths: readonly string[]): Promise<(string | null)[]>
+  /**
+   * Changes all the files in one commit. Saves nothing if the branch has a newer commit than `parent`. Rejects if reading
+   * the files does, or if the host refuses for another reason, such as a file to delete that `parent` doesn't have.
+   */
+  commit(change: BranchCommit): Promise<CommitResult>
 }

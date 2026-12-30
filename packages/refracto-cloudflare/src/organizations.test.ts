@@ -4,6 +4,7 @@ import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import type { RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import { createRunId } from "@better-apps/refracto/engine/runParts"
 import type { OrganizationProjects, ProjectChange, ProjectSummary } from "@better-apps/refracto/review/model"
+import { changeSlices } from "@better-apps/refracto/slicedRun"
 import type { WorkOS } from "@workos-inc/node"
 import { createEmulator, type Emulator } from "@workos/emulate"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
@@ -133,8 +134,8 @@ const forge: RepositoryHost = {
   checkProof: async () => null,
   files: (_token, repository) => ({
     list: async () => [],
-    read: async () => "",
-    findNewestCommit: async () => null,
+    read: async (_commit, paths) => paths.map(() => null),
+    findNewestCommit: async () => "abc",
     async commit() {
       commits.push(repository)
 
@@ -586,15 +587,19 @@ describe("what people from outside learn about others", () => {
     rights.set("kim at git/plans", CAN_PUSH)
     const files = filesOf(plans)
 
-    await files.updateRun(run.id, async (saved) => ({
-      ...saved,
-      author: nora,
-      results: accepted,
-      earlyApprovals: [review(nora, "A good start."), review(author("bob"))],
-      review: review(nora, "Nice work."),
-      beforeReview: { review: review(author("bob")), results: {} }
-    }))
-    await files.updateRun(STORYBOOK_RUN, async (saved) => ({ ...saved, author: author("kim") }))
+    await files.updateRun(run.id, async (sliced) =>
+      changeSlices(sliced, (saved) => ({
+        ...saved,
+        author: nora,
+        results: accepted,
+        earlyApprovals: [review(nora, "A good start."), review(author("bob"))],
+        review: review(nora, "Nice work."),
+        beforeReview: { review: review(author("bob")), results: {} }
+      }))
+    )
+    await files.updateRun(STORYBOOK_RUN, async (sliced) =>
+      changeSlices(sliced, (saved) => ({ ...saved, author: author("kim") }))
+    )
     await files.started.save({
       id: STARTED,
       project: "plans",
@@ -634,7 +639,9 @@ describe("what people from outside learn about others", () => {
   })
 
   it("also leaves them out for people who come through the repository", async () => {
-    await filesOf(shop).updateRun(run.id, async (saved) => ({ ...saved, author: nora, review: review(nora) }))
+    await filesOf(shop).updateRun(run.id, async (sliced) =>
+      changeSlices(sliced, (saved) => ({ ...saved, author: nora, review: review(nora) }))
+    )
     rights.set("kim at git/shop", CAN_PUSH)
 
     const readRun = async (name: string) => (await ask(name, `/projects/${shop}/api/runs/${run.id}`)).json()

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test"
 import type { Decision, RunRecord } from "../contracts/runRecord.ts"
 import { BROKEN, changedCards } from "../fixtures/changedCards.ts"
+import { sliceRun } from "../slicedRun.ts"
 import {
   canTakeBack,
   saveAnswer,
@@ -323,7 +324,7 @@ describe("a run with several reviewers", () => {
   it("ends the wait when nobody has to answer anymore", async () => {
     const { answer, load, readImages, settle: end } = await prepare(required("ada"), required("ben"))
     await answer("ada", ALL)
-    expect(settle(await load(), [required("ada"), required("ben")])).toBe("waiting")
+    expect(await settle(sliceRun(await load()), [required("ada"), required("ben")])).toBe("waiting")
 
     await end([required("ada"), optional("ben")])
     expect(await readImages()).toEqual(NEW)

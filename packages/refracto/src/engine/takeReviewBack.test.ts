@@ -131,7 +131,12 @@ describe("refusing to take a review back", () => {
   it("doesn’t change a branch that someone else has committed to since", async () => {
     const { files, readImages, records, review, run, takeBack } = await prepare()
     await review(ada, decide("card", "accepted"), decide("icon", "accepted"))
-    await files.commit({ branch: "cards", path: "src/card.ts", text: "", message: "Fix the card", replaces: null })
+    await files.commit({
+      branch: "cards",
+      parent: (await files.findNewestCommit("cards"))!,
+      files: new Map([["src/card.ts", ""]]),
+      describe: () => "Fix the card"
+    })
 
     await expect(takeBack(ada)).rejects.toThrow("The branch cards has changed since your review")
 
