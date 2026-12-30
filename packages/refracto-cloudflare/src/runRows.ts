@@ -17,14 +17,14 @@ import { isOneOf, type D1Database } from "./organizationRecords.ts"
 import { timed } from "./timings.ts"
 
 /** Goes up when a `RunBrief` or a `ComponentChange` changes. A row from before then is made again after the next list. */
-const FORMAT = 3
+const FORMAT = 4
 
 /**
  * Lists can still show rows from this format on, so nobody waits for the new ones. Set it to `FORMAT` when a list needs
  * something that the rows before don't have, or when the files that they are from count no longer. Everyone then waits once
  * for the rows of their project.
  */
-const OLDEST_SHOWN = 3
+const OLDEST_SHOWN = 4
 
 /** A number at the start of a text counts as that number. */
 const isShown = sql`cast(${runs.version} as integer) >= ${OLDEST_SHOWN}`

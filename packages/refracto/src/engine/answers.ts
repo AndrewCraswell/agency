@@ -3,7 +3,8 @@ import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, BeforeReview, RunAnswer, RunRecord, RunReview, UnownedApprovals } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
-import { changeSlices, everySlice, headOf, perSlice, readChanges, someSlice } from "../slicedRun.ts"
+import { changeSlices, everySlice, headOf, naming, perSlice, readKinds, readNamed, someSlice } from "../slicedRun.ts"
+import { listUnownedApprovals } from "../unownedApprovals.ts"
 import {
   applyFlakyMark,
   approveResults,
@@ -12,10 +13,11 @@ import {
   holdsBackApprovals,
   rememberBefore,
   restoreBefore,
+  storiesIn,
   takeOutRejected,
   type Checkout,
-  type FlakyMark,
-  type ReviewDecision
+  type Decided,
+  type FlakyMark
 } from "./decisions.ts"
 import {
   acceptFailures,
@@ -27,7 +29,6 @@ import {
   isAllApproved,
   listUnbacked,
   listUnowned,
-  listUnownedApprovals,
   mergeDecisions,
   reopen
 } from "./ownDecisions.ts"
@@ -60,7 +61,7 @@ const savedAnswers: FindAnswers = ({ answers = [] }) => answers
 export async function saveAnswer(
   records: RecordStore,
   run: RunRecord,
-  decisions: readonly ReviewDecision[],
+  decisions: Decided,
   review: RunReview,
   checkout: Checkout,
   { personId, asked }: Panel
@@ -68,7 +69,8 @@ export async function saveAnswer(
   checkBranch(run, checkout)
 
   // Two people can answer at the same time, so this starts from what is saved by now.
-  return records.updateRun(run.id, async (latest) => {
+  return records.updateRun(run.id, async (current) => {
+    const latest = naming(current, storiesIn(decisions))
     const find = findIn(decisions)
     const findMine = (saved: RunRecord) => savedAnswers(saved).find((answer) => answer.personId === personId)
     const findOthers: FindAnswers = (saved) => savedAnswers(saved).filter((answer) => answer.personId !== personId)
@@ -90,11 +92,11 @@ export async function saveAnswer(
 
     const findUnowned = perSlice((saved) => listUnownedApprovals(saved, savedAnswers(saved)))
 
-    const current = isOpinion
+    const kept = isOpinion
       ? await takeOutUnbacked(records, latest, await countAnswers(latest, findAnswers, asked), findUnowned)
       : await takeOutRejected(records, latest, find)
 
-    const next = await judgeRun(current, savedAnswers, findAnswers, asked)
+    const next = await judgeRun(kept, savedAnswers, findAnswers, asked)
 
     // An opinion holds nothing up, so the run goes on as it is.
     if (isOpinion && (await everySlice(next.run, (slice, saved) => isEqual(slice.results, saved.results)))) {
@@ -116,7 +118,7 @@ export async function saveAnswer(
     const counts =
       next.settled === "approved" || (isAlone && !isOpinion && !(await someSlice(agreed, holdsBackApprovals)))
 
-    const saved = counts ? await approveAs(records, withReview(current), agreed) : withReview(next.run)
+    const saved = counts ? await approveAs(records, withReview(kept), agreed) : withReview(next.run)
     const answered = counts && isAlone ? (await judgeRun(saved, findAnswers, findAnswers, asked)).run : next.run
     const isReviewed = counts || (isAlone && !isOpinion) || next.settled === "rejected"
 
@@ -336,7 +338,7 @@ export async function saveSharedFlakyMark(
 async function listNewlyFlaky(marked: SlicedRun): Promise<ReadonlySet<string>> {
   const keys = new Set<string>()
 
-  for await (const [{ results }, saved] of readChanges(marked)) {
+  for await (const [{ results }, saved] of readNamed(marked)) {
     results
       .filter(({ isFlaky }, index) => isFlaky && !saved.results[index]!.isFlaky)
       .forEach(({ key }) => keys.add(key))
@@ -420,7 +422,7 @@ async function findVerdicts(run: SlicedRun, findAnswers: FindAnswers): Promise<V
   let isApproved = true
   let passes = true
 
-  for await (const [slice, saved] of readChanges(run)) {
+  for await (const [slice, saved] of readKinds(run)) {
     isApproved &&= isAllApproved(slice)
     passes &&= canPass(slice)
 
@@ -492,7 +494,7 @@ async function countAnswers(run: SlicedRun, findAnswers: FindAnswers, asked: rea
 
   // Only what an optional reviewer says can be an opinion.
   if (findAnswers(run.saved.head).some(({ personId }) => isOptionalFor(asked, personId))) {
-    for await (const [, saved] of readChanges(run)) {
+    for await (const [, saved] of readKinds(run)) {
       findAnswers(saved)
         .filter(({ decisions, personId }) => isOptionalFor(asked, personId) && hasRejected(decisions))
         .forEach(({ personId }) => opinions.add(personId))

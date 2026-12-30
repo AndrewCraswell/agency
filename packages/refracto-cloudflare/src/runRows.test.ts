@@ -6,7 +6,7 @@ import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import type { BriefFilter } from "@better-apps/refracto/review/briefStore"
 import { briefRun, toApprovedState } from "@better-apps/refracto/review/local/briefRun"
 import { describeRunChanges } from "@better-apps/refracto/review/local/describeRunChanges"
-import { changeSlices, headOf } from "@better-apps/refracto/slicedRun"
+import { changeSlices, headOf, naming } from "@better-apps/refracto/slicedRun"
 import { sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import { expect, it, vi } from "vite-plus/test"
@@ -332,10 +332,12 @@ it("forgets what a run changed once someone changes the run", async () => {
   expect((await listWaitingStories([idOf(1)])).map(({ id }) => id)).toEqual(["card--one", "tabs--one"])
 
   await files.updateRun(idOf(1), async (sliced) =>
-    changeSlices(sliced, (run) => ({
+    changeSlices(naming(sliced, ["card--one"]), (run) => ({
       ...run,
       review,
-      results: [newStory("card--one", { decisions: accepted })]
+      results: run.results.map((result) =>
+        result.storyId === "card--one" ? { ...result, decisions: accepted } : result
+      )
     }))
   )
   await find(1)

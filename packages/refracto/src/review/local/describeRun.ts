@@ -8,7 +8,7 @@ import { gatherFirstRun } from "../../engine/firstRun.ts"
 import { hasNewFailure } from "../../engine/gate.ts"
 import { isOnMain } from "../../engine/mainBranch.ts"
 import { describeUnreachableHosts } from "../../engine/unreachableHosts.ts"
-import { gatherAll, gatherChanges, headOf, type Gatherer } from "../../slicedRun.ts"
+import { gatherAll, headOf, readKinds, type Gatherer } from "../../slicedRun.ts"
 import type { RunBrief, RunView } from "../briefStore.ts"
 import { keepBest, type Compare } from "../keepBest.ts"
 import type { Change, Person, RunOutcome, RunSummary } from "../model.ts"
@@ -40,22 +40,6 @@ type ListedRun = Omit<
   "approvals" | "decisionCommits" | "firstPictures" | "openIssueCount" | "ownViews" | "stopped" | "view"
 >
 
-/** Describes a run for a list. It reads only the pictures that a list shows. */
-export async function summarizeForReview(
-  run: SlicedRun,
-  me: Person,
-  findPicture: FindPicture,
-  reviewing?: Reviewing
-): Promise<RunSummary> {
-  const head = headOf(run)
-  const view = gatherView()
-  const note = gatherNote(head)
-  await gatherChanges(run, [view, note])
-  const shown = await describeView(view.finish(), showRun(run), findPicture)
-
-  return summarizeView({ ...head, note: note.finish() }, shown, me, reviewing)
-}
-
 /** What is decided in a run, and the stories to show of it. */
 export interface FoundView extends Omit<RunView, "preview"> {
   preview: readonly (readonly StoryResult[])[]
@@ -63,32 +47,26 @@ export interface FoundView extends Omit<RunView, "preview"> {
 
 /** Counts what is decided in a run, and picks what a list shows of it. */
 export function gatherView(): Gatherer<FoundView> {
-  const verdicts = { approved: 0, rejected: 0, open: 0 }
+  const counts = gatherCounts()
   const changes = gatherPreview()
   const samples = gatherSamples()
   let storyCount = 0
-  let isHeldBack = false
 
   return {
     add(slice) {
-      for (const result of slice.results.filter(isChange)) {
-        verdicts[findVerdict(slice, result) ?? "open"] += 1
-      }
-
+      counts.add(slice)
       storyCount += listChangedStories(slice).length
-      isHeldBack ||= slice.results.some(({ heldApprovals }) => heldApprovals)
       changes.add(slice)
       samples.add(slice)
     },
     finish() {
-      const changed = verdicts.approved + verdicts.rejected + verdicts.open
+      const found = counts.finish()
 
       return {
-        counts: { changed, ...verdicts },
+        ...found,
         storyCount,
-        isHeldBack,
         preview:
-          changed === 0
+          found.counts.changed === 0
             ? samples
                 .finish()
                 .slice(0, SAMPLE_SIZE)
@@ -97,6 +75,38 @@ export function gatherView(): Gatherer<FoundView> {
       }
     }
   }
+}
+
+type Verdicts = Pick<RunView, "counts" | "isHeldBack">
+
+function gatherCounts(): Gatherer<Verdicts> {
+  const verdicts = { approved: 0, rejected: 0, open: 0 }
+  let isHeldBack = false
+
+  return {
+    add(slice) {
+      for (const result of slice.results.filter(isChange)) {
+        verdicts[findVerdict(slice, result) ?? "open"] += 1
+      }
+
+      isHeldBack ||= slice.results.some(({ heldApprovals }) => heldApprovals)
+    },
+    finish: () => ({
+      counts: { changed: verdicts.approved + verdicts.rejected + verdicts.open, ...verdicts },
+      isHeldBack
+    })
+  }
+}
+
+/** Finds only the outcome of a run. One result of each kind is enough for it, so this doesn't read the others. */
+export async function findRunOutcome(run: SlicedRun): Promise<RunOutcome> {
+  const { add, finish } = gatherCounts()
+
+  for await (const [slice] of readKinds(run)) {
+    add(slice)
+  }
+
+  return findOutcome(headOf(run), finish())
 }
 
 export async function describeView(view: FoundView, run: ShownRun, findPicture: FindPicture): Promise<RunView> {
@@ -251,7 +261,7 @@ function gatherPreview(): Gatherer<FoundView["preview"]> {
 }
 
 /** How many pixels changed in the mode that changed the most. In a new story, everything it draws counts. */
-function measureChange(results: readonly StoryResult[]): number {
+export function measureChange(results: readonly StoryResult[]): number {
   return Math.max(
     ...results.map((result) => {
       const comparison = findComparison(result)
@@ -265,7 +275,7 @@ function measureChange(results: readonly StoryResult[]): number {
   )
 }
 
-function findOutcome(run: Pick<RunRecord, "isClosed" | "review">, { counts, isHeldBack }: RunView): RunOutcome {
+function findOutcome(run: Pick<RunRecord, "isClosed" | "review">, { counts, isHeldBack }: Verdicts): RunOutcome {
   const waiting = run.isClosed ? "closed" : "review"
 
   if (counts.changed === 0) {

@@ -1,7 +1,7 @@
 import { Navigate, useParams } from "@tanstack/react-router"
 import { parseAsString, useQueryState } from "nuqs"
+import { leadShot } from "../../../../../review/leadShot.ts"
 import type { RunDetails } from "../../../../../review/model.ts"
-import { leadShot } from "../../../../shared/state/review.ts"
 import { showsFirstPictures } from "../../FirstPicturesPage/FirstPicturesPage.utils.ts"
 import { CapturingRun } from "./CapturingRun.tsx"
 import { Compare } from "./Compare/Compare.tsx"

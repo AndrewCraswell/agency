@@ -1,5 +1,5 @@
+import { leadShot } from "../../../../review/leadShot.ts"
 import type { Change } from "../../../../review/model.ts"
-import { leadShot } from "../../state/review.ts"
 import { tintOf } from "../../surfaces.ts"
 import { PictureSheet, sheetOf } from "../PictureSheet/PictureSheet.tsx"
 import { StatusIcon, type Status } from "../StatusIcon/StatusIcon.tsx"

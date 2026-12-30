@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Save runs with a short line for each changed story and with counts of what is open, approved, and rejected. An approval then only reads the pages that it changes, however large the run is. Runs from before this version no longer show",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

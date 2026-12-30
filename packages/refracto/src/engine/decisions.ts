@@ -1,4 +1,4 @@
-import { isEmptyObject, isEqual, omit, pick } from "es-toolkit"
+import { isEmptyObject, isEqual, isFunction, omit, pick } from "es-toolkit"
 import type { BaselineChange, BaselineEntry, BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type {
@@ -14,7 +14,7 @@ import type {
 } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
-import { changeSlices, headOf, naming, readChanges, someSlice } from "../slicedRun.ts"
+import { changeSlices, headOf, naming, readDifferences, readNamed, someSlice } from "../slicedRun.ts"
 import { countViolations } from "./accessibility.ts"
 import { canReview, hasFailedAccessibility, hasNewFailure, passes } from "./gate.ts"
 import { toRecordedFailure } from "./knownFailures.ts"
@@ -55,6 +55,9 @@ interface ChangedRun {
 /** Finds what someone decides about a result. `saved` is the saved slice that has the result. */
 export type FindDecisions = (key: string, saved: RunRecord) => readonly ReviewDecision[]
 
+/** A few decisions, or what to decide about every result. That only depends on the kind of each result. */
+export type Decided = readonly ReviewDecision[] | FindDecisions
+
 /** `saved` is the saved slice that has the result, and `index` is its place in there. */
 type ChangeResult = (result: StoryResult, index: number, saved: RunRecord) => StoryResult
 
@@ -72,11 +75,19 @@ export function applyDecisions(run: RunRecord, decisions: readonly ReviewDecisio
 }
 
 /** Looks decisions up by the result that they are about. A run can have thousands of both. */
-export function findIn(decisions: readonly ReviewDecision[]): FindDecisions {
+export function findIn(decisions: Decided): FindDecisions {
+  if (isFunction(decisions)) {
+    return decisions
+  }
+
   const byKey = Map.groupBy(decisions, ({ key }) => key)
 
   return (key) => byKey.get(key) ?? []
 }
+
+/** Finds the stories that a few decisions name. A key starts with the ID of its story. */
+export const storiesIn = (decisions: Decided): ReadonlySet<string> =>
+  new Set(isFunction(decisions) ? [] : decisions.map(({ key }) => key.split("/")[0]!))
 
 const decide = (result: StoryResult, decisions: readonly ReviewDecision[]): StoryResult =>
   decisions
@@ -87,7 +98,7 @@ const decide = (result: StoryResult, decisions: readonly ReviewDecision[]): Stor
 export function isLeftOpen(run: SlicedRun, decisions: readonly ReviewDecision[]): Promise<boolean> {
   const find = findIn(decisions)
 
-  return someSlice(run, ({ results }, saved) =>
+  return someSlice(naming(run, storiesIn(decisions)), ({ results }, saved) =>
     results.some((result) => !passes(decide(result, find(result.key, saved))))
   )
 }
@@ -210,7 +221,9 @@ export async function saveDecisions(
   checkBranch(run, checkout)
 
   // Someone else may have decided on other stories since this run was read.
-  return records.updateRun(run.id, async (latest) => {
+  return records.updateRun(run.id, async (saved) => {
+    const latest = naming(saved, storiesIn(decisions))
+
     const current = earlyApproval
       ? changeSlices(latest, (slice) => ({
           ...slice,
@@ -268,7 +281,7 @@ export async function applyFlakyMark(
 async function findStories(run: SlicedRun, storyIds: ReadonlySet<string>): Promise<StoryResult[]> {
   const found: StoryResult[] = []
 
-  for await (const [{ results }] of readChanges(run)) {
+  for await (const [{ results }] of readNamed(run)) {
     found.push(...results.filter(({ storyId }) => storyIds.has(storyId)))
   }
 
@@ -305,16 +318,16 @@ async function findApproved(
 export async function saveReview(
   records: RecordStore,
   run: RunRecord,
-  decisions: readonly ReviewDecision[],
+  decisions: Decided,
   review: RunReview,
   checkout: Checkout
 ): Promise<SlicedRun> {
   checkBranch(run, checkout)
 
   return records.updateRun(run.id, async (latest) => {
-    const saved = await reviewRun(records, latest, findIn(decisions), review)
+    const reviewed = await reviewRun(records, naming(latest, storiesIn(decisions)), findIn(decisions), review)
 
-    return changeSlices(saved, (slice, before) => ({
+    return changeSlices(reviewed, (slice, before) => ({
       ...slice,
       beforeReview: rememberBefore(before, slice, isSamePerson(before.review?.reviewer, review.reviewer))
     }))
@@ -544,12 +557,12 @@ interface ChangedSlice {
   keys: readonly string[]
 }
 
-/** Reads the slices that change, a few at once, so that a large run doesn't ask the store for each of them. */
+/** Reads the slices that change, a few at once, so that a large run doesn't ask the baselines for each of them. */
 async function* groupChanged(run: SlicedRun, changed: SlicedRun): AsyncIterable<readonly ChangedSlice[]> {
   let group: ChangedSlice[] = []
   let count = 0
 
-  for await (const [after, saved] of readChanges(changed)) {
+  for await (const [after, saved] of readDifferences(changed, run)) {
     const before = run.change(saved)
     const keys = before.results.flatMap((result, index) => (after.results[index] === result ? [] : [result.key]))
 

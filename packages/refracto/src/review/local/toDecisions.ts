@@ -3,9 +3,9 @@ import type { IgnoreReasons, StoryResult } from "../../contracts/runRecord.ts"
 import type { SlicedRun } from "../../contracts/slicedRun.ts"
 import { DecisionRefusedError } from "../../decisionRefused.ts"
 import type { ReviewDecision } from "../../engine/decisions.ts"
-import { gatherFirstRun } from "../../engine/firstRun.ts"
+import { isFirstRun } from "../../engine/firstRun.ts"
 import { hasFailedAccessibility, hasNewFailure, listNewViolations } from "../../engine/gate.ts"
-import { gatherChanges, naming, readChanges } from "../../slicedRun.ts"
+import { everySlice, naming, readChanges, readNamed, someSlice } from "../../slicedRun.ts"
 import type { ReviewSubmission, Verdict } from "../model.ts"
 import { isOpenIssue } from "../verdicts.ts"
 import { describeIssues } from "./describeIssues.ts"
@@ -32,7 +32,12 @@ export async function toDecisions(
     Object.entries(verdicts).map(([storyId, byMode]) => [storyId, new Set(Object.keys(byMode))] as const)
   )
 
-  for await (const [{ results }] of readChanges(naming(run, missing.keys()))) {
+  // Only the first pictures can have failures to accept, and those can be anywhere in the run.
+  const slices = acceptsFailures
+    ? readChanges(run)
+    : readNamed(naming(run, [...missing.keys(), ...Object.keys(acceptedIssues)]))
+
+  for await (const [{ results }] of slices) {
     const approved = results.filter(({ mode, storyId }) => verdicts[storyId]?.[mode] === "approved")
 
     await Promise.all(
@@ -56,12 +61,9 @@ export async function toDecisions(
 }
 
 /** Whether these are the first pictures of a project. */
-export async function isFirst(run: SlicedRun): Promise<boolean> {
-  const { add, finish } = gatherFirstRun()
-  await gatherChanges(run, [{ add }])
-
-  return finish()
-}
+export const isFirst = async (run: SlicedRun): Promise<boolean> =>
+  (await someSlice(run, ({ results }) => results.length > 0)) &&
+  everySlice(run, (slice) => slice.results.length === 0 || isFirstRun(slice))
 
 /** Saving leaves out what a screenshot has nothing to decide about, such as issues that it doesn't have. */
 function decideOn(

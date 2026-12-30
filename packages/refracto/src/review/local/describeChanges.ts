@@ -11,7 +11,7 @@ import {
   isSetAside,
   needsReview
 } from "../../engine/gate.ts"
-import { headOf, readChanges, readSlices, someSlice } from "../../slicedRun.ts"
+import { headOf, readChanges, readSlices } from "../../slicedRun.ts"
 import type { Change, Picture, Shot, StoryFailure, TestResult, TestDetails, TestStep, Verdict } from "../model.ts"
 import { canBeFlaky } from "../verdicts.ts"
 import { describeIssues } from "./describeIssues.ts"
@@ -264,13 +264,15 @@ async function findCheckedModes(run: SlicedRun): Promise<ReadonlySet<string>> {
   const all = Object.keys(headOf(run).modes)
   const found = new Set<string>()
 
-  await someSlice(run, ({ results }) => {
+  for await (const [{ results }] of readChanges(run)) {
     results
       .filter((result) => result.outcome.status === "captured" && !isCheckOff(result))
       .forEach(({ mode }) => found.add(mode))
 
-    return all.every((mode) => found.has(mode))
-  })
+    if (all.every((mode) => found.has(mode))) {
+      break
+    }
+  }
 
   return found
 }

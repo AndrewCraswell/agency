@@ -39,7 +39,7 @@ import {
   gatherChanges,
   headOf,
   naming,
-  readChanges,
+  readNamed,
   readSlices,
   someSlice
 } from "../../slicedRun.ts"
@@ -72,7 +72,7 @@ import { describePerson } from "./describePerson.ts"
 import { describeProjectModes, gatherExample, gatherModes } from "./describeProjectModes.ts"
 import type { Reviewing } from "./describeReviewers.ts"
 import { describeReviewNote } from "./describeReviewNote.ts"
-import { describeRun, gatherView, summarizeForReview, summarizeView, titleOf } from "./describeRun.ts"
+import { describeRun, findRunOutcome, gatherView, summarizeView, titleOf } from "./describeRun.ts"
 import { describeStartedRun, isCapturing, isRecent, LONGEST_RUN_MS } from "./describeStartedRun.ts"
 import { describeStories } from "./describeStories.ts"
 import { findReplacedRuns, isUnanswered, listWaitingRuns } from "./findReplacedRuns.ts"
@@ -220,17 +220,6 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
       relistSlices(run, (slice) =>
         Object.entries(slice.answers?.find(({ personId }) => personId === myId)?.decisions ?? {})
       )
-    )
-  }
-
-  async function summarize(run: SlicedRun, reviewing?: Reviewing) {
-    const head = headOf(run)
-
-    return summarizeForReview(
-      await showMine(run),
-      me,
-      findPicture,
-      reviewing ?? (await readReviewing([head])).get(head.id)
     )
   }
 
@@ -455,7 +444,7 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
       return [...early, ...answered]
     }
 
-    const { outcome } = await summarize(run)
+    const outcome = await findRunOutcome(await showMine(run))
     const verdict = outcome === "rejected" ? "rejected" : "approved"
 
     return [...early, ...describeReviewNote(review, { id: "review", me, verdict }), ...answered]
@@ -498,7 +487,7 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
 
     const run = await findRunToChange(runId)
     const head = headOf(run)
-    const { outcome } = await summarize(run)
+    const outcome = await findRunOutcome(await showMine(run))
     await refuseOutdated(head, outcome)
 
     if (outcome !== "review") {
@@ -804,7 +793,7 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
     async submitReview(runId, submission) {
       const run = await findRunToChange(runId)
       const head = headOf(run)
-      const { outcome } = await summarize(run)
+      const outcome = await findRunOutcome(await showMine(run))
       // Someone else can have answered since the page opened, and a second answer would be just as outdated.
       await refuseOutdated(head, outcome === "unchanged" ? outcome : "review")
       refuseHeldUp(submission, await listComments(run))
@@ -903,7 +892,7 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
     async setFlaky(runId, storyIds, isFlaky) {
       const run = await findRunToChange(runId)
       const head = headOf(run)
-      const { outcome } = await summarize(run)
+      const outcome = await findRunOutcome(await showMine(run))
       await refuseOutdated(head, outcome)
       const unknown = await findUnknownStory(run, storyIds)
 
@@ -991,7 +980,7 @@ async function keptNote(
 async function findUnknownStory(run: SlicedRun, storyIds: readonly string[]): Promise<string | null> {
   const unknown = new Set(storyIds)
 
-  for await (const [{ results }] of readChanges(naming(run, storyIds))) {
+  for await (const [{ results }] of readNamed(naming(run, storyIds))) {
     results.forEach(({ storyId }) => unknown.delete(storyId))
   }
 

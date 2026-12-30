@@ -6,20 +6,20 @@ import type { SlicedRun } from "../contracts/slicedRun.ts"
 import type { StartedRun, StartedRunStore } from "../contracts/startedRun.ts"
 import { hashBytes } from "../hash.ts"
 import { joinRun, openSlices, takeSlice } from "../slicedRun.ts"
-import { openSavedRun, saveRunPages, type SavedRun } from "./savedRun.ts"
+import { openSavedRun, saveRunPages, type PageSizes, type SavedRun } from "./savedRun.ts"
 
 /** A small file for each run. Its results are on pages, which runs share. */
-const RUNS = "saved-runs/"
+const RUNS = "run-records/"
 const STARTED = "started-runs/"
 
 /**
  * Has an empty object for each run, by branch, except for runs of named stories. That finds a branch's newest run without
  * reading those of the others.
  */
-const BRANCHES = "run-branches/"
+const BRANCHES = "branch-runs/"
 
 /** The same by the number of the pull request. */
-const PULL_REQUESTS = "run-pull-requests/"
+const PULL_REQUESTS = "pull-request-runs/"
 
 /** Keeps a project's images in an object store. An image's name comes from its content. */
 export function imagesIn(objects: Omit<ObjectStore, "list">): Required<BlobStore> {
@@ -80,7 +80,7 @@ interface VersionedRun {
  * Keeps a project's runs in an object store. Its baselines stay where they are, so a config adds the two together:
  * `records: { ...localFiles(), ...runsIn(objects) }`.
  */
-export function runsIn(objects: ObjectStore): StoredRuns {
+export function runsIn(objects: ObjectStore, sizes?: PageSizes): StoredRuns {
   const keyFor = (id: string) => RUNS + nameFor(id)
   const contentType = "application/json"
   const parse = (bytes: Uint8Array): SavedRun => JSON.parse(new TextDecoder().decode(bytes))
@@ -147,7 +147,7 @@ export function runsIn(objects: ObjectStore): StoredRuns {
       return run && joinRun(run)
     },
     async saveRun(run, slices) {
-      const saved = await saveRunPages(objects, takeSlice(run, []), slices ?? [sortResults(run)])
+      const saved = await saveRunPages(objects, takeSlice(run, []), slices ?? [sortResults(run)], sizes)
       // Whoever finds the run has to find its pages.
       await objects.write(keyFor(run.id), format(saved), { contentType })
 

@@ -1,4 +1,5 @@
 import { isOutdated } from "../../../../../../review/isOutdated.ts"
+import { leadShot } from "../../../../../../review/leadShot.ts"
 import type { Change, RunDetails } from "../../../../../../review/model.ts"
 import {
   PictureList,
@@ -7,7 +8,7 @@ import {
 } from "../../../../../shared/components/PictureList/PictureList.tsx"
 import { StatusIcon, type Status } from "../../../../../shared/components/StatusIcon/StatusIcon.tsx"
 import { capitalize } from "../../../../../shared/format.ts"
-import { leadShot, statusOfBlock } from "../../../../../shared/state/review.ts"
+import { statusOfBlock } from "../../../../../shared/state/review.ts"
 import { MOST_SINGLE_CHANGES } from "../../../changeGroups.ts"
 import type { Review, ReviewGroup } from "../../../useReview.ts"
 import { NotCapturedStories } from "../NotCapturedStories.tsx"
