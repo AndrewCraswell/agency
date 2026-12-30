@@ -32,6 +32,9 @@ export async function timed<Result>(step: Step, work: () => Promise<Result>): Pr
 /**
  * Adds a `server-timing` header, which the network tools of every browser show. Only an answer with data gets it. A refusal
  * would otherwise tell whether there is such a project.
+ *
+ * The header leaves before the answer does. An answer that comes in pieces, such as a review, still reads and sends most of
+ * them after that, so its `total` only says when it started.
  */
 export function withTimings(answer: () => Promise<Response>): Promise<Response> {
   const timings = new Map<Step, Timing>()

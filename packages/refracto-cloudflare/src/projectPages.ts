@@ -321,7 +321,8 @@ export function openProject(options: ProjectOptions): ProjectPages {
         ...view.runs,
         started: {
           ...view.runs.started,
-          list: (limit, after) => timed("started", () => view.runs.started.list(limit, after))
+          listIds: (limit, after) => timed("started", () => view.runs.started.listIds(limit, after)),
+          load: (runId) => timed("started", () => view.runs.started.load(runId))
         }
       },
       briefs: view.briefs,

@@ -15,8 +15,8 @@ export interface StartedRunStore {
   save(run: StartedRun): Promise<void>
   load(id: string): Promise<StartedRun | null>
   /**
-   * Returns up to `limit` runs, the newest first. That includes the ones that have results by now, but none from before the
-   * run `after`.
+   * Returns the IDs of up to `limit` runs without reading one, the newest first. That includes the ones that have results by
+   * now, but none from before the run `after`.
    */
-  list(limit: number, after?: string): Promise<readonly StartedRun[]>
+  listIds(this: void, limit: number, after?: string): Promise<readonly string[]>
 }

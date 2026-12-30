@@ -110,22 +110,20 @@ async function describeOpenIssue(
 /** Counts what was open on the main branch at the end of each week, starting with the first week that has a run. */
 export async function countByWeek(
   now: Date,
-  findNewestBefore: (end: Date) => Promise<Pick<RunBrief, "openIssueCount"> | null>
+  countOpenBefore: (ends: readonly Date[]) => Promise<readonly (number | null)[]>
 ): Promise<AccessibilityOverview["openByWeek"]> {
   const ends = Array.from(
     { length: WEEKS_SHOWN },
     (_, index) => new Date(now.getTime() - (WEEKS_SHOWN - 1 - index) * WEEK_MS)
   )
 
-  const weeks = await Promise.all(
-    ends.map(async (end) => {
-      const latest = await findNewestBefore(end)
+  const counts = await countOpenBefore(ends)
 
-      return latest ? [{ week: end.toISOString(), count: latest.openIssueCount }] : []
-    })
-  )
+  return ends.flatMap((end, index) => {
+    const count = counts[index] ?? null
 
-  return weeks.flat()
+    return count === null ? [] : [{ week: end.toISOString(), count }]
+  })
 }
 
 export interface FoundStopped {

@@ -117,4 +117,13 @@ export interface BriefStore {
   findChangeDates(this: void, componentIds: readonly string[]): Promise<ReadonlyMap<string, string>>
   /** Lists the approved changes to a component, the newest first. */
   listApproved(this: void, componentId: string, limit: number): Promise<readonly ApprovedChange[]>
+  /**
+   * Finds how many issues were open in the newest run of these branches before each of the IDs. It is null where there is no
+   * such run.
+   */
+  countOpenIssues(
+    this: void,
+    branches: readonly string[],
+    before: readonly string[]
+  ): Promise<readonly (number | null)[]>
 }

@@ -185,7 +185,7 @@ describe("starting a run", () => {
     startResult = { kind: "notAllowed" }
 
     expect(await start()).toEqual({ status: 200, body: { kind: "notAllowed", settingsUrl: SETTINGS } })
-    expect(await runs.started.list(1)).toEqual([])
+    expect(await runs.started.listIds(1)).toEqual([])
   })
 
   it("passes on what the service says", async () => {

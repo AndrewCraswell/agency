@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "The list of runs only reads the started runs that have no results yet, and Accessibility asks for all of its weeks at once",
+  "packageName": "@better-apps/refracto-cloudflare",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
