@@ -1,4 +1,5 @@
-import type { RunAnswer, RunRecord } from "../../contracts/runRecord.ts"
+import type { RunAnswer } from "../../contracts/runRecord.ts"
+import type { RunBrief } from "../briefStore.ts"
 import type { Person, Reviewer, RunOutcome, Someone } from "../model.ts"
 import type { AskedReviewer } from "../reviewerStore.ts"
 import { describePerson } from "./describePerson.ts"
@@ -10,9 +11,13 @@ export interface Reviewing {
   asked: readonly AskedReviewer[]
 }
 
+type ReviewedRun = Pick<RunBrief, "answers" | "review">
+
+type Answer = Omit<RunAnswer, "decisions">
+
 /** Lists who reviews a run. Without `reviewing`, that is only the person who uses this computer. */
 export function describeReviewers(
-  run: RunRecord,
+  run: ReviewedRun,
   me: Person,
   outcome: RunOutcome,
   reviewing: Reviewing | undefined
@@ -63,16 +68,16 @@ const toSomeone = (person: Person): Someone => ({
   canOpenProject: true
 })
 
-const describeAnswer = (answer: RunAnswer | undefined): Pick<Reviewer, "answeredAt" | "state"> =>
+const describeAnswer = (answer: Answer | undefined): Pick<Reviewer, "answeredAt" | "state"> =>
   answer?.verdict ? { state: answer.verdict, answeredAt: answer.submittedAt } : { state: "waiting", answeredAt: null }
 
-function toDetails({ reviewer }: RunAnswer): Omit<Person, "id"> {
+function toDetails({ reviewer }: Answer): Omit<Person, "id"> {
   const { name, email } = reviewer ? describePerson(reviewer) : { name: "Former user", email: null }
 
   return { name, email }
 }
 
-function describeSingle({ review }: RunRecord, me: Person, outcome: RunOutcome): Reviewer {
+function describeSingle({ review }: ReviewedRun, me: Person, outcome: RunOutcome): Reviewer {
   return {
     person: toSomeone(review?.reviewer ? describePerson(review.reviewer) : me),
     state: outcome === "approved" || outcome === "rejected" ? outcome : "waiting",

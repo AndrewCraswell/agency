@@ -15,6 +15,7 @@ import { organizationRecords } from "../organizationRecords.ts"
 import { projectPeople } from "../projectPeople.ts"
 import { r2Binding } from "../r2Binding.ts"
 import { reviewers } from "../reviewers.ts"
+import { runRows } from "../runRows.ts"
 import type { Reviewer } from "../signIn.ts"
 import { workosMembers } from "../workosMembers.ts"
 import { accountAt } from "./accounts.ts"
@@ -132,6 +133,7 @@ export async function openContoso() {
     findDomain: async () => null,
     comments: saved,
     reviewers: reviewers(database),
+    rows: runRows(database),
     openPeople: projectPeople({ workos, records }),
     notices: told
   })

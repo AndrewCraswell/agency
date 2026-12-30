@@ -3,9 +3,9 @@ import { isDecided, viewAs } from "../../engine/ownDecisions.ts"
 
 /**
  * The run as one person has decided about it, for everything that compares with their own answer. What is in the baselines
- * counts for everyone.
+ * counts for everyone. Null is someone who hasn't decided anything.
  */
-export function viewRunAs(run: RunRecord, myId: string): RunRecord {
+export function viewRunAs(run: RunRecord, myId: string | null): RunRecord {
   const mine = run.answers?.find(({ personId }) => personId === myId)
 
   return run.answers?.length
@@ -18,11 +18,10 @@ export function viewRunAs(run: RunRecord, myId: string): RunRecord {
  * decided stays open until this person has answered, too.
  */
 export function showOwnDecisions(run: RunRecord, myId: string): RunRecord {
-  const { answers = [], review } = run
-  const mine = answers.find(({ personId }) => personId === myId)
+  const mine = run.answers?.find(({ personId }) => personId === myId)
 
-  // A review can be there while pictures are still open, and then everyone else still has to decide.
-  const isOver = review !== null && isDecided(run)
-
-  return isOver || (mine && mine.verdict !== null) ? run : viewRunAs(run, myId)
+  return isOver(run) || (mine && mine.verdict !== null) ? run : viewRunAs(run, myId)
 }
+
+/** A review can be there while pictures are still open, and then everyone else still has to decide. */
+export const isOver = (run: RunRecord) => run.review !== null && isDecided(run)

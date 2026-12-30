@@ -9,6 +9,8 @@ export interface RecordStore extends RunStore, BaselineStore {}
 export interface RunFilter {
   /** Only runs that are older than the one with this ID. */
   before?: string | undefined
+  /** Only runs that are newer than the one with this ID. */
+  after?: string | undefined
   branch?: string | undefined
   /** The number of a pull request. */
   pullRequest?: number | undefined

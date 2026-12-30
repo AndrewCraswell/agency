@@ -22,6 +22,7 @@ import { organizationRecords, type OrganizationRecords, type D1Database } from "
 import { projectPeople } from "./projectPeople.ts"
 import { r2Binding } from "./r2Binding.ts"
 import { reviewers } from "./reviewers.ts"
+import { runRows } from "./runRows.ts"
 import { sharedRenewals } from "./sharedRenewals.ts"
 import { storybookSite } from "./storybookSite.ts"
 import { withTerminals } from "./terminalSignIn.ts"
@@ -78,6 +79,7 @@ function openDashboard(secret = SECRET) {
     findDomain: async () => null,
     comments: comments(database),
     reviewers: reviewers(database),
+    rows: runRows(database),
     openPeople: projectPeople({ workos, records })
   })
 

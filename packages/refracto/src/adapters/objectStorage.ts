@@ -50,6 +50,21 @@ export interface StoredRuns extends RunStore {
    * runs that have started. So without any, nobody has ever started one.
    */
   listVersions(this: void, limit: number): Promise<readonly ObjectVersion[]>
+  /** Lists saved runs without reading one, the newest first. */
+  listFiles(this: void, limit: number, filter?: RunFilter): Promise<readonly RunFile[]>
+  /** Reads a run together with the version of its file. */
+  readFile(this: void, id: string): Promise<VersionedRun | null>
+}
+
+export interface RunFile {
+  id: string
+  /** Another one after each change. */
+  version: string
+}
+
+interface VersionedRun {
+  run: RunRecord
+  version: string
 }
 
 /**
@@ -79,8 +94,8 @@ export function runsIn(objects: ObjectStore): StoredRuns {
     return run
   }
 
-  /** Finds older runs, or those of one branch or pull request. It doesn't remember them, because there is no end to them. */
-  async function findRuns(limit: number, { before, branch, pullRequest }: RunFilter): Promise<RunRecord[]> {
+  /** Lists the names of runs. Those of one branch or pull request are in a folder of their own. */
+  async function listNames(limit: number, { after, before, branch, pullRequest }: RunFilter) {
     let folder = RUNS
 
     if (pullRequest !== undefined) {
@@ -90,10 +105,23 @@ export function runsIn(objects: ObjectStore): StoredRuns {
     }
 
     const found = await objects.list(folder, limit, before === undefined ? undefined : folder + nameFor(before))
+    // The names of newer runs come first.
+    const wanted = after === undefined ? found : found.filter(({ key }) => key < folder + nameFor(after))
+
+    return wanted.map(({ key, version }) => ({
+      name: key.slice(folder.length),
+      // In another folder, it isn't the version of the run.
+      version: folder === RUNS ? version : null
+    }))
+  }
+
+  /** Finds older runs, or those of one branch or pull request. It doesn't remember them, because there is no end to them. */
+  async function findRuns(limit: number, filter: RunFilter): Promise<RunRecord[]> {
+    const names = await listNames(limit, filter)
 
     const runs = await Promise.all(
-      found.map(async ({ key }) => {
-        const stored = await objects.read(RUNS + key.slice(folder.length))
+      names.map(async ({ name }) => {
+        const stored = await objects.read(RUNS + name)
 
         return stored && parse(stored.bytes)
       })
@@ -167,6 +195,24 @@ export function runsIn(objects: ObjectStore): StoredRuns {
 
       return versions.length > 0 ? versions : objects.list(STARTED, limit)
     },
+    async listFiles(limit, filter = {}) {
+      const names = await listNames(limit, filter)
+
+      const found = await Promise.all(
+        names.map(async ({ name, version }) => ({
+          id: idIn(name),
+          // The first byte is enough to learn the version.
+          version: version ?? (await objects.read(RUNS + name, 1))?.version
+        }))
+      )
+
+      return found.flatMap(({ id, version }) => (version === undefined ? [] : [{ id, version }]))
+    },
+    async readFile(id) {
+      const stored = await objects.read(keyFor(id))
+
+      return stored && { run: parse(stored.bytes), version: stored.version }
+    },
     started: startedRunsIn(objects)
   }
 }
@@ -193,6 +239,8 @@ function startedRunsIn(objects: ObjectStore): StartedRunStore {
 }
 
 /** Stores list names from A to Z, and an ID starts with its date. Turning the digits around puts the newest run first. */
-function nameFor(id: string): string {
-  return `${id.replaceAll(/\d/g, (digit) => String(9 - Number(digit)))}.json`
-}
+const nameFor = (id: string) => `${turnAround(id)}.json`
+
+const idIn = (name: string) => turnAround(name.replace(/\.json$/, ""))
+
+const turnAround = (text: string) => text.replaceAll(/\d/g, (digit) => String(9 - Number(digit)))
