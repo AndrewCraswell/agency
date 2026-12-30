@@ -2,6 +2,7 @@ import { z } from "zod"
 import { workspaceZone } from "./clock.ts"
 import type { Organization } from "./model"
 import { monthLabel } from "./reports.ts"
+import { publishedOn } from "./scheduling.ts"
 
 const id = z.string().min(1).max(150)
 const count = z.number().int().min(0).max(1_000_000_000_000)
@@ -45,7 +46,13 @@ export function bestTime(w: Organization, rows: Organization["metrics"]) {
   for (const row of rows) {
     const post = posts.get(row.post)
 
-    if (!post || !row.reach || post.status !== "Published" || !/^\d{4}-\d\d-\d\dT\d\d:/.test(post.date)) {
+    if (
+      !post ||
+      post.workspaceId !== row.workspaceId ||
+      !row.reach ||
+      !publishedOn(post, row.channel) ||
+      !/^\d{4}-\d\d-\d\dT\d\d:/.test(post.date)
+    ) {
       continue
     }
 
@@ -80,13 +87,12 @@ export function bestTime(w: Organization, rows: Organization["metrics"]) {
 }
 
 export function coverage(w: Organization, rows: Organization["metrics"], period?: string, channel?: string) {
-  const measured = new Set(rows.map((row) => JSON.stringify([row.post, row.channel])))
+  const measured = new Set(rows.map((row) => JSON.stringify([row.workspaceId, row.post, row.channel])))
   let eligible = 0
   let covered = 0
 
   for (const post of w.posts) {
     if (
-      post.status !== "Published" ||
       !post.date ||
       (w.selected && post.workspaceId !== w.selected) ||
       (period && monthLabel(new Date(post.date)) !== period)
@@ -95,13 +101,13 @@ export function coverage(w: Organization, rows: Organization["metrics"], period?
     }
 
     for (const target of new Set(post.channels)) {
-      if ((channel && target !== channel) || post.delivery?.[target]?.status === "Failed") {
+      if ((channel && target !== channel) || !publishedOn(post, target)) {
         continue
       }
 
       eligible++
 
-      if (measured.has(JSON.stringify([post.id, target]))) {
+      if (measured.has(JSON.stringify([post.workspaceId, post.id, target]))) {
         covered++
       }
     }

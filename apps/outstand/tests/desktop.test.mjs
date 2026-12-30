@@ -1065,21 +1065,22 @@ await test("the article tab filters the calendar and bulk review only submits vi
   await search.fill("New summer hours")
   assert.equal(await button(p, "Send selected drafts for review").count(), 0)
   await search.fill("A slower way to brew")
+  const target = before.posts.find((post) => post.title === "A slower way to brew" && !post.date)
+  assert.equal(target.status, "Draft")
   const save = p.waitForResponse((r) => r.url().includes("/api/organizations/") && r.request().method() === "PATCH")
   await button(p, "Send selected drafts for review").click()
   assert.equal((await save).status(), 200)
-  await search.fill("")
   await p
     .getByRole("row")
     .filter({ hasText: "A slower way to brew" })
+    .filter({ hasText: "Unscheduled" })
     .filter({ hasText: "In review" })
-    .first()
     .waitFor()
   const after = (await (await p.request.get("/api/organization")).json()).document
   const statuses = new Map(after.posts.map((post) => [post.id, post.status]))
 
-  for (const post of before.posts.filter((post) => post.title !== "A slower way to brew")) {
-    assert.equal(statuses.get(post.id), post.status)
+  for (const post of before.posts) {
+    assert.equal(statuses.get(post.id), post.id === target.id ? "In review" : post.status)
   }
 })
 
@@ -1461,8 +1462,9 @@ await test("location selection persists in a sample without touching provider ac
   await p.getByRole("searchbox", { name: "Search platforms" }).fill("Google Business")
   await p.getByRole("checkbox", { name: /Google Business/ }).click()
   await button(p, "Preview locations").click()
+  assert.equal(await p.getByRole("checkbox", { name: /Division St.*3014 SE Division St, Portland/ }).isChecked(), true)
   const main = p.getByRole("checkbox", { name: /Main Street/ })
-  await main.click()
+  await main.press("Space")
   await Promise.all([
     p.waitForResponse((r) => r.url().includes("/api/organizations/") && r.request().method() === "PATCH" && r.ok()),
     button(p, "Save 4 locations").click()

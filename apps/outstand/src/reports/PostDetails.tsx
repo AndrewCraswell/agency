@@ -7,17 +7,22 @@ import { Preview } from "../compose/Preview"
 import { useOrganization } from "../context"
 import { https } from "../domain/connections"
 import { channelPost, createPost } from "../domain/posts"
+import { publishedOn } from "../domain/scheduling"
 
 export function PostDetails() {
   const { data, draft, posts, edit } = useOrganization()
-  const post = draft.status === "Published" ? draft : posts.find((p) => p.status === "Published")
+
+  const post = draft.channels.some((name) => publishedOn(draft, name))
+    ? draft
+    : posts.find((p) => p.status === "Published")
+
+  const channels = post?.channels.filter((name) => publishedOn(post, name)) ?? []
   const [slide, setSlide] = useState(0)
 
-  const [channel, pick] = useState(
-    post?.channels.find((channel) => channel === data.preferences.previewChannel) ?? post?.channels[0] ?? ""
-  )
+  const [selected, pick] = useState(data.preferences.previewChannel)
+  const channel = channels.find((name) => name === selected) ?? channels[0] ?? ""
 
-  if (!post) {
+  if (!post || !channel) {
     return <p>No published post selected.</p>
   }
 
@@ -48,7 +53,7 @@ export function PostDetails() {
             }}
           >
             <TabsList className="w-full" aria-label="Post destination">
-              {post.channels.map((name) => (
+              {channels.map((name) => (
                 <TabsTrigger key={name} value={name}>
                   {name}
                 </TabsTrigger>

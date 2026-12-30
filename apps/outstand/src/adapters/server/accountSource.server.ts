@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import { posts, providerAccounts } from "../../db/schema.ts"
 import { organizationSchema, postSchema } from "../../domain/model.ts"
-import { matchesAccount } from "../../domain/scheduling.ts"
+import { matchesAccount, publishedOn } from "../../domain/scheduling.ts"
 
 export async function accountFor(
   db: D1Database,
@@ -37,11 +37,7 @@ export async function accountFor(
 
   const post = postSchema.parse(JSON.parse(row.data))
 
-  if (
-    post.status === "Published" &&
-    post.delivery?.[account.platform]?.status !== "Failed" &&
-    matchesAccount(post, account, accounts)
-  ) {
+  if (publishedOn(post, account.platform) && matchesAccount(post, account, accounts)) {
     return account
   }
 }

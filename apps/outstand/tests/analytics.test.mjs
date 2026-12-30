@@ -3,11 +3,12 @@ import { test } from "node:test"
 import { refreshAnalytics } from "../src/adapters/server/analytics.server.ts"
 import { readSample } from "../src/adapters/server/sampleAnalytics.server.ts"
 import { seedAnalytics } from "../src/adapters/server/sampleAnalytics.server.ts"
-import { measurements, freshness, observationFile } from "../src/domain/analytics.ts"
+import { coverage, measurements, freshness, observationFile } from "../src/domain/analytics.ts"
 import { applyAnalytics } from "../src/domain/measurements.ts"
 import { emptyOrganization, organizationSchema } from "../src/domain/model.ts"
 import { createPost, newWorkspace } from "../src/domain/posts.ts"
 import { totals, dailyReach } from "../src/domain/reports.ts"
+import { measurementPeriod } from "../src/domain/reportSnapshot.ts"
 
 function fixture() {
   const w = emptyOrganization("Analyst")
@@ -36,6 +37,27 @@ function fixture() {
 
 const now = new Date("2025-03-09T12:00:00Z")
 const file = (rows) => ({ source: "file", rows, revision: 0 })
+
+await test("only the confirmed channel of the current version can contribute to a partial post's results", () => {
+  const { w, row } = fixture()
+  const [post] = w.posts
+  post.status = "Scheduled"
+  post.delivery = {
+    LinkedIn: { revision: post.revision, status: "Published" },
+    X: { revision: post.revision, status: "Failed" }
+  }
+  const foreign = { ...row, workspaceId: "other" }
+  const failed = { ...row, channel: "X" }
+  const rows = [row, foreign, failed]
+  assert.deepEqual(measurementPeriod(w.posts, rows).metrics, [row])
+  assert.deepEqual(coverage(w, [foreign, failed]), { eligible: 1, covered: 0 })
+  assert.match(applyAnalytics(w, file([failed]), now, readSample).error, /published post/)
+  assert.equal(applyAnalytics(w, file([row]), now, readSample).document.metrics.length, 1)
+  post.revision++
+  assert.deepEqual(measurementPeriod(w.posts, rows).metrics, [])
+  assert.equal(coverage(w, rows).eligible, 0)
+  assert.match(applyAnalytics(w, file([row]), now, readSample).error, /published post/)
+})
 
 await test("imports deduplicate post and channel, keep zero distinct from absent and retain newer results", () => {
   const { w, row } = fixture()

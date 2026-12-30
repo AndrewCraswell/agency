@@ -166,7 +166,10 @@ const overlays = new Map<
     "11.03",
     { Panel: ConnectPlatform, parent: "11.01", sheet: false, width: 540, height: 466, heading: "Platform sign-in" }
   ],
-  ["11.04", { Panel: AccountStep, parent: "11.01", sheet: false, width: 635, heading: "Choose business locations" }],
+  [
+    "11.04",
+    { Panel: AccountStep, parent: "11.01", sheet: false, width: 520, heading: "Choose Google Business locations" }
+  ],
   ["11.05", { DialogPanel: AccountPanel, parent: "11.01" }],
   ["11.06", { Panel: AccountStep, parent: "11.01", sheet: true, width: 460, heading: "Connection progress" }],
   ["11.09", { Panel: ConnectPlatform, parent: "11.10", sheet: false, width: 540, height: 395, heading: "Sign in" }],
@@ -236,7 +239,7 @@ export function PageOverlay({ previous }: PageOverlayProps) {
     blogProvider ||
     id.startsWith("14.") ||
     id === "12.06" ||
-    ["01.05", "04.05", "04.08", "06.02", "06.03", "06.06", "07.10", "11.04", "09.15"].includes(id)
+    ["01.05", "04.05", "04.08", "06.02", "06.03", "06.06", "07.10", "09.15"].includes(id)
 
   const titleSize = id === "09.15" ? "text-[28px] leading-9" : "text-2xl"
 

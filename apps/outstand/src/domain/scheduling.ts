@@ -5,6 +5,25 @@ import { localDate, plusDays } from "./posts.ts"
 
 type Accounts = Organization["accounts"]
 
+// A confirmed channel can receive engagement while the other destinations are still pending.
+export function publishedOn(post: Post, channel: string) {
+  if (!post.channels.includes(channel)) {
+    return false
+  }
+
+  const result = post.delivery?.[channel]
+
+  if (!result) {
+    return post.status === "Published"
+  }
+
+  return (
+    result.revision === post.revision &&
+    result.status === "Published" &&
+    ["Approved", "Scheduled", "Published"].includes(post.status)
+  )
+}
+
 export function canReschedule(post: Post, session?: Identity) {
   return (
     canSchedule(session) &&

@@ -2,7 +2,9 @@
 
 ## Check coverage and posting times
 
-Open **Analytics**, choose a client and period, then open **Data sources and freshness**. Coverage counts each published post once per channel in the current selection. Failed channels do not count. Missing measurements leave a gap. The oldest reading and latest import help distinguish stale data from a recent refresh.
+Open **Analytics**, choose a client and period, then open **Data sources and freshness**. Coverage counts a post once for each channel that confirmed the current version. Missing measurements leave a gap. The oldest reading and latest import help distinguish stale data from a recent refresh.
+
+If Facebook succeeds and LinkedIn fails, Facebook comments and measurements can arrive right away. The report counts the Facebook delivery. The whole post counts as published once all destinations succeed. Retrying LinkedIn leaves the Facebook receipt and results intact. A saved report keeps the results available when you created it.
 
 The suggested posting hour compares engagement divided by reach. It needs at least two measured posts in each of two different hours. The calculation uses the client’s time zone and counts a cross-posted item once toward the sample size.
 

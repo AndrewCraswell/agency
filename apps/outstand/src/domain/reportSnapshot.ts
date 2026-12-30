@@ -2,24 +2,29 @@ import type { DeliverySnapshot, Post, Organization } from "./model"
 import { channelPost } from "./posts.ts"
 import { dailyReach, monthLabel, rankedPosts, previousMonthLabel, totals } from "./reports.ts"
 import { reportPosts } from "./reportSettings.ts"
+import { publishedOn } from "./scheduling.ts"
 
 export function measurementPeriod(posts: Post[], rows: Organization["metrics"], period?: string) {
-  const dates = new Map<string, Date>()
+  const dates = new Map<string, { post: Post; date: Date }>()
 
   for (const post of posts) {
-    if (post.date && post.status === "Published") {
-      dates.set(post.id, new Date(post.date))
+    if (post.date) {
+      dates.set(post.id, { post, date: new Date(post.date) })
     }
   }
 
   const measured = rows
-    .filter((r) => dates.has(r.post))
-    .toSorted((a, b) => Number(dates.get(a.post)) - Number(dates.get(b.post)))
+    .filter((row) => {
+      const entry = dates.get(row.post)
+
+      return entry && entry.post.workspaceId === row.workspaceId && publishedOn(entry.post, row.channel)
+    })
+    .toSorted((a, b) => Number(dates.get(a.post)?.date) - Number(dates.get(b.post)?.date))
 
   const grouped = new Map<string, Organization["metrics"]>()
 
   for (const result of measured) {
-    const date = dates.get(result.post)
+    const date = dates.get(result.post)?.date
 
     if (!date) {
       continue
@@ -81,9 +86,8 @@ export function deliveryTotals(w: Pick<Organization, "posts" | "workspaces">, wo
     return {
       name,
       goal,
-      published: matches.filter(
-        (p) => p.status === "Published" && (!p.delivery?.[name] || p.delivery[name].status === "Published")
-      ).length,
+      published: matches.filter((p) => (p.channels.includes(name) ? publishedOn(p, name) : p.status === "Published"))
+        .length,
       pending: matches.filter((p) => p.status === "In review").length
     }
   })

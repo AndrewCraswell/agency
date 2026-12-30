@@ -163,7 +163,7 @@ await test("posting suggestions compare measured hours in the client’s local t
     post.status = "Published"
     post.date = "2026-10-0" + (i + 1) + "T" + hour + ":00:00Z"
     w.posts.push(post)
-    w.metrics.push({ post: post.id, reach: 20, engagements: hour === 13 ? 5 : 2 })
+    w.metrics.push({ workspaceId, post: post.id, channel: "LinkedIn", reach: 20, engagements: hour === 13 ? 5 : 2 })
   }
 
   assert.deepEqual(bestTime(w, w.metrics), { hour: 9, posts: 2, rate: 0.25 })

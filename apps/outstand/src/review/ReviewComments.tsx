@@ -61,7 +61,10 @@ export function ReviewComments({ post, clientView }: ReviewCommentsProps) {
         }
       >
         <h2>{clientView ? "Client sign-off" : "Review progress"}</h2>
-        <Badge variant="secondary" className="rounded-md h-6 w-[86px] bg-transparent text-primary font-semibold">
+        <Badge
+          variant="secondary"
+          className={"rounded-md h-6 w-[86px] text-primary font-semibold " + (clientView ? "" : "bg-transparent")}
+        >
           Version {post.revision}
         </Badge>
       </div>
@@ -89,7 +92,15 @@ export function ReviewComments({ post, clientView }: ReviewCommentsProps) {
                 </small>
               </div>
             ))}
-          {required > 1 && !votes.length && <small>{required} reviewers must approve each version.</small>}
+          {required > 1 &&
+            !votes.length &&
+            workspaceChannels(post).map((channel) => (
+              <div key={channel} className="flex items-center gap-2">
+                <Clock className="size-4 shrink-0 text-amber-700" />
+                <b className="grow wrap-anywhere">{channel}</b>
+                <small className="text-right text-amber-700">{required} approvals needed</small>
+              </div>
+            ))}
           {post.remindedAt && (
             <small>
               Reminder added {new Date(post.remindedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
