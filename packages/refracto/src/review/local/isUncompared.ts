@@ -13,6 +13,9 @@ export async function isUncompared(result: StoryResult, findPicture: FindPicture
   return image !== null && (await findPicture(image, "")) === null
 }
 
+/** Whether someone has to see the approved picture to decide about the story. */
+export const needsPicture = (result: StoryResult): boolean => findNeededImage(result) !== null
+
 /** The same with what the run knows about its pictures. */
 export function lacksPicture(result: StoryResult, missing: ReadonlySet<string>): boolean {
   const image = findNeededImage(result)

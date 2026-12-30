@@ -12,14 +12,8 @@ import { describeIssues } from "./describeIssues.ts"
 import { describeStory } from "./describeStory.ts"
 import { isUncompared } from "./isUncompared.ts"
 import type { FindPicture } from "./pictures.ts"
-import { approveReady } from "./readyDecisions.ts"
+import { approveReady, type DecisionOptions } from "./readyDecisions.ts"
 import { viewRunAs } from "./showOwnDecisions.ts"
-
-export interface DecisionOptions {
-  findPicture: FindPicture
-  /** Whose decisions these are, where several people review a run. */
-  myId: string | undefined
-}
 
 /**
  * Turns a review from the app into decisions on a run's screenshots. It refuses what the gate won't pass, and a change
@@ -44,7 +38,7 @@ export async function toDecisions(
     return decisions
   }
 
-  const ready = approvesReady && (await approveReady(run, approvesReady, myId))
+  const ready = approvesReady && (await approveReady(run, approvesReady, { findPicture, myId }))
   const byKey = Map.groupBy(decisions, ({ key }) => key)
   const findFailures = perSlice(({ results }) => new Set(results.filter(hasNewFailure).map(({ key }) => key)))
 

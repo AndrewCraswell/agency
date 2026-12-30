@@ -1,12 +1,15 @@
 import type { ResultKind, Tally } from "../../contracts/runLines.ts"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { SlicedRun } from "../../contracts/slicedRun.ts"
+import { DecisionRefusedError } from "../../decisionRefused.ts"
 import type { DecisionRule, ReviewDecision } from "../../engine/decisions.ts"
 import { ChangedRunError } from "../../engine/expectVersion.ts"
 import { listNewViolations } from "../../engine/gate.ts"
 import { viewAs } from "../../engine/ownDecisions.ts"
 import { changeSlices, groupStories, perSlice } from "../../slicedRun.ts"
 import type { ReadyApproval } from "../model.ts"
+import { isUncompared, needsPicture } from "./isUncompared.ts"
+import type { FindPicture } from "./pictures.ts"
 import { viewRunAs } from "./showOwnDecisions.ts"
 import { describeState, knowStates, knowStatesIn, type FindState, type ShotState } from "./storyStates.ts"
 
@@ -40,15 +43,20 @@ function readSeen(seen: string) {
   return { version, isOwnView: view === VIEWS.own }
 }
 
+export interface DecisionOptions {
+  findPicture: FindPicture
+  /** Whose decisions these are, where several people review a run. */
+  myId: string | undefined
+}
+
 /**
  * Finds a rule that approves everything that was ready in the run that someone opened, and that still is. It doesn't look at
- * the results, so it is just as quick for a large run. The rule only counts for the run as it is saved now.
+ * the results, except to find approved pictures that are gone by now. Those changes stay open, too. The rule only counts for the run as it is saved now.
  */
 export async function approveReady(
   run: SlicedRun,
   { ignoresIssuesWith, leavesOpen = {}, seen }: ReadyApproval,
-  /** Whose approval this is, where several people review a run. */
-  myId: string | undefined
+  { findPicture, myId }: DecisionOptions
 ): Promise<DecisionRule> {
   if (seen === NOTHING) {
     return { find: () => [], storyIds: new Set() }
@@ -85,24 +93,65 @@ export async function approveReady(
 
   const storyIds = new Set([...left.keys(), ...(await listMixedStories(own, canApprove))])
 
-  const decideAll = perSlice((saved) => {
-    const slice = viewOwn(saved)
+  const createRule = (): DecisionRule => {
+    const decideAll = perSlice((saved) => {
+      const slice = viewOwn(saved)
 
-    return new Map(
-      groupStories(slice).flatMap((story) => {
-        const { storyId } = story[0]!
-        const { shots } = storyIds.has(storyId) ? describeState(slice, story) : describeAlone(slice, story)
+      return new Map(
+        groupStories(slice).flatMap((story) => {
+          const { storyId } = story[0]!
+          const { shots } = storyIds.has(storyId) ? describeState(slice, story) : describeAlone(slice, story)
 
-        return story.flatMap((result, index) =>
-          canApprove(shots[index]!) && !left.get(storyId)?.has(result.mode)
-            ? [[result.key, approve(result, shots[index]!.isHeldByIssues ? ignoresIssuesWith : undefined)] as const]
-            : []
-        )
-      })
-    )
-  })
+          return story.flatMap((result, index) =>
+            canApprove(shots[index]!) && !left.get(storyId)?.has(result.mode)
+              ? [[result.key, approve(result, shots[index]!.isHeldByIssues ? ignoresIssuesWith : undefined)] as const]
+              : []
+          )
+        })
+      )
+    })
 
-  return { find: (key, saved) => decideAll(saved).get(key) ?? [], storyIds }
+    return { find: (key, saved) => decideAll(saved).get(key) ?? [], storyIds }
+  }
+
+  const uncompared = await listUncompared(own, createRule(), findPicture)
+
+  for (const { mode, storyId } of uncompared) {
+    left.set(storyId, new Set([...(left.get(storyId) ?? []), mode]))
+    storyIds.add(storyId)
+  }
+
+  return createRule()
+}
+
+/**
+ * Finds what a rule would approve although nobody can see what changed, because the approved picture is gone. It could still
+ * have been there when the run was saved.
+ */
+async function listUncompared(
+  { change, saved: slices }: SlicedRun,
+  { find, storyIds }: DecisionRule,
+  findPicture: FindPicture
+): Promise<readonly StoryResult[]> {
+  const listNeeding = (saved: RunRecord) =>
+    change(saved).results.filter((result) => needsPicture(result) && find(result.key, saved).length > 0)
+
+  const kinds = new Set(listNeeding(await slices.readKinds(storyIds)).map(({ key }) => key))
+  const found: StoryResult[] = []
+
+  for await (const saved of slices.readAlike(kinds, storyIds)) {
+    const needing = listNeeding(saved)
+    const areUncompared = await Promise.all(needing.map((result) => isUncompared(result, findPicture)))
+    found.push(...needing.filter((_, index) => areUncompared[index]))
+
+    if (found.length > MOST_NAMED) {
+      throw new DecisionRefusedError(
+        `More than ${MOST_NAMED.toLocaleString("en-US")} changes can’t be approved, because their approved pictures are missing.`
+      )
+    }
+  }
+
+  return found
 }
 
 /** What there is to decide about each mode when it doesn't matter what the others are like, as in most stories. */

@@ -1,3 +1,4 @@
+import { PNG } from "pngjs"
 import { expect, it } from "vite-plus/test"
 import { imagesIn, runsIn } from "../../adapters/objectStorage.ts"
 import type { RunRecord, StoryResult, Violation } from "../../contracts/runRecord.ts"
@@ -209,6 +210,54 @@ it("stops when the same run has other pictures by now", async () => {
   await expect(approve({ seen })).rejects.toThrow(/This run has changed since you opened it/)
   await expect(approve({ seen: "all made-up" })).rejects.toThrow(/This run has changed/)
   expect(await readApproved()).toEqual([])
+})
+
+it("leaves a change open when its approved picture is gone, and approves the others", async () => {
+  const blobs = imagesIn(memoryObjects())
+  const [kept, gone] = ["a".repeat(64), "b".repeat(64)]
+
+  const createEdit = (id: string, baseline: string): StoryResult =>
+    createStory(id, {
+      baseline: { image: baseline, violations: {} },
+      outcome: {
+        status: "captured",
+        content: null,
+        visual: {
+          status: "changed",
+          image: `new-${id}`,
+          baseline,
+          comparison: {
+            status: "different",
+            differentPixels: 1,
+            totalPixels: 9,
+            sizeChanged: false,
+            areas: [],
+            diffImage: ""
+          },
+          unstable: false
+        },
+        accessibility: { status: "checked", reused: false, strict: false, violations: [] }
+      }
+    })
+
+  const header = new PNG({ width: 2, height: 2 })
+  await blobs.write(kept!, PNG.sync.write(header))
+
+  const run = onBranch(createEdit("card--old", kept!), createEdit("menu--old", gone!), createChange("icon--new"))
+  const { approve, readSeen, records, source } = await openRun(run, { blobs })
+
+  await records.updateBaselines(run, [
+    { key: "card--old/default", from: null, to: { image: kept!, violations: {} } },
+    { key: "menu--old/default", from: null, to: { image: gone!, violations: {} } }
+  ])
+
+  // Nobody knew that one of the pictures was gone when the run was saved.
+  expect(await source.loadRunOverview("run-1")).toMatchObject({ readyCount: 3 })
+
+  await approve({ seen: await readSeen() })
+
+  expect(await source.loadRunOverview("run-1")).toMatchObject({ counts: { approved: 2, open: 1, rejected: 0 } })
+  expect(await source.loadRunStory("run-1", "menu--old")).toMatchObject({ shots: [{ verdict: null }] })
 })
 
 it("approves pictures with new issues only for a reason", async () => {
