@@ -402,9 +402,9 @@ it("reports results that it can't save, and keeps the reason in its own log", as
 it("refuses results that are too large for the dashboard", async () => {
   const { addStorybook, finishWith, following, runs } = await startFollowing()
   addStorybook()
-  await finishWith({ ...changed, title: "x".repeat(1_100_000) })
+  await finishWith({ ...changed, title: "x".repeat(5_100_000) })
 
-  await expect(following).rejects.toThrow("too large")
+  await expect(following).rejects.toThrow("too large for the dashboard. They have 5.1 MB, and it takes 5.0 MB")
   expect(await runs.loadRun(ID)).toBeNull()
 })
 

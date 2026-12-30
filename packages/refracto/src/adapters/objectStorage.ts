@@ -3,6 +3,7 @@ import type { ObjectStore, ObjectVersion } from "../contracts/objectStore.ts"
 import type { RunFilter, RunStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import type { StartedRun, StartedRunStore } from "../contracts/startedRun.ts"
+import { createRunMemory, type ReadRun, type RunMemory } from "./runMemory.ts"
 
 const RUNS = "runs/"
 const STARTED = "started/"
@@ -54,29 +55,28 @@ export interface StoredRuns extends RunStore {
 
 /**
  * Keeps a project's runs in an object store. Its baselines stay where they are, so a config adds the two together:
- * `records: { ...localFiles(), ...runsIn(objects) }`.
+ * `records: { ...localFiles(), ...runsIn(objects) }`. A server with several projects gives all of them the same memory.
  */
-export function runsIn(objects: ObjectStore): StoredRuns {
+export function runsIn(objects: ObjectStore, memory: RunMemory = createRunMemory()): StoredRuns {
   const keyFor = (id: string) => RUNS + nameFor(id)
   const branchFolder = (branch: string) => `${BRANCHES}${encodeURIComponent(branch)}/`
   const pullRequestFolder = (number: number) => `${PULL_REQUESTS}${number}/`
   const parse = (bytes: Uint8Array): RunRecord => JSON.parse(new TextDecoder().decode(bytes))
   const format = (run: RunRecord) => new TextEncoder().encode(JSON.stringify(run))
   const contentType = "application/json"
-  /** Runs that were read before. A list has each one's version, so only the ones that changed are read again. */
-  const known = new Map<string, { version: string; run: RunRecord }>()
+  const known = memory.openProject()
 
-  async function readRun(key: string): Promise<RunRecord | null> {
+  async function readRun(key: string): Promise<ReadRun | null> {
     const stored = await objects.read(key)
 
-    if (!stored) {
-      return null
-    }
+    return stored && { version: stored.version, run: parse(stored.bytes) }
+  }
 
-    const run = parse(stored.bytes)
-    known.set(key, { version: stored.version, run })
+  /** Reads the run in any case, because someone else can have changed it. */
+  async function readKnown(key: string): Promise<RunRecord | null> {
+    const fresh = await readRun(key)
 
-    return run
+    return fresh && known.keep(key, fresh)
   }
 
   /** Finds older runs, or those of one branch or pull request. It doesn't remember them, because there is no end to them. */
@@ -93,28 +93,16 @@ export function runsIn(objects: ObjectStore): StoredRuns {
 
     const runs = await Promise.all(
       found.map(async ({ key }) => {
-        const stored = await objects.read(RUNS + key.slice(folder.length))
+        const stored = await readRun(RUNS + key.slice(folder.length))
 
-        return stored && parse(stored.bytes)
+        return stored && stored.run
       })
     )
 
     return runs.filter((run) => run !== null)
   }
 
-  async function listNewestRuns(limit: number): Promise<RunRecord[]> {
-    const versions = await objects.list(RUNS, limit)
-
-    const runs = await Promise.all(
-      versions.map(async ({ key, version }) => {
-        const earlier = known.get(key)
-
-        return earlier?.version === version ? earlier.run : readRun(key)
-      })
-    )
-
-    return runs.filter((run) => run !== null)
-  }
+  const listNewestRuns = async (limit: number) => known.list(await objects.list(RUNS, limit), readRun)
 
   return {
     name: objects.name,
@@ -153,14 +141,14 @@ export function runsIn(objects: ObjectStore): StoredRuns {
       }
     },
     async loadRun(id) {
-      return id === undefined ? ((await listNewestRuns(1))[0] ?? null) : readRun(keyFor(id))
+      return id === undefined ? ((await listNewestRuns(1))[0] ?? null) : readKnown(keyFor(id))
     },
     listRuns: async (limit, filter) => (filter ? findRuns(limit, filter) : listNewestRuns(limit)),
     async findNewestRun(branch) {
       const folder = branchFolder(branch)
       const [newest] = await objects.list(folder, 1)
 
-      return newest ? readRun(RUNS + newest.key.slice(folder.length)) : null
+      return newest ? readKnown(RUNS + newest.key.slice(folder.length)) : null
     },
     async listVersions(limit) {
       const versions = await objects.list(RUNS, limit)

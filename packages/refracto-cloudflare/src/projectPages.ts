@@ -1,6 +1,7 @@
 import { drawCommentPicture, parseCommentPicture } from "@better-apps/refracto/adapters/commentPicture"
 import { gitBaselines } from "@better-apps/refracto/adapters/gitBaselines"
 import { imagesIn, runsIn, type StoredRuns } from "@better-apps/refracto/adapters/objectStorage"
+import type { RunMemory } from "@better-apps/refracto/adapters/runMemory"
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
@@ -67,6 +68,8 @@ export interface ProjectOptions {
   name: string
   /** The files of this project only, from `projectObjects`. */
   objects: ObjectStore
+  /** Shares its room with other projects. Without this, the project has a memory of its own, without an end. */
+  runMemory?: RunMemory
   access: ProjectAccess
   storybooks: ProjectStorybooks
   /** Where the repository is. */
@@ -111,6 +114,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     id,
     name: project,
     objects,
+    runMemory,
     access,
     storybooks,
     host,
@@ -130,7 +134,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
   const blobs = rememberStarts(imagesIn(objects))
   const address = `/projects/${id}`
   const pictures = commentPictures(objects, address)
-  const savedRuns = runsIn(objects)
+  const savedRuns = runsIn(objects, runMemory)
   const runs = watchRuns(savedRuns, updateState)
   const closed = closedRuns({ runs: savedRuns, host, repository, onChange: updateState })
 

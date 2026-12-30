@@ -1,5 +1,6 @@
 import { runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { projectObjects, type ProjectPlace } from "@better-apps/refracto/adapters/projectObjects"
+import { createRunMemory } from "@better-apps/refracto/adapters/runMemory"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import { accessByRole } from "./accessByRole.ts"
@@ -22,6 +23,12 @@ const PROJECT_LIFE_MS = 60_000
 
 /** How long new runs can stay unnoticed while someone looks at the list again and again. */
 const CHECK_PAUSE_MS = 60_000
+
+/**
+ * How much the runs of all projects can have, measured as text. In memory, that is up to twice as much. A Worker has
+ * 128 MB, and also needs room for the runs that it reads and for its answers.
+ */
+const MOST_RUN_BYTES = 30_000_000
 
 /** One look at the list checks this many projects. Each one costs a request to the storage. */
 const MOST_CHECKS = 200
@@ -55,6 +62,7 @@ export function hostedProjects(options: HostedProjectsOptions) {
     options
 
   const recent = createMemory<Project>({ lifeMs: PROJECT_LIFE_MS })
+  const runMemory = createRunMemory(MOST_RUN_BYTES)
   const opened = createMemory<ProjectPages>({ lifeMs: Number.POSITIVE_INFINITY, most: 100 })
 
   async function findProject(id: string): Promise<Project | null> {
@@ -85,6 +93,7 @@ export function hostedProjects(options: HostedProjectsOptions) {
       }),
       host,
       objects: projectObjects(objects, place),
+      runMemory,
       access: accessByRole({ project, host, members, records }),
       storybooks: site.forProject(place),
       comments,

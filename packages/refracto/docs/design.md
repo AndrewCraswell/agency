@@ -898,8 +898,8 @@ always runs it with the code on the main branch. To it, a pull request's results
 commit they belong to, and every run gets a new ID, so none can replace another. Refracto checks every value in a part, and
 refuses approvals, links that run code, and values it doesn't know, such as a new status. One bad value could otherwise keep
 the dashboard from showing any run. It drops fields that it doesn't know, so a pull request that adds one to the results can
-still be reviewed. The dashboard shows the new field's data once that pull request is merged. A run of more than 1 MB is
-refused too, because the dashboard has the newest ones in memory together. A fork's Storybook is code and not data, so it
+still be reviewed. The dashboard shows the new field's data once that pull request is merged. A run of more than 5 MB is
+refused too, because the dashboard has the newest ones in memory together. That is enough for about 6,000 stories. A fork's Storybook is code and not data, so it
 [isn't published](#publishing-the-storybook).
 
 ### Two workflows at the same time
@@ -1195,7 +1195,11 @@ to connect to it.
 - **The app loads again for another project**, instead of switching in place. So nothing of the first project is left in memory.
   What the browser keeps, such as an unfinished review, is saved for each project, because two projects can have a run of the
   same ID.
-- **A project shows its newest 30 runs.** They are enough for a few weeks, and fit in a Worker's memory.
+- **A project shows its newest 30 runs.** They are enough for a few weeks, and fit in a Worker's memory. Nearly all stories
+  have the same result in all of them, so the runs share those results in memory. Thirty runs of 3,000 stories need 31 MB
+  that way, and needed 132 MB before, which is more than a Worker has. All projects of a Worker have 30 MB of results
+  together, measured as text. When that isn't enough, the project that nobody has looked at for the longest time goes, and
+  is read again later. If one project's runs alone need more, its oldest ones are left out of the list.
 
 ## Finding the Storybooks in a repository
 
