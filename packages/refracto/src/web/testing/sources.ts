@@ -90,6 +90,7 @@ const LONG_NAMES = new Map([
   ["Keep focus inside overlays", "fix(components): keep focus inside dialogs, menus, and popovers until they close"],
   ["Larger control text", "feat(tokens): use larger text in buttons, inputs, tabs, and every other control"],
   ["Darker body text", "fix(tokens): make body text darker, so that people can read it on tinted backgrounds"],
+  ["Rounder buttons", "feat(button): round the corners of every button to match the new brand shapes"],
   ["user/lydia/dialog-buttons", "user/lydia/refresh-dialogs-and-buttons-with-the-new-spacing-and-focus-rings"],
   ["user/daisy/body-text", "user/daisy/darker-body-text-that-people-can-read-on-tinted-backgrounds"],
   ["Button", "Primary action button with an icon, a badge, and a loading state"],
