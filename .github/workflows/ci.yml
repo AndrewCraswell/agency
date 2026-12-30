@@ -59,13 +59,36 @@ jobs:
     secrets:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
-  # `pnpm verify` only covers the legislation packages. A job of its own runs beside it, so neither waits for the other.
+  # `pnpm verify` only covers the legislation packages, so Refracto's checks run beside it. Its largest package comes
+  # without its browser tests, which take longer than everything else together. They are the jobs after this one.
   refracto:
     name: Refracto
     uses: betterapps-hq/pipelines/.github/workflows/ci-verify.yml@main
     with:
-      command: pnpm verify:refracto
-      # Without a key of its own, this call and the one above would cancel each other.
+      # Everything that the package's own `verify` runs, except `test:browser`.
+      command: |
+        pnpm --filter ./packages/refracto run '/^(check:.+|lint|test)$/'
+        pnpm --filter './packages/refracto*' --filter '!./packages/refracto' verify
+      # Without a key of its own, the calls in this file would cancel each other.
       concurrency-key: refracto-${{ github.ref }}
       env: VITEST_MAX_WORKERS=2
-      prepare: pnpm --filter ./packages/refracto exec playwright install --with-deps chromium
+      # Without `--with-deps`, as GitHub's machines have what Chromium needs. It would only add fonts, from a server that
+      # once took nine minutes to send them.
+      prepare: pnpm --filter ./packages/refracto exec playwright install chromium
+
+  # Vitest puts every test file into exactly one of the parts.
+  refracto-browser:
+    name: Refracto browser tests, part ${{ matrix.part }}
+    strategy:
+      # Every part reports what is wrong in it.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    uses: betterapps-hq/pipelines/.github/workflows/ci-verify.yml@main
+    with:
+      command:
+        pnpm --filter ./packages/refracto exec vp test run --project browser --shard ${{ matrix.part }}/${{
+        strategy.job-total }}
+      concurrency-key: refracto-browser-${{ matrix.part }}-${{ github.ref }}
+      env: VITEST_MAX_WORKERS=2
+      prepare: pnpm --filter ./packages/refracto exec playwright install chromium
