@@ -95,6 +95,11 @@ export const withLongNames: SourceChange = (demo) => ({
   async loadProject() {
     return withLongName(await demo.loadProject())
   },
+  async loadProjectDetails() {
+    const { organization, ...details } = await demo.loadProjectDetails()
+
+    return { ...withLongName(details), organization: { ...organization, teams: organization.teams.map(withLongName) } }
+  },
   listProjects: async (text) =>
     (await demo.listProjects(text)).map((organization) => ({
       ...organization,

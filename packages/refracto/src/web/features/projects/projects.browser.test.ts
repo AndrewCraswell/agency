@@ -189,6 +189,38 @@ it("takes in new runs by itself, once, and leaves every card in its place", asyn
   expect(asked).toBe(2)
 })
 
+it("takes them in when someone comes with a search, too", async () => {
+  const demo = createDemoSource()
+  const checked = Promise.withResolvers<void>()
+  let askedForAll = 0
+
+  const { page } = await openApp("/projects?filter=checkout", {
+    source: {
+      async listProjects(text) {
+        askedForAll += text === "" ? 1 : 0
+        const isCheck = askedForAll === 2 && text === ""
+
+        if (isCheck) {
+          await checked.promise
+        }
+
+        return (await demo.listProjects(text)).map((organization) => ({
+          ...organization,
+          teams: organization.teams.map((team) => ({
+            ...team,
+            projects: team.projects.map((project) => ({ ...project, storyCount: isCheck ? 255 : 248 }))
+          }))
+        }))
+      }
+    }
+  })
+
+  await expect.poll(() => page.getByText("248 stories").count()).toBe(1)
+  checked.resolve()
+  await expect.poll(() => page.getByText("255 stories").count()).toBe(1)
+  expect(await namesOf(page)()).toEqual(["Contoso checkout"])
+})
+
 it("keeps the numbers that it has when the look for new runs fails", async () => {
   const demo = createDemoSource()
   let asked = 0

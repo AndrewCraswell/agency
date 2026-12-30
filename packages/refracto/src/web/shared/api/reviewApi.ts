@@ -109,7 +109,7 @@ export const reviewApi = createApi({
       query: (text) => ({ url: "/projects", params: { ...(text && { text }), ...SAVED } }),
       providesTags: ["Runs"],
       async onQueryStarted(text, answer) {
-        // Every page with a search also has the list without a text, so one check is enough.
+        // Every page with a search also has the list without a text, and its check updates both.
         if (text !== "") {
           return
         }
@@ -120,8 +120,15 @@ export const reviewApi = createApi({
           const checked = await answer.dispatch(checking).unwrap()
 
           // A newer answer can be without a project that someone just deleted.
-          if (answer.getCacheEntry().requestId === answer.requestId) {
-            answer.updateCachedData((shown) => updateOrganizations(shown, checked))
+          if (answer.getCacheEntry().requestId !== answer.requestId) {
+            return
+          }
+
+          // What a search found has the same projects.
+          for (const cached of reviewApi.util.selectCachedArgsForQuery(answer.getState(), "getProjects")) {
+            answer.dispatch(
+              reviewApi.util.updateQueryData("getProjects", cached, (shown) => updateOrganizations(shown, checked))
+            )
           }
         } catch {
           // The page keeps the saved states.
