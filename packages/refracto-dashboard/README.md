@@ -22,11 +22,12 @@ Until then, the workflow does nothing and says so. Only `main` can use the token
 
 ## The database
 
-It keeps the organizations, their teams, and their projects. The runs stay in the bucket. Before each deployment, the
-workflow applies the new migrations from `packages/refracto-cloudflare/migrations`, and it stops when one fails or when
-there is no database. Never edit a migration that is on `main`: a change to the tables is a new one. The version before
-it runs with the new tables for a while, and so does a version that you go back to, so a migration may add things, but
-not remove or rename what that version uses.
+It keeps the organizations, their teams, and their projects. The runs stay in the bucket, and the database only has what
+lists show of them. Before each deployment, the workflow applies the new migrations from
+`packages/refracto-cloudflare/migrations`, and it stops when one fails or when there is no database. Never edit a
+migration that is on `main`: a change to the tables is a new one. The version before it runs with the new tables for a
+while, and so does a version that you go back to, so a migration may add things, but not remove or rename what that
+version uses.
 
 To set it up, once:
 
