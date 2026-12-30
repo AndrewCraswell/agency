@@ -898,10 +898,11 @@ always runs it with the code on the main branch. To it, a pull request's results
 commit they belong to, and every run gets a new ID, so none can replace another. Refracto checks every value in a part, and
 refuses approvals, links that run code, and values it doesn't know, such as a new status. One bad value could otherwise keep
 the dashboard from showing any run. It drops fields that it doesn't know, so a pull request that adds one to the results can
-still be reviewed. The dashboard shows the new field's data once that pull request is merged. A run that needs more
-than 11 MB of memory is refused too, because the dashboard has the newest ones in memory together. That is enough for about
-6,000 stories. The size of the file doesn't count alone, because many short lists need far more memory than text. A fork's
-Storybook is code and not data, so it [isn't published](#publishing-the-storybook).
+still be reviewed. The dashboard shows the new field's data once that pull request is merged. A run that needs more than
+11 MB of memory is refused too, because the dashboard has the newest ones in memory together. That is enough for about
+6,000 results. A story has one for each mode, so 1,500 stories in four modes have that many. The size of the file doesn't
+count alone, because many short lists need far more memory than text. A fork's Storybook is code and not data, so it
+[isn't published](#publishing-the-storybook).
 
 ### Two workflows at the same time
 
@@ -1201,12 +1202,12 @@ to connect to it.
 - **The app loads again for another project**, instead of switching in place. So nothing of the first project is left in memory.
   What the browser keeps, such as an unfinished review, is saved for each project, because two projects can have a run of the
   same ID.
-- **A project shows its newest 30 runs.** They are enough for a few weeks, and fit in a Worker's memory. Nearly all stories
-  have the same result in all of them, so the runs share those results in memory. Thirty runs of 3,000 stories need 31 MB
-  that way, and needed 132 MB before, which is more than a Worker has. All projects of a Worker have 40 MB together. When
-  that isn't enough, the project that nobody has looked at for the longest time goes, and is read again later. If one
-  project's runs alone need more, its oldest ones are left out of the list. A search uses the runs in memory, and reads
-  older ones two at a time.
+- **A project shows its newest 30 runs.** They are enough for a few weeks, and fit in a Worker's memory. Nearly all
+  stories have the same result in all of them, so the runs share those results in memory. Thirty runs with 3,000 results
+  need 31 MB that way, and needed 132 MB before, which is more than a Worker has. All projects of a Worker have 40 MB
+  together. When that isn't enough, the project that nobody has looked at for the longest time goes, and is read again
+  later. If one project's runs alone need more, its oldest ones are left out of the list. A search uses the runs in
+  memory, and reads older ones two at a time.
 
 ## Finding the Storybooks in a repository
 

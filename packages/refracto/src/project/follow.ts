@@ -27,7 +27,7 @@ import { reportRun } from "./reportRun.ts"
 
 /**
  * How many bytes of memory the results of a run can need. The dashboard has the newest runs in memory together, and
- * anyone's pull request can send one. This is enough for about 6,000 stories.
+ * anyone's pull request can send one. This is enough for about 6,000 results, and a story has one for each mode.
  */
 const MOST_BYTES = 11_000_000
 
@@ -238,7 +238,7 @@ export async function followRun(options: FollowOptions): Promise<void> {
 
     if (size > MOST_BYTES) {
       throw new Error(
-        `These results are too large for the dashboard. They need ${toMegabytes(size)} MB of memory, and it takes ${toMegabytes(MOST_BYTES)} MB, which is enough for about 6,000 stories.`
+        `These results are too large for the dashboard. They need ${toMegabytes(size)} MB of memory, and it takes ${toMegabytes(MOST_BYTES)} MB. That is enough for about 6,000 results. A story has one for each mode.`
       )
     }
 

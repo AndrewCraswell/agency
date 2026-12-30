@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "Save runs of up to about 6,000 stories in the dashboard",
+  "comment": "Save runs with up to about 6,000 results in the dashboard, one for each story and mode",
   "packageName": "@better-apps/refracto",
   "email": "email not defined",
   "dependentChangeType": "patch"
