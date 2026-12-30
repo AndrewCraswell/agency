@@ -58,7 +58,7 @@ import { describeProjectModes } from "./describeProjectModes.ts"
 import type { Reviewing } from "./describeReviewers.ts"
 import { describeReviewNote } from "./describeReviewNote.ts"
 import { describeRun, summarizeForReview, summarizeView, titleOf } from "./describeRun.ts"
-import { describeStartedRun, isCapturing, isRecent } from "./describeStartedRun.ts"
+import { describeStartedRun, isCapturing, isRecent, LONGEST_RUN_MS } from "./describeStartedRun.ts"
 import { describeStories } from "./describeStories.ts"
 import { describeStory } from "./describeStory.ts"
 import { findReplacedRuns, isUnanswered, listWaitingRuns } from "./findReplacedRuns.ts"
@@ -110,7 +110,7 @@ export interface LocalSourceOptions {
   /** Leaves out people who can't approve anymore. Without this, everyone who once approved something still counts. */
   keepApprovers?: (approvers: readonly Approver[]) => Promise<readonly Approver[]>
   /**
-   * Saves which of these runs ended with their pull request, before a search says how they stand. Returns whether that
+   * Saves which of these runs ended with their pull request, before a list says how they stand. Returns whether that
    * changed any. Without this, the runs stay as they are saved.
    */
   correctRuns?: (runs: readonly RunSummary[]) => Promise<boolean>
@@ -222,17 +222,22 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return run ? { ...describeStartedRun(run), storybook: await describeStorybook(run, run) } : null
   }
 
-  async function summarizeAll(runs: readonly RunBrief[]): Promise<RunSummary[]> {
-    const reviewing = await readReviewing(runs)
+  const summarizeAll = (runs: readonly RunBrief[], reviewing?: ReadonlyMap<string, Reviewing>): RunSummary[] =>
+    runs.map((run) => summarizeView(run, pickView(run, reviewers?.myId), me, reviewing?.get(run.id)))
 
-    return runs.map((run) => summarizeView(run, pickView(run, reviewers?.myId), me, reviewing.get(run.id)))
-  }
+  /** Lists the runs that can still take pictures. The names say when each one started, so this doesn't read the others. */
+  const listStarted = async () =>
+    (await records.started?.list(MOST_STARTED_RUNS, createRunId(new Date(Date.now() - LONGEST_RUN_MS)))) ?? []
 
-  async function describeRuns(runs: readonly RunBrief[]) {
-    const started = (await records.started?.list(MOST_STARTED_RUNS)) ?? []
+  /** Without `reviewing`, the runs are right except for who reviews them. */
+  function describeList(
+    runs: readonly RunBrief[],
+    started: readonly StartedRun[],
+    reviewing?: ReadonlyMap<string, Reviewing>
+  ): readonly RunSummary[] {
     const finished = new Set(runs.map(({ id }) => id))
     const capturing = started.filter((run) => !finished.has(run.id) && isCapturing(run))
-    const summaries: RunSummary[] = [...capturing.map(describeStartedRun), ...(await summarizeAll(runs))]
+    const summaries: RunSummary[] = [...capturing.map(describeStartedRun), ...summarizeAll(runs, reviewing)]
 
     const commits = new Map(runs.map((run) => [run.id, run.decisionCommits]))
 
@@ -241,6 +246,20 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     )
 
     return summaries.map((run) => (replaced.has(run.id) ? { ...run, outcome: "replaced" as const } : run))
+  }
+
+  async function describeRuns(runs: readonly RunBrief[]) {
+    const [started, reviewing] = await Promise.all([listStarted(), readReviewing(runs)])
+
+    return describeList(runs, started, reviewing)
+  }
+
+  /** Each of these can take a while, so whatever doesn't need the others goes on at the same time. */
+  async function listRuns() {
+    const [runs, started] = await Promise.all([listNewest(), listStarted()])
+    const [reviewing, isOutdated] = await Promise.all([readReviewing(runs), correctRuns(describeList(runs, started))])
+
+    return isOutdated ? describeRuns(await listNewest()) : describeList(runs, started, reviewing)
   }
 
   /** Reads the run that shows the project as it is now. An approval that waits for someone else doesn't count yet. */
@@ -551,7 +570,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         ...stories
       }
     },
-    listRuns: async () => describeRuns(await listNewest()),
+    listRuns,
     loadRun,
     async findRuns(search) {
       const newest = new Map<string, Promise<RunBrief | undefined>>()
@@ -579,13 +598,13 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         async describe(runs) {
           runs.forEach(({ id }) => read.add(id))
 
-          return Promise.all((await summarizeAll(runs)).map(correctOutcome))
+          return Promise.all(summarizeAll(runs, await readReviewing(runs)).map(correctOutcome))
         },
         correct: correctRuns
       })
 
       const isWanted = search.before === undefined && (search.states?.includes("capturing") ?? true)
-      const started = isWanted ? ((await records.started?.list(MOST_STARTED_RUNS)) ?? []) : []
+      const started = isWanted ? await listStarted() : []
 
       const capturing = await filterAsync(
         started.filter((run) => !read.has(run.id) && isCapturing(run) && matches(run, search)),

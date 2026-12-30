@@ -5,7 +5,7 @@ import { describePerson } from "./describePerson.ts"
 import { describeCommit, titleOf } from "./describeRun.ts"
 
 /** Longer than any run takes. A machine that broke down can't say that its run has stopped. */
-const LONGEST_RUN_MS = 2 * 60 * 60_000
+export const LONGEST_RUN_MS = 2 * 60 * 60_000
 
 export function isRecent({ startedAt }: StartedRun): boolean {
   return Date.now() - Date.parse(startedAt) < LONGEST_RUN_MS

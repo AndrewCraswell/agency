@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Look up everything that the list of runs needs at the same time, and read only the started runs that can still take pictures",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
