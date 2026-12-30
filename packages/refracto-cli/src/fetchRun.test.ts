@@ -4,11 +4,11 @@ import { stripVTControlCharacters } from "node:util"
 import { localFolder } from "@better-apps/refracto/adapters/localFolder"
 import type { StoryResult } from "@better-apps/refracto/contracts/runRecord"
 import { writeBlob } from "@better-apps/refracto/engine/blobs"
+import { initTestRepository } from "@better-apps/refracto/fixtures/gitRepository"
 import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import { createTemporaryFolder } from "@better-apps/refracto/fixtures/temporaryFolder"
 import { fetchRun } from "@better-apps/refracto/project/fetchRun"
 import { startPart } from "@better-apps/refracto/project/partFiles"
-import { runOrFail } from "@better-apps/refracto/project/processes"
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { reportOtherRun, type StatusFlags } from "./status.ts"
 
@@ -34,7 +34,7 @@ beforeEach(async () => {
   const repository = await createTemporaryFolder()
   project = path.join(repository, "apps", "shop")
   await mkdir(project, { recursive: true })
-  await runOrFail("git", ["init", "--quiet"], repository)
+  initTestRepository(repository)
   process.chdir(project)
 })
 

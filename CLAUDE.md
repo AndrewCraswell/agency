@@ -92,20 +92,20 @@ verification suite. Do not run these checks after each small edit. Once the impl
 relevant focused checks, then run the required final verification. If a check exposes related defects, batch the repairs
 before rerunning that check.
 
-Run `pnpm verify` before declaring work done. Vite+ runs formatting, lint, types, Knip and tests with coverage.
-Lint rejects all errors and warnings. Run `pnpm verify:legislation` for the full Legislation checks.
+Run `pnpm verify` before declaring work done. Vite+ runs formatting, lint, types, Knip and tests with coverage. Lint
+rejects all errors and warnings. Run `pnpm verify:legislation` for the full Legislation checks.
 
-Vite+ runs `vp staged` before commit and `pnpm check:types` and `pnpm test` before push.
- Do not bypass them with `--no-verify` unless the user explicitly authorizes it for a failure wholly
-caused by unrelated project work. That exception does not waive focused verification for the files being committed, and
-the commit handoff must record the unrelated blocker and the checks run directly. The scoring-device and prototype-PCB
-workstream currently has that permission for the unrelated legislation dependency-install failure.
+Vite+ runs `vp staged` before commit and `pnpm check:types` and `pnpm test` before push. Do not bypass them with
+`--no-verify` unless the user explicitly authorizes it for a failure wholly caused by unrelated project work. That
+exception does not waive focused verification for the files being committed, and the commit handoff must record the
+unrelated blocker and the checks run directly. The scoring-device and prototype-PCB workstream currently has that
+permission for the unrelated legislation dependency-install failure.
 
 ## Workspace layout
 
 - `apps/` — product applications.
-- **Reusable shared config** (extend these; don't redefine per package): `vite.config.ts`,
-  `@repo/storybook-config`, `@repo/typescript-config`.
+- **Reusable shared config** (extend these; don't redefine per package): `vite.config.ts`, `@repo/storybook-config`,
+  `@repo/typescript-config`.
 
 ## Conventions
 

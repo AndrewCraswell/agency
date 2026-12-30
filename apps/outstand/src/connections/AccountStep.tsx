@@ -49,7 +49,7 @@ function SampleLocations() {
   const options = (workspace.savedLocations ?? []).map(({ name, value }) => ({
     id: name + " / " + value,
     name,
-    detail: value.split(",").at(-1)?.trim()
+    detail: value
   }))
 
   const saved = data.preferences[key]?.split("\n")
@@ -66,23 +66,30 @@ function SampleLocations() {
 
   return (
     <>
-      <p className="text-muted-foreground mt-2 mb-3">Each location counts as a separate account.</p>
-      <DestinationList options={options} ids={ids} choose={choose} />
-      <Alert className="mt-3 bg-[#fff2d9] border-none text-amber-900 dark:bg-muted dark:text-foreground">
+      <p className="text-muted-foreground">
+        {workspace.name} has {options.length === 1 ? "one saved location" : options.length + " saved locations"}. Each
+        location counts as a separate account.
+      </p>
+      <DestinationList options={options} ids={ids} choose={choose} locations />
+      <Alert className="bg-muted border-none">
         <Info />
         <AlertDescription className="text-inherit">
           This sample saves your selection without connecting any accounts.
         </AlertDescription>
       </Alert>
-      <Button
-        className="mt-6 mb-2"
-        onClick={() => {
-          settings(key, ids.join("\n"))
-          go("11.01")
-        }}
-      >
-        {ids.length ? "Save " + ids.length + (ids.length === 1 ? " location" : " locations") : "Save selection"}
-      </Button>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={() => go("11.01")}>
+          Cancel
+        </Button>
+        <Button
+          onClick={() => {
+            settings(key, ids.join("\n"))
+            go("11.01")
+          }}
+        >
+          {ids.length ? "Save " + ids.length + (ids.length === 1 ? " location" : " locations") : "Save selection"}
+        </Button>
+      </div>
     </>
   )
 }

@@ -1,5 +1,7 @@
+import { Badge } from "@buildkitgg/shadcn/badge"
 import { Checkbox } from "@buildkitgg/shadcn/checkbox"
 import { Label } from "@buildkitgg/shadcn/label"
+import { CircleCheck, Store, Building2 } from "lucide-react"
 import type { z } from "zod"
 import type { option } from "../domain/connections"
 
@@ -8,23 +10,38 @@ type DestinationListProps = {
   ids: string[]
   choose: (ids: string[]) => void
   busy?: boolean
+  locations?: boolean
 }
 
-export function DestinationList({ options, ids, choose, busy }: DestinationListProps) {
+export function DestinationList({ options, ids, choose, busy, locations }: DestinationListProps) {
+  const Icon = locations ? Store : Building2
+
   return (
-    <div className="max-h-[312px] overflow-y-auto px-1 -mx-1">
+    <div className="max-h-[312px] overflow-y-auto rounded-lg border divide-y">
       {options.map((o) => (
         <Label
           key={o.id}
-          className="grid grid-cols-[1rem_minmax(0,1.5fr)_minmax(0,1fr)] gap-6 min-h-[73px] py-3 cursor-pointer"
+          className="flex min-h-14 cursor-pointer gap-3 px-3 py-2.5 has-focus-visible:ring-2 has-focus-visible:ring-inset has-focus-visible:ring-ring has-disabled:cursor-default motion-safe:transition-colors data-[selected=true]:bg-secondary hover:bg-accent"
+          data-selected={ids.includes(o.id)}
         >
           <Checkbox
             checked={o.connected || ids.includes(o.id)}
             disabled={busy || !!o.connected || (!ids.includes(o.id) && ids.length >= 25)}
             onCheckedChange={(v) => choose(v ? [...ids, o.id] : ids.filter((id) => id !== o.id))}
           />
-          <span className="wrap-anywhere text-[15px]">{o.name}</span>
-          <small className="wrap-anywhere">{o.connected ? "Connected" : o.detail}</small>
+          <span className="grid size-8 shrink-0 place-items-center rounded-md bg-background border">
+            <Icon className="size-4" aria-hidden />
+          </span>
+          <span className="grid grow min-w-0 gap-0.5 wrap-anywhere">
+            <span className="font-semibold">{o.name}</span>
+            {o.detail && <span className="text-xs text-muted-foreground font-normal">{o.detail}</span>}
+          </span>
+          {o.connected && (
+            <Badge variant="outline">
+              <CircleCheck className="text-primary" />
+              Connected
+            </Badge>
+          )}
         </Label>
       ))}
     </div>

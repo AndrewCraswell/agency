@@ -7,6 +7,8 @@ a specific Chromium executable. The browser checks require the local simulator o
 
 ## Exercise the workflows
 
+Use `node --test tests/scale.test.mjs tests/partialDelivery.test.mjs` for the large workspace and retry checks. Search runs against 5,000 posts across 50 workspaces in memory. A signed-in browser checks paging and keyboard selection against 55 drafts in D1. The delivery test schedules two local accounts, rejects one destination and retries it twice concurrently. It checks the receipts, inbox and report and verifies that a second organization cannot use those records.
+
 Run `node --test tests/*.test.mjs` for the application and browser tests. They exercise the running Worker, local D1
 and the simulated provider and mailbox. The browser tests cover registration, setup, review, scheduling, cancellations,
 client links, messages and reports. A separate test checks the column positions in the inbox at four desktop widths.

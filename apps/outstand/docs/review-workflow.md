@@ -6,6 +6,8 @@ Open **Settings** and choose **Approvals** for the client. New clients start wit
 - **One step** goes straight to client review when a client decision is required.
 - **Off** skips the approval steps. Contributors still need a team member to approve their submissions.
 
+When several reviewers must approve and no one has voted yet, **Client sign-off** shows how many approvals each version needs. As decisions arrive, the panel shows who approved which versions.
+
 Choose how many people must approve each channel. **Everyone listed** uses the reviewer list saved for that round. Each email address counts once per channel. A reviewer can approve Instagram now and return to a different version later.
 
 ## Choose which posts need client approval

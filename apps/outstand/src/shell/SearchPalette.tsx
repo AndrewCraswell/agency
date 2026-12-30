@@ -7,6 +7,8 @@ import {
   CommandEmpty
 } from "@buildkitgg/shadcn/command"
 import {
+  ArrowLeft,
+  ArrowRight,
   CalendarDays,
   MessageSquare,
   Images,
@@ -18,7 +20,7 @@ import {
   Building2,
   UserRound
 } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useOrganization } from "../context"
 import { createPost } from "../domain/posts"
 import { catalog, canonical } from "../layout"
@@ -39,7 +41,31 @@ const icons = {
 
 type SearchPaletteProps = { close: () => void }
 
+const pageSize = 24
+
 export function SearchPalette({ close }: SearchPaletteProps) {
+  const { data, id, account, workspace } = useOrganization()
+  const directory = useDirectory(canOpen("13.07", account.session) && canOpen(canonical("13.07"), account.session))
+  const active = data.selected || (id === "01.03" || id === "08.05" ? workspace?.id : "")
+  const records = searchEntries({ ...data, selected: active }, account.session, directory.data)
+
+  return (
+    <SearchDialog
+      close={close}
+      records={records}
+      directoryError={directory.error}
+      heading={active ? workspace?.name : "All workspaces"}
+    />
+  )
+}
+
+type SearchDialogProps = SearchPaletteProps & {
+  records: ReturnType<typeof searchEntries>
+  directoryError: ReturnType<typeof useDirectory>["error"]
+  heading?: string
+}
+
+function SearchDialog({ close, records, heading, directoryError }: SearchDialogProps) {
   const {
     id,
     data,
@@ -56,14 +82,30 @@ export function SearchPalette({ close }: SearchPaletteProps) {
     now
   } = useOrganization()
 
-  const [search, setSearch] = useState(id === "01.06" ? (data.preferences.savedSearch ?? "") : "")
+  const [search, updateSearch] = useState(id === "01.06" ? (data.preferences.savedSearch ?? "") : "")
+  const [offset, setOffset] = useState(0)
+  const [selection, selectResult] = useState("")
+  const input = useRef<HTMLInputElement>(null)
+
+  function setSearch(query: string) {
+    updateSearch(query)
+    setOffset(0)
+  }
+
   const term = search.trim()
   const tag = /^label:/i.test(term)
   const allowed = (page: string) => canOpen(page, account.session) && canOpen(canonical(page), account.session)
-  const directory = useDirectory(allowed("13.07"))
-  const active = data.selected || (id === "01.03" || id === "08.05" ? workspace?.id : "")
-  const records = searchEntries({ ...data, selected: active }, account.session, directory.data)
-  const results = term ? matchingEntries(records, term) : recentEntries(records, recentSearches, data, now)
+  const matches = term ? matchingEntries(records, term) : recentEntries(records, recentSearches, data, now)
+  const start = offset < matches.length ? offset : 0
+  const results = matches.slice(start, start + pageSize)
+  const end = start + results.length
+  const section = term ? heading : "Recent and shortcuts"
+
+  function showPage(index: number) {
+    setOffset(index)
+    selectResult(matches[index].id)
+    input.current?.focus()
+  }
 
   function choose(entry: SearchEntry) {
     if (entry.type === "label") {
@@ -161,7 +203,6 @@ export function SearchPalette({ close }: SearchPaletteProps) {
 
   const pages = commands.filter((item) => matchesWords(item.title + " " + item.subtitle, term))
   const firstPage = term && !results.length ? pages.shift() : undefined
-  const heading = active ? workspace?.name : "All workspaces"
 
   return (
     <CommandDialog
@@ -176,9 +217,16 @@ export function SearchPalette({ close }: SearchPaletteProps) {
         }
       }}
     >
-      <Command label="Search pages and work" className="h-auto p-0" shouldFilter={false}>
+      <Command
+        label="Search pages and work"
+        className="h-auto p-0"
+        shouldFilter={false}
+        value={selection}
+        onValueChange={selectResult}
+      >
         <div className="h-[75px] shrink-0 flex items-center border-b pl-3 pr-14 [&>div]:w-full [&_[data-slot=input-group]]:bg-transparent [&_[data-slot=input-group]]:border-transparent [&_[data-slot=input-group]]:ring-0 [&_[data-slot=input-group]]:gap-4 [&_svg]:size-[18px] [&_svg]:opacity-100">
           <CommandInput
+            ref={input}
             className="text-base font-semibold"
             placeholder="Search posts, workspaces, people and accounts"
             aria-label="Search pages and work"
@@ -186,20 +234,42 @@ export function SearchPalette({ close }: SearchPaletteProps) {
             onValueChange={setSearch}
           />
         </div>
-        <CommandList className="max-h-[min(437px,calc(80svh-75px))] px-2 py-4">
+        <CommandList key={start} className="max-h-[min(437px,calc(80svh-75px))] px-2 py-4">
           <CommandEmpty>No matching results.</CommandEmpty>
           <CommandGroup
-            heading={term ? heading : "Recent and shortcuts"}
+            heading={matches.length > pageSize ? `${heading} (${start + 1}–${end} of ${matches.length})` : section}
             className="[&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:pl-[17px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-widest [&_[cmdk-group-heading]]:mb-2"
           >
             {results.slice(0, 4).map(result)}
             {firstPage && <SearchResult item={firstPage} />}
-            {workspace && !tag && allowed("03.01") && <SearchResult item={create} />}
+            {!start && workspace && !tag && allowed("03.01") && <SearchResult item={create} />}
           </CommandGroup>
           {results.length > 4 && (
             <CommandGroup heading="More results" className="mt-6">
               {results.slice(4).map(result)}
+              {end < matches.length && (
+                <SearchResult
+                  item={{
+                    id: "next-results",
+                    icon: ArrowRight,
+                    title: "Next results",
+                    subtitle: `Show ${end + 1}–${Math.min(end + pageSize, matches.length)}`,
+                    run: () => showPage(end)
+                  }}
+                />
+              )}
             </CommandGroup>
+          )}
+          {start > 0 && (
+            <SearchResult
+              item={{
+                id: "previous-results",
+                icon: ArrowLeft,
+                title: "Previous results",
+                subtitle: `Show ${start - pageSize + 1}–${start}`,
+                run: () => showPage(start - pageSize)
+              }}
+            />
           )}
           {pages.length > 0 && (
             <CommandGroup heading={term ? "Pages" : "Workspaces and pages"} className="mt-6">
@@ -208,7 +278,7 @@ export function SearchPalette({ close }: SearchPaletteProps) {
               ))}
             </CommandGroup>
           )}
-          {directory.error && <output className="px-4 py-2 text-muted-foreground">{directory.error}</output>}
+          {directoryError && <output className="px-4 py-2 text-muted-foreground">{directoryError}</output>}
         </CommandList>
       </Command>
     </CommandDialog>

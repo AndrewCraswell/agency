@@ -213,6 +213,10 @@ export async function applyResult(
     }
   }
 
+  if (done && !post.date) {
+    post.date = now.toISOString()
+  }
+
   if (
     post.channels.every(
       (c) => post.delivery?.[c]?.status === "Published" && post.delivery[c].revision === post.revision
@@ -222,10 +226,6 @@ export async function applyResult(
 
     if (post.format === "Article" && current.url) {
       post.variants.link = current.url
-    }
-
-    if (!post.date) {
-      post.date = now.toISOString()
     }
   }
 

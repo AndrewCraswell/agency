@@ -8,6 +8,7 @@ import { resourceChanges } from "../src/application/resourceChanges.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
 import { emptyOrganization } from "../src/domain/model.ts"
 import { createPost, newWorkspace } from "../src/domain/posts.ts"
+import { matchingEntries, searchEntries } from "../src/shell/search.ts"
 import { agency } from "./lifecycleSandbox.mjs"
 import { capture, sandbox } from "./view.mjs"
 
@@ -156,4 +157,52 @@ await test("large planner pages bound rendered rows, keep selection across pages
   await page.getByLabel("Search posts", { exact: true }).clear()
   await expect(select(1)).toBeChecked()
   await expect(page.getByText("2 selected", { exact: true })).toBeVisible()
+  await page.keyboard.press("Control+k")
+  const search = page.getByLabel("Search pages and work")
+  const dialog = page.getByRole("dialog")
+  await search.fill("Local bulletin")
+  const hits = dialog.getByRole("option").filter({ hasText: /^Local bulletin \d/ })
+  await expect(hits).toHaveCount(24)
+  await dialog.getByRole("option", { name: /Next results/ }).click()
+  await expect(hits).toHaveCount(24)
+  await expect(dialog.getByText("Local bulletin 25", { exact: true })).toBeVisible()
+  await expect(search).toBeFocused()
+  await expect(hits.first()).toHaveAttribute("aria-selected", "true")
+  await capture(page, "01.06-paged")
+  await page.keyboard.press("ArrowDown")
+  await expect(hits.nth(1)).toHaveAttribute("aria-selected", "true")
+  await dialog.getByRole("option", { name: /Next results/ }).click()
+  await expect(hits).toHaveCount(7)
+  await expect(dialog.getByRole("option", { name: /Next results/ })).toHaveCount(0)
+  await dialog.getByRole("option", { name: /Previous results/ }).click()
+  await expect(hits).toHaveCount(24)
+  await expect(search).toBeFocused()
+  await search.fill("Local bulletin 55")
+  await expect(hits).toHaveCount(1)
+  await search.press("Enter")
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Local bulletin 55")
+})
+
+await test("search finds late matches and rebuilds its index within the current membership scope", (t) => {
+  const data = emptyOrganization("Busy agency")
+  data.workspaces = Array.from({ length: 50 }, (_, i) => newWorkspace("Studio " + i))
+  data.posts = Array.from({ length: 5000 }, (_, i) =>
+    createPost("Text", data.workspaces[i % 50].id, "Café notice " + i, "A".repeat(500))
+  )
+  const last = data.posts.at(-1)
+  last.variants.LinkedIn = "Unique café reopening"
+  const start = performance.now()
+  const records = searchEntries(data)
+  const indexed = performance.now()
+  assert.equal(matchingEntries(records, "notice").length, 5000)
+  assert.equal(matchingEntries(records, "cafe reopening")[0].post.id, last.id)
+  assert.equal(matchingEntries(records, "cafe notice 4999")[0].post.id, last.id)
+  t.diagnostic(
+    `5,000 posts in 50 workspaces. Index ${(indexed - start).toFixed(1)} ms, three queries ${(performance.now() - indexed).toFixed(1)} ms.`
+  )
+  const session = { role: "Member", access: "Editor", workspaceId: data.workspaces[0].id }
+  const scoped = searchEntries(data, session)
+  assert.equal(matchingEntries(scoped, "notice").length, 100)
+  assert.equal(matchingEntries(scoped, "reopening").length, 0)
 })

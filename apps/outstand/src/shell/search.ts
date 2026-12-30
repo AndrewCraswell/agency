@@ -110,6 +110,7 @@ export function searchEntries(data: Organization, session?: Identity, directory?
   const titles = new Map<string, string>()
   const counts = new Map<string, { label: string; count: number }>()
   const records: SearchEntry[] = []
+  const scheduledDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" })
 
   for (const post of data.posts) {
     if (!visible(post.workspaceId) || !canOpen(editorFor(post), session)) {
@@ -122,7 +123,7 @@ export function searchEntries(data: Organization, session?: Identity, directory?
 
     const detail =
       post.status === "Scheduled" && Number.isFinite(date.valueOf())
-        ? "Scheduled for " + date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+        ? "Scheduled for " + scheduledDate.format(date)
         : post.status
 
     const labels = new Map(postLabels(post).map((label) => [normalize(label), label]))
@@ -241,43 +242,42 @@ export function searchEntries(data: Organization, session?: Identity, directory?
     }
   }
 
-  return records
+  return records.map((entry) => ({
+    ...entry,
+    searchTitle: normalize(entry.title),
+    searchText: normalize([entry.title, entry.subtitle, ...(entry.keywords ?? [])].join(" "))
+  }))
 }
 
-export function matchingEntries(records: SearchEntry[], term: string) {
+export function matchingEntries(records: ReturnType<typeof searchEntries>, term: string) {
   const query = normalize(term)
 
   if (query.startsWith("label:")) {
     return records.filter((item) => item.type === "post" && item.labels.includes(query.slice(6).trim()))
   }
 
-  const matches = records.filter((item) =>
-    matchesWords([item.title, item.subtitle, ...(item.keywords ?? [])].join(" "), query)
-  )
-
-  const best = new Map<SearchEntry["type"], SearchEntry>()
-
-  function titleScore(item: SearchEntry) {
-    const title = normalize(item.title)
-
-    if (title.startsWith(query)) {
-      return 2
-    }
-
-    return matchesWords(title, query) ? 1 : 0
-  }
+  const words = query.split(/\s+/)
+  const containsAll = (text: string) => words.every((word) => text.includes(word))
+  const matches = records.filter((item) => containsAll(item.searchText))
+  const best = new Map<SearchEntry["type"], { item: SearchEntry; score: number }>()
 
   for (const item of matches) {
     const previous = best.get(item.type)
 
-    if (!previous || titleScore(item) > titleScore(previous)) {
-      best.set(item.type, item)
+    if (previous?.score === 2) {
+      continue
+    }
+
+    const score = item.searchTitle.startsWith(query) ? 2 : Number(containsAll(item.searchTitle))
+
+    if (!previous || score > previous.score) {
+      best.set(item.type, { item, score })
     }
   }
 
-  const suggested = [...best.values()].sort((a, b) => titleScore(b) - titleScore(a))
+  const suggested = [...best.values()].sort((a, b) => b.score - a.score).map(({ item }) => item)
 
-  return [...suggested, ...matches.filter((item) => item !== best.get(item.type))]
+  return [...suggested, ...matches.filter((item) => item !== best.get(item.type)?.item)]
 }
 
 export function recentEntries(records: SearchEntry[], ids: string[], data: Organization, now: Date) {

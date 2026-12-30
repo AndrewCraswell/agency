@@ -4,6 +4,7 @@ import { commitFor } from "../../application/resourceChanges.ts"
 import { observations, organizations } from "../../db/schema.ts"
 import { accountObservation, type AccountObservation, type Observation } from "../../domain/analytics.ts"
 import { applyAnalytics } from "../../domain/measurements.ts"
+import { publishedOn } from "../../domain/scheduling.ts"
 import { accountFor } from "./accountSource.server.ts"
 import { organizationRepository } from "./organizationRepository.server.ts"
 import { prepared } from "./prepared.server.ts"
@@ -89,7 +90,9 @@ export async function ingest(db: D1Database, organizationId: string, payload: st
     selected: ["posts", "metrics"]
   }).open("", false)
 
-  if (state.document.posts[0]?.status !== "Published") {
+  const current = state.document.posts[0]
+
+  if (!current || !publishedOn(current, channel)) {
     return []
   }
 

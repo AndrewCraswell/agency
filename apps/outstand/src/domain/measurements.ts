@@ -1,5 +1,6 @@
 import { measurements, type Observation, type AnalyticsSync } from "./analytics.ts"
 import type { Organization } from "./model"
+import { publishedOn } from "./scheduling.ts"
 
 type Metric = Organization["metrics"][number]
 
@@ -58,10 +59,8 @@ export function applyAnalytics(
       !matches(row) ||
       !post ||
       post.workspaceId !== row.workspaceId ||
-      post.status !== "Published" ||
-      !post.channels.includes(row.channel) ||
       !post.date ||
-      post.delivery?.[row.channel]?.status === "Failed"
+      !publishedOn(post, row.channel)
     ) {
       return { error: prefix + "Choose a published post for this client and channel." }
     }

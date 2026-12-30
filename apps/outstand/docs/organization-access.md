@@ -25,6 +25,8 @@ Reviewers see the channel versions assigned to them. A request for changes retur
 
 ## Manage connected accounts
 
+In the sample, choose **Google Business** and **Preview locations**. Check the address under each branch name. Press Space to toggle the focused location. **Save** remembers the selection for this workspace without connecting an account. **Cancel** discards the changes.
+
 Each organization can connect accounts for its own workspaces. The [local simulator](simulation.md) ignores provider credentials and stores simulated accounts separately from the connected database.
 
 1. In **Accounts**, select the workspace. Choose **Connect an account**, then **I’ll sign in** and a platform. When only one requested platform is missing, the chooser suggests it. To have the client sign in, use **Ask the client** or **Request access**.
