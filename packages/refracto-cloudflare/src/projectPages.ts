@@ -444,10 +444,11 @@ export function openProject(options: ProjectOptions): ProjectPages {
     const view = await chooseView(request, reviewer, first)
     const source = openSource(reviewer, view, doLater)
 
-    const loadRun = async (id: string) => {
-      const run = await source.loadRun(id)
+    /** Reads a run again when its pull request turns out to be closed. */
+    const loadOpen = async <Run extends Parameters<typeof toOpenRun>[0]>(load: () => Promise<Run | null>) => {
+      const run = await load()
 
-      return run && (await closed.correct(reviewer, toOpenRun(run))) ? source.loadRun(id) : run
+      return run && (await closed.correct(reviewer, toOpenRun(run))) ? load() : run
     }
 
     const loadSavedRun = async (id: string) => {
@@ -472,7 +473,8 @@ export function openProject(options: ProjectOptions): ProjectPages {
         ...findPeople?.(reviewer, describePerson(reviewer)),
         ...manualRuns({ project, repository, host, access, runs, describeAuthor: view.describeAuthor }, reviewer),
         ...projectChecks({ id, project, repository, folder, host, access }, reviewer),
-        loadRun,
+        loadRun: (id) => loadOpen(() => source.loadRun(id)),
+        loadRunOverview: (id) => loadOpen(() => source.loadRunOverview(id)),
         loadSavedRun,
         async submitReview(id, submission) {
           await checkRun(reviewer, id)

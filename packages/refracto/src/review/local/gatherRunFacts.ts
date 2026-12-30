@@ -1,13 +1,8 @@
+import type { ComponentLine, EnvironmentChange, FirstComponentLine, StoryLine } from "../../contracts/runLines.ts"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
-import { countEnvironmentChange, type EnvironmentChange } from "../../engine/environmentChange.ts"
+import { countEnvironmentChange } from "../../engine/environmentChange.ts"
 import { isFirstRun } from "../../engine/firstRun.ts"
-import {
-  gatherFirstComponents,
-  gatherNotCapturedComponents,
-  type ComponentLine,
-  type FirstComponentLine,
-  type StoryLine
-} from "./storyLine.ts"
+import { gatherFirstComponents, gatherNotCapturedComponents } from "./storyLine.ts"
 
 /** What to know about all stories of a run, and that no decision changes. */
 export interface RunFacts {

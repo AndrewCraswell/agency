@@ -1,8 +1,11 @@
+import { omit } from "es-toolkit"
 import type { StartedRun } from "../../contracts/startedRun.ts"
 import { isOnMain } from "../../engine/mainBranch.ts"
-import type { RunDetails } from "../model.ts"
+import type { RunDetails, RunOverview } from "../model.ts"
 import { describePerson } from "./describePerson.ts"
 import { describeCommit, titleOf } from "./describeRun.ts"
+import { nameSeen } from "./readyDecisions.ts"
+import { noStories } from "./storyStates.ts"
 
 /** Longer than any run takes. A machine that broke down can't say that its run has stopped. */
 export const LONGEST_RUN_MS = 2 * 60 * 60_000
@@ -46,3 +49,14 @@ export function describeStartedRun(run: StartedRun): Omit<RunDetails, "storybook
     isFirst: false
   }
 }
+
+/** The same for a review that reads its stories in parts. */
+export const describeStartedOverview = (run: StartedRun): Omit<RunOverview, "storybook"> => ({
+  ...omit(describeStartedRun(run), ["changes", "isFirst", "notCaptured", "preview"]),
+  groups: noStories(),
+  readyCount: 0,
+  heldByIssuesCount: 0,
+  seen: nameSeen(run, { version: "", isOwnView: false, isWaiting: false }),
+  notCaptured: null,
+  firstComponentCount: null
+})

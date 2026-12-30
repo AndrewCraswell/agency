@@ -1,6 +1,7 @@
 import type { RunSummary } from "../../../review/model.ts"
+import { isWaiting } from "../../../review/storyGroups.ts"
 import { EMPTY_DRAFT, useDrafts } from "../state/drafts.ts"
-import { countWithDraft, isWaiting } from "../state/review.ts"
+import { countWithDraft } from "../state/review.ts"
 import { usePageLink } from "./usePageLink.ts"
 
 /** Says how far a review is, and leads to it, at the next screenshot to decide on. */

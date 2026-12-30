@@ -3,6 +3,9 @@ import type { Box, Issue, IssueLevel, IssueState, Standard } from "../model.ts"
 import { isOpenIssue } from "../verdicts.ts"
 import { describeRule } from "./rules.ts"
 
+/** The ID of the issue that a story has when its check didn’t finish. */
+export const FAILED_CHECK = "check"
+
 interface FoundIssue {
   violation: Violation
   canAccept: boolean
@@ -135,7 +138,7 @@ export function readStandard(tags: Violation["tags"]): Standard {
 
 function describeFailedCheck(checks: readonly { mode: string; message: string }[]): Omit<Issue, "number"> {
   return {
-    id: "check",
+    id: FAILED_CHECK,
     title: "The accessibility check didn’t finish",
     rule: "axe-core",
     level: "Serious",

@@ -1,3 +1,4 @@
+import type { ComponentLine, FirstComponentLine, LinePicture, StoryLine } from "../../contracts/runLines.ts"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import { findComponentId } from "../findComponentId.ts"
 import { leadShot } from "../leadShot.ts"
@@ -5,33 +6,6 @@ import type { Picture } from "../model.ts"
 import { describeChange } from "./describeChanges.ts"
 import { measureChange } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
-
-/** A picture in a list. Its mode says which color is behind it. */
-export interface LinePicture extends Pick<Picture, "content" | "ignored" | "page"> {
-  /** The hash of the image. */
-  image: string
-  mode: string
-  /** Left out when the run doesn't know it. */
-  size?: readonly [width: number, height: number]
-}
-
-/** What lists and searches show of a story that someone can look at. No decision changes it. */
-export interface StoryLine {
-  id: string
-  /** The name of the story. */
-  name: string
-  component: string
-  /** The component's group. */
-  group: string
-  /** The picture that stands for the story. Only a flaky mark can change which one that is. */
-  picture: LinePicture | null
-  /** How much changed. A list shows the largest changes first. */
-  size: number
-  /** The issues that are new until someone ignores them, each with the modes that have it. */
-  newIssues?: Readonly<Record<string, readonly string[]>>
-  /** The rules that the story already broke before. */
-  knownIssues?: readonly string[]
-}
 
 const NO_MODES: ReadonlySet<string> = new Set()
 
@@ -98,22 +72,6 @@ const listKnownRules = (story: readonly StoryResult[]): readonly string[] => [
     )
   )
 ]
-
-/** A component in a list of a whole run. */
-export interface ComponentLine {
-  id: string
-  name: string
-  stories: number
-}
-
-/** A component of a project's first pictures. */
-export interface FirstComponentLine extends Omit<ComponentLine, "id"> {
-  group: string
-  /** The story to open. */
-  storyId: string
-  /** The picture of that story. */
-  picture: LinePicture | null
-}
 
 /**
  * Lists the components of a project's first pictures by name. Components with the same name are one. The first story with a

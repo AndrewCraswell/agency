@@ -8,6 +8,7 @@ import type { ListedRepository, RepositoryAccount } from "../contracts/repositor
 import type { Box } from "../contracts/runRecord.ts"
 import type { FoundStorybook } from "./findStorybooks.ts"
 import type { RefusalReason } from "./reviewRefused.ts"
+import type { Block, ReviewGroupId } from "./storyGroups.ts"
 
 export type { Box, ListedRepository }
 
@@ -889,6 +890,75 @@ export interface RunDetails extends RunSummary {
   isFirst: boolean
 }
 
+/** What a review of a run starts with. It stays small, because the stories come in parts. */
+export interface RunOverview extends Omit<RunDetails, "changes" | "isFirst" | "notCaptured" | "preview"> {
+  /** How many stories each part of the list has. */
+  groups: Readonly<Record<ReviewGroupId, number>>
+  /** How many screenshots nothing holds up. */
+  readyCount: number
+  /** How many more could be approved by ignoring their new issues. */
+  heldByIssuesCount: number
+  /** Names what there is to see. Whoever approves everything that is ready sends it along. */
+  seen: string
+  /** Null when the run captured every story. */
+  notCaptured: { since: string | null; componentCount: number } | null
+  /** How many components a project's first pictures have. Null for any other run. */
+  firstComponentCount: number | null
+}
+
+/** A story in the list of a review. */
+export interface StoryRow extends Pick<Change, "id" | "kind" | "subtitle" | "title"> {
+  group: ReviewGroupId
+  /** The picture that stands for it. */
+  picture: Picture | null
+  verdict: Verdict | null
+  /** What holds up the first of its screenshots that waits. */
+  block: Block | null
+  /** The screenshots that wait for a decision, by the ID of their mode. */
+  waiting: readonly string[]
+  /** Those of them that nothing holds up. */
+  ready: readonly string[]
+}
+
+export interface StorySearch {
+  /** Only this part of the list. Without it, the parts come one after the other. */
+  group?: ReviewGroupId | undefined
+  /** A part of the name of the component or of the story. */
+  text: string
+  /** How many stories to leave out. This needs a group. */
+  from: number
+  count: number
+}
+
+export interface FoundStories {
+  /** How many stories match in each part of the list, whatever the group is. */
+  groups: Readonly<Record<ReviewGroupId, number>>
+  stories: readonly StoryRow[]
+}
+
+/** A part of a list, by the place of its first item. */
+export interface ListPart {
+  from: number
+  count: number
+}
+
+/** A component of a project's first pictures. */
+export interface FirstComponent {
+  name: string
+  kind: string
+  storyCount: number
+  /** The story to open, and its picture. */
+  storyId: string
+  picture: Picture | null
+}
+
+/** A component with stories that a run left out. */
+export interface NotCapturedComponent {
+  id: string
+  name: string
+  storyCount: number
+}
+
 export interface ComponentReference {
   id: string
   name: string
@@ -1138,6 +1208,19 @@ export interface SearchResults {
   isElsewhere: boolean
 }
 
+/**
+ * Approves everything that nothing held up in the run that someone opened. What is ready since then stays open. That
+ * includes a screenshot whose last issue the same review ignores, so it needs a verdict of its own.
+ */
+export interface ReadyApproval {
+  /** The `seen` of the run that they opened. */
+  seen: string
+  /** Screenshots to leave open all the same, as the IDs of their modes by story. */
+  leavesOpen?: Readonly<Record<string, readonly string[]>> | undefined
+  /** Also approves screenshots that only new issues hold up, and ignores those issues for this reason. */
+  ignoresIssuesWith?: string | undefined
+}
+
 /** Everything a reviewer sends when they finish a run. */
 export interface ReviewSubmission {
   /** What was decided about each screenshot, by change ID and then shot ID. */
@@ -1146,6 +1229,8 @@ export interface ReviewSubmission {
   acceptedIssues: Readonly<Record<string, Readonly<Record<string, string>>>>
   /** Records the stories that fail, so that they block nobody. Only the first pictures of a project can have that. */
   acceptsFailures?: boolean
+  /** Approves all other screenshots that were ready. The decisions above come first. */
+  approvesReady?: ReadyApproval | undefined
   note: string
   /** Everyone the note mentions. */
   mentions?: readonly Mention[]

@@ -13,13 +13,13 @@ import {
 } from "../../engine/gate.ts"
 import { headOf, readChanges, readSlices } from "../../slicedRun.ts"
 import type { Change, Picture, Shot, StoryFailure, TestResult, TestDetails, TestStep, Verdict } from "../model.ts"
-import { canBeFlaky } from "../verdicts.ts"
+import { canBeFlaky, type DecidableChange, type DecidableShot } from "../verdicts.ts"
 import { describeIssues } from "./describeIssues.ts"
 import { backgroundOf, describeModeOf } from "./describeMode.ts"
 import { describeStory } from "./describeStory.ts"
-import { findPictures } from "./findPictures.ts"
+import { findLooks, findPictures } from "./findPictures.ts"
 import { findContent, frameContent } from "./frameContent.ts"
-import { isUncompared } from "./isUncompared.ts"
+import { isUncompared, lacksPicture } from "./isUncompared.ts"
 import type { FindPicture } from "./pictures.ts"
 
 const REVIEW_PARTS = ["image", "violations"] as const
@@ -59,6 +59,9 @@ const SHOWN: readonly IsWanted[] = [
   (results) => !isChanged(results) && !results.some(isSetAside) && results.some(hasKnownFailure)
 ]
 
+/** Whether a review shows a story. */
+export const isShown: IsWanted = (results) => SHOWN.some((isWanted) => isWanted(results))
+
 /** Describes every story that a review shows, one slice of the run after the other. */
 export async function* listChanges(run: SlicedRun, findPicture: FindPicture): AsyncGenerator<Change, void> {
   const shown = showRun(run)
@@ -74,13 +77,14 @@ export async function* listChanges(run: SlicedRun, findPicture: FindPicture): As
   }
 }
 
+/** Enough to find a story with a check in almost every run. One story isn't worth reading a large run for. */
+const FEW_SLICES = 4
+
 /** Describes one story, when a review shows it. */
 export async function findChange(run: SlicedRun, storyId: string, findPicture: FindPicture): Promise<Change | null> {
   const results = await findStory(run, storyId)
 
-  return results && SHOWN.some((isWanted) => isWanted(results))
-    ? describeChange(showRun(run), results, findPicture)
-    : null
+  return results && isShown(results) ? describeChange(showRun(run, FEW_SLICES), results, findPicture) : null
 }
 
 /** Finds the results of one story. Null when the run doesn't have it. */
@@ -104,9 +108,9 @@ export interface ShownRun {
   findCheckedModes(this: void): Promise<ReadonlySet<string>>
 }
 
-export const showRun = (run: SlicedRun): ShownRun => ({
+export const showRun = (run: SlicedRun, mostSlices = Infinity): ShownRun => ({
   head: headOf(run),
-  findCheckedModes: once(() => findCheckedModes(run))
+  findCheckedModes: once(() => findCheckedModes(run, mostSlices))
 })
 
 export function listStories(run: Pick<RunRecord, "results">): StoryResult[][] {
@@ -120,6 +124,53 @@ export function isChange(result: StoryResult): boolean {
   )
 }
 
+/** What there is to decide about a story, without looking for its pictures. */
+export function describeDecisions(
+  { missingPictures, review }: Pick<RunRecord, "missingPictures" | "review">,
+  results: readonly StoryResult[]
+): DecidableChange {
+  const missing = new Set(missingPictures)
+  const shots = results.map((result) => describeDecision({ review }, result, lacksPicture(result, missing)))
+
+  return { ...decideTogether(results, shots), shots, issues: describeIssues(results) }
+}
+
+/** What one mode has to do with the others. */
+function decideTogether(results: readonly StoryResult[], shots: readonly DecidableShot[]) {
+  const newFailures = results.filter((result) => result.outcome.status === "failed" && !hasKnownFailure(result))
+  const failures = newFailures.length > 0 ? newFailures : results.filter(hasKnownFailure)
+
+  // Another branch can add a mode without the mark. When that one needs a review, so does the story, until someone marks it.
+  const hasUnmarkedChange = results.some(
+    (result, index) => isChange(result) && !result.isFlaky && canBeFlaky(shots[index]!)
+  )
+
+  return {
+    id: results[0]!.storyId,
+    needsDecision: results.some((result) => isChange(result) || isSetAside(result)),
+    failsOnMain: newFailures.length === 0 && failures.length > 0,
+    failure: describeFailure(failures),
+    flaky: results.some(({ isFlaky }) => isFlaky) && !hasUnmarkedChange ? { evidence: null } : null
+  }
+}
+
+function describeDecision(
+  run: Pick<RunRecord, "review">,
+  result: StoryResult,
+  cannotCompare: boolean
+): Required<DecidableShot> {
+  return {
+    id: result.mode,
+    isUncompared: cannotCompare,
+    // A story that failed right after a browser upgrade has no `before`. Its mark still says that it was approved earlier.
+    isNew: findLooks(result).before === null && !result.isFlaky,
+    isRemoved: result.outcome.status === "removed",
+    toDecide: findSubject(result),
+    verdict: findVerdict(run, result),
+    hasFailed: result.outcome.status === "failed"
+  }
+}
+
 /** Describes one story in all its modes, and what there is to decide in each. */
 export async function describeChange(
   run: ShownRun,
@@ -129,31 +180,19 @@ export async function describeChange(
   const first = results[0]!
   const { component, kind } = describeStory(first)
   const changes = results.filter(isChange)
-  const newFailures = results.filter((result) => result.outcome.status === "failed" && !hasKnownFailure(result))
-  const knownFailures = results.filter(hasKnownFailure)
-  const failsOnMain = newFailures.length === 0 && knownFailures.length > 0
-  const failures = failsOnMain ? knownFailures : newFailures
   const shots = await Promise.all(results.map((result) => describeShot(run, result, findPicture)))
-
-  // Another branch can add a mode without the mark. When that one needs a review, so does the story, until someone marks it.
-  const hasUnmarkedChange = results.some(
-    (result, index) => isChange(result) && !result.isFlaky && canBeFlaky(shots[index]!)
-  )
+  const together = decideTogether(results, shots)
 
   return {
-    id: first.storyId,
+    ...together,
     title: component,
     subtitle: first.name,
     kind,
-    status: describeStatus(failsOnMain && changes.length > 0 ? changes : results),
+    status: describeStatus(together.failsOnMain && changes.length > 0 ? changes : results),
     shots,
     size: null,
     spread: null,
     issues: describeIssues(results),
-    needsDecision: changes.length > 0 || results.some(isSetAside),
-    failsOnMain,
-    failure: describeFailure(failures),
-    flaky: results.some(({ isFlaky }) => isFlaky) && !hasUnmarkedChange ? { evidence: null } : null,
     isUnstable: results.some(
       ({ outcome }) =>
         outcome.status === "captured" && outcome.visual.status !== "unchanged" && outcome.visual.unstable === true
@@ -214,7 +253,7 @@ async function describeShot(run: ShownRun, result: StoryResult, findPicture: Fin
   const show = (picture: Picture | null) => picture && { ...picture, content }
 
   return {
-    id: result.mode,
+    ...describeDecision(head, result, cannotCompare),
     storyId: result.storyId,
     file: result.file,
     ...describeModeOf(head, result),
@@ -223,15 +262,8 @@ async function describeShot(run: ShownRun, result: StoryResult, findPicture: Fin
     after: show(whole.after),
     ...(ignored.length > 0 && { compared: { before: show(compared.before), after: show(compared.after) } }),
     isBeforeMissing: hasBefore && compared.before === null,
-    isUncompared: cannotCompare,
-    // A story that failed right after a browser upgrade has no `before`. Its mark still says that it was approved earlier.
-    isNew: !hasBefore && !result.isFlaky,
-    isRemoved: result.outcome.status === "removed",
     isChanged: comparison?.status !== "same",
-    toDecide: findSubject(result),
-    verdict: findVerdict(head, result),
     isFromEarlierRun: result.unchangedSince !== undefined,
-    hasFailed: result.outcome.status === "failed",
     percent: describePercent(comparison),
     areas,
     styles: null,
@@ -260,16 +292,25 @@ async function findCheckOff(run: ShownRun, result: StoryResult): Promise<Shot["c
   return (await run.findCheckedModes()).has(result.mode) ? "story" : "unknown"
 }
 
-async function findCheckedModes(run: SlicedRun): Promise<ReadonlySet<string>> {
+async function findCheckedModes(run: SlicedRun, mostSlices: number): Promise<ReadonlySet<string>> {
   const all = Object.keys(headOf(run).modes)
   const found = new Set<string>()
+  let count = 0
 
-  for await (const [{ results }] of readChanges(run)) {
+  async function* readFrom() {
+    // These show what the settled stories are like, so they usually have all modes already.
+    yield* run.saved.readExamples()
+    yield* run.saved.readChanges()
+  }
+
+  for await (const { results } of readFrom()) {
     results
       .filter((result) => result.outcome.status === "captured" && !isCheckOff(result))
       .forEach(({ mode }) => found.add(mode))
 
-    if (all.every((mode) => found.has(mode))) {
+    count += 1
+
+    if (count >= mostSlices || all.every((mode) => found.has(mode))) {
       break
     }
   }

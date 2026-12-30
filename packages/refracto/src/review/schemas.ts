@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { readDomain } from "./organizationDomains.ts"
 import { MOST_PICTURES } from "./source.ts"
+import { REVIEW_GROUPS } from "./storyGroups.ts"
 
 /** Large enough for a screenshot of a whole desktop. */
 export const MOST_PICTURE_CHARACTERS = 8_000_000
@@ -46,10 +47,31 @@ export const runSearchSchema = z.strictObject({
   state: z.array(z.enum(["capturing", "review", "replaced", "closed", "unchanged", "rejected", "approved", "failed"]))
 })
 
+/** More than a screen can show at once. */
+const MOST_ROWS = 200
+
+const partFields = {
+  from: z.coerce.number().int().min(0).default(0),
+  count: z.coerce.number().int().min(1).max(MOST_ROWS).default(MOST_ROWS)
+}
+
+export const listPartSchema = z.object(partFields)
+
+export const storySearchSchema = z
+  .object({ ...partFields, group: z.enum(REVIEW_GROUPS).optional(), text: z.string().default("") })
+  .refine(({ from, group }) => from === 0 || group !== undefined, "Only one group at a time has a second page.")
+
 export const submissionSchema = z.object({
   verdicts: z.record(z.string(), z.record(z.string(), z.enum(["approved", "rejected"]))),
   acceptedIssues: z.record(z.string(), z.record(z.string(), z.string())),
   acceptsFailures: z.boolean().optional(),
+  approvesReady: z
+    .object({
+      seen: z.string(),
+      leavesOpen: z.record(z.string(), z.array(z.string())).optional(),
+      ignoresIssuesWith: z.string().min(1).optional()
+    })
+    .optional(),
   note: z.string(),
   mentions: z.array(mentionSchema).optional()
 })

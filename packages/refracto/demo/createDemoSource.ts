@@ -31,6 +31,7 @@ import { demoOrganizations } from "./demoOrganizations.ts"
 import { createDemoMembers, createDemoPeople } from "./demoPeople.ts"
 import { createDemoProjects } from "./demoProjects.ts"
 import { createDemoReviewers } from "./demoReviewers.ts"
+import { demoRunParts, nameReady } from "./demoRunParts.ts"
 import { createDemoSettings } from "./demoSettings.ts"
 import { createDemoTeams, type PlacedProject } from "./demoTeams.ts"
 import type { DemoChange, DemoShot, DemoIssue, DemoRun, DemoComponent, DemoNotice } from "./fixtures.ts"
@@ -329,6 +330,16 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
     )
 
   /** Stories have the names that runs show, such as "in a form". */
+  async function loadRun(id: string): Promise<RunDetails | null> {
+    if (id === FIRST_RUN) {
+      return toNow(firstPictures.load())
+    }
+
+    const run = runs.find((candidate) => candidate.id === id)
+
+    return run ? toNow(describe(run)) : null
+  }
+
   function describeStories(): StoryOutline[] {
     const inReview = runs.filter(({ outcome }) => outcome === "review").toReversed()
     const names = new Map(runs.flatMap(({ changes }) => changes.map(({ id, subtitle }) => [id, subtitle] as const)))
@@ -394,15 +405,8 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
         : access
     },
     loadLastSteps: firstPictures.loadLastSteps,
-    async loadRun(id) {
-      if (id === FIRST_RUN) {
-        return toNow(firstPictures.load())
-      }
-
-      const run = runs.find((candidate) => candidate.id === id)
-
-      return run ? toNow(describe(run)) : null
-    },
+    loadRun,
+    ...demoRunParts(loadRun),
     listComponents: async () => toNow(components.map(summarizeComponent)),
     async loadComponent(id) {
       const component = components.find((candidate) => candidate.id === id)
@@ -478,7 +482,7 @@ export function createDemoSource({ isCrowded = false }: DemoOptions = {}): Revie
 
       const run = findRun(runId)
       refuseReplaced(runId)
-      run.changes = applySubmission(run.changes, submission)
+      run.changes = applySubmission(run.changes, nameReady(describe(run).changes, submission))
       const hasRejected = run.changes.some(({ shots }) => shots.some(({ verdict }) => verdict === "rejected"))
       const verdict = hasRejected ? "rejected" : "approved"
       reviewers.answer(runId, project.me.id, verdict)

@@ -9,6 +9,15 @@ import type {
   Verdict
 } from "../../../review/model.ts"
 import {
+  findBlock,
+  groupOf,
+  isSetAside,
+  REVIEW_GROUPS,
+  verdictOf,
+  type Block,
+  type ReviewGroupId
+} from "../../../review/storyGroups.ts"
+import {
   countScreenshots,
   isShotWaiting,
   listScreenshots,
@@ -23,16 +32,7 @@ import { keepMentioned } from "../../shared/components/MentionText/MentionText.u
 import { useAttempt } from "../../shared/hooks/useAttempt.ts"
 import { useMyAnswer } from "../../shared/hooks/useMyAnswer.ts"
 import { EMPTY_DRAFT, useDrafts, type Draft } from "../../shared/state/drafts.ts"
-import {
-  canReject,
-  findBlock,
-  firstShot,
-  groupOf,
-  isSetAside,
-  verdictOf,
-  type Block,
-  type ReviewGroupId
-} from "../../shared/state/review.ts"
+import { canReject, firstShot } from "../../shared/state/review.ts"
 
 export interface ReviewGroup {
   id: ReviewGroupId
@@ -40,14 +40,13 @@ export interface ReviewGroup {
   changes: readonly Change[]
 }
 
-/** The same order in the list and for the keyboard. */
-const GROUPS: readonly { id: ReviewGroupId; label: string }[] = [
-  { id: "attention", label: "Needs attention" },
-  { id: "change", label: "Changes" },
-  { id: "flaky", label: "Flaky, set aside" },
-  { id: "known", label: "Already failing on main" },
-  { id: "done", label: "Reviewed" }
-]
+const GROUP_LABELS: Readonly<Record<ReviewGroupId, string>> = {
+  attention: "Needs attention",
+  change: "Changes",
+  flaky: "Flaky, set aside",
+  known: "Already failing on main",
+  done: "Reviewed"
+}
 
 const COMMENT_BLOCK: Block = {
   reason: "A comment has to be resolved first",
@@ -107,10 +106,10 @@ export function useReview(run: RunDetails) {
 
   const byGroup: Partial<Record<ReviewGroupId, readonly Change[]>> = groupBy([...run.changes], findGroup)
 
-  const groups: ReviewGroup[] = GROUPS.flatMap((group) => {
-    const changes = byGroup[group.id]
+  const groups: ReviewGroup[] = REVIEW_GROUPS.flatMap((id) => {
+    const changes = byGroup[id]
 
-    return changes ? [{ ...group, changes }] : []
+    return changes ? [{ id, label: GROUP_LABELS[id], changes }] : []
   })
 
   /** Changes the draft, and counts again for the lists that show this run without its stories. */

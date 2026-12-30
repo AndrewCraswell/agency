@@ -1,4 +1,5 @@
 import type { BlobStore } from "../../contracts/blobStore.ts"
+import type { LinePicture } from "../../contracts/runLines.ts"
 import type { RunRecord } from "../../contracts/runRecord.ts"
 import { PNG_HEADER_BYTES, readPngSize } from "../../pngSize.ts"
 import { PREVIEW_WIDTH, PREVIEWS } from "../../preview.ts"
@@ -7,8 +8,12 @@ import type { Picture } from "../model.ts"
 /** Turns the hash of a stored image into a picture that the app can show. */
 export type FindPicture = (hash: string, background: string) => Promise<Picture | null>
 
+/** Turns the picture of a line into one that the app can show. The line already says how large it is. */
+export type ShowPicture = (picture: LinePicture, background: string) => Promise<Picture | null>
+
 export interface PictureFinder {
   find: FindPicture
+  show: ShowPicture
   /** Saves looking at the pictures that the run already knows about. */
   learnSizes(this: void, run: Pick<RunRecord, "missingPictures" | "pictureSizes">): void
 }
@@ -62,19 +67,28 @@ export function createPictureFinder(blobs: BlobStore, address = ""): PictureFind
     return size
   }
 
-  return {
-    async find(hash, background) {
-      const size = await findSize(hash)
+  const describe = (hash: string, size: Size, background: string): Picture => ({
+    url: `${address}/api/pictures/${hash}`,
+    ...(blobs.previews && size.width > PREVIEW_WIDTH && { previewUrl: `${address}${PREVIEWS}${hash}` }),
+    ...size,
+    scale: 1,
+    background
+  })
 
-      return (
-        size && {
-          url: `${address}/api/pictures/${hash}`,
-          ...(blobs.previews && size.width > PREVIEW_WIDTH && { previewUrl: `${address}${PREVIEWS}${hash}` }),
-          ...size,
-          scale: 1,
-          background
-        }
-      )
+  async function find(hash: string, background: string): Promise<Picture | null> {
+    const size = await findSize(hash)
+
+    return size && describe(hash, size, background)
+  }
+
+  return {
+    find,
+    async show({ content, ignored, image, page, size }, background) {
+      const picture = size
+        ? describe(image, { width: size[0], height: size[1] }, background)
+        : await find(image, background)
+
+      return picture && { ...picture, ...(content && { content }), ...(ignored && { ignored }), ...(page && { page }) }
     },
     learnSizes({ missingPictures = [], pictureSizes = {} }) {
       for (const [hash, [width, height]] of Object.entries(pictureSizes)) {

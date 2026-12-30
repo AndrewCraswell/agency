@@ -6,6 +6,7 @@ import type {
   Approver,
   AccessibilityOverview,
   Branch,
+  Change,
   CommentPlace,
   OrganizationChange,
   OrganizationDetails,
@@ -19,13 +20,17 @@ import type {
   ComponentSummary,
   Conversation,
   EmailSettings,
+  FirstComponent,
   FirstRun,
+  FoundStories,
   LastSteps,
+  ListPart,
   FoundProject,
   FoundTeam,
   Mention,
   NewOrganizationOptions,
   NewProjectOptions,
+  NotCapturedComponent,
   NoticePage,
   OpensTo,
   PeopleGroupDetails,
@@ -49,10 +54,12 @@ import type {
   RunAgainResult,
   RunDetails,
   RunOutcome,
+  RunOverview,
   RunSummary,
   SomeoneDetails,
   StartRunResult,
   StoryOutline,
+  StorySearch,
   TeamApproval,
   TeamDetails,
   TeamMember
@@ -278,6 +285,15 @@ export interface ReviewSource {
   /** The newest first. */
   listRuns(): Promise<readonly RunSummary[]>
   loadRun(id: string): Promise<RunDetails | null>
+  /** The same without its stories. The functions below read those in parts, so that this is quick for a run of any size. */
+  loadRunOverview(id: string): Promise<RunOverview | null>
+  /** Lists stories in the order that people review them. Null when there is no such run, or when it has no results yet. */
+  listRunStories(id: string, search: StorySearch): Promise<FoundStories | null>
+  loadRunStory(id: string, storyId: string): Promise<Change | null>
+  /** Lists the components of a project's first pictures by name. */
+  listFirstComponents(id: string, part: ListPart): Promise<readonly FirstComponent[] | null>
+  /** Lists the components with stories that the run left out by name. */
+  listNotCaptured(id: string, part: ListPart): Promise<readonly NotCapturedComponent[] | null>
   /** Finds older runs, too. */
   findRuns(search: RunSearch): Promise<FoundRuns>
   loadSavedRun(id: string): Promise<SavedRun | null>

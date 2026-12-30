@@ -2,20 +2,11 @@ import { mapValues } from "es-toolkit"
 import { describe, expect, it } from "vite-plus/test"
 import { leadShot } from "../../../review/leadShot.ts"
 import type { Change, Shot, Verdict } from "../../../review/model.ts"
+import { findBlock, groupOf, isSetAside, isWaiting, verdictOf } from "../../../review/storyGroups.ts"
 import { isOpenIssue, listScreenshots, NO_DECISIONS, type Decisions } from "../../../review/verdicts.ts"
 import { sampleChange, sampleRun } from "../../testing/samples.ts"
 import { EMPTY_DRAFT } from "./drafts.ts"
-import {
-  canReject,
-  countWithDraft,
-  findBlock,
-  findNext,
-  firstShot,
-  groupOf,
-  isSetAside,
-  isWaiting,
-  verdictOf
-} from "./review.ts"
+import { canReject, countWithDraft, findNext, firstShot } from "./review.ts"
 
 const failed = sampleChange("dialog--default")
 const withIssues = sampleChange("button--form")

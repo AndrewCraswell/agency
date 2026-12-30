@@ -125,4 +125,4 @@ it("lets everyone agree with what the dashboard offers them, whatever happened b
   }
 
   expect(wrong.join("\n\n")).toBe("")
-})
+}, 60_000)

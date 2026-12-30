@@ -2,37 +2,40 @@ import { omit, pick } from "es-toolkit"
 import type { RunRecord } from "../../contracts/runRecord.ts"
 import type { SlicedRun } from "../../contracts/slicedRun.ts"
 import { withoutHeldApprovals } from "../../engine/decisions.ts"
-import { gatherFirstRun } from "../../engine/firstRun.ts"
+import { isOnMain } from "../../engine/mainBranch.ts"
 import { isDecided } from "../../engine/ownDecisions.ts"
-import { isSettled } from "../../settledStories.ts"
-import { changeSlices, gatherChanges, headOf, perSlice, seeing, type Gatherer } from "../../slicedRun.ts"
+import { changeSlices, everySlice, headOf, readKinds, someSlice } from "../../slicedRun.ts"
 import type { RunBrief, RunView } from "../briefStore.ts"
-import { describeStopped, gatherStopped } from "./describeAccessibility.ts"
-import { listStories, showRun } from "./describeChanges.ts"
-import { describeView, gatherNote, gatherView, type FoundView } from "./describeRun.ts"
-import { countOpenIssues } from "./findOpenViolations.ts"
+import { describeStopped } from "./describeAccessibility.ts"
+import { showRun } from "./describeChanges.ts"
+import { FAILED_CHECK } from "./describeIssues.ts"
+import { describeNote, describeView } from "./describeRun.ts"
+import { isWaiting } from "./findReplacedRuns.ts"
 import { gatherApprovals } from "./listPastApprovers.ts"
 import type { FindPicture } from "./pictures.ts"
+import { readViews, type LineGatherer } from "./readViews.ts"
 import { viewRunAs } from "./showOwnDecisions.ts"
+import { knowStates } from "./storyStates.ts"
 
-/** Works out once what every list needs of a run, whoever is looking. It reads the results only once. */
+/** Works out once what every list needs of a run, whoever is looking. It only reads the results of the few stories to show. */
 export async function briefRun(run: SlicedRun, findPicture: FindPicture): Promise<RunBrief> {
   const head = headOf(run)
   const { answers } = head
-  const shown = showRun(run)
-
-  const approved = perSlice(takeOutHeld)
-  const everyone = gatherView()
-  const own = gatherOwnViews(head)
-  const stopped = seeing(approved, gatherStopped())
-  const issueCount = seeing(approved, gatherIssueCount(run.saved.countSettledIssues()))
-  const isApproved = seeing(approved, gatherIsApproved())
+  const approved = toApprovedState(run)
+  const issues = countIssues(approved)
+  const stopped = countStopped(approved)
+  const own = await listOwnViews(run)
   const approvals = gatherApprovals(head)
-  const note = gatherNote(head)
-  const first = gatherFirstRun()
-  await gatherChanges(run, [everyone, own, stopped, issueCount, isApproved, approvals, note, first])
-  const ownViews = own.finish()
-  const describe = (view: FoundView) => describeView(view, shown, findPicture)
+
+  for await (const [slice] of readKinds(run)) {
+    approvals.add(slice)
+  }
+
+  const ownRuns = own ? [own.others, ...own.byPerson.map(([, ownRun]) => ownRun)] : []
+  const found = await readViews(run.saved, [run, ...ownRuns], [issues, stopped])
+  const shown = showRun(run)
+  const [view, others, ...views] = await Promise.all(found.views.map((one) => describeView(one, shown, findPicture)))
+  const held = stopped.finish()
 
   return {
     ...pick(head, [
@@ -51,19 +54,28 @@ export async function briefRun(run: SlicedRun, findPicture: FindPicture): Promis
     ]),
     ...(answers && { answers: answers.map((answer) => omit(answer, ["decisions"])) }),
     approvals: approvals.finish(),
-    note: note.finish(),
-    openIssueCount: issueCount.finish(),
-    stopped: await describeStopped(stopped.finish(), shown, findPicture),
-    ...(first.finish() && { firstPictures: describeFirstPictures(head, isApproved.finish()) }),
-    view: await describe(everyone.finish()),
-    ...(ownViews && {
-      ownViews: {
-        others: await describe(ownViews.others),
-        byPerson: Object.fromEntries(
-          await Promise.all(
-            ownViews.byPerson.map(async ([personId, view]) => [personId, await describe(view)] as const)
-          )
+    note: describeNote(head, found.sums),
+    openIssueCount: issues.finish(),
+    stopped:
+      held &&
+      (await describeStopped(
+        { count: held.count, results: approved.change(found.findStory(held.storyId)!).results },
+        shown,
+        findPicture
+      )),
+    ...(found.sums.firstComponentCount !== null && {
+      firstPictures: describeFirstPictures(
+        head,
+        await someSlice(run, (slice) =>
+          takeOutHeld(slice).results.some(({ decisions }) => decisions.image === "accepted")
         )
+      )
+    }),
+    view: view!,
+    ...(own && {
+      ownViews: {
+        others: others!,
+        byPerson: Object.fromEntries(own.byPerson.map(([personId], index) => [personId, views[index]!]))
       }
     })
   }
@@ -74,66 +86,86 @@ const takeOutHeld = (slice: RunRecord): RunRecord => ({ ...slice, results: slice
 /** The run without the approvals that still wait for someone else, because those don't count yet. */
 export const toApprovedState = (run: SlicedRun): SlicedRun => changeSlices(run, takeOutHeld)
 
-/** The settled stories are counted already. */
-function gatherIssueCount(settled: number): Gatherer<number> {
-  let count = settled
-
-  return {
-    add(slice) {
-      const changed = listStories(slice).filter((story) => !isSettled(story))
-      count += countOpenIssues(slice, changed.flat())
-    },
-    finish: () => count
-  }
-}
-
-function gatherIsApproved(): Gatherer<boolean> {
-  let isApproved = false
-
-  return {
-    add({ results }) {
-      isApproved ||= results.some(({ decisions }) => decisions.image === "accepted")
-    },
-    finish: () => isApproved
-  }
-}
-
 function describeFirstPictures({ earlyApprovals, review }: RunRecord, isApproved: boolean): RunBrief["firstPictures"] {
   const approval = earlyApprovals?.[0] ?? review
 
   return { isApproved, approval: approval && pick(approval, ["reviewer", "submittedAt", "note"]) }
 }
 
-interface FoundOwnViews {
-  others: FoundView
-  byPerson: readonly (readonly [personId: string, view: FoundView])[]
+interface OwnRuns {
+  others: SlicedRun
+  byPerson: readonly (readonly [personId: string, run: SlicedRun])[]
 }
 
-/** Null once the run is over, and where only one person decides. */
-function gatherOwnViews({ answers = [], review }: RunRecord): Gatherer<FoundOwnViews | null> {
-  if (answers.length === 0) {
-    return { add: () => undefined, finish: () => null }
+/** Finds whose view of a run is their own. Null once the run is over, and where only one person decides. */
+async function listOwnViews(run: SlicedRun): Promise<OwnRuns | null> {
+  const { answers = [], review } = headOf(run)
+
+  if (answers.length === 0 || (review !== null && (await everySlice(run, isDecided)))) {
+    return null
   }
 
-  const viewAs = (personId: string | null) => seeing((slice) => viewRunAs(slice, personId), gatherView())
-  const others = viewAs(null)
-
-  const started = answers
-    .filter(({ verdict }) => verdict === null)
-    .map(({ personId }) => ({ personId, view: viewAs(personId) }))
-
-  let isOver = review !== null
+  const viewAs = (personId: string | null) => changeSlices(run, (slice) => viewRunAs(slice, personId))
 
   return {
-    add(slice) {
-      isOver &&= isDecided(slice)
-      others.add(slice)
-      started.forEach(({ view }) => view.add(slice))
+    others: viewAs(null),
+    byPerson: answers.flatMap(({ personId, verdict }) =>
+      verdict === null ? [[personId, viewAs(personId)] as const] : []
+    )
+  }
+}
+
+/** Counts the accessibility issues that are open in the project once this run is there. The settled stories are counted already. */
+function countIssues(run: SlicedRun): LineGatherer & { finish(this: void): number } {
+  const isMain = isOnMain(headOf(run))
+  let count = run.saved.countSettledIssues()
+
+  return {
+    add({ kinds, lines }) {
+      const { results } = knowStates(run, kinds).slice
+
+      for (const { knownIssues = [], newIssues = {}, shots } of lines) {
+        const accepted = new Set(
+          shots.flatMap(([mode, place]) => (results[place]!.decisions.violations === "accepted" ? [mode] : []))
+        )
+
+        const open = Object.entries(newIssues).flatMap(([rule, modes]) =>
+          rule !== FAILED_CHECK && (isMain || modes.some((mode) => accepted.has(mode))) ? [rule] : []
+        )
+
+        count += new Set([...knownIssues, ...open]).size
+      }
     },
-    finish: () =>
-      isOver
-        ? null
-        : { others: others.finish(), byPerson: started.map(({ personId, view }) => [personId, view.finish()] as const) }
+    listStoryIds: () => [],
+    finish: () => count
+  }
+}
+
+/** Finds the new issues that a run holds back while it waits for a review, with the first story that has one. */
+function countStopped(
+  run: SlicedRun
+): LineGatherer & { finish(this: void): { count: number; storyId: string } | null } {
+  const waits = isWaiting(headOf(run))
+  let found: { count: number; storyId: string } | null = null
+
+  return {
+    add({ kinds, lines }) {
+      const { find, slice } = knowStates(run, kinds)
+
+      for (const { id, newIssues, shots } of waits ? lines : []) {
+        const places = shots.map(([, place]) => place)
+
+        if (
+          newIssues &&
+          places.every((place) => slice.results[place]!.decisions.violations === null) &&
+          find(places).shots.some(({ isChange }) => isChange)
+        ) {
+          found = { storyId: found?.storyId ?? id, count: (found?.count ?? 0) + Object.keys(newIssues).length }
+        }
+      }
+    },
+    listStoryIds: () => (found ? [found.storyId] : []),
+    finish: () => found
   }
 }
 

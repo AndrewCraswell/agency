@@ -1,4 +1,4 @@
-import { isEmptyObject, isEqual, isFunction, omit, pick } from "es-toolkit"
+import { isEmptyObject, isEqual, omit, pick } from "es-toolkit"
 import type { BaselineChange, BaselineEntry, BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type {
@@ -55,8 +55,17 @@ interface ChangedRun {
 /** Finds what someone decides about a result. `saved` is the saved slice that has the result. */
 export type FindDecisions = (key: string, saved: RunRecord) => readonly ReviewDecision[]
 
-/** A few decisions, or what to decide about every result. That only depends on the kind of each result. */
-export type Decided = readonly ReviewDecision[] | FindDecisions
+/** What to decide about every result. */
+export interface DecisionRule {
+  find: FindDecisions
+  /** The stories with a decision of their own. For all others, it only depends on the kind of each result. */
+  storyIds: ReadonlySet<string>
+}
+
+/** A few decisions, or a rule for the whole run. */
+export type Decided = readonly ReviewDecision[] | DecisionRule
+
+const isRule = (decided: Decided): decided is DecisionRule => "storyIds" in decided
 
 /** `saved` is the saved slice that has the result, and `index` is its place in there. */
 type ChangeResult = (result: StoryResult, index: number, saved: RunRecord) => StoryResult
@@ -76,8 +85,8 @@ export function applyDecisions(run: RunRecord, decisions: readonly ReviewDecisio
 
 /** Looks decisions up by the result that they are about. A run can have thousands of both. */
 export function findIn(decisions: Decided): FindDecisions {
-  if (isFunction(decisions)) {
-    return decisions
+  if (isRule(decisions)) {
+    return decisions.find
   }
 
   const byKey = Map.groupBy(decisions, ({ key }) => key)
@@ -85,9 +94,9 @@ export function findIn(decisions: Decided): FindDecisions {
   return (key) => byKey.get(key) ?? []
 }
 
-/** Finds the stories that a few decisions name. A key starts with the ID of its story. */
+/** Finds the stories that decisions name. A key starts with the ID of its story. */
 export const storiesIn = (decisions: Decided): ReadonlySet<string> =>
-  new Set(isFunction(decisions) ? [] : decisions.map(({ key }) => key.split("/")[0]!))
+  isRule(decisions) ? decisions.storyIds : new Set(decisions.map(({ key }) => key.split("/")[0]!))
 
 const decide = (result: StoryResult, decisions: readonly ReviewDecision[]): StoryResult =>
   decisions
@@ -95,7 +104,7 @@ const decide = (result: StoryResult, decisions: readonly ReviewDecision[]): Stor
     .reduce(decidePart, result)
 
 /** Whether something in the run would still need work after these decisions. */
-export function isLeftOpen(run: SlicedRun, decisions: readonly ReviewDecision[]): Promise<boolean> {
+export function isLeftOpen(run: SlicedRun, decisions: Decided): Promise<boolean> {
   const find = findIn(decisions)
 
   return someSlice(naming(run, storiesIn(decisions)), ({ results }, saved) =>
@@ -209,12 +218,15 @@ export function withoutHeldApprovals(result: StoryResult): StoryResult {
 export async function saveDecisions(
   records: RecordStore,
   run: RunRecord,
-  decisions: readonly ReviewDecision[],
+  decisions: Decided,
   checkout: Checkout,
   /** Only for a project's first pictures. Before it has any baselines, the main branch can't say which failures are new. */
   earlyApproval?: RunReview
 ): Promise<SlicedRun> {
-  if (!earlyApproval && decisions.some(({ part }) => part === "failure")) {
+  const find = findIn(decisions)
+  const isFailure = ({ part }: ReviewDecision) => part === "failure"
+
+  if (!earlyApproval && !isRule(decisions) && decisions.some(isFailure)) {
     checkMainBranch(run)
   }
 
@@ -224,6 +236,14 @@ export async function saveDecisions(
   return records.updateRun(run.id, async (saved) => {
     const latest = naming(saved, storiesIn(decisions))
 
+    if (
+      !earlyApproval &&
+      isRule(decisions) &&
+      (await someSlice(latest, ({ results }, slice) => results.some(({ key }) => find(key, slice).some(isFailure))))
+    ) {
+      checkMainBranch(run)
+    }
+
     const current = earlyApproval
       ? changeSlices(latest, (slice) => ({
           ...slice,
@@ -231,7 +251,7 @@ export async function saveDecisions(
         }))
       : latest
 
-    return updateApproved(records, current, await changeResults(current, decideWith(findIn(decisions))))
+    return updateApproved(records, current, await changeResults(current, decideWith(find)))
   })
 }
 

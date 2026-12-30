@@ -15,6 +15,26 @@ export interface Screenshot {
   shot: Shot
 }
 
+/** What says whether someone has to decide about a mode, and whether they can. */
+export type DecidableShot = Pick<
+  Shot,
+  "hasFailed" | "id" | "isNew" | "isRemoved" | "isUncompared" | "toDecide" | "verdict"
+>
+
+type DecidableIssue = Pick<Issue, "id" | "states">
+
+/** The same about a story. It doesn't need the story's pictures, so a server can also ask it about thousands of them. */
+export interface DecidableChange extends Pick<Change, "failure" | "flaky" | "id" | "needsDecision"> {
+  shots: readonly DecidableShot[]
+  issues: readonly DecidableIssue[]
+}
+
+/** A `Screenshot` with only that. */
+export interface Decidable {
+  change: DecidableChange
+  shot: DecidableShot
+}
+
 export const NO_DECISIONS: Decisions = { verdicts: {}, acceptedIssues: {} }
 
 export function listScreenshots(changes: readonly Change[]): readonly Screenshot[] {
@@ -27,7 +47,10 @@ export function isOpenIssue({ states }: Pick<Issue, "states">): boolean {
 }
 
 /** Issues that are new in this mode and that nobody ignores. */
-export function newIssuesIn({ change, shot }: Screenshot, decisions: Decisions): readonly Issue[] {
+export function newIssuesIn<Found extends DecidableIssue>(
+  { change, shot }: { change: { id: string; issues: readonly Found[] }; shot: { id: string } },
+  decisions: Decisions
+): readonly Found[] {
   return change.issues.filter(({ id, states }) => states[shot.id] === "new" && !isIgnored(change, id, decisions))
 }
 
@@ -35,7 +58,7 @@ export function newIssuesIn({ change, shot }: Screenshot, decisions: Decisions):
  * What this person decided about a screenshot, or what the run has saved. When only new issues need a look, ignoring the
  * last one is the decision.
  */
-export function verdictOfShot({ change, shot }: Screenshot, decisions: Decisions): Verdict | null {
+export function verdictOfShot({ change, shot }: Decidable, decisions: Decisions): Verdict | null {
   if (shot.toDecide === null) {
     return null
   }
@@ -54,7 +77,7 @@ export function verdictOfShot({ change, shot }: Screenshot, decisions: Decisions
  * Whether the mark of a flaky story covers this mode. The mark belongs to an approved picture, so a mode that is new or
  * gone needs a decision like in any other story.
  */
-export function canBeFlaky({ isNew, isRemoved }: Shot): boolean {
+export function canBeFlaky({ isNew, isRemoved }: Pick<Shot, "isNew" | "isRemoved">): boolean {
   return !isNew && !isRemoved
 }
 
@@ -62,7 +85,7 @@ export function canBeFlaky({ isNew, isRemoved }: Shot): boolean {
  * Whether a run waits for a decision about this screenshot. The picture of a flaky story can change at any time, so nobody
  * has to decide on it. Its new issues still need a decision, and so does a mode that the mark doesn't cover.
  */
-export function isShotWaiting(screenshot: Screenshot, decisions: Decisions): boolean {
+export function isShotWaiting(screenshot: Decidable, decisions: Decisions): boolean {
   const { change, shot } = screenshot
   const isExcused = shot.toDecide === "picture" && change.flaky !== null && canBeFlaky(shot)
 
@@ -101,6 +124,6 @@ export function sizeOf(screenshots: readonly Screenshot[]): number {
   return single.length + sumBy(uniq(examples.map(({ change }) => change)), ({ size }) => size ?? 0)
 }
 
-function isIgnored({ id }: Change, issueId: string, { acceptedIssues }: Decisions): boolean {
+function isIgnored({ id }: Pick<Change, "id">, issueId: string, { acceptedIssues }: Decisions): boolean {
   return acceptedIssues[id]?.[issueId] !== undefined
 }

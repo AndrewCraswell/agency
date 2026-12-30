@@ -1,3 +1,4 @@
+import type { EnvironmentChange } from "../contracts/runLines.ts"
 import type { ImageComparison, RunRecord } from "../contracts/runRecord.ts"
 import { plural } from "../plural.ts"
 import type { Gatherer } from "../slicedRun.ts"
@@ -8,12 +9,6 @@ export function describeEnvironmentChange(run: RunRecord): string | null {
   add(run)
 
   return finish()
-}
-
-/** How stories that were approved in an earlier environment compare with how they look in this one. */
-export interface EnvironmentChange extends Readonly<Record<ImageComparison["status"], number>> {
-  /** The versions of the earlier browsers. */
-  versions: readonly string[]
 }
 
 interface EnvironmentCounter {
@@ -46,7 +41,7 @@ export function countEnvironmentChange(): EnvironmentCounter {
   }
 }
 
-function explainChange(
+export function explainChange(
   { environment }: Pick<RunRecord, "environment">,
   { different, same, unavailable, versions }: EnvironmentChange
 ): string | null {

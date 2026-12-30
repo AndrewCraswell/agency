@@ -1,102 +1,14 @@
 import { plural } from "../../../plural.ts"
-import { isUncompared, leadShot } from "../../../review/leadShot.ts"
-import type { Change, RunSummary, Shot, Verdict } from "../../../review/model.ts"
-import {
-  canBeFlaky,
-  isOpenIssue,
-  isShotWaiting,
-  newIssuesIn,
-  verdictOfShot,
-  type Decisions,
-  type Screenshot
-} from "../../../review/verdicts.ts"
+import { leadShot } from "../../../review/leadShot.ts"
+import type { Change, RunSummary, Shot } from "../../../review/model.ts"
+import type { Block } from "../../../review/storyGroups.ts"
+import { canBeFlaky, isShotWaiting, type Decisions, type Screenshot } from "../../../review/verdicts.ts"
 import type { Status } from "../components/StatusIcon/StatusIcon.tsx"
 import type { Draft } from "./drafts.ts"
-
-export type ReviewGroupId = "attention" | "change" | "done" | "flaky" | "known"
-
-export type EvidenceTab = "accessibility" | "tests" | "visual"
-
-/** Why a screenshot can't be approved yet, and where to look. */
-export interface Block {
-  reason: string
-  label: string
-  tab: EvidenceTab | "comments"
-}
-
-/** What was decided about a story. That takes a decision about each of its screenshots, and one rejection is enough. */
-export function verdictOf(change: Change, decisions: Decisions): Verdict | null {
-  if (isWaiting(change, decisions)) {
-    return null
-  }
-
-  const verdicts = change.shots.map((shot) => verdictOfShot({ change, shot }, decisions))
-
-  return (["rejected", "approved"] as const).find((verdict) => verdicts.includes(verdict)) ?? null
-}
-
-/** Whether the run waits for a decision about one of the story's screenshots. */
-export function isWaiting(change: Change, decisions: Decisions): boolean {
-  return change.shots.some((shot) => isShotWaiting({ change, shot }, decisions))
-}
-
-/** A story without a decision that nobody waits for: it already fails on main, or it changes on its own. */
-export function isSetAside(change: Change, decisions: Decisions): boolean {
-  return !isWaiting(change, decisions) && verdictOf(change, decisions) === null
-}
-
-export function needsAttention(change: Change): boolean {
-  return change.shots.some(hasNewFailure) || change.shots.some(isUncompared) || change.issues.some(isOpenIssue)
-}
-
-/** A mode that already fails on main has nothing to decide. */
-function hasNewFailure({ hasFailed, toDecide }: Shot): boolean {
-  return hasFailed && toDecide !== null
-}
-
-export function groupOf(change: Change, decisions: Decisions): ReviewGroupId {
-  if (verdictOf(change, decisions)) {
-    return "done"
-  }
-
-  if (isSetAside(change, decisions)) {
-    return change.needsDecision ? "flaky" : "known"
-  }
-
-  return needsAttention(change) ? "attention" : "change"
-}
 
 /** Whether there is anything to turn down. A failure in a flaky story doesn't block, and has no picture to reject. */
 export function canReject({ change, shot }: Screenshot): boolean {
   return shot.toDecide !== null && !(change.flaky && shot.hasFailed && canBeFlaky(shot))
-}
-
-export function findBlock(screenshot: Screenshot, decisions: Decisions): Block | null {
-  const { change, shot } = screenshot
-
-  if (hasNewFailure(shot)) {
-    return change.failure
-      ? { reason: "The story failed, so this can’t be approved", label: "Blocked by a failed story", tab: "tests" }
-      : { reason: "A test failed, so this can’t be approved", label: "Blocked by a failed test", tab: "tests" }
-  }
-
-  if (isUncompared(shot)) {
-    return {
-      reason: "The approved picture isn’t on this computer, so this can’t be approved",
-      label: "Blocked by a missing picture",
-      tab: "visual"
-    }
-  }
-
-  if (newIssuesIn(screenshot, decisions).length > 0) {
-    return {
-      reason: "New accessibility issues need a decision first",
-      label: "Blocked by new issues",
-      tab: "accessibility"
-    }
-  }
-
-  return null
 }
 
 export function statusOfBlock({ tab }: Block): Status {

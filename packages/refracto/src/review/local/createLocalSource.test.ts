@@ -1256,8 +1256,8 @@ describe("opening a run from the cloud", () => {
   })
 
   it("reads each picture of an older run once", async () => {
-    // Its own file, and the page with its results.
-    const theRunItself = 2
+    // Its own file, the page with its lines, and the one with its results.
+    const theRunItself = 3
     // The preview has four changes. The list looks again for what it missed, because a picture can come back.
     const missingInPreview = 2
 
