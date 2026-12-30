@@ -1,12 +1,13 @@
 import { PNG } from "pngjs"
 import { expect, it } from "vite-plus/test"
 import { imagesIn, runsIn } from "../../adapters/objectStorage.ts"
+import type { PageSizes } from "../../adapters/savedRun.ts"
 import type { RunRecord, StoryResult, Violation } from "../../contracts/runRecord.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
 import { memoryObjects } from "../../fixtures/memoryObjects.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { contrast, createResult, createRun } from "../../fixtures/results.ts"
-import type { Conversation, ReadyApproval } from "../model.ts"
+import type { Conversation, ReadyApproval, ReviewSubmission } from "../model.ts"
 import { createLocalSource, type LocalSourceOptions } from "./createLocalSource.ts"
 
 function createStory(id: string, overrides: Partial<StoryResult> = {}): StoryResult {
@@ -18,7 +19,7 @@ function createStory(id: string, overrides: Partial<StoryResult> = {}): StoryRes
 function createChange(
   id: string,
   overrides: Partial<StoryResult> = {},
-  newViolations: readonly Violation[] = []
+  { image = `new-${id}`, newViolations = [] }: { image?: string; newViolations?: readonly Violation[] } = {}
 ): StoryResult {
   const violations = newViolations.map((violation) => ({ ...violation, isNew: true }))
 
@@ -27,12 +28,40 @@ function createChange(
     outcome: {
       status: "captured",
       content: null,
-      visual: { status: "new", image: `new-${id}`, previous: null },
+      visual: { status: "new", image, previous: null },
       accessibility: { status: "checked", reused: false, strict: false, violations }
     },
     ...overrides
   })
 }
+
+const OLD = "a".repeat(64)
+
+/** A picture that isn't the approved one anymore. */
+const createEdit = (id: string, baseline: string, overrides: Partial<StoryResult> = {}): StoryResult =>
+  createStory(id, {
+    baseline: { image: baseline, violations: {} },
+    outcome: {
+      status: "captured",
+      content: null,
+      visual: {
+        status: "changed",
+        image: `new-${id}`,
+        baseline,
+        comparison: {
+          status: "different",
+          differentPixels: 1,
+          totalPixels: 9,
+          sizeChanged: false,
+          areas: [],
+          diffImage: ""
+        },
+        unstable: false
+      },
+      accessibility: { status: "checked", reused: false, strict: false, violations: [] }
+    },
+    ...overrides
+  })
 
 const failure = createStory("dialog--open", {
   outcome: { status: "failed", reason: "play", message: "The dialog didn’t open.", image: null, content: null }
@@ -40,8 +69,8 @@ const failure = createStory("dialog--open", {
 
 const onBranch = (...results: readonly StoryResult[]): RunRecord => ({ ...createRun(results), branch: "cards" })
 
-async function openRun(run: RunRecord | null, options: Partial<LocalSourceOptions> = {}) {
-  const store = runsIn(memoryObjects())
+async function openRun(run: RunRecord | null, options: Partial<LocalSourceOptions> = {}, sizes?: PageSizes) {
+  const store = runsIn(memoryObjects(), sizes)
   const records = { ...memoryRecords(), ...store }
 
   if (run) {
@@ -68,7 +97,7 @@ async function openRun(run: RunRecord | null, options: Partial<LocalSourceOption
     source,
     readApproved,
     readSeen: async () => (await source.loadRunOverview("run-1"))?.seen ?? "",
-    approve: (approvesReady: ReadyApproval, others: { acceptsFailures?: boolean } = {}) =>
+    approve: (approvesReady: ReadyApproval, others: Partial<ReviewSubmission> = {}) =>
       source.submitReview("run-1", { verdicts: {}, acceptedIssues: {}, note: "", approvesReady, ...others })
   }
 }
@@ -214,41 +243,16 @@ it("stops when the same run has other pictures by now", async () => {
 
 it("leaves a change open when its approved picture is gone, and approves the others", async () => {
   const blobs = imagesIn(memoryObjects())
-  const [kept, gone] = ["a".repeat(64), "b".repeat(64)]
+  const gone = "b".repeat(64)
 
-  const createEdit = (id: string, baseline: string): StoryResult =>
-    createStory(id, {
-      baseline: { image: baseline, violations: {} },
-      outcome: {
-        status: "captured",
-        content: null,
-        visual: {
-          status: "changed",
-          image: `new-${id}`,
-          baseline,
-          comparison: {
-            status: "different",
-            differentPixels: 1,
-            totalPixels: 9,
-            sizeChanged: false,
-            areas: [],
-            diffImage: ""
-          },
-          unstable: false
-        },
-        accessibility: { status: "checked", reused: false, strict: false, violations: [] }
-      }
-    })
+  await blobs.write(OLD, PNG.sync.write(new PNG({ width: 2, height: 2 })))
 
-  const header = new PNG({ width: 2, height: 2 })
-  await blobs.write(kept!, PNG.sync.write(header))
-
-  const run = onBranch(createEdit("card--old", kept!), createEdit("menu--old", gone!), createChange("icon--new"))
+  const run = onBranch(createEdit("card--old", OLD), createEdit("menu--old", gone), createChange("icon--new"))
   const { approve, readSeen, records, source } = await openRun(run, { blobs })
 
   await records.updateBaselines(run, [
-    { key: "card--old/default", from: null, to: { image: kept!, violations: {} } },
-    { key: "menu--old/default", from: null, to: { image: gone!, violations: {} } }
+    { key: "card--old/default", from: null, to: { image: OLD, violations: {} } },
+    { key: "menu--old/default", from: null, to: { image: gone, violations: {} } }
   ])
 
   // Nobody knew that one of the pictures was gone when the run was saved.
@@ -260,9 +264,82 @@ it("leaves a change open when its approved picture is gone, and approves the oth
   expect(await source.loadRunStory("run-1", "menu--old")).toMatchObject({ shots: [{ verdict: null }] })
 })
 
+it("approves what is ready in a story whose new issue in another mode someone ignores", async () => {
+  const inMode = (mode: string) => ({ key: `card--new/${mode}`, mode })
+
+  const { approve, readSeen, source } = await openRun(
+    onBranch(
+      createStory("icon--small"),
+      createChange("card--new", inMode("dark")),
+      createChange("card--new", inMode("light"), { newViolations: [contrast] })
+    )
+  )
+
+  const [issue] = (await source.loadRunStory("run-1", "card--new"))!.issues
+
+  await approve(
+    { seen: await readSeen() },
+    { acceptedIssues: { "card--new": { [issue!.id]: "The brand color stays" } } }
+  )
+
+  expect(await source.loadRunStory("run-1", "card--new")).toMatchObject({
+    shots: [
+      { id: "dark", verdict: "approved" },
+      { id: "light", verdict: null }
+    ]
+  })
+})
+
+it("stops when the same run was captured again with the same stories, even once it needs more pages", async () => {
+  const names = ["card--new", "menu--open", "tabs--first", "wizard--last"]
+  const again = { startedAt: "2026-01-02T00:00:00.000Z" }
+
+  const capture = (ids: readonly string[], image: string) =>
+    onBranch(createStory("icon--small"), ...ids.map((id) => createChange(id, {}, { image: `${image}-${id}` })))
+
+  const sizes = { fewResults: 2, mostResults: 4, mostLines: 2 }
+  const { approve, readApproved, readSeen, records } = await openRun(capture(names.slice(0, 2), "old"), {}, sizes)
+  const seen = await readSeen()
+
+  await records.saveRun({ ...capture(names.slice(0, 2), "new"), ...again })
+  await expect(approve({ seen })).rejects.toThrow(/This run has changed since you opened it/)
+
+  await records.saveRun({ ...capture(names, "new"), ...again })
+  await expect(approve({ seen })).rejects.toThrow(/This run has changed since you opened it/)
+
+  expect(await readApproved()).toEqual([])
+})
+
+it("has no limit for stories where a mark in one mode changes what another one needs", async () => {
+  const ids = Array.from({ length: 1001 }, (_, index) => `part-${index + 1000}--only`)
+  const blobs = imagesIn(memoryObjects())
+  await blobs.write(OLD, PNG.sync.write(new PNG({ width: 2, height: 2 })))
+
+  const run = onBranch(
+    createStory("icon--small"),
+    ...ids.flatMap((id) => [
+      createEdit(id, OLD, { key: `${id}/dark`, mode: "dark", isFlaky: true }),
+      createEdit(id, OLD, { key: `${id}/light`, mode: "light" })
+    ])
+  )
+
+  const { approve, readSeen, records, source } = await openRun(run, { blobs })
+  const approved = { image: OLD, violations: {} }
+  await records.updateBaselines(
+    run,
+    run.results.slice(1).map(({ key }) => ({ key, from: null, to: approved }))
+  )
+  const before = await source.loadRunOverview("run-1")
+
+  await approve({ seen: await readSeen() })
+
+  expect(before?.readyCount).toBeGreaterThan(1000)
+  expect(await source.loadRunOverview("run-1")).toMatchObject({ readyCount: 0, counts: { rejected: 0 } })
+})
+
 it("approves pictures with new issues only for a reason", async () => {
   const { approve, readApproved, readSeen, source } = await openRun(
-    onBranch(createStory("icon--small"), createChange("card--new", {}, [contrast]))
+    onBranch(createStory("icon--small"), createChange("card--new", {}, { newViolations: [contrast] }))
   )
 
   expect(await source.loadRunOverview("run-1")).toMatchObject({ readyCount: 0, heldByIssuesCount: 1 })

@@ -56,7 +56,7 @@ export const describeStartedOverview = (run: StartedRun): Omit<RunOverview, "sto
   groups: noStories(),
   readyCount: 0,
   heldByIssuesCount: 0,
-  seen: nameSeen({}, { version: "", isOwnView: false, isWaiting: false }),
+  seen: nameSeen(run, { version: "", isOwnView: false, isWaiting: false }),
   notCaptured: null,
   firstComponentCount: null
 })

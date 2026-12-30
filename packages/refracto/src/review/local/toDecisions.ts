@@ -44,7 +44,10 @@ export async function toDecisions(
 
   return {
     find(key, saved) {
-      const decided = byKey.get(key) ?? ready?.find(key, saved) ?? []
+      const own = byKey.get(key) ?? []
+
+      // Ignoring an issue in one mode says nothing yet about the picture, here or in another mode.
+      const decided = own.some(({ part }) => part === "image") ? own : [...(ready?.find(key, saved) ?? []), ...own]
 
       return acceptsFailures && findFailures(saved).has(key)
         ? [...decided, { key, part: "failure", decision: "accepted" }]

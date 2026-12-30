@@ -1208,7 +1208,10 @@ export interface SearchResults {
   isElsewhere: boolean
 }
 
-/** Approves everything that nothing held up in the run that someone opened. What is ready since then stays open. */
+/**
+ * Approves everything that nothing held up in the run that someone opened. What is ready since then stays open. That
+ * includes a screenshot whose last issue the same review ignores, so it needs a verdict of its own.
+ */
 export interface ReadyApproval {
   /** The `seen` of the run that they opened. */
   seen: string

@@ -323,7 +323,8 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   about comments, so a story that only a comment holds up stays in its group. The app's own pages still load a whole run.
 - **Approving everything covers only what someone could see.** The counts come with a name for that version of the run.
   `readyDecisions.ts` compares the lines of that version with the ones of today, and leaves open what became ready since. It
-  stops with a message when a newer run has replaced this one, or when too much has changed. The approval is a rule and not a
+  stops with a message when a newer run has replaced this one, when someone captured this one again, or when more than
+  1,000 stories became ready since. A screenshot whose last issue the same review ignores needs a verdict of its own. The approval is a rule and not a
   list of screenshots, so it doesn't grow with the run. Before it saves, it looks for the approved picture of each change,
   because nobody could compare a change without it. A change whose picture is gone stays open.
 - **The app doesn't claim that changes belong together.** Two pictures can change alike for different reasons, and Refracto

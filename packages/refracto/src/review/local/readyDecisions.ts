@@ -6,7 +6,7 @@ import type { DecisionRule, ReviewDecision } from "../../engine/decisions.ts"
 import { ChangedRunError } from "../../engine/expectVersion.ts"
 import { listNewViolations } from "../../engine/gate.ts"
 import { viewAs } from "../../engine/ownDecisions.ts"
-import { changeSlices, groupStories, perSlice } from "../../slicedRun.ts"
+import { changeSlices, groupStories, headOf, perSlice } from "../../slicedRun.ts"
 import type { ReadyApproval } from "../model.ts"
 import { isUncompared, needsPicture } from "./isUncompared.ts"
 import type { FindPicture } from "./pictures.ts"
@@ -27,20 +27,20 @@ const VIEWS = { all: "all", own: "own" }
  * everyone's answers has answered, or doesn't have to anymore.
  */
 export function nameSeen(
-  { answers = [] }: Pick<RunRecord, "answers">,
+  { answers = [], startedAt }: Pick<RunRecord, "answers" | "startedAt">,
   { isOwnView, isWaiting, version }: { version: string; isOwnView: boolean; isWaiting: boolean }
 ): string {
   if (!isWaiting || (answers.length > 0 && !isOwnView)) {
     return NOTHING
   }
 
-  return `${isOwnView ? VIEWS.own : VIEWS.all} ${version}`
+  return [isOwnView ? VIEWS.own : VIEWS.all, version, startedAt].join(" ")
 }
 
 function readSeen(seen: string) {
-  const [view, version = ""] = seen.split(" ")
+  const [view, version = "", startedAt = ""] = seen.split(" ")
 
-  return { version, isOwnView: view === VIEWS.own }
+  return { startedAt, version, isOwnView: view === VIEWS.own }
 }
 
 export interface DecisionOptions {
@@ -64,7 +64,12 @@ export async function approveReady(
 
   const viewOwn = (slice: RunRecord) => (myId === undefined ? slice : viewRunAs(slice, myId))
   const own = changeSlices(run, viewOwn)
-  const { isOwnView, version } = readSeen(seen)
+  const { isOwnView, startedAt, version } = readSeen(seen)
+
+  // The same stories can have other pictures when someone captures the run again, and the lines don't tell.
+  if (startedAt !== headOf(run).startedAt) {
+    throw new ChangedRunError()
+  }
 
   /** The answers that a run has now say nothing about the ones that it had then. */
   const viewEarlier = (kinds: readonly ResultKind[]): RunRecord => {
@@ -208,7 +213,8 @@ async function* listNewlyReady(
 
 /**
  * Finds the stories where what counts for one mode depends on the others, such as a flaky story that also changed in a mode
- * without the mark. A rule has to know them by name, because a kind only says something about one mode.
+ * without the mark. A rule has to know them by name, because a kind only says something about one mode. There can be any
+ * number of them: a rule that didn't name them would read the same pages.
  */
 async function listMixedStories(run: SlicedRun, canApprove: CanApprove): Promise<readonly string[]> {
   const isMixed = (find: FindState, places: readonly number[]) =>
@@ -233,10 +239,6 @@ async function listMixedStories(run: SlicedRun, canApprove: CanApprove): Promise
     )
 
     found.push(...mixed.map(({ id }) => id))
-
-    if (found.length > MOST_NAMED) {
-      throw new ChangedRunError()
-    }
   }
 
   return found
