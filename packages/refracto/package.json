@@ -68,6 +68,7 @@
     "./project/packageManager": "./src/project/packageManager.ts",
     "./project/partFiles": "./src/project/partFiles.ts",
     "./project/processes": "./src/project/processes.ts",
+    "./project/savedStorybook": "./src/project/savedStorybook.ts",
     "./review/*": "./src/review/*.ts",
     "./reviewAddress": "./src/reviewAddress.ts",
     "./story": "./src/story.ts",

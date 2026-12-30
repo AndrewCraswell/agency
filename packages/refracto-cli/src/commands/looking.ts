@@ -1,15 +1,10 @@
 import { CommandError } from "@better-apps/refracto/commandError"
 import { defineCommand as defineGroup } from "citty"
 import { defineCommand } from "../defineCommand.ts"
-import { openExternally } from "../openExternally.ts"
-import { openProject } from "../openProject.ts"
-import { print, printJson } from "../output.ts"
 import { RUN_STATES } from "../project/searchRuns.ts"
 import { readChoice, readCount } from "../readOption.ts"
 import { repeatOption } from "../repeatOption.ts"
 import { FOUND_KINDS, PROJECT, RUN, RUN_NAME, STORIES } from "./sharedArguments.ts"
-
-const DEFAULT_PORT = 6116
 
 /** Each run costs the dashboard a large file to read. */
 const MOST_LISTED = 200
@@ -17,33 +12,19 @@ const MOST_LISTED = 200
 export const open = defineCommand({
   description: "Review runs in the browser",
   args: {
-    story: { type: "positional", required: false, description: "The story to open in the newest run" },
-    port: { type: "string", valueHint: "number", description: `The port to use instead of ${DEFAULT_PORT}` },
-    browser: { type: "boolean", default: true, negativeDescription: "Print the address without opening it" }
+    story: { type: "positional", required: false, description: "The story to open in the run" },
+    run: RUN,
+    storybook: { type: "boolean", description: "Open the Storybook of the run instead of its review" },
+    port: { type: "string", valueHint: "number", description: "The port to use instead of 6116" },
+    browser: { type: "boolean", default: true, negativeDescription: "Print the address without opening it" },
+    project: PROJECT
   },
-  run: async ({ args: { browser, json, story, ...args } }) => {
-    const port = readCount("port", args.port) ?? DEFAULT_PORT
-    const project = await openProject()
-    const page = story === undefined ? "" : await findPage(story)
-    const url = `${(await project.openApp(port)).replace(/\/$/, "")}${page}`
-    print(`Refracto is open at ${url}. Press Ctrl+C to stop it.`)
-
-    if (json) {
-      printJson({ url })
-    }
-
-    if (browser) {
-      openExternally(url, () => print("No browser opened. Open the address yourself."))
-    }
+  run: async ({ args: { port, ...args } }) => {
+    // Most of the command line works without this code, so it only loads here.
+    const command = await import("../openPage.ts")
+    await command.openPage({ ...args, port: readCount("port", port) })
   }
 })
-
-/** Most of the command line works without this code, so it only loads for a story. */
-async function findPage(story: string): Promise<string> {
-  const { findStoryPage } = await import("../storyPage.ts")
-
-  return findStoryPage(story)
-}
 
 const listRuns = defineCommand({
   description: "List the runs in the dashboard",

@@ -1,7 +1,7 @@
 import { CommandError } from "@better-apps/refracto/commandError"
 import { plural } from "@better-apps/refracto/plural"
 import { describeEvent } from "@better-apps/refracto/review/describeEvent"
-import { openExternally } from "../openExternally.ts"
+import { openAddress } from "../openExternally.ts"
 import { findTextStream, print, printJson } from "../output.ts"
 import { openAccount, type DashboardAccount } from "../project/openAccount.ts"
 import { repeatOption } from "../repeatOption.ts"
@@ -30,7 +30,7 @@ export interface NotificationFlags {
 }
 
 /** What tests replace. */
-const PARTS = { keys: systemKeys, now: () => new Date(), openBrowser: openExternally }
+const PARTS = { keys: systemKeys, now: () => new Date(), openBrowser: openAddress }
 
 /** Lists what reached someone, from every project. */
 export async function listNotifications(

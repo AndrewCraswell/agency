@@ -47,7 +47,7 @@ export async function loadDashboardRun(
   dashboard: DashboardProject,
   name: string | undefined
 ): Promise<DashboardRunRecord> {
-  const id = name === undefined ? await findNewestRun(dashboard) : await findRunId(dashboard, name)
+  const id = await findNamedRun(dashboard, name)
   const response = await dashboard.ask(`runs/${encodeURIComponent(id)}/record`)
 
   if (!response) {
@@ -68,6 +68,10 @@ export async function loadDashboardRun(
 
   throw new CommandError("This run stopped before it had results.", { code: "noRun", next: "refracto runs" })
 }
+
+/** Finds the ID of the run that someone means, or of the newest one. */
+export const findNamedRun = (dashboard: DashboardProject, name: string | undefined) =>
+  name === undefined ? findNewestRun(dashboard) : findRunId(dashboard, name)
 
 async function findNewestRun(dashboard: DashboardProject): Promise<string> {
   const { runs } = await searchRuns(dashboard, { limit: 1 })

@@ -29,6 +29,12 @@ it("remembers which run the saved Storybook is from", { timeout: 240_000 }, asyn
 
   await project.refracto("run", "--build-dir", storybook)
 
+  // It has to end by itself, although it can serve a Storybook until someone stops it.
+  expect(await project.refracto("open", "--storybook", "--no-browser")).toEqual({
+    code: 2,
+    output: expect.stringContaining("belongs to an older run")
+  })
+
   expect((await project.loadLatestRun())?.id).not.toBe(built?.id)
   expect(await readSavedRun()).toBe(built?.id)
 

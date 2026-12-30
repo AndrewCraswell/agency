@@ -487,6 +487,14 @@ it("answers a script with one JSON document, and keeps what is for people out of
   })
 })
 
+it("says which version it is", async () => {
+  const project = await createRunProject()
+  const [text, json] = await Promise.all([project.refracto("--version"), project.refracto("--version", "--json")])
+
+  expect(text).toMatchObject({ code: 0, output: expect.stringMatching(/^\d+\.\d+\.\d+\S*\s*$/) })
+  expect(JSON.parse(json.output)).toEqual({ version: text.output.trim() })
+})
+
 it("explains a command that is part of a group with everything that people type for it", async () => {
   const project = await createRunProject()
   const { code, output } = await project.refracto("ci", "parts", "--help")

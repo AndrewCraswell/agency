@@ -3,7 +3,7 @@ import type { ReviewSource } from "@better-apps/refracto/review/source"
 import { expect, it, vi } from "vite-plus/test"
 import { prepareProject } from "../fixtures/dashboard.ts"
 import { createOrganization } from "../fixtures/organization.ts"
-import type { openExternally } from "../openExternally.ts"
+import type { openAddress } from "../openExternally.ts"
 import { listNotifications, openNotification, readThem } from "./notifications.ts"
 
 const PER_PAGE = 20
@@ -41,7 +41,7 @@ const review = createNotice({
 async function prepare(...notices: readonly Notice[]) {
   const { dashboard, keys, readOutput, clearOutput } = await prepareProject()
   const read: (string | null)[] = []
-  const openBrowser = vi.fn<typeof openExternally>()
+  const openBrowser = vi.fn<typeof openAddress>()
 
   const source: ReviewSource = {
     ...createOrganization().source,

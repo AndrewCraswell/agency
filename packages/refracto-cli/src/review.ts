@@ -12,7 +12,7 @@ import { readGitDetails } from "@better-apps/refracto/project/processes"
 import { IGNORE_REASONS } from "@better-apps/refracto/review/ignoreReasons"
 import { loadLatestRun } from "./decide.ts"
 import { ignoreNewIssues, rejectNewIssues } from "./issues.ts"
-import { openExternally } from "./openExternally.ts"
+import { openFile } from "./openExternally.ts"
 import { loadProjectConfig, type ResolvedConfig } from "./openProject.ts"
 import { findTextStream, print } from "./output.ts"
 import { layOutReview, type IssueScroll, type ReviewView, type StepDecision } from "./screens/drawReview.ts"
@@ -265,7 +265,7 @@ async function askAboutStep({ step }: ReviewView, display: Display, keyboard: Ke
 /** Opens the pictures in the program that this computer has for them. */
 function openPictures(files: readonly string[], draw: Display["draw"]): void {
   for (const file of files) {
-    openExternally(path.resolve(file), () =>
+    openFile(path.resolve(file), () =>
       draw({ problem: `No image viewer opened. The pictures are in ${path.posix.dirname(file)}.` })
     )
   }

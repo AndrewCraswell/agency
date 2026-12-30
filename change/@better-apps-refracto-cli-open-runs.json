@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "`refracto open --run 142` opens a run in the dashboard, or a story in it. With `--storybook`, it opens the Storybook of the run. `refracto --version` prints the version.",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

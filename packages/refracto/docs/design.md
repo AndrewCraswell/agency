@@ -1655,7 +1655,7 @@ results matched fresh ones. With 16 and 24 workers, reusing them brought capture
 | `refracto` | List every command. A typing mistake then never starts a build |
 | `refracto run` | Build, capture, compare, and report |
 | `refracto publish` | Build and publish the Storybook, without visual tests. Not built yet |
-| `refracto open` | Review runs in the browser |
+| `refracto open` | Review runs in the browser. With `--run`, it opens one in the dashboard. `--storybook` opens the Storybook of a run |
 | `refracto failures` | List the stories that already fail on main. `failures record` puts them into the baselines |
 | `refracto ci build`, `ci parts`, and `ci merge` | Share a run between several machines. Only workflows need them |
 | `refracto ci follow` | Internal, so the help and the README leave it out. Save a run for the dashboard while another GitHub workflow captures it. Azure DevOps needs its own way to follow a run |

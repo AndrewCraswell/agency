@@ -59,7 +59,8 @@ export function serveSavedStorybook(directory: string) {
   }
 }
 
-async function readStorybookRun(directory: string): Promise<string | null> {
+/** Finds out which run the saved Storybook belongs to, without serving it. */
+export async function readStorybookRun(directory: string): Promise<string | null> {
   try {
     return await readFile(path.join(directory, RUN_FILE), "utf8")
   } catch (error) {

@@ -84,6 +84,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 | `refracto comments`              | Lists [what people say about a run](#comment-on-a-run), or adds, answers, and resolves comments           |
 | `refracto open`                  | Opens the review app in the browser                                                                       |
 | `refracto open <story>`          | Opens it with a story of the newest run                                                                   |
+| `refracto open --run <run>`      | Opens [a run in the dashboard](#open-a-run-in-your-browser), or its Storybook                             |
 | `refracto diff <before> <after>` | Compares any two PNG files, and saves a picture with the changes in red                                   |
 | `refracto login`                 | [Signs in to the dashboard](#sign-in-from-a-terminal) with your browser                                   |
 | `refracto logout`                | Signs out on this computer                                                                                |
@@ -115,6 +116,7 @@ Without the container package, Refracto uses the Chromium on your own computer. 
 - `--cwd <folder>` chooses the project, for every command.
 - `--json` prints [one JSON document](#use-it-from-a-script), for every command.
 - `--help` explains a command and all of its options.
+- `refracto --version` prints the version of the command line.
 
 After a browser upgrade, every image needs approval again. `approve --all` then leaves out stories that look different
 from their last approved image, until you review them or approve them by name. It also leaves out a changed story whose
@@ -475,6 +477,21 @@ With `--json`, it prints the same fields as [`refracto status --json`](#see-how-
 
 It copies the pictures into `.refracto/cache`, in the folder that you are in, and `before`, `after`, and `difference`
 lead there.
+
+### Open a run in your browser
+
+```sh
+refracto open --run 153
+refracto open button--primary --run 153
+refracto open button--primary --run 153 --storybook
+```
+
+The first one opens the run, the second one a story that changed in it, and the third one the story in the run's
+Storybook. Every story is in there, also one without a change. With `--no-browser`, it only prints the address, and with
+`--json` it prints it as `url`.
+
+Without `--run` and `--project`, `refracto open` is about the runs on your computer, and serves them until you stop it.
+`refracto open --storybook` then serves the Storybook of the newest run, if that run built one.
 
 ### Start a run
 
