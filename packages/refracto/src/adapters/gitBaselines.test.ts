@@ -172,6 +172,40 @@ it("says when the branch is gone", async () => {
   await expect(baselines.updateBaselines(scope, [added])).rejects.toThrow("The branch feature/buttons no longer exists")
 })
 
+it("saves nothing from before when someone else commits between two groups of an approval", async () => {
+  const { commits, files } = memoryBranchFiles("feature/buttons")
+  const baselines = gitBaselines(files, { folder })
+  const listKeys = (component: string) => Array.from({ length: 2000 }, (_, index) => `${component}--${index}/default`)
+  const theirs = { image: "theirs", violations: {} }
+  await baselines.updateBaselines(scope, [{ ...added, key: "card--0/default" }])
+
+  /** Reads what is approved now for each group, as a decision does. */
+  async function* listChanges() {
+    for (const component of ["avatar", "button", "card"]) {
+      // The approval has read the branch by now, because its first group is complete.
+      if (component === "card") {
+        await baselines.updateBaselines(scope, [
+          { key: "card--0/default", from: added.to, to: theirs },
+          { ...added, key: "card--own/default" }
+        ])
+      }
+
+      const keys = listKeys(component)
+      const entries = (await baselines.loadBaselines(scope, keys))?.entries ?? {}
+      yield* keys.map((key) => ({ key, from: entries[key] ?? null, to: { image: "mine", violations: {} } }))
+    }
+  }
+
+  const save = baselines.updateBaselines(scope, { [Symbol.asyncIterator]: listChanges })
+  await expect(save).rejects.toThrow("card--0/default")
+
+  expect(commits).toHaveLength(2)
+  expect((await baselines.loadBaselines(scope))?.entries).toEqual({
+    "card--0/default": theirs,
+    "card--own/default": added.to
+  })
+})
+
 it("makes one commit of more approvals than it works on at once", async () => {
   const { commits, files } = memoryBranchFiles("feature/buttons")
   const read = vi.spyOn(files, "read")
