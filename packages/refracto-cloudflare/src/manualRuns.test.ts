@@ -6,6 +6,7 @@ import type {
   RunAgainResult,
   StartWorkflowResult
 } from "@better-apps/refracto/contracts/workflowRuns"
+import { createRunId } from "@better-apps/refracto/engine/runParts"
 import { memoryObjects } from "@better-apps/refracto/fixtures/memoryObjects"
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
@@ -19,7 +20,8 @@ const OLD_WORKFLOW = "on:\n  push:\njobs:\n"
 const NEW_WORKFLOW = "on:\n  push:\n  workflow_dispatch:\njobs:\n"
 const PULL_REQUEST = { title: "Let people start Refracto by hand", number: 7, url: "https://forge.example/7" }
 const SETTINGS = "https://forge.example/settings"
-const RUN_ID = "2026-01-07T12-00-00-5-1Z"
+const STARTED_AT = new Date()
+const RUN_ID = createRunId(STARTED_AT)
 
 const RUN: NewRun = {
   id: RUN_ID,
@@ -27,7 +29,7 @@ const RUN: NewRun = {
   commit: "abc",
   title: "Bigger buttons",
   author: { name: "Ada", email: "ada@example.com" },
-  startedAt: new Date().toISOString()
+  startedAt: STARTED_AT.toISOString()
 }
 
 const BRANCH: BranchTip = {

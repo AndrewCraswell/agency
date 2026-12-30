@@ -13,9 +13,16 @@ import { and, desc, eq, or, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import { componentChanges, projects, runs } from "./database/schema.ts"
 import { isOneOf, type D1Database } from "./organizationRecords.ts"
+import { timed } from "./timings.ts"
 
-/** Goes up when a `RunBrief` or a `ComponentChange` changes. A row from before then counts as old, so the next list makes it again. */
+/** Goes up when a `RunBrief` or a `ComponentChange` changes. A row from before then is made again after the next list. */
 const FORMAT = 2
+
+/**
+ * Lists can still show rows from this format on, so nobody waits for the new ones. Set it to `FORMAT` when a list needs
+ * something that the rows before don't have. Everyone then waits once for the rows of their project.
+ */
+const OLDEST_SHOWN = 2
 
 /** How many files one step of a search passes. Most of them have a row already, so it reads only a few. */
 const PASSED_AT_ONCE = 100
@@ -60,6 +67,11 @@ const ITS_NAME = sql<ApprovedChange["run"]>`json_object(
 export interface StoredBriefs extends BriefStore {
   /** Brings the rows of one run up to date. A list only does that for the runs that it shows. */
   renew(this: void, id: string): Promise<void>
+  /**
+   * Does what the lists before have left for later: they show rows of an older format, and runs without the pictures that
+   * weren't there. It makes a few of them again.
+   */
+  catchUp(this: void): Promise<void>
 }
 
 export type RunRows = ReturnType<typeof runRows>
@@ -75,11 +87,20 @@ export function runRows(database: D1Database) {
     /** Two lists of one page can need the same row. */
     const making = new Map<string, Promise<void>>()
 
+    /** The pictures that are missing in rows that a list has shown, by the ID of the run. An old row has to go in any case. */
+    const shown = new Map<string, { isOld: boolean; missingPictures: readonly string[] }>()
+
     /** Many runs don't fit into a Worker's memory, so each one waits for the one before, also those of another list. */
     let last: Promise<void> = Promise.resolve()
 
     async function read(ids: readonly string[], filter: BriefFilter) {
-      const found = await orm
+      const found = await timed("rows", async () => selectRows(ids, filter))
+
+      return new Map(found.map((row) => [row.id, row]))
+    }
+
+    const selectRows = (ids: readonly string[], filter: BriefFilter) =>
+      orm
         .select({
           id: runs.id,
           version: runs.version,
@@ -88,9 +109,6 @@ export function runRows(database: D1Database) {
         })
         .from(runs)
         .where(and(eq(runs.projectId, projectId), isOneOf(runs.id, ids)))
-
-      return new Map(found.map((row) => [row.id, row]))
-    }
 
     async function save(id: string): Promise<void> {
       const stored = await files.readFile(id)
@@ -188,8 +206,23 @@ export function runRows(database: D1Database) {
       await make(id)
     }
 
+    async function catchUp(): Promise<void> {
+      const left = [...shown]
+      shown.clear()
+      const arrived = await findArrived(left.flatMap(([, { missingPictures }]) => missingPictures))
+
+      const due = left.filter(
+        ([, { isOld, missingPictures }]) => isOld || missingPictures.some((hash) => arrived.has(hash))
+      )
+
+      for (const [id] of due.slice(0, MOST_READ)) {
+        await make(id)
+      }
+    }
+
     return {
       renew,
+      catchUp,
       listWaiting: async (runIds) =>
         orm
           .select({
@@ -239,24 +272,26 @@ export function runRows(database: D1Database) {
         const isIndexed = branch !== undefined || pullRequest !== undefined
         const isSearch = commit !== undefined || author !== undefined
         const most = isSearch && !isIndexed ? PASSED_AT_ONCE : limit
-        const listed = await files.listFiles(most, { after, before, branch, pullRequest })
+        const listed = await timed("files", () => files.listFiles(most, { after, before, branch, pullRequest }))
 
         const ids = listed.map(({ id }) => id)
         let rows = await read(ids, filter)
-        const arrived = await findArrived(ids.flatMap((id) => rows.get(id)?.missingPictures ?? []))
-
-        const old = listed.filter(({ id, version }) => {
-          const row = rows.get(id)
-
-          return row?.version !== toVersion(version) || row.missingPictures.some((hash) => arrived.has(hash))
-        })
+        const old = listed.filter(({ id, version }) => !canShow(rows.get(id)?.version, version))
 
         for (const { id } of old.slice(0, MOST_READ)) {
-          await make(id)
+          await timed("newRows", () => make(id))
         }
 
         if (old.length > 0) {
           rows = await read(ids, filter)
+        }
+
+        for (const [id, { version, missingPictures }] of rows) {
+          const isOld = !version.startsWith(`${FORMAT} `)
+
+          if (isOld || missingPictures.length > 0) {
+            shown.set(id, { isOld, missingPictures })
+          }
         }
 
         const rest = old[MOST_READ]
@@ -278,6 +313,13 @@ export function runRows(database: D1Database) {
 }
 
 const toVersion = (version: string) => `${FORMAT} ${version}`
+
+/** Whether a row still says what the file does. */
+function canShow(saved: string | undefined, version: string): boolean {
+  const [format, ...rest] = saved?.split(" ") ?? []
+
+  return Number(format) >= OLDEST_SHOWN && rest.join(" ") === version
+}
 
 function isFound({ commit, author }: BriefFilter) {
   const wanted = author?.toLowerCase()

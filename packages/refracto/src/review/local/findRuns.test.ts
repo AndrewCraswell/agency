@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vite-plus/test"
 import { imagesIn, runsIn } from "../../adapters/objectStorage.ts"
 import type { RunRecord } from "../../contracts/runRecord.ts"
+import { createRunId } from "../../engine/runParts.ts"
 import { memoryObjects } from "../../fixtures/memoryObjects.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
@@ -122,26 +123,28 @@ it("reads only so many runs at once, and says where to go on", async () => {
 })
 
 it("has the runs that still take pictures on the first page", async () => {
-  const { find, stored } = await openProject([{}, {}])
+  const now = new Date()
+  const [finished, capturing] = [createRunId(now), createRunId(new Date(now.getTime() + 1))]
+  const { find, stored } = await openProject([{}, { id: finished }])
 
   const start = {
     ...createRun([]),
-    startedAt: new Date().toISOString(),
+    startedAt: now.toISOString(),
     isUploadingStorybook: false,
     hasStopped: false
   }
 
-  await stored.started.save({ ...start, id: idOf(2) })
-  await stored.started.save({ ...start, id: idOf(3), branch: "buttons" })
+  await stored.started.save({ ...start, id: finished })
+  await stored.started.save({ ...start, id: capturing, branch: "buttons" })
 
   expect((await find({ limit: 1 })).found).toEqual([
-    [idOf(3), "capturing"],
-    [idOf(2), "unchanged"]
+    [capturing, "capturing"],
+    [finished, "unchanged"]
   ])
-  expect((await find({ states: ["capturing"] })).found).toEqual([[idOf(3), "capturing"]])
+  expect((await find({ states: ["capturing"] })).found).toEqual([[capturing, "capturing"]])
   expect((await find({ states: ["capturing"], branch: "main" })).found).toEqual([])
   expect((await find({ states: ["unchanged"] })).found).toHaveLength(2)
-  expect((await find({ before: idOf(3) })).found).toHaveLength(2)
+  expect((await find({ before: capturing })).found).toHaveLength(2)
 })
 
 it("hands out a run the way it was saved", async () => {

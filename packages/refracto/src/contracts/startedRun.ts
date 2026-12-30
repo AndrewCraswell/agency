@@ -14,6 +14,9 @@ export interface StartedRun extends Pick<
 export interface StartedRunStore {
   save(run: StartedRun): Promise<void>
   load(id: string): Promise<StartedRun | null>
-  /** Returns up to `limit` runs, the newest first. That includes the ones that have results by now. */
-  list(limit: number): Promise<readonly StartedRun[]>
+  /**
+   * Returns up to `limit` runs, the newest first. That includes the ones that have results by now, but none from before the
+   * run `after`.
+   */
+  list(limit: number, after?: string): Promise<readonly StartedRun[]>
 }

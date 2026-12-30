@@ -1,6 +1,7 @@
 import { expect, it } from "vite-plus/test"
 import { imagesIn, runsIn } from "../../adapters/objectStorage.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
+import { createRunId } from "../../engine/runParts.ts"
 import { memoryObjects } from "../../fixtures/memoryObjects.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
@@ -8,9 +9,10 @@ import type { RunStorybook } from "../model.ts"
 import { createLocalSource } from "./createLocalSource.ts"
 
 const HOUR_MS = 60 * 60_000
+const ID = createRunId(new Date())
 
 const capturing = (changes: Partial<StartedRun> = {}): StartedRun => ({
-  id: "2026-01-02",
+  id: ID,
   project: "shop",
   branch: "buttons",
   commit: "abc",
@@ -47,33 +49,33 @@ it("shows a run while its pictures are taken, until it has results", async () =>
   await runs.started.save(capturing())
 
   expect((await source.listRuns()).map(({ id, outcome }) => [id, outcome])).toEqual([
-    ["2026-01-02", "capturing"],
+    [ID, "capturing"],
     ["2026-01-01", "unchanged"]
   ])
-  expect(await source.loadRun("2026-01-02")).toMatchObject({
+  expect(await source.loadRun(ID)).toMatchObject({
     title: "Bigger buttons",
     author: { name: "Ada" },
     outcome: "capturing",
     storybook: { state: "uploading" }
   })
-  expect(await source.loadRun("../started/2026-01-02")).toBeNull()
+  expect(await source.loadRun(`../started/${ID}`)).toBeNull()
 
-  await runs.saveRun({ ...createRun([createResult()]), id: "2026-01-02" })
+  await runs.saveRun({ ...createRun([createResult()]), id: ID })
 
-  expect((await source.listRuns()).map(({ id }) => id)).toEqual(["2026-01-02", "2026-01-01"])
+  expect((await source.listRuns()).map(({ id }) => id)).toEqual([ID, "2026-01-01"])
   // The review doesn't wait for a Storybook that is still on its way.
-  expect(await source.loadRun("2026-01-02")).toMatchObject({
+  expect(await source.loadRun(ID)).toMatchObject({
     outcome: "unchanged",
     storybook: { state: "uploading" }
   })
 })
 
 it("opens the Storybook as soon as it is there", async () => {
-  const storybook = { state: "ready", url: "/storybooks/2026-01-02" } as const
+  const storybook = { state: "ready", url: `/storybooks/${ID}` } as const
   const { runs, source } = openProject(storybook)
   await runs.started.save(capturing())
 
-  expect(await source.loadRun("2026-01-02")).toMatchObject({ outcome: "capturing", storybook })
+  expect(await source.loadRun(ID)).toMatchObject({ outcome: "capturing", storybook })
 })
 
 it.each([
@@ -84,5 +86,5 @@ it.each([
   await runs.started.save(capturing(changes))
 
   expect(await source.listRuns()).toEqual([])
-  expect(await source.loadRun("2026-01-02")).toMatchObject({ outcome: "failed", storybook: { state: "missing" } })
+  expect(await source.loadRun(ID)).toMatchObject({ outcome: "failed", storybook: { state: "missing" } })
 })

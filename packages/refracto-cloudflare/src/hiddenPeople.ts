@@ -140,7 +140,7 @@ export function hidePeople({ projectId, email, fingerprint }: HiddenPeopleOption
 
             return run && hideInStarted(run)
           },
-          list: async (limit) => Promise.all((await started.list(limit)).map(hideInStarted))
+          list: async (limit, after) => Promise.all((await started.list(limit, after)).map(hideInStarted))
         }
       }
     }
