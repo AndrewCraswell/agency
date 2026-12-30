@@ -56,15 +56,18 @@ export function applyDecisions(
   decisions: readonly ReviewDecision[],
   baselines?: BaselineManifest["entries"]
 ): ChangedRun {
-  return changeResults(run, (result) => decideResult(result, decisions), baselines)
+  return changeResults(run, decideResults(decisions), baselines)
 }
 
-const decideResult = (result: StoryResult, decisions: readonly ReviewDecision[]): StoryResult =>
-  decisions
-    .filter(
-      ({ key, part }) => key === result.key && (part === "failure" ? canRecordFailure(result) : canReview(result, part))
-    )
-    .reduce(decidePart, result)
+/** Changes each result by the decisions about it. A run can have thousands of both. */
+function decideResults(decisions: readonly ReviewDecision[]): (result: StoryResult) => StoryResult {
+  const byKey = Map.groupBy(decisions, ({ key }) => key)
+
+  return (result) =>
+    (byKey.get(result.key) ?? [])
+      .filter(({ part }) => (part === "failure" ? canRecordFailure(result) : canReview(result, part)))
+      .reduce(decidePart, result)
+}
 
 function changeResults(
   run: RunRecord,
@@ -198,11 +201,14 @@ export async function applyFlakyMark(
     const canBeFlaky = ({ key, outcome }: StoryResult) =>
       outcome.status !== "removed" && approved.some((entries) => Boolean(entries[key]?.image))
 
-    const marked = current.results.filter(
-      (result) => storyIds.includes(result.storyId) && (!isFlaky || canBeFlaky(result))
+    const wanted = new Set(storyIds)
+
+    const marked = new Set(
+      current.results.filter((result) => wanted.has(result.storyId) && (!isFlaky || canBeFlaky(result)))
     )
 
-    const refused = isFlaky && storyIds.find((id) => !marked.some(({ storyId }) => storyId === id))
+    const markedIds = new Set(Array.from(marked, ({ storyId }) => storyId))
+    const refused = isFlaky && storyIds.find((id) => !markedIds.has(id))
 
     if (refused) {
       throw new DecisionRefusedError(
@@ -212,7 +218,7 @@ export async function applyFlakyMark(
 
     return changeResults(
       current,
-      (result) => (marked.includes(result) ? markFlaky(result, isFlaky) : result),
+      (result) => (marked.has(result) ? markFlaky(result, isFlaky) : result),
       baselines,
       isAgreed
     )
@@ -254,7 +260,7 @@ async function reviewRun(
 
   return holdsBackApprovals(reviewed)
     ? holdNewApprovals(reviewed, current)
-    : approveResults(records, { ...current, review }, (result) => decideResult(result, decisions))
+    : approveResults(records, { ...current, review }, decideResults(decisions))
 }
 
 /** The terminal puts an accepted story in the baselines straight away, so rejecting it now takes it out again. */
@@ -263,10 +269,10 @@ export async function takeOutRejected(
   run: RunRecord,
   decisions: readonly ReviewDecision[]
 ): Promise<RunRecord> {
+  const byKey = new Map(run.results.map((result) => [result.key, result]))
+
   const takenBack = decisions.filter(
-    ({ key, part, decision }) =>
-      decision === "rejected" &&
-      run.results.some((result) => result.key === key && result.decisions[part] === "accepted")
+    ({ key, part, decision }) => decision === "rejected" && byKey.get(key)?.decisions[part] === "accepted"
   )
 
   return takenBack.length > 0 ? updateApproved(records, run, decide(takenBack), { takesBack: true }) : run

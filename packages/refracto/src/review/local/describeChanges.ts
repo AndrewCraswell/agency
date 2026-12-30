@@ -193,11 +193,27 @@ function findCheckOff(run: RunRecord, result: StoryResult): Shot["checkOffBy"] {
     return null
   }
 
-  const isOnForOthers = run.results.some(
-    (other) => other.mode === result.mode && other.outcome.status === "captured" && !isCheckOff(other)
+  return findCheckedModes(run).has(result.mode) ? "story" : "unknown"
+}
+
+/** What the first story of a run found out, for all others. */
+const checkedModes = new WeakMap<RunRecord["results"], ReadonlySet<string>>()
+
+/** Finds the modes in which at least one story was checked. */
+function findCheckedModes({ results }: RunRecord): ReadonlySet<string> {
+  const known = checkedModes.get(results)
+
+  if (known) {
+    return known
+  }
+
+  const modes = new Set(
+    results.flatMap((result) => (result.outcome.status === "captured" && !isCheckOff(result) ? [result.mode] : []))
   )
 
-  return isOnForOthers ? "story" : "unknown"
+  checkedModes.set(results, modes)
+
+  return modes
 }
 
 function isCheckOff({ outcome }: StoryResult): boolean {

@@ -263,6 +263,26 @@ describe("recording failures", () => {
   })
 })
 
+it("looks at each decision only once, however many screenshots a run has", () => {
+  const keys = Array.from({ length: 50 }, (_, index) => `story-${index}/default`)
+  let looks = 0
+
+  const decisions = keys.map((one): ReviewDecision => ({
+    get key() {
+      looks += 1
+
+      return one
+    },
+    part: "image",
+    decision: "accepted"
+  }))
+
+  const run = createRun(keys.map((one) => createResult({ key: one, outcome: captured(changed) })))
+
+  expect(applyDecisions(run, decisions).changes.map((change) => change.key)).toEqual(keys)
+  expect(looks).toBe(keys.length)
+})
+
 describe("deciding in the terminal after a review with a rejection", () => {
   const review = { reviewer: null, submittedAt: "2026-01-02T00:00:00.000Z", note: "The icon is blurry" }
 

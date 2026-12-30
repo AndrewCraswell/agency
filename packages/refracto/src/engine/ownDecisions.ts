@@ -15,9 +15,10 @@ export function addDecisions(
   decisions: readonly ReviewDecision[]
 ): DecisionsByKey {
   const byKey = new Map(Object.entries(before))
+  const resultOf = new Map(results.map((result) => [result.key, result]))
 
   for (const choice of decisions) {
-    const result = results.find(({ key }) => key === choice.key)
+    const result = resultOf.get(choice.key)
 
     if (!result || !(choice.part === "failure" ? canRecordFailure(result) : canReview(result, choice.part))) {
       continue
@@ -92,15 +93,19 @@ export function listUnbacked(
 }
 
 /** Opens parts of a run again, as if nobody had decided on them. */
-export const reopen = (run: RunRecord, parts: readonly { key: string; part: ReviewPart }[]): RunRecord => ({
-  ...run,
-  results: run.results.map((result) =>
-    parts.reduce(
-      (left, { key, part }) => (key === result.key ? setPart(left, part, null, left.heldApprovals ?? []) : left),
-      result
+export function reopen(run: RunRecord, parts: readonly { key: string; part: ReviewPart }[]): RunRecord {
+  const byKey = Map.groupBy(parts, ({ key }) => key)
+
+  return {
+    ...run,
+    results: run.results.map((result) =>
+      (byKey.get(result.key) ?? []).reduce(
+        (left, { part }) => setPart(left, part, null, left.heldApprovals ?? []),
+        result
+      )
     )
-  )
-})
+  }
+}
 
 /**
  * Works out what a run says from what each person decided. A picture that anyone rejects is rejected, and one that someone
