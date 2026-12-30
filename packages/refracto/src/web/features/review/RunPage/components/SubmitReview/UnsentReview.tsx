@@ -16,12 +16,8 @@ export function UnsentReview({ run }: UnsentReviewProps) {
     <Card appearance="outline" className={classes.card}>
       <ComponentPictures changes={run.changes} width={72} height={52} most={1} />
       <span className={classes.words}>
-        <Body1Strong truncate wrap={false} block>
-          {run.title}
-        </Body1Strong>
-        <Quiet isSmall isTruncated>
-          {run.branch}
-        </Quiet>
+        <Body1Strong block>{run.title}</Body1Strong>
+        <Quiet isSmall>{run.branch}</Quiet>
       </span>
       <Badge appearance="tint" color="informative" size="large" className={classes.badge}>
         Not sent yet

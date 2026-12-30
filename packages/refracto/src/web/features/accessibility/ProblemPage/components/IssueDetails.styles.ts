@@ -10,7 +10,13 @@ export const useIssueDetailsStyles = makeStyles({
   section: { display: "grid", gap: "6px", justifyItems: "start" },
   heading: { margin: "0" },
   fix: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "10px" },
-  fixHeading: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" },
+  fixHeading: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "12px",
+    overflowWrap: "anywhere"
+  },
   others: { display: "grid", gap: "12px" },
   pictures: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" },
   picture: { minWidth: "0", height: "auto", padding: "0", border: "0" },

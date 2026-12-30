@@ -25,9 +25,7 @@ export function RepositoryItem({ repository: { path, changedAt }, isChosen }: Re
       className={mergeClasses(classes.item, isChosen && classes.chosen)}
     >
       <GitHubLogo />
-      <Body1 wrap={false} truncate className={mergeClasses(classes.name, isChosen && classes.chosenName)}>
-        {name}
-      </Body1>
+      <Body1 className={mergeClasses(classes.name, isChosen && classes.chosenName)}>{name}</Body1>
       {changedAt && <Quiet isSmall>{ageOf(changedAt)}</Quiet>}
       <span className={classes.check}>{isChosen && <Checkmark20Regular />}</span>
     </ListItem>

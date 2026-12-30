@@ -20,6 +20,8 @@ const teamsPage = { url: "/team?tab=teams" }
 
 export const ReviewsWaiting: Story = {}
 
+export const ReviewsWithLongNames: Story = { parameters: { source: withLongNames } }
+
 export const NothingWaiting: Story = { parameters: { source: withNothingWaiting } }
 
 export const JustYou: Story = {

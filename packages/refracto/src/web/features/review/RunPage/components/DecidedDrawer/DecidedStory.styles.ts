@@ -18,7 +18,8 @@ export const useDecidedStoryStyles = makeStyles({
     padding: "0",
     border: "0",
     fontWeight: tokens.fontWeightRegular,
-    textAlign: "start"
+    textAlign: "start",
+    overflowWrap: "anywhere"
   },
   desk: { padding: "0 10px", borderRadius: tokens.borderRadiusLarge },
   sheet: { borderRadius: tokens.borderRadiusSmall, boxShadow: tokens.shadow4 },

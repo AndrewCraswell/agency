@@ -11,7 +11,7 @@ export const useConversationPanelStyles = makeStyles({
     padding: "14px 12px 12px 20px"
   },
   headingWithBack: { padding: "12px 12px 12px 10px" },
-  title: { minWidth: "0", margin: "0" },
+  title: { minWidth: "0", margin: "0", overflowWrap: "anywhere" },
   messages: {
     flex: "1",
     padding: "16px 20px 20px",

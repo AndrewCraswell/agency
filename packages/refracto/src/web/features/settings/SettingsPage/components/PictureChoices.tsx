@@ -38,9 +38,7 @@ export function PictureChoices<Value extends string>(props: PictureChoicesProps<
               {isChosen && <CheckmarkCircle20Filled className={classes.check} />}
             </div>
             <span className={classes.words}>
-              <Body1 truncate wrap={false} className={isChosen ? classes.chosenLabel : undefined}>
-                {choice.label}
-              </Body1>
+              <Body1 className={isChosen ? classes.chosenLabel : undefined}>{choice.label}</Body1>
             </span>
           </Card>
         )

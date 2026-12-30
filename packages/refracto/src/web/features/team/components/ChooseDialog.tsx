@@ -85,7 +85,7 @@ export function ChooseDialog(props: ChooseDialogProps) {
                           {picture}
                           <span className={classes.words}>
                             <Body1Strong className={classes.name}>{name}</Body1Strong>
-                            {note && <Quiet isTruncated>{note}</Quiet>}
+                            {note && <Quiet>{note}</Quiet>}
                           </span>
                         </span>
                       }

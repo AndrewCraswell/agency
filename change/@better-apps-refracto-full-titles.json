@@ -1,6 +1,6 @@
 {
-  "type": "patch",
-  "comment": "Show the full titles of all runs, the branch and the number of stories of the reviews that wait for you, and name runs after their pull request.",
+  "type": "minor",
+  "comment": "Show the names of runs, stories, components, repositories, and branches in full in every list and on every card",
   "packageName": "@better-apps/refracto",
   "email": "email not defined",
   "dependentChangeType": "patch"

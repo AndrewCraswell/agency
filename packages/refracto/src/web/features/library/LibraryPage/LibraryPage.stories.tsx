@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import type { ReviewSource } from "../../../../review/source.ts"
-import { failsToAnswer, neverAnswers } from "../../../testing/sources.ts"
+import { failsToAnswer, neverAnswers, withLongNames } from "../../../testing/sources.ts"
 import { LibraryPage } from "./LibraryPage.tsx"
 
 const meta = {
@@ -16,6 +16,10 @@ type Story = StoryObj<typeof meta>
 export const Pictures: Story = {}
 
 export const List: Story = { parameters: { url: "/library?layout=list" } }
+
+export const LongNames: Story = { parameters: { source: withLongNames } }
+
+export const ListWithLongNames: Story = { parameters: { url: "/library?layout=list", source: withLongNames } }
 
 export const StorybookFromAnotherRun: Story = {
   parameters: {

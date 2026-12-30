@@ -76,57 +76,66 @@ export const withLongTitles: SourceChange = (demo) => ({
     }))
 })
 
+/** What teams call things outside of a demo. Some of them start with the same words. */
 const LONG_NAMES = new Map([
   ["Contoso design system", "@contoso/web-platform-design-system-react-components-and-patterns"],
   ["Contoso forms", "@contoso/web-platform-design-system-forms-and-validation-messages"],
   ["Contoso charts", "@contoso/web-platform-design-system-charts-for-financial-reports"],
   ["Contoso Air booking", "Contoso Air booking, seat selection, and check-in for web and mobile"],
   ["Contoso checkout", "@contoso/checkout-and-payment-forms-for-storefronts-and-kiosk-apps"],
-  ["Design systems", "Design systems, accessibility, and shared components for every product"]
+  ["Design systems", "Design systems, accessibility, and shared components for every product"],
+  ["contoso/web-ui", "contoso/web-platform-design-system-react-components-and-patterns"],
+  ["contoso/booking-api", "contoso/web-platform-design-system-forms-and-validation-messages"],
+  ["Refresh dialog and buttons", "feat(components): refresh dialogs and buttons with the new spacing and focus rings"],
+  ["Keep focus inside overlays", "fix(components): keep focus inside dialogs, menus, and popovers until they close"],
+  ["Larger control text", "feat(tokens): use larger text in buttons, inputs, tabs, and every other control"],
+  ["Darker body text", "fix(tokens): make body text darker, so that people can read it on tinted backgrounds"],
+  ["user/lydia/dialog-buttons", "user/lydia/refresh-dialogs-and-buttons-with-the-new-spacing-and-focus-rings"],
+  ["user/daisy/body-text", "user/daisy/darker-body-text-that-people-can-read-on-tinted-backgrounds"],
+  ["Button", "Primary action button with an icon, a badge, and a loading state"],
+  ["Card", "Destination card with a photo, a price, and a button to save it for later"],
+  ["Dialog", "Confirmation dialog with a form, validation messages, and two steps"],
+  ["Rating", "Star rating with half steps, a number of reviews, and a tooltip"],
+  ["Table", "Data table with sorting, selection, inline editing, and row actions"],
+  ["primary", "with a very long label that wraps onto a second line in a narrow window"],
+  ["with a count", "with a count of more than a thousand reviews in right-to-left languages"],
+  ["Text is too faint", "Text is too faint against its background in tables, drawers, and ratings"],
+  ["Control has no name", "Sliders and dropdowns have no name that a screen reader can read out loud"]
 ])
 
-const withLongName = <Named extends { name: string | null }>(named: Named): Named => ({
-  ...named,
-  name: LONG_NAMES.get(named.name ?? "") ?? named.name
-})
+/** Never the kind of a component or the color of something, which could be the same word. */
+const NAMING_KEYS = new Set(["branch", "name", "path", "repository", "runTitle", "story", "subtitle", "title"])
 
-/** Projects and a team with names as long as those of real packages. Some start with the same words, and some stay short. */
+function rename<Named>(value: Named): Named {
+  return JSON.parse(JSON.stringify(value), (key, text) =>
+    NAMING_KEYS.has(key) ? (LONG_NAMES.get(text) ?? text) : text
+  )
+}
+
+/** Projects, teams, repositories, runs, components, and stories with names as long as real ones. Some stay short. */
 export const withLongNames: SourceChange = (demo) => ({
-  async loadProject() {
-    return withLongName(await demo.loadProject())
-  },
-  async loadProjectDetails() {
-    const { organization, ...details } = await demo.loadProjectDetails()
+  loadProject: async () => rename(await demo.loadProject()),
+  loadProjectDetails: async () => rename(await demo.loadProjectDetails()),
+  listProjects: async (text) => rename(await demo.listProjects(text)),
+  loadTeamProjects: async (id) => rename(await demo.loadTeamProjects(id)),
+  listOrganizationTeams: async () => rename(await demo.listOrganizationTeams()),
+  listRepositories: async (accountId) => rename(await demo.listRepositories(accountId)),
+  findStorybooks: async (repository) => {
+    const [ownName = repository] = [...LONG_NAMES].find(([, name]) => name === repository) ?? []
 
-    return { ...withLongName(details), organization: { ...organization, teams: organization.teams.map(withLongName) } }
+    return demo.findStorybooks(ownName)
   },
-  listProjects: async (text) =>
-    (await demo.listProjects(text)).map((organization) => ({
-      ...organization,
-      teams: organization.teams.map((team) => ({ ...withLongName(team), projects: team.projects.map(withLongName) }))
-    })),
-  async loadTeamProjects(id) {
-    const team = await demo.loadTeamProjects(id)
-
-    return team && { ...withLongName(team), projects: team.projects.map(withLongName) }
-  },
-  async listOrganizationTeams() {
-    const answer = await demo.listOrganizationTeams()
-
-    return { ...answer, teams: answer.teams.map(withLongName) }
-  },
+  listRuns: async () => rename(await demo.listRuns()),
+  loadRun: async (id) => rename(await demo.loadRun(id)),
+  findRuns: async (search) => rename(await demo.findRuns(search)),
+  findBranches: async (text) => rename(await demo.findBranches(text)),
+  listComponents: async () => rename(await demo.listComponents()),
+  loadComponent: async (id) => rename(await demo.loadComponent(id)),
+  loadAccessibility: async () => rename(await demo.loadAccessibility()),
   async loadSearchable() {
-    const { projects, teams, ...others } = await demo.loadSearchable()
+    const { findStoryPicture, ...found } = await demo.loadSearchable()
 
-    return {
-      ...others,
-      projects: projects.map((found) => ({
-        ...found,
-        project: withLongName(found.project),
-        teams: found.teams.map(withLongName)
-      })),
-      teams: teams.map(withLongName)
-    }
+    return { ...rename(found), findStoryPicture }
   }
 })
 

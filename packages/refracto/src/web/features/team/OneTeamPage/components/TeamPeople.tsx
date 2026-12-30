@@ -62,7 +62,7 @@ export function TeamPeople({ team }: TeamPeopleProps) {
                     {person.name}
                     {isMe(person) && " (you)"}
                   </Body1Strong>
-                  {person.email && <Quiet isTruncated>{person.email}</Quiet>}
+                  {person.email && <Quiet>{person.email}</Quiet>}
                 </span>
                 <Body1 className={classes.role}>{roleNames[role]}</Body1>
                 {canChange && (

@@ -63,7 +63,7 @@ export function StoppedIssues({ stopped }: StoppedIssuesProps) {
         <Subtitle1 as="h3" id={titleId} className={side.title}>
           {count} stopped in review
         </Subtitle1>
-        <Quiet isTruncated>{runTitle}</Quiet>
+        <Quiet>{runTitle}</Quiet>
         <span className={side.space} />
         <Button as="a" {...link} aria-describedby={titleId} className={mergeClasses(classes.action, cover.button)}>
           Review

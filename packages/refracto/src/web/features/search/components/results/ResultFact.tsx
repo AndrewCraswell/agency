@@ -4,7 +4,7 @@ import { useResultFactStyles } from "./ResultFact.styles.ts"
 
 export interface ResultFactProps {
   icon?: ReactNode
-  /** Gets shorter when there isn't enough space for everything. */
+  /** Wraps when there isn't enough space for all of it. */
   isLong?: boolean
   /** Left out on a phone. */
   isExtra?: boolean
@@ -21,9 +21,7 @@ export function ResultFact({ icon, isLong = false, isExtra = false, children }: 
           {icon}
         </span>
       )}
-      <Caption1 wrap={false} truncate>
-        {children}
-      </Caption1>
+      <Caption1>{children}</Caption1>
     </span>
   )
 }

@@ -27,6 +27,6 @@ export const useBrokenStoriesStyles = makeStyles({
     borderRadius: tokens.borderRadiusMedium,
     backgroundImage: `linear-gradient(135deg, ${tokens.colorPalettePeachBackground2}, ${tokens.colorPaletteMagentaBackground2})`
   },
-  words: { display: "grid", flex: "1", minWidth: "0" },
+  words: { display: "grid", flex: "1", minWidth: "0", overflowWrap: "anywhere" },
   open: { flex: "none", [PHONE]: { gridColumn: "1 / -1", justifySelf: "end" } }
 })

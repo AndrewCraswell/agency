@@ -45,5 +45,5 @@ export const useNewProjectStepsStyles = makeStyles({
     background: tokens.colorNeutralBackground3,
     borderRadius: tokens.borderRadiusLarge
   },
-  chosenName: { flex: "1", minWidth: "0" }
+  chosenName: { flex: "1", minWidth: "0", overflowWrap: "anywhere" }
 })

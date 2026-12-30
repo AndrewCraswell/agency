@@ -28,11 +28,7 @@ export const issueColumns: readonly DataTableColumn<ComponentProblems>[] = [
     label: "What to fix",
     flex: "1 1 300px",
     isExtra: true,
-    render: ({ titles }) => (
-      <Body1 block wrap={false} truncate>
-        {titles.join(", ")}
-      </Body1>
-    )
+    render: ({ titles }) => <Body1 block>{titles.join(", ")}</Body1>
   },
   {
     id: "issues",

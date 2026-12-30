@@ -35,12 +35,8 @@ export function NewestCommit({ branch }: NewestCommitProps) {
     <div className={classes.commit}>
       <Avatar name={author?.name} color="colorful" aria-hidden />
       <span className={classes.words}>
-        <Body1Strong wrap={false} truncate>
-          {title}
-        </Body1Strong>
-        <Quiet isSmall isTruncated>
-          {author ? `${nameOf(author)}, ${inSentence(ageOf(committedAt))}` : ageOf(committedAt)}
-        </Quiet>
+        <Body1Strong>{title}</Body1Strong>
+        <Quiet isSmall>{author ? `${nameOf(author)}, ${inSentence(ageOf(committedAt))}` : ageOf(committedAt)}</Quiet>
       </span>
     </div>
   )

@@ -4,6 +4,7 @@ import { notImplemented } from "../../../../../review/notImplemented.ts"
 import { ReviewRefusedError } from "../../../../../review/reviewRefused.ts"
 import type { ReviewSource } from "../../../../../review/source.ts"
 import { sampleRun } from "../../../../testing/samples.ts"
+import { withLongNames } from "../../../../testing/sources.ts"
 import { withSpace } from "../../../../testing/withSpace.tsx"
 import { StartRunDialog } from "./StartRunDialog.tsx"
 
@@ -60,6 +61,8 @@ export const ChoosingABranch: Story = {
     await screen.findByRole("option", { name: BRANCH_OPTION })
   }
 }
+
+export const LongNames: Story = { ...ChoosingABranch, parameters: { source: withLongNames } }
 
 export const NothingFound: Story = {
   play: async ({ canvas, userEvent }) => {

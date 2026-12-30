@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { failsToAnswer, neverAnswers, withAccessibility } from "../../../testing/sources.ts"
+import { failsToAnswer, neverAnswers, withAccessibility, withLongNames } from "../../../testing/sources.ts"
 import { ProblemPage } from "./ProblemPage.tsx"
 
 const meta = {
@@ -13,6 +13,8 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const SharedFix: Story = {}
+
+export const LongNames: Story = { parameters: { source: withLongNames } }
 
 export const ScreenReader: Story = { parameters: { url: "/accessibility/name" } }
 

@@ -41,7 +41,7 @@ export function PictureCard({ name, kind, picture, fact, children, address }: Pi
       <CardFooter className={classes.footer}>
         <span className={classes.words}>
           <CoverLink address={address}>
-            <Body1Strong block wrap={false} truncate className={classes.title}>
+            <Body1Strong block className={classes.title}>
               {name}
             </Body1Strong>
           </CoverLink>

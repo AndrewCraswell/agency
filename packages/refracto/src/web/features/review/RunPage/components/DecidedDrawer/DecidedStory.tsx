@@ -34,9 +34,7 @@ export function DecidedStory({ runId, change, review }: DecidedStoryProps) {
             <MissingPicture />
           )}
         </Desk>
-        <Body1 wrap={false} truncate>
-          {subtitle}
-        </Body1>
+        <Body1>{subtitle}</Body1>
       </Button>
       {review.isLive && (
         <Hint label={`Undo ${title} ${subtitle}`}>

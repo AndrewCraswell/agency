@@ -39,9 +39,7 @@ export function PictureListBundle({ title, items }: PictureListBundleProps) {
         onAction={() => setChoice(!isOpen)}
       >
         <Thumbnail picture={items[0]?.picture ?? null} kind={items[0]?.kind ?? ""} width={52} height={40} />
-        <Body1 wrap={false} truncate className={mergeClasses(classes.title, isCurrent && classes.currentTitle)}>
-          {title}
-        </Body1>
+        <Body1 className={mergeClasses(classes.title, isCurrent && classes.currentTitle)}>{title}</Body1>
         <Quiet>{items.length}</Quiet>
         {isOpen ? (
           <ChevronDown20Regular className={classes.chevron} />

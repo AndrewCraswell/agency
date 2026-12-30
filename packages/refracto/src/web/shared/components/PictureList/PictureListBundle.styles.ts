@@ -11,7 +11,7 @@ export const usePictureListBundleStyles = makeStyles({
     cursor: "pointer",
     ":hover": { background: tokens.colorNeutralBackground1Hover }
   },
-  title: { flex: "1", minWidth: "0" },
+  title: { flex: "1", minWidth: "0", overflowWrap: "anywhere" },
   currentTitle: { fontWeight: tokens.fontWeightSemibold },
   chevron: { flex: "none", color: tokens.colorNeutralForeground3 },
   more: { marginLeft: "24px", fontWeight: tokens.fontWeightRegular }

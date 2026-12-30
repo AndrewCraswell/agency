@@ -86,7 +86,7 @@ export function IssueWorkspace({ problems, problem, issue }: IssueWorkspaceProps
         back={{ to: "/accessibility", label: "Back to accessibility" }}
         title={
           <span className={classes.name}>
-            <Subtitle1 as="h1" wrap={false} truncate className={classes.title}>
+            <Subtitle1 as="h1" className={classes.title}>
               {problem.title}
             </Subtitle1>
             <Badge appearance="tint" size="large" color={levels[problem.level].badgeColor} className={classes.level}>

@@ -29,10 +29,8 @@ export function ReviewerRow({ run, reviewer, hasFocus, onMove }: ReviewerRowProp
     <li className={mergeClasses(classes.row, classes.quiet)}>
       <MarkedAvatar name={person.name} size={32} mark={isWaiting ? undefined : state} isQuiet={isWaiting} />
       <span className={classes.words}>
-        <Body1Strong wrap={false} truncate>
-          {nameOf(person)}
-        </Body1Strong>
-        <Quiet isSmall isTruncated>
+        <Body1Strong>{nameOf(person)}</Body1Strong>
+        <Quiet isSmall>
           {isWaiting && !isMe(person)
             ? (reason ?? describeSomeone(person, { author: run.author, changes }))
             : describeAnswer(reviewer, me?.id, ageOf)}

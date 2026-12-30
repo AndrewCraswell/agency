@@ -26,12 +26,10 @@ export function EmailDigest({ samples, isDaily }: EmailDigestProps) {
             <div key={event} className={classes.row}>
               <MarkedAvatar name={from} size={32} mark={mark} />
               <span className={classes.words}>
-                <Body1 truncate wrap={false}>
+                <Body1>
                   {from.split(" ")[0]} {event}
                 </Body1>
-                <Quiet isSmall isTruncated>
-                  {title}
-                </Quiet>
+                <Quiet isSmall>{title}</Quiet>
               </span>
               <Thumbnail
                 picture={(picture.kind === "run" ? picture.sheets[0] : picture.sheet)?.picture ?? null}

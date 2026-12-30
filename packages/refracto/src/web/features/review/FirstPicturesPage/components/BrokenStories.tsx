@@ -35,10 +35,8 @@ export function BrokenStories({ run, broken, onBack }: BrokenStoriesProps) {
                 <Warning24Filled color={tokens.colorStatusWarningForeground3} />
               </span>
               <span className={classes.words}>
-                <Body1Strong truncate wrap={false} block>
-                  {nameOf(change)}
-                </Body1Strong>
-                <Quiet isTruncated>{describeCause(change)}</Quiet>
+                <Body1Strong block>{nameOf(change)}</Body1Strong>
+                <Quiet>{describeCause(change)}</Quiet>
               </span>
               <OpenStoryButton runId={run.id} change={change} />
             </Card>

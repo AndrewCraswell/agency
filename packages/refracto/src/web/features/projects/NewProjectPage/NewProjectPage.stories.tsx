@@ -3,7 +3,7 @@ import { expect, screen, userEvent } from "storybook/test"
 import type { NewProjectOptions } from "../../../../review/model.ts"
 import { notImplemented } from "../../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
-import { failsToAnswer, neverAnswers } from "../../../testing/sources.ts"
+import { failsToAnswer, neverAnswers, withLongNames } from "../../../testing/sources.ts"
 import { NewProjectPage } from "./NewProjectPage.tsx"
 
 const meta = {
@@ -27,6 +27,8 @@ const withOptions = (change: (options: NewProjectOptions) => Partial<NewProjectO
 })
 
 export const NewProject: Story = {}
+
+export const LongNames: Story = { parameters: { source: withLongNames } }
 
 export const ForItsTeams: Story = {
   play: async ({ canvas }) => {

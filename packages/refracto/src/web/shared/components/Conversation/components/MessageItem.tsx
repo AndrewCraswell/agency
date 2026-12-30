@@ -55,9 +55,7 @@ export function MessageItem({ run, conversation, message }: MessageItemProps) {
       />
       <div className={classes.body}>
         <span className={classes.heading}>
-          <Body1Strong truncate wrap={false}>
-            {nameOf(author)}
-          </Body1Strong>
+          <Body1Strong>{nameOf(author)}</Body1Strong>
           <Quiet isSmall className={classes.age}>
             {ageOf(createdAt)}
             {isEdited && ", edited"}

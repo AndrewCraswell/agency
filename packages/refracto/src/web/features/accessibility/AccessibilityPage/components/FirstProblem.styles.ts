@@ -1,5 +1,4 @@
 import { makeStyles, tokens } from "@fluentui/react-components"
-import { clampLines } from "../../../../shared/clampLines.ts"
 import { PHONE } from "../../../../shared/media.ts"
 import { BEAM } from "../../../../shared/surfaces.ts"
 
@@ -8,30 +7,29 @@ const PICTURE_SHADOW = "0 14px 34px rgba(0, 12, 50, .38)"
 export const useFirstProblemStyles = makeStyles({
   provider: { background: "transparent", minWidth: "0" },
   card: {
-    display: "block",
+    display: "grid",
     position: "relative",
     isolation: "isolate",
-    height: "268px",
+    minHeight: "268px",
     padding: "0",
     background: BEAM,
     borderRadius: tokens.borderRadius2XLarge,
     boxShadow: "0 12px 32px rgba(15, 60, 130, .28)",
     ":hover": { background: BEAM },
     ":active": { background: BEAM },
-    [PHONE]: { height: "auto" }
+    [PHONE]: { minHeight: "0" }
   },
   words: {
     display: "flex",
     flexDirection: "column",
     gap: "10px",
     width: "min(40%, 300px)",
-    height: "100%",
     padding: "28px 0 28px 32px",
     boxSizing: "border-box",
-    [PHONE]: { width: "100%", height: "auto", padding: "208px 20px 20px" }
+    [PHONE]: { width: "100%", padding: "208px 20px 20px" }
   },
-  title: { margin: "0", textWrap: "balance", ...clampLines(2) },
-  text: { textWrap: "pretty", ...clampLines(3) },
+  title: { margin: "0", textWrap: "balance", overflowWrap: "anywhere" },
+  text: { textWrap: "pretty", overflowWrap: "anywhere" },
   space: { flex: "1" },
   // Below the words, which can't have a position, because the link in them covers the whole card.
   pictures: {

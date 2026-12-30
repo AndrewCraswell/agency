@@ -51,9 +51,7 @@ export function ComponentHistory({ component }: ComponentHistoryProps) {
             >
               <Thumbnail picture={after} kind={kind} width={72} height={52} />
               <span className={classes.words}>
-                <Body1Strong wrap={false} truncate>
-                  {title}
-                </Body1Strong>
+                <Body1Strong>{title}</Body1Strong>
                 <Caption1 className={classes.quiet}>
                   {[author?.name, ageOf(approvedAt)].filter(Boolean).join(", ")}
                 </Caption1>

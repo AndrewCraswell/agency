@@ -47,7 +47,7 @@ export function PersonRow({ organization, person, isMe, canChange, isLastAdmin, 
             {title}
             {isMe && " (you)"}
           </Body1Strong>
-          {note && note !== title && <Quiet isTruncated>{note}</Quiet>}
+          {note && note !== title && <Quiet>{note}</Quiet>}
         </span>
       </TableCell>
       <TableCell className={classes.teams}>{describePlaces(person)}</TableCell>

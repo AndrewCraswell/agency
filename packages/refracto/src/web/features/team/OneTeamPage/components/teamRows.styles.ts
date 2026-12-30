@@ -16,7 +16,7 @@ export const useTeamRowsStyles = makeStyles({
   },
   row: { display: "flex", alignItems: "center", gap: "12px", minHeight: "68px", padding: "8px 12px 8px 0" },
   loadingPicture: { flex: "none", width: "40px", borderRadius: tokens.borderRadiusCircular },
-  words: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", flex: "1", minWidth: "0" },
+  words: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", flex: "1", minWidth: "0", overflowWrap: "anywhere" },
   name: { overflowWrap: "anywhere" },
   role: { flex: "none", color: tokens.colorNeutralForeground2 },
   remove: { flex: "none" },
