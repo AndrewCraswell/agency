@@ -8,7 +8,7 @@ import { describeRunChanges } from "@better-apps/refracto/review/local/describeR
 import { expect, it, vi } from "vite-plus/test"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import { organizationRecords } from "./organizationRecords.ts"
-import { runRows, type BriefedRun } from "./runRows.ts"
+import { runRows, type BriefedRun, type RunRowsOptions } from "./runRows.ts"
 
 const idOf = (day: number) => new Date(Date.UTC(2026, 0, day)).toISOString().slice(0, 10)
 
@@ -304,4 +304,58 @@ it("reads one run at a time, also when several lists need different ones", async
 
   expect(pages.flatMap(({ briefs }) => briefs.map(({ id }) => id))).toEqual([idOf(6), idOf(4), idOf(2)])
   expect(mostAtOnce).toBe(1)
+})
+
+it("saves a run again when it changed while its row was made", async () => {
+  const { files, open } = await openRows([{ title: "Before" }])
+  const isRead = Promise.withResolvers<void>()
+  const canGoOn = Promise.withResolvers<void>()
+
+  const { find, renew } = open(async (run) => {
+    isRead.resolve()
+    await canGoOn.promise
+
+    return { brief: await briefRun(run, async () => null), changes: [], missingPictures: [] }
+  })
+
+  const list = find(1)
+  await isRead.promise
+  await files.updateRun(idOf(1), async (run) => ({ ...run, title: "After" }))
+  const renewed = renew(idOf(1))
+  canGoOn.resolve()
+  await Promise.all([list, renewed])
+
+  const { find: findSaved } = open(async () => {
+    throw new Error("The row is old.")
+  })
+
+  expect((await findSaved(1)).briefs[0]?.title).toBe("After")
+})
+
+it("finds a picture that arrives behind many that stay missing", async () => {
+  const { open } = await openRows(many(1))
+  const missingPictures = Array.from({ length: 200 }, (_, index) => `picture-${index}`)
+  let hasArrived = false
+
+  const makeRow = vi.fn<RunRowsOptions["brief"]>(async (run) => ({
+    brief: await briefRun(run, async () => null),
+    changes: [],
+    missingPictures: hasArrived ? [] : missingPictures
+  }))
+
+  const hasPicture = vi.fn<RunRowsOptions["hasPicture"]>(async (hash) => hasArrived && hash === "picture-170")
+  const random = vi.spyOn(Math, "random").mockReturnValue(0)
+  const { find } = open(makeRow, hasPicture)
+  await find(1)
+  hasArrived = true
+  await find(1)
+  expect(makeRow).toHaveBeenCalledTimes(1)
+
+  random.mockReturnValue(0.8)
+  hasPicture.mockClear()
+  await find(1)
+  random.mockRestore()
+
+  expect(hasPicture).toHaveBeenCalledTimes(50)
+  expect(makeRow).toHaveBeenCalledTimes(2)
 })

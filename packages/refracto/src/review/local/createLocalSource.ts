@@ -1,5 +1,5 @@
 import path from "node:path"
-import { compact, filterAsync, maxBy, omit, once, orderBy, pick, uniq } from "es-toolkit"
+import { filterAsync, omit, once, orderBy, pick, uniq } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../../checks.ts"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
@@ -28,7 +28,6 @@ import {
 } from "../../engine/decisions.ts"
 import { isFirstRun } from "../../engine/firstRun.ts"
 import { passes, summarizeRun } from "../../engine/gate.ts"
-import { MAIN_BRANCHES } from "../../engine/mainBranch.ts"
 import { rehearse } from "../../engine/rehearse.ts"
 import { createRunId } from "../../engine/runParts.ts"
 import type { BriefStore, RunBrief } from "../briefStore.ts"
@@ -62,9 +61,9 @@ import { describeRun, summarizeForReview, summarizeView, titleOf } from "./descr
 import { describeStartedRun, isCapturing, isRecent } from "./describeStartedRun.ts"
 import { describeStories } from "./describeStories.ts"
 import { describeStory } from "./describeStory.ts"
-import { findMainRun } from "./findOpenViolations.ts"
 import { findReplacedRuns, isUnanswered, listWaitingRuns } from "./findReplacedRuns.ts"
 import { findRuns, matches } from "./findRuns.ts"
+import { findMainRun, findNewestOnMain, listBriefs } from "./listBriefs.ts"
 import { listPastApprovers } from "./listPastApprovers.ts"
 import { createPictureFinder } from "./pictures.ts"
 import { showOwnDecisions, viewRunAs } from "./showOwnDecisions.ts"
@@ -148,20 +147,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       }
     })
 
-  /** The newest runs of every story, without their results. */
-  async function listBriefs(): Promise<readonly RunBrief[]> {
-    const page = await briefs.find(mostRuns)
-    const found = [...page.briefs]
-    let { next } = page
-
-    while (next !== null && found.length < mostRuns) {
-      const further = await briefs.find(mostRuns - found.length, { before: next })
-      found.push(...further.briefs)
-      next = further.next
-    }
-
-    return found
-  }
+  const listNewest = () => listBriefs(briefs, mostRuns)
 
   /** The rest of the dashboard knows the person who is looking by another ID. */
   const toAccount = (id: string) => (id === me.id && reviewers ? reviewers.myId : id)
@@ -259,7 +245,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
   /** Reads the run that shows the project as it is now. An approval that waits for someone else doesn't count yet. */
   async function loadMainRun(runs: readonly RunBrief[]): Promise<RunRecord | null> {
-    const main = findMainRun(runs)
+    const main = await findMainRun(briefs, runs)
     const run = main ? await findRun(main.id) : null
 
     return run && toApprovedState(run)
@@ -284,37 +270,13 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     )
   }
 
-  /** The newest run of a branch that had started at this moment. */
-  async function findNewestBefore(branch: string, end?: Date): Promise<RunBrief | null> {
-    let before = end && createRunId(new Date(end.getTime() + 1))
-
-    for (;;) {
-      const { briefs: found, next } = await briefs.find(1, { branch, before })
-
-      // It can pass a run of named stories.
-      if (found[0] || next === null) {
-        return found[0] ?? null
-      }
-
-      before = next
-    }
-  }
-
   /** How many issues were open at the end of each week. It looks further back than the list of runs. */
-  async function countOpenByWeek() {
-    const newest = await Promise.all(MAIN_BRANCHES.map((branch) => findNewestBefore(branch)))
-    const branches = newest.flatMap((run) => (run ? [run.branch] : []))
-
-    return countByWeek(new Date(), async (end) => {
-      const found = await Promise.all(branches.map((branch) => findNewestBefore(branch, end)))
-
-      return maxBy(compact(found), ({ startedAt }) => Date.parse(startedAt)) ?? null
-    })
-  }
+  const countOpenByWeek = () =>
+    countByWeek(new Date(), (end) => findNewestOnMain(briefs, createRunId(new Date(end.getTime() + 1))))
 
   /** What a list of projects shows. It reads only one whole run. */
   async function describeProject() {
-    const newest = await listBriefs()
+    const newest = await listNewest()
     const [runs, main] = await Promise.all([describeRuns(newest), loadMainRun(newest)])
     const components = main ? await listComponents(main, NO_NEWS, findPicture) : []
 
@@ -323,7 +285,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
   /** Everything that a search can find. It reads only one whole run. */
   async function describeEverything() {
-    const newest = await listBriefs()
+    const newest = await listNewest()
     const main = await loadMainRun(newest)
 
     const [runs, components, waiting] = await Promise.all([
@@ -562,7 +524,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     loadProjectDetails: async () => notImplemented("projectDetails"),
     updateProject: async () => notImplemented("projectDetails"),
     async loadProject() {
-      const run = await loadMainRun(await listBriefs())
+      const run = await loadMainRun(await listNewest())
       const results = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []
 
       return {
@@ -589,12 +551,12 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
         ...stories
       }
     },
-    listRuns: async () => describeRuns(await listBriefs()),
+    listRuns: async () => describeRuns(await listNewest()),
     loadRun,
     async findRuns(search) {
       const newest = new Map<string, Promise<RunBrief | undefined>>()
 
-      const findNewest = async (branch: string) => (await briefs.find(1, { branch })).briefs[0]
+      const findNewest = async (branch: string) => (await listBriefs(briefs, 1, { branch }))[0]
 
       /** A search can go back further than the list of runs, so the branch says which run is its newest. */
       async function correctOutcome(summary: RunSummary): Promise<RunSummary> {
@@ -647,12 +609,12 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       )
     },
     async listComponents() {
-      const newest = await listBriefs()
+      const newest = await listNewest()
 
       return listAllComponents(newest, await loadMainRun(newest))
     },
     async loadComponent(id) {
-      const newest = await listBriefs()
+      const newest = await listNewest()
 
       const [main, waiting, changeDates, approved] = await Promise.all([
         loadMainRun(newest),
@@ -678,7 +640,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       )
     },
     async loadAccessibility() {
-      const newest = await listBriefs()
+      const newest = await listNewest()
       const main = await loadMainRun(newest)
 
       if (!main) {
@@ -697,7 +659,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     },
     listTeam: async () => notImplemented("team"),
     async listApprovers() {
-      const approvals = (await listBriefs()).flatMap((run) => run.approvals)
+      const approvals = (await listNewest()).flatMap((run) => run.approvals)
       const approvers = listPastApprovers(approvals, me)
       const current = (await options.keepApprovers?.(approvers)) ?? approvers
 

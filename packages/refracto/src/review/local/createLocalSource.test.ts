@@ -1383,3 +1383,39 @@ it("shows the settings that the project’s runs follow", async () => {
   })
   await expect(source.openChecksPullRequest(DEFAULT_CHECKS)).rejects.toThrow("isn’t available yet")
 })
+
+it("still shows the project as it is on main after 40 newer runs of pull requests", async () => {
+  const button = createResult({
+    key: "button--primary/default",
+    storyId: "button--primary",
+    title: "Actions/Button",
+    outcome: {
+      ...newOutcome,
+      visual: { status: "unchanged", image: "new", unstable: false },
+      accessibility: { status: "checked", reused: false, strict: false, violations: [{ ...contrast, isNew: false }] }
+    }
+  })
+
+  const main = { ...createRun([button]), id: "2026-06-01", branch: "main", startedAt: "2026-06-01T10:00:00.000Z" }
+  const { source, records, blobs } = await openRun(main, undefined, 30)
+  await blobs.write("new", new Uint8Array(24))
+
+  for (let index = 10; index < 50; index += 1) {
+    await records.saveRun({
+      ...createRun([createChange("card--default")]),
+      id: `2026-07-01-${index}`,
+      branch: `feature-${index}`,
+      startedAt: `2026-07-01T10:${index}:00.000Z`
+    })
+  }
+
+  const { projects, stories } = await source.loadSearchable()
+
+  expect((await source.listRuns()).map(({ isOnMain }) => isOnMain)).toEqual(Array.from({ length: 30 }, () => false))
+  expect((await source.listComponents()).map(({ id }) => id)).toEqual(["button"])
+  expect(await source.loadComponent("button")).toMatchObject({ issueCount: 1 })
+  expect((await source.loadAccessibility()).problems).toMatchObject([{ id: "color-contrast" }])
+  expect(stories[0]).toMatchObject({ id: "button--primary", openChange: null })
+  expect(projects).toMatchObject([{ project: { storyCount: 1 } }])
+  expect(await source.loadProject()).toMatchObject({ storyCount: 1, componentCount: 1, modes: [{ picture: {} }] })
+})

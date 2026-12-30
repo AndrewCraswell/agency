@@ -1,7 +1,8 @@
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import type { RepositoryList } from "@better-apps/refracto/contracts/repositoryList"
 import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
-import { briefRun } from "@better-apps/refracto/review/local/briefRun"
+import { memoryRecords } from "@better-apps/refracto/fixtures/memoryRecords"
+import { briefsOf } from "@better-apps/refracto/review/local/briefsOf"
 import { expect, it } from "vite-plus/test"
 import { accountAt } from "./fixtures/accounts.ts"
 import { repositoriesWith } from "./fixtures/repositories.ts"
@@ -46,9 +47,8 @@ interface Choices {
 }
 
 async function read({ runs = [approvedRun], repositories, files, permission = { isGranted: true } }: Choices = {}) {
-  // Rows leave out runs of named stories.
-  const listed = runs.filter(({ onlyStories }) => !onlyStories)
-  const briefs = await Promise.all(listed.map((saved) => briefRun(saved, async () => null)))
+  const findPicture = async () => null
+  const records = memoryRecords(new Map(runs.map((saved) => [saved.id, saved])))
 
   const host: Pick<RepositoryHost, "address" | "repositories"> = {
     address: "forge.example",
@@ -63,7 +63,7 @@ async function read({ runs = [approvedRun], repositories, files, permission = { 
       host,
       access: { canReview: async () => permission },
       audience: async () => ORGANIZATION,
-      briefs: { find: async (limit) => ({ briefs: briefs.slice(0, limit), next: null }) }
+      briefs: briefsOf({ list: (limit, filter) => records.listRuns(limit, filter), findPicture })
     },
     ada
   )
@@ -146,6 +146,16 @@ it("doesn’t take a run of a few named stories for one after the first pictures
 
   expect((await read({ runs: [named, waiting] }))?.approval).toBeNull()
   expect(await read({ runs: [named] })).toBeNull()
+})
+
+it("goes on past many runs of named stories, and finds an older run on main", async () => {
+  const many = (count: number, change: Partial<RunRecord>) =>
+    Array.from({ length: count }, (_, index) => ({ ...run, ...change, id: `2026-02-${10 + index}` }))
+
+  const named = many(15, { onlyStories: ["button"] })
+  expect((await read({ runs: [...named, approvedRun] }))?.approval).toMatchObject({ by: "Ada" })
+  expect(await read({ runs: [...many(15, {}), laterRun] })).toMatchObject({ hasRunOnMain: true })
+  expect(await read({ runs: many(15, {}) })).toMatchObject({ hasRunOnMain: false })
 })
 
 it("has no approval before someone approved, and nothing without a run", async () => {

@@ -1,6 +1,7 @@
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import { isOnMain } from "@better-apps/refracto/engine/mainBranch"
 import type { BriefStore, RunBrief } from "@better-apps/refracto/review/briefStore"
+import { findNewestOnMain, listBriefs } from "@better-apps/refracto/review/local/listBriefs"
 import type { LastSteps, ProjectAudience } from "@better-apps/refracto/review/model"
 import { ReviewRefusedError } from "@better-apps/refracto/review/reviewRefused"
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
@@ -32,7 +33,7 @@ export async function readLastSteps(place: LastStepsPlace, reviewer: Reviewer): 
       : new Error(permission.message)
   }
 
-  const { briefs: recent } = await briefs.find(MOST_READ)
+  const recent = await listBriefs(briefs, MOST_READ)
   const token = await reviewer.accounts.get(host.address)?.findToken()
 
   if (!recent[0] || !token) {
@@ -42,10 +43,11 @@ export async function readLastSteps(place: LastStepsPlace, reviewer: Reviewer): 
   const repositories = host.repositories(token)
   const { url, mainBranch, canAdminister } = await repositories.findPlace(repository)
 
-  const [[workflowFile = null], requiredChecks, whoCanOpen] = await Promise.all([
+  const [[workflowFile = null], requiredChecks, whoCanOpen, onMain] = await Promise.all([
     repositories.openFiles(repository).read([WORKFLOW_PATH]),
     repositories.listRequiredChecks(repository, mainBranch),
-    audience()
+    audience(),
+    recent.find(isOnMain) ?? findNewestOnMain(briefs)
   ])
 
   const start = recent.findLast(({ firstPictures }) => firstPictures?.isApproved)
@@ -61,7 +63,7 @@ export async function readLastSteps(place: LastStepsPlace, reviewer: Reviewer): 
     merge: null,
     address,
     workflowFile,
-    hasRunOnMain: recent.some(isOnMain),
+    hasRunOnMain: onMain !== null,
     requiredChecks,
     canRequireChecks: canAdminister,
     audience: whoCanOpen

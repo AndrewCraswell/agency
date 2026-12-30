@@ -23,7 +23,7 @@ const PASSED_AT_ONCE = 100
 /** Each file can be large, and a Worker has little time. A list that needs more goes on in another step. */
 const MOST_READ = 10
 
-/** A list looks for this many missing pictures again, those of the newest runs first. Usually there are none. */
+/** A list looks for this many missing pictures again. Usually there are none. */
 const MOST_LOOKED_FOR = 50
 
 /** For a component with more text than fits into a row. */
@@ -166,8 +166,11 @@ export function runRows(database: D1Database) {
 
     /** Finds out which of these pictures the storage has by now. */
     async function findArrived(missing: readonly string[]): Promise<ReadonlySet<string>> {
-      const hashes = [...new Set(missing)].slice(0, MOST_LOOKED_FOR)
-      const looks = await Promise.all(hashes.map(async (hash) => ((await hasPicture(hash)) ? [hash] : [])))
+      const hashes = [...new Set(missing)]
+      // When there are more, each list looks for others. So one that stays missing can't keep the rest from being found.
+      const start = hashes.length > MOST_LOOKED_FOR ? Math.floor(Math.random() * hashes.length) : 0
+      const wanted = [...hashes.slice(start), ...hashes.slice(0, start)].slice(0, MOST_LOOKED_FOR)
+      const looks = await Promise.all(wanted.map(async (hash) => ((await hasPicture(hash)) ? [hash] : [])))
 
       return new Set(looks.flat())
     }
@@ -179,8 +182,14 @@ export function runRows(database: D1Database) {
       await work
     }
 
+    async function renew(id: string): Promise<void> {
+      // It can have read the file before the change, so its row would be old.
+      await making.get(id)?.catch(() => undefined)
+      await make(id)
+    }
+
     return {
-      renew: make,
+      renew,
       listWaiting: async (runIds) =>
         orm
           .select({

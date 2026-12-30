@@ -1180,7 +1180,7 @@ to connect to it.
   field in `RunBrief` makes old rows useless, so `FORMAT` goes up with it, and the next list makes them again. A dashboard
   for one project has no database, and reads the runs themselves.
 - **The Library, the Accessibility page, and the search read one run.** That is the newest one of the main branch, because it
-  shows the project as it is now. What the other runs say about a component is in the table `component_changes`: which of its
+  shows the project as it is now. `findMainRun` finds it however many other runs came after it. What the other runs say about a component is in the table `component_changes`: which of its
   stories still wait for a review, and the first change that someone approved. A row there is made together with the row of
   its run. The weekly numbers of the Accessibility page come from the rows of the runs, and `describeRunChanges.ts` works out
   the rest. Someone can review a run that is older than those of the list, so saving a run also renews its rows.
