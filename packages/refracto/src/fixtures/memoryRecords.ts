@@ -114,7 +114,9 @@ export function sliceByStory(run: RunRecord): SlicedRun {
     async *readChanges(storyIds = new Set()) {
       const isNamed = ([first]: readonly StoryResult[]) => storyIds.has(first!.storyId)
 
-      for (const story of [...changed, ...settled.filter(isNamed), examples.filter((result) => !isNamed([result]))]) {
+      const inOrder = stories.filter((story) => changed.includes(story) || isNamed(story))
+
+      for (const story of [...inOrder, examples.filter((result) => !isNamed([result]))]) {
         yield takeSlice(run, story)
       }
     },

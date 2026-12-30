@@ -188,6 +188,20 @@ it("reads and writes only the pages that a decision is about", async () => {
   ])
 })
 
+it("keeps the stories of a component together when a decision is about settled ones, too", async () => {
+  const runs = runsIn(memoryObjects())
+  const results = createResults(components, (storyId) => storyId.endsWith("--c"))
+  await runs.saveRun(createLargeRun(results))
+
+  const { saved } = (await runs.openRun())!
+  const named = new Set(["part-0003--a", "part-0003--e", "part-0250--b"])
+  const keys = (await collect(saved.readChanges(named))).flatMap((slice) => slice.results.map(({ key }) => key))
+  const own = keys.slice(0, keys.lastIndexOf("part-0299--c/light") + 1)
+
+  expect(own).toEqual(own.toSorted())
+  expect(own.filter((key) => key.startsWith("part-0003--"))).toEqual(createResults(["part-0003"]).map(({ key }) => key))
+})
+
 it("keeps what each person decided with the results that it is about", async () => {
   const runs = runsIn(memoryObjects())
   const results = createResults(components, (storyId) => storyId.endsWith("--c"))

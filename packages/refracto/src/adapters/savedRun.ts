@@ -274,12 +274,9 @@ export function openSavedRun(
       )
     },
     async *readChanges(storyIds = new Set()) {
-      yield* mapAhead(pages.list(changes), readPage)
+      const changed = mapAhead(pages.list(changes), readPage)
 
-      if (storyIds.size > 0) {
-        yield* mapAhead(listNamed(storyIds), readPage)
-      }
-
+      yield* storyIds.size > 0 ? mergeSlices(head, changed, mapAhead(listNamed(storyIds), readPage)) : changed
       yield* readExamples(storyIds)
     },
     countSettledIssues: () => settledIssueCount

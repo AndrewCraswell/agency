@@ -15,6 +15,7 @@ export interface SavedSlices {
   /**
    * Reads only what someone can decide about, in the same way. Most stories of most runs are settled: nothing has changed
    * in them. Of those, it only has to return the ones with these IDs, and single results that show what the others are like.
+   * These examples come last, and everything else in the order of the keys.
    */
   readChanges(this: void, storyIds?: ReadonlySet<string>): AsyncIterable<RunRecord>
   /** How many accessibility issues all settled stories have. */
