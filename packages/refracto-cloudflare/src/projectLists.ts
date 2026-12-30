@@ -23,14 +23,23 @@ const UNKNOWN: ProjectState = { newestRun: null, waiting: null, storyCount: null
 export interface ProjectLists {
   list(look: Look, filter?: ProjectFilter): Promise<readonly OrganizationProjects[]>
   /** One team with all its projects. Returns null for a team that they don't see. */
-  loadTeam(look: Look, teamId: string): Promise<TeamDetails | null>
+  loadTeam(look: Look, teamId: string, check?: RunCheck): Promise<TeamDetails | null>
 }
+
+/**
+ * When to look for runs that the saved states don't have yet. `after` answers at once, so only the next answer has them.
+ * `before` waits for them. `never` is for a page that asks again with `before`: a project only gets checked once a minute, so
+ * the first of its two questions has to leave that to the second.
+ */
+export type RunCheck = "after" | "before" | "never"
 
 export interface ProjectFilter {
   /** Only what has this text in its name. */
   text?: string
   /** Only the projects of this repository. Then a team has all of them, and not just the first few. */
   repository?: RepositoryPlace | null
+  /** With `before`, a team has all of its projects too, so that a page can update whichever of them it shows. */
+  check?: RunCheck
 }
 
 export interface RepositoryPlace {
@@ -63,13 +72,26 @@ interface TeamWithProjects {
 }
 
 export function projectLists(options: ProjectListsOptions): ProjectLists {
-  /** The answer has the saved states, so it doesn't wait for the storage of every project. The next one has the new states. */
-  async function findOrganizations({ person, doLater }: Look) {
-    const organizations = await listOrganizations({ ...options, person })
-    doLater(checkAll(organizations.flatMap(({ projects }) => projects.map(({ id }) => id))))
+  async function findOrganizations({ person, doLater }: Look, check: RunCheck) {
+    const find = async () => listOrganizations({ ...options, person })
+    const organizations = await find()
+
+    if (check === "never") {
+      return organizations
+    }
+
+    const checked = checkAll(organizations.flatMap(({ projects }) => projects.map(({ id }) => id)))
+    // The check goes on when someone leaves the page before the answer is there.
+    doLater(checked)
     doLater(options.cleanUp())
 
-    return organizations
+    if (check === "after") {
+      return organizations
+    }
+
+    await checked
+
+    return find()
   }
 
   async function checkAll(projectIds: readonly string[]) {
@@ -81,17 +103,16 @@ export function projectLists(options: ProjectListsOptions): ProjectLists {
   }
 
   return {
-    async list(look, { text = "", repository = null } = {}) {
+    async list(look, { text = "", repository = null, check = "after" } = {}) {
       const { openId } = look
-      const organizations = await findOrganizations(look)
+      const organizations = await findOrganizations(look, check)
+      const showsAll = repository !== null || check === "before"
 
       return organizations.map((organization) => {
         const { id, name } = organization
         const projects = organization.projects.filter((project) => repository === null || isIn(project, repository))
 
-        const teams = listTeams({ ...organization, projects }).map((one) =>
-          describe(one, openId, { text, showsAll: repository !== null })
-        )
+        const teams = listTeams({ ...organization, projects }).map((one) => describe(one, openId, { text, showsAll }))
 
         const everything = projects.map((project) => summarize(project, openId))
 
@@ -104,9 +125,9 @@ export function projectLists(options: ProjectListsOptions): ProjectLists {
         }
       })
     },
-    async loadTeam(look, teamId) {
+    async loadTeam(look, teamId, check = "after") {
       const { openId } = look
-      const organizations = await findOrganizations(look)
+      const organizations = await findOrganizations(look, check)
 
       const [found] = organizations.flatMap((organization) =>
         listTeams(organization)

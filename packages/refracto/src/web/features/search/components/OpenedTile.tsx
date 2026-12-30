@@ -27,10 +27,10 @@ export function OpenedTile({ id, result, isActive, onOpen }: OpenedTileProps) {
       <span className={classes.tile}>
         <TilePicture result={result} />
         <span className={classes.words}>
-          <Body1Strong wrap={false} truncate block>
+          <Body1Strong block className={classes.name}>
             {name}
           </Body1Strong>
-          <Caption1 wrap={false} truncate block className={classes.about}>
+          <Caption1 block className={classes.about}>
             {about}
           </Caption1>
         </span>

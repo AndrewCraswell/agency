@@ -15,7 +15,7 @@ export interface ProjectCardProps {
   project: ProjectSummary
   /** The color of its team. */
   tint?: string
-  /** Stands beside the name. Left out, it says what the project needs. */
+  /** Stands below the name. Left out, it says what the project needs. */
   badge?: ReactNode
 }
 
@@ -34,14 +34,12 @@ export function ProjectCard({ project, tint, badge }: ProjectCardProps) {
         <ProjectPictures pictures={pictures} />
       </Desk>
       <CardFooter className={classes.footer}>
-        <span className={classes.line}>
-          <Link {...link} className={cover.link}>
-            <Subtitle2 block wrap={false} truncate className={classes.title}>
-              {name}
-            </Subtitle2>
-          </Link>
-          {badge === undefined ? <ProjectBadge project={project} /> : badge}
-        </span>
+        <Link {...link} className={cover.link}>
+          <Subtitle2 block className={classes.title}>
+            {name}
+          </Subtitle2>
+        </Link>
+        <span className={classes.badge}>{badge === undefined ? <ProjectBadge project={project} /> : badge}</span>
         <span className={classes.line}>
           <Body1 className={classes.fact}>
             <Image20Regular />

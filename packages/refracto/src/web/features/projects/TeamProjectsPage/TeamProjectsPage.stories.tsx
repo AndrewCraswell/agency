@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { failsToAnswer, neverAnswers } from "../../../testing/sources.ts"
+import { failsToAnswer, neverAnswers, withLongNames } from "../../../testing/sources.ts"
 import { TeamProjectsPage } from "./TeamProjectsPage.tsx"
 
 const meta = {
@@ -15,6 +15,8 @@ type Story = StoryObj<typeof meta>
 export const Team: Story = {}
 
 export const ManyProjects: Story = { parameters: { isCrowded: true } }
+
+export const LongNames: Story = { parameters: { source: withLongNames } }
 
 export const NothingMatches: Story = { parameters: { url: "/projects/teams/design-systems?filter=bokking" } }
 

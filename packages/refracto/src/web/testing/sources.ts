@@ -76,6 +76,55 @@ export const withLongTitles: SourceChange = (demo) => ({
     }))
 })
 
+const LONG_NAMES = new Map([
+  ["Contoso design system", "@contoso/web-platform-design-system-react-components-and-patterns"],
+  ["Contoso forms", "@contoso/web-platform-design-system-forms-and-validation-messages"],
+  ["Contoso charts", "@contoso/web-platform-design-system-charts-for-financial-reports"],
+  ["Contoso Air booking", "Contoso Air booking, seat selection, and check-in for web and mobile"],
+  ["Contoso checkout", "@contoso/checkout-and-payment-forms-for-storefronts-and-kiosk-apps"],
+  ["Design systems", "Design systems, accessibility, and shared components for every product"]
+])
+
+const withLongName = <Named extends { name: string | null }>(named: Named): Named => ({
+  ...named,
+  name: LONG_NAMES.get(named.name ?? "") ?? named.name
+})
+
+/** Projects and a team with names as long as those of real packages. Some start with the same words, and some stay short. */
+export const withLongNames: SourceChange = (demo) => ({
+  async loadProject() {
+    return withLongName(await demo.loadProject())
+  },
+  listProjects: async (text) =>
+    (await demo.listProjects(text)).map((organization) => ({
+      ...organization,
+      teams: organization.teams.map((team) => ({ ...withLongName(team), projects: team.projects.map(withLongName) }))
+    })),
+  async loadTeamProjects(id) {
+    const team = await demo.loadTeamProjects(id)
+
+    return team && { ...withLongName(team), projects: team.projects.map(withLongName) }
+  },
+  async listOrganizationTeams() {
+    const answer = await demo.listOrganizationTeams()
+
+    return { ...answer, teams: answer.teams.map(withLongName) }
+  },
+  async loadSearchable() {
+    const { projects, teams, ...others } = await demo.loadSearchable()
+
+    return {
+      ...others,
+      projects: projects.map((found) => ({
+        ...found,
+        project: withLongName(found.project),
+        teams: found.teams.map(withLongName)
+      })),
+      teams: teams.map(withLongName)
+    }
+  }
+})
+
 /** Someone merged or closed the pull request of a run before anyone answered it. */
 export const withClosedPullRequest: SourceChange = (demo) => {
   const close = <Run extends RunSummary>(run: Run): Run => (run.id === CLOSED_RUN ? { ...run, outcome: "closed" } : run)

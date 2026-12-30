@@ -21,7 +21,7 @@ export function ResultLayout({ picture, name, text, facts, end }: ResultLayoutPr
     <span className={classes.row}>
       <span className={classes.picture}>{picture}</span>
       <span className={classes.words}>
-        <Body1Strong wrap={false} truncate block>
+        <Body1Strong block className={classes.name}>
           <MatchedText value={name} text={text} />
         </Body1Strong>
         <span className={classes.facts}>{facts}</span>
