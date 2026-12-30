@@ -29,6 +29,7 @@ import {
   type SessionHeader,
   type SignIn
 } from "./signIn.ts"
+import { timed, withTimings } from "./timings.ts"
 
 /** The images in Refracto's comments on pull requests. GitHub loads them without signing in. */
 const COMMENT_IMAGES = "/comment/"
@@ -86,7 +87,7 @@ export function createDashboard(options: DashboardOptions) {
     options
 
   async function tryToFind(projectId: string | null): Promise<ProjectPages | "unknown" | null> {
-    const project = await attempted(findProject(projectId))
+    const project = await attempted(timed("project", () => findProject(projectId)))
 
     if (project instanceof Error) {
       console.error("Nobody could tell which project this is.", project)
@@ -213,8 +214,7 @@ export function createDashboard(options: DashboardOptions) {
       : openPage(await assets.fetch(request))
   }
 
-  /** Without `doLater`, work after the answer goes on by itself, as it does on a computer that stays on. */
-  return async (request: Request, doLater: DoLater = () => undefined): Promise<Response> => {
+  async function answer(request: Request, doLater: DoLater): Promise<Response> {
     const url = new URL(request.url)
     const [, projectId = null, path = url.pathname] = IN_PROJECT.exec(url.pathname) ?? []
     const inProject = new URL(url)
@@ -244,7 +244,7 @@ export function createDashboard(options: DashboardOptions) {
 
     const isData = path.startsWith(DATA)
     const isPage = !isData && !path.startsWith(STORYBOOKS)
-    const session = await signIn.findSession(request)
+    const session = await timed("session", () => signIn.findSession(request))
 
     if (!session) {
       return isData ? refuse(401, SIGNED_OUT) : signIn.start(request)
@@ -258,14 +258,18 @@ export function createDashboard(options: DashboardOptions) {
     const { reviewer } = session
     const data = new Request(inProject, request)
 
-    const answer = isPage
+    const found = isPage
       ? await showPage(request, reviewer)
       : await answerData({ person: reviewer, openId: projectId, doLater }, data, session)
 
     const renewed = session.readHeaders()
 
-    return renewed.length > 0 ? renewSession(answer, renewed) : answer
+    return renewed.length > 0 ? renewSession(found, renewed) : found
   }
+
+  /** Without `doLater`, work after the answer goes on by itself, as it does on a computer that stays on. */
+  return (request: Request, doLater: DoLater = () => undefined): Promise<Response> =>
+    withTimings(() => answer(request, doLater))
 }
 
 /** An address always shows the same drawing, so GitHub can keep it. */

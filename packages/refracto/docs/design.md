@@ -1186,10 +1186,21 @@ to connect to it.
 - **A list of runs reads no results.** The database has a small row for each run, with what a list shows of it, whoever is
   looking. The files of the runs still decide. A list asks the storage for the version of each run, and `runRows.ts` makes
   the rows that are missing or older than their files. So CI doesn't have to reach the database, and a row can't stay wrong. A
-  row also knows which of its pictures were missing, and is made again once a later run brings one.
+  row also knows which of its pictures were missing. After a list has answered, `catchUp` looks for them, and makes the row
+  again once a later run has brought one. The next list then shows it.
   A run in review also has the counts of each person who has started, because everyone sees their own decisions first. A new
-  field in `RunBrief` makes old rows useless, so `FORMAT` goes up with it, and the next list makes them again. A dashboard
+  field in `RunBrief` makes rows outdated, so `FORMAT` goes up with it. Lists still show the rows from `OLDEST_SHOWN` on, and
+  `catchUp` makes up to 10 of them again after each list, so nobody waits. If a list can't do without the new field,
+  `OLDEST_SHOWN` goes up too, and the next visit to each project waits for its rows. A dashboard
   for one project has no database, and reads the runs themselves.
+- **The list of runs waits for one thing at a time only where it has to.** It looks for the runs while it finds out what
+  someone may do, and gives them to nobody without access. Who reviews the runs and which pull requests have ended are
+  asked at the same time. The names of started runs say when they started, so it reads only those from the last two hours.
+  Working out the project's saved state comes after the answer.
+- **Every answer with data says how long its steps took**, in a `server-timing` header that the network tools of any browser
+  show. It has fixed names such as `rows` or `pullRequests`, when each step started, and nothing about people, projects, or
+  addresses. A refusal doesn't have it, because its steps would tell whether there is such a project. Times on Cloudflare only
+  move on while a step waits for something else, so pure computing counts as 0.
 - **The Library, the Accessibility page, and the search read one run.** That is the newest one of the main branch, because it
   shows the project as it is now. `findMainRun` finds it however many other runs came after it. What the other runs say about a component is in the table `component_changes`: which of its
   stories still wait for a review, and the first change that someone approved. A row there is made together with the row of

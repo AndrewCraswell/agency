@@ -7,7 +7,7 @@ import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryH
 import type { Author, PullRequestLink, RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { DecisionRefusedError } from "@better-apps/refracto/decisionRefused"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
-import type { BriefStore } from "@better-apps/refracto/review/briefStore"
+import type { BriefPage, BriefStore } from "@better-apps/refracto/review/briefStore"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
 import { briefRun, toApprovedState } from "@better-apps/refracto/review/local/briefRun"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
@@ -45,6 +45,7 @@ import { parsePlace, toPlace, type Reviewers } from "./reviewers.ts"
 import type { RunRows } from "./runRows.ts"
 import type { Reviewer } from "./signIn.ts"
 import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
+import { timed } from "./timings.ts"
 
 /** Enough for a few weeks, and few enough for the memory and the time that a Worker has. */
 export const MOST_RUNS = 30
@@ -55,6 +56,9 @@ export const STORYBOOKS = "/storybooks/"
 /** What people say about a run. */
 const COMMENTS = /^\/api\/runs\/[^/]+\/conversations(?:\/|$)/
 
+/** The newest runs. With a search, it's another list. */
+const RUNS = "/api/runs"
+
 /** Who reviews a run. */
 const REVIEWERS = /^\/api\/runs\/[^/]+\/reviewers(?:\/|$)/
 
@@ -63,6 +67,14 @@ const MOST_UNANSWERED = 5
 
 /** On a computer that stays on, work after the answer goes on by itself. */
 const goOn: DoLater = () => undefined
+
+/**
+ * Cloudflare stops the work of a request when someone leaves the page or has their answer. Other requests can wait for the same
+ * rows, and would then wait forever. It never rejects.
+ */
+async function untilEnd<Result>(work: Promise<Result>): Promise<void> {
+  await attempted(work)
+}
 
 const NO_RUN = "There is no run at this address."
 
@@ -211,9 +223,15 @@ export function openProject(options: ProjectOptions): ProjectPages {
   }
 
   /** A change always starts from the runs as they are saved. So its answer has nobody in it, except in a refusal. */
-  async function chooseView(request: Request, reviewer: Reviewer): Promise<View> {
+  async function chooseView(
+    request: Request,
+    reviewer: Reviewer,
+    first: Promise<BriefPage> | undefined
+  ): Promise<View> {
+    const found = briefs && first ? startWith(briefs, first) : briefs
+
     if (request.method !== "GET" || (await access.canSeeAddresses(reviewer))) {
-      return everything
+      return { ...everything, briefs: found }
     }
 
     const { hide, hideIn, hideInBriefs, findAddress } = hidePeople({
@@ -224,7 +242,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
 
     return {
       runs: hideIn(runs),
-      briefs: briefs && hideInBriefs(briefs),
+      briefs: found && hideInBriefs(found),
       describeAuthor: async (author) => describePerson(await hide(author)),
       findAddress
     }
@@ -284,6 +302,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     const { name, email } = reviewer
     const files = openRepositoryFiles(reviewer, host, repository)
     const baselines = gitBaselines(files, { folder: `${folder}/.refracto/baselines` })
+    const asked = openReviewers(reviewer, doLater)
 
     return createLocalSource({
       project,
@@ -291,7 +310,14 @@ export function openProject(options: ProjectOptions): ProjectPages {
       projectDir: folder,
       configFile: null,
       blobs,
-      records: { ...baselines, ...view.runs },
+      records: {
+        ...baselines,
+        ...view.runs,
+        started: {
+          ...view.runs.started,
+          list: (limit, after) => timed("started", () => view.runs.started.list(limit, after))
+        }
+      },
       briefs: view.briefs,
       mostRuns: MOST_RUNS,
       // An approval goes to the branch that the run is from.
@@ -300,7 +326,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
       findStorybook,
       keepApprovers: (approvers) => keepApprovers(approvers, view.findAddress),
       comments: openComments(reviewer, doLater),
-      reviewers: openReviewers(reviewer, doLater),
+      reviewers: asked && { ...asked, list: (found) => timed("reviewers", () => asked.list(found)) },
       correctRuns: (found) => closed.correct(reviewer, found.flatMap(toOpenRun))
     })
   }
@@ -379,7 +405,17 @@ export function openProject(options: ProjectOptions): ProjectPages {
   }
 
   async function answerData(request: Request, reviewer: Reviewer, doLater: DoLater): Promise<Response> {
-    const permission = await checkAccess(request, reviewer)
+    const { pathname, search } = new URL(request.url)
+    const isList = request.method === "GET" && pathname === RUNS && search === ""
+    // Finding out what someone may do can take as long as finding the runs, so both start now. Without access, nobody gets
+    // them.
+    const first = isList ? briefs?.find(MOST_RUNS) : undefined
+
+    if (first) {
+      doLater(untilEnd(first))
+    }
+
+    const permission = await timed("access", () => checkAccess(request, reviewer))
 
     if (!permission.isGranted) {
       const task = findTask(request)
@@ -393,14 +429,8 @@ export function openProject(options: ProjectOptions): ProjectPages {
       return picture
     }
 
-    const view = await chooseView(request, reviewer)
+    const view = await chooseView(request, reviewer, first)
     const source = openSource(reviewer, view, doLater)
-
-    const listRuns = async () => {
-      const [list] = await Promise.all([source.listRuns(), checkState()])
-
-      return (await closed.correct(reviewer, list.flatMap(toOpenRun))) ? source.listRuns() : list
-    }
 
     const loadRun = async (id: string) => {
       const run = await source.loadRun(id)
@@ -430,7 +460,6 @@ export function openProject(options: ProjectOptions): ProjectPages {
         ...findPeople?.(reviewer, describePerson(reviewer)),
         ...manualRuns({ project, repository, host, access, runs, describeAuthor: view.describeAuthor }, reviewer),
         ...projectChecks({ id, project, repository, folder, host, access }, reviewer),
-        listRuns,
         loadRun,
         loadSavedRun,
         async submitReview(id, submission) {
@@ -464,7 +493,23 @@ export function openProject(options: ProjectOptions): ProjectPages {
       request
     )
 
+    doLater(catchUp(isList))
+
     return answer.ok || (await access.canSeeAddresses(reviewer)) ? answer : hideInRefusal(answer)
+  }
+
+  /** Does what nobody has to wait for. It never rejects. */
+  async function catchUp(isList: boolean) {
+    if (isList) {
+      await checkState()
+    }
+
+    // After the state, because many runs don't fit into a Worker's memory.
+    const renewed = await attempted(Promise.resolve(briefs?.catchUp()))
+
+    if (renewed instanceof Error) {
+      console.error("A list can show what was saved about a run before.", renewed)
+    }
   }
 
   /** Asks before someone approves, so that nobody finds out only afterwards. */
@@ -554,7 +599,10 @@ export function openProject(options: ProjectOptions): ProjectPages {
       const { pathname, search } = new URL(request.url)
 
       if (!pathname.startsWith(STORYBOOKS)) {
-        return answerData(request, reviewer, doLater)
+        const answer = answerData(request, reviewer, doLater)
+        doLater(untilEnd(answer))
+
+        return answer
       }
 
       const storybook = parseStorybookPath(pathname.slice(STORYBOOKS.length - 1))
@@ -586,6 +634,13 @@ interface View {
   describeAuthor(this: void, author: Author): Promise<Person>
   /** Finds the address of someone in an answer that doesn't have it. */
   findAddress(this: void, id: string): string | null
+}
+
+/** The first list that the source asks for is on its way already. */
+function startWith(briefs: BriefStore, first: Promise<BriefPage>): BriefStore {
+  const started = [first]
+
+  return { ...briefs, find: async (limit, filter) => started.pop() ?? briefs.find(limit, filter) }
 }
 
 interface SummarizedRun extends Pick<RunSummary, "branch" | "id" | "outcome" | "startedAt" | "title"> {

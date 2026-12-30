@@ -5,9 +5,11 @@ import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import type { BriefFilter } from "@better-apps/refracto/review/briefStore"
 import { briefRun, toApprovedState } from "@better-apps/refracto/review/local/briefRun"
 import { describeRunChanges } from "@better-apps/refracto/review/local/describeRunChanges"
+import { sql } from "drizzle-orm"
+import { drizzle } from "drizzle-orm/d1"
 import { expect, it, vi } from "vite-plus/test"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
-import { organizationRecords } from "./organizationRecords.ts"
+import { organizationRecords, type D1Database } from "./organizationRecords.ts"
 import { runRows, type BriefedRun, type RunRowsOptions } from "./runRows.ts"
 
 const idOf = (day: number) => new Date(Date.UTC(2026, 0, day)).toISOString().slice(0, 10)
@@ -53,7 +55,7 @@ async function openRows(changes: readonly Partial<RunRecord>[]) {
     return { ids: briefs.map(({ id }) => id), next }
   }
 
-  return { ...rows, files, readFile, findIds, open, records, projectId }
+  return { ...rows, database, files, readFile, findIds, open, records, projectId }
 }
 
 const many = (count: number, change: Partial<RunRecord> = {}) => Array.from({ length: count }, () => change)
@@ -121,11 +123,11 @@ it("finds a few runs among many by commit and author, without skipping any", asy
   expect((await findIds(5, { commit: "%" })).ids).toEqual([])
 })
 
-it("reads a run again when a picture that was missing arrives, and not before", async () => {
+it("reads a run again after a list when a picture that was missing has arrived, and not before", async () => {
   const { readFile, open } = await openRows(many(2))
   const stored = new Set<string>()
 
-  const { find } = open(
+  const { find, catchUp } = open(
     async (run) => ({
       brief: await briefRun(run, async () => null),
       changes: [],
@@ -135,13 +137,56 @@ it("reads a run again when a picture that was missing arrives, and not before", 
   )
 
   await find(2)
+  await catchUp()
   await find(2)
+  await catchUp()
   expect(readFile).toHaveBeenCalledTimes(2)
 
   stored.add("late")
   await find(2)
+  expect(readFile).toHaveBeenCalledTimes(2)
+
+  await catchUp()
   await find(2)
+  await catchUp()
   expect(readFile.mock.calls.slice(2)).toEqual([[idOf(1)]])
+})
+
+/** Makes the rows look as if another version of Refracto had made them. */
+const changeFormat = (database: D1Database, format: number) =>
+  drizzle(database).run(sql`update runs set version = ${format} || substr(version, instr(version, ' '))`)
+
+it("shows rows of another format at once, and makes a few of them again afterwards", async () => {
+  const { database, readFile, find, catchUp } = await openRows(many(12))
+  await find(10)
+  await find(2, { before: idOf(3) })
+  await changeFormat(database, 99)
+  readFile.mockClear()
+
+  expect((await find(12)).briefs).toHaveLength(12)
+  expect(readFile).not.toHaveBeenCalled()
+
+  await catchUp()
+  expect(readFile).toHaveBeenCalledTimes(10)
+
+  await find(12)
+  await catchUp()
+  await find(12)
+  await catchUp()
+  expect(readFile).toHaveBeenCalledTimes(12)
+})
+
+it("doesn’t show rows that lack something, or that are older than their file", async () => {
+  const { database, files, readFile, find } = await openRows(many(2))
+  await find(2)
+  await changeFormat(database, 1)
+  await find(2)
+  expect(readFile).toHaveBeenCalledTimes(4)
+
+  await changeFormat(database, 99)
+  await files.updateRun(idOf(1), async (run) => ({ ...run, title: "Another title" }))
+  expect((await find(2)).briefs[1]?.title).toBe("Another title")
+  expect(readFile).toHaveBeenCalledTimes(5)
 })
 
 it("needs both the branch and the pull request when a search has both", async () => {
@@ -345,15 +390,16 @@ it("finds a picture that arrives behind many that stay missing", async () => {
 
   const hasPicture = vi.fn<RunRowsOptions["hasPicture"]>(async (hash) => hasArrived && hash === "picture-170")
   const random = vi.spyOn(Math, "random").mockReturnValue(0)
-  const { find } = open(makeRow, hasPicture)
+  const { find, catchUp } = open(makeRow, hasPicture)
   await find(1)
   hasArrived = true
-  await find(1)
+  await catchUp()
   expect(makeRow).toHaveBeenCalledTimes(1)
 
   random.mockReturnValue(0.8)
   hasPicture.mockClear()
   await find(1)
+  await catchUp()
   random.mockRestore()
 
   expect(hasPicture).toHaveBeenCalledTimes(50)

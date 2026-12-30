@@ -6,6 +6,7 @@ import { isOnMain } from "@better-apps/refracto/engine/mainBranch"
 import { attempted } from "./attempted.ts"
 import { createMemory } from "./memory.ts"
 import type { Reviewer } from "./signIn.ts"
+import { timed } from "./timings.ts"
 
 /** Long enough for someone who clicks around, and short enough for someone who has just merged. */
 const REMEMBER_MS = 60_000
@@ -45,7 +46,7 @@ export function closedRuns({ runs, host, repository, onChange }: ClosedRunsOptio
 
     // Without an answer, the runs stay as they are, and nobody waits for the next try right away.
     branches.forEach((branch) => known.keep(branch, null))
-    const found = await host.findPullRequests(token, repository, branches)
+    const found = await timed("pullRequests", () => host.findPullRequests(token, repository, branches))
     branches.forEach((branch) => known.keep(branch, found.get(branch) ?? null))
   }
 

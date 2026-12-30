@@ -135,6 +135,7 @@ it("keeps runs that have started apart from the finished ones", async () => {
 
   expect((await shop.started.list(5)).map(({ id }) => id)).toEqual(["2026-01-02", "2026-01-01"])
   expect(await shop.started.list(1)).toHaveLength(1)
+  expect((await shop.started.list(5, "2026-01-01")).map(({ id }) => id)).toEqual(["2026-01-02"])
   expect(await shop.started.load("2026-01-01")).toEqual({ ...start("2026-01-01"), hasStopped: true })
   expect(await shop.listRuns(5)).toEqual([])
 })

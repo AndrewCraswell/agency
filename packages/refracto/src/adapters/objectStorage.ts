@@ -230,8 +230,11 @@ function startedRunsIn(objects: ObjectStore): StartedRunStore {
       await objects.write(STARTED + nameFor(run.id), content, { contentType: "application/json" })
     },
     load: (id) => read(STARTED + nameFor(id)),
-    async list(limit) {
-      const runs = await Promise.all((await objects.list(STARTED, limit)).map(({ key }) => read(key)))
+    async list(limit, after) {
+      const found = await objects.list(STARTED, limit)
+      // The names of newer runs come first.
+      const wanted = after === undefined ? found : found.filter(({ key }) => key < STARTED + nameFor(after))
+      const runs = await Promise.all(wanted.map(({ key }) => read(key)))
 
       return runs.filter((run) => run !== null)
     }
