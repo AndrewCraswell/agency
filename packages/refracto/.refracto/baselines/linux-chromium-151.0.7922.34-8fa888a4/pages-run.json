@@ -37,7 +37,7 @@
     "pages-run--long-test-error/default": {"image":"640917ae4aed736b20bf970e2843500c2709cd70a80e193b0c63a01aff3c8545","violations":{}},
     "pages-run--many-modes/default": {"image":"593afbe4fd3ad117a54fedf654c98979f718baac0de3673724319e1074ac78b1","violations":{}},
     "pages-run--marked-as-flaky/default": {"image":"b13f5ee326035f9020684c701cb36dfe37ff0598881c52ff75d7c4b631cdd224","violations":{}},
-    "pages-run--missing/default": {"image":"933dc84edf4f516f33e778f716f051ec552efdaf06dcc3d6b15dffeba7987580","violations":{}},
+    "pages-run--missing/default": {"image":"a1d6cc361008b2f39996a13612f2c76982bd13911a175cb31c4848e31e4970ba","violations":{}},
     "pages-run--mode-without-change/default": {"image":"9de8d9336cb929487e69eedc8e5f1ff6dc4c86c9585770289c393b627a1f52e5","violations":{}},
     "pages-run--new-accessibility-issues/default": {"image":"6c0142e23293a07e302529e958e5d4d24a17854969349efbb7239387fe9643a4","violations":{}},
     "pages-run--new-baseline/default": {"image":"d84cc817e012539fd7adcf9be3066b41c1fe99f0349b4f0d2921d52f75600def","violations":{}},
