@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Show lists of runs without reading the results of each run. A run store also takes `after`, to find only newer runs.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

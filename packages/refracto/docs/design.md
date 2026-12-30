@@ -247,6 +247,7 @@ the contract is wrong and changes first.
 |---|---|
 | `RecordStore` gained `findPreviousBaselines`, which returns every other environment's baselines, newest first. `BaselineManifest` stores its environment and when it was created | The review after a browser upgrade needs the earlier baselines, and only the store knows what it holds. It returns all of them because a review can be half finished when the next upgrade arrives |
 | `RunStore` gained `findNewestRun` | The dashboard only reads the newest 200 runs, and an older one can still be opened from a link. Without this, a replaced run could be approved again once its replacement was that old, too |
+| `RunFilter` gained `after` | "Is there a newer run of this branch?" only has to look at the few that came later |
 | `RecordStore` gained `updateRun`, and `updateBaselines` no longer loses anything when two updates overlap | Someone can review in the terminal and in the app at the same time, and each save used to replace the other one |
 | `BaselineScope` carries the whole environment, not only its ID | A store has to match the system and browser without taking an ID apart |
 | Each result holds the environment it was compared with and the violations accepted before the run, instead of the run holding one previous environment | Stories in the same run can have their newest approved image in different environments |
@@ -1171,6 +1172,13 @@ to connect to it.
   its pictures. The files of its runs decide, and the database only keeps the result, because nobody can read the files of
   hundreds of projects for one page. After every change, `correctState` works it out again. It looks once more after saving,
   so two reviews at the same time can't leave the older result behind. If saving fails, the review still counts.
+- **A list of runs reads no results.** The database has a small row for each run, with what a list shows of it, whoever is
+  looking. The files of the runs still decide. A list asks the storage for the version of each run, and `runRows.ts` makes
+  the rows that are missing or older than their files. So CI doesn't have to reach the database, and a row can't stay wrong. A
+  row also knows which of its pictures were missing, and is made again once a later run brings one.
+  A run in review also has the counts of each person who has started, because everyone sees their own decisions first. A new
+  field in `RunBrief` makes old rows useless, so `FORMAT` goes up with it, and the next list makes them again. A dashboard
+  for one project has no database, and reads the runs themselves.
 - **The Projects page finds new runs by itself.** CI saves a run straight into the storage and can't reach the database. So the
   page answers with what the database has, and then the server lists the runs of the projects that this person can open. A list
   has each run's version, so this takes one request for each project and reads no run. Only a project with other versions than
@@ -1201,7 +1209,8 @@ to connect to it.
 - **The app loads again for another project**, instead of switching in place. So nothing of the first project is left in memory.
   What the browser keeps, such as an unfinished review, is saved for each project, because two projects can have a run of the
   same ID.
-- **A project shows its newest 30 runs.** They are enough for a few weeks, and fit in a Worker's memory.
+- **A project shows its newest 30 runs.** They are enough for a few weeks. The Library reads their results, and those of more
+  runs don't fit in a Worker's memory.
 
 ## Finding the Storybooks in a repository
 

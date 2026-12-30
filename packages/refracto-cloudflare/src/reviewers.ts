@@ -1,5 +1,4 @@
 import type { RunFilter } from "@better-apps/refracto/contracts/recordStore"
-import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { DecisionRefusedError } from "@better-apps/refracto/decisionRefused"
 import { isOnMain } from "@better-apps/refracto/engine/mainBranch"
 import { plural } from "@better-apps/refracto/plural"
@@ -146,7 +145,7 @@ export function reviewers(database: D1Database) {
  * Another push to a pull request keeps its reviewers. Every run on the main branch stands for itself, and a branch can have
  * another pull request later.
  */
-export function toPlace({ id, branch, pullRequest }: ReviewedRun & Pick<RunRecord, "branch">): string {
+export function toPlace({ id, branch, pullRequest }: Pick<ReviewedRun, "branch" | "id" | "pullRequest">): string {
   if (pullRequest) {
     return `pull request ${pullRequest.number}`
   }

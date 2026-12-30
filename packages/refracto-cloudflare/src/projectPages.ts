@@ -7,10 +7,13 @@ import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryH
 import type { Author, PullRequestLink, RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import { DecisionRefusedError } from "@better-apps/refracto/decisionRefused"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
+import type { BriefStore } from "@better-apps/refracto/review/briefStore"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
+import { briefRun } from "@better-apps/refracto/review/local/briefRun"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
 import { describePerson } from "@better-apps/refracto/review/local/describePerson"
 import { titleOf } from "@better-apps/refracto/review/local/describeRun"
+import { createPictureFinder } from "@better-apps/refracto/review/local/pictures"
 import type {
   Approver,
   Person,
@@ -38,6 +41,7 @@ import type { ProjectPeople } from "./projectPeople.ts"
 import { correctState, fingerprint, watchRuns, type StateStore } from "./projectStates.ts"
 import { openRepositoryFiles } from "./repositoryFiles.ts"
 import { parsePlace, toPlace, type Reviewers } from "./reviewers.ts"
+import type { RunRows } from "./runRows.ts"
 import type { Reviewer } from "./signIn.ts"
 import { parseStorybookPath, type ProjectStorybooks } from "./storybookSite.ts"
 
@@ -81,6 +85,8 @@ export interface ProjectOptions {
   findRemoved?: (emails: readonly string[]) => Promise<ReadonlySet<string>>
   /** Stands for the address of someone that not everyone may learn. */
   hideAddress: Fingerprint
+  /** Where lists find what they show of each run. Without this, they read all of its results. */
+  rows?: RunRows
   /** Where a list of several projects finds how this one is doing. */
   states?: StateStore
   /** Without this, people can’t comment. */
@@ -117,6 +123,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
     repository,
     folder,
     audience,
+    rows,
     states,
     comments,
     reviewers,
@@ -134,8 +141,34 @@ export function openProject(options: ProjectOptions): ProjectPages {
   const runs = watchRuns(savedRuns, updateState)
   const closed = closedRuns({ runs: savedRuns, host, repository, onChange: updateState })
 
+  const briefs = rows?.open({
+    projectId: id,
+    files: savedRuns,
+    async brief(run) {
+      // Each run knows the sizes of its own pictures, and those of many runs would fill the memory.
+      const { find, learnSizes } = createPictureFinder(blobs, address)
+      // A picture that was missing when the run was saved can be there now, so this looks for it again.
+      learnSizes({ pictureSizes: run.pictureSizes })
+      const missing = new Set<string>()
+
+      const brief = await briefRun(run, async (hash, background) => {
+        const picture = await find(hash, background)
+
+        if (!picture) {
+          missing.add(hash)
+        }
+
+        return picture
+      })
+
+      return { brief, missingPictures: [...missing] }
+    },
+    hasPicture: async (hash) => (await createPictureFinder(blobs).find(hash, "")) !== null
+  })
+
   const everything: View = {
     runs,
+    briefs,
     describeAuthor: async (author) => describePerson(author),
     findAddress: () => null
   }
@@ -166,13 +199,18 @@ export function openProject(options: ProjectOptions): ProjectPages {
       return everything
     }
 
-    const { hide, hideIn, findAddress } = hidePeople({
+    const { hide, hideIn, hideInBriefs, findAddress } = hidePeople({
       projectId: id,
       email: reviewer.email,
       fingerprint: hideAddress
     })
 
-    return { runs: hideIn(runs), describeAuthor: async (author) => describePerson(await hide(author)), findAddress }
+    return {
+      runs: hideIn(runs),
+      briefs: briefs && hideInBriefs(briefs),
+      describeAuthor: async (author) => describePerson(await hide(author)),
+      findAddress
+    }
   }
 
   function tellAs(by: Reviewer, doLater: DoLater): Tell {
@@ -237,6 +275,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
       configFile: null,
       blobs,
       records: { ...baselines, ...view.runs },
+      briefs: view.briefs,
       mostRuns: MOST_RUNS,
       // An approval goes to the branch that the run is from.
       readCheckout: async ({ branch, commit }) => ({ branch, commit }),
@@ -522,6 +561,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
 /** What someone may learn about the people in the runs. */
 interface View {
   runs: StoredRuns
+  briefs: BriefStore | undefined
   describeAuthor(this: void, author: Author): Promise<Person>
   /** Finds the address of someone in an answer that doesn't have it. */
   findAddress(this: void, id: string): string | null

@@ -608,7 +608,7 @@ export interface Shot {
   test: TestResult | null
   /**
    * The accessibility rules that nothing in it breaks, with the number of elements each one looked at. The run says what
-   * they are. Null when Refracto doesn't know, such as in an older run.
+   * they are. Null when Refracto doesn't know, such as in an older run, and in a list of runs.
    */
   passedRules: Readonly<Record<string, number>> | null
   /** What turned its accessibility check off, as far as the run can tell. Null when it wasn't off. */

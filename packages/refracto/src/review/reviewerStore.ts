@@ -18,7 +18,10 @@ export interface ReviewerStore {
   /** The account of the person who is looking. */
   myId: string
   /** Who was asked, by the ID of each run. Those of a pull request stay the same after another push. */
-  list(this: void, runs: readonly ReviewedRun[]): Promise<ReadonlyMap<string, readonly AskedReviewer[]>>
+  list(
+    this: void,
+    runs: readonly Omit<ReviewedRun, "results">[]
+  ): Promise<ReadonlyMap<string, readonly AskedReviewer[]>>
   /** Rejects for someone who can't review the project. */
   check(this: void, personId: string): Promise<void>
   /** Saves all of them, or none. */

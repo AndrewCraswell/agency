@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test"
-import type { RunReview, StoryResult } from "../../contracts/runRecord.ts"
+import type { RunRecord, RunReview, StoryResult } from "../../contracts/runRecord.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
-import { listPastApprovers } from "./listPastApprovers.ts"
+import { listApprovals, listPastApprovers } from "./listPastApprovers.ts"
 
 const ME = { id: "kat@example.com", name: "Kat", email: "kat@example.com" }
 
@@ -19,8 +19,8 @@ const runWith = (review: RunReview | null, decisions: Partial<StoryResult["decis
   review
 })
 
-const namesIn = (runs: Parameters<typeof listPastApprovers>[0]) =>
-  listPastApprovers(runs, ME).map(({ person, approvedAt }) => [person.name, approvedAt])
+const namesIn = (runs: readonly RunRecord[]) =>
+  listPastApprovers(runs.flatMap(listApprovals), ME).map(({ person, approvedAt }) => [person.name, approvedAt])
 
 it("names each person once, with their last approval, whatever the order of the runs", () => {
   const runs = [
@@ -29,7 +29,7 @@ it("names each person once, with their last approval, whatever the order of the 
     runWith(by("Mona", "2026-01-04T00:00:00.000Z"))
   ]
 
-  expect(listPastApprovers(runs, ME)).toEqual([
+  expect(listPastApprovers(runs.flatMap(listApprovals), ME)).toEqual([
     {
       person: { id: "mona@example.com", name: "Mona", email: "mona@example.com" },
       approvedAt: "2026-01-04T00:00:00.000Z"

@@ -9,7 +9,7 @@ export interface OpenViolation {
 }
 
 /** Picks the run that shows the project as it is now: the newest on the main branch, or else the newest of all. */
-export function findMainRun(runs: readonly RunRecord[]): RunRecord | undefined {
+export function findMainRun<Run extends Pick<RunRecord, "branch">>(runs: readonly Run[]): Run | undefined {
   return runs.find(isOnMain) ?? runs[0]
 }
 

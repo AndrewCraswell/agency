@@ -7,7 +7,8 @@ import { isFirstRun } from "../../engine/firstRun.ts"
 import { hasNewFailure } from "../../engine/gate.ts"
 import { isOnMain } from "../../engine/mainBranch.ts"
 import { describeUnreachableHosts } from "../../engine/unreachableHosts.ts"
-import type { Person, RunDetails, RunOutcome, RunSummary, Verdict } from "../model.ts"
+import type { RunBrief, RunView } from "../briefStore.ts"
+import type { Change, Person, RunDetails, RunOutcome, RunSummary, Verdict } from "../model.ts"
 import {
   describeChange,
   findComparison,
@@ -29,6 +30,9 @@ const PREVIEW_SIZE = 4
 /** One picture in a list is as wide as this many fit. */
 const SAMPLE_SIZE = 3
 
+/** Everything about a run that no decision changes. */
+type ListedRun = Omit<RunBrief, "approvals" | "decisionCommits" | "ownViews" | "view">
+
 /** Describes a run for a list. It reads only the pictures that a list shows. */
 export async function summarizeForReview(
   run: RunRecord,
@@ -36,10 +40,42 @@ export async function summarizeForReview(
   findPicture: FindPicture,
   reviewing?: Reviewing
 ): Promise<RunSummary> {
+  return summarizeView({ ...run, note: describeNote(run) }, await describeView(run, findPicture), me, reviewing)
+}
+
+/** Counts what is decided in a run, and picks what a list shows of it. */
+export async function describeView(run: RunRecord, findPicture: FindPicture): Promise<RunView> {
   const verdicts = run.results.filter(isChange).map((result) => findVerdict(run, result))
   const count = (wanted: Verdict | null) => verdicts.filter((verdict) => verdict === wanted).length
-  const outcome = findOutcome(run, verdicts)
-  const preview = outcome === "unchanged" ? pickSamples(run) : pickPreview(run)
+  const preview = verdicts.length === 0 ? pickSamples(run) : pickPreview(run)
+
+  return {
+    counts: {
+      changed: verdicts.length,
+      approved: count("approved"),
+      rejected: count("rejected"),
+      open: count(null)
+    },
+    storyCount: listChangedStories(run).length,
+    isHeldBack: run.results.some(({ heldApprovals }) => heldApprovals),
+    preview: await Promise.all(
+      preview.map(async (results) => withoutPassedRules(await describeChange(run, results, findPicture)))
+    )
+  }
+}
+
+/** They are most of what a list would send about a run, and only the review shows them. */
+const withoutPassedRules = (change: Change): Change => ({
+  ...change,
+  shots: change.shots.map((shot) => ({ ...shot, passedRules: null }))
+})
+
+export const describeNote = (run: RunRecord) => describeUnreachableHosts(run) ?? describeEnvironmentChange(run)
+
+/** Describes a run without its results. */
+export function summarizeView(run: ListedRun, view: RunView, me: Person, reviewing?: Reviewing): RunSummary {
+  const outcome = findOutcome(run, view)
+  const { counts, preview, storyCount } = view
 
   return {
     id: run.id,
@@ -56,15 +92,10 @@ export async function summarizeForReview(
     tookMs: run.captureMs,
     browser: describeBrowser(run.environment),
     comparedWith: null,
-    note: describeUnreachableHosts(run) ?? describeEnvironmentChange(run),
-    counts: {
-      changed: verdicts.length,
-      approved: count("approved"),
-      rejected: count("rejected"),
-      open: count(null)
-    },
-    storyCount: listChangedStories(run).length,
-    preview: await Promise.all(preview.map((results) => describeChange(run, results, findPicture)))
+    note: run.note,
+    counts,
+    storyCount,
+    preview
   }
 }
 
@@ -165,24 +196,24 @@ function measureContent(result: StoryResult): number {
   return width * height
 }
 
-function findOutcome(run: RunRecord, verdicts: readonly (Verdict | null)[]): RunOutcome {
+function findOutcome(run: Pick<RunRecord, "isClosed" | "review">, { counts, isHeldBack }: RunView): RunOutcome {
   const waiting = run.isClosed ? "closed" : "review"
 
-  if (verdicts.length === 0) {
+  if (counts.changed === 0) {
     return "unchanged"
   }
 
-  if (verdicts.includes(null)) {
+  if (counts.open > 0) {
     return waiting
   }
 
   // Without a submitted review, someone can still change a decision made in the terminal.
-  if (verdicts.includes("rejected")) {
+  if (counts.rejected > 0) {
     return run.review ? "rejected" : waiting
   }
 
   // Every picture is approved, and the approvals wait for someone who hasn't answered or who asked for changes.
-  if (run.results.some(({ heldApprovals }) => heldApprovals)) {
+  if (isHeldBack) {
     return run.review ? "rejected" : waiting
   }
 

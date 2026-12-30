@@ -14,6 +14,7 @@ import { MOST_RUNS, openProject, type ProjectPages } from "./projectPages.ts"
 import type { OpenPeople } from "./projectPeople.ts"
 import { fingerprint } from "./projectStates.ts"
 import type { Reviewers } from "./reviewers.ts"
+import type { RunRows } from "./runRows.ts"
 import type { Reviewer } from "./signIn.ts"
 import type { StorybookSite } from "./storybookSite.ts"
 
@@ -42,6 +43,7 @@ export interface HostedProjectsOptions {
   findDomain(this: void, workosOrganizationId: string): Promise<string | null>
   comments: Comments
   reviewers: Reviewers
+  rows: RunRows
   openPeople: OpenPeople
   /** Without this, nobody hears about what others want from them. */
   notices?: Pick<Notices, "tell"> | undefined
@@ -51,7 +53,7 @@ export interface HostedProjectsOptions {
 
 /** Finds the projects of all organizations in the database. Each one only gets its own files. */
 export function hostedProjects(options: HostedProjectsOptions) {
-  const { objects, records, members, hosts, findDomain, comments, reviewers, openPeople, notices, hideAddress } =
+  const { objects, records, members, hosts, findDomain, comments, reviewers, rows, openPeople, notices, hideAddress } =
     options
 
   const recent = createMemory<Project>({ lifeMs: PROJECT_LIFE_MS })
@@ -89,6 +91,7 @@ export function hostedProjects(options: HostedProjectsOptions) {
       storybooks: site.forProject(place),
       comments,
       reviewers,
+      rows,
       ...(notices && { notices }),
       hideAddress,
       findPeople: (reviewer, me) => openPeople(project, reviewer, me),

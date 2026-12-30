@@ -31,6 +31,7 @@ import { projectSetups } from "./projectSetups.ts"
 import { r2Binding } from "./r2Binding.ts"
 import { reviewers } from "./reviewers.ts"
 import type { Role } from "./role.ts"
+import { runRows } from "./runRows.ts"
 import { storybookSite, storybookFolder, START_PAGE } from "./storybookSite.ts"
 import { workosMembers } from "./workosMembers.ts"
 
@@ -175,6 +176,7 @@ function openDashboard() {
     findDomain: async () => null,
     comments: comments(database),
     reviewers: reviewers(database),
+    rows: runRows(database),
     openPeople: projectPeople({ workos, records })
   })
 
@@ -1065,6 +1067,27 @@ describe("how a project is doing", () => {
     expect(picture!.url).toMatch(`/projects/${plans}/api/pictures/`)
     expect((await ask("ada", picture!.url)).status).toBe(200)
     expect((await ask("cleo", picture!.url)).status).toBe(404)
+  })
+
+  it("shows a picture in the list of runs that arrives after its run", async () => {
+    const objects = projectObjects(r2Binding(bucket), { organization: contoso, project: shop })
+    const late = "b".repeat(64)
+
+    const outcome = {
+      status: "captured",
+      visual: { status: "new", image: late, previous: null },
+      accessibility: { status: "off" },
+      content: null
+    } as const
+
+    const results = run.results.map((result) => ({ ...result, outcome }))
+    await runsIn(objects).saveRun({ ...run, id: "late-picture", results })
+    const readList = async () => (await ask("cleo", `/projects/${shop}/api/runs`)).text()
+
+    expect(await readList()).not.toContain(`/api/pictures/${late}`)
+
+    await imagesIn(objects).write(late, picture)
+    expect(await readList()).toContain(`/api/pictures/${late}`)
   })
 
   it("is only worked out again when the list of runs says something else", async () => {

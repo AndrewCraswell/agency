@@ -10,7 +10,7 @@ export type FindPicture = (hash: string, background: string) => Promise<Picture 
 export interface PictureFinder {
   find: FindPicture
   /** Saves looking at the pictures that the run already knows about. */
-  learnSizes(this: void, run: RunRecord): void
+  learnSizes(this: void, run: Pick<RunRecord, "missingPictures" | "pictureSizes">): void
 }
 
 type Size = Pick<Picture, "height" | "width">

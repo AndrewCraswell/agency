@@ -4,8 +4,8 @@ import type { RunRecord } from "./contracts/runRecord.ts"
 type FilteredRun = Pick<RunRecord, "branch" | "id" | "onlyStories" | "pullRequest">
 
 /** Says whether a run belongs into a list. */
-export function isIncluded(run: FilteredRun, { before, branch, pullRequest }: RunFilter): boolean {
-  if (before !== undefined && run.id >= before) {
+export function isIncluded(run: FilteredRun, { after, before, branch, pullRequest }: RunFilter): boolean {
+  if ((before !== undefined && run.id >= before) || (after !== undefined && run.id <= after)) {
     return false
   }
 

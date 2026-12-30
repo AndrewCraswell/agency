@@ -111,6 +111,8 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       expect(await list(5, { before: "2026-01-01" })).toEqual([])
       expect(await list(5, { branch: "buttons" })).toEqual(["2026-01-03", "2026-01-01"])
       expect(await list(5, { branch: "buttons", before: "2026-01-03" })).toEqual(["2026-01-01"])
+      expect(await list(5, { branch: "buttons", after: "2026-01-01" })).toEqual(["2026-01-03"])
+      expect(await list(5, { after: "2026-01-02", before: "2026-01-04" })).toEqual(["2026-01-03"])
       expect(await list(1, { pullRequest: 142 })).toEqual(["2026-01-03"])
       expect(await list(5, { pullRequest: 1 })).toEqual([])
       expect((await store.listRuns(1, { pullRequest: 142 }))[0]?.pullRequest).toEqual(pullRequest)

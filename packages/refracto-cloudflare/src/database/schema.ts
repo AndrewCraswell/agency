@@ -1,3 +1,4 @@
+import type { RunBrief } from "@better-apps/refracto/review/briefStore"
 import type { ProjectSummary } from "@better-apps/refracto/review/model"
 import {
   foreignKey,
@@ -94,6 +95,31 @@ export const projectStates = sqliteTable("project_states", {
   /** A fingerprint of the runs that the state is from. With other runs, the state is old. */
   runs: text().notNull()
 })
+
+/**
+ * What lists show of each run, so that they don't read its results. The files of the runs decide that. A run that no list
+ * has shown yet isn't here.
+ */
+export const runs = sqliteTable(
+  "runs",
+  {
+    projectId: partOf(() => projects.id),
+    id: text().notNull(),
+    /** Tells which file the row is from. With another one, the row is old. */
+    version: text().notNull(),
+    commit: text().notNull(),
+    /** The name, in small letters. For someone who has never said it, it is their address. */
+    author: text().notNull(),
+    /** In small letters. */
+    authorEmail: text().notNull(),
+    /** False for a run of named stories. */
+    isListed: integer({ mode: "boolean" }).notNull(),
+    brief: text({ mode: "json" }).$type<RunBrief>().notNull(),
+    /** The pictures in it that weren't in the storage. A later run can bring one, and then the row is old. */
+    missingPictures: text({ mode: "json" }).$type<readonly string[]>().notNull()
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.id] })]
+)
 
 /** Decides who sees a project. It doesn't change what someone may do there. */
 export const teams = sqliteTable(

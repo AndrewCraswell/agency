@@ -90,8 +90,10 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
 
       return latest ? readRun(latest) : null
     },
-    async listRuns(limit, { before, branch, pullRequest } = {}) {
-      const ids = (await listRunIds()).filter((id) => before === undefined || id < before)
+    async listRuns(limit, { after, before, branch, pullRequest } = {}) {
+      const ids = (await listRunIds()).filter(
+        (id) => (before === undefined || id < before) && (after === undefined || id > after)
+      )
 
       if (branch === undefined && pullRequest === undefined) {
         const found = await Promise.all(ids.slice(0, limit).map(readRun))

@@ -1,7 +1,9 @@
 import type { RunStore } from "@better-apps/refracto/contracts/recordStore"
 import type { Author, RunRecord, RunReview } from "@better-apps/refracto/contracts/runRecord"
 import type { StartedRun, StartedRunStore } from "@better-apps/refracto/contracts/startedRun"
+import type { BriefStore, RunBrief } from "@better-apps/refracto/review/briefStore"
 import type { HiddenAuthor } from "@better-apps/refracto/review/local/describePerson"
+import { matches } from "@better-apps/refracto/review/local/findRuns"
 import { sendProblem } from "@better-apps/refracto/review/sendProblem"
 import type { Fingerprint } from "./fingerprint.ts"
 import { shownName } from "./personName.ts"
@@ -64,8 +66,37 @@ export function hidePeople({ projectId, email, fingerprint }: HiddenPeopleOption
     author: run.author && (await hide(run.author))
   })
 
+  async function hideInBrief(brief: RunBrief): Promise<RunBrief> {
+    const { answers, approvals, author, review } = brief
+
+    return {
+      ...brief,
+      author: author && (await hide(author)),
+      review: review && (await hideReviewer(review)),
+      approvals: await Promise.all(approvals.map(hideReviewer)),
+      ...(answers && { answers: await Promise.all(answers.map(hideReviewer)) })
+    }
+  }
+
+  /** What a search finds would tell whose address it is. */
+  const isHiddenAddress = (text: string) => shownName(text) !== text && text.toLowerCase() !== email.toLowerCase()
+
   return {
     hide,
+    /** Finds the same runs, without the addresses. */
+    hideInBriefs: ({ find }: BriefStore): BriefStore => ({
+      async find(limit, filter) {
+        if (filter?.author !== undefined && isHiddenAddress(filter.author)) {
+          return { briefs: [], next: null }
+        }
+
+        const page = await find(limit, filter)
+        const briefs = await Promise.all(page.briefs.map(hideInBrief))
+
+        // The name of some people is their address, so it can match a part that is hidden here.
+        return { ...page, briefs: briefs.filter((brief) => matches(brief, { author: filter?.author })) }
+      }
+    }),
     /** Finds the address again of someone whom this has hidden, for what the server itself has to look up. */
     findAddress: (id: string) => addresses.get(id) ?? null,
     /** Reads the same runs, without the addresses. */

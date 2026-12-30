@@ -1,5 +1,6 @@
 import { runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import type { Author, BeforeReview, RunAnswer, RunRecord, RunReview } from "@better-apps/refracto/contracts/runRecord"
+import { briefRun } from "@better-apps/refracto/review/local/briefRun"
 import { expect, it } from "vite-plus/test"
 import { fingerprintWith } from "./fingerprint.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
@@ -72,5 +73,26 @@ it("still shows people their own address, wherever a run names them", async () =
       expect(text).toContain(`"${emailOf(name)}"`)
       expect(others.filter((other) => text.includes(`"${emailOf(other)}"`))).toEqual([])
     }
+  }
+})
+
+it("does the same in what lists show of a run", async () => {
+  const brief = await briefRun(full, async () => null)
+  const saved = JSON.stringify(brief)
+  const named = EVERYONE.filter((name) => saved.includes(emailOf(name)))
+  expect(named).toEqual(["author", "reviewer", "early", "answered"])
+
+  for (const reader of ["gwen", ...named]) {
+    const { hideInBriefs } = hidePeople({
+      projectId: "shop",
+      email: emailOf(reader),
+      fingerprint: fingerprintWith("only-for-this-test")
+    })
+
+    const { find } = hideInBriefs({ find: async () => ({ briefs: [brief], next: null }) })
+    const text = JSON.stringify(await find(1))
+
+    expect(text).toContain(full.id)
+    expect(named.filter((name) => text.includes(emailOf(name)))).toEqual(named.filter((name) => name === reader))
   }
 })
