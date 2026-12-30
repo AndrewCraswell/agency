@@ -175,6 +175,26 @@ describe("the accessibility check of a mode", () => {
     expect(await describeShotsOf([story])).toMatchObject([{ checkOffBy: "unknown" }])
     expect(await describeShotsOf([story], [{ ...story, storyId: "other" }])).toMatchObject([{ checkOffBy: "unknown" }])
   })
+
+  it("looks through the run only once, however many stories turned their check off", async () => {
+    const stories = Array.from({ length: 50 }, () => inMode("light", { status: "off" }))
+    let looks = 0
+
+    const watched = {
+      ...inMode("light", checked),
+      get outcome() {
+        looks += 1
+
+        return inMode("light", checked).outcome
+      }
+    }
+
+    const run = createRun([...stories, watched])
+    const changes = await Promise.all(stories.map((story) => describeChange(run, [story], async () => null)))
+
+    expect(changes.every(({ shots }) => shots[0]?.checkOffBy === "story")).toBe(true)
+    expect(looks).toBeLessThan(stories.length)
+  })
 })
 
 it("warns about a new story only when its two captures disagreed", async () => {

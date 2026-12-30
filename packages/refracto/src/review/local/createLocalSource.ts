@@ -740,7 +740,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const run = await findRunToChange(runId)
       const { outcome } = await summarize(run)
       await refuseOutdated(run, outcome)
-      const unknown = storyIds.find((id) => !run.results.some(({ storyId }) => storyId === id))
+      const known = new Set(run.results.map(({ storyId }) => storyId))
+      const unknown = storyIds.find((id) => !known.has(id))
 
       if (unknown !== undefined) {
         throw new DecisionRefusedError(`This run has no story called ${unknown}.`)

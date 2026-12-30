@@ -24,8 +24,13 @@ export async function toDecisions(
     throw new DecisionRefusedError("Only the first pictures of a project can be approved with stories that fail.")
   }
 
+  const byStory = Map.groupBy(run.results, ({ storyId }) => storyId)
+
   const decided = Object.entries(verdicts).flatMap(([storyId, byMode]) =>
-    Object.entries(byMode).map(([mode, verdict]) => ({ verdict, result: findResult(run, storyId, mode) }))
+    Object.entries(byMode).map(([mode, verdict]) => ({
+      verdict,
+      result: findResult(byStory.get(storyId), storyId, mode)
+    }))
   )
 
   await Promise.all(
@@ -61,8 +66,8 @@ export async function toDecisions(
   ]
 }
 
-function findResult(run: RunRecord, storyId: string, mode: string): StoryResult {
-  const result = run.results.find((candidate) => candidate.storyId === storyId && candidate.mode === mode)
+function findResult(results: readonly StoryResult[] | undefined, storyId: string, mode: string): StoryResult {
+  const result = results?.find((candidate) => candidate.mode === mode)
 
   if (!result) {
     throw new DecisionRefusedError(`This run has no story called ${storyId} in the mode ${mode}.`)
