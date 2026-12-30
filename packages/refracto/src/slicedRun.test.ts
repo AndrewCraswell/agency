@@ -1,10 +1,11 @@
 import { expect, it, vi } from "vite-plus/test"
+import { collect } from "./collect.ts"
 import type { RunRecord } from "./contracts/runRecord.ts"
 import { saveReview } from "./engine/decisions.ts"
 import { changedCards } from "./fixtures/changedCards.ts"
 import { sliceByStory } from "./fixtures/memoryRecords.ts"
 import { createResult, createRun } from "./fixtures/results.ts"
-import { changeSlices, everySlice, headOf, joinRun, someSlice } from "./slicedRun.ts"
+import { changeSlices, everySlice, headOf, joinRun, naming, readSlices, someSlice } from "./slicedRun.ts"
 
 const review = { reviewer: null, submittedAt: "2026-01-02T00:00:00.000Z", note: "" }
 const KEYS = ["card/default", "icon/default", "menu/default"]
@@ -42,12 +43,20 @@ it("gives a slice only what people decided about its own results", async () => {
       (byKey) => Object.keys(byKey).every((key) => key === result?.key)
     )
 
-  expect(await everySlice(slices, isOwn)).toBe(true)
+  const found = await collect(readSlices(slices))
+
+  expect(found.map(([slice]) => isOwn(slice))).toEqual(KEYS.map(() => true))
 })
 
 it("reads no further than it has to, and changes a slice only once for several readers", async () => {
   const change = vi.fn<(slice: RunRecord) => RunRecord>((slice) => ({ ...slice, title: "Changed" }))
-  const changed = changeSlices(sliceByStory(answered), change)
+
+  const named = naming(
+    sliceByStory(answered),
+    KEYS.map((key) => key.split("/")[0]!)
+  )
+
+  const changed = changeSlices(named, change)
   const seen: string[] = []
 
   const isFound = await someSlice(changed, (slice, saved) => {
@@ -74,4 +83,25 @@ it("asks for the baselines of many slices at once", async () => {
   )
 
   expect(loadBaselines.mock.calls.map(([, keys]) => keys)).toEqual([KEYS])
+})
+
+it("asks one result of each other kind, and every story that the run names", async () => {
+  const results = ["card--one", "card--two", "card--three", "icon--one"].map((storyId) =>
+    createResult({
+      key: `${storyId}/light`,
+      storyId,
+      ...(storyId.startsWith("card") && { outcome: { status: "removed" } })
+    })
+  )
+
+  const seen: string[][] = []
+
+  await everySlice(naming(sliceByStory(createRun(results)), ["card--two"]), (slice) => {
+    seen.push(slice.results.map(({ outcome }) => outcome.status))
+
+    return true
+  })
+
+  // The named story itself, and then one for both other cards and one for the icon.
+  expect(seen).toEqual([["removed"], ["removed", "captured"]])
 })

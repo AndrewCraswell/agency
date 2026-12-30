@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { fn } from "storybook/test"
+import { leadShot } from "../../../../review/leadShot.ts"
 import { reviewRun } from "../../../testing/samples.ts"
 import { withSpace } from "../../../testing/withSpace.tsx"
-import { leadShot } from "../../state/review.ts"
 import { StatusIcon } from "../StatusIcon/StatusIcon.tsx"
 import { PictureList, type PictureListEntry } from "./PictureList.tsx"
 

@@ -1,4 +1,4 @@
-import { sumBy, uniq } from "es-toolkit"
+import { isEqual, sumBy, uniq } from "es-toolkit"
 import { collect } from "./collect.ts"
 import type { BeforeReview, RunAnswer, RunRecord, StoryResult } from "./contracts/runRecord.ts"
 import type { SavedSlices, SlicedRun } from "./contracts/slicedRun.ts"
@@ -7,8 +7,10 @@ import { countSettled } from "./review/local/findOpenViolations.ts"
 import { isSettled } from "./settledStories.ts"
 
 /** Something about a slice that several steps need, so that it's only worked out once while the slice is in memory. */
-export function perSlice<Value>(find: (saved: RunRecord) => Value): (saved: RunRecord) => Value {
-  const known = new WeakMap<RunRecord, { value: Value }>()
+export function perSlice<Value, Slice extends object = RunRecord>(
+  find: (saved: Slice) => Value
+): (saved: Slice) => Value {
+  const known = new WeakMap<Slice, { value: Value }>()
 
   return (saved) => {
     const found = known.get(saved) ?? { value: find(saved) }
@@ -21,16 +23,29 @@ export function perSlice<Value>(find: (saved: RunRecord) => Value): (saved: RunR
 /** Starts from what is saved. */
 export const openSlices = (saved: SavedSlices): SlicedRun => ({ saved, change: (slice) => slice })
 
+/** For a run that is read as a whole each time. Every story counts as named, so none of them needs a stand-in. */
+export const readsAll = (
+  read: () => AsyncIterable<RunRecord>,
+  head: RunRecord
+): Pick<SavedSlices, "read" | "readAlike" | "readChanges" | "readKinds" | "readStories"> => ({
+  read,
+  readChanges: read,
+  readStories: read,
+  readAlike: read,
+  readKinds: async () => head
+})
+
 /** Makes one slice of a run that is in memory anyway. */
 export function sliceRun(run: RunRecord): SlicedRun {
   async function* read() {
     yield run
   }
 
+  const head = takeSlice(run, [])
+
   return openSlices({
-    head: takeSlice(run, []),
-    read,
-    readChanges: read,
+    head,
+    ...readsAll(read, head),
     countSettledIssues: () => sumBy(groupStories(run).filter(isSettled), countSettled)
   })
 }
@@ -145,28 +160,59 @@ export const changeSlices = (run: SlicedRun, change: (slice: RunRecord, saved: R
   change: perSlice((saved) => change(run.change(saved), saved))
 })
 
-/** Says which stories a change is about, because it can then also be about settled ones. */
+/** Says which stories a change is about. All others only change together with every result of the same kind. */
 export const naming = (run: SlicedRun, storyIds: Iterable<string>): SlicedRun => ({
   ...run,
   storyIds: new Set([...(run.storyIds ?? []), ...storyIds])
 })
 
 /** Reads each slice as it is now, together with how it was saved. */
-export async function* readSlices(
-  run: SlicedRun,
-  start?: string
-): AsyncIterable<readonly [slice: RunRecord, saved: RunRecord]> {
-  for await (const saved of run.saved.read(start)) {
-    yield [run.change(saved), saved]
+export async function* readSlices(run: SlicedRun, start?: string): AsyncIterable<ChangedSlice> {
+  yield* changeEach(run, run.saved.read(start))
+}
+
+/** Does the same with what someone can decide about, and with a few settled stories that show what the others are like. */
+export async function* readChanges(run: SlicedRun): AsyncIterable<ChangedSlice> {
+  yield* changeEach(run, run.saved.readChanges())
+}
+
+/** Reads only the slices with the stories that the run names. */
+export async function* readNamed(run: SlicedRun): AsyncIterable<ChangedSlice> {
+  yield* changeEach(run, run.saved.readStories(namedIn(run)))
+}
+
+/**
+ * Reads the stories that the run names, and one result of each other kind. That is enough to find out whether something is
+ * true for any result, or for all of them, without reading a large run.
+ */
+export async function* readKinds(run: SlicedRun): AsyncIterable<ChangedSlice> {
+  yield* readNamed(run)
+  const others = await run.saved.readKinds(namedIn(run))
+  yield [run.change(others), others]
+}
+
+/** Reads the slices with results that are different in these two states of the same saved run. */
+export async function* readDifferences(run: SlicedRun, other: SlicedRun): AsyncIterable<ChangedSlice> {
+  const kinds = await run.saved.readKinds(namedIn(run))
+  const others = other.change(kinds).results
+
+  const keys = run
+    .change(kinds)
+    .results.flatMap((result, index) => (isEqual(result, others[index]) ? [] : [result.key]))
+
+  yield* changeEach(run, run.saved.readAlike(new Set(keys), namedIn(run)))
+}
+
+type ChangedSlice = readonly [slice: RunRecord, saved: RunRecord]
+
+async function* changeEach({ change }: SlicedRun, slices: AsyncIterable<RunRecord>): AsyncIterable<ChangedSlice> {
+  for await (const saved of slices) {
+    yield [change(saved), saved]
   }
 }
 
-/** Does the same with what someone can decide about, and with the settled stories that the run names. */
-export async function* readChanges(run: SlicedRun): AsyncIterable<readonly [slice: RunRecord, saved: RunRecord]> {
-  for await (const saved of run.saved.readChanges(run.storyIds)) {
-    yield [run.change(saved), saved]
-  }
-}
+const NO_STORIES: ReadonlySet<string> = new Set()
+const namedIn = ({ storyIds = NO_STORIES }: SlicedRun) => storyIds
 
 /** Works something out while the slices of a run pass by. */
 export interface Gatherer<Found> {
@@ -204,12 +250,15 @@ export const seeing = <Found>(
   { add, finish }: Gatherer<Found>
 ): Gatherer<Found> => ({ add: (slice) => add(change(slice)), finish })
 
-/** Whether this is true for any slice that someone can decide about. It reads no further than it has to. */
+/**
+ * Whether this is true for any slice, where the results that the run doesn't name have one that stands for all of the same
+ * kind. It can only ask what a `ResultKind` knows.
+ */
 export async function someSlice(
   run: SlicedRun,
   matches: (slice: RunRecord, saved: RunRecord) => boolean
 ): Promise<boolean> {
-  for await (const [slice, saved] of readChanges(run)) {
+  for await (const [slice, saved] of readKinds(run)) {
     if (matches(slice, saved)) {
       return true
     }

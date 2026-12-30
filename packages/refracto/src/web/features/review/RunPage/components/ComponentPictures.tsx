@@ -1,6 +1,6 @@
+import { leadShot } from "../../../../../review/leadShot.ts"
 import type { Change } from "../../../../../review/model.ts"
 import { Thumbnail } from "../../../../shared/components/Thumbnail/Thumbnail.tsx"
-import { leadShot } from "../../../../shared/state/review.ts"
 import { groupByComponent } from "../../changeGroups.ts"
 import { useComponentPicturesStyles } from "./ComponentPictures.styles.ts"
 

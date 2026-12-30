@@ -1,8 +1,8 @@
+import { leadShot } from "../../../../../../review/leadShot.ts"
 import type { Conversation, RunDetails } from "../../../../../../review/model.ts"
 import { sheetsOf } from "../../../../../shared/components/PictureSheet/PictureSheet.tsx"
 import { PictureSpread } from "../../../../../shared/components/PictureSpread/PictureSpread.tsx"
 import { Thumbnail } from "../../../../../shared/components/Thumbnail/Thumbnail.tsx"
-import { leadShot } from "../../../../../shared/state/review.ts"
 import { findChange } from "./Comments.utils.ts"
 import { useConversationPictureStyles } from "./ConversationPicture.styles.ts"
 

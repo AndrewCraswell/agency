@@ -7,7 +7,7 @@ import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { joinParts, type OpenedPart } from "../engine/runParts.ts"
 import { countSettled } from "../review/local/findOpenViolations.ts"
 import { isSettled } from "../settledStories.ts"
-import { groupStories, openSlices } from "../slicedRun.ts"
+import { groupStories, openSlices, readsAll } from "../slicedRun.ts"
 import { partsDirectory } from "./partFiles.ts"
 
 /**
@@ -40,7 +40,7 @@ export async function joinOnDisk(
     }
   }
 
-  return openSlices({ head, read, readChanges: read, countSettledIssues: () => settledIssues })
+  return openSlices({ head, ...readsAll(read, head), countSettledIssues: () => settledIssues })
 }
 
 /** Node's own way to do this reads a thousand lines ahead, and a line here has hundreds of results. */

@@ -1,8 +1,10 @@
+import { collect } from "../collect.ts"
 import { compressText, decompressText } from "../compressedText.ts"
 import type { ObjectStore } from "../contracts/objectStore.ts"
 import { hashBytes } from "../hash.ts"
+import { joinTallies, type Tally } from "../storyTally.ts"
 
-const PAGES = "run-pages/"
+const PAGES = "run-slices/"
 
 /** How many pages one index names. Two levels are then enough for millions of results. */
 const MOST_ENTRIES = 100
@@ -19,10 +21,12 @@ export interface PageRef {
   isIndex?: true
   /** How long each result on it took. Without the times, the page is the same in many runs. */
   times?: readonly number[]
+  /** How many stories of each kind are on it, or on all pages that this index leads to. */
+  tally?: Tally
 }
 
-/** The part of a list from `start` on. A null `end` is the end of the list. */
-type IsWanted = (start: string, end: string | null) => boolean
+/** `page` has the part of a list from its first item to the one at `end`. A null `end` is the end of the list. */
+export type IsWanted = (page: PageRef, end: string | null) => boolean
 
 /**
  * Keeps small pages in an object store. A page's name comes from its content, so runs share those that are the same, and a
@@ -60,7 +64,7 @@ export function pagesIn(objects: ObjectStore) {
     isWanted: IsWanted = () => true,
     last: string | null = null
   ): AsyncGenerator<PageRef, void> {
-    if (!root || !isWanted(root.first, last)) {
+    if (!root || !isWanted(root, last)) {
       return
     }
 
@@ -77,15 +81,51 @@ export function pagesIn(objects: ObjectStore) {
     }
   }
 
+  const writeIndex = async (entries: readonly PageRef[]): Promise<PageRef> => ({
+    hash: await write(entries),
+    first: entries[0]!.first,
+    isIndex: true,
+    ...(entries[0]!.tally && { tally: joinTallies(entries.map(({ tally = [] }) => tally)) })
+  })
+
+  /** Replaces some pages of a list, and opens only the indexes that lead to them. The new pages have to start the same. */
+  async function change(
+    root: PageRef | null,
+    isWanted: IsWanted,
+    changePage: (page: PageRef) => Promise<PageRef>,
+    last: string | null = null
+  ): Promise<PageRef | null> {
+    if (!root || !isWanted(root, last)) {
+      return root
+    }
+
+    if (!root.isIndex) {
+      return changePage(root)
+    }
+
+    const entries = await read<readonly PageRef[]>(root.hash)
+
+    async function* changeEntries() {
+      for (const [index, entry] of entries.entries()) {
+        yield { entry, end: entries[index + 1]?.first ?? last }
+      }
+    }
+
+    const changed = await collect(
+      mapAhead(
+        changeEntries(),
+        async ({ entry, end }) => (await change(entry, isWanted, changePage, end)) ?? entry,
+        // Each of them already works on several pages at the same time.
+        entries[0]!.isIndex ? 1 : PAGES_AT_ONCE
+      )
+    )
+
+    return changed.every((entry, index) => entry === entries[index]) ? root : writeIndex(changed)
+  }
+
   /** Starts a list, whose pages have to come in their order. It only keeps one page of each level of the index. */
   function startList() {
     const levels: PageRef[][] = []
-
-    const writeIndex = async (entries: readonly PageRef[]): Promise<PageRef> => ({
-      hash: await write(entries),
-      first: entries[0]!.first,
-      isIndex: true
-    })
 
     async function addTo(level: number, page: PageRef): Promise<void> {
       const entries = (levels[level] ??= [])
@@ -116,7 +156,7 @@ export function pagesIn(objects: ObjectStore) {
     }
   }
 
-  return { read, write, list, startList }
+  return { read, write, list, change, startList }
 }
 
 /** Works on a few items at the same time, and returns the results in the order of the items. */

@@ -1,5 +1,6 @@
 import { mapValues, omit } from "es-toolkit"
 import type { OwnDecisions, RunAnswer, RunRecord, StoryResult, UnownedApprovals } from "../contracts/runRecord.ts"
+import { isApprovedBy, isSaved } from "../unownedApprovals.ts"
 import { canRecordFailure, setHeld, type FindDecisions, type ReviewDecision } from "./decisions.ts"
 import { canReview, hasFailedAccessibility, hasNewFailure, needsReview, type ReviewPart } from "./gate.ts"
 
@@ -50,17 +51,6 @@ export function listUnowned({ results }: RunRecord, answers: readonly RunAnswer[
       }
 
       return [[key, own]]
-    })
-  )
-}
-
-/** What is in the baselines although nobody's answer approves it. It stays, whatever the others say later. */
-export function listUnownedApprovals({ results }: RunRecord, answers: readonly RunAnswer[]): UnownedApprovals {
-  return Object.fromEntries(
-    results.flatMap((result) => {
-      const parts = PARTS.filter((part) => isSaved(result, part) && !isApprovedBy(answers, result.key, part))
-
-      return parts.length > 0 ? [[result.key, parts]] : []
     })
   )
 }
@@ -219,13 +209,6 @@ export const canPass = ({ results }: RunRecord) => !results.some(isFailing)
 /** Nobody can approve a story that fails. */
 const isApproved = (result: StoryResult) =>
   isFailing(result) || PARTS.every((part) => !needsReview(result, part) || result.decisions[part] === "accepted")
-
-/** Whether an approval is in the baselines. */
-const isSaved = ({ decisions, heldApprovals = [] }: StoryResult, part: ReviewPart) =>
-  decisions[part] === "accepted" && !heldApprovals.includes(part)
-
-const isApprovedBy = (answers: readonly RunAnswer[], key: string, part: ReviewPart) =>
-  answers.some(({ decisions }) => decisions[key]?.[part] === "accepted")
 
 const isOwned = (answers: readonly RunAnswer[], key: string, part: ReviewPart) =>
   answers.some(({ decisions }) => decisions[key]?.[part] !== undefined)

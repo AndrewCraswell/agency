@@ -1,16 +1,27 @@
-import { isEmptyObject, omit } from "es-toolkit"
+import { chunk, isEqual, omit, once } from "es-toolkit"
 import type { ObjectStore } from "../contracts/objectStore.ts"
-import type { BeforeReview, OwnDecisions, RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import type { SavedSlices, SlicedRun } from "../contracts/slicedRun.ts"
 import { hashBytes } from "../hash.ts"
+import { nameKind, type ResultKind } from "../resultKind.ts"
 import { findComponentId } from "../review/findComponentId.ts"
+import { gatherRunFacts, type RunFacts } from "../review/local/gatherRunFacts.ts"
+import { describeLine, type StoryLine } from "../review/local/storyLine.ts"
+import { listKinds, toPage, toSlice, toStandIns, type PageOwner, type RunPage } from "../runPage.ts"
 import { gatherSettled, isSettled } from "../settledStories.ts"
-import { groupStories, headOf, joinSlices, takeSlice } from "../slicedRun.ts"
-import { mapAhead, pagesIn, type PageRef } from "./pageTree.ts"
+import { groupStories, headOf, joinSlices, perSlice, takeSlice } from "../slicedRun.ts"
+import { gatherTally, joinTallies, listKindsIn, takeOut, tallyStory, type Tally } from "../storyTally.ts"
+import { mapAhead, pagesIn, type IsWanted, type PageRef } from "./pageTree.ts"
 
-/** A page ends after this many results, once a component says so. */
-const FEW_RESULTS = 250
-const MOST_RESULTS = 500
+export interface PageSizes {
+  /** A page ends after this many results, once a component says so. */
+  fewResults: number
+  mostResults: number
+  mostLines: number
+}
+
+/** Lines are short, so that a search of a large run only reads a few pages. */
+const PAGE_SIZES: PageSizes = { fewResults: 250, mostResults: 500, mostLines: 2000 }
 
 /** A story with many accessibility issues can have as much text as a hundred others. */
 const MOST_CHARACTERS = 500_000
@@ -18,73 +29,109 @@ const MOST_CHARACTERS = 500_000
 /** One component out of this many starts a page. */
 const COMPONENTS_FOR_ONE_START = 4
 
+const MOST_COMPONENTS = 1000
+
 /** A run with this few pages stays in memory once it's read, because a decision reads it several times. */
 const MOST_KEPT = 12
 
 /**
  * What a run's own file has. It stays small, because the results are on pages: those that someone can decide about in one
- * list, and those of settled stories in another one. A decision only reads the first list, and most runs share most pages of
- * the second.
+ * list, and those of settled stories in another one. Most runs share most pages of the second. Each list says how many
+ * stories of each kind it has, so a decision only reads the pages that it changes.
  */
-export interface SavedRun {
-  /** The run without its results. */
-  head: RunRecord
+export interface SavedRun extends PageOwner, Pick<RunFacts, "environmentChange"> {
   changes: PageRef | null
   settled: PageRef | null
+  /** One line for each story in `changes`, in the same order. */
+  lines: PageRef | null
   /** A page with a few settled results that show what the others are like. */
   examples: string | null
   settledIssueCount: number
+  /** Every component by name. Only for a project's first pictures. */
+  firstComponents: CountedList | null
+  /** The components by name with stories that this run took from an earlier one. */
+  notCaptured: (CountedList & { since: string }) | null
 }
 
-/** Some results of a run, and everything about them that isn't the same for the whole run. */
-interface Page extends Pick<RunRecord, "missingPictures" | "pictureSizes"> {
-  results: readonly (Omit<StoryResult, "durationMs"> & Partial<Pick<StoryResult, "durationMs">>)[]
-  /** What each person decided about the results on this page, by their account. */
-  decisions?: Readonly<Record<string, Readonly<Record<string, OwnDecisions>>>>
-  before?: Pick<BeforeReview, "results" | "unowned"> & { decisions?: Readonly<Record<string, OwnDecisions>> }
+/** A list that isn't in the order of the results. */
+interface CountedList {
+  pages: PageRef
+  count: number
+}
+
+/** Many stories in one line each. */
+export interface LinePage {
+  /** All kinds of results that these stories have. */
+  kinds: readonly ResultKind[]
+  lines: readonly SavedLine[]
+}
+
+export interface SavedLine extends StoryLine {
+  /** Each mode with the place of its kind in the page's `kinds`. */
+  shots: readonly (readonly [mode: string, kind: number])[]
 }
 
 type ListName = "changes" | "settled"
 
+type Pages = ReturnType<typeof pagesIn>
+
+const NO_STORIES: ReadonlySet<string> = new Set()
+const FIRST_REVIEW = 0
+
 /** Pages are in the order of the results' keys, which isn't always that of the story IDs. */
 const nameOf = ({ storyId }: Pick<StoryResult, "storyId">) => `${storyId}/`
+
+/** A story in which something changed, with what its line says and the kinds of its results. */
+interface FoundStory {
+  results: readonly StoryResult[]
+  line: StoryLine | null
+  kinds: readonly ResultKind[]
+}
 
 /** Saves the pages of a run. Its results have to come in the order of their keys. Whoever calls this saves the run itself. */
 export async function saveRunPages(
   objects: ObjectStore,
   head: RunRecord,
-  slices: AsyncIterable<RunRecord> | Iterable<RunRecord>
+  slices: AsyncIterable<RunRecord> | Iterable<RunRecord>,
+  sizes = PAGE_SIZES
 ): Promise<SavedRun> {
+  const owner = { head, review: FIRST_REVIEW }
   const pages = pagesIn(objects)
   const lists = { changes: pages.startList(), settled: pages.startList() }
+  const lines = startLines(pages, sizes)
   const summary = gatherSettled()
+  const facts = gatherRunFacts(head)
   /** What the run says about each of the settled results that the summary keeps. */
   const slicesOf = new WeakMap<StoryResult, RunRecord>()
 
-  function summarize(slice: RunRecord): void {
-    for (const story of groupStories(slice)) {
-      story.forEach((result) => slicesOf.set(result, slice))
-      summary.add(story)
-    }
-  }
+  const written = mapAhead(cutPages(head, slices, sizes), async ({ list, slice }) => {
+    const { page, ref } = await writePage(pages, slice, { list, review: owner.review })
 
-  const written = mapAhead(cutPages(head, slices), async ({ list, slice }) => {
-    if (list === "settled") {
-      summarize(slice)
-    }
-
-    return { list, page: await writePage(pages, slice, list) }
+    return { list, slice, ref, stories: await describeStories(slice, page, list) }
   })
 
-  for await (const { list, page } of written) {
-    await lists[list].add(page)
+  for await (const { list, ref, slice, stories } of written) {
+    await lists[list].add(ref)
+
+    for (const { kinds, line, results } of stories) {
+      facts.add(results, line)
+
+      if (line) {
+        await lines.add(line, results, kinds)
+      } else {
+        results.forEach((result) => slicesOf.set(result, slice))
+        summary.add(results)
+      }
+    }
   }
 
   const { examples, issueCount } = summary.finish()
+  const { environmentChange, firstComponents, notCaptured } = facts.finish()
 
-  const [changes, settled, exampleHash] = await Promise.all([
+  const [changes, settled, changedLines, exampleHash, firstPages, notCapturedPages] = await Promise.all([
     lists.changes.finish(),
     lists.settled.finish(),
+    lines.finish(),
     examples.length === 0
       ? null
       : pages.write(
@@ -92,12 +139,115 @@ export async function saveRunPages(
             joinSlices(
               head,
               examples.map((result) => takeSlice(slicesOf.get(result)!, [result]))
-            )
+            ),
+            owner.review
           )
-        )
+        ),
+    firstComponents && writeComponents(pages, firstComponents),
+    notCaptured && writeComponents(pages, notCaptured.components)
   ])
 
-  return { head, changes, settled, examples: exampleHash, settledIssueCount: issueCount }
+  return {
+    ...owner,
+    changes,
+    settled,
+    lines: changedLines,
+    examples: exampleHash,
+    settledIssueCount: issueCount,
+    firstComponents: firstPages,
+    notCaptured: notCaptured && notCapturedPages && { ...notCapturedPages, since: notCaptured.since },
+    environmentChange
+  }
+}
+
+/** Only a story in which something changed has a line. */
+const describeStories = (slice: RunRecord, page: RunPage, list: ListName): Promise<readonly FoundStory[]> =>
+  Promise.all(
+    groupStories(slice).map(async (results) => ({
+      results,
+      kinds: groupKinds(page).get(results[0]!.storyId) ?? [],
+      line: list === "changes" ? await describeLine(slice, results) : null
+    }))
+  )
+
+/** Saves a sorted list whose items know their names. */
+async function writeComponents<Line extends { name: string }>(
+  pages: Pages,
+  components: readonly Line[]
+): Promise<CountedList | null> {
+  const list = pages.startList()
+
+  for (const page of chunk([...components], MOST_COMPONENTS)) {
+    await list.add({ hash: await pages.write(page), first: page[0]!.name.toLowerCase() })
+  }
+
+  const root = await list.finish()
+
+  return root && { pages: root, count: components.length }
+}
+
+/** Collects lines until they fill a page. */
+function startLines(pages: Pages, { mostLines }: PageSizes) {
+  const list = pages.startList()
+  let open = startLinePage()
+
+  async function save(): Promise<void> {
+    if (open.count > 0) {
+      const page = open.finish()
+      open = startLinePage()
+      await list.add(await writeLines(pages, page))
+    }
+  }
+
+  return {
+    async add(line: StoryLine, results: readonly StoryResult[], kinds: readonly ResultKind[]) {
+      open.add(
+        line,
+        results.map(({ mode }, index) => [mode, kinds[index]!])
+      )
+
+      if (open.count === mostLines) {
+        await save()
+      }
+    },
+    async finish() {
+      await save()
+
+      return list.finish()
+    }
+  }
+}
+
+/** Names each kind once, because thousands of stories can be of the same one. */
+function startLinePage() {
+  const places = new Map<string, number>()
+  const kinds: ResultKind[] = []
+  const lines: SavedLine[] = []
+
+  function placeOf(kind: ResultKind): number {
+    const name = nameKind(kind)
+    const place = places.get(name) ?? kinds.push(kind) - 1
+    places.set(name, place)
+
+    return place
+  }
+
+  return {
+    get count() {
+      return lines.length
+    },
+    add(line: StoryLine, shots: readonly (readonly [mode: string, kind: ResultKind])[]) {
+      lines.push({ ...line, shots: shots.map(([mode, kind]) => [mode, placeOf(kind)]) })
+    },
+    finish: (): LinePage => ({ kinds, lines })
+  }
+}
+
+async function writeLines(pages: Pages, page: LinePage): Promise<PageRef> {
+  const { add, finish } = gatherTally()
+  page.lines.forEach(({ shots }) => add(tallyStory(shots.map(([, kind]) => page.kinds[kind]!))))
+
+  return { hash: await pages.write(page), first: nameOf({ storyId: page.lines[0]!.id }), tally: finish() }
 }
 
 interface CutPage {
@@ -108,7 +258,8 @@ interface CutPage {
 /** Divides a run into pages. All results of a story are on the same one. */
 async function* cutPages(
   head: RunRecord,
-  slices: AsyncIterable<RunRecord> | Iterable<RunRecord>
+  slices: AsyncIterable<RunRecord> | Iterable<RunRecord>,
+  sizes: PageSizes
 ): AsyncGenerator<CutPage, void> {
   const open = { changes: startPage(), settled: startPage() }
 
@@ -117,7 +268,7 @@ async function* cutPages(
       const list = isSettled(story) ? "settled" : "changes"
       const component = findComponentId(story[0]!.storyId)
 
-      if (isPageOver(open[list], component)) {
+      if (isPageOver(open[list], component, sizes)) {
         yield { list, slice: joinSlices(head, open[list].parts) }
         open[list] = startPage()
       }
@@ -150,74 +301,62 @@ const startPage = (): OpenPage => ({ parts: [], count: 0, characters: 0, compone
  * Lets the names of the components say where a page starts. Otherwise, one more story would move the results on all pages
  * behind it, and no two runs would share them.
  */
-function isPageOver({ characters, component, count }: OpenPage, next: string): boolean {
+function isPageOver(
+  { characters, component, count }: OpenPage,
+  next: string,
+  { fewResults, mostResults }: PageSizes
+): boolean {
   return (
-    count >= MOST_RESULTS ||
+    count >= mostResults ||
     characters >= MOST_CHARACTERS ||
-    (count >= FEW_RESULTS && next !== component && startsPage(next))
+    (count >= fewResults && next !== component && startsPage(next))
   )
 }
 
 const startsPage = (component: string) =>
   Number.parseInt(hashBytes(component).slice(0, 8), 16) % COMPONENTS_FOR_ONE_START === 0
 
-async function writePage(pages: ReturnType<typeof pagesIn>, slice: RunRecord, list: ListName): Promise<PageRef> {
-  const { results, ...rest } = toPage(slice)
-  const first = nameOf(slice.results[0]!)
+/** Says what the page is called, and has it as it was written. */
+async function writePage(
+  pages: Pages,
+  slice: RunRecord,
+  { list, review }: { list: ListName; review: number }
+): Promise<{ page: RunPage; ref: PageRef }> {
+  const page = toPage(slice, review)
+  const isShared = list === "settled"
 
-  return list === "settled"
-    ? {
-        hash: await pages.write({ ...rest, results: results.map((result) => omit(result, ["durationMs"])) }),
-        first,
-        times: slice.results.map(({ durationMs }) => durationMs)
-      }
-    : { hash: await pages.write({ ...rest, results }), first }
-}
-
-/** Leaves out what the run's own file says. */
-function toPage({ answers = [], beforeReview, missingPictures, pictureSizes, results }: RunRecord): Page {
-  const decided = answers.flatMap(({ decisions, personId }) =>
-    isEmptyObject(decisions) ? [] : [[personId, decisions] as const]
-  )
-
-  const before = beforeReview && {
-    results: beforeReview.results,
-    ...(beforeReview.unowned && { unowned: beforeReview.unowned }),
-    ...(beforeReview.answer && { decisions: beforeReview.answer.decisions })
-  }
+  const content = isShared ? { ...page, results: page.results.map((result) => omit(result, ["durationMs"])) } : page
 
   return {
-    results,
-    ...(pictureSizes && { pictureSizes }),
-    ...(missingPictures?.length && { missingPictures }),
-    ...(decided.length > 0 && { decisions: Object.fromEntries(decided) }),
-    ...(before && Object.values(before).some((byKey) => !isEmptyObject(byKey)) && { before })
+    page,
+    ref: {
+      hash: await pages.write(content),
+      first: nameOf(slice.results[0]!),
+      ...(isShared && { times: slice.results.map(({ durationMs }) => durationMs) }),
+      tally: tallyPage(page)
+    }
   }
 }
 
-/** Makes a slice of the run again. */
-function toSlice(head: RunRecord, page: Page, times: readonly number[] = []): RunRecord {
-  const { answers, beforeReview, missingPictures, pictureSizes } = head
+/** The kinds of each story's results on a page. */
+const groupKinds = perSlice((page: RunPage): ReadonlyMap<string, readonly ResultKind[]> => {
+  const found = new Map<string, ResultKind[]>()
 
-  return {
-    ...head,
-    results: page.results.map((result, index) => ({ ...result, durationMs: result.durationMs ?? times[index] ?? 0 })),
-    ...(pictureSizes && { pictureSizes: page.pictureSizes ?? {} }),
-    ...(missingPictures && { missingPictures: page.missingPictures ?? [] }),
-    ...(answers && {
-      answers: answers.map((answer) => ({ ...answer, decisions: page.decisions?.[answer.personId] ?? {} }))
-    }),
-    ...(beforeReview && {
-      beforeReview: {
-        ...beforeReview,
-        results: page.before?.results ?? {},
-        ...(beforeReview.unowned && { unowned: page.before?.unowned ?? {} }),
-        ...(beforeReview.answer && {
-          answer: { ...beforeReview.answer, decisions: page.before?.decisions ?? {} }
-        })
-      }
-    })
-  }
+  listKinds(page).forEach((kind, index) => {
+    const { storyId } = page.results[index]!
+    const known = found.get(storyId) ?? []
+    known.push(kind)
+    found.set(storyId, known)
+  })
+
+  return found
+})
+
+function tallyPage(page: RunPage): Tally {
+  const { add, finish } = gatherTally()
+  groupKinds(page).forEach((kinds) => add(tallyStory(kinds)))
+
+  return finish()
 }
 
 export interface OpenedRun {
@@ -226,58 +365,100 @@ export interface OpenedRun {
   saveChange(this: void, changed: SlicedRun): Promise<SavedRun>
 }
 
-/** Opens a saved run. A list of runs doesn't keep the pages of each one. */
-export function openSavedRun(
-  objects: ObjectStore,
-  { head, changes, settled, examples, settledIssueCount }: SavedRun,
-  { mostKept = MOST_KEPT } = {}
-): OpenedRun {
-  const pages = pagesIn(objects)
-  const kept = new Map<string, RunRecord>()
+interface ReadPage {
+  page: RunPage
+  slice: RunRecord
+}
 
-  async function readPage({ hash, times }: Pick<PageRef, "hash" | "times">): Promise<RunRecord> {
-    const slice = kept.get(hash) ?? toSlice(head, await pages.read<Page>(hash), times)
+/** Opens a saved run. A list of runs doesn't keep the pages of each one. */
+export function openSavedRun(objects: ObjectStore, saved: SavedRun, { mostKept = MOST_KEPT } = {}): OpenedRun {
+  const { changes, examples, head, lines, settled, settledIssueCount } = saved
+  const pages = pagesIn(objects)
+  const kept = new Map<string, ReadPage>()
+
+  async function readPage({ hash, times }: Pick<PageRef, "hash" | "times">): Promise<ReadPage> {
+    const known = kept.get(hash)
+
+    if (known) {
+      return known
+    }
+
+    const page = await pages.read<RunPage>(hash)
+    const found = { page, slice: toSlice(saved, page, times) }
 
     if (kept.size < mostKept) {
-      kept.set(hash, slice)
+      kept.set(hash, found)
     }
 
-    return slice
+    return found
   }
 
-  /** Lists the pages that have these stories, and the ones that would have them. */
-  function listNamed(storyIds: ReadonlySet<string>): AsyncIterable<PageRef> {
-    const names = [...storyIds].map((storyId) => nameOf({ storyId }))
+  const readSlice = async (page: Pick<PageRef, "hash" | "times">) => (await readPage(page)).slice
 
-    return pages.list(settled, (first, end) => names.some((name) => name >= first && (end === null || name < end)))
-  }
+  const readBoth = (isWanted: Readonly<Record<ListName, IsWanted>>) =>
+    mergeSlices(
+      head,
+      mapAhead(pages.list(changes, isWanted.changes), readSlice),
+      mapAhead(pages.list(settled, isWanted.settled), readSlice)
+    )
 
-  async function* readExamples(storyIds: ReadonlySet<string>): AsyncGenerator<RunRecord, void> {
-    if (examples !== null) {
-      const slice = await readPage({ hash: examples })
-      const others = slice.results.filter(({ storyId }) => !storyIds.has(storyId))
+  /** Finds the named stories. Most of them have changed, so this only looks for the others among the settled ones. */
+  const findNamed = perSet(async (storyIds): Promise<NamedStories> => {
+    const missing = new Set(storyIds)
+    const tally = gatherTally()
 
-      yield others.length === slice.results.length ? slice : takeSlice(slice, others)
+    async function look(root: PageRef | null): Promise<void> {
+      for await (const { page } of mapAhead(pages.list(root, covers(missing)), readPage)) {
+        for (const [storyId, kinds] of groupKinds(page)) {
+          if (missing.delete(storyId)) {
+            tally.add(tallyStory(kinds))
+          }
+        }
+      }
     }
-  }
+
+    await look(changes)
+    const settledIds = new Set(missing)
+    await look(settled)
+
+    return { settledIds, tally: tally.finish() }
+  })
+
+  /** One result for each kind of the stories that nobody named. */
+  const findStandIns = perSet(async (storyIds) => {
+    const everything = joinTallies([changes, settled].map((root) => root?.tally ?? []))
+    const others = storyIds.size > 0 ? takeOut(everything, (await findNamed(storyIds)).tally) : everything
+
+    return toStandIns(saved, listKindsIn(others))
+  })
 
   const slices: SavedSlices = {
     head,
     read(start = "") {
-      const isWanted = (first: string, end: string | null) =>
+      const isWanted: IsWanted = ({ first }, end) =>
         (end === null || end > start) && (first <= start || first.startsWith(start))
 
-      return mergeSlices(
-        head,
-        mapAhead(pages.list(changes, isWanted), readPage),
-        mapAhead(pages.list(settled, isWanted), readPage)
-      )
+      return readBoth({ changes: isWanted, settled: isWanted })
     },
-    async *readChanges(storyIds = new Set()) {
-      const changed = mapAhead(pages.list(changes), readPage)
+    async *readChanges() {
+      yield* mapAhead(pages.list(changes), readSlice)
 
-      yield* storyIds.size > 0 ? mergeSlices(head, changed, mapAhead(listNamed(storyIds), readPage)) : changed
-      yield* readExamples(storyIds)
+      if (examples !== null) {
+        yield readSlice({ hash: examples })
+      }
+    },
+    async *readStories(storyIds) {
+      if (storyIds.size > 0) {
+        const { settledIds } = await findNamed(storyIds)
+        yield* readBoth({ changes: covers(storyIds), settled: covers(settledIds) })
+      }
+    },
+    readKinds: findStandIns,
+    async *readAlike(standIns, storyIds) {
+      const { settledIds } = storyIds.size > 0 ? await findNamed(storyIds) : { settledIds: NO_STORIES }
+      const isAlike = hasKind(standIns)
+
+      yield* readBoth({ changes: either(isAlike, covers(storyIds)), settled: either(isAlike, covers(settledIds)) })
     },
     countSettledIssues: () => settledIssueCount
   }
@@ -285,48 +466,194 @@ export function openSavedRun(
   return {
     slices,
     async saveChange(changed) {
-      async function changePage(page: PageRef, list: ListName): Promise<PageRef> {
-        const slice = await readPage(page)
+      const { storyIds = NO_STORIES } = changed
+      const nextHead = headOf(changed)
+
+      const owner: PageOwner = {
+        head: nextHead,
+        // Pages that say how they were before another review then no longer count.
+        review: saved.review + (isEqual(nextHead.beforeReview, head.beforeReview) ? 0 : 1)
+      }
+
+      const { settledIds } = storyIds.size > 0 ? await findNamed(storyIds) : { settledIds: NO_STORIES }
+      const moved = moveKinds(changed, saved, owner)
+      const isMoved = hasKind(moved)
+      /** What to save about the named stories in their lines. */
+      const named = new Map<string, NamedLine>()
+
+      const changePage = (list: ListName) => async (ref: PageRef) => {
+        const { page, slice } = await readPage(ref)
         const after = changed.change(slice)
+        const next = toPage(after, owner.review)
 
-        return after === slice ? page : writePage(pages, after, list)
-      }
-
-      async function changeList(root: PageRef | null, name: ListName, named?: ReadonlySet<string>) {
-        const list = pages.startList()
-
-        const saved = mapAhead(pages.list(root), async (page) =>
-          named && !named.has(page.hash) ? page : changePage(page, name)
-        )
-
-        for await (const page of saved) {
-          await list.add(page)
+        if (list === "changes" && storyIds.size > 0) {
+          await rememberLines(named, { storyIds, before: slice, after, page: next })
         }
 
-        return list.finish()
+        // Reading the page as it is can already give the same, because most of a change is in the run's own file.
+        return isEqual(next, toPage(toSlice(owner, page, ref.times), owner.review))
+          ? ref
+          : (await writePage(pages, after, { list, review: owner.review })).ref
       }
 
-      const { storyIds } = changed
-      const named = new Set<string>()
+      const nextChanges = await pages.change(changes, either(isMoved, covers(storyIds)), changePage("changes"))
+      const nextSettled = await pages.change(settled, either(isMoved, covers(settledIds)), changePage("settled"))
 
-      if (storyIds?.size) {
-        for await (const { hash } of listNamed(storyIds)) {
-          named.add(hash)
-        }
-      }
+      const nextLines = await pages.change(lines, either(isMoved, covers(new Set(named.keys()))), async (ref) => {
+        const page = await pages.read<LinePage>(ref.hash)
+
+        return writeLines(pages, changeLines(page, moved, named))
+      })
 
       return {
-        head: headOf(changed),
-        changes: await changeList(changes, "changes"),
-        settled: named.size > 0 ? await changeList(settled, "settled", named) : settled,
+        ...saved,
+        ...owner,
+        changes: nextChanges,
+        settled: nextSettled,
+        lines: nextLines,
         examples:
-          named.size > 0 && examples !== null
-            ? await pages.write(toPage(changed.change(await readPage({ hash: examples }))))
-            : examples,
-        settledIssueCount
+          nextSettled !== settled && examples !== null
+            ? await pages.write(toPage(changed.change(await readSlice({ hash: examples })), owner.review))
+            : examples
       }
     }
   }
+}
+
+interface NamedStories {
+  /** Those in which nothing had changed. */
+  settledIds: ReadonlySet<string>
+  tally: Tally
+}
+
+/** Whatever asks about the same stories again gets the same answer, without reading them once more. */
+function perSet<Found>(
+  find: (storyIds: ReadonlySet<string>) => Promise<Found>
+): (storyIds: ReadonlySet<string>) => Promise<Found> {
+  const known = new WeakMap<ReadonlySet<string>, () => Promise<Found>>()
+
+  return (storyIds) => {
+    const found = known.get(storyIds) ?? once(() => find(storyIds))
+    known.set(storyIds, found)
+
+    return found()
+  }
+}
+
+/** Finds the pages that have these stories, and the ones that would have them. */
+function covers(storyIds: ReadonlySet<string>): IsWanted {
+  const names = [...storyIds].map((storyId) => nameOf({ storyId })).toSorted(compareNames)
+
+  return ({ first }, end) => {
+    const name = names[findPlace(names, first)]
+
+    return name !== undefined && (end === null || name < end)
+  }
+}
+
+/** Finds the first name that isn't before this one. */
+function findPlace(names: readonly string[], name: string): number {
+  let start = 0
+  let end = names.length
+
+  while (start < end) {
+    const middle = Math.floor((start + end) / 2)
+
+    if (names[middle]! < name) {
+      start = middle + 1
+    } else {
+      end = middle
+    }
+  }
+
+  return start
+}
+
+/** Finds the pages with a result of one of these kinds. */
+const hasKind =
+  (names: Pick<ReadonlySet<string>, "has" | "size">): IsWanted =>
+  ({ tally = [] }) =>
+    names.size > 0 && tally.some(({ kinds }) => kinds.some((kind) => names.has(nameKind(kind))))
+
+const either =
+  (one: IsWanted, other: IsWanted): IsWanted =>
+  (page, end) =>
+    one(page, end) || other(page, end)
+
+/**
+ * Finds the kinds that a page can't keep as it is, and what becomes of them. A page can stay when reading it later gives the
+ * same as changing it now. That has to be asked for every kind, because each part of a run can change with its own file.
+ */
+function moveKinds(changed: SlicedRun, saved: SavedRun, owner: PageOwner): ReadonlyMap<string, ResultKind> {
+  const kinds = listKindsIn([saved.changes, saved.settled, saved.lines].flatMap((root) => root?.tally ?? []))
+  const after = changed.change(toStandIns(saved, kinds))
+  const later = toStandIns(owner, kinds)
+  const describe = (slice: RunRecord, index: number) => toPage(takeSlice(slice, [slice.results[index]!]), owner.review)
+
+  const next = listKinds(toPage(after, owner.review))
+
+  return new Map(
+    kinds.flatMap((kind, index) =>
+      isEqual(describe(after, index), describe(later, index)) ? [] : [[nameKind(kind), next[index]!] as const]
+    )
+  )
+}
+
+interface NamedLine {
+  kinds: readonly ResultKind[]
+  /** Only when the story has another one now. */
+  line?: StoryLine
+}
+
+/** Keeps what a change to a page means for the lines of the stories that the change is about. */
+async function rememberLines(
+  named: Map<string, NamedLine>,
+  {
+    after,
+    before,
+    page,
+    storyIds
+  }: { storyIds: ReadonlySet<string>; before: RunRecord; after: RunRecord; page: RunPage }
+): Promise<void> {
+  const kinds = groupKinds(page)
+  const earlier = new Map(groupStories(before).map((story) => [story[0]!.storyId, story]))
+
+  for (const story of groupStories(after)) {
+    const { storyId } = story[0]!
+
+    if (storyIds.has(storyId)) {
+      const isMarked = story.some(
+        ({ isFlaky = false }, index) => isFlaky !== (earlier.get(storyId)?.[index]?.isFlaky ?? false)
+      )
+
+      named.set(storyId, {
+        kinds: kinds.get(storyId) ?? [],
+        // Another mode can stand for a flaky story.
+        ...(isMarked && { line: await describeLine(after, story) })
+      })
+    }
+  }
+}
+
+/** Gives the stories on a page of lines their new kinds. */
+function changeLines(
+  { kinds, lines }: LinePage,
+  moved: ReadonlyMap<string, ResultKind>,
+  named: ReadonlyMap<string, NamedLine>
+): LinePage {
+  const next = kinds.map((kind) => moved.get(nameKind(kind)) ?? kind)
+  const page = startLinePage()
+
+  for (const { shots, ...line } of lines) {
+    const own = named.get(line.id)
+
+    page.add(
+      own?.line ?? line,
+      shots.map(([mode, kind], index) => [mode, own?.kinds[index] ?? next[kind]!])
+    )
+  }
+
+  return page.finish()
 }
 
 /** Reads two lists as one, in the order of the keys. */

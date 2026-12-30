@@ -14,10 +14,19 @@ export interface SavedSlices {
   read(this: void, start?: string): AsyncIterable<RunRecord>
   /**
    * Reads only what someone can decide about, in the same way. Most stories of most runs are settled: nothing has changed
-   * in them. Of those, it only has to return the ones with these IDs, and single results that show what the others are like.
-   * These examples come last, and everything else in the order of the keys.
+   * in them. Of those, it only has to return single results that show what the others are like. These examples come last,
+   * and everything else in the order of the keys.
    */
-  readChanges(this: void, storyIds?: ReadonlySet<string>): AsyncIterable<RunRecord>
+  readChanges(this: void): AsyncIterable<RunRecord>
+  /** Reads the slices with these stories, in the order of the keys. Other stories can be in them, too. */
+  readStories(this: void, storyIds: ReadonlySet<string>): AsyncIterable<RunRecord>
+  /**
+   * Makes a slice with stand-ins for all other stories: one result for each `ResultKind` among them. Whatever happens to it
+   * also happens to every result of that kind. Its key only means something to `readAlike`.
+   */
+  readKinds(this: void, storyIds: ReadonlySet<string>): Promise<RunRecord>
+  /** Reads the slices with results that these stand-ins stand for, together with those that have the named stories. */
+  readAlike(this: void, standIns: ReadonlySet<string>, storyIds: ReadonlySet<string>): AsyncIterable<RunRecord>
   /** How many accessibility issues all settled stories have. */
   countSettledIssues(this: void): number
 }
@@ -27,6 +36,9 @@ export interface SlicedRun {
   readonly saved: SavedSlices
   /** Makes the changed slice from the saved one. For the same object, it returns the same object. */
   change(this: void, saved: RunRecord): RunRecord
-  /** Stories that the change is also about when they are settled. Someone can mark one of those as flaky. */
+  /**
+   * The stories that the change is about. All others only change together with every result of the same kind, so that saving
+   * a decision about one story doesn't read a large run.
+   */
   readonly storyIds?: ReadonlySet<string>
 }

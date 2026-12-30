@@ -1,8 +1,8 @@
 import { mergeClasses } from "@fluentui/react-components"
+import { leadShot } from "../../../../review/leadShot.ts"
 import type { Box, Change, Picture, Shot } from "../../../../review/model.ts"
 import { findCardFrame, placeArea } from "../../frame.ts"
 import { useSetting } from "../../hooks/useSetting.ts"
-import { leadShot } from "../../state/review.ts"
 import { usePictureSheetStyles } from "./PictureSheet.styles.ts"
 import { SheetImage } from "./SheetImage.tsx"
 

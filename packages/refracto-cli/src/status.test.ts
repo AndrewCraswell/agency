@@ -11,7 +11,7 @@ import type {
 import { writeBlob } from "@better-apps/refracto/engine/blobs"
 import { contrast, createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import { hashBytes } from "@better-apps/refracto/hash"
-import { summarizeForReview } from "@better-apps/refracto/review/local/describeRun"
+import { briefRun } from "@better-apps/refracto/review/local/briefRun"
 import { sliceRun } from "@better-apps/refracto/slicedRun"
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { createRunProject } from "./fixtures/runProject.ts"
@@ -486,14 +486,10 @@ describe("for scripts", () => {
 
     const { report } = await readJson(run)
 
-    const { counts } = await summarizeForReview(
-      sliceRun(run),
-      { id: "ada", name: "Ada", email: null },
-      async () => null
-    )
+    const { view } = await briefRun(sliceRun(run), async () => null)
 
     expect(report).toMatchObject({ passed: false, left: 3 })
-    expect(counts).toMatchObject({ open: 3, rejected: 1 })
+    expect(view.counts).toMatchObject({ open: 3, rejected: 1 })
     expect(report).toMatchObject({
       stories: expect.arrayContaining([
         expect.objectContaining({ id: "wide", status: ["changed"], rejected: ["changed"] }),

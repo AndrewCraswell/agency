@@ -479,15 +479,22 @@ A run can have hundreds of thousands of results. So its results are on pages, an
 
 | Folder | What is in it |
 |---|---|
-| `saved-runs/` | One JSON file for each run, with everything but its results. The newest one comes first |
-| `run-pages/` | Compressed pages with 250 to 500 results each, and the indexes that list them. The hash of its content is the name of a page |
-| `run-branches/`, `run-pull-requests/` | An empty object for each run of a branch or a pull request |
+| `run-records/` | One JSON file for each run, with everything but its results. The newest one comes first |
+| `run-slices/` | Compressed pages with 250 to 500 results or 2,000 short lines each, and the indexes that list them. The hash of its content is the name of a page |
+| `branch-runs/`, `pull-request-runs/` | An empty object for each run of a branch or a pull request |
 | `started-runs/` | Runs that still take pictures |
 
 - **A run has two lists of pages.** One has the stories that someone can decide about. The other has the settled ones: they look
-  as approved, nothing about them is new, and no decision changes that. Most pages of the dashboard and every decision only
-  read the first list, so they take as long as the run has changes, and not as long as it has stories. The small file also
-  has a page with a few settled stories, which stand for the others in previews.
+  as approved, nothing about them is new, and no decision changes that. Most pages of the dashboard only read the first
+  list, so they take as long as the run has changes, and not as long as it has stories. The small file also has a page
+  with a few settled stories, which stand for the others in previews.
+- **The small file counts the results of each kind.** Two results are of the same kind when every decision means the same for
+  them. For example, both have a new picture that nobody has decided about. Even a run with 200,000 results only has a few
+  kinds. An index has the same counts for the pages behind it. So a decision can check one result of each kind instead of
+  all of them, and then only reads the pages that it changes.
+- **Each story to review has a short line.** It has the story's name, its picture, its open issues, and the kinds of its
+  results. The lines are on pages of their own, so a list or a search doesn't read the results. A project's first pictures
+  also have a list of all components by name, and so do the stories that a run took from an earlier one.
 - **Runs share their pages.** A page with the same content has the same name, so a run only saves the pages that no run
   had before. How long each story took is different every time, so the index has that. The names of the components decide
   where a page starts. One more story then changes one page, and not all pages behind it.

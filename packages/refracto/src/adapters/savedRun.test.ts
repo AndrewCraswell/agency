@@ -4,8 +4,11 @@ import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { memoryObjects } from "../fixtures/memoryObjects.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
+import type { ComponentLine, FirstComponentLine } from "../review/local/storyLine.ts"
 import { changeSlices, joinRun, naming } from "../slicedRun.ts"
 import { runsIn } from "./objectStorage.ts"
+import { pagesIn, type PageRef } from "./pageTree.ts"
+import type { LinePage, SavedRun } from "./savedRun.ts"
 
 const MODES = ["dark", "light"]
 const name = (index: number) => `part-${String(index).padStart(4, "0")}`
@@ -58,7 +61,7 @@ function watchPages(objects: ReturnType<typeof memoryObjects>) {
   const calls = { read: vi.spyOn(objects, "read"), write: vi.spyOn(objects, "write") }
 
   const count = (kind: keyof typeof calls) =>
-    calls[kind].mock.calls.filter(([key]) => key.startsWith("run-pages/")).length
+    calls[kind].mock.calls.filter(([key]) => key.startsWith("run-slices/")).length
 
   return {
     count,
@@ -67,7 +70,7 @@ function watchPages(objects: ReturnType<typeof memoryObjects>) {
 }
 
 const decide = (run: SlicedRun, storyId: string) =>
-  changeSlices(run, (slice) =>
+  changeSlices(naming(run, [storyId]), (slice) =>
     slice.results.some((result) => result.storyId === storyId)
       ? {
           ...slice,
@@ -146,8 +149,8 @@ it("shares the pages of settled stories between runs, whatever changed elsewhere
   })
 
   expect(withoutSizes).toBeGreaterThan(5)
-  // The new component, the page that lost a story, the page of changes, the examples, and the index.
-  expect(count("write")).toBeLessThanOrEqual(5)
+  // The new component, the page that lost a story, the page of changes, that of its line, the examples, and the index.
+  expect(count("write")).toBeLessThanOrEqual(6)
 })
 
 it("reads and writes only the pages that a decision is about", async () => {
@@ -159,8 +162,9 @@ it("reads and writes only the pages that a decision is about", async () => {
 
   await runs.updateRun(run.id, async (latest) => decide(latest, "part-0100--b"))
 
-  expect(count("read")).toBeLessThanOrEqual(1)
-  expect(count("write")).toBe(1)
+  expect(count("read")).toBeLessThanOrEqual(2)
+  // The page with the story, and the one with its line.
+  expect(count("write")).toBe(2)
 
   clear()
 
@@ -195,11 +199,12 @@ it("keeps the stories of a component together when a decision is about settled o
 
   const { saved } = (await runs.openRun())!
   const named = new Set(["part-0003--a", "part-0003--e", "part-0250--b"])
-  const keys = (await collect(saved.readChanges(named))).flatMap((slice) => slice.results.map(({ key }) => key))
-  const own = keys.slice(0, keys.lastIndexOf("part-0299--c/light") + 1)
+  const keys = (await collect(saved.readStories(named))).flatMap((slice) => slice.results.map(({ key }) => key))
 
-  expect(own).toEqual(own.toSorted())
-  expect(own.filter((key) => key.startsWith("part-0003--"))).toEqual(createResults(["part-0003"]).map(({ key }) => key))
+  expect(keys).toEqual(keys.toSorted())
+  expect(keys.filter((key) => key.startsWith("part-0003--"))).toEqual(
+    createResults(["part-0003"]).map(({ key }) => key)
+  )
 })
 
 it("keeps what each person decided with the results that it is about", async () => {
@@ -248,4 +253,106 @@ it("starts a decision again when someone else was faster, and loses neither", as
   const accepted = (await runs.loadRun(run.id))!.results.filter(({ decisions }) => decisions.image === "accepted")
 
   expect([...new Set(accepted.map(({ storyId }) => storyId))]).toEqual(stories)
+})
+
+/** Reads what the run's own file says, and the pages of one of its lists. */
+async function readSaved(objects: ReturnType<typeof memoryObjects>) {
+  const [file] = await objects.list("run-records/", 1)
+  const saved: SavedRun = JSON.parse(new TextDecoder().decode((await objects.read(file!.key))!.bytes))
+  const pages = pagesIn(objects)
+
+  const readList = async <Page>(root: PageRef | null | undefined) =>
+    Promise.all((await collect(pages.list(root ?? null))).map(({ hash }) => pages.read<Page>(hash)))
+
+  return { saved, readList }
+}
+
+it("saves a short line for each changed story, in the order of the results", async () => {
+  const objects = memoryObjects()
+  const changed = new Set(["part-0299--e", "part-0002--b"])
+  await runsIn(objects).saveRun(createLargeRun(createResults(components, (id) => changed.has(id))))
+  const { readList, saved } = await readSaved(objects)
+  const lines = (await readList<LinePage>(saved.lines)).flatMap((page) => page.lines)
+
+  expect(lines.map(({ id }) => id)).toEqual(["part-0002--b", "part-0299--e"])
+  expect(lines[0]).toMatchObject({ picture: { image: "new-part-0002--b-dark", mode: "dark" } })
+  expect(lines[0]?.shots.map(([mode]) => mode)).toEqual(MODES)
+  // It isn't anyone's first run, and it took every picture itself.
+  expect(saved).toMatchObject({ firstComponents: null, notCaptured: null })
+})
+
+it("counts the results and stories of each kind", async () => {
+  const objects = memoryObjects()
+  const runs = runsIn(objects)
+  const run = createLargeRun(createResults(components, (id) => id.endsWith("--a")))
+  await runs.saveRun(run)
+  await runs.updateRun(run.id, async (latest) => decide(latest, "part-0100--a"))
+  const { saved } = await readSaved(objects)
+
+  const count = (root: PageRef | null, decision: string | null) =>
+    (root?.tally ?? [])
+      .filter(({ kinds }) => (kinds[0]?.decisions?.image ?? null) === decision)
+      .reduce((sum, { stories }) => sum + stories, 0)
+
+  expect(count(saved.changes, "accepted")).toBe(1)
+  expect(count(saved.changes, null)).toBe(299)
+  expect(count(saved.settled, null)).toBe(1200)
+  expect(saved.lines?.tally).toEqual(saved.changes?.tally)
+})
+
+it("lists the components of a project's first pictures by name", async () => {
+  const objects = memoryObjects()
+
+  const results = ["zebra", "Apple", "mango"].flatMap((title) =>
+    ["a", "b"].map((story) => {
+      const storyId = `${title.toLowerCase()}--${story}`
+
+      return createResult({
+        key: `${storyId}/light`,
+        storyId,
+        title,
+        name: story,
+        mode: "light",
+        baseline: null,
+        outcome:
+          storyId === "mango--a"
+            ? { status: "failed", reason: "render", message: "No", image: null, content: null }
+            : {
+                status: "captured",
+                content: null,
+                visual: { status: "new", image: storyId, previous: null },
+                accessibility: { status: "off" }
+              }
+      })
+    })
+  )
+
+  await runsIn(objects).saveRun({ ...createRun(results), id: "2026-01-01" })
+  const { readList, saved } = await readSaved(objects)
+  const found = (await readList<FirstComponentLine[]>(saved.firstComponents?.pages)).flat()
+
+  expect(saved.firstComponents?.count).toBe(3)
+  expect(found.map(({ name: component, stories }) => [component, stories])).toEqual([
+    ["Apple", 2],
+    ["mango", 2],
+    ["zebra", 2]
+  ])
+  // The first story failed, so the next one stands for the component.
+  expect(found[1]).toMatchObject({ storyId: "mango--b", picture: { image: "mango--b" } })
+})
+
+it("lists the components that weren't captured again", async () => {
+  const objects = memoryObjects()
+
+  const results = createResults(["card", "badge"]).map((result) =>
+    result.storyId.startsWith("card") ? { ...result, title: "Card", unchangedSince: "abc1234" } : result
+  )
+
+  await runsIn(objects).saveRun({ ...createRun(results), id: "2026-01-01" })
+  const { readList, saved } = await readSaved(objects)
+
+  expect(saved.notCaptured).toMatchObject({ since: "abc1234", count: 1 })
+  expect((await readList<ComponentLine[]>(saved.notCaptured?.pages)).flat()).toEqual([
+    { id: "card", name: "Card", stories: 5 }
+  ])
 })

@@ -1,11 +1,11 @@
 import { Button } from "@fluentui/react-components"
 import { DocumentSearch32Regular } from "@fluentui/react-icons"
 import { plural } from "../../../../../plural.ts"
+import { leadShot } from "../../../../../review/leadShot.ts"
 import type { RunDetails } from "../../../../../review/model.ts"
 import { CardGrid } from "../../../../shared/components/CardGrid/CardGrid.tsx"
 import { PictureCard } from "../../../../shared/components/PictureCard/PictureCard.tsx"
 import { Placeholder } from "../../../../shared/components/Placeholder/Placeholder.tsx"
-import { leadShot } from "../../../../shared/state/review.ts"
 import type { ComponentChanges } from "../../changeGroups.ts"
 
 export const GRID = { minWidth: 220, mostColumns: 5 } as const

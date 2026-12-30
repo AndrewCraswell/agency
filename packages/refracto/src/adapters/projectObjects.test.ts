@@ -34,10 +34,10 @@ it.each([
 
   expect((await runsIn(own).loadRun(run.id))?.title).toBe(run.title)
   expect((await own.list("", 5)).map(({ key }) => key.split("/")[0])).toEqual([
+    "branch-runs",
     "images",
     "previews",
-    "run-branches",
-    "saved-runs"
+    "run-records"
   ])
   await expect(runsIn(other).updateRun("2026-01-02", async (changed) => changed)).rejects.toThrow("doesn’t exist")
 })

@@ -237,8 +237,8 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       const saved = (await store.openRun())!.saved
 
       expect((await listStoryIds(saved.read())).toSorted()).toEqual(names)
-      expect(await listStoryIds(saved.readChanges(new Set(["card--two"])))).toEqual(
-        expect.arrayContaining(["card--one", "card--two"])
+      expect(await listStoryIds(saved.readStories(new Set(["card--two"])))).toEqual(
+        expect.arrayContaining(["card--two"])
       )
       expect(saved.countSettledIssues()).toBe(0)
 

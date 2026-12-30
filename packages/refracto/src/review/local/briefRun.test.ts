@@ -4,7 +4,7 @@ import { sliceByStory } from "../../fixtures/memoryRecords.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
 import type { RunBrief } from "../briefStore.ts"
 import { briefRun, pickView } from "./briefRun.ts"
-import { summarizeForReview, summarizeView } from "./describeRun.ts"
+import { describeRun, summarizeView } from "./describeRun.ts"
 import { showOwnDecisions } from "./showOwnDecisions.ts"
 
 const ME = { id: "kat@example.com", name: "Kat", email: "kat@example.com" }
@@ -71,9 +71,8 @@ it.each(Object.entries<RunRecord>(runs))("shows a run %s to everyone as its resu
   for (const person of ["ada", "ben", "cleo", undefined]) {
     const shown = sliceByStory(run)
     const mine = person === undefined ? shown : await showOwnDecisions(shown, person)
-    const expected = await summarizeForReview(mine, ME, findPicture)
 
-    expect(summarizeView(brief, pickView(brief, person), ME)).toEqual(expected)
+    expect(await describeRun(mine, ME, findPicture)).toMatchObject(summarizeView(brief, pickView(brief, person), ME))
   }
 })
 

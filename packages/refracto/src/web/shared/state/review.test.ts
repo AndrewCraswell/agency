@@ -1,5 +1,6 @@
 import { mapValues } from "es-toolkit"
 import { describe, expect, it } from "vite-plus/test"
+import { leadShot } from "../../../review/leadShot.ts"
 import type { Change, Shot, Verdict } from "../../../review/model.ts"
 import { isOpenIssue, listScreenshots, NO_DECISIONS, type Decisions } from "../../../review/verdicts.ts"
 import { sampleChange, sampleRun } from "../../testing/samples.ts"
@@ -13,7 +14,6 @@ import {
   groupOf,
   isSetAside,
   isWaiting,
-  leadShot,
   verdictOf
 } from "./review.ts"
 
