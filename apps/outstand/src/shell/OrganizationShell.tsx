@@ -103,6 +103,13 @@ export function OrganizationShell() {
 
   return (
     <SidebarProvider style={sidebarSize} open={!narrow} onOpenChange={(v) => setNarrow(!v)}>
+      <Button
+        variant="secondary"
+        className="fixed z-50 top-2 left-2 -translate-y-20 focus-visible:translate-y-0 motion-safe:transition-transform"
+        onClick={() => document.getElementById("workspace-content")?.focus()}
+      >
+        Skip to content
+      </Button>
       <Sidebar
         collapsible="icon"
         className={narrow ? "[&_[data-sidebar=menu-item]]:flex [&_[data-sidebar=menu-item]]:justify-center" : undefined}
@@ -227,6 +234,9 @@ export function OrganizationShell() {
           </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
+      <output className="sr-only" aria-atomic="true">
+        {title + " / " + (current ? workspace.name : "All workspaces")}
+      </output>
       <SidebarInset className="min-w-0 max-md:overflow-x-clip">
         <header className="flex items-center gap-2.5 h-[59px] min-[1281px]:h-[66px] border-b pl-[21px] pr-[22px] min-[1281px]:pl-6 min-[1281px]:pr-9 shrink-0">
           {contextual && narrow ? (
@@ -283,7 +293,7 @@ export function OrganizationShell() {
             <Kbd className="ml-auto max-[1281px]:hidden">⌘ K</Kbd>
           </Button>
         </header>
-        <div
+        <section
           className={
             (wideContent
               ? "max-[1024px]:overflow-x-auto max-[1024px]:[&>*]:min-w-[932px] "
@@ -293,10 +303,13 @@ export function OrganizationShell() {
               ? "min-[1281px]:py-7 space-y-6"
               : "min-[1281px]:py-4 space-y-2 min-[1281px]:space-y-4")
           }
+          tabIndex={-1}
+          id="workspace-content"
+          aria-label={title}
           key={id + data.selected}
         >
           <Content />
-        </div>
+        </section>
       </SidebarInset>
     </SidebarProvider>
   )

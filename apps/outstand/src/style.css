@@ -132,6 +132,11 @@
   small {
     @apply text-xs text-muted-foreground;
   }
+  :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    scroll-margin-block: 5rem;
+  }
   button:not(:disabled) {
     cursor: pointer;
   }
@@ -155,6 +160,8 @@
   *::after {
     animation-duration: 0s !important;
     transition-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }
@@ -167,6 +174,18 @@
   @media (prefers-reduced-motion: no-preference) {
     [data-slot="button"]:enabled:active:not([draggable="true"]) {
       translate: 0 1px;
+    }
+    [data-slot-card]:enabled {
+      transition:
+        box-shadow 140ms ease-out,
+        background-color 140ms ease-out,
+        translate 140ms ease-out;
+    }
+    @media (hover: hover) {
+      [data-slot-card]:enabled:hover:not([data-dragging]) {
+        translate: 0 -1px;
+        box-shadow: 0 2px 6px color-mix(in srgb, var(--foreground) 12%, transparent);
+      }
     }
     [data-slot="sidebar-menu-button"] {
       transition:

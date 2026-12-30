@@ -1,10 +1,10 @@
 import type { DeliverySnapshot, Post, Organization } from "./model"
 import { channelPost } from "./posts.ts"
-import { dailyReach, monthLabel, rankedPosts, previousMonthLabel, totals } from "./reports.ts"
+import { dailyReach, monthLabel, rankedPosts, previousMonthLabel, periodStart, totals } from "./reports.ts"
 import { reportPosts } from "./reportSettings.ts"
 import { publishedOn } from "./scheduling.ts"
 
-export function measurementPeriod(posts: Post[], rows: Organization["metrics"], period?: string) {
+export function measurementPeriod(posts: Post[], rows: Organization["metrics"], period?: string, baseline?: string) {
   const dates = new Map<string, { post: Post; date: Date }>()
 
   for (const post of posts) {
@@ -37,11 +37,17 @@ export function measurementPeriod(posts: Post[], rows: Organization["metrics"], 
   }
 
   const months = [...grouped.keys()].reverse()
-  const selected = period && grouped.has(period) ? period : undefined
-  const prior = selected ? previousMonthLabel(selected) : undefined
+  const selected = period && monthLabel(periodStart(period)) === period ? period : undefined
+  const history = selected ? months.filter((name) => periodStart(name) < periodStart(selected)) : []
+  let prior = selected ? previousMonthLabel(selected) : undefined
+
+  if (baseline && history.includes(baseline)) {
+    prior = baseline
+  }
 
   return {
     months,
+    history,
     selected,
     metrics: selected ? (grouped.get(selected) ?? []) : measured,
     prior,
@@ -122,7 +128,7 @@ export function captureResults(
     period
   )
 
-  if (!selected) {
+  if (!selected || !metrics.length) {
     return undefined
   }
 

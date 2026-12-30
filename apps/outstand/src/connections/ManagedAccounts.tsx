@@ -69,7 +69,14 @@ export function Feedback({ service }: { service: Service }) {
     <>
       {issue && (
         <Alert variant="destructive">
-          <AlertDescription>{issue}</AlertDescription>
+          <AlertDescription>
+            {issue}
+            {service.refreshError && (
+              <Button size="sm" variant="outline" onClick={service.reload}>
+                Try again
+              </Button>
+            )}
+          </AlertDescription>
         </Alert>
       )}
       {reading && <output>Refreshing accounts…</output>}
@@ -116,7 +123,8 @@ export function Options({ service }: { service: Service }) {
     busy
   } = service
 
-  const [ids, choose] = useState<string[]>([])
+  const [selection, choose] = useState<string[]>([])
+  const ids = selection.filter((id) => options.some((o) => o.id === id && !o.connected))
 
   if (!connection || !options.length) {
     return null
@@ -127,7 +135,10 @@ export function Options({ service }: { service: Service }) {
       <CardContent className="grid gap-4">
         <h2>Choose accounts to connect</h2>
         <DestinationList options={options} ids={ids} choose={choose} busy={busy} />
-        <Button disabled={busy || !ids.length} onClick={() => perform({ action: "select", connection, options: ids })}>
+        <Button
+          disabled={busy || service.reading || !!service.refreshError || !ids.length}
+          onClick={() => perform({ action: "select", connection, options: ids })}
+        >
           Connect selected ({ids.length})
         </Button>
       </CardContent>

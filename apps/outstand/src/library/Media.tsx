@@ -15,12 +15,15 @@ import {
   Search
 } from "lucide-react"
 import { useState } from "react"
+import { matchesMedia } from "../application/library"
 import { useOrganization } from "../context"
+import { canSchedule } from "../domain/identity"
 import { mediaTypes } from "../domain/media"
 import { Choice } from "../ui/Choice"
 import { EmptyState } from "../ui/EmptyState"
 import { WorkspacePicker } from "../ui/WorkspacePicker"
 import { formatOf, MediaItem } from "./MediaItem"
+import { OrganizeMedia } from "./OrganizeMedia"
 import { useMediaUpload } from "./useMediaUpload"
 
 const imports = [
@@ -38,7 +41,7 @@ export function Media() {
 }
 
 function MediaLibrary() {
-  const { id, data, mediaId, workspace, go, openAsset, nameOf } = useOrganization()
+  const { id, data, account, mediaId, workspace, go, openAsset, nameOf } = useOrganization()
   const media = data.media.filter((m) => !data.selected || m.workspaceId === data.selected)
   const folders = [...new Set(media.flatMap((m) => (m.folder ? [m.folder] : [])))]
   const selected = media.find((m) => m.id === mediaId)
@@ -75,10 +78,7 @@ function MediaLibrary() {
     (m) =>
       (!folder || folder === m.folder) &&
       (format === "All file types" || format === formatOf(m)) &&
-      [m.name, m.alt, m.folder, ...(m.tags ?? []), nameOf(m.workspaceId)]
-        .join(" ")
-        .toLowerCase()
-        .includes(q.trim().toLowerCase()) &&
+      matchesMedia(m, q, nameOf(m.workspaceId)) &&
       (source === "All sources" ||
         (source === "Pinned" && m.pinned) ||
         (source === "Uploaded" && m.src.startsWith("/api/media")) ||
@@ -217,9 +217,12 @@ function MediaLibrary() {
       </div>
       <header className="flex justify-between items-center pt-3 pb-[7px] pr-14">
         <h2>{folder || (source === "All sources" ? "All files" : source)}</h2>
-        <small>
-          {matches.length} {matches.length === 1 ? "file" : "files"}
-        </small>
+        <div className="flex items-center gap-3">
+          {canSchedule(account.session) && matches.length > 0 && <OrganizeMedia files={matches} />}
+          <small>
+            {matches.length} {matches.length === 1 ? "file" : "files"}
+          </small>
+        </div>
       </header>
       <div
         key={layout}

@@ -7,7 +7,7 @@ import { Switch } from "@buildkitgg/shadcn/switch"
 import { Mail } from "lucide-react"
 import { useState } from "react"
 import { configureDelivery } from "../application/reportDrafts"
-import { deliverySchedules } from "../application/reportRecurrence"
+import { competingSchedule, deliverySchedules } from "../application/reportRecurrence"
 import { canManage } from "../domain/identity"
 import { reportRecipients } from "../domain/reportRecipients"
 import { reportSetting, enabled } from "../domain/reportSettings"
@@ -24,7 +24,9 @@ export function ReportDelivery({ parent }: ReportDeliveryProps) {
   const [recipient, setRecipient] = useState(report.recipient ?? "")
   const [pdf, setPdf] = useState(enabled(data, report.id, "attachPdf"))
   const [review, setReview] = useState(enabled(data, report.id, "reviewDelivery"))
-  const [repeat, setRepeat] = useState(data.preferences[reportSetting(report.id, "repeat")] === "on")
+  const recurrence = data.preferences[reportSetting(report.id, "repeat")]
+  const paused = recurrence === "paused"
+  const [repeat, setRepeat] = useState(paused || recurrence === "on")
 
   const [schedule, setSchedule] = useState(
     data.preferences[reportSetting(report.id, "schedule")] || deliverySchedules[0]
@@ -32,11 +34,16 @@ export function ReportDelivery({ parent }: ReportDeliveryProps) {
 
   const [copies, record] = useState(0)
   const [saving, pending] = useState(false)
+  const [failed, fail] = useState(false)
   const emails = reportRecipients(recipient)
 
   let issue = ""
 
-  if (!emails) {
+  const competing = paused ? undefined : competingSchedule(data, report)
+
+  if (repeat && competing) {
+    issue = "Pause the monthly schedule for “" + competing.title + "” before starting another."
+  } else if (!emails) {
     issue = "Enter up to 10 email addresses, separated by commas."
   } else if (!review && !emails.length) {
     issue = "Add a recipient for automatic delivery."
@@ -65,6 +72,7 @@ export function ReportDelivery({ parent }: ReportDeliveryProps) {
     }
 
     pending(true)
+    fail(false)
 
     try {
       const updated = change(
@@ -74,7 +82,11 @@ export function ReportDelivery({ parent }: ReportDeliveryProps) {
 
       if (updated && (await flush())) {
         go("09.15", { report: report.id })
+      } else {
+        fail(true)
       }
+    } catch {
+      fail(true)
     } finally {
       pending(false)
     }
@@ -117,7 +129,11 @@ export function ReportDelivery({ parent }: ReportDeliveryProps) {
       <Label className="flex items-start justify-between">
         <span className="grid gap-2 text-[15px]">
           Repeat monthly
-          <small className="text-[13px] font-normal">Prepare a new report for the previous month.</small>
+          <small className="text-[13px] font-normal">
+            {paused && repeat
+              ? "Paused. Resume from Schedules when you’re ready."
+              : "Prepare a new report for the previous month."}
+          </small>
         </span>
         <Switch checked={repeat} onCheckedChange={setRepeat} />
       </Label>
@@ -157,6 +173,11 @@ export function ReportDelivery({ parent }: ReportDeliveryProps) {
       <div>
         <LinkAccess copies={copies} key={report.id} recipient={emails?.length === 1 ? emails[0] : undefined} />
       </div>
+      {failed && (
+        <p role="alert" className="text-destructive">
+          Couldn’t save delivery preferences. Try again.
+        </p>
+      )}
       {issue && (
         <p role="alert" className="text-sm text-destructive">
           {issue}
@@ -167,7 +188,7 @@ export function ReportDelivery({ parent }: ReportDeliveryProps) {
           Cancel
         </Button>
         <Button type="submit" disabled={saving || !!issue}>
-          Save delivery preferences
+          {saving ? "Saving…" : "Save delivery preferences"}
         </Button>
       </footer>
     </form>

@@ -27,6 +27,35 @@ export function duePeriod(now: Date, schedule: string) {
   return monthLabel(new Date(time.year, time.month - 2, 1))
 }
 
+export function competingSchedule(
+  data: Organization,
+  source: Pick<Organization["reports"][number], "id" | "workspaceId">
+) {
+  return data.reports.find(
+    (row) =>
+      row.workspaceId === source.workspaceId &&
+      row.id !== source.id &&
+      data.preferences[reportSetting(row.id, "repeat")] === "on"
+  )
+}
+
+export function setRecurrence(data: Organization, id: string, running: boolean) {
+  const source = data.reports.find((row) => row.id === id)
+  const key = reportSetting(id, "repeat")
+
+  if (!source || !["on", "paused"].includes(data.preferences[key] ?? "")) {
+    return false
+  }
+
+  if (running && competingSchedule(data, source)) {
+    return false
+  }
+
+  data.preferences[key] = running ? "on" : "paused"
+
+  return true
+}
+
 export function recurringDrafts(data: Organization, now: Date) {
   const next = structuredClone(data)
 
@@ -69,6 +98,7 @@ export function recurringDrafts(data: Organization, now: Date) {
 
     for (const key of [
       "layout",
+      "branding",
       "channels",
       "topPosts",
       "compare",

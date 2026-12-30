@@ -85,7 +85,7 @@ export function ReportReader() {
         ) : (
           <p>No measurements for posts published in {report.period}.</p>
         )}
-        {enabled(data, report.id, "topPosts") && ranked.length > 0 && (
+        {sections.includes("Reach") && enabled(data, report.id, "topPosts") && ranked.length > 0 && (
           <div className="break-inside-avoid">
             <ReportPosts rows={ranked} />
           </div>

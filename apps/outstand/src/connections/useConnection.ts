@@ -12,10 +12,12 @@ export function useConnection(platform: string, { load = true } = {}) {
   const [state, assign] = useState(empty)
   const [result, show] = useState<z.infer<typeof answer>>()
   const [error, fail] = useState("")
+  const [refreshError, setRefreshError] = useState("")
   const [busy, wait] = useState(false)
   const [loaded, setLoaded] = useState(-1)
   const [refresh, update] = useState(0)
   const active = useRef<AbortController | null>(null)
+  const submitting = useRef(false)
   const syncAccounts = useEffectEvent(refreshAccounts)
 
   function reload() {
@@ -55,6 +57,7 @@ export function useConnection(platform: string, { load = true } = {}) {
           return
         }
 
+        setRefreshError("")
         assign(value)
         syncAccounts(workspace.id, value.accounts)
 
@@ -64,7 +67,7 @@ export function useConnection(platform: string, { load = true } = {}) {
       })
       .catch(() => {
         if (!ctl.signal.aborted) {
-          fail("Couldn’t refresh accounts. Check your organization access and try again.")
+          setRefreshError("Couldn’t refresh accounts. Check your organization access and try again.")
         }
       })
       .finally(() => {
@@ -82,10 +85,11 @@ export function useConnection(platform: string, { load = true } = {}) {
   async function perform(command: ProviderAction) {
     const signal = active.current?.signal
 
-    if (busy || !account.connected || signal?.aborted) {
+    if (submitting.current || !account.connected || signal?.aborted) {
       return
     }
 
+    submitting.current = true
     wait(true)
     fail("")
     show(undefined)
@@ -126,6 +130,8 @@ export function useConnection(platform: string, { load = true } = {}) {
         fail("Couldn’t confirm the change. Refresh before trying again.")
       }
     } finally {
+      submitting.current = false
+
       if (!signal?.aborted) {
         wait(false)
         reload()
@@ -169,7 +175,8 @@ export function useConnection(platform: string, { load = true } = {}) {
     result,
     busy,
     reading: account.connected && load && loaded !== refresh,
-    error,
+    error: error || refreshError,
+    refreshError,
     connect,
     invite: (names: string[], details: RequestDetails) =>
       perform({
@@ -180,6 +187,7 @@ export function useConnection(platform: string, { load = true } = {}) {
     perform,
     reload: () => {
       fail("")
+      setRefreshError("")
       reload()
     },
     enabled: platformByName.has(platform) && (account.demo || account.connected)

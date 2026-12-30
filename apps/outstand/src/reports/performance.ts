@@ -45,7 +45,7 @@ export function impressions(rows: Results) {
 }
 
 export function boostedReach(rows: Results) {
-  if (rows.some((row) => row.boost === undefined)) {
+  if (!rows.length || rows.some((row) => row.boost === undefined)) {
     return undefined
   }
 
@@ -53,6 +53,10 @@ export function boostedReach(rows: Results) {
 }
 
 export function sourceReach(rows: Results, traffic: Traffic) {
+  if (!rows.length) {
+    return undefined
+  }
+
   const total = rows.reduce((n, r) => n + r.reach, 0)
 
   if (traffic === "All") {
@@ -69,6 +73,10 @@ export function sourceReach(rows: Results, traffic: Traffic) {
 }
 
 export function dailyResults(rows: Results, traffic: Traffic, cumulative: boolean) {
+  if (traffic !== "All" && boostedReach(rows) === undefined) {
+    return []
+  }
+
   const dates = new Map<string, { reach: number; paid: number }>()
 
   for (const row of rows) {

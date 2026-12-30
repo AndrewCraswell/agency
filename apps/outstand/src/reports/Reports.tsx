@@ -24,6 +24,8 @@ const titles = [
 
 export function Reports() {
   const { queries, id, settings, go, data, select, posts, draft } = useOrganization()
+  const [comparisonMonth, chooseMonth] = useState<{ period: string; baseline: string }>()
+  const emptyAction = data.selected ? "Show all workspaces" : "View accounts"
   const [compare, setCompare] = useState(true)
 
   if (id === "09.07") {
@@ -35,13 +37,25 @@ export function Reports() {
   }
 
   const channel = id === "09.05" ? "Instagram" : queries.channel
-  const period = measurementPeriod(posts, queries.results(undefined, channel), data.preferences.analyticsMonth)
+  const month = data.preferences.analyticsMonth
+
+  const period = measurementPeriod(
+    posts,
+    queries.results(undefined, channel),
+    month,
+    comparisonMonth?.period === month ? comparisonMonth?.baseline : undefined
+  )
+
   const { months, selected, metrics, prior, previous } = period
   const detail = id === "09.04" || id === "09.16"
   const listing = id === "09.02" || id === "09.20"
   const accounts = id === "09.03"
   const comparable = months.find((month) => months.includes(previousMonthLabel(month)))
-  const comparison = previous ? selected : comparable
+
+  const chooseHistory =
+    !accounts || (selected && (period.history.length > 1 || !period.history.includes(previousMonthLabel(selected))))
+
+  const comparison = selected ? previous && selected : comparable
   const home = id === "09.01" ? "09.01" : "09.03"
   const section = listing ? "09.02" : home
 
@@ -88,7 +102,7 @@ export function Reports() {
           <PeriodPicker
             label="Posts published in"
             value={selected ?? "All dates"}
-            options={["All dates", ...months]}
+            options={["All dates", ...new Set(selected ? [selected, ...months] : months)]}
             onChange={(v) => settings("analyticsMonth", v)}
           />
         </div>
@@ -123,7 +137,7 @@ export function Reports() {
           </TabsList>
         </Tabs>
         <AnalyticsData key={data.selected + String(channel)} rows={metrics} channel={channel} period={selected} />
-        {accounts && comparison && (
+        {accounts && !chooseHistory && comparison && (
           <Button
             variant="outline"
             aria-pressed={!!previous && compare}
@@ -154,20 +168,53 @@ export function Reports() {
           </Button>
         )}
       </div>
+      {selected && metrics.length > 0 && !listing && chooseHistory && (
+        <div className="flex items-center gap-3 text-muted-foreground text-sm">
+          {period.history.length > 0 && (
+            <label className="flex items-center gap-3">
+              Compare with
+              <NativeSelect
+                aria-label="Comparison month"
+                value={previous && compare ? prior : ""}
+                onChange={(e) => {
+                  chooseMonth({ period: selected, baseline: e.target.value })
+                  setCompare(!!e.target.value)
+                }}
+              >
+                <NativeSelectOption value="">No comparison</NativeSelectOption>
+                {period.history.map((label) => (
+                  <NativeSelectOption key={label} value={label}>
+                    {label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </label>
+          )}
+          {!previous && compare && <output>No measurements for {prior}.</output>}
+        </div>
+      )}
       {!metrics.length ? (
         <EmptyState
           icon={ChartNoAxesCombined}
-          title="No results yet"
+          title={selected ? "No results for " + selected : "No results yet"}
           description="Results appear after published posts have measurements."
-          action={data.selected ? "Show all workspaces" : "View accounts"}
-          onClick={() => (data.selected ? select("") : go("11.01"))}
+          action={selected ? "Show all dates" : emptyAction}
+          onClick={() => {
+            if (selected) {
+              settings("analyticsMonth", "All dates")
+            } else if (data.selected) {
+              select("")
+            } else {
+              go("11.01")
+            }
+          }}
         />
       ) : (
         <section key={(channel || "all") + String(selected)} className="motion-safe:animate-reveal">
           {listing ? (
             <PostResults rows={metrics} period={selected} />
           ) : (
-            <PerformanceOverview period={period} channel={channel} compare={!accounts || compare} />
+            <PerformanceOverview period={period} channel={channel} compare={compare} />
           )}
         </section>
       )}

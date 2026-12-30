@@ -29,7 +29,7 @@ A useful first acceptance test is to connect two test accounts, send a real revi
 ## Finish the rest of the desktop release
 
 - **Planning and search** — Today shows work across clients. Planner supports account and label filters, bulk edits and CSV export. Search includes people, invitations and accounts. It ranks all accessible matches and shows 24 at a time.
-- **Brand and media** — Website setup suggests a logo, palette, tone and writing guidance. Media supports tags, folders, [upload progress and retries](media-uploads.md) and playback for MP4 and WebM clips. Cloud library sync and locked template elements remain open.
+- **Brand and media** — Website setup suggests a logo, palette, tone and writing guidance. [Media and templates](media-uploads.md) support bulk moves, tags, upload retries, reusable copy, locked brand graphics and MP4 and WebM playback. Cloud library sync remains open.
 - **Writing and automation** — The brand kit, composer and reply editor can check preferred wording locally. Rewrites and shortening require an installed browser model and the client’s writing setting. Translation, automatic alt text, hosted providers, suggested replies and conditional auto-replies still need work.
 - **Boosts** — Connect ad accounts, enforce approval and budget limits, submit boosts and retrieve paid results.
 - **Commercial features** — Checkout, plan limits, upgrades and downgrades, invoices, pause and cancellation, and the corresponding data retention rules.

@@ -14,7 +14,7 @@ type EmptyStateProps = {
 export function EmptyState({ icon: Icon, title, description, action, onClick, disabled }: EmptyStateProps) {
   return (
     <Empty className="motion-safe:animate-reveal">
-      <EmptyHeader>
+      <EmptyHeader aria-live="polite" aria-atomic="true">
         <EmptyMedia variant="icon">
           <Icon />
         </EmptyMedia>

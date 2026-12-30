@@ -1,11 +1,14 @@
 import { Button } from "@buildkitgg/shadcn/button"
 import { Input } from "@buildkitgg/shadcn/input"
 import { ArrowUp, Images, RotateCcw, Type, Upload } from "lucide-react"
+import { useState } from "react"
 import type { Asset } from "../adapters/upload"
+import { matchesMedia } from "../application/library"
 import { useOrganization } from "../context"
 import { isVideoSource } from "../domain/media"
 import type { Post } from "../domain/model"
 import { acceptsTextOnly, channelPhotos, supportsComment, hasVideo } from "../domain/posts"
+import { MediaSearch } from "../library/MediaSearch"
 import { useMediaUpload } from "../library/useMediaUpload"
 import { FirstCommentField } from "./FirstCommentField"
 import { PhotoStrip } from "./PhotoStrip"
@@ -38,6 +41,8 @@ export function ChannelMedia({
 }) {
   const { data } = useOrganization()
   const options = data.media.filter((image) => image.workspaceId === post.workspaceId && !isVideoSource(image.src))
+  const [query, search] = useState("")
+  const results = options.filter((image) => matchesMedia(image, query))
   const custom = post.channelMedia?.[channel]
 
   function setPhotos(photos?: ReturnType<typeof channelPhotos>) {
@@ -95,8 +100,9 @@ export function ChannelMedia({
       </div>
       {custom && (
         <>
+          <MediaSearch query={query} change={search} count={results.length} />
           <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto p-1">
-            {options.map((image) => {
+            {results.map((image) => {
               const index = custom.findIndex((item) => item.asset === image.id)
 
               return (

@@ -21,9 +21,9 @@ import { Copy, Eye, Link, Mail, Plus, Send, ShieldCheck, X } from "lucide-react"
 import { useRef, useState } from "react"
 import { ChannelMark } from "../compose/ChannelMark"
 import { useOrganization } from "../context"
-import { requestDetails } from "../domain/connections"
+import { requestDetails, platformName } from "../domain/connections"
 import { channels } from "../domain/model"
-import { accountChoices, canRequest, expiryDate, invitationPath } from "./request"
+import { accountChoices, canRequest, matchingRequest, expiryDate, invitationPath } from "./request"
 import { useConnection } from "./useConnection"
 import { useRequestDraft } from "./useRequestDraft"
 
@@ -66,7 +66,7 @@ export function SetupRequest() {
 }
 
 function SetupEditor({ platforms, draft }: Pick<RequestDraftProps, "platforms" | "draft">) {
-  const service = useConnection("", { load: false })
+  const service = useConnection("")
 
   return <RequestEditor service={service} draft={draft} platforms={platforms} />
 }
@@ -76,9 +76,11 @@ type RequestEditorProps = Pick<RequestDraftProps, "platforms" | "service" | "dra
 
 function RequestEditor({ platforms, service, onChange, onBack, draft }: RequestEditorProps) {
   const { account, workspace, status } = useOrganization()
-  const { result, error } = service
+  const { result, error, state, reading, refreshError } = service
   const busy = service.busy || (account.demo && status === "Saving…")
-  const issued = result?.invite
+  const existing = matchingRequest(state.invites, platforms)
+  const issued = existing ?? (reading ? result?.invite : undefined)
+  const displayed = issued ? issued.steps.map((step) => platformName(step.platform)) : platforms
   const { email, setEmail, message, setMessage, preview } = draft
 
   const details = requestDetails.safeParse({
@@ -121,24 +123,27 @@ function RequestEditor({ platforms, service, onChange, onBack, draft }: RequestE
               autoComplete="off"
               placeholder="name@example.com"
               readOnly={locked}
-              value={email}
+              value={issued ? (issued.recipient ?? "") : email}
               maxLength={254}
-              aria-invalid={!details.success}
+              aria-invalid={!issued && !details.success}
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
-          {!details.success && <small role="alert">Enter a valid email address or leave it blank.</small>}
+          {!issued && !details.success && <small role="alert">Enter a valid email address or leave it blank.</small>}
         </div>
         <fieldset className="min-w-0">
           <legend className="font-medium mb-1.5">Accounts to connect</legend>
           <div className="flex flex-wrap gap-1.5 items-center border rounded-lg px-2 py-1.5">
-            {platforms.map((name) => (
+            {displayed.map((name) => (
               <span
                 key={name}
                 className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 min-h-6.5 text-xs font-medium"
               >
                 <ChannelMark channel={name} decorative />
                 {name}
+                {issued?.steps.some((step) => step.connected && platformName(step.platform) === name) && (
+                  <span className="text-primary">Connected</span>
+                )}
                 {onChange && !locked && (
                   <Button
                     variant="ghost"
@@ -180,7 +185,7 @@ function RequestEditor({ platforms, service, onChange, onBack, draft }: RequestE
             placeholder={"Add a personal note for " + workspace.name}
             maxLength={1200}
             readOnly={locked}
-            value={message}
+            value={issued ? (issued.message ?? "") : message}
             onChange={(e) => setMessage(e.target.value)}
           />
         </div>
@@ -251,6 +256,11 @@ function RequestEditor({ platforms, service, onChange, onBack, draft }: RequestE
         {error && (
           <p role="alert" className="text-destructive">
             {error}
+            {refreshError && (
+              <Button size="sm" variant="outline" onClick={service.reload}>
+                Try again
+              </Button>
+            )}
           </p>
         )}
       </div>
@@ -276,7 +286,14 @@ function RequestEditor({ platforms, service, onChange, onBack, draft }: RequestE
         ) : (
           <Button
             size="sm"
-            disabled={busy || !platforms.length || !details.success || (!account.connected && !account.demo)}
+            disabled={
+              busy ||
+              reading ||
+              !!refreshError ||
+              !platforms.length ||
+              !details.success ||
+              (!account.connected && !account.demo)
+            }
             onClick={create}
           >
             {account.demo ? <Eye /> : <Link />}

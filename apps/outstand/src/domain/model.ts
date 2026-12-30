@@ -2,6 +2,7 @@ import { z } from "zod"
 import { identity, choice } from "./identity.ts"
 import { isVideoSource } from "./media.ts"
 import { recipientList } from "./reportRecipients.ts"
+import { reportSetting } from "./reportSettings.ts"
 
 const key = z.string().min(1).max(150)
 const label = z.string().max(250)
@@ -15,6 +16,7 @@ const template = z.object({
   title: key,
   body: copy,
   description: label.optional(),
+  branding: z.object({ name: key, color: z.string().regex(/^#[0-9a-f]{6}$/i), logo: label.optional() }).optional(),
   format: postFormat,
   channels: z.array(key).min(1).max(20),
   asset: label,
@@ -369,14 +371,25 @@ export function hasValidReferences(w: Organization) {
     }
   }
 
+  const monthly = w.reports.filter((r) => w.preferences[reportSetting(r.id, "repeat")] === "on")
+
+  if (new Set(monthly.map((r) => r.workspaceId)).size !== monthly.length) {
+    return false
+  }
+
+  function photo(id: string, workspaceId: string) {
+    return images.get(id) === workspaceId && !isVideoSource(sources.get(id) ?? "")
+  }
+
   return (
     w.workspaces.every(
-      (c) =>
-        !c.templates ||
-        c.templates.every(
+      ({ id, templates = [] }) =>
+        new Set(templates.map((t) => t.id)).size === templates.length &&
+        templates.every(
           (t) =>
-            (!t.asset || images.get(t.asset) === c.id) &&
-            (!t.gallery?.length || t.gallery.every((id) => images.get(id) === c.id))
+            (!t.branding || (!!t.asset && (!t.branding.logo || photo(t.branding.logo, id)))) &&
+            (!t.asset || photo(t.asset, id)) &&
+            (!t.gallery?.length || t.gallery.every((asset) => photo(asset, id)))
         )
     ) &&
     w.workspaces.every((c) => (!c.cover || images.get(c.cover) === c.id) && (!c.logo || images.get(c.logo) === c.id)) &&

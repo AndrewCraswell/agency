@@ -58,7 +58,9 @@ export function ReportHighlights() {
   const series = daily.map((reach, i) => ({ date: month.slice(0, 3) + " " + (i + 1), reach, previous: previous[i] }))
 
   const { data } = useReportContext()
-  const top = enabled(data, report.id, "topPosts") ? ranked[0] : undefined
+  const measuresShown = sectionsFor(report)
+  const reach = measuresShown.includes("Reach")
+  const top = reach && enabled(data, report.id, "topPosts") ? ranked[0] : undefined
   const boost = enabled(data, report.id, "boost") ? report.snapshot?.boost : undefined
 
   return (
@@ -66,56 +68,79 @@ export function ReportHighlights() {
       <div className="grid grid-cols-[43%_minmax(0,1fr)] gap-[7%] min-h-[437px]">
         <div className="space-y-11">
           <h1 className="font-serif font-medium text-4xl">What worked</h1>
-          {enabled(data, report.id, "topPosts") ? <ReportPosts rows={ranked} /> : <p>{report.body}</p>}
+          {top ? <ReportPosts rows={ranked} /> : <p>{report.body}</p>}
         </div>
-        <div className="pt-[35px]">
-          <h3 className="mb-10">
-            Daily reach in {month}
-            {compare ? " compared with " + previousMonth : ""}
-          </h3>
-          {daily.some((value) => value !== null) ? (
-            <ChartContainer
-              className="w-full h-[266px]"
-              config={{
-                reach: { label: month, color: "#b14521" },
-                previous: { label: previousMonth, color: "#b9b7ce" }
-              }}
-            >
-              <LineChart data={series} margin={{ right: 34, top: 2 }}>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="date" interval="preserveStartEnd" minTickGap={35} tickLine={false} axisLine={false} />
-                <YAxis
-                  tickCount={5}
-                  domain={[0, "auto"]}
-                  width={48}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(n) => compact.format(n)}
-                />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                {compare && (
+        {reach ? (
+          <div className="pt-[35px]">
+            <h3 className="mb-10">
+              Daily reach in {month}
+              {compare ? " compared with " + previousMonth : ""}
+            </h3>
+            {daily.some((value) => value !== null) ? (
+              <ChartContainer
+                className="w-full h-[266px]"
+                config={{
+                  reach: { label: month, color: "#b14521" },
+                  previous: { label: previousMonth, color: "#b9b7ce" }
+                }}
+              >
+                <LineChart data={series} margin={{ right: 34, top: 2 }}>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="date" interval="preserveStartEnd" minTickGap={35} tickLine={false} axisLine={false} />
+                  <YAxis
+                    tickCount={5}
+                    domain={[0, "auto"]}
+                    width={48}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(n) => compact.format(n)}
+                  />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  {compare && (
+                    <Line
+                      dataKey="previous"
+                      stroke="var(--color-previous)"
+                      strokeDasharray="6 5"
+                      strokeWidth={2}
+                      dot={false}
+                      isAnimationActive={false}
+                    />
+                  )}
                   <Line
-                    dataKey="previous"
-                    stroke="var(--color-previous)"
-                    strokeDasharray="6 5"
-                    strokeWidth={2}
-                    dot={false}
+                    dataKey="reach"
+                    stroke="var(--color-reach)"
+                    strokeWidth={3}
+                    dot={daily.filter((value) => value !== null).length === 1}
                     isAnimationActive={false}
                   />
-                )}
-                <Line
-                  dataKey="reach"
-                  stroke="var(--color-reach)"
-                  strokeWidth={3}
-                  dot={daily.filter((value) => value !== null).length === 1}
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ChartContainer>
-          ) : (
-            <p>No daily measurements for {month}.</p>
-          )}
-        </div>
+                </LineChart>
+              </ChartContainer>
+            ) : (
+              <p>No daily measurements for {month}.</p>
+            )}
+          </div>
+        ) : (
+          <section className="space-y-4">
+            <h2>Results for {month}</h2>
+            {present ? (
+              measuresShown.map((label) => (
+                <p key={label} className="flex justify-between gap-2 border-b py-3">
+                  {measureLabel(label)}{" "}
+                  <strong>
+                    {{
+                      Reach: summary.reach,
+                      Engagements: summary.engagements,
+                      Clicks: summary.clicks,
+                      Followers: summary.followers
+                    }[label].toLocaleString()}
+                  </strong>
+                </p>
+              ))
+            ) : (
+              <p>No measurements for {month}.</p>
+            )}
+          </section>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-8 pt-9 border-t min-h-[218px]">
         <section className="space-y-4">
@@ -125,12 +150,16 @@ export function ReportHighlights() {
               <h2>
                 ${boost.spendUsd.toLocaleString()} spent on {boost.title}
               </h2>
-              <p>Paid reach was {boost.reach.toLocaleString()}. It is included in combined reach.</p>
+              {reach && <p>Paid reach was {boost.reach.toLocaleString()}. It is included in combined reach.</p>}
             </>
           ) : (
             <>
-              <h3 className={eyebrow}>Reach and clicks</h3>
-              {present && (
+              {(top || measuresShown.includes("Clicks")) && (
+                <h3 className={eyebrow}>
+                  {reach && measuresShown.includes("Clicks") ? "Reach and clicks" : "Highlights"}
+                </h3>
+              )}
+              {present && measuresShown.includes("Clicks") && (
                 <h2>
                   {summary.clicks.toLocaleString()} link clicks in {month}
                 </h2>

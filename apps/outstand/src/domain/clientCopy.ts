@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { Organization } from "./model"
-import { comparison } from "./reports.ts"
+import { comparison, previousMonthLabel } from "./reports.ts"
 import { enabled, measureLabel, reportSetting, sectionsFor } from "./reportSettings.ts"
 import { captureResults, reportDelivery } from "./reportSnapshot.ts"
 
@@ -8,6 +8,11 @@ const row = z.object({ label: z.string(), value: z.string(), detail: z.string().
 
 export const clientCopySchema = z.object({
   organizationName: z.string(),
+  accent: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .optional(),
+  editorial: z.boolean(),
   workspaceName: z.string(),
   title: z.string(),
   period: z.string(),
@@ -78,7 +83,7 @@ export function freezeReport(data: Organization, report: Report): FrozenReport {
         return {
           label: measureLabel(name),
           value: format(current),
-          detail: before ? comparison(current, before[name]) + " vs. last month" : undefined
+          detail: before ? comparison(current, before[name]) + " vs. " + previousMonthLabel(report.period) : undefined
         }
       })
     : []
@@ -107,7 +112,7 @@ export function freezeReport(data: Organization, report: Report): FrozenReport {
     })
   }
 
-  if (summary?.topPosts.length && include("topPosts") && report.sections.includes("Reach")) {
+  if (summary?.topPosts.length && include("topPosts") && names.includes("Reach")) {
     groups.push({
       title: "Best posts by reach",
       rows: summary.topPosts.map((r) => ({ label: r.title, value: format(r.reach), detail: r.format }))
@@ -141,6 +146,8 @@ export function freezeReport(data: Organization, report: Report): FrozenReport {
     measurements,
     copy: {
       organizationName: data.name,
+      accent: include("branding") ? workspace?.colors?.[0] : undefined,
+      editorial: data.preferences[reportSetting(report.id, "layout")] === "Editorial",
       workspaceName: workspace?.name ?? "",
       period: report.period,
       title: report.title,

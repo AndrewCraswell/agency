@@ -1,10 +1,13 @@
 import { Button } from "@buildkitgg/shadcn/button"
 import { Check, Images, Upload } from "lucide-react"
+import { useState } from "react"
 import type { Asset } from "../adapters/upload"
+import { matchesMedia } from "../application/library"
 import { useOrganization } from "../context"
 import { isVideoSource } from "../domain/media"
 import type { Post } from "../domain/model"
 import { videoSource } from "../domain/posts"
+import { MediaSearch } from "../library/MediaSearch"
 import { useMediaUpload } from "../library/useMediaUpload"
 import { Field } from "../ui/Field"
 
@@ -18,15 +21,30 @@ export function MediaPicker({ post, update, close }: Props) {
   const { data, go } = useOrganization()
   const article = post.format === "Article"
   const photosOnly = article || !!post.asset
-  const library = data.media.filter((item) => item.workspaceId === post.workspaceId)
+  const [query, search] = useState("")
+
+  const library = data.media
+    .filter((item) => item.workspaceId === post.workspaceId && matchesMedia(item, query))
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
+
+  const images = library.filter((item) => !isVideoSource(item.src))
 
   const clips = data.posts.flatMap((item) =>
-    item.workspaceId === post.workspaceId && videoSource(item)
+    item.workspaceId === post.workspaceId &&
+    item.title.toLowerCase().includes(query.trim().toLowerCase()) &&
+    videoSource(item)
       ? [{ id: item.asset, name: item.title, alt: item.alt, src: videoSource(item) }]
       : []
   )
 
-  const videos = [...clips, ...library.filter((item) => isVideoSource(item.src))]
+  const videos = photosOnly
+    ? []
+    : [
+        ...new Map(
+          [...clips, ...library.filter((item) => isVideoSource(item.src))].map((video) => [video.src, video])
+        ).values()
+      ]
+
   const selected = [post.asset, ...(post.gallery ?? [])]
   const full = !article && selected.length >= 10
 
@@ -44,7 +62,11 @@ export function MediaPicker({ post, update, close }: Props) {
       return
     }
 
-    update(post.asset && !article ? { gallery: [...(post.gallery ?? []), item.id] } : { asset: item.id, alt: item.alt })
+    update(
+      post.asset && !article
+        ? { gallery: [...(post.gallery ?? []), item.id], variants: { ...post.variants, ["alt-" + item.id]: item.alt } }
+        : { asset: item.id, alt: item.alt }
+    )
 
     if (article) {
       close()
@@ -64,10 +86,16 @@ export function MediaPicker({ post, update, close }: Props) {
         </Button>
       </div>
       {controls}
+      <MediaSearch query={query} change={search} count={images.length + videos.length} />
+      {!images.length && !videos.length && (
+        <p className="text-muted-foreground">
+          {query ? "No matching files. Try another name or tag." : "Upload a file to get started."}
+        </p>
+      )}
       {!photosOnly && videos.length > 0 && (
         <section className="grid gap-2">
           <h3>Videos</h3>
-          {[...new Map(videos.map((video) => [video.src, video])).values()].map((video) => (
+          {videos.map((video) => (
             <Button
               key={video.src}
               variant="outline"
@@ -81,25 +109,25 @@ export function MediaPicker({ post, update, close }: Props) {
         </section>
       )}
       <div className="flex gap-2 flex-wrap max-h-60 overflow-y-auto p-1">
-        {library
-          .filter((item) => !isVideoSource(item.src))
-          .map((item) => (
-            <Button
-              variant="outline"
-              className="relative size-16 overflow-hidden p-0"
-              aria-label={article ? "Use cover " + item.name : item.name}
-              key={item.id}
-              disabled={busy || full || selected.includes(item.id)}
-              onClick={() => attach(item)}
-            >
-              <img className="size-full object-cover" src={item.src} alt="" />
-              {selected.includes(item.id) && (
-                <span className="absolute right-1 top-1 rounded-full bg-primary p-1 text-primary-foreground">
-                  <Check />
-                </span>
-              )}
-            </Button>
-          ))}
+        {images.map((item) => (
+          <Button
+            variant="outline"
+            className="relative size-16 overflow-hidden p-0"
+            aria-label={article ? "Use cover " + item.name : item.name}
+            key={item.id}
+            title={item.name}
+            aria-pressed={selected.includes(item.id)}
+            disabled={busy || full || selected.includes(item.id)}
+            onClick={() => attach(item)}
+          >
+            <img className="size-full object-cover" src={item.src} alt="" />
+            {selected.includes(item.id) && (
+              <span className="absolute right-1 top-1 rounded-full bg-primary p-1 text-primary-foreground">
+                <Check />
+              </span>
+            )}
+          </Button>
+        ))}
       </div>
       {post.asset && <Field label="Alt text" value={post.alt} onChange={(alt) => update({ alt })} />}
     </div>

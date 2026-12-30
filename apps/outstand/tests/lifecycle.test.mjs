@@ -126,7 +126,7 @@ async function savedPost(page, status) {
 }
 
 async function approve(page, workspaceId) {
-  await button(page, "Skip for now").click()
+  await button(page, "Continue to drafts").click()
   await button(page, "Text post").click()
   await button(page.locator("footer"), "Create draft").click()
   await page.getByLabel("Title", { exact: true }).fill(title)

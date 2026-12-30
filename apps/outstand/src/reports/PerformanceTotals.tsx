@@ -28,11 +28,11 @@ function change({ value, previous, label }: Measure, period?: string, prior?: st
     ? (value - previous).toLocaleString("en-US", { signDisplay: "exceptZero" })
     : comparison(value, previous)
 
-  if (label === "Followers" && period) {
+  if (label === "Followers" && period && !prior) {
     return delta + " in " + period.split(" ")[0]
   }
 
-  return prior ? delta + " vs " + prior.split(" ")[0] : delta
+  return prior ? delta + " vs " + prior : delta
 }
 
 export function PerformanceTotals({ measures, period, prior, onExplain }: PerformanceTotalsProps) {

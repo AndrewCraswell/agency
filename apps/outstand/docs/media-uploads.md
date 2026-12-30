@@ -6,6 +6,14 @@ JPG, PNG, WebP, MP4 and WebM files can be up to 25 MB each. The browser keeps im
 
 Cancel stops an active transfer. Retry reuses the selected file. The library can retry a failed save without uploading the file again. Uploading the same bytes to the same client keeps the existing item, including its name, folder, tags, pin and alt text.
 
+## Organize and reuse files
+
+Use **Organize** to move several files or add tags. Each selection belongs to one workspace. Leave the folder blank to keep existing folders. Choose **Remove from folders** to move files to the library root. If a file would exceed 20 tags, the entire selection stays unchanged.
+
+In **Brand kit**, open **Templates**. Start with a blank text post or reuse a post’s format, copy, destinations and images. Put variable details in braces, such as `{location}`. Save changes to the kit. **Use template** asks for each field once and opens an independent draft. Editing or deleting a template leaves existing drafts alone.
+
+An admin can lock the brand name, first palette color and optional logo on the first image. Outstand saves those choices with the template. Using it generates a square image in **Brand graphics**. The branding becomes part of that image. The author can replace the whole image in the draft. The original file stays intact.
+
 ## Storage contract
 
 `POST /api/media?workspaceId=…` accepts raw file bytes and their media type. The server checks the streamed byte count and file signature independently of browser checks. Its limits are 1.5 MB per stored image and 25 MB per video. A key derived from the organization, workspace, content and extension keeps retries local to one client. The blob, access record and video chunks are written together. The returned `src` identifies the file. The organization save records the library metadata separately.
