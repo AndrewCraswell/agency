@@ -128,16 +128,18 @@ it("counts the open issues at several moments with one question to the database"
   })
 
   const { countOpenIssues, database, find } = await openRows([
-    withIssues(1),
-    { ...withIssues(4), branch: "buttons" },
-    { ...withIssues(2), branch: "master" },
-    withIssues(3)
+    { ...withIssues(1), startedAt: "2026-01-01T00:00:00Z" },
+    { ...withIssues(4), startedAt: "2026-01-02T00:00:00Z", branch: "buttons" },
+    { ...withIssues(2), startedAt: "2026-01-03T00:00:00Z", branch: "master" },
+    // It took so long that a run of the other branch started after it, and still has an older ID.
+    { ...withIssues(5), startedAt: "2026-01-02T12:00:00Z" },
+    { ...withIssues(3), startedAt: "2026-01-05T00:00:00Z" }
   ])
 
-  const moments = [idOf(1), idOf(3), idOf(4), idOf(9)]
+  const moments = [idOf(1), idOf(3), idOf(4), idOf(5), idOf(9)]
   const asked = vi.spyOn(database, "prepare")
 
-  expect(await countOpenIssues(["main", "master"], moments)).toEqual([null, 1, 2, 3])
+  expect(await countOpenIssues(["main", "master"], moments)).toEqual([null, 1, 2, 2, 3])
 
   // Everything has a row now.
   asked.mockClear()

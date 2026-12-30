@@ -306,9 +306,9 @@ export function runRows(database: D1Database) {
           Promise.all(branches.map(async (branch) => listSince(branch, start)))
         )
 
-        const newest = lists.flat().toSorted().toReversed()
-        const wanted = before.map((end) => newest.find((id) => id < end) ?? null)
-        const ids = [...new Set(wanted.filter((id) => id !== null))]
+        // The newest one of each branch. An ID can be from the end of a run, so only the rows say which of them started last.
+        const wanted = before.map((end) => lists.flatMap((branchIds) => branchIds.find((id) => id < end) ?? []))
+        const ids = [...new Set(wanted.flat())]
         const listed = await timed("files", () => files.findFiles(ids))
         let rows = await read(ids, {})
         const old = listed.filter(({ id, version }) => !canShow(rows.get(id)?.version, version))
@@ -321,7 +321,13 @@ export function runRows(database: D1Database) {
           rows = await read(ids, {})
         }
 
-        return wanted.map((id) => (id === null ? null : (rows.get(id)?.brief?.openIssueCount ?? null)))
+        return wanted.map((candidates) => {
+          const [latest] = candidates
+            .flatMap((id) => rows.get(id)?.brief ?? [])
+            .toSorted((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
+
+          return latest?.openIssueCount ?? null
+        })
       },
       async find(limit, filter = {}) {
         const { after, before, branch, pullRequest, commit, author } = filter
