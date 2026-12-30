@@ -34,6 +34,16 @@ export function findOpenViolations(run: RunRecord, results: readonly StoryResult
   return [...found.values()]
 }
 
+/** The same for a settled story, where every problem was there before. */
+export const countSettled = (story: readonly StoryResult[]): number =>
+  new Set(
+    story.flatMap(({ outcome }) =>
+      outcome.status === "captured" && outcome.accessibility.status === "checked"
+        ? outcome.accessibility.violations.map(({ rule }) => rule)
+        : []
+    )
+  ).size
+
 export function countOpenIssues(run: RunRecord, results: readonly StoryResult[] = run.results): number {
   return findOpenViolations(run, results).length
 }

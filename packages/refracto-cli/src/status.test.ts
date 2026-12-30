@@ -140,7 +140,7 @@ Removed           gone     light
     )
 
     expect(output).toContain("Failed            everywhere   No button.\n")
-    expect(output).toContain("Failed            different    No theme. (light) No button. (dark)\n")
+    expect(output).toContain("Failed            different    No button. (dark) No theme. (light)\n")
     expect(output).toContain("Changed           wide         2 modes, up to 6.4%\n")
   })
 
@@ -314,8 +314,8 @@ describe("for scripts", () => {
     expect(report).toMatchObject({
       stories: [
         { id: "wide", ...measured, difference: `${folder}/wide/light/difference.png` },
-        { id: "upgraded", ...measured, difference: `${folder}/upgraded/light/difference.png` },
-        { id: "added", file: null, ...notCompared }
+        { id: "added", file: null, ...notCompared },
+        { id: "upgraded", ...measured, difference: `${folder}/upgraded/light/difference.png` }
       ]
     })
     expect(await readPicture(`${folder}/upgraded/light/difference.png`)).toBe("difference")
@@ -357,12 +357,12 @@ describe("for scripts", () => {
     expect(report).toMatchObject({
       stories: [
         { id: "ignored", status: ["changed"], issues: [] },
+        { id: "broken-check", status: ["accessibility"], error: "axe took too long.", issues: [] },
         { id: "new-issue", error: null, share: 0, sizeChanged: false, areas: [], difference: null },
-        { id: "strict", issues: [described, { ...described, rule: "known" }] },
-        { id: "broken-check", status: ["accessibility"], error: "axe took too long.", issues: [] }
+        { id: "strict", issues: [described, { ...described, rule: "known" }] }
       ]
     })
-    expect(report).toHaveProperty("stories.1.issues", [described])
+    expect(report).toHaveProperty("stories.2.issues", [described])
   })
 
   it("lists every problem that nobody accepted, and which ones someone rejected", async () => {
@@ -383,10 +383,10 @@ describe("for scripts", () => {
     expect(report).toMatchObject({
       left: 2,
       stories: [
+        { id: "both-rejected", status, rejected: status },
         { id: "open", status, rejected: [] },
         { id: "picture-rejected", status, rejected: ["changed"] },
         { id: "violations-rejected", status, rejected: ["accessibility"] },
-        { id: "both-rejected", status, rejected: status },
         { id: "picture-accepted", status: ["accessibility"], rejected: [] }
       ]
     })

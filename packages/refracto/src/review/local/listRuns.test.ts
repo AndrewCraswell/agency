@@ -106,5 +106,5 @@ it("only reads the started runs that can still take pictures", async () => {
   const read = vi.spyOn(objects, "read")
 
   expect((await source.listRuns())[0]).toMatchObject({ id, outcome: "capturing" })
-  expect(read.mock.calls.filter(([key]) => key.startsWith("started/"))).toHaveLength(1)
+  expect(read.mock.calls.filter(([key]) => key.startsWith("started-runs/"))).toHaveLength(1)
 })

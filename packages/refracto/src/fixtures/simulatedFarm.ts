@@ -1,6 +1,6 @@
 import { sumBy } from "es-toolkit"
 import { vi } from "vite-plus/test"
-import { compressText } from "../farm/compressedText.ts"
+import { compressText } from "../compressedText.ts"
 import { createCoordinator, MACHINE_SIGN_MS, type Arrival, type LastRun, type TaskBatch } from "../farm/coordinator.ts"
 import { createExtraPages } from "../farm/extraPages.ts"
 import { connectToRun } from "../farm/machineLink.ts"

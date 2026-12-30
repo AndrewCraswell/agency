@@ -11,7 +11,7 @@ import {
   isSetAside,
   needsReview
 } from "../../engine/gate.ts"
-import { headOf, readSlices, someSlice } from "../../slicedRun.ts"
+import { headOf, readChanges, readSlices, someSlice } from "../../slicedRun.ts"
 import type { Change, Picture, Shot, StoryFailure, TestResult, TestDetails, TestStep, Verdict } from "../model.ts"
 import { canBeFlaky } from "../verdicts.ts"
 import { describeIssues } from "./describeIssues.ts"
@@ -64,7 +64,7 @@ export async function* listChanges(run: SlicedRun, findPicture: FindPicture): As
   const shown = showRun(run)
 
   for (const isWanted of SHOWN) {
-    for await (const [slice] of readSlices(run)) {
+    for await (const [slice] of readChanges(run)) {
       yield* await Promise.all(
         listStories(slice)
           .filter(isWanted)

@@ -656,7 +656,7 @@ describe("a run whose branch has a newer one", () => {
   /** The older run changes more than the newer one, which starts a day later. */
   async function openTwoRuns(mostRuns?: number) {
     const older = { ...createRun([createChange("card--default"), issue]), branch: "cards" }
-    const approved = { ...createRun([createResult({ title: "Button" })]), id: "main", branch: "main" }
+    const approved = { ...createRun([createResult({ title: "Button" })]), id: "run-0", branch: "main" }
 
     const { source, records, blobs } = await openRun(
       { ...older, startedAt: "2026-07-01T10:00:00.000Z" },
@@ -691,7 +691,7 @@ describe("a run whose branch has a newer one", () => {
     expect((await source.listRuns()).map(({ id, outcome }) => [id, outcome])).toEqual([
       ["run-2", "review"],
       ["run-1", "replaced"],
-      ["main", "unchanged"]
+      ["run-0", "unchanged"]
     ])
     expect(await source.listProjects("")).toMatchObject([{ projects: [{ waiting: { count: 1 } }] }])
   })
@@ -1016,11 +1016,11 @@ describe("submitting a review", () => {
     expect(await source.loadRun("run-1")).toMatchObject({
       outcome: "rejected",
       counts: { changed: 2, approved: 1, rejected: 1, open: 0 },
-      changes: [{ shots: [{ verdict: "approved" }, { verdict: "rejected" }, { verdict: null }] }]
+      changes: [{ shots: [{ verdict: "rejected" }, { verdict: "approved" }, { verdict: null }] }]
     })
     expect((await records.loadRun("run-1"))?.results.map(({ decisions }) => decisions.image)).toEqual([
-      "accepted",
       "rejected",
+      "accepted",
       null
     ])
   })
@@ -1218,7 +1218,8 @@ describe("opening a run from the cloud", () => {
   })
 
   it("reads each picture of an older run once", async () => {
-    const theRunItself = 1
+    // Its own file, and the page with its results.
+    const theRunItself = 2
     // The preview has four changes. The list looks again for what it missed, because a picture can come back.
     const missingInPreview = 2
 

@@ -161,12 +161,6 @@ export function hidePeople({ projectId, email, fingerprint }: HiddenPeopleOption
 
           return run && hideInRun(run)
         },
-        listRuns: async (limit, filter) => Promise.all((await runs.listRuns(limit, filter)).map(hideInRun)),
-        async findNewestRun(branch) {
-          const run = await runs.findNewestRun(branch)
-
-          return run && hideInRun(run)
-        },
         started: {
           ...started,
           async load(id) {

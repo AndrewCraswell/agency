@@ -156,8 +156,6 @@ interface RunStore {
   openRun(id?: string): Promise<SlicedRun | null> // no ID means the latest run
   openRuns(limit: number, filter?: RunFilter): Promise<readonly SlicedRun[]> // newest first
   loadRun(id?: string): Promise<RunRecord | null> // no ID means the latest run
-  listRuns(limit: number): Promise<readonly RunRecord[]> // newest first
-  findNewestRun(branch: string): Promise<RunRecord | null>
 }
 interface BaselineStore {
   loadBaselines(scope: BaselineScope, keys?: readonly string[]): Promise<BaselineManifest | null> // keys: only those are needed
@@ -169,8 +167,14 @@ interface BaselineStore {
  * results of a story are in the same slice.
  */
 interface SlicedRun {
-  saved: { head: RunRecord; read(start?: string): AsyncIterable<RunRecord> } // the head is the run without any results
+  saved: {
+    head: RunRecord // the run without any results
+    read(start?: string): AsyncIterable<RunRecord> // everything, or what is in the slices of the keys that start this way
+    readChanges(storyIds?: ReadonlySet<string>): AsyncIterable<RunRecord> // only what someone can decide about
+    countSettledIssues(): number // the accessibility issues of all settled stories
+  }
   change(saved: RunRecord): RunRecord // makes a slice as it will be saved
+  storyIds?: ReadonlySet<string> // the stories without a change that the decision is about, such as one to mark as flaky
 }
 type CaptureEnvironment = { id: string; os: OperatingSystem; browser: BrowserName; browserVersion: string }
 type BaselineScope = { project: string; environment: CaptureEnvironment; branch: string; commit: string }
@@ -256,7 +260,8 @@ the contract is wrong and changes first.
 | Change | Why |
 |---|---|
 | `RecordStore` gained `findPreviousBaselines`, which returns every other environment's baselines, newest first. `BaselineManifest` stores its environment and when it was created | The review after a browser upgrade needs the earlier baselines, and only the store knows what it holds. It returns all of them because a review can be half finished when the next upgrade arrives |
-| `RunStore` gained `findNewestRun` | The dashboard only reads the newest 200 runs, and an older one can still be opened from a link. Without this, a replaced run could be approved again once its replacement was that old, too |
+| `RunStore` finds the newest run of a branch with `openRuns(1, { branch })` | The dashboard only reads the newest 200 runs, and an older one can still be opened from a link. Without this, a replaced run could be approved again once its replacement was that old, too |
+| `SlicedRun` gained `readChanges`, and `RunStore` lost the ways to read many whole runs | A decision, a row in a list, and the search for unreliable baselines only need what changed. A run of 200,000 stories in which 40 changed is as fast for them as a small one |
 | `RunFilter` gained `after` | "Is there a newer run of this branch?" only has to look at the few that came later |
 | `RecordStore` gained `updateRun`, and `updateBaselines` no longer loses anything when two updates overlap | Someone can review in the terminal and in the app at the same time, and each save used to replace the other one |
 | `BaselineScope` carries the whole environment, not only its ID | A store has to match the system and browser without taking an ID apart |
@@ -377,8 +382,8 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   still wait. They say "Replaced", and open the newest run instead of asking for a decision. People can still look at them
   and comment. A run that was approved or rejected keeps its result, and while the newer run takes pictures or couldn't
   finish, the older one keeps waiting. Nothing about this is saved: it is worked out from the branch's runs. The bucket has
-  an empty object for each run in `branches/<branch>/`, so that takes one request, however many runs other branches had since. The server
-  takes no more decisions on a replaced run, not even from a page that was open before. Decisions that someone hasn't sent
+  an empty object for each run in `run-branches/<hash of the branch>/`, so that takes one request, however many runs other
+  branches had since. The server takes no more decisions on a replaced run, not even from a page that was open before. Decisions that someone hasn't sent
   yet move to the newest run, for every picture that is exactly the same there.
 - **A run stops waiting once its pull request is merged or closed.** It says "Closed", and takes no more decisions, just like a
   replaced one. The server has no account to follow pull requests with. So it looks with the account of whoever opens the
@@ -457,9 +462,9 @@ Upgrading the browser in its own pull request keeps upgrade differences apart fr
 | Small copies of images wider than 640 pixels, as WebP | Beside the images, or `previews/` in R2 | No |
 | Baselines, with a file for each component: one sorted line per story and mode, with its image hash, its ignored accessibility issues, and how it fails on main | `.refracto/baselines/<environment>/<component>.json` | Yes |
 | [What runs let pass](#what-a-projects-runs-let-pass) | `.refracto/settings.json` | Yes |
-| Run records and review decisions | `.refracto/runs/`, or `runs/` in R2 | No |
+| Run records and review decisions, in [small files](#how-a-run-is-saved) | `.refracto/runs/`, or beside the images in R2 | No |
 
-In R2, each project has a folder of its own, `<organization>/<project>/`, and the names above are inside it. `projectObjects`
+In R2, each project has a folder of its own, `<organization>/<project>/`, and the folders are inside it. `projectObjects`
 limits a store to that folder. The code that reads runs, images, and Storybooks only gets the limited store and never learns
 where it is, so it can't mix up two organizations. Two projects with the same picture each keep their own copy. Sharing
 it would cost less, but then anyone who knows a picture's hash could open it from another organization.
@@ -467,6 +472,29 @@ it would cost less, but then anyone who knows a picture's hash could open it fro
 A farm works the same way. The address of every request names the project, and the farm compares that with its own list of
 projects and with the repository that GitHub signed for. Its machines only reach the folder of their own project, and a run
 can only be found in the project that started it.
+
+### How a run is saved
+
+A run can have hundreds of thousands of results. So its results are on pages, and a small file says which ones:
+
+| Folder | What is in it |
+|---|---|
+| `saved-runs/` | One JSON file for each run, with everything but its results. The newest one comes first |
+| `run-pages/` | Compressed pages with 250 to 500 results each, and the indexes that list them. The hash of its content is the name of a page |
+| `run-branches/`, `run-pull-requests/` | An empty object for each run of a branch or a pull request |
+| `started-runs/` | Runs that still take pictures |
+
+- **A run has two lists of pages.** One has the stories that someone can decide about. The other has the settled ones: they look
+  as approved, nothing about them is new, and no decision changes that. Most pages of the dashboard and every decision only
+  read the first list, so they take as long as the run has changes, and not as long as it has stories. The small file also
+  has a page with a few settled stories, which stand for the others in previews.
+- **Runs share their pages.** A page with the same content has the same name, so a run only saves the pages that no run
+  had before. How long each story took is different every time, so the index has that. The names of the components decide
+  where a page starts. One more story then changes one page, and not all pages behind it.
+- **A page never changes.** A decision saves new pages for the ones that it changes, and then the small file, but only if nobody
+  else has saved it since. Otherwise, it starts again from what they saved. Whoever reads the run in the meantime sees all of
+  the decision or nothing.
+- **Nothing deletes a page yet.** Another run can still need it.
 
 Keeping the small baseline files in git gives each branch its own baselines, and merging a branch merges its approvals. Two
 branches conflict only when they change the same story of a component or neighboring lines. An approval reads and writes the

@@ -341,10 +341,12 @@ export function openProject(options: ProjectOptions): ProjectPages {
     const nobody = { id: "", name: "", email: "", accounts: new Map() }
     // The versions first. When a run changes in between, the state counts as old, and someone works it out again.
     const versions = await runs.listVersions(MOST_RUNS)
+    const known = await states?.find()
     const [organization] = await openSource(nobody, everything).listProjects("")
     const { newestRun, pictures, storyCount, waiting } = organization!.projects[0]!
 
-    const isSettingUp = versions.length === 0
+    // A project that had runs once is set up, also when they are gone.
+    const isSettingUp = versions.length === 0 && known?.isSettingUp !== false
 
     return { newestRun, pictures, storyCount, waiting, isSettingUp, runs: await fingerprint(versions) }
   }

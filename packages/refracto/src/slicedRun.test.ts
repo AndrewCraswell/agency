@@ -12,7 +12,7 @@ const accepted = { image: "accepted" } as const
 
 /** A run where every kind of thing belongs to single results. */
 const answered: RunRecord = {
-  ...createRun(KEYS.map((key) => createResult({ key, storyId: key.split("/")[0]! }))),
+  ...createRun(KEYS.map((key) => createResult({ key, storyId: key.split("/")[0]!, outcome: { status: "removed" } }))),
   answers: [
     { ...review, personId: "ada", verdict: null, decisions: { [KEYS[0]!]: accepted, [KEYS[2]!]: accepted } },
     { ...review, personId: "ben", verdict: null, decisions: {} }

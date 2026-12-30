@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vite-plus/test"
-import { compressText } from "./compressedText.ts"
+import { compressText } from "../compressedText.ts"
 import {
   createCoordinator,
   type Coordinator,

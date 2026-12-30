@@ -1463,6 +1463,19 @@ describe("a project without runs", () => {
     expect(await findInList("bob")).toMatchObject({ isSettingUp: false, newestRun: null })
   })
 
+  it("leads to its runs when it had some, also when they are gone", async () => {
+    await records.saveState(kite, {
+      newestRun: null,
+      pictures: [],
+      storyCount: 12,
+      waiting: null,
+      isSettingUp: false,
+      runs: "of files that are gone"
+    })
+
+    expect(await findInList("bob")).toMatchObject({ isSettingUp: false, newestRun: null, storyCount: null })
+  })
+
   it("can be deleted from the dashboard, but not from another website", async () => {
     const foreign = { origin: "https://evil.example", "content-type": "application/json" }
     const attack = await ask("bob", `/api/projects/${kite}`, { method: "DELETE", headers: foreign, body: "{}" })

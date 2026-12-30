@@ -1,15 +1,14 @@
 import { readdir, readFile, rm, stat } from "node:fs/promises"
 import path from "node:path"
-import { limitAsync } from "es-toolkit"
+import { limitAsync, pick } from "es-toolkit"
 import { collect } from "../collect.ts"
 import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
-import type { RunRecord } from "../contracts/runRecord.ts"
-import { isIncluded } from "../runFilter.ts"
-import { joinRun, openWhole, sliceRun } from "../slicedRun.ts"
 import { type ChangedFile, changeComponentFiles, joinManifests, nameComponentFiles } from "./componentFiles.ts"
-import { fileExists, isMissing, withFileLock, writeFileSafely } from "./files.ts"
+import { isMissing, withFileLock, writeFileSafely } from "./files.ts"
+import { localObjects } from "./localObjects.ts"
 import { parseManifest, pickPreviousManifests } from "./manifests.ts"
+import { runsIn } from "./objectStorage.ts"
 
 /** A system lets a program have about a thousand files open, and a project can have more components. */
 const FILES_AT_ONCE = 64
@@ -20,42 +19,7 @@ const FILES_AT_ONCE = 64
  */
 export function localFiles(directories: { baselines?: string; runs?: string } = {}): RecordStore {
   const { baselines = ".refracto/baselines", runs = ".refracto/runs" } = directories
-  const runFile = (id: string) => path.join(runs, id, "run.json")
-  /** Runs that were read before, because a list of large runs takes seconds to read from disk. */
-  const known = new Map<string, { changedAt: number; run: RunRecord }>()
-
-  async function readRun(id: string): Promise<RunRecord | null> {
-    const file = runFile(id)
-
-    const changedAt = await stat(file).then(
-      ({ mtimeMs }) => mtimeMs,
-      () => null
-    )
-
-    const earlier = known.get(id)
-
-    if (earlier && earlier.changedAt === changedAt) {
-      return earlier.run
-    }
-
-    const content = changedAt === null ? null : await readOptional(file)
-
-    if (changedAt === null || content === null) {
-      return null
-    }
-
-    const run: RunRecord = JSON.parse(content)
-    known.set(id, { changedAt, run })
-
-    return run
-  }
-
-  async function writeRun(run: RunRecord): Promise<void> {
-    await writeFileSafely(runFile(run.id), `${JSON.stringify(run, null, 2)}\n`)
-    known.delete(run.id)
-  }
-
-  const listRunIds = async () => (await listFolder(runs)).toSorted().toReversed()
+  const saved = runsIn(localObjects(runs))
   const readText = limitAsync(readOptional, FILES_AT_ONCE)
 
   /** Reads what one environment has for these keys, or everything without them. */
@@ -94,71 +58,15 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
     }
   }
 
-  const reading: Pick<RecordStore, "listRuns" | "loadRun"> = {
-    async loadRun(id) {
-      const latest = id ?? (await listRunIds())[0]
-
-      return latest ? readRun(latest) : null
-    },
-    async listRuns(limit, { after, before, branch, pullRequest } = {}) {
-      const ids = (await listRunIds()).filter(
-        (id) => (before === undefined || id < before) && (after === undefined || id > after)
-      )
-
-      if (branch === undefined && pullRequest === undefined) {
-        const found = await Promise.all(ids.slice(0, limit).map(readRun))
-
-        return found.filter((run) => run !== null)
-      }
-
-      const found: RunRecord[] = []
-
-      for (const id of ids) {
-        const run = await readRun(id)
-
-        if (run && isIncluded(run, { branch, pullRequest })) {
-          found.push(run)
-        }
-
-        if (found.length === limit) {
-          break
-        }
-      }
-
-      return found
-    }
-  }
-
   return {
-    name: "local files",
-    ...reading,
-    ...openWhole(reading),
-    saveRun: writeRun,
+    ...pick(saved, ["name", "openRun", "openRuns", "loadRun", "saveRun"]),
     async updateRun(id, change) {
-      const file = runFile(id)
-
-      // A lock would create the run's folder.
-      if (!(await fileExists(file))) {
+      if (!(await saved.openRun(id))) {
         throw new Error("This run isn’t on this computer any more.")
       }
 
-      return withFileLock(file, async () => {
-        const changed = await joinRun(await change(sliceRun(JSON.parse(await readFile(file, "utf8")))))
-        await writeRun(changed)
-
-        return sliceRun(changed)
-      })
-    },
-    async findNewestRun(branch) {
-      for (const id of await listRunIds()) {
-        const run = await readRun(id)
-
-        if (run?.branch === branch && !run.onlyStories) {
-          return run
-        }
-      }
-
-      return null
+      // Two approvals would otherwise wait for each other in turns, because each one also changes the baselines.
+      return withFileLock(path.join(runs, "changing", id), () => saved.updateRun(id, change))
     },
     loadBaselines: ({ environment }, keys) => readManifest(environment.id, keys),
     async findPreviousBaselines({ environment }, keys) {

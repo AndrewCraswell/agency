@@ -27,11 +27,21 @@ import {
   type Checkout,
   type ReviewDecision
 } from "../../engine/decisions.ts"
-import { gatherFirstRun } from "../../engine/firstRun.ts"
 import { allPass } from "../../engine/gate.ts"
 import { rehearse } from "../../engine/rehearse.ts"
 import { createRunId } from "../../engine/runParts.ts"
-import { changeSlices, everySlice, gather, gatherAll, headOf, readSlices, someSlice } from "../../slicedRun.ts"
+import {
+  changeSlices,
+  everySlice,
+  gather,
+  gatherAll,
+  gatherChanges,
+  headOf,
+  naming,
+  readChanges,
+  readSlices,
+  someSlice
+} from "../../slicedRun.ts"
 import type { BriefStore, RunBrief } from "../briefStore.ts"
 import { ClosedRunError } from "../closedRunError.ts"
 import type { CommentStore, DiscussedRun } from "../commentStore.ts"
@@ -71,7 +81,7 @@ import { findMainRun, findNewestOnMain, listBriefs } from "./listBriefs.ts"
 import { listPastApprovers } from "./listPastApprovers.ts"
 import { createPictureFinder } from "./pictures.ts"
 import { showOwnDecisions, viewRunAs } from "./showOwnDecisions.ts"
-import { toDecisions } from "./toDecisions.ts"
+import { isFirst, toDecisions } from "./toDecisions.ts"
 
 /** Enough history for the eight weeks that the accessibility page shows, in a project that runs a few times a day. */
 const MANY_RUNS = 200
@@ -822,7 +832,9 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
         return {
           next: [...others, ...personIds.map((personId) => ({ personId, isOptional }))],
           async save() {
-            const { storyCount } = await gather(run, gatherView())
+            const view = gatherView()
+            await gatherChanges(run, [view])
+            const { storyCount } = view.finish()
             await store.save({ ...headOf(run), storyCount }, { personIds, isOptional })
           }
         }
@@ -922,7 +934,7 @@ async function leavesOpen(
 ): Promise<boolean> {
   const hasRejected = Object.values(verdicts).some((byMode) => Object.values(byMode).includes("rejected"))
 
-  return !hasRejected && (await gather(run, gatherFirstRun())) && isLeftOpen(run, decisions)
+  return !hasRejected && (await isFirst(run)) && isLeftOpen(run, decisions)
 }
 
 /** One person can answer in several steps. What they said about a rejected story then stays, until they say something else. */
@@ -946,7 +958,7 @@ async function keptNote(
 async function findUnknownStory(run: SlicedRun, storyIds: readonly string[]): Promise<string | null> {
   const unknown = new Set(storyIds)
 
-  for await (const [{ results }] of readSlices(run)) {
+  for await (const [{ results }] of readChanges(naming(run, storyIds))) {
     results.forEach(({ storyId }) => unknown.delete(storyId))
   }
 

@@ -118,7 +118,7 @@ it("asks once about the issues that a story has in several modes", async () => {
   const run = createRun([storyWithIssue("desktop"), storyWithIssue("dark"), storyWithIssue("phone", label)])
   const { code, results, screens } = await reviewRun(run, "i 1")
 
-  expect(screens[0]).toMatch(/1 of 1[^]*button +2 new issues\n +desktop, dark, phone/)
+  expect(screens[0]).toMatch(/1 of 1[^]*button +2 new issues\n +dark, desktop, phone/)
   expect(results?.map(({ ignoreReasons }) => ignoreReasons)).toEqual([
     { "color-contrast": "Fix is planned" },
     { "color-contrast": "Fix is planned" },

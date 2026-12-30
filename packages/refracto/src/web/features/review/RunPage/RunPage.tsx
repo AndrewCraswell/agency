@@ -21,7 +21,7 @@ export function RunPage() {
       <Placeholder
         isPageTitle
         icon={<DocumentSearch32Regular />}
-        title="This run doesn’t exist"
+        title="This run no longer exists"
         actions={
           <Button as="a" appearance="primary" {...runsLink}>
             Back to runs
