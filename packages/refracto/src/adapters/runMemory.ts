@@ -1,7 +1,7 @@
-import { chunk, sumBy, takeWhile } from "es-toolkit"
+import { chunk, sum, takeWhile } from "es-toolkit"
 import type { ObjectVersion } from "../contracts/objectStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
-import { shareRuns, type SharedRun } from "./shareRuns.ts"
+import { measureRuns, shareRuns } from "./shareRuns.ts"
 
 /** While a run is read, it is in memory as text, too. So this doesn't read all of them together. */
 const READS_AT_ONCE = 4
@@ -11,11 +11,15 @@ export interface ReadRun {
   run: RunRecord
 }
 
-interface KnownRun extends Pick<SharedRun, "bytes"> {
+interface KnownRun {
   version: string
   /** Null when there was no room for it. Its size stays, so that nobody reads it again in vain. */
   run: RunRecord | null
+  /** About what the run needs, without what newer ones have, too. */
+  bytes: number
 }
+
+type KnownRuns = Map<string, KnownRun>
 
 export interface ProjectRuns {
   /**
@@ -27,7 +31,7 @@ export interface ProjectRuns {
     versions: readonly ObjectVersion[],
     read: (key: string) => Promise<ReadRun | null>
   ): Promise<RunRecord[]>
-  /** Remembers a run that was read for another reason, until a list shows that it isn't one of the newest. */
+  /** Remembers a run that was read for another reason, if there is room, until a list shows that it isn't a new one. */
   keep(this: void, key: string, fresh: ReadRun): RunRecord
 }
 
@@ -37,18 +41,18 @@ export interface RunMemory {
 
 /**
  * Remembers the newest runs, for all projects of a server together. When they need more than `mostBytes`, the projects that
- * nobody has looked at for the longest time go first.
+ * nobody has looked at for the longest time go first, and then the oldest runs of the project that needs the room.
  */
 export function createRunMemory(mostBytes = Number.POSITIVE_INFINITY): RunMemory {
-  /** The project that was used last is at the end. */
-  const projects = new Set<Map<string, KnownRun>>()
+  /** What each project needs. The one that was used last is at the end. */
+  const projects = new Map<KnownRuns, number>()
 
-  function makeRoomFor(project: Map<string, KnownRun>) {
+  function makeRoomFor(project: KnownRuns, bytes: number) {
     projects.delete(project)
-    projects.add(project)
+    projects.set(project, bytes)
 
-    for (const oldest of projects) {
-      if (oldest === project || sumBy([...projects], measureProject) <= mostBytes) {
+    for (const oldest of projects.keys()) {
+      if (oldest === project || sum([...projects.values()]) <= mostBytes) {
         return
       }
 
@@ -59,47 +63,71 @@ export function createRunMemory(mostBytes = Number.POSITIVE_INFINITY): RunMemory
 
   return {
     openProject() {
-      const known = new Map<string, KnownRun>()
+      const known: KnownRuns = new Map()
       let mostListed = 0
+      let hasChanged = false
 
-      const find = ({ key, version }: ObjectVersion) => {
-        const found = known.get(key)
-
-        return found?.version === version ? found : undefined
+      function remember(key: string, one: KnownRun) {
+        if (known.get(key) !== one) {
+          known.set(key, one)
+          hasChanged = true
+        }
       }
 
-      const startSharing = () => shareRuns([...known.values()].flatMap(({ run }) => run ?? []))
+      function forget(key: string) {
+        known.delete(key)
+        hasChanged = true
+      }
 
-      function keep(key: string, fresh: ReadRun): RunRecord {
-        const found = find({ key, version: fresh.version })
+      /**
+       * Measures all runs again after a change, because a run that is gone can have left something in the others. Those that
+       * don't fit lose their results, the oldest ones first.
+       */
+      function makeRoom() {
+        const bytes = hasChanged ? leaveOutOldest(known, mostBytes) : (projects.get(known) ?? 0)
+        hasChanged = false
+        makeRoomFor(known, bytes)
+      }
 
-        if (found?.run) {
+      function keep(key: string, { version, run }: ReadRun): RunRecord {
+        const found = known.get(key)
+
+        if (found?.version === version && found.run) {
           return found.run
         }
 
-        const shared = startSharing()(fresh.run)
-        known.set(key, { version: fresh.version, ...shared })
-        makeRoomFor(known)
+        const shared = shareRuns(getRuns(known))(run)
+        remember(key, { version, run: shared, bytes: 0 })
+        makeRoom()
 
-        return shared.run
+        // Only a list needs to know what there was no room for.
+        if (!found && !known.get(key)?.run) {
+          forget(key)
+        }
+
+        return shared
       }
 
-      async function list(...[versions, read]: Parameters<ProjectRuns["list"]>) {
-        let bytes = 0
+      async function list(...[versions, read]: Parameters<ProjectRuns["list"]>): Promise<RunRecord[]> {
+        // A list of fewer runs than before says nothing about the others.
+        if (versions.length >= mostListed) {
+          const listed = new Map(versions.map(({ key, version }) => [key, version]))
+          mostListed = versions.length
+          ;[...known].filter(([key, { version }]) => listed.get(key) !== version).forEach(([key]) => forget(key))
+        }
 
-        const fitting = takeWhile([...versions], (one) => {
-          const found = find(one)
-          bytes += found?.bytes ?? 0
+        // While this waits for the store, another project can take the room of this one.
+        const before = new Map(known)
 
-          return found?.run !== null || bytes <= mostBytes
-        })
+        const find = ({ key, version }: ObjectVersion) =>
+          [known.get(key), before.get(key)].find((one) => one?.version === version)
 
         const runs: RunRecord[] = []
-        bytes = 0
 
-        for (const some of chunk(fitting, READS_AT_ONCE)) {
+        for (const some of chunk(takeFitting(versions, find, mostBytes), READS_AT_ONCE)) {
           const stored = await Promise.all(some.map(async (one) => (find(one)?.run ? null : read(one.key))))
           let share: ReturnType<typeof shareRuns> | undefined
+          const added = new Map<string, RunRecord>()
 
           for (const [index, one] of some.entries()) {
             // Another request can have read it in the meantime.
@@ -107,35 +135,25 @@ export function createRunMemory(mostBytes = Number.POSITIVE_INFINITY): RunMemory
             const fresh = stored[index]
 
             if (!found?.run && fresh) {
-              share ??= startSharing()
-              found = { version: fresh.version, ...share(fresh.run) }
-              known.set(one.key, found)
+              share ??= shareRuns(getRuns(known))
+              found = { version: fresh.version, run: share(fresh.run), bytes: 0 }
             }
 
-            if (!found?.run) {
-              continue
+            if (found?.run) {
+              remember(one.key, found)
+              added.set(one.key, found.run)
             }
+          }
 
-            bytes += found.bytes
+          makeRoom()
 
-            if (bytes > mostBytes && runs.length > 0) {
-              known.set(one.key, { ...found, run: null })
-              makeRoomFor(known)
-
+          for (const [key, run] of added) {
+            if (!known.get(key)?.run && runs.length > 0) {
               return runs
             }
 
-            runs.push(found.run)
+            runs.push(run)
           }
-
-          makeRoomFor(known)
-        }
-
-        // A list of fewer runs than before says nothing about the others.
-        if (versions.length >= mostListed) {
-          const listed = new Set(versions.map(({ key }) => key))
-          mostListed = versions.length
-          ;[...known.keys()].filter((key) => !listed.has(key)).forEach((key) => known.delete(key))
         }
 
         return runs
@@ -146,5 +164,42 @@ export function createRunMemory(mostBytes = Number.POSITIVE_INFINITY): RunMemory
   }
 }
 
-const measureProject = (project: ReadonlyMap<string, KnownRun>) =>
-  sumBy([...project.values()], ({ run, bytes }) => (run ? bytes : 0))
+const getRuns = (known: KnownRuns) => [...known.values()].flatMap(({ run }) => run ?? [])
+
+/** Leaves out the runs from the first one on that is known not to fit. */
+function takeFitting(
+  versions: readonly ObjectVersion[],
+  find: (one: ObjectVersion) => KnownRun | undefined,
+  mostBytes: number
+): ObjectVersion[] {
+  let bytes = 0
+
+  return takeWhile([...versions], (one) => {
+    const found = find(one)
+    const isFirst = bytes === 0
+    bytes += found?.bytes ?? 0
+
+    return found?.run !== null || isFirst || bytes <= mostBytes
+  })
+}
+
+/** Returns what the runs need that are left. The newest one always stays. */
+function leaveOutOldest(known: KnownRuns, mostBytes: number): number {
+  const measureRun = measureRuns()
+  let total = 0
+  let isFull = false
+
+  // A store lists the runs in the order of their names, the newest first.
+  for (const [key, one] of [...known].toSorted(([a], [b]) => (a < b ? -1 : 1))) {
+    if (!one.run) {
+      continue
+    }
+
+    const bytes = measureRun(one.run)
+    isFull ||= total > 0 && total + bytes > mostBytes
+    total += isFull ? 0 : bytes
+    known.set(key, { version: one.version, run: isFull ? null : one.run, bytes })
+  }
+
+  return total
+}

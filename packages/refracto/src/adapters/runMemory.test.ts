@@ -120,3 +120,53 @@ it("doesn't read a run again that someone has just opened", async () => {
   expect(await listIds()).toEqual(["2026-01-02", "2026-01-01"])
   expect(read).toHaveBeenCalledTimes(2)
 })
+
+it("remembers only as many opened runs as there is room for", async () => {
+  const { listIds, loadRun, read } = await openProject([1, 2, 3, 4].map(createLargeDay), createRunMemory(250_000))
+
+  for (const day of [4, 3, 2, 1]) {
+    expect((await loadRun(`2026-01-0${day}`))?.id).toBe(`2026-01-0${day}`)
+  }
+
+  read.mockClear()
+
+  expect(await listIds()).toEqual(["2026-01-04", "2026-01-03"])
+  expect(read).toHaveBeenCalledTimes(2)
+})
+
+it.each([
+  ["changed", createDay(1, { title: "Another title" })],
+  ["replaced", createDay(2)]
+])("still counts what a run shared with one that was %s", async (_, next) => {
+  const message = "x".repeat(100_000)
+  const outcome = { status: "failed" as const, reason: "render" as const, message, image: null, content: null }
+  const results = [createResult({ outcome })]
+  const memory = createRunMemory(150_000)
+  const shop = await openProject([createDay(1, { results })], memory)
+  const blog = await openProject([createLargeDay(1)], memory)
+  await shop.listIds(1)
+  await shop.saveRun({ ...next, results })
+  await shop.listIds(1)
+  await blog.listIds()
+  shop.read.mockClear()
+  await shop.listIds(1)
+
+  expect(shop.read).toHaveBeenCalledOnce()
+})
+
+it("shows all runs when another project needs the room in the meantime", async () => {
+  const memory = createRunMemory(250_000)
+  const shop = await openProject([1, 2].map(createLargeDay), memory)
+  const blog = await openProject([3, 4].map(createLargeDay), memory)
+  await shop.listIds()
+  await shop.saveRun(createDay(3))
+  const { read } = shop
+  const gate = Promise.withResolvers<null>()
+  read.mockImplementationOnce(async () => gate.promise)
+  const listing = shop.listIds()
+  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3))
+  await blog.listIds()
+  gate.resolve(null)
+
+  expect(await listing).toEqual(["2026-01-02", "2026-01-01"])
+})
