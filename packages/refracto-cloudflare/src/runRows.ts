@@ -1,14 +1,21 @@
 import type { StoredRuns } from "@better-apps/refracto/adapters/objectStorage"
 import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
-import type { BriefFilter, BriefStore, RunBrief, RunView } from "@better-apps/refracto/review/briefStore"
+import type {
+  ApprovedChange,
+  BriefFilter,
+  BriefStore,
+  ComponentChange,
+  RunBrief,
+  RunView
+} from "@better-apps/refracto/review/briefStore"
 import { matches } from "@better-apps/refracto/review/local/findRuns"
-import { and, eq, or, sql } from "drizzle-orm"
+import { and, desc, eq, or, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import { projects, runs } from "./database/schema.ts"
+import { componentChanges, projects, runs } from "./database/schema.ts"
 import { isOneOf, type D1Database } from "./organizationRecords.ts"
 
-/** Goes up when a `RunBrief` changes. A row from before then counts as old, so the next list makes it again. */
-const FORMAT = 1
+/** Goes up when a `RunBrief` or a `ComponentChange` changes. A row from before then counts as old, so the next list makes it again. */
+const FORMAT = 2
 
 /** How many files one step of a search passes. Most of them have a row already, so it reads only a few. */
 const PASSED_AT_ONCE = 100
@@ -16,8 +23,11 @@ const PASSED_AT_ONCE = 100
 /** Each file can be large, and a Worker has little time. A list that needs more goes on in another step. */
 const MOST_READ = 10
 
-/** A list looks for this many missing pictures again, those of the newest runs first. Usually there are none. */
+/** A list looks for this many missing pictures again. Usually there are none. */
 const MOST_LOOKED_FOR = 50
+
+/** For a component with more text than fits into a row. */
+const MOST_WAITING_STORIES = 1000
 
 /** A row can have 2 MB in Cloudflare's database, and a character up to three bytes. */
 const MOST_CHARACTERS = 600_000
@@ -33,8 +43,23 @@ export interface RunRowsOptions {
 
 export interface BriefedRun {
   brief: RunBrief
+  changes: readonly ComponentChange[]
   /** The hashes of the pictures that a list should show, but that the storage didn't have. */
   missingPictures: readonly string[]
+}
+
+/** What the history of a component says about a run. The rest of what is saved about it can be large. */
+const ITS_NAME = sql<ApprovedChange["run"]>`json_object(
+  'id', ${runs.id},
+  'branch', ${runs.brief} ->> 'branch',
+  'title', ${runs.brief} ->> 'title',
+  'author', ${runs.brief} -> 'author',
+  'pullRequest', ${runs.brief} -> 'pullRequest'
+)`.mapWith(runs.brief)
+
+export interface StoredBriefs extends BriefStore {
+  /** Brings the rows of one run up to date. A list only does that for the runs that it shows. */
+  renew(this: void, id: string): Promise<void>
 }
 
 export type RunRows = ReturnType<typeof runRows>
@@ -44,9 +69,14 @@ export function runRows(database: D1Database) {
   const orm = drizzle(database, { casing: "snake_case" })
 
   /** Opens the rows of one project. CI saves runs past this server, so a list makes the rows that are missing. */
-  function open({ projectId, files, brief, hasPicture }: RunRowsOptions): BriefStore {
+  function open({ projectId, files, brief, hasPicture }: RunRowsOptions): StoredBriefs {
+    const isApproved = and(eq(componentChanges.projectId, projectId), sql`${componentChanges.approvedAt} is not null`)
+
     /** Two lists of one page can need the same row. */
     const making = new Map<string, Promise<void>>()
+
+    /** Many runs don't fit into a Worker's memory, so each one waits for the one before, also those of another list. */
+    let last: Promise<void> = Promise.resolve()
 
     async function read(ids: readonly string[], filter: BriefFilter) {
       const found = await orm
@@ -98,27 +128,112 @@ export function runRows(database: D1Database) {
         .from(projects)
         .where(eq(projects.id, projectId))
 
-      await orm
-        .insert(runs)
-        .select(itsProject)
-        .onConflictDoUpdate({ target: [runs.projectId, runs.id], set: row })
+      // All at once, so that the version of the run is right for its changes, too.
+      await orm.batch([
+        orm
+          .insert(runs)
+          .select(itsProject)
+          .onConflictDoUpdate({ target: [runs.projectId, runs.id], set: row }),
+        orm
+          .delete(componentChanges)
+          .where(and(eq(componentChanges.projectId, projectId), eq(componentChanges.runId, id))),
+        ...packChanges(row.isListed ? briefed.changes : []).map((pack) =>
+          orm.insert(componentChanges).select(
+            orm
+              .select({
+                projectId: runs.projectId,
+                runId: sql`${runs.id}`.as("run_id"),
+                componentId: sql`value ->> 'componentId'`.as("component_id"),
+                waiting: sql`value -> 'waiting'`.as("waiting"),
+                approvedAt: sql`value -> 'approved' ->> 'at'`.as("approved_at"),
+                shot: sql`value -> 'approved' -> 'shot'`.as("shot")
+              })
+              .from(runs)
+              .innerJoin(sql`json_each(${pack})`, sql`true`)
+              .where(and(eq(runs.projectId, projectId), eq(runs.id, id)))
+          )
+        )
+      ])
     }
+
+    /** The changes of these runs that still wait, in the order of the newest run first. */
+    const isWaitingIn = (runIds: readonly string[]) =>
+      and(
+        eq(componentChanges.projectId, projectId),
+        isOneOf(componentChanges.runId, runIds),
+        sql`${componentChanges.waiting} ->> 'changeId' is not null`
+      )
 
     /** Finds out which of these pictures the storage has by now. */
     async function findArrived(missing: readonly string[]): Promise<ReadonlySet<string>> {
-      const hashes = [...new Set(missing)].slice(0, MOST_LOOKED_FOR)
-      const looks = await Promise.all(hashes.map(async (hash) => ((await hasPicture(hash)) ? [hash] : [])))
+      const hashes = [...new Set(missing)]
+      // When there are more, each list looks for others. So one that stays missing can't keep the rest from being found.
+      const start = hashes.length > MOST_LOOKED_FOR ? Math.floor(Math.random() * hashes.length) : 0
+      const wanted = [...hashes.slice(start), ...hashes.slice(0, start)].slice(0, MOST_LOOKED_FOR)
+      const looks = await Promise.all(wanted.map(async (hash) => ((await hasPicture(hash)) ? [hash] : [])))
 
       return new Set(looks.flat())
     }
 
     async function make(id: string): Promise<void> {
-      const work = making.get(id) ?? save(id).finally(() => making.delete(id))
+      const work = making.get(id) ?? last.then(() => save(id)).finally(() => making.delete(id))
       making.set(id, work)
+      last = work.catch(() => undefined)
       await work
     }
 
+    async function renew(id: string): Promise<void> {
+      // It can have read the file before the change, so its row would be old.
+      await making.get(id)?.catch(() => undefined)
+      await make(id)
+    }
+
     return {
+      renew,
+      listWaiting: async (runIds) =>
+        orm
+          .select({
+            runId: componentChanges.runId,
+            componentId: componentChanges.componentId,
+            changeId: sql<string>`${componentChanges.waiting} ->> 'changeId'`
+          })
+          .from(componentChanges)
+          .where(isWaitingIn(runIds))
+          .orderBy(desc(componentChanges.runId), componentChanges.componentId),
+      async listWaitingStories(runIds) {
+        const found = await orm
+          .select({ runId: componentChanges.runId, waiting: componentChanges.waiting })
+          .from(componentChanges)
+          .where(isWaitingIn(runIds))
+          .orderBy(desc(componentChanges.runId), componentChanges.componentId)
+
+        return found.flatMap(({ runId, waiting }) => (waiting?.stories ?? []).map((story) => ({ ...story, runId })))
+      },
+      async findChangeDates(componentIds) {
+        const newest = orm
+          .select({ at: componentChanges.approvedAt })
+          .from(componentChanges)
+          .where(and(isApproved, sql`${componentChanges.componentId} = wanted.value`))
+          .orderBy(desc(componentChanges.runId))
+          .limit(1)
+
+        const found = await orm.all<{ id: string; at: string | null }>(
+          sql`select value as id, (${newest}) as at from json_each(${JSON.stringify(componentIds)}) as wanted`
+        )
+
+        return new Map(found.flatMap(({ id, at }) => (at === null ? [] : [[id, at] as const])))
+      },
+      async listApproved(componentId, limit) {
+        const found = await orm
+          .select({ run: ITS_NAME, at: componentChanges.approvedAt, shot: componentChanges.shot })
+          .from(componentChanges)
+          .innerJoin(runs, and(eq(runs.projectId, componentChanges.projectId), eq(runs.id, componentChanges.runId)))
+          .where(and(isApproved, eq(componentChanges.componentId, componentId)))
+          .orderBy(desc(componentChanges.runId))
+          .limit(limit)
+
+        return found.flatMap(({ run, at, shot }) => (at !== null && shot ? [{ run, at, shot }] : []))
+      },
       async find(limit, filter = {}) {
         const { after, before, branch, pullRequest, commit, author } = filter
         const isIndexed = branch !== undefined || pullRequest !== undefined
@@ -136,7 +251,6 @@ export function runRows(database: D1Database) {
           return row?.version !== toVersion(version) || row.missingPictures.some((hash) => arrived.has(hash))
         })
 
-        // One after another, because many runs don't fit into a Worker's memory.
         for (const { id } of old.slice(0, MOST_READ)) {
           await make(id)
         }
@@ -173,6 +287,39 @@ function isFound({ commit, author }: BriefFilter) {
     commit === undefined ? undefined : sql`instr(${runs.commit}, ${commit}) = 1`,
     wanted === undefined ? undefined : or(sql`instr(${runs.author}, ${wanted}) > 0`, eq(runs.authorEmail, wanted))
   )
+}
+
+/** Puts the changes into as few texts as fit into one value of the database each. */
+function packChanges(changes: readonly ComponentChange[]): string[] {
+  const packs: string[][] = []
+  let size = Infinity
+
+  for (const change of changes) {
+    const text = JSON.stringify(fitChange(change))
+    size += text.length
+
+    if (size > MOST_CHARACTERS) {
+      packs.push([])
+      size = text.length
+    }
+
+    packs.at(-1)!.push(text)
+  }
+
+  return packs.map((pack) => `[${pack.join(",")}]`)
+}
+
+/** Thousands of stories of one component can wait. A search then finds them without pictures, and only the first ones. */
+function fitChange(change: ComponentChange): ComponentChange {
+  const { waiting } = change
+
+  if (!waiting || JSON.stringify(change).length <= MOST_CHARACTERS) {
+    return change
+  }
+
+  const stories = waiting.stories.slice(0, MOST_WAITING_STORIES).map((story) => ({ ...story, picture: null }))
+
+  return { ...change, waiting: { ...waiting, stories } }
 }
 
 /** One story can have so many modes that its pictures alone fill a row. The list then shows the run without them. */

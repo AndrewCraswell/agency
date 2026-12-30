@@ -1,39 +1,37 @@
 import { groupBy } from "es-toolkit"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
+import type { ApprovedChange } from "../briefStore.ts"
 import type { ComponentDetails, ComponentStory, ComponentSummary, ComponentVersion, Picture } from "../model.ts"
-import { describeChange, findChangedAreas, findVerdict, isChange, listChangedStories } from "./describeChanges.ts"
-import { backgroundOf, describeModes } from "./describeMode.ts"
+import { findApprovedImage, findApprovedPicture } from "./approvedPicture.ts"
+import { describeModes } from "./describeMode.ts"
 import { describePerson } from "./describePerson.ts"
 import { titleOf } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
-import { countOpenIssues, findMainRun } from "./findOpenViolations.ts"
-import { listWaitingRuns } from "./findReplacedRuns.ts"
-import { framePicture } from "./frameContent.ts"
+import { countOpenIssues } from "./findOpenViolations.ts"
 import type { FindPicture } from "./pictures.ts"
 
-const MOST_VERSIONS = 20
-
 /** Groups the stories that still exist by the component they show. */
-function groupByComponent(run: RunRecord): Record<string, StoryResult[]> {
+export function groupByComponent(run: RunRecord): Record<string, StoryResult[]> {
   return groupBy(
     run.results.filter(({ outcome }) => outcome.status !== "removed"),
     (result) => describeStory(result).id
   )
 }
 
+/** What the other runs say about the components. */
+export interface ComponentNews {
+  /** The components with a change that someone still has to look at. */
+  inReview: ReadonlySet<string>
+  /** When a change to each component was last approved. */
+  changeDates: ReadonlyMap<string, string>
+}
+
+/** Describes every component of the run that shows the project as it is now. */
 export async function listComponents(
-  runs: readonly RunRecord[],
+  latest: RunRecord,
+  { inReview, changeDates }: ComponentNews,
   findPicture: FindPicture
 ): Promise<ComponentSummary[]> {
-  const latest = findMainRun(runs)
-
-  if (!latest) {
-    return []
-  }
-
-  const inReview = findComponentsInReview(runs)
-  const changeDates = findChangeDates(runs)
-
   return Promise.all(
     Object.entries(groupByComponent(latest)).map(([id, results]) =>
       summarizeComponent({
@@ -48,40 +46,42 @@ export async function listComponents(
   )
 }
 
+export interface ComponentHistory {
+  /** The newest review that still waits for a decision about it. */
+  openChange: ComponentDetails["openChange"]
+  changedAt: string | null
+  /** The approved changes to it, the newest first. */
+  approved: readonly ApprovedChange[]
+}
+
+/** Returns null when the run doesn't have the component. */
 export async function describeComponent(
-  runs: readonly RunRecord[],
+  latest: RunRecord,
   id: string,
+  { openChange, changedAt, approved }: ComponentHistory,
   findPicture: FindPicture
 ): Promise<ComponentDetails | null> {
-  const latest = findMainRun(runs)
-  const results = latest && groupByComponent(latest)[id]
+  const results = groupByComponent(latest)[id]
 
-  if (!latest || !results) {
+  if (!results) {
     return null
   }
 
-  const openRun = listWaitingRuns(runs).find((run) => findComponentsInReview([run]).has(id))
-  const openChange = openRun && listChangedStories(openRun).find(([first]) => first && describeStory(first).id === id)
-
-  const [summary, stories, versions] = await Promise.all([
-    summarizeComponent({
-      id,
-      results,
-      latest,
-      isInReview: Boolean(openRun),
-      changedAt: findChangeDates(runs).get(id) ?? null,
-      findPicture
-    }),
-    describeStories(latest, results, findPicture),
-    describeVersions(runs, id, findPicture)
+  const [summary, stories] = await Promise.all([
+    summarizeComponent({ id, results, latest, isInReview: openChange !== null, changedAt, findPicture }),
+    describeStories(latest, results, findPicture)
   ])
 
+  return { ...summary, modes: describeModes(latest), stories, versions: approved.map(describeVersion), openChange }
+}
+
+function describeVersion({ run, at, shot }: ApprovedChange): ComponentVersion {
   return {
-    ...summary,
-    modes: describeModes(latest),
-    stories,
-    versions,
-    openChange: openRun && openChange?.[0] ? { runId: openRun.id, changeId: openChange[0].storyId } : null
+    id: run.id,
+    title: titleOf(run),
+    author: run.author && describePerson(run.author),
+    approvedAt: at,
+    shot
   }
 }
 
@@ -133,91 +133,4 @@ async function describeStories(
       }
     })
   )
-}
-
-/** Lists the approved changes to a component, the newest first. */
-async function describeVersions(
-  runs: readonly RunRecord[],
-  id: string,
-  findPicture: FindPicture
-): Promise<ComponentVersion[]> {
-  const versions = runs
-    .flatMap((run) => {
-      const changed = run.results.find((result) => describeStory(result).id === id && isApprovedChange(result))
-
-      return changed ? [{ run, changed }] : []
-    })
-    .slice(0, MOST_VERSIONS)
-
-  return Promise.all(
-    versions.map(async ({ run, changed }) => {
-      const { shots } = await describeChange(run, [changed], findPicture)
-
-      return {
-        id: run.id,
-        title: titleOf(run),
-        author: run.author && describePerson(run.author),
-        approvedAt: run.review?.submittedAt ?? run.startedAt,
-        shot: shots[0]!
-      }
-    })
-  )
-}
-
-/** Finds when a change to each component was last approved. */
-function findChangeDates(runs: readonly RunRecord[]): Map<string, string> {
-  const dates = new Map<string, string>()
-
-  for (const run of runs.toReversed()) {
-    for (const result of run.results.filter(isApprovedChange)) {
-      dates.set(describeStory(result).id, run.review?.submittedAt ?? run.startedAt)
-    }
-  }
-
-  return dates
-}
-
-function isApprovedChange({ outcome, decisions }: StoryResult): boolean {
-  return outcome.status === "captured" && outcome.visual.status !== "unchanged" && decisions.image === "accepted"
-}
-
-/** Finds how a story looks once the decisions made so far are applied. A new story has only one picture to show. */
-function findApprovedImage(result: StoryResult): string | null {
-  const { baseline, outcome } = result
-
-  if (outcome.status !== "captured") {
-    return baseline?.image ?? null
-  }
-
-  return outcome.visual.status === "unchanged" || isApprovedChange(result)
-    ? outcome.visual.image
-    : (baseline?.image ?? outcome.visual.image)
-}
-
-export async function findApprovedPicture(
-  run: RunRecord,
-  result: StoryResult,
-  findPicture: FindPicture
-): Promise<Picture | null> {
-  const image = findApprovedImage(result)
-  const picture = image ? await findPicture(image, backgroundOf(run, result.mode)) : null
-
-  return picture && framePicture(picture, result, findChangedAreas(result))
-}
-
-function findComponentsInReview(runs: readonly RunRecord[]): Set<string> {
-  return new Set(listWaitingStories(runs).map(({ results }) => describeStory(results[0]!).id))
-}
-
-/** A story of one run, in every mode that it has. */
-export interface SavedStory {
-  run: RunRecord
-  results: readonly StoryResult[]
-}
-
-/** Lists the stories that someone still has to look at. The newest run comes first. */
-export function listWaitingStories(runs: readonly RunRecord[]): SavedStory[] {
-  return listWaitingRuns(runs)
-    .flatMap((run) => listChangedStories(run).map((results) => ({ run, results })))
-    .filter(({ run, results }) => results.some((result) => isChange(result) && findVerdict(run, result) === null))
 }

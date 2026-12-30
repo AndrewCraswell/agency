@@ -1,6 +1,14 @@
 import { runsIn } from "@better-apps/refracto/adapters/objectStorage"
-import type { Author, BeforeReview, RunAnswer, RunRecord, RunReview } from "@better-apps/refracto/contracts/runRecord"
+import type {
+  Author,
+  BeforeReview,
+  RunAnswer,
+  RunRecord,
+  RunReview,
+  StoryResult
+} from "@better-apps/refracto/contracts/runRecord"
 import { briefRun } from "@better-apps/refracto/review/local/briefRun"
+import { describeRunChanges } from "@better-apps/refracto/review/local/describeRunChanges"
 import { expect, it } from "vite-plus/test"
 import { fingerprintWith } from "./fingerprint.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
@@ -78,9 +86,19 @@ it("still shows people their own address, wherever a run names them", async () =
 
 it("does the same in what lists show of a run", async () => {
   const brief = await briefRun(full, async () => null)
+
+  const results = full.results.map((result): StoryResult => ({
+    ...result,
+    decisions: { image: "accepted", violations: null }
+  }))
+
+  const changes = await describeRunChanges({ ...full, results }, async () => null)
+  const approved = changes.flatMap((change) => change.approved ?? [])
+  const name = { id: brief.id, branch: brief.branch, title: brief.title, author: brief.author }
   const saved = JSON.stringify(brief)
   const named = EVERYONE.filter((name) => saved.includes(emailOf(name)))
   expect(named).toEqual(["author", "reviewer", "early", "answered"])
+  expect(approved).toHaveLength(1)
 
   for (const reader of ["gwen", ...named]) {
     const { hideInBriefs } = hidePeople({
@@ -89,8 +107,18 @@ it("does the same in what lists show of a run", async () => {
       fingerprint: fingerprintWith("only-for-this-test")
     })
 
-    const { find } = hideInBriefs({ find: async () => ({ briefs: [brief], next: null }) })
-    const text = JSON.stringify(await find(1))
+    const { find, listApproved } = hideInBriefs({
+      find: async () => ({ briefs: [brief], next: null }),
+      listApproved: async () => approved.map((change) => ({ run: name, ...change })),
+      listWaiting: async () => [],
+      listWaitingStories: async () => [],
+      findChangeDates: async () => new Map()
+    })
+
+    const history = await listApproved("button", 1)
+    const text = JSON.stringify([await find(1), history])
+
+    expect(history).toHaveLength(approved.length)
 
     expect(text).toContain(full.id)
     expect(named.filter((name) => text.includes(emailOf(name)))).toEqual(named.filter((name) => name === reader))

@@ -1,13 +1,14 @@
 import { runsIn } from "@better-apps/refracto/adapters/objectStorage"
-import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
+import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
 import { memoryObjects } from "@better-apps/refracto/fixtures/memoryObjects"
 import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import type { BriefFilter } from "@better-apps/refracto/review/briefStore"
-import { briefRun } from "@better-apps/refracto/review/local/briefRun"
+import { briefRun, toApprovedState } from "@better-apps/refracto/review/local/briefRun"
+import { describeRunChanges } from "@better-apps/refracto/review/local/describeRunChanges"
 import { expect, it, vi } from "vite-plus/test"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import { organizationRecords } from "./organizationRecords.ts"
-import { runRows, type BriefedRun } from "./runRows.ts"
+import { runRows, type BriefedRun, type RunRowsOptions } from "./runRows.ts"
 
 const idOf = (day: number) => new Date(Date.UTC(2026, 0, day)).toISOString().slice(0, 10)
 
@@ -37,21 +38,22 @@ async function openRows(changes: readonly Partial<RunRecord>[]) {
 
   const briefWithoutPictures = async (run: RunRecord): Promise<BriefedRun> => ({
     brief: await briefRun(run, async () => null),
+    changes: await describeRunChanges(toApprovedState(run), async () => null),
     missingPictures: []
   })
 
   const open = (brief = briefWithoutPictures, hasPicture = async (_hash: string) => false) =>
     runRows(database).open({ projectId, files, brief, hasPicture })
 
-  const { find } = open()
+  const rows = open()
 
   const findIds = async (limit: number, filter?: BriefFilter) => {
-    const { briefs, next } = await find(limit, filter)
+    const { briefs, next } = await rows.find(limit, filter)
 
     return { ids: briefs.map(({ id }) => id), next }
   }
 
-  return { files, readFile, find, findIds, open, records, projectId }
+  return { ...rows, files, readFile, findIds, open, records, projectId }
 }
 
 const many = (count: number, change: Partial<RunRecord> = {}) => Array.from({ length: count }, () => change)
@@ -126,6 +128,7 @@ it("reads a run again when a picture that was missing arrives, and not before", 
   const { find } = open(
     async (run) => ({
       brief: await briefRun(run, async () => null),
+      changes: [],
       missingPictures: run.id === idOf(1) && !stored.has("late") ? ["late"] : []
     }),
     async (hash) => stored.has(hash)
@@ -186,6 +189,7 @@ it("shows a run without its pictures when they would fill the row", async () => 
 
     return {
       brief: { ...shared, ownViews: { others: shared.view, byPerson: { ada: shared.view } } },
+      changes: [],
       missingPictures: []
     }
   })
@@ -201,4 +205,157 @@ it("keeps nothing of a project that is gone", async () => {
   await records.deleteProject(projectId)
 
   expect(await open().find(2)).toEqual({ briefs: [], next: idOf(1) })
+})
+
+const newStory = (storyId: string, change: Partial<StoryResult> = {}) =>
+  createResult({
+    key: `${storyId}/default`,
+    storyId,
+    name: storyId,
+    baseline: null,
+    outcome: {
+      status: "captured",
+      visual: { status: "new", image: storyId, previous: null },
+      accessibility: { status: "off" },
+      content: null
+    },
+    ...change
+  })
+
+const accepted = { image: "accepted", violations: null } as const
+const review = { reviewer: { name: "Kat", email: "kat@example.com" }, submittedAt: "2026-02-01", note: "" }
+
+it("forgets what a run changed once someone changes the run", async () => {
+  const { files, find, listWaiting, listWaitingStories, findChangeDates } = await openRows([
+    { results: [newStory("card--one"), newStory("card--two", { decisions: accepted }), newStory("tabs--one")] }
+  ])
+
+  await find(1)
+  expect(await listWaiting([idOf(1)])).toEqual([
+    { runId: idOf(1), componentId: "card", changeId: "card--one" },
+    { runId: idOf(1), componentId: "tabs", changeId: "tabs--one" }
+  ])
+  expect((await listWaitingStories([idOf(1)])).map(({ id }) => id)).toEqual(["card--one", "tabs--one"])
+
+  await files.updateRun(idOf(1), async (run) => ({
+    ...run,
+    review,
+    results: [newStory("card--one", { decisions: accepted })]
+  }))
+  await find(1)
+
+  expect(await listWaiting([idOf(1)])).toEqual([])
+  expect(await findChangeDates(["card", "tabs"])).toEqual(new Map([["card", "2026-02-01"]]))
+})
+
+it("finds the newest approved changes of a component among many runs", async () => {
+  const { find, renew, findChangeDates, listApproved } = await openRows([
+    ...many(12, { results: [newStory("card--one", { decisions: accepted })], review }),
+    { results: [newStory("card--one")] },
+    { onlyStories: ["card"], results: [newStory("card--one", { decisions: accepted })] }
+  ])
+
+  await find(10, { before: idOf(13) })
+  await renew(idOf(1))
+  await renew(idOf(14))
+  const approved = await listApproved("card", 20)
+
+  expect(approved.map(({ run }) => run.id)).toEqual([
+    ...Array.from({ length: 10 }, (_, day) => idOf(12 - day)),
+    idOf(1)
+  ])
+  expect(approved[0]).toMatchObject({ at: "2026-02-01", shot: { storyId: "card--one" } })
+  expect(await listApproved("card", 2)).toHaveLength(2)
+  expect(await listApproved("car", 2)).toEqual([])
+  expect(await findChangeDates(["card", "gone"])).toEqual(new Map([["card", "2026-02-01"]]))
+})
+
+it("keeps the changes of a run with thousands of stories in one component, or in as many", async () => {
+  const name = "x".repeat(300)
+
+  const { find, listWaiting, listWaitingStories } = await openRows([
+    { results: Array.from({ length: 2500 }, (_, index) => newStory(`card--${index}`, { name })) },
+    { results: Array.from({ length: 2500 }, (_, index) => newStory(`card${index}--one`, { name })) }
+  ])
+
+  await find(2)
+
+  expect(await listWaitingStories([idOf(1)])).toHaveLength(1000)
+  expect(await listWaiting([idOf(2)])).toHaveLength(2500)
+  expect(await listWaitingStories([idOf(2)])).toHaveLength(2500)
+})
+
+it("reads one run at a time, also when several lists need different ones", async () => {
+  let reading = 0
+  let mostAtOnce = 0
+
+  const { open } = await openRows(many(6))
+
+  const { find } = open(async (run) => {
+    reading += 1
+    mostAtOnce = Math.max(mostAtOnce, reading)
+    await new Promise((resolve) => setTimeout(resolve, 1))
+    reading -= 1
+
+    return { brief: await briefRun(run, async () => null), changes: [], missingPictures: [] }
+  })
+
+  const pages = await Promise.all([undefined, idOf(5), idOf(3)].map((before) => find(1, { before })))
+
+  expect(pages.flatMap(({ briefs }) => briefs.map(({ id }) => id))).toEqual([idOf(6), idOf(4), idOf(2)])
+  expect(mostAtOnce).toBe(1)
+})
+
+it("saves a run again when it changed while its row was made", async () => {
+  const { files, open } = await openRows([{ title: "Before" }])
+  const isRead = Promise.withResolvers<void>()
+  const canGoOn = Promise.withResolvers<void>()
+
+  const { find, renew } = open(async (run) => {
+    isRead.resolve()
+    await canGoOn.promise
+
+    return { brief: await briefRun(run, async () => null), changes: [], missingPictures: [] }
+  })
+
+  const list = find(1)
+  await isRead.promise
+  await files.updateRun(idOf(1), async (run) => ({ ...run, title: "After" }))
+  const renewed = renew(idOf(1))
+  canGoOn.resolve()
+  await Promise.all([list, renewed])
+
+  const { find: findSaved } = open(async () => {
+    throw new Error("The row is old.")
+  })
+
+  expect((await findSaved(1)).briefs[0]?.title).toBe("After")
+})
+
+it("finds a picture that arrives behind many that stay missing", async () => {
+  const { open } = await openRows(many(1))
+  const missingPictures = Array.from({ length: 200 }, (_, index) => `picture-${index}`)
+  let hasArrived = false
+
+  const makeRow = vi.fn<RunRowsOptions["brief"]>(async (run) => ({
+    brief: await briefRun(run, async () => null),
+    changes: [],
+    missingPictures: hasArrived ? [] : missingPictures
+  }))
+
+  const hasPicture = vi.fn<RunRowsOptions["hasPicture"]>(async (hash) => hasArrived && hash === "picture-170")
+  const random = vi.spyOn(Math, "random").mockReturnValue(0)
+  const { find } = open(makeRow, hasPicture)
+  await find(1)
+  hasArrived = true
+  await find(1)
+  expect(makeRow).toHaveBeenCalledTimes(1)
+
+  random.mockReturnValue(0.8)
+  hasPicture.mockClear()
+  await find(1)
+  random.mockRestore()
+
+  expect(hasPicture).toHaveBeenCalledTimes(50)
+  expect(makeRow).toHaveBeenCalledTimes(2)
 })

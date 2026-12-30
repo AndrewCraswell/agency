@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Keep what each run changes in a component in the database, so that the Library, the Accessibility page, and the search read one run. It needs a new table, from migration 0010.",
+  "packageName": "@better-apps/refracto-cloudflare",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

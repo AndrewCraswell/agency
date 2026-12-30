@@ -1,15 +1,14 @@
 import { groupBy, minBy, uniq } from "es-toolkit"
 import type { RunRecord } from "../../contracts/runRecord.ts"
-import { isOnMain } from "../../engine/mainBranch.ts"
+import type { RunBrief } from "../briefStore.ts"
 import type { AccessibilityOverview, IssueLevel, OpenIssue, Problem } from "../model.ts"
 import { isOpenIssue } from "../verdicts.ts"
 import { describeChange, listChangedStories } from "./describeChanges.ts"
 import { describeLevel, describeStandard } from "./describeIssues.ts"
 import { backgroundOf } from "./describeMode.ts"
-import { titleOf } from "./describeRun.ts"
 import { describeStory } from "./describeStory.ts"
-import { countOpenIssues, findMainRun, findOpenViolations, type OpenViolation } from "./findOpenViolations.ts"
-import { listWaitingRuns } from "./findReplacedRuns.ts"
+import { findOpenViolations, type OpenViolation } from "./findOpenViolations.ts"
+import { isWaiting } from "./findReplacedRuns.ts"
 import { framePicture } from "./frameContent.ts"
 import type { FindPicture } from "./pictures.ts"
 import { describeRule } from "./rules.ts"
@@ -20,35 +19,20 @@ const FEATURED_COUNT = 4
 
 const LEVEL_ORDER: Record<IssueLevel, number> = { Critical: 0, Serious: 1, Moderate: 2 }
 
-export async function describeAccessibility(
-  runs: readonly RunRecord[],
-  now: Date,
-  findPicture: FindPicture
-): Promise<AccessibilityOverview> {
-  const run = findMainRun(runs)
-
-  if (!run) {
-    return { problems: [], featuredIssueIds: [], openByWeek: [], stopped: null }
-  }
-
+/** Lists the open issues of the run that shows the project as it is now, by the rule that they break. */
+export async function describeProblems(run: RunRecord, findPicture: FindPicture): Promise<readonly Problem[]> {
   const byRule = Object.values(groupBy(findOpenViolations(run), ({ violation }) => violation.rule))
 
-  const [described, stopped] = await Promise.all([
-    Promise.all(byRule.map((violations) => describeProblem(run, violations, findPicture))),
-    describeStopped(runs, findPicture)
-  ])
+  const problems = await Promise.all(byRule.map((violations) => describeProblem(run, violations, findPicture)))
 
-  const problems = described
+  return problems
     .filter(({ issues }) => issues.length > 0)
     .toSorted((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || b.issues.length - a.issues.length)
-
-  return {
-    problems,
-    featuredIssueIds: problems[0]?.issues.slice(0, FEATURED_COUNT).map(({ id }) => id) ?? [],
-    openByWeek: countByWeek(runs, now),
-    stopped
-  }
 }
+
+/** The issues whose pictures introduce the first problem. */
+export const pickFeatured = ([first]: readonly Problem[]): AccessibilityOverview["featuredIssueIds"] =>
+  first?.issues.slice(0, FEATURED_COUNT).map(({ id }) => id) ?? []
 
 async function describeProblem(
   run: RunRecord,
@@ -116,43 +100,43 @@ async function describeOpenIssue(
 }
 
 /** Counts what was open on the main branch at the end of each week, starting with the first week that has a run. */
-function countByWeek(runs: readonly RunRecord[], now: Date): AccessibilityOverview["openByWeek"] {
-  const history = runs.filter(isOnMain)
-  const weeks = Array.from({ length: WEEKS_SHOWN }, (_, index) => now.getTime() - (WEEKS_SHOWN - 1 - index) * WEEK_MS)
+export async function countByWeek(
+  now: Date,
+  findNewestBefore: (end: Date) => Promise<Pick<RunBrief, "openIssueCount"> | null>
+): Promise<AccessibilityOverview["openByWeek"]> {
+  const ends = Array.from(
+    { length: WEEKS_SHOWN },
+    (_, index) => new Date(now.getTime() - (WEEKS_SHOWN - 1 - index) * WEEK_MS)
+  )
 
-  return weeks.flatMap((end) => {
-    const latest = history.find(({ startedAt }) => Date.parse(startedAt) <= end)
+  const weeks = await Promise.all(
+    ends.map(async (end) => {
+      const latest = await findNewestBefore(end)
 
-    return latest ? [{ week: new Date(end).toISOString(), count: countOpenIssues(latest) }] : []
-  })
+      return latest ? [{ week: end.toISOString(), count: latest.openIssueCount }] : []
+    })
+  )
+
+  return weeks.flat()
 }
 
-/** Finds the newest review that holds back a new problem. */
-async function describeStopped(
-  runs: readonly RunRecord[],
-  findPicture: FindPicture
-): Promise<AccessibilityOverview["stopped"]> {
-  for (const run of listWaitingRuns(runs)) {
-    const stories = listChangedStories(run).filter((results) =>
-      results.every(({ decisions }) => decisions.violations === null)
-    )
+/** Finds the new issues that a run holds back while it waits for a review. */
+export async function describeStopped(run: RunRecord, findPicture: FindPicture): Promise<RunBrief["stopped"]> {
+  const stories = isWaiting(run)
+    ? listChangedStories(run).filter((results) => results.every(({ decisions }) => decisions.violations === null))
+    : []
 
-    const changes = await Promise.all(stories.map((results) => describeChange(run, results, findPicture)))
-    const stopped = changes.filter(({ issues }) => issues.some(isOpenIssue))
-    const shot = stopped[0]?.shots.find(({ after }) => after)
+  const changes = await Promise.all(stories.map((results) => describeChange(run, results, findPicture)))
+  const stopped = changes.filter(({ issues }) => issues.some(isOpenIssue))
+  const shot = stopped[0]?.shots.find(({ after }) => after)
 
-    if (stopped[0] && shot?.after) {
-      return {
+  return stopped[0] && shot?.after
+    ? {
         count: stopped.flatMap(({ issues }) => issues.filter(isOpenIssue)).length,
-        runId: run.id,
-        runTitle: titleOf(run),
         changeId: stopped[0].id,
         kind: stopped[0].kind,
         picture: shot.after,
         boxes: stopped[0].issues.flatMap(({ boxes }) => boxes[shot.id] ?? []).slice(0, 1)
       }
-    }
-  }
-
-  return null
+    : null
 }

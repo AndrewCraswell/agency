@@ -31,7 +31,10 @@ const PREVIEW_SIZE = 4
 const SAMPLE_SIZE = 3
 
 /** Everything about a run that no decision changes. */
-type ListedRun = Omit<RunBrief, "approvals" | "decisionCommits" | "ownViews" | "view">
+type ListedRun = Omit<
+  RunBrief,
+  "approvals" | "decisionCommits" | "firstPictures" | "openIssueCount" | "ownViews" | "stopped" | "view"
+>
 
 /** Describes a run for a list. It reads only the pictures that a list shows. */
 export async function summarizeForReview(

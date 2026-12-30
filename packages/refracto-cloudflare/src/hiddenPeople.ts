@@ -67,14 +67,20 @@ export function hidePeople({ projectId, email, fingerprint }: HiddenPeopleOption
   })
 
   async function hideInBrief(brief: RunBrief): Promise<RunBrief> {
-    const { answers, approvals, author, review } = brief
+    const { answers, approvals, author, firstPictures, review } = brief
 
     return {
       ...brief,
       author: author && (await hide(author)),
       review: review && (await hideReviewer(review)),
       approvals: await Promise.all(approvals.map(hideReviewer)),
-      ...(answers && { answers: await Promise.all(answers.map(hideReviewer)) })
+      ...(answers && { answers: await Promise.all(answers.map(hideReviewer)) }),
+      ...(firstPictures && {
+        firstPictures: {
+          ...firstPictures,
+          approval: firstPictures.approval && (await hideReviewer(firstPictures.approval))
+        }
+      })
     }
   }
 
@@ -84,7 +90,18 @@ export function hidePeople({ projectId, email, fingerprint }: HiddenPeopleOption
   return {
     hide,
     /** Finds the same runs, without the addresses. */
-    hideInBriefs: ({ find }: BriefStore): BriefStore => ({
+    hideInBriefs: ({ find, listApproved, ...rest }: BriefStore): BriefStore => ({
+      ...rest,
+      async listApproved(componentId, limit) {
+        const found = await listApproved(componentId, limit)
+
+        return Promise.all(
+          found.map(async ({ run, ...change }) => ({
+            ...change,
+            run: { ...run, author: run.author && (await hide(run.author)) }
+          }))
+        )
+      },
       async find(limit, filter) {
         if (filter?.author !== undefined && isHiddenAddress(filter.author)) {
           return { briefs: [], next: null }

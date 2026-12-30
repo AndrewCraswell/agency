@@ -10,7 +10,7 @@ type SearchedRun = Pick<RunRecord, "author" | "branch" | "commit" | "id" | "only
 const MOST_READ = 30
 const READ_AT_ONCE = 10
 
-interface Runs extends BriefStore {
+interface Runs extends Pick<BriefStore, "find"> {
   describe(this: void, briefs: readonly RunBrief[]): Promise<readonly RunSummary[]>
   /** Saves which of these runs ended with their pull request, and says whether that changed any. */
   correct(this: void, runs: readonly RunSummary[]): Promise<boolean>

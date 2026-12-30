@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Open the Library, the Accessibility page, a component, and the search by reading one run instead of the newest 30. The history of a component and the weekly number of issues now go back further than those runs.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

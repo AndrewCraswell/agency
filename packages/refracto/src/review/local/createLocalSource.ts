@@ -1,5 +1,5 @@
 import path from "node:path"
-import { filterAsync, omit, once, orderBy, uniq } from "es-toolkit"
+import { filterAsync, omit, once, orderBy, pick, uniq } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../../checks.ts"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
@@ -23,13 +23,13 @@ import {
   saveFlakyMark,
   saveReview,
   takeReviewBack,
-  withoutHeldApprovals,
   type Checkout,
   type ReviewDecision
 } from "../../engine/decisions.ts"
 import { isFirstRun } from "../../engine/firstRun.ts"
 import { passes, summarizeRun } from "../../engine/gate.ts"
 import { rehearse } from "../../engine/rehearse.ts"
+import { createRunId } from "../../engine/runParts.ts"
 import type { BriefStore, RunBrief } from "../briefStore.ts"
 import { ClosedRunError } from "../closedRunError.ts"
 import type { CommentStore, DiscussedRun } from "../commentStore.ts"
@@ -48,9 +48,10 @@ import { findProjects } from "../projects.ts"
 import { ReplacedRunError } from "../replacedRunError.ts"
 import type { AskedReviewer, ReviewedRun, ReviewerStore } from "../reviewerStore.ts"
 import type { ReviewSource, SavedRun } from "../source.ts"
-import { briefRun, briefsOf, pickView } from "./briefRun.ts"
-import { describeAccessibility } from "./describeAccessibility.ts"
-import { describeComponent, listComponents } from "./describeComponents.ts"
+import { pickView, toApprovedState } from "./briefRun.ts"
+import { briefsOf } from "./briefsOf.ts"
+import { countByWeek, describeProblems, pickFeatured } from "./describeAccessibility.ts"
+import { describeComponent, groupByComponent, listComponents } from "./describeComponents.ts"
 import { describeOwnProject } from "./describeOwnProject.ts"
 import { describePerson } from "./describePerson.ts"
 import { describeProjectModes } from "./describeProjectModes.ts"
@@ -60,10 +61,9 @@ import { describeRun, summarizeForReview, summarizeView, titleOf } from "./descr
 import { describeStartedRun, isCapturing, isRecent } from "./describeStartedRun.ts"
 import { describeStories } from "./describeStories.ts"
 import { describeStory } from "./describeStory.ts"
-import { findMainRun } from "./findOpenViolations.ts"
-import { findReplacedRuns, isUnanswered } from "./findReplacedRuns.ts"
+import { findReplacedRuns, isUnanswered, listWaitingRuns } from "./findReplacedRuns.ts"
 import { findRuns, matches } from "./findRuns.ts"
-import { listFullRuns } from "./listFullRuns.ts"
+import { findMainRun, findNewestOnMain, listBriefs } from "./listBriefs.ts"
 import { listPastApprovers } from "./listPastApprovers.ts"
 import { createPictureFinder } from "./pictures.ts"
 import { showOwnDecisions, viewRunAs } from "./showOwnDecisions.ts"
@@ -78,6 +78,12 @@ const MOST_APPROVERS = 3
 
 /** Usually the first one of them has already replaced the run. */
 const NEWER_AT_ONCE = 10
+
+/** How many approved changes the page of a component shows. */
+const MOST_VERSIONS = 20
+
+/** For a list that only shows what the components look like. */
+const NO_NEWS = { inReview: new Set<string>(), changeDates: new Map<string, string>() }
 
 /** More than a team captures at the same time. */
 const MOST_STARTED_RUNS = 20
@@ -129,38 +135,19 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
   const { find: findPicture, learnSizes } = createPictureFinder(blobs, address)
 
-  const loadRuns = async () => {
-    const runs = await listFullRuns(records, mostRuns)
-    runs.forEach(learnSizes)
-
-    return runs
-  }
-
   const briefs =
     options.briefs ??
     briefsOf({
-      list: (limit, filter) => records.listRuns(limit, filter),
-      async brief(run) {
-        learnSizes(run)
+      findPicture,
+      async list(limit, filter) {
+        const runs = await records.listRuns(limit, filter)
+        runs.forEach(learnSizes)
 
-        return briefRun(run, findPicture)
+        return runs
       }
     })
 
-  /** The newest runs of every story, without their results. */
-  async function listBriefs(): Promise<readonly RunBrief[]> {
-    const page = await briefs.find(mostRuns)
-    const found = [...page.briefs]
-    let { next } = page
-
-    while (next !== null && found.length < mostRuns) {
-      const further = await briefs.find(mostRuns - found.length, { before: next })
-      found.push(...further.briefs)
-      next = further.next
-    }
-
-    return found
-  }
+  const listNewest = () => listBriefs(briefs, mostRuns)
 
   /** The rest of the dashboard knows the person who is looking by another ID. */
   const toAccount = (id: string) => (id === me.id && reviewers ? reviewers.myId : id)
@@ -214,11 +201,6 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const summarize = async (run: RunRecord, reviewing?: Reviewing) =>
     summarizeForReview(showMine(run), me, findPicture, reviewing ?? (await readReviewing([run])).get(run.id))
 
-  const toApprovedState = (runs: readonly RunRecord[]) =>
-    runs.map((run) => ({ ...run, results: run.results.map(withoutHeldApprovals) }))
-
-  const loadApprovedState = async () => toApprovedState(await loadRuns())
-
   async function describeStorybook(
     run: Pick<RunRecord, "id" | "branch">,
     startedRun?: StartedRun
@@ -261,35 +243,63 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return summaries.map((run) => (replaced.has(run.id) ? { ...run, outcome: "replaced" as const } : run))
   }
 
-  /** Reads the run that shows the project as it is now. */
+  /** Reads the run that shows the project as it is now. An approval that waits for someone else doesn't count yet. */
   async function loadMainRun(runs: readonly RunBrief[]): Promise<RunRecord | null> {
-    const main = findMainRun(runs)
+    const main = await findMainRun(briefs, runs)
+    const run = main ? await findRun(main.id) : null
 
-    return main ? findRun(main.id) : null
+    return run && toApprovedState(run)
   }
+
+  const listWaitingIds = (runs: readonly RunBrief[]) => listWaitingRuns(runs).map(({ id }) => id)
+
+  async function listAllComponents(runs: readonly RunBrief[], main: RunRecord | null) {
+    if (!main) {
+      return []
+    }
+
+    const [waiting, changeDates] = await Promise.all([
+      briefs.listWaiting(listWaitingIds(runs)),
+      briefs.findChangeDates(Object.keys(groupByComponent(main)))
+    ])
+
+    return listComponents(
+      main,
+      { inReview: new Set(waiting.map(({ componentId }) => componentId)), changeDates },
+      findPicture
+    )
+  }
+
+  /** How many issues were open at the end of each week. It looks further back than the list of runs. */
+  const countOpenByWeek = () =>
+    countByWeek(new Date(), (end) => findNewestOnMain(briefs, createRunId(new Date(end.getTime() + 1))))
 
   /** What a list of projects shows. It reads only one whole run. */
   async function describeProject() {
-    const newest = await listBriefs()
+    const newest = await listNewest()
     const [runs, main] = await Promise.all([describeRuns(newest), loadMainRun(newest)])
-    const components = await listComponents(toApprovedState(main ? [main] : []), findPicture)
+    const components = main ? await listComponents(main, NO_NEWS, findPicture) : []
 
     return describeOwnProject({ name: project, storyCount: countStories(main), runs, components })
   }
 
-  /** Everything that a search can find. It reads the whole runs only once. */
+  /** Everything that a search can find. It reads only one whole run. */
   async function describeEverything() {
-    const saved = await loadRuns()
-    const approved = toApprovedState(saved)
+    const newest = await listNewest()
+    const main = await loadMainRun(newest)
 
-    const [runs, components] = await Promise.all([
-      listBriefs().then(describeRuns),
-      listComponents(approved, findPicture)
+    const [runs, components, waiting] = await Promise.all([
+      describeRuns(newest),
+      listAllComponents(newest, main),
+      briefs.listWaitingStories(listWaitingIds(newest))
     ])
 
-    const storyCount = countStories(findMainRun(saved) ?? null)
-
-    return { approved, runs, components, own: describeOwnProject({ name: project, storyCount, runs, components }) }
+    return {
+      runs,
+      components,
+      stories: describeStories(main, waiting, findPicture),
+      own: describeOwnProject({ name: project, storyCount: countStories(main), runs, components })
+    }
   }
 
   /** The newest run of the same branch, when it replaced this one. A run of named stories is only about those, so it stays. */
@@ -514,7 +524,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     loadProjectDetails: async () => notImplemented("projectDetails"),
     updateProject: async () => notImplemented("projectDetails"),
     async loadProject() {
-      const run = await loadMainRun(await listBriefs())
+      const run = await loadMainRun(await listNewest())
       const results = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []
 
       return {
@@ -531,22 +541,22 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       }
     },
     async loadSearchable() {
-      const { approved, runs, components, own } = await describeEverything()
+      const { runs, components, stories, own } = await describeEverything()
 
       return {
         projects: [{ project: own, teams: [], organization: null }],
         teams: [],
         runs,
         components,
-        ...describeStories(approved, findPicture)
+        ...stories
       }
     },
-    listRuns: async () => describeRuns(await listBriefs()),
+    listRuns: async () => describeRuns(await listNewest()),
     loadRun,
     async findRuns(search) {
       const newest = new Map<string, Promise<RunBrief | undefined>>()
 
-      const findNewest = async (branch: string) => (await briefs.find(1, { branch })).briefs[0]
+      const findNewest = async (branch: string) => (await listBriefs(briefs, 1, { branch }))[0]
 
       /** A search can go back further than the list of runs, so the branch says which run is its newest. */
       async function correctOutcome(summary: RunSummary): Promise<RunSummary> {
@@ -599,17 +609,57 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       )
     },
     async listComponents() {
-      return listComponents(await loadApprovedState(), findPicture)
+      const newest = await listNewest()
+
+      return listAllComponents(newest, await loadMainRun(newest))
     },
     async loadComponent(id) {
-      return describeComponent(await loadApprovedState(), id, findPicture)
+      const newest = await listNewest()
+
+      const [main, waiting, changeDates, approved] = await Promise.all([
+        loadMainRun(newest),
+        briefs.listWaiting(listWaitingIds(newest)),
+        briefs.findChangeDates([id]),
+        briefs.listApproved(id, MOST_VERSIONS)
+      ])
+
+      const open = waiting.find(({ componentId }) => componentId === id)
+
+      return (
+        main &&
+        describeComponent(
+          main,
+          id,
+          {
+            openChange: open ? pick(open, ["runId", "changeId"]) : null,
+            changedAt: changeDates.get(id) ?? null,
+            approved
+          },
+          findPicture
+        )
+      )
     },
     async loadAccessibility() {
-      return describeAccessibility(await loadApprovedState(), new Date(), findPicture)
+      const newest = await listNewest()
+      const main = await loadMainRun(newest)
+
+      if (!main) {
+        return { problems: [], featuredIssueIds: [], openByWeek: [], stopped: null }
+      }
+
+      const [problems, openByWeek] = await Promise.all([describeProblems(main, findPicture), countOpenByWeek()])
+      const holding = listWaitingRuns(newest).find(({ stopped }) => stopped)
+
+      return {
+        problems,
+        featuredIssueIds: pickFeatured(problems),
+        openByWeek,
+        stopped: holding?.stopped ? { ...holding.stopped, runId: holding.id, runTitle: titleOf(holding) } : null
+      }
     },
     listTeam: async () => notImplemented("team"),
     async listApprovers() {
-      const approvals = (await listBriefs()).flatMap((run) => run.approvals)
+      const approvals = (await listNewest()).flatMap((run) => run.approvals)
       const approvers = listPastApprovers(approvals, me)
       const current = (await options.keepApprovers?.(approvers)) ?? approvers
 

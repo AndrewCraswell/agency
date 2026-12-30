@@ -50,16 +50,16 @@ async function tryToCorrect(states: StateStore, readFiles: () => Promise<SavedSt
 }
 
 /** Calls `onChange` after each change to a run, before the change counts as done. */
-export function watchRuns<Store extends RunStore>(runs: Store, onChange: () => Promise<void>): Store {
+export function watchRuns<Store extends RunStore>(runs: Store, onChange: (id: string) => Promise<void>): Store {
   return {
     ...runs,
     async saveRun(run) {
       await runs.saveRun(run)
-      await onChange()
+      await onChange(run.id)
     },
     async updateRun(id, change) {
       const changed = await runs.updateRun(id, change)
-      await onChange()
+      await onChange(id)
 
       return changed
     }
