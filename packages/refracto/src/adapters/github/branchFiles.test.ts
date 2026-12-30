@@ -92,6 +92,20 @@ it("reads all of a file that GitHub cuts off", async () => {
   expect(await files.read((await files.findNewestCommit(BRANCH))!, [...contents.keys()])).toEqual(["all of it", "all"])
 })
 
+it("doesn't take a list that GitHub cuts off for the whole folder", async () => {
+  const files = githubBranchFiles((await startFakeGithub(fakeGit([BRANCH], { mostNames: 2 }))).options)
+
+  async function add(...paths: readonly string[]) {
+    const parent = (await files.findNewestCommit(BRANCH))!
+    await files.commit({ branch: BRANCH, parent, files: new Map(paths.map((path) => [path, ""])), message: "Approve" })
+
+    return files.list((await files.findNewestCommit(BRANCH))!, "linux")
+  }
+
+  expect(await add("linux/a.json", "linux/b.json")).toEqual(["a.json", "b.json"])
+  await expect(add("linux/c.json")).rejects.toThrow("GitHub didn't send all the files in linux")
+})
+
 it("doesn't take a commit that GitHub can't find for one without files", async () => {
   const files = githubBranchFiles((await startFakeGithub()).options)
 

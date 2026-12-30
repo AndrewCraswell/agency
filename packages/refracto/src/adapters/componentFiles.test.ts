@@ -18,7 +18,10 @@ it("never gives two components names that a system takes for the same one", () =
     "a-b",
     "../a",
     "x".repeat(65),
-    "x".repeat(66)
+    "x".repeat(66),
+    "con",
+    // They are called the same as the files of others with a hash.
+    ...["con", "Button"].map((component) => nameComponentFile(`${component}--one/default`).replace(".json", ""))
   ]
 
   const names = components.map((component) => nameComponentFile(`${component}--one/default`))
@@ -32,6 +35,7 @@ it("only uses names that Windows can open", () => {
     "nul",
     "com1",
     "LPT9",
+    "com¹",
     "a:b",
     "a/b",
     "..",
@@ -41,8 +45,9 @@ it("only uses names that Windows can open", () => {
   ]) {
     const name = nameComponentFile(`${component}--one/default`)
 
-    expect(name).toMatch(/^[\p{Ll}\p{Lo}\d_-]*(?:\.[0-9a-f]{10})?\.json$/u)
+    expect(name).toMatch(/^[\p{Ll}\p{Lo}\p{N}_-]+\.json$/u)
     expect(name.length).toBeLessThanOrEqual(69)
-    expect(name).not.toMatch(/^(?:con|nul|com\d|lpt\d)\.json$/)
+    // Windows only looks at what comes before the first dot.
+    expect(name).not.toMatch(/^(?:con|nul|com[\d¹]|lpt\d)\./)
   }
 })

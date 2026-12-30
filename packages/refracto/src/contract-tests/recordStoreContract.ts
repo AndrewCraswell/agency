@@ -250,6 +250,16 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
         "oldest"
       ])
       expect(await store.findPreviousBaselines(linux)).toEqual([])
+
+      // It stays the oldest, also once everything from its first day is gone.
+      vi.setSystemTime(new Date(2026, 0, 4))
+      await store.updateBaselines(oldest, [{ key: "card/default", from: null, to: entry }])
+      await store.updateBaselines(oldest, [{ key: "button/default", from: { ...entry, image: "oldest" }, to: null }])
+
+      expect((await store.findPreviousBaselines(upgraded)).map(({ environment }) => environment.id)).toEqual([
+        scope.environment.id,
+        "oldest"
+      ])
     })
   })
 }

@@ -32,9 +32,9 @@ interface GitCommit {
 
 /**
  * Stands in for the part of GitHub that keeps files. Each branch starts with a commit that has no files. Texts with more
- * than `mostCharacters` are cut off in a list of files, as GitHub does.
+ * than `mostCharacters` are cut off in a list of files, and folders after `mostNames`, as GitHub does.
  */
-export function fakeGit(branches: readonly string[], { mostCharacters = 500_000 } = {}) {
+export function fakeGit(branches: readonly string[], { mostCharacters = 500_000, mostNames = 100_000 } = {}) {
   const trees = new Map<string, ReadonlyMap<string, string>>([["tree-start", new Map()]])
   const commits = new Map<string, GitCommit>([[START, { tree: "tree-start", parent: null, message: "Start" }]])
   const newest = new Map(branches.map((branch) => [branch, START]))
@@ -131,7 +131,13 @@ export function fakeGit(branches: readonly string[], { mostCharacters = 500_000 
         const names = listNames([...(filesOf(commit)?.keys() ?? [])], folder)
 
         return names.length > 0
-          ? answerWith(200, { tree: names.toSorted().map((name) => ({ path: name })) })
+          ? answerWith(200, {
+              truncated: names.length > mostNames,
+              tree: names
+                .toSorted()
+                .slice(0, mostNames)
+                .map((name) => ({ path: name }))
+            })
           : notFound()
       }
 

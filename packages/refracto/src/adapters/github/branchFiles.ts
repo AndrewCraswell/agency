@@ -15,7 +15,7 @@ const MOST_CHARACTERS = 1_000_000
 const refSchema = z.object({ object: z.object({ sha: z.string() }) })
 const createdSchema = z.object({ sha: z.string() })
 const commitSchema = z.object({ tree: createdSchema })
-const folderSchema = z.object({ tree: z.array(z.object({ path: z.string() })) })
+const folderSchema = z.object({ truncated: z.boolean(), tree: z.array(z.object({ path: z.string() })) })
 
 /** Reads and commits files through GitHub. */
 export function githubBranchFiles(options: GithubApiOptions): BranchFiles {
@@ -70,7 +70,14 @@ export function githubBranchFiles(options: GithubApiOptions): BranchFiles {
 
       await checkAnswer(response)
 
-      return folderSchema.parse(await response.json()).tree.map(({ path }) => path)
+      const { truncated, tree } = folderSchema.parse(await response.json())
+
+      // Everything that the missing files have would count as never approved. GitHub has no way to ask for the rest.
+      if (truncated) {
+        throw new Error(`GitHub didn't send all the files in ${folder}, because there are too many.`)
+      }
+
+      return tree.map(({ path }) => path)
     },
     read: (commit, paths) => readTexts(options, commit, paths),
     async commit(change) {

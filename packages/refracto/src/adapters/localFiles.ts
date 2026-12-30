@@ -171,9 +171,10 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
       const folder = path.join(baselines, environment.id)
 
       await withFileLock(folder, async () => {
-        const files = await changeComponentFiles(environment, changes, (names) =>
-          Promise.all(names.map((name) => readText(path.join(folder, name))))
-        )
+        const files = await changeComponentFiles(environment, changes, {
+          list: () => listFolder(folder),
+          read: (names) => Promise.all(names.map((name) => readText(path.join(folder, name))))
+        })
 
         await writeBaselines(folder, files)
       })

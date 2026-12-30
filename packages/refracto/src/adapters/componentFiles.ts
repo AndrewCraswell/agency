@@ -8,8 +8,18 @@ const MOST_CHARACTERS = 64
 const SHORT_NAME = 40
 const SHORT_HASH = 10
 
-/** Windows doesn't allow these names, whatever the ending is. */
+/** Windows doesn't allow these names, whatever comes after the first dot. */
 const RESERVED = /^(?:aux|con|nul|prn|com\d|lpt\d)$/
+
+/** A component can really be called that. Without a hash of its own, it could share the file of another component. */
+const HASHED = new RegExp(`-[0-9a-f]{${SHORT_HASH}}$`)
+
+/** Reads the files of one environment. */
+export interface ComponentFiles {
+  list(this: void): Promise<readonly string[]>
+  /** Returns the content of files in the order of their names, with null for one that doesn't exist. */
+  read(this: void, names: readonly string[]): Promise<readonly (string | null)[]>
+}
 
 /** A file of baselines, as it was and as it has to be. `null` means that there is no file. */
 export interface ChangedFile {
@@ -20,13 +30,18 @@ export interface ChangedFile {
 
 /**
  * Names the file that has a component's baselines in every mode, such as `forms-button.json`. Names that a system could
- * refuse or confuse with another one, such as those with capital letters, get a hash.
+ * refuse or confuse with another one, such as those with capital letters, end in a hash.
  */
 export function nameComponentFile(key: string): string {
   // A key starts with the story's ID.
   const component = findComponentId(key.split("/")[0]!)
 
-  if (/^[a-z0-9_-]+$/.test(component) && component.length <= MOST_CHARACTERS && !RESERVED.test(component)) {
+  if (
+    /^[a-z0-9_-]+$/.test(component) &&
+    component.length <= MOST_CHARACTERS &&
+    !RESERVED.test(component) &&
+    !HASHED.test(component)
+  ) {
     return `${component}.json`
   }
 
@@ -35,29 +50,49 @@ export function nameComponentFile(key: string): string {
     .toLowerCase()
     .replaceAll(/[^\p{L}\p{N}_-]+/gu, "-")
 
-  return `${Array.from(readable).slice(0, SHORT_NAME).join("")}.${hashBytes(component).slice(0, SHORT_HASH)}.json`
+  return `${Array.from(readable).slice(0, SHORT_NAME).join("")}-${hashBytes(component).slice(0, SHORT_HASH)}.json`
 }
 
 export const nameComponentFiles = (keys: readonly string[]): string[] => [...new Set(keys.map(nameComponentFile))]
 
 /**
- * Applies every change to the files of its component, or none. `read` gets the content of files in the order of their
- * names. A file that has nothing left has to go.
+ * Applies every change to the files of its component, or none. A file that has nothing left has to go. Leaves out files
+ * that stay as they are, because GitHub refuses to delete one that doesn't exist.
  */
 export async function changeComponentFiles(
   environment: CaptureEnvironment,
   changes: readonly BaselineChange[],
-  read: (names: readonly string[]) => Promise<readonly (string | null)[]>
+  files: ComponentFiles
 ): Promise<ChangedFile[]> {
   const byName = Map.groupBy(changes, ({ key }) => nameComponentFile(key))
-  const texts = await read([...byName.keys()])
+  const names = [...byName.keys()]
+  const texts = await files.read(names)
+  const manifests = names.map((name, index) => parseOptional(texts[index], name))
+  const isAnyNew = manifests.includes(null)
+  const known = manifests.find((manifest) => manifest !== null) ?? (isAnyNew ? await readFirst(files) : null)
+  const createdAt = known?.createdAt ?? new Date().toISOString()
 
-  return Array.from(byName, ([name, own], index) => {
+  return names.flatMap((name, index) => {
     const before = texts[index] ?? null
-    const manifest = changeManifest(before === null ? null : parseManifest(before, name), environment, own)
+    const current = manifests[index] ?? { environment, createdAt, entries: {} }
+    const manifest = changeManifest(current, environment, byName.get(name)!)
+    const after = Object.keys(manifest.entries).length > 0 ? formatManifest(manifest) : null
 
-    return { name, before, after: Object.keys(manifest.entries).length > 0 ? formatManifest(manifest) : null }
+    return before === after ? [] : [{ name, before, after }]
   })
+}
+
+const parseOptional = (text: string | null | undefined, name: string) =>
+  text === null || text === undefined ? null : parseManifest(text, name)
+
+/**
+ * Reads any file of the environment. All of them say when its first picture was approved. A new file has to say the same,
+ * because the newest of the earlier environments is found by that.
+ */
+async function readFirst(files: ComponentFiles): Promise<BaselineManifest | null> {
+  const name = (await files.list()).find((file) => file.endsWith(".json"))
+
+  return name === undefined ? null : parseOptional((await files.read([name]))[0], name)
 }
 
 /** Puts the files of one environment together. Returns null if there are none. */

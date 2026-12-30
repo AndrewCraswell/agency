@@ -58,6 +58,15 @@ export function testBranchFiles(name: string, createFiles: () => Promise<BranchF
       expect(await files.read(before, paths)).toEqual(["first", "second", null, "Read me"])
     })
 
+    it("refuses to delete a file that isn't there, and saves nothing", async () => {
+      const files = await createFiles()
+      await commit(files, { [ONE]: "first" })
+      const before = await findNewest(files)
+
+      await expect(commit(files, { [ONE]: "changed", [TWO]: null })).rejects.toThrow(/\w/)
+      expect(await findNewest(files)).toBe(before)
+    })
+
     it("saves nothing once the branch has a newer commit than the one that the change started from", async () => {
       const files = await createFiles()
       const before = await findNewest(files)

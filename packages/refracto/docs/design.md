@@ -462,8 +462,12 @@ files of its own components only, so it takes as long in a large project as in a
 however many components are in it.
 
 A component's file is named after its part of the story ID. If a name has capital letters or anything else that a system could
-refuse, or is longer than 64 characters, the file gets a shorter name that ends in a hash. Otherwise, Windows and macOS would
-take `Button` and `button` for the same file. When a component has no baselines left, its file is deleted.
+refuse, or is longer than 64 characters, the file gets a shorter name that ends in a hyphen and a hash. Otherwise, Windows and
+macOS would take `Button` and `button` for the same file. A name that already looks like that gets a hash of its own. When a
+component has no baselines left, its file is deleted.
+
+Each file also says when the first picture of its environment was approved. A new file takes that time from another one, because
+Refracto looks for earlier baselines in the newest of the other environments first.
 
 ## Repeatable rendering
 

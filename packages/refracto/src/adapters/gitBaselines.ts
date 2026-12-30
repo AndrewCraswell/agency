@@ -75,12 +75,19 @@ export function gitBaselines(files: BranchFiles, { folder, mainBranch = "main" }
           throw new DecisionRefusedError(`The branch ${branch} no longer exists, so Refracto can’t commit to it.`)
         }
 
-        const changed = await changeComponentFiles(environment, changes, (names) =>
-          files.read(
-            parent,
-            names.map((name) => inFolder(environment.id, name))
-          )
-        )
+        const changed = await changeComponentFiles(environment, changes, {
+          list: () => files.list(parent, inFolder(environment.id)),
+          read: (names) =>
+            files.read(
+              parent,
+              names.map((name) => inFolder(environment.id, name))
+            )
+        })
+
+        // The branch already has all of it, so a commit would be empty.
+        if (changed.length === 0) {
+          return null
+        }
 
         const result = await files.commit({
           branch,

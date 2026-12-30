@@ -20,9 +20,16 @@ export function memoryBranchFiles(...branches: readonly string[]) {
         return { isSaved: false, reason: "The branch has changed." }
       }
 
+      const before = contents.get(parent)!
+      const missing = Array.from(changed).find(([path, text]) => text === null && !before.has(path))
+
+      if (missing) {
+        throw new Error(`There is no ${missing[0]} to delete.`)
+      }
+
       const commit = `commit-${commits.push(`${branch}: ${message}`)}`
       changes.push(changed)
-      contents.set(commit, applyFiles(contents.get(parent)!, changed))
+      contents.set(commit, applyFiles(before, changed))
       newest.set(branch, commit)
 
       return { isSaved: true, commit }

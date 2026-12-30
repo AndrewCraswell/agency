@@ -145,6 +145,21 @@ it("starts again when someone else commits to the branch in between", async () =
   expect((await baselines.loadBaselines(scope))?.entries).toEqual({ [added.key]: added.to })
 })
 
+it("doesn't commit when the branch already has the change", async () => {
+  const { changes, commits, files } = memoryBranchFiles("feature/buttons")
+  const baselines = gitBaselines(files, { folder })
+  const gone = { key: "card/default", from: null, to: null }
+  await baselines.updateBaselines(scope, [added])
+
+  expect(await baselines.updateBaselines(scope, [gone, { ...added, from: added.to }])).toBeNull()
+  expect(commits).toHaveLength(1)
+
+  const changed = { key: added.key, from: added.to, to: { ...added.to, image: "two" } }
+
+  expect(await baselines.updateBaselines(scope, [gone, changed])).toBe("commit-2")
+  expect([...changes[1]!.keys()]).toEqual([`${folder}/linux-a/button.json`])
+})
+
 it("says when the branch is gone", async () => {
   const baselines = gitBaselines(memoryBranchFiles().files, { folder })
 
