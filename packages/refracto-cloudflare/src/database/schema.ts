@@ -114,7 +114,9 @@ export const runs = sqliteTable(
     authorEmail: text().notNull(),
     /** False for a run of named stories. */
     isListed: integer({ mode: "boolean" }).notNull(),
-    brief: text({ mode: "json" }).$type<RunBrief>().notNull()
+    brief: text({ mode: "json" }).$type<RunBrief>().notNull(),
+    /** The pictures in it that weren't in the storage. A later run can bring one, and then the row is old. */
+    missingPictures: text({ mode: "json" }).$type<readonly string[]>().notNull()
   },
   (table) => [primaryKey({ columns: [table.projectId, table.id] })]
 )

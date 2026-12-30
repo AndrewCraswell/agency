@@ -147,10 +147,23 @@ export function openProject(options: ProjectOptions): ProjectPages {
     async brief(run) {
       // Each run knows the sizes of its own pictures, and those of many runs would fill the memory.
       const { find, learnSizes } = createPictureFinder(blobs, address)
-      learnSizes(run)
+      // A picture that was missing when the run was saved can be there now, so this looks for it again.
+      learnSizes({ pictureSizes: run.pictureSizes })
+      const missing = new Set<string>()
 
-      return briefRun(run, find)
-    }
+      const brief = await briefRun(run, async (hash, background) => {
+        const picture = await find(hash, background)
+
+        if (!picture) {
+          missing.add(hash)
+        }
+
+        return picture
+      })
+
+      return { brief, missingPictures: [...missing] }
+    },
+    hasPicture: async (hash) => (await createPictureFinder(blobs).find(hash, "")) !== null
   })
 
   const everything: View = {

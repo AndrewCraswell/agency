@@ -16,6 +16,9 @@ const PASSED_AT_ONCE = 100
 /** Each file can be large, and a Worker has little time. A list that needs more goes on in another step. */
 const MOST_READ = 10
 
+/** A list looks for this many missing pictures again, those of the newest runs first. Usually there are none. */
+const MOST_LOOKED_FOR = 50
+
 /** A row can have 2 MB in Cloudflare's database, and a character up to three bytes. */
 const MOST_CHARACTERS = 600_000
 
@@ -23,7 +26,15 @@ export interface RunRowsOptions {
   projectId: string
   /** The files of the runs. They are always right, and the rows only save reading them. */
   files: Pick<StoredRuns, "listFiles" | "readFile">
-  brief(this: void, run: RunRecord): Promise<RunBrief>
+  brief(this: void, run: RunRecord): Promise<BriefedRun>
+  /** Whether the storage has a picture now. */
+  hasPicture(this: void, hash: string): Promise<boolean>
+}
+
+export interface BriefedRun {
+  brief: RunBrief
+  /** The hashes of the pictures that a list should show, but that the storage didn't have. */
+  missingPictures: readonly string[]
 }
 
 export type RunRows = ReturnType<typeof runRows>
@@ -33,7 +44,7 @@ export function runRows(database: D1Database) {
   const orm = drizzle(database, { casing: "snake_case" })
 
   /** Opens the rows of one project. CI saves runs past this server, so a list makes the rows that are missing. */
-  function open({ projectId, files, brief }: RunRowsOptions): BriefStore {
+  function open({ projectId, files, brief, hasPicture }: RunRowsOptions): BriefStore {
     /** Two lists of one page can need the same row. */
     const making = new Map<string, Promise<void>>()
 
@@ -42,6 +53,7 @@ export function runRows(database: D1Database) {
         .select({
           id: runs.id,
           version: runs.version,
+          missingPictures: runs.missingPictures,
           brief: sql<RunBrief | null>`case when ${isFound(filter)} then ${runs.brief} end`.mapWith(runs.brief)
         })
         .from(runs)
@@ -58,6 +70,7 @@ export function runRows(database: D1Database) {
       }
 
       const { run, version } = stored
+      const briefed = await brief(run)
 
       const row = {
         version: toVersion(version),
@@ -65,7 +78,8 @@ export function runRows(database: D1Database) {
         author: (run.author?.name ?? "").toLowerCase(),
         authorEmail: (run.author?.email ?? "").toLowerCase(),
         isListed: !run.onlyStories,
-        brief: fit(await brief(run))
+        brief: fit(briefed.brief),
+        missingPictures: briefed.missingPictures
       }
 
       // Someone can delete the project at the same moment.
@@ -78,7 +92,8 @@ export function runRows(database: D1Database) {
           author: sql`${row.author}`.as("author"),
           authorEmail: sql`${row.authorEmail}`.as("author_email"),
           isListed: sql`${Number(row.isListed)}`.as("is_listed"),
-          brief: sql`${JSON.stringify(row.brief)}`.as("brief")
+          brief: sql`${JSON.stringify(row.brief)}`.as("brief"),
+          missingPictures: sql`${JSON.stringify(row.missingPictures)}`.as("missing_pictures")
         })
         .from(projects)
         .where(eq(projects.id, projectId))
@@ -87,6 +102,14 @@ export function runRows(database: D1Database) {
         .insert(runs)
         .select(itsProject)
         .onConflictDoUpdate({ target: [runs.projectId, runs.id], set: row })
+    }
+
+    /** Finds out which of these pictures the storage has by now. */
+    async function findArrived(missing: readonly string[]): Promise<ReadonlySet<string>> {
+      const hashes = [...new Set(missing)].slice(0, MOST_LOOKED_FOR)
+      const looks = await Promise.all(hashes.map(async (hash) => ((await hasPicture(hash)) ? [hash] : [])))
+
+      return new Set(looks.flat())
     }
 
     async function make(id: string): Promise<void> {
@@ -105,7 +128,13 @@ export function runRows(database: D1Database) {
 
         const ids = listed.map(({ id }) => id)
         let rows = await read(ids, filter)
-        const old = listed.filter(({ id, version }) => rows.get(id)?.version !== toVersion(version))
+        const arrived = await findArrived(ids.flatMap((id) => rows.get(id)?.missingPictures ?? []))
+
+        const old = listed.filter(({ id, version }) => {
+          const row = rows.get(id)
+
+          return row?.version !== toVersion(version) || row.missingPictures.some((hash) => arrived.has(hash))
+        })
 
         // One after another, because many runs don't fit into a Worker's memory.
         for (const { id } of old.slice(0, MOST_READ)) {

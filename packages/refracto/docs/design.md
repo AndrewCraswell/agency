@@ -1174,7 +1174,8 @@ to connect to it.
   so two reviews at the same time can't leave the older result behind. If saving fails, the review still counts.
 - **A list of runs reads no results.** The database has a small row for each run, with what a list shows of it, whoever is
   looking. The files of the runs still decide. A list asks the storage for the version of each run, and `runRows.ts` makes
-  the rows that are missing or older than their files. So CI doesn't have to reach the database, and a row can't stay wrong.
+  the rows that are missing or older than their files. So CI doesn't have to reach the database, and a row can't stay wrong. A
+  row also knows which of its pictures were missing, and is made again once a later run brings one.
   A run in review also has the counts of each person who has started, because everyone sees their own decisions first. A new
   field in `RunBrief` makes old rows useless, so `FORMAT` goes up with it, and the next list makes them again. A dashboard
   for one project has no database, and reads the runs themselves.

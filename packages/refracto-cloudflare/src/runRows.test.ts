@@ -7,7 +7,7 @@ import { briefRun } from "@better-apps/refracto/review/local/briefRun"
 import { expect, it, vi } from "vite-plus/test"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import { organizationRecords } from "./organizationRecords.ts"
-import { runRows } from "./runRows.ts"
+import { runRows, type BriefedRun } from "./runRows.ts"
 
 const idOf = (day: number) => new Date(Date.UTC(2026, 0, day)).toISOString().slice(0, 10)
 
@@ -34,8 +34,15 @@ async function openRows(changes: readonly Partial<RunRecord>[]) {
   }
 
   const readFile = vi.spyOn(files, "readFile")
-  const briefWithoutPictures = (run: RunRecord) => briefRun(run, async () => null)
-  const open = (brief = briefWithoutPictures) => runRows(database).open({ projectId, files, brief })
+
+  const briefWithoutPictures = async (run: RunRecord): Promise<BriefedRun> => ({
+    brief: await briefRun(run, async () => null),
+    missingPictures: []
+  })
+
+  const open = (brief = briefWithoutPictures, hasPicture = async (_hash: string) => false) =>
+    runRows(database).open({ projectId, files, brief, hasPicture })
+
   const { find } = open()
 
   const findIds = async (limit: number, filter?: BriefFilter) => {
@@ -112,6 +119,28 @@ it("finds a few runs among many by commit and author, without skipping any", asy
   expect((await findIds(5, { commit: "%" })).ids).toEqual([])
 })
 
+it("reads a run again when a picture that was missing arrives, and not before", async () => {
+  const { readFile, open } = await openRows(many(2))
+  const stored = new Set<string>()
+
+  const { find } = open(
+    async (run) => ({
+      brief: await briefRun(run, async () => null),
+      missingPictures: run.id === idOf(1) && !stored.has("late") ? ["late"] : []
+    }),
+    async (hash) => stored.has(hash)
+  )
+
+  await find(2)
+  await find(2)
+  expect(readFile).toHaveBeenCalledTimes(2)
+
+  stored.add("late")
+  await find(2)
+  await find(2)
+  expect(readFile.mock.calls.slice(2)).toEqual([[idOf(1)]])
+})
+
 it("needs both the branch and the pull request when a search has both", async () => {
   const pullRequest = { number: 7, url: "https://forge.example/7", title: "New buttons" }
 
@@ -155,7 +184,10 @@ it("shows a run without its pictures when they would fill the row", async () => 
   const { find: findShared } = open(async (run) => {
     const shared = await briefRun(run, async () => null)
 
-    return { ...shared, ownViews: { others: shared.view, byPerson: { ada: shared.view } } }
+    return {
+      brief: { ...shared, ownViews: { others: shared.view, byPerson: { ada: shared.view } } },
+      missingPictures: []
+    }
   })
 
   const [shared] = (await findShared(1)).briefs

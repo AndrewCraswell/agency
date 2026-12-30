@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3dcb8b9d-3980-41b0-8d31-2374b434863a",
+  "id": "f5ddd728-5b50-4656-b6f5-1910d0b4189a",
   "prevId": "ab9d4f77-97e0-4b0c-9585-129bc1e5a4d6",
   "tables": {
     "deleted_projects": {
@@ -648,6 +648,13 @@
         },
         "brief": {
           "name": "brief",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "missing_pictures": {
+          "name": "missing_pictures",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
