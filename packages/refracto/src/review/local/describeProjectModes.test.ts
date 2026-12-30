@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vite-plus/test"
 import type { StoryResult } from "../../contracts/runRecord.ts"
+import { sliceByStory } from "../../fixtures/memoryRecords.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
+import { gather, headOf } from "../../slicedRun.ts"
 import type { Box, Picture } from "../model.ts"
-import { describeProjectModes } from "./describeProjectModes.ts"
+import { describeProjectModes, gatherExample, gatherModes } from "./describeProjectModes.ts"
 
 const modes = {
   desktop: { viewport: { width: 1280, height: 800 } },
@@ -31,8 +33,18 @@ function createStory(storyId: string, mode: keyof typeof modes, content: Box) {
 }
 
 const showPictures = async (results: readonly StoryResult[]) => {
-  const described = await describeProjectModes({ ...createRun(results), modes }, async (image) =>
-    image ? createPicture(image) : null
+  const run = { ...createRun(results), modes }
+  const slices = sliceByStory(run)
+
+  const described = await describeProjectModes(
+    run,
+    await gather(slices, gatherModes(headOf(slices))),
+    await gather(slices, gatherExample()),
+    async (image) => (image ? createPicture(image) : null)
+  )
+
+  expect(described.map(({ id, storyCount }) => [id, storyCount])).toEqual(
+    Object.keys(modes).map((id) => [id, results.filter(({ mode }) => mode === id).length])
   )
 
   return Object.fromEntries(described.map(({ id, picture }) => [id, picture?.url ?? null]))

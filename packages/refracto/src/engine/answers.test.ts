@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test"
 import type { Decision, RunRecord } from "../contracts/runRecord.ts"
 import { BROKEN, changedCards } from "../fixtures/changedCards.ts"
-import { sliceRun } from "../slicedRun.ts"
+import { headOf, sliceRun } from "../slicedRun.ts"
 import {
   canTakeBack,
   saveAnswer,
@@ -255,7 +255,7 @@ describe("a run with several reviewers", () => {
     const mark = { storyIds: ["card"], isFlaky: true }
 
     const waiting = await saveSharedFlakyMark(records, run, mark, run, [required("ada")])
-    expect(waiting.review).toBeNull()
+    expect(headOf(waiting).review).toBeNull()
     expect(await readImages()).toEqual(OLD)
   })
 
@@ -284,11 +284,11 @@ describe("a run with several reviewers", () => {
       asked
     })
 
-    expect(saved.answers).toMatchObject([
+    expect(headOf(saved).answers).toMatchObject([
       { personId: "ada", verdict: "approved" },
       { personId: "ben", verdict: "approved" }
     ])
-    expect(saved.review).toMatchObject({ reviewer: { name: "ben" } })
+    expect(headOf(saved).review).toMatchObject({ reviewer: { name: "ben" } })
     expect(await readImages()).toMatchObject(NEW)
     expect((await records.loadBaselines(run))?.entries[`${BROKEN}/default`]?.failure).toBeDefined()
   })
@@ -305,7 +305,7 @@ describe("a run with several reviewers", () => {
       asked
     })
 
-    expect(saved.review).toEqual(review)
+    expect(headOf(saved).review).toEqual(review)
     expect(await readImages()).toEqual(NEW)
   })
 

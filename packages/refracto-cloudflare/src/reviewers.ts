@@ -2,7 +2,6 @@ import type { RunFilter } from "@better-apps/refracto/contracts/recordStore"
 import { DecisionRefusedError } from "@better-apps/refracto/decisionRefused"
 import { isOnMain } from "@better-apps/refracto/engine/mainBranch"
 import { plural } from "@better-apps/refracto/plural"
-import { listChangedStories } from "@better-apps/refracto/review/local/describeChanges"
 import { titleOf } from "@better-apps/refracto/review/local/describeRun"
 import type { AskedReviewer, ReviewedRun, ReviewerStore } from "@better-apps/refracto/review/reviewerStore"
 import { and, asc, eq } from "drizzle-orm"
@@ -118,7 +117,7 @@ export function reviewers(database: D1Database) {
 
           tell(async () => ({
             run: { id: run.id, title: titleOf(run) },
-            about: plural(listChangedStories(run).length, "story", "stories"),
+            about: plural(run.storyCount, "story", "stories"),
             commentId: null,
             news: [{ kind: "review", to: personIds.filter((personId) => known.every(({ id }) => id !== personId)) }]
           }))

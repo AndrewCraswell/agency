@@ -6,7 +6,7 @@ import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { isIncluded } from "../runFilter.ts"
-import { joinRun, sliceRun } from "../slicedRun.ts"
+import { joinRun, openWhole, sliceRun } from "../slicedRun.ts"
 import { type ChangedFile, changeComponentFiles, joinManifests, nameComponentFiles } from "./componentFiles.ts"
 import { fileExists, isMissing, withFileLock, writeFileSafely } from "./files.ts"
 import { parseManifest, pickPreviousManifests } from "./manifests.ts"
@@ -94,24 +94,7 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
     }
   }
 
-  return {
-    name: "local files",
-    saveRun: writeRun,
-    async updateRun(id, change) {
-      const file = runFile(id)
-
-      // A lock would create the run's folder.
-      if (!(await fileExists(file))) {
-        throw new Error("This run isn’t on this computer any more.")
-      }
-
-      return withFileLock(file, async () => {
-        const changed = await joinRun(await change(sliceRun(JSON.parse(await readFile(file, "utf8")))))
-        await writeRun(changed)
-
-        return changed
-      })
-    },
+  const reading: Pick<RecordStore, "listRuns" | "loadRun"> = {
     async loadRun(id) {
       const latest = id ?? (await listRunIds())[0]
 
@@ -143,6 +126,28 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
       }
 
       return found
+    }
+  }
+
+  return {
+    name: "local files",
+    ...reading,
+    ...openWhole(reading),
+    saveRun: writeRun,
+    async updateRun(id, change) {
+      const file = runFile(id)
+
+      // A lock would create the run's folder.
+      if (!(await fileExists(file))) {
+        throw new Error("This run isn’t on this computer any more.")
+      }
+
+      return withFileLock(file, async () => {
+        const changed = await joinRun(await change(sliceRun(JSON.parse(await readFile(file, "utf8")))))
+        await writeRun(changed)
+
+        return sliceRun(changed)
+      })
     },
     async findNewestRun(branch) {
       for (const id of await listRunIds()) {

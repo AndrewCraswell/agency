@@ -4,7 +4,7 @@ import { memoryObjects } from "@better-apps/refracto/fixtures/memoryObjects"
 import { memoryRecords } from "@better-apps/refracto/fixtures/memoryRecords"
 import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
-import type { ReviewSource } from "@better-apps/refracto/review/source"
+import type { StreamedSource } from "@better-apps/refracto/review/streamedSource"
 import { describe, expect, it } from "vite-plus/test"
 import { approveThere, rejectThere, takeBackThere } from "../decideInDashboard.ts"
 import { prepareProject } from "../fixtures/dashboard.ts"
@@ -45,7 +45,7 @@ async function prepare() {
   await records.saveRun(buttons)
   const openReviewers = memoryReviewers(NAMES, ["vic"])
 
-  const openSource = (id: keyof typeof NAMES): ReviewSource => ({
+  const openSource = (id: keyof typeof NAMES): StreamedSource => ({
     ...createLocalSource({
       project: "shop",
       projectDir: ".",

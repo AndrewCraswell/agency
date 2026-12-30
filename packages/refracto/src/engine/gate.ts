@@ -111,13 +111,16 @@ export function listNewViolations({ outcome }: StoryResult): Violation[] {
     : []
 }
 
+/** Whether everything in a run passes. An approval that waits for someone else doesn't count yet. */
+export const allPass = ({ results }: Pick<RunRecord, "results">): boolean =>
+  results.every((result) => passes(result) && !result.heldApprovals)
+
 export function summarizeRun(run: RunRecord): RunSummary {
   const count = (matches: (result: StoryResult) => boolean) => run.results.filter(matches).length
   const countVisual = (status: VisualResult["status"]) => count((result) => hasPicture(result, status))
 
   return {
-    // An approval that waits for someone else doesn't count yet.
-    passed: run.results.every((result) => passes(result) && !result.heldApprovals),
+    passed: allPass(run),
     total: run.results.length,
     notCaptured: count(({ unchangedSince }) => unchangedSince !== undefined),
     unchanged: countVisual("unchanged"),

@@ -5,6 +5,7 @@ import { createRunId } from "../../engine/runParts.ts"
 import { memoryObjects } from "../../fixtures/memoryObjects.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
+import { wholeSource } from "../../fixtures/wholeSource.ts"
 import { changeSlices } from "../../slicedRun.ts"
 import type { RunSearch } from "../source.ts"
 import { createLocalSource, type LocalSourceOptions } from "./createLocalSource.ts"
@@ -36,17 +37,19 @@ async function openProject(runs: readonly Partial<RunRecord>[], options: Pick<Lo
     })
   }
 
-  const source = createLocalSource({
-    project: "shop",
-    projectDir: ".",
-    configFile: null,
-    blobs: imagesIn(objects),
-    records: { ...memoryRecords(), ...stored },
-    readCheckout: async () => ({ branch: "main", commit: "abc" }),
-    me: null,
-    findStorybook: async () => ({ state: "missing" }),
-    ...options
-  })
+  const source = wholeSource(
+    createLocalSource({
+      project: "shop",
+      projectDir: ".",
+      configFile: null,
+      blobs: imagesIn(objects),
+      records: { ...memoryRecords(), ...stored },
+      readCheckout: async () => ({ branch: "main", commit: "abc" }),
+      me: null,
+      findStorybook: async () => ({ state: "missing" }),
+      ...options
+    })
+  )
 
   const find = async (search: Partial<RunSearch> = {}) => {
     const { runs: found, next } = await source.findRuns({ limit: 20, ...search })

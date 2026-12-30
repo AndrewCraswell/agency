@@ -152,7 +152,9 @@ interface RecordStore extends RunStore, BaselineStore {}
 interface RunStore {
   name: string
   saveRun(run: RunRecord): Promise<void>
-  updateRun(id: string, change: (run: SlicedRun) => Promise<SlicedRun>): Promise<RunRecord> // starts from the latest save
+  updateRun(id: string, change: (run: SlicedRun) => Promise<SlicedRun>): Promise<SlicedRun> // starts from the latest save
+  openRun(id?: string): Promise<SlicedRun | null> // no ID means the latest run
+  openRuns(limit: number, filter?: RunFilter): Promise<readonly SlicedRun[]> // newest first
   loadRun(id?: string): Promise<RunRecord | null> // no ID means the latest run
   listRuns(limit: number): Promise<readonly RunRecord[]> // newest first
   findNewestRun(branch: string): Promise<RunRecord | null>
@@ -162,9 +164,12 @@ interface BaselineStore {
   findPreviousBaselines(scope: BaselineScope, keys?: readonly string[]): Promise<readonly BaselineManifest[]> // same system and browser, other environments, newest first
   updateBaselines(scope: BaselineScope, changes: AsyncIterable<BaselineChange>): Promise<string | null> // the new commit
 }
-/** A run in slices. Each one is the run with only some of its results, and with only what people decided about those. */
+/**
+ * A run in slices. Each one is the run with only some of its results, and with only what people decided about those. All
+ * results of a story are in the same slice.
+ */
 interface SlicedRun {
-  saved: { head: RunRecord; read(): AsyncIterable<RunRecord> } // the head is the run without any results
+  saved: { head: RunRecord; read(start?: string): AsyncIterable<RunRecord> } // the head is the run without any results
   change(saved: RunRecord): RunRecord // makes a slice as it will be saved
 }
 type CaptureEnvironment = { id: string; os: OperatingSystem; browser: BrowserName; browserVersion: string }
@@ -262,6 +267,7 @@ the contract is wrong and changes first.
 | `BaselineEntry.ignored` was added, and only for stories that mark an element | The comparison needs the approved image without those elements. A run on main can draw that one again, but not the one with them |
 | `BaselineStore` can load the baselines of some keys, and `BranchFiles` commits many files at once | Each component has a file of its own, and an approval should neither read all of them nor make a commit for each |
 | A decision gets the run in slices, and its approvals go to GitHub in groups that end up in one commit | A run can have more results than fit into memory. Whether a run is approved only becomes clear after its last result, so a decision reads the slices several times and never keeps them |
+| `RunStore` gained `openRun` and `openRuns`, and the server's lists come one by one (`StreamedSource`) | A page about all results of a run would otherwise hold them all. The answer is the same JSON, but it's written while the slices pass by, and a page that needs the best few keeps only those |
 | `Reporter.write` also receives the summary | Otherwise each reporter would decide for itself whether a run passed |
 | A store that several machines use has `started`, next to its runs | The dashboard shows a run while its pictures are taken. A run without results isn't a `RunRecord`, and keeping it apart means that nothing else has to expect one |
 | `connect()` may return a browser that other workers share | Four workers per browser was about as fast as one each, with a quarter of the browsers to start |

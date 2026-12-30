@@ -2,8 +2,9 @@ import type { BlobStore } from "../contracts/blobStore.ts"
 import type { ObjectStore, ObjectVersion } from "../contracts/objectStore.ts"
 import type { RunFilter, RunStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
 import type { StartedRun, StartedRunStore } from "../contracts/startedRun.ts"
-import { joinRun, sliceRun } from "../slicedRun.ts"
+import { joinRun, openWhole, sliceRun } from "../slicedRun.ts"
 
 const RUNS = "runs/"
 const STARTED = "started/"
@@ -53,7 +54,7 @@ export interface StoredRuns extends RunStore {
   listVersions(this: void, limit: number): Promise<readonly ObjectVersion[]>
   /** Lists saved runs without reading one, the newest first. */
   listFiles(this: void, limit: number, filter?: RunFilter): Promise<readonly RunFile[]>
-  /** Reads a run together with the version of its file. */
+  /** Opens a run together with the version of its file. */
   readFile(this: void, id: string): Promise<VersionedRun | null>
 }
 
@@ -64,7 +65,7 @@ export interface RunFile {
 }
 
 interface VersionedRun {
-  run: RunRecord
+  run: SlicedRun
   version: string
 }
 
@@ -145,8 +146,17 @@ export function runsIn(objects: ObjectStore): StoredRuns {
     return runs.filter((run) => run !== null)
   }
 
+  const reading: Pick<RunStore, "listRuns" | "loadRun"> = {
+    async loadRun(id) {
+      return id === undefined ? ((await listNewestRuns(1))[0] ?? null) : readRun(keyFor(id))
+    },
+    listRuns: async (limit, filter) => (filter ? findRuns(limit, filter) : listNewestRuns(limit))
+  }
+
   return {
     name: objects.name,
+    ...reading,
+    ...openWhole(reading),
     async saveRun(run) {
       await objects.write(keyFor(run.id), format(run), { contentType })
 
@@ -177,14 +187,10 @@ export function runsIn(objects: ObjectStore): StoredRuns {
 
         // If someone else saved the run in the meantime, the change starts again from what they saved.
         if (await objects.write(key, format(changed), { contentType, replaces: stored.version })) {
-          return changed
+          return sliceRun(changed)
         }
       }
     },
-    async loadRun(id) {
-      return id === undefined ? ((await listNewestRuns(1))[0] ?? null) : readRun(keyFor(id))
-    },
-    listRuns: async (limit, filter) => (filter ? findRuns(limit, filter) : listNewestRuns(limit)),
     async findNewestRun(branch) {
       const folder = branchFolder(branch)
       const [newest] = await objects.list(folder, 1)
@@ -212,7 +218,7 @@ export function runsIn(objects: ObjectStore): StoredRuns {
     async readFile(id) {
       const stored = await objects.read(keyFor(id))
 
-      return stored && { run: parse(stored.bytes), version: stored.version }
+      return stored && { run: sliceRun(parse(stored.bytes)), version: stored.version }
     },
     started: startedRunsIn(objects)
   }

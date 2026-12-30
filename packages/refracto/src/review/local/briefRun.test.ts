@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test"
 import type { RunAnswer, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
+import { sliceByStory } from "../../fixtures/memoryRecords.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
 import type { RunBrief } from "../briefStore.ts"
 import { briefRun, pickView } from "./briefRun.ts"
@@ -64,11 +65,12 @@ const runs = {
 
 it.each(Object.entries<RunRecord>(runs))("shows a run %s to everyone as its results do", async (_, run) => {
   // A database keeps it as text.
-  const saved = JSON.stringify(await briefRun(run, findPicture))
+  const saved = JSON.stringify(await briefRun(sliceByStory(run), findPicture))
   const brief: RunBrief = JSON.parse(saved)
 
   for (const person of ["ada", "ben", "cleo", undefined]) {
-    const mine = person === undefined ? run : showOwnDecisions(run, person)
+    const shown = sliceByStory(run)
+    const mine = person === undefined ? shown : await showOwnDecisions(shown, person)
     const expected = await summarizeForReview(mine, ME, findPicture)
 
     expect(summarizeView(brief, pickView(brief, person), ME)).toEqual(expected)
@@ -76,7 +78,7 @@ it.each(Object.entries<RunRecord>(runs))("shows a run %s to everyone as its resu
 })
 
 it("keeps nobody's single decisions", async () => {
-  const brief = await briefRun(runs["that several people review"], findPicture)
+  const brief = await briefRun(sliceByStory(runs["that several people review"]), findPicture)
 
   expect(brief.answers).toHaveLength(2)
   expect(brief.answers?.flatMap((one) => Object.keys(one))).not.toContain("decisions")

@@ -1,5 +1,6 @@
-import { groupBy, partition } from "es-toolkit"
+import { groupBy, once, partition } from "es-toolkit"
 import type { Box, FailureReason, ImageComparison, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
+import type { SlicedRun } from "../../contracts/slicedRun.ts"
 import type { TestRecord } from "../../contracts/testRecord.ts"
 import { findPreviousComparison } from "../../engine/decisions.ts"
 import {
@@ -10,6 +11,7 @@ import {
   isSetAside,
   needsReview
 } from "../../engine/gate.ts"
+import { headOf, readSlices, someSlice } from "../../slicedRun.ts"
 import type { Change, Picture, Shot, StoryFailure, TestResult, TestDetails, TestStep, Verdict } from "../model.ts"
 import { canBeFlaky } from "../verdicts.ts"
 import { describeIssues } from "./describeIssues.ts"
@@ -38,15 +40,76 @@ export function listChangedStories(run: Pick<RunRecord, "results">): StoryResult
 
 /** Lists the stories that nobody has to look at: the flaky ones, then those that already fail on the main branch. */
 export function listStoriesSetAside(run: RunRecord): StoryResult[][] {
-  const [flaky, rest] = partition(
-    listStories(run).filter((results) => !results.some(isChange)),
-    (results) => results.some(isSetAside)
-  )
+  const [, ...setAside] = SHOWN
 
-  return [...flaky, ...rest.filter((results) => results.some(hasKnownFailure))]
+  return setAside.flatMap((isWanted) => listStories(run).filter(isWanted))
 }
 
-function listStories(run: Pick<RunRecord, "results">): StoryResult[][] {
+type IsWanted = (results: readonly StoryResult[]) => boolean
+
+const isChanged: IsWanted = (results) => results.some(isChange)
+
+/**
+ * The stories that a review shows. First the ones to look at. Nobody has to look at the flaky ones, and at those that
+ * already fail on the main branch.
+ */
+const SHOWN: readonly IsWanted[] = [
+  isChanged,
+  (results) => !isChanged(results) && results.some(isSetAside),
+  (results) => !isChanged(results) && !results.some(isSetAside) && results.some(hasKnownFailure)
+]
+
+/** Describes every story that a review shows, one slice of the run after the other. */
+export async function* listChanges(run: SlicedRun, findPicture: FindPicture): AsyncGenerator<Change, void> {
+  const shown = showRun(run)
+
+  for (const isWanted of SHOWN) {
+    for await (const [slice] of readSlices(run)) {
+      yield* await Promise.all(
+        listStories(slice)
+          .filter(isWanted)
+          .map((results) => describeChange(shown, results, findPicture))
+      )
+    }
+  }
+}
+
+/** Describes one story, when a review shows it. */
+export async function findChange(run: SlicedRun, storyId: string, findPicture: FindPicture): Promise<Change | null> {
+  const results = await findStory(run, storyId)
+
+  return results && SHOWN.some((isWanted) => isWanted(results))
+    ? describeChange(showRun(run), results, findPicture)
+    : null
+}
+
+/** Finds the results of one story. Null when the run doesn't have it. */
+export async function findStory(run: SlicedRun, storyId: string): Promise<readonly StoryResult[] | null> {
+  for await (const [{ results }] of readSlices(run, storyId)) {
+    const found = results.filter((result) => result.storyId === storyId)
+
+    if (found.length > 0) {
+      return found
+    }
+  }
+
+  return null
+}
+
+/** What the pictures of a run need to know about the rest of it. */
+export interface ShownRun {
+  /** The run without its results. */
+  head: RunRecord
+  /** Finds the modes in which at least one story was checked. */
+  findCheckedModes(this: void): Promise<ReadonlySet<string>>
+}
+
+export const showRun = (run: SlicedRun): ShownRun => ({
+  head: headOf(run),
+  findCheckedModes: once(() => findCheckedModes(run))
+})
+
+export function listStories(run: Pick<RunRecord, "results">): StoryResult[][] {
   return Object.values(groupBy(run.results, ({ storyId }) => storyId))
 }
 
@@ -59,7 +122,7 @@ export function isChange(result: StoryResult): boolean {
 
 /** Describes one story in all its modes, and what there is to decide in each. */
 export async function describeChange(
-  run: RunRecord,
+  run: ShownRun,
   results: readonly StoryResult[],
   findPicture: FindPicture
 ): Promise<Change> {
@@ -103,7 +166,7 @@ export async function describeChange(
  * Finds what was decided about one screenshot. A story with a new failure can't be approved, so a finished review rejects
  * it.
  */
-export function findVerdict(run: RunRecord, result: StoryResult): Verdict | null {
+export function findVerdict(run: Pick<RunRecord, "review">, result: StoryResult): Verdict | null {
   if (!isChange(result)) {
     return null
   }
@@ -127,8 +190,9 @@ function findSubject(result: StoryResult): Shot["toDecide"] {
   return hasFailedAccessibility(result) || hasNewViolations(result) ? "issues" : null
 }
 
-async function describeShot(run: RunRecord, result: StoryResult, findPicture: FindPicture): Promise<Shot> {
-  const background = backgroundOf(run, result.mode)
+async function describeShot(run: ShownRun, result: StoryResult, findPicture: FindPicture): Promise<Shot> {
+  const { head } = run
+  const background = backgroundOf(head, result.mode)
 
   const comparison = findComparison(result)
   const areas = findChangedAreas(result)
@@ -153,7 +217,7 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
     id: result.mode,
     storyId: result.storyId,
     file: result.file,
-    ...describeModeOf(run, result),
+    ...describeModeOf(head, result),
     example: null,
     before: show(whole.before ?? compared.before),
     after: show(whole.after),
@@ -165,7 +229,7 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
     isRemoved: result.outcome.status === "removed",
     isChanged: comparison?.status !== "same",
     toDecide: findSubject(result),
-    verdict: findVerdict(run, result),
+    verdict: findVerdict(head, result),
     isFromEarlierRun: result.unchangedSince !== undefined,
     hasFailed: result.outcome.status === "failed",
     percent: describePercent(comparison),
@@ -174,7 +238,7 @@ async function describeShot(run: RunRecord, result: StoryResult, findPicture: Fi
     parts: [],
     test: describeTest(result),
     passedRules: findPassedRules(result),
-    checkOffBy: findCheckOff(run, result)
+    checkOffBy: await findCheckOff(run, result)
   }
 }
 
@@ -188,32 +252,27 @@ function findPassedRules({ outcome }: StoryResult): Shot["passedRules"] {
  * A run doesn't say why a check was off. It was the story when another one in the same mode was checked. Otherwise it can be
  * the project, the mode, or every story by itself.
  */
-function findCheckOff(run: RunRecord, result: StoryResult): Shot["checkOffBy"] {
+async function findCheckOff(run: ShownRun, result: StoryResult): Promise<Shot["checkOffBy"]> {
   if (!isCheckOff(result)) {
     return null
   }
 
-  return findCheckedModes(run).has(result.mode) ? "story" : "unknown"
+  return (await run.findCheckedModes()).has(result.mode) ? "story" : "unknown"
 }
 
-/** What the first story of a run found out, for all others. */
-const checkedModes = new WeakMap<RunRecord["results"], ReadonlySet<string>>()
+async function findCheckedModes(run: SlicedRun): Promise<ReadonlySet<string>> {
+  const all = Object.keys(headOf(run).modes)
+  const found = new Set<string>()
 
-/** Finds the modes in which at least one story was checked. */
-function findCheckedModes({ results }: RunRecord): ReadonlySet<string> {
-  const known = checkedModes.get(results)
+  await someSlice(run, ({ results }) => {
+    results
+      .filter((result) => result.outcome.status === "captured" && !isCheckOff(result))
+      .forEach(({ mode }) => found.add(mode))
 
-  if (known) {
-    return known
-  }
+    return all.every((mode) => found.has(mode))
+  })
 
-  const modes = new Set(
-    results.flatMap((result) => (result.outcome.status === "captured" && !isCheckOff(result) ? [result.mode] : []))
-  )
-
-  checkedModes.set(results, modes)
-
-  return modes
+  return found
 }
 
 function isCheckOff({ outcome }: StoryResult): boolean {

@@ -1,5 +1,5 @@
 import type { StoredRuns } from "@better-apps/refracto/adapters/objectStorage"
-import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
+import type { SlicedRun } from "@better-apps/refracto/contracts/slicedRun"
 import type {
   ApprovedChange,
   BriefFilter,
@@ -9,6 +9,7 @@ import type {
   RunView
 } from "@better-apps/refracto/review/briefStore"
 import { matches } from "@better-apps/refracto/review/local/findRuns"
+import { headOf } from "@better-apps/refracto/slicedRun"
 import { and, desc, eq, or, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import { componentChanges, projects, runs } from "./database/schema.ts"
@@ -43,16 +44,19 @@ export interface RunRowsOptions {
   projectId: string
   /** The files of the runs. They are always right, and the rows only save reading them. */
   files: Pick<StoredRuns, "listFiles" | "readFile">
-  brief(this: void, run: RunRecord): Promise<BriefedRun>
+  brief(this: void, run: SlicedRun): Promise<BriefedRun>
   /** Whether the storage has a picture now. */
   hasPicture(this: void, hash: string): Promise<boolean>
 }
 
 export interface BriefedRun {
   brief: RunBrief
-  changes: readonly ComponentChange[]
-  /** The hashes of the pictures that a list should show, but that the storage didn't have. */
-  missingPictures: readonly string[]
+  changes: AsyncIterable<ComponentChange> | readonly ComponentChange[]
+  /**
+   * The hashes of the pictures that a list should show, but that the storage didn't have. It has those of the changes once
+   * someone has read them.
+   */
+  missingPictures: ReadonlySet<string>
 }
 
 /** What the history of a component says about a run. The rest of what is saved about it can be large. */
@@ -117,8 +121,10 @@ export function runRows(database: D1Database) {
         return
       }
 
-      const { run, version } = stored
-      const briefed = await brief(run)
+      const { version } = stored
+      const run = headOf(stored.run)
+      const briefed = await brief(stored.run)
+      const packs = run.onlyStories ? [] : await packChanges(briefed.changes)
 
       const row = {
         version: toVersion(version),
@@ -127,7 +133,7 @@ export function runRows(database: D1Database) {
         authorEmail: (run.author?.email ?? "").toLowerCase(),
         isListed: !run.onlyStories,
         brief: fit(briefed.brief),
-        missingPictures: briefed.missingPictures
+        missingPictures: [...briefed.missingPictures]
       }
 
       // Someone can delete the project at the same moment.
@@ -155,7 +161,7 @@ export function runRows(database: D1Database) {
         orm
           .delete(componentChanges)
           .where(and(eq(componentChanges.projectId, projectId), eq(componentChanges.runId, id))),
-        ...packChanges(row.isListed ? briefed.changes : []).map((pack) =>
+        ...packs.map((pack) =>
           orm.insert(componentChanges).select(
             orm
               .select({
@@ -332,11 +338,11 @@ function isFound({ commit, author }: BriefFilter) {
 }
 
 /** Puts the changes into as few texts as fit into one value of the database each. */
-function packChanges(changes: readonly ComponentChange[]): string[] {
+async function packChanges(changes: BriefedRun["changes"]): Promise<string[]> {
   const packs: string[][] = []
   let size = Infinity
 
-  for (const change of changes) {
+  for await (const change of changes) {
     const text = JSON.stringify(fitChange(change))
     size += text.length
 

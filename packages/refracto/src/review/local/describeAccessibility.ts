@@ -1,10 +1,12 @@
 import { groupBy, minBy, uniq } from "es-toolkit"
-import type { RunRecord } from "../../contracts/runRecord.ts"
+import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
+import type { SlicedRun } from "../../contracts/slicedRun.ts"
+import { headOf, readSlices, type Gatherer } from "../../slicedRun.ts"
 import type { RunBrief } from "../briefStore.ts"
 import type { AccessibilityOverview, IssueLevel, OpenIssue, Problem } from "../model.ts"
 import { isOpenIssue } from "../verdicts.ts"
-import { describeChange, listChangedStories } from "./describeChanges.ts"
-import { describeLevel, describeStandard } from "./describeIssues.ts"
+import { describeChange, listChangedStories, type ShownRun } from "./describeChanges.ts"
+import { describeIssues, describeLevel, describeStandard } from "./describeIssues.ts"
 import { backgroundOf } from "./describeMode.ts"
 import { describeStory } from "./describeStory.ts"
 import { findOpenViolations, type OpenViolation } from "./findOpenViolations.ts"
@@ -20,10 +22,16 @@ const FEATURED_COUNT = 4
 const LEVEL_ORDER: Record<IssueLevel, number> = { Critical: 0, Serious: 1, Moderate: 2 }
 
 /** Lists the open issues of the run that shows the project as it is now, by the rule that they break. */
-export async function describeProblems(run: RunRecord, findPicture: FindPicture): Promise<readonly Problem[]> {
-  const byRule = Object.values(groupBy(findOpenViolations(run), ({ violation }) => violation.rule))
+export async function describeProblems(run: SlicedRun, findPicture: FindPicture): Promise<readonly Problem[]> {
+  const head = headOf(run)
+  const open: OpenViolation[] = []
 
-  const problems = await Promise.all(byRule.map((violations) => describeProblem(run, violations, findPicture)))
+  for await (const [slice] of readSlices(run)) {
+    open.push(...findOpenViolations(slice))
+  }
+
+  const byRule = Object.values(groupBy(open, ({ violation }) => violation.rule))
+  const problems = await Promise.all(byRule.map((violations) => describeProblem(head, violations, findPicture)))
 
   return problems
     .filter(({ issues }) => issues.length > 0)
@@ -120,23 +128,53 @@ export async function countByWeek(
   return weeks.flat()
 }
 
+export interface FoundStopped {
+  count: number
+  /** The first story with one of them. */
+  results: readonly StoryResult[]
+}
+
 /** Finds the new issues that a run holds back while it waits for a review. */
-export async function describeStopped(run: RunRecord, findPicture: FindPicture): Promise<RunBrief["stopped"]> {
-  const stories = isWaiting(run)
-    ? listChangedStories(run).filter((results) => results.every(({ decisions }) => decisions.violations === null))
-    : []
+export function gatherStopped(): Gatherer<FoundStopped | null> {
+  let found: FoundStopped | null = null
 
-  const changes = await Promise.all(stories.map((results) => describeChange(run, results, findPicture)))
-  const stopped = changes.filter(({ issues }) => issues.some(isOpenIssue))
-  const shot = stopped[0]?.shots.find(({ after }) => after)
+  return {
+    add(slice) {
+      const stories = isWaiting(slice)
+        ? listChangedStories(slice).filter((results) => results.every(({ decisions }) => decisions.violations === null))
+        : []
 
-  return stopped[0] && shot?.after
+      for (const results of stories) {
+        const count = describeIssues(results).filter(isOpenIssue).length
+
+        if (count > 0) {
+          found = { results: found?.results ?? results, count: (found?.count ?? 0) + count }
+        }
+      }
+    },
+    finish: () => found
+  }
+}
+
+export async function describeStopped(
+  found: FoundStopped | null,
+  run: ShownRun,
+  findPicture: FindPicture
+): Promise<RunBrief["stopped"]> {
+  if (!found) {
+    return null
+  }
+
+  const { id, issues, kind, shots } = await describeChange(run, found.results, findPicture)
+  const shot = shots.find(({ after }) => after)
+
+  return shot?.after
     ? {
-        count: stopped.flatMap(({ issues }) => issues.filter(isOpenIssue)).length,
-        changeId: stopped[0].id,
-        kind: stopped[0].kind,
+        count: found.count,
+        changeId: id,
+        kind,
         picture: shot.after,
-        boxes: stopped[0].issues.flatMap(({ boxes }) => boxes[shot.id] ?? []).slice(0, 1)
+        boxes: issues.flatMap(({ boxes }) => boxes[shot.id] ?? []).slice(0, 1)
       }
     : null
 }

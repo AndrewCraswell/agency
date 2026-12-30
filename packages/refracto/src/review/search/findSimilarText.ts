@@ -1,4 +1,4 @@
-import { minBy, range, uniq } from "es-toolkit"
+import { minBy, range } from "es-toolkit"
 import type { Candidate } from "./listCandidates.ts"
 import { splitWords } from "./rankMatch.ts"
 
@@ -9,9 +9,20 @@ const SHORTEST_WORD = 4
 const SHORT_WORD = 5
 
 /** Corrects typing mistakes with the words that names have. Returns null when there is nothing similar enough. */
-export function findSimilarText(text: string, candidates: readonly Pick<Candidate, "name">[]): string | null {
-  const known = uniq(candidates.flatMap(({ name }) => name.toLowerCase().match(/\p{L}+/gu) ?? []))
-  const corrected = splitWords(text).map((word) => findSimilarWord(word, known))
+export async function findSimilarText(
+  text: string,
+  candidates: AsyncIterable<Pick<Candidate, "name">>
+): Promise<string | null> {
+  const known = new Set<string>()
+
+  for await (const { name } of candidates) {
+    name
+      .toLowerCase()
+      .match(/\p{L}+/gu)
+      ?.forEach((word) => known.add(word))
+  }
+
+  const corrected = splitWords(text).map((word) => findSimilarWord(word, [...known]))
 
   return corrected.length > 0 && corrected.every((word) => word !== null) ? corrected.join(" ") : null
 }

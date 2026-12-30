@@ -25,11 +25,15 @@ export interface RunStore {
    * Changes a saved run and returns the result. `change` gets the run as it is saved. When two changes overlap, the second
    * one starts from what the first one saved. Saves nothing if `change` rejects. Rejects if the run doesn't exist.
    */
-  updateRun(id: string, change: (run: SlicedRun) => Promise<SlicedRun>): Promise<RunRecord>
-  /** Without an ID, returns the latest run. */
+  updateRun(id: string, change: (run: SlicedRun) => Promise<SlicedRun>): Promise<SlicedRun>
+  /** Opens a run whose results are read in slices, so that it can have more of them than fit into memory. */
+  openRun(this: void, id?: string): Promise<SlicedRun | null>
+  /** Opens up to `limit` runs in the same way, the newest first. */
+  openRuns(this: void, limit: number, filter?: RunFilter): Promise<readonly SlicedRun[]>
+  /** Reads a run with all of its results. Without an ID, returns the latest run. */
   loadRun(this: void, id?: string): Promise<RunRecord | null>
   /** Returns up to `limit` runs, the newest first. */
-  listRuns(limit: number, filter?: RunFilter): Promise<readonly RunRecord[]>
+  listRuns(this: void, limit: number, filter?: RunFilter): Promise<readonly RunRecord[]>
   /** Finds a branch's newest run of every story, no matter how many other runs there were since. */
   findNewestRun(branch: string): Promise<RunRecord | null>
   /** Only a store that several machines use has this. */

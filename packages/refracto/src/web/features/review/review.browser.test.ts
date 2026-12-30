@@ -6,6 +6,7 @@ import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import { localFolder } from "../../../adapters/localFolder.ts"
 import type { CaptureModes } from "../../../contracts/captureMode.ts"
 import { createProject } from "../../../fixtures/fakeProject.ts"
+import { wholeSource } from "../../../fixtures/wholeSource.ts"
 import { createLocalSource } from "../../../review/local/createLocalSource.ts"
 import type { RunDetails, RunStorybook, RunSummary } from "../../../review/model.ts"
 import { ReplacedRunError } from "../../../review/replacedRunError.ts"
@@ -53,16 +54,18 @@ async function openRun(before: Version, after: Version) {
   await project.acceptEverything(await capture(before))
   const run = await capture(after)
 
-  const source = createLocalSource({
-    project: run.project,
-    projectDir: project.imagesDir,
-    configFile: null,
-    blobs: localFolder(project.imagesDir),
-    records: project.records,
-    readCheckout: async () => run,
-    me: { name: "Kat Larsson", email: "kat@example.com" },
-    findStorybook: async () => ({ state: "missing" })
-  })
+  const source = wholeSource(
+    createLocalSource({
+      project: run.project,
+      projectDir: project.imagesDir,
+      configFile: null,
+      blobs: localFolder(project.imagesDir),
+      records: project.records,
+      readCheckout: async () => run,
+      me: { name: "Kat Larsson", email: "kat@example.com" },
+      findStorybook: async () => ({ state: "missing" })
+    })
+  )
 
   const { page } = await openApp(`/runs/${run.id}/office`, { source })
   await waitForPictures(page)

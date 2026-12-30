@@ -1,8 +1,9 @@
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
+import { collect } from "../collect.ts"
 import type { BaselineScope } from "../contracts/baselines.ts"
 import type { RecordStore, RunFilter } from "../contracts/recordStore.ts"
-import type { RunRecord } from "../contracts/runRecord.ts"
-import { changeSlices } from "../slicedRun.ts"
+import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import { changeSlices, headOf, joinRun } from "../slicedRun.ts"
 
 const scope: BaselineScope = {
   project: "shop",
@@ -38,6 +39,21 @@ function createRun(id: string): RunRecord {
     review: null
   }
 }
+
+const createResult = (key: string): StoryResult => ({
+  key,
+  storyId: key.split("/")[0]!,
+  title: "Components/Button",
+  name: "Small",
+  mode: "default",
+  file: null,
+  hasTest: false,
+  durationMs: 0,
+  outcome: { status: "removed" },
+  baseline: null,
+  acceptedViolations: {},
+  decisions: { image: null, violations: null }
+})
 
 /** Checks the promises that every record store makes. */
 export function testRecordStore(name: string, createStore: () => Promise<RecordStore>): void {
@@ -131,7 +147,9 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       const changed = await Promise.all(["a", "b", "c", "d", "e"].map(add))
 
       expect(Array.from((await store.loadRun("2026-01-01"))?.title ?? "").toSorted()).toEqual(["a", "b", "c", "d", "e"])
-      expect(changed.map(({ title }) => title?.length).toSorted((a, b) => (a ?? 0) - (b ?? 0))).toEqual([1, 2, 3, 4, 5])
+      expect(changed.map((run) => headOf(run).title?.length).toSorted((a, b) => (a ?? 0) - (b ?? 0))).toEqual([
+        1, 2, 3, 4, 5
+      ])
     })
 
     it("keeps a run as it was when a change fails, and refuses to change one that doesn't exist", async () => {
@@ -142,13 +160,41 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       await expect(store.updateRun(run.id, () => Promise.reject(new Error("Not now")))).rejects.toThrow("Not now")
       await expect(store.updateRun("2026-01-02", async (missing) => missing)).rejects.toBeInstanceOf(Error)
       expect(await store.listRuns(5)).toEqual([run])
-      expect(
-        (
-          await store.updateRun(run.id, async (saved) =>
-            changeSlices(saved, (changed) => ({ ...changed, title: "Later" }))
-          )
-        ).title
-      ).toBe("Later")
+
+      const changed = await store.updateRun(run.id, async (saved) =>
+        changeSlices(saved, (slice) => ({ ...slice, title: "Later" }))
+      )
+
+      expect(await joinRun(changed)).toEqual({ ...run, title: "Later" })
+    })
+
+    it("opens the same runs in slices, with all results of a story in one of them", async () => {
+      const store = await createStore()
+      const keys = ["button--small/dark", "button--small/light", "card--one/light"]
+      const results = keys.map(createResult)
+      const run = { ...createRun("2026-01-02"), results }
+      await store.saveRun({ ...createRun("2026-01-01"), branch: "forms" })
+      await store.saveRun(run)
+
+      const [newest, other] = await store.openRuns(2)
+      const opened = await store.openRun()
+
+      expect(await Promise.all([newest, opened, await store.openRun(run.id)].map((found) => joinRun(found!)))).toEqual([
+        run,
+        run,
+        run
+      ])
+      expect(headOf(opened!)).toEqual({ ...run, results: [] })
+      expect(headOf(other!).id).toBe("2026-01-01")
+      expect((await store.openRuns(5, { branch: "forms" })).map((found) => headOf(found).id)).toEqual(["2026-01-01"])
+      expect(await store.openRun("2026-01-03")).toBeNull()
+
+      const slices = await collect(opened!.saved.read())
+      const storyIds = slices.flatMap((slice) => [...new Set(slice.results.map(({ storyId }) => storyId))])
+      expect(storyIds).toEqual(["button--small", "card--one"])
+
+      const cards = (await collect(opened!.saved.read("card--"))).flatMap((slice) => slice.results)
+      expect(cards.filter(({ storyId }) => storyId.startsWith("card--"))).toEqual([results[2]])
     })
 
     it("adds, replaces, and removes baselines", async () => {

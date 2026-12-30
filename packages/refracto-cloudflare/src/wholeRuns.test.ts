@@ -4,6 +4,7 @@ import type { RunRecord, StoryResult, Violation } from "@better-apps/refracto/co
 import { memoryObjects } from "@better-apps/refracto/fixtures/memoryObjects"
 import { memoryRecords } from "@better-apps/refracto/fixtures/memoryRecords"
 import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
+import { wholeSource } from "@better-apps/refracto/fixtures/wholeSource"
 import { briefRun, toApprovedState } from "@better-apps/refracto/review/local/briefRun"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
 import { describeRunChanges } from "@better-apps/refracto/review/local/describeRunChanges"
@@ -140,27 +141,29 @@ it("says the same with rows as with whole runs, and reads only the run that show
     files,
     brief: async (run) => ({
       brief: await briefRun(run, find),
-      changes: await describeRunChanges(toApprovedState(run), find),
-      missingPictures: []
+      changes: describeRunChanges(toApprovedState(run), find),
+      missingPictures: new Set()
     }),
     hasPicture: async () => false
   })
 
-  const loadRun = vi.fn<RunStore["loadRun"]>((id) => files.loadRun(id))
-  const listRuns = vi.fn<RunStore["listRuns"]>((limit, filter) => files.listRuns(limit, filter))
+  const openRun = vi.fn<RunStore["openRun"]>((id) => files.openRun(id))
+  const openRuns = vi.fn<RunStore["openRuns"]>((limit, filter) => files.openRuns(limit, filter))
 
   const open = (rows?: typeof briefs) =>
-    createLocalSource({
-      project: "shop",
-      projectDir: "/shop",
-      configFile: null,
-      blobs,
-      records: { ...memoryRecords(), ...files, loadRun, listRuns },
-      briefs: rows,
-      readCheckout: async ({ branch, commit }) => ({ branch, commit }),
-      me: null,
-      findStorybook: async () => ({ state: "missing" })
-    })
+    wholeSource(
+      createLocalSource({
+        project: "shop",
+        projectDir: "/shop",
+        configFile: null,
+        blobs,
+        records: { ...memoryRecords(), ...files, openRun, openRuns },
+        briefs: rows,
+        readCheckout: async ({ branch, commit }) => ({ branch, commit }),
+        me: null,
+        findStorybook: async () => ({ state: "missing" })
+      })
+    )
 
   async function readPages(source: ReturnType<typeof open>) {
     const { findStoryPicture, ...searchable } = await source.loadSearchable()
@@ -177,13 +180,13 @@ it("says the same with rows as with whole runs, and reads only the run that show
   }
 
   const whole = await readPages(open())
-  listRuns.mockClear()
+  openRuns.mockClear()
   const rows = await readPages(open(briefs))
   vi.useRealTimers()
 
   expect(rows).toEqual(whole)
-  expect(listRuns).not.toHaveBeenCalled()
-  expect(new Set(loadRun.mock.calls.flat())).toEqual(new Set(["2026-01-20T00-00-00-000Z"]))
+  expect(openRuns).not.toHaveBeenCalled()
+  expect(new Set(openRun.mock.calls.flat())).toEqual(new Set(["2026-01-20T00-00-00-000Z"]))
   expect(whole.accessibility).toMatchObject({ stopped: { runTitle: "Tabs", count: 1 } })
   expect(whole.accessibility.openByWeek.map(({ count }) => count)).toEqual([2, 0, 2, 2, 2, 2])
   expect(whole.card).toMatchObject({ isInReview: true, versions: [{ author: { name: "Kat Larsson" } }] })

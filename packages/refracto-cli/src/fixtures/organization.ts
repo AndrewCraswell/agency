@@ -12,7 +12,7 @@ import type {
   ProjectSummary,
   SetupPullRequest
 } from "@better-apps/refracto/review/model"
-import type { ReviewSource } from "@better-apps/refracto/review/source"
+import type { StreamedSource } from "@better-apps/refracto/review/streamedSource"
 
 interface FakeTeam {
   id: string
@@ -176,7 +176,7 @@ export function createOrganization() {
 
   const inTeam = (id: string) => state.projects.filter(({ teamIds }) => teamIds.includes(id))
 
-  const source: ReviewSource = {
+  const source: StreamedSource = {
     ...createLocalSource({
       project: "shop",
       projectDir: ".",

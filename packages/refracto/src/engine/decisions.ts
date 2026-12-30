@@ -16,7 +16,7 @@ import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
 import { changeSlices, headOf, readSlices, someSlice } from "../slicedRun.ts"
 import { countViolations } from "./accessibility.ts"
-import { canReview, hasFailedAccessibility, hasNewFailure } from "./gate.ts"
+import { canReview, hasFailedAccessibility, hasNewFailure, passes } from "./gate.ts"
 import { toRecordedFailure } from "./knownFailures.ts"
 import { isOnMain } from "./mainBranch.ts"
 
@@ -82,6 +82,15 @@ const decide = (result: StoryResult, decisions: readonly ReviewDecision[]): Stor
   decisions
     .filter(({ part }) => (part === "failure" ? canRecordFailure(result) : canReview(result, part)))
     .reduce(decidePart, result)
+
+/** Whether something in the run would still need work after these decisions. */
+export function isLeftOpen(run: SlicedRun, decisions: readonly ReviewDecision[]): Promise<boolean> {
+  const find = findIn(decisions)
+
+  return someSlice(run, ({ results }, saved) =>
+    results.some((result) => !passes(decide(result, find(result.key, saved))))
+  )
+}
 
 const decideWith =
   (find: FindDecisions): ChangeResult =>
@@ -193,7 +202,7 @@ export async function saveDecisions(
   checkout: Checkout,
   /** Only for a project's first pictures. Before it has any baselines, the main branch can't say which failures are new. */
   earlyApproval?: RunReview
-): Promise<RunRecord> {
+): Promise<SlicedRun> {
   if (!earlyApproval && decisions.some(({ part }) => part === "failure")) {
     checkMainBranch(run)
   }
@@ -222,7 +231,7 @@ export async function saveFlakyMark(
   run: RunRecord,
   { storyIds, isFlaky }: FlakyMark,
   checkout: Checkout
-): Promise<RunRecord> {
+): Promise<SlicedRun> {
   checkBranch(run, checkout)
 
   return records.updateRun(run.id, (latest) => applyFlakyMark(records, latest, { storyIds, isFlaky }))
@@ -297,7 +306,7 @@ export async function saveReview(
   decisions: readonly ReviewDecision[],
   review: RunReview,
   checkout: Checkout
-): Promise<RunRecord> {
+): Promise<SlicedRun> {
   checkBranch(run, checkout)
 
   return records.updateRun(run.id, async (latest) => {
@@ -393,7 +402,7 @@ export async function takeReviewBack(
   run: RunRecord,
   reviewer: Author | null,
   checkout: Checkout
-): Promise<RunRecord> {
+): Promise<SlicedRun> {
   checkBranch(run, checkout)
 
   return records.updateRun(run.id, async (latest) => {

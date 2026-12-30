@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test"
 import type { Decision } from "../contracts/runRecord.ts"
 import { changedCards } from "../fixtures/changedCards.ts"
+import { joinRun } from "../slicedRun.ts"
 import { saveFlakyMark, saveReview, takeReviewBack, type ReviewDecision } from "./decisions.ts"
 
 const ada = { name: "Ada", email: "ada@example.com" }
@@ -25,7 +26,7 @@ async function prepare() {
     readImages,
     review: (reviewer: typeof ada, ...decisions: readonly ReviewDecision[]) =>
       saveReview(records, run, decisions, reviewBy(reviewer), run),
-    takeBack: (reviewer: typeof ada) => takeReviewBack(records, run, reviewer, run)
+    takeBack: async (reviewer: typeof ada) => joinRun(await takeReviewBack(records, run, reviewer, run))
   }
 }
 

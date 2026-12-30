@@ -1,16 +1,15 @@
 import type { RecordStore } from "../contracts/recordStore.ts"
-import type { RunRecord } from "../contracts/runRecord.ts"
-import { joinRun, sliceRun } from "../slicedRun.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
 
 /** Works out what a change would make of a run, without saving anything. */
 export const rehearse = (
   records: RecordStore,
-  run: RunRecord,
-  change: (records: RecordStore) => Promise<RunRecord>
-): Promise<RunRecord> =>
+  run: SlicedRun,
+  change: (records: RecordStore) => Promise<SlicedRun>
+): Promise<SlicedRun> =>
   change({
     ...records,
-    updateRun: async (_id, changeRun) => joinRun(await changeRun(sliceRun(run))),
+    updateRun: (_id, changeRun) => changeRun(run),
     async updateBaselines(_scope, changes) {
       // Reading them can refuse the change, and nobody should find that out later.
       for await (const change of changes) {

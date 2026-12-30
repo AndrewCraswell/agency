@@ -1,5 +1,5 @@
 import { omit, pick, range, sortBy } from "es-toolkit"
-import { describeOwnProject } from "../src/review/local/describeOwnProject.ts"
+import { choosePictures, describeOwnProject } from "../src/review/local/describeOwnProject.ts"
 import type {
   OrganizationProjects,
   ComponentSummary,
@@ -217,7 +217,9 @@ export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
     places
   } = options
 
-  const own = pick(options, ["components", "name", "runs", "storyCount"])
+  const pictures = choosePictures()
+  options.components.forEach(pictures.add)
+  const own = { ...pick(options, ["name", "runs", "storyCount"]), pictures: pictures.finish() }
   const outlines = [...created, ...OUTLINES, ...(isCrowded ? createCrowd() : [])]
 
   const projects = [
@@ -230,7 +232,7 @@ export function createDemoProjects(options: DemoProjectsOptions): DemoProjects {
       teamIds: outline.teamIds,
       isOpenToEveryone: outline.isOpenToEveryone ?? false,
       ...places.get(outline.id),
-      project: describeOutline(outline, own.components)
+      project: describeOutline(outline, options.components)
     }))
   ].filter(({ project }) => !deleted.has(project.id))
 

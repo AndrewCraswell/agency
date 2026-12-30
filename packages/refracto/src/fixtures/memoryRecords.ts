@@ -1,7 +1,7 @@
 import { isEqual } from "es-toolkit"
 import { collect } from "../collect.ts"
 import type { BaselineManifest } from "../contracts/baselines.ts"
-import type { RecordStore } from "../contracts/recordStore.ts"
+import type { RecordStore, RunFilter } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { isIncluded } from "../runFilter.ts"
 import { joinRun, openSlices, takeSlice } from "../slicedRun.ts"
@@ -22,6 +22,13 @@ export function memoryRecords(
 
   const listRuns = () => [...savedRuns.values()].toSorted((a, b) => b.id.localeCompare(a.id))
 
+  const findRun = (id?: string) => (id === undefined ? listRuns()[0] : savedRuns.get(id)) ?? null
+
+  const findRuns = (limit: number, filter: RunFilter = {}) =>
+    listRuns()
+      .filter((run) => isIncluded(run, filter))
+      .slice(0, limit)
+
   return {
     name: "memory",
     copy: () => memoryRecords(savedRuns, savedManifests),
@@ -34,21 +41,24 @@ export function memoryRecords(
           throw new Error(`There is no run called ${id}.`)
         }
 
-        const next = await joinRun(await change(sliceByResult(run)))
-        savedRuns.set(id, next)
+        const updated = await joinRun(await change(sliceByStory(run)))
+        savedRuns.set(id, updated)
 
-        return next
+        return sliceByStory(updated)
       })
 
       lastChange = changed.catch(() => null)
 
       return changed
     },
-    loadRun: async (id) => (id === undefined ? listRuns()[0] : savedRuns.get(id)) ?? null,
-    listRuns: async (limit, filter = {}) =>
-      listRuns()
-        .filter((run) => isIncluded(run, filter))
-        .slice(0, limit),
+    async openRun(id) {
+      const run = findRun(id)
+
+      return run && sliceByStory(run)
+    },
+    openRuns: async (limit, filter) => findRuns(limit, filter).map(sliceByStory),
+    loadRun: async (id) => findRun(id),
+    listRuns: async (limit, filter) => findRuns(limit, filter),
     findNewestRun: async (branch) => listRuns().find((run) => run.branch === branch && !run.onlyStories) ?? null,
     loadBaselines: async ({ environment }) => savedManifests.get(environment.id) ?? null,
     findPreviousBaselines: async ({ environment: { id, os, browser } }) =>
@@ -84,12 +94,12 @@ export function memoryRecords(
 }
 
 /** The smallest slices that there can be. Whatever only looks at one slice then misses something. */
-export const sliceByResult = (run: RunRecord) =>
+export const sliceByStory = (run: RunRecord) =>
   openSlices({
     head: takeSlice(run, []),
     async *read() {
-      for (const result of run.results) {
-        yield takeSlice(run, [result])
+      for (const results of Map.groupBy(run.results, ({ storyId }) => storyId).values()) {
+        yield takeSlice(run, results)
       }
     }
   })

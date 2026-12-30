@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vite-plus/test"
-import type { AccessibilityResult, FailureReason, StoryResult } from "../../contracts/runRecord.ts"
+import type { AccessibilityResult, FailureReason, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { TestRecord } from "../../contracts/testRecord.ts"
+import { sliceByStory } from "../../fixtures/memoryRecords.ts"
 import { newStory, unstable } from "../../fixtures/newStories.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
-import { describeChange } from "./describeChanges.ts"
+import { describeChange, showRun } from "./describeChanges.ts"
+
+const show = (run: RunRecord) => showRun(sliceByStory(run))
 
 async function describeFailed(reason: FailureReason) {
   const message = "First line\n    at Button.tsx:4"
@@ -13,7 +16,7 @@ async function describeFailed(reason: FailureReason) {
     outcome: { status: "failed", reason, message, image: null, content: null }
   })
 
-  return describeChange(createRun([failed]), [failed], async () => null)
+  return describeChange(show(createRun([failed])), [failed], async () => null)
 }
 
 it("doesn’t count a story that crashed while rendering as a failed test", async () => {
@@ -53,7 +56,7 @@ describe("the steps of an interaction test", () => {
     })
 
   const describeTestOf = async (result: StoryResult) =>
-    (await describeChange(createRun([result]), [result], async () => null)).shots[0]?.test
+    (await describeChange(show(createRun([result])), [result], async () => null)).shots[0]?.test
 
   it("come with the time to render, and what the failed one expected", async () => {
     expect(await describeTestOf(failed({ renderMs: 12, durationMs: 40, steps, leftOut: 3, failure }))).toEqual({
@@ -103,7 +106,7 @@ describe("the steps of an interaction test", () => {
       }
     })
 
-    const change = await describeChange(createRun([result]), [result], async () => null)
+    const change = await describeChange(show(createRun([result])), [result], async () => null)
 
     expect(change).toMatchObject({
       failure: { label: "Took too long" },
@@ -126,7 +129,7 @@ describe("the steps of an interaction test", () => {
     })
 
     const results = [failed({ renderMs: 1, durationMs: 2, steps, failure }), other, createResult()]
-    const { shots } = await describeChange(createRun(results), results, async () => null)
+    const { shots } = await describeChange(show(createRun(results)), results, async () => null)
 
     expect(shots).toMatchObject([
       { test: { hasFailed: true } },
@@ -151,7 +154,7 @@ describe("the accessibility check of a mode", () => {
   const checked = { status: "checked", reused: false, strict: false, violations: [] } as const
 
   const describeShotsOf = async (results: StoryResult[], others: StoryResult[] = []) =>
-    (await describeChange(createRun([...results, ...others]), results, async () => null)).shots
+    (await describeChange(show(createRun([...results, ...others])), results, async () => null)).shots
 
   it("says which rules passed, or that nobody knows", async () => {
     const results = [inMode("light", { ...checked, passes: { "button-name": 2 } }), inMode("dark", checked)]
@@ -189,7 +192,7 @@ describe("the accessibility check of a mode", () => {
       }
     }
 
-    const run = createRun([...stories, watched])
+    const run = show(createRun([...stories, watched]))
     const changes = await Promise.all(stories.map((story) => describeChange(run, [story], async () => null)))
 
     expect(changes.every(({ shots }) => shots[0]?.checkOffBy === "story")).toBe(true)
@@ -200,7 +203,7 @@ describe("the accessibility check of a mode", () => {
 it("warns about a new story only when its two captures disagreed", async () => {
   const steady = newStory("steady")
   const moving = unstable(newStory("moving"))
-  const run = createRun([steady, moving])
+  const run = show(createRun([steady, moving]))
 
   expect(await describeChange(run, [steady], async () => null)).toMatchObject({ isUnstable: false })
   expect(await describeChange(run, [moving], async () => null)).toMatchObject({ isUnstable: true })
@@ -211,7 +214,7 @@ it("shows what a story looked like when it failed, cut down to what it draws", a
     outcome: { status: "failed", reason: "play", message: "No button.", image: "failed", content: [0, 0, 400, 300] }
   })
 
-  const change = await describeChange(createRun([failure]), [failure], async (hash) => ({
+  const change = await describeChange(show(createRun([failure])), [failure], async (hash) => ({
     url: hash,
     width: 1280,
     height: 800,

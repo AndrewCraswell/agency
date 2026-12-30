@@ -16,6 +16,7 @@ import type {
 import { workflowChoiceSchema } from "@better-apps/refracto/review/schemas"
 import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
 import { updateWorkflow } from "@better-apps/refracto/review/writeWorkflow"
+import { headOf } from "@better-apps/refracto/slicedRun"
 import { attempted } from "./attempted.ts"
 import { isCaptureService } from "./captureService.ts"
 import type { Members } from "./members.ts"
@@ -218,13 +219,13 @@ export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
   /** CI saves a run once its Storybook is built, and again with its results. Nothing else about it is known here yet. */
   async function readFirstRun({ id, organizationId }: Project): Promise<FirstRun> {
     const runs = runsIn(projectObjects(objects, { organization: organizationId, project: id }))
-    const [finished, started] = await Promise.all([runs.loadRun(), runs.started?.list(1)])
+    const [finished, started] = await Promise.all([runs.openRun(), runs.started?.list(1)])
     const [newest] = started ?? []
     const step = newest ? "pictures" : "pullRequest"
 
     return {
       step: finished ? null : step,
-      runId: finished?.id ?? null,
+      runId: finished ? headOf(finished).id : null,
       pullRequest: null,
       buildSeconds: null,
       componentCount: null,

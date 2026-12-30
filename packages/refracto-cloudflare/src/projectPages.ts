@@ -24,6 +24,7 @@ import type {
   RunSummary
 } from "@better-apps/refracto/review/model"
 import { ReviewRefusedError } from "@better-apps/refracto/review/reviewRefused"
+import { changeSlices, headOf } from "@better-apps/refracto/slicedRun"
 import { attempted } from "./attempted.ts"
 import { closedRuns, type OpenRun } from "./closedRuns.ts"
 import { commentPictures } from "./commentPictures.ts"
@@ -171,8 +172,14 @@ export function openProject(options: ProjectOptions): ProjectPages {
     async brief(run) {
       // Each run knows the sizes of its own pictures, and those of many runs would fill the memory.
       const { find, learnSizes } = createPictureFinder(blobs, address)
+
       // A picture that was missing when the run was saved can be there now, so this looks for it again.
-      learnSizes({ pictureSizes: run.pictureSizes })
+      const measured = changeSlices(run, (slice) => {
+        learnSizes({ pictureSizes: slice.pictureSizes })
+
+        return slice
+      })
+
       const missing = new Set<string>()
 
       const findPicture: FindPicture = async (hash, background) => {
@@ -185,12 +192,11 @@ export function openProject(options: ProjectOptions): ProjectPages {
         return picture
       }
 
-      const [brief, changes] = await Promise.all([
-        briefRun(run, findPicture),
-        describeRunChanges(toApprovedState(run), findPicture)
-      ])
-
-      return { brief, changes, missingPictures: [...missing] }
+      return {
+        brief: await briefRun(measured, findPicture),
+        changes: describeRunChanges(toApprovedState(measured), findPicture),
+        missingPictures: missing
+      }
     },
     hasPicture: async (hash) => (await createPictureFinder(blobs).find(hash, "")) !== null
   })
@@ -354,7 +360,8 @@ export function openProject(options: ProjectOptions): ProjectPages {
   }
 
   async function openStorybook(runId: string, page: string): Promise<Response> {
-    const run = (await runs.loadRun(runId)) ?? (await runs.started.load(runId))
+    const saved = await runs.openRun(runId)
+    const run = saved ? headOf(saved) : await runs.started.load(runId)
 
     if (!run) {
       return new Response(NO_RUN, { status: 404 })
@@ -390,9 +397,11 @@ export function openProject(options: ProjectOptions): ProjectPages {
 
   /** Someone can merge the pull request while a page with its run is open. */
   async function checkRun(reviewer: Reviewer, id: string) {
-    const run = await runs.loadRun(id)
+    const saved = await runs.openRun(id)
 
-    if (run) {
+    if (saved) {
+      const run = headOf(saved)
+
       await closed.correct(reviewer, [
         {
           ...run,
@@ -541,21 +550,27 @@ export function openProject(options: ProjectOptions): ProjectPages {
     }
   }
 
-  /** Finds the newest run of a pull request or a branch that someone has answered, however many other runs there are. */
+  /**
+   * Finds the newest run of a pull request or a branch that someone has answered, however many other runs there are. It comes
+   * without its results.
+   */
   async function findAnswered(place: string): Promise<RunRecord | null> {
     const where = parsePlace(place)
 
     if ("runId" in where) {
-      return runs.loadRun(where.runId)
+      const run = await runs.openRun(where.runId)
+
+      return run && headOf(run)
     }
 
     let before: string | undefined
 
     for (let looked = 0; looked < MOST_UNANSWERED; looked += 1) {
-      const [run] = await runs.listRuns(1, { ...where, before })
+      const [found] = await runs.openRuns(1, { ...where, before })
+      const run = found ? headOf(found) : null
 
       if (!run || run.answers || run.review) {
-        return run ?? null
+        return run
       }
 
       before = run.id

@@ -64,7 +64,7 @@ export async function saveAnswer(
   review: RunReview,
   checkout: Checkout,
   { personId, asked }: Panel
-): Promise<RunRecord> {
+): Promise<SlicedRun> {
   checkBranch(run, checkout)
 
   // Two people can answer at the same time, so this starts from what is saved by now.
@@ -160,7 +160,7 @@ export async function takeAnswerBack(
   run: RunRecord,
   checkout: Checkout,
   { personId, asked }: Panel
-): Promise<RunRecord> {
+): Promise<SlicedRun> {
   checkBranch(run, checkout)
 
   return records.updateRun(run.id, async (latest) => {
@@ -252,7 +252,7 @@ export async function saveSettled(
   run: RunRecord,
   checkout: Checkout,
   asked: readonly Asked[]
-): Promise<RunRecord> {
+): Promise<SlicedRun> {
   checkBranch(run, checkout)
 
   return records.updateRun(run.id, async (latest) => {
@@ -297,7 +297,7 @@ export async function saveSharedFlakyMark(
   mark: FlakyMark,
   checkout: Checkout,
   asked: readonly Asked[]
-): Promise<RunRecord> {
+): Promise<SlicedRun> {
   checkBranch(run, checkout)
 
   return records.updateRun(run.id, async (latest) => {

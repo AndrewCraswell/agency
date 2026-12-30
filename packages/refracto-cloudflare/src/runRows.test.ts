@@ -1,11 +1,12 @@
 import { runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
+import type { SlicedRun } from "@better-apps/refracto/contracts/slicedRun"
 import { memoryObjects } from "@better-apps/refracto/fixtures/memoryObjects"
 import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import type { BriefFilter } from "@better-apps/refracto/review/briefStore"
 import { briefRun, toApprovedState } from "@better-apps/refracto/review/local/briefRun"
 import { describeRunChanges } from "@better-apps/refracto/review/local/describeRunChanges"
-import { changeSlices } from "@better-apps/refracto/slicedRun"
+import { changeSlices, headOf } from "@better-apps/refracto/slicedRun"
 import { sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import { expect, it, vi } from "vite-plus/test"
@@ -39,10 +40,10 @@ async function openRows(changes: readonly Partial<RunRecord>[]) {
 
   const readFile = vi.spyOn(files, "readFile")
 
-  const briefWithoutPictures = async (run: RunRecord): Promise<BriefedRun> => ({
+  const briefWithoutPictures = async (run: SlicedRun): Promise<BriefedRun> => ({
     brief: await briefRun(run, async () => null),
-    changes: await describeRunChanges(toApprovedState(run), async () => null),
-    missingPictures: []
+    changes: describeRunChanges(toApprovedState(run), async () => null),
+    missingPictures: new Set()
   })
 
   const open = (brief = briefWithoutPictures, hasPicture = async (_hash: string) => false) =>
@@ -132,7 +133,7 @@ it("reads a run again after a list when a picture that was missing has arrived, 
     async (run) => ({
       brief: await briefRun(run, async () => null),
       changes: [],
-      missingPictures: run.id === idOf(1) && !stored.has("late") ? ["late"] : []
+      missingPictures: new Set(headOf(run).id === idOf(1) && !stored.has("late") ? ["late"] : [])
     }),
     async (hash) => stored.has(hash)
   )
@@ -222,7 +223,7 @@ const failed = {
 it("shows a run without its pictures when they would fill the row", async () => {
   const results = [createResult({ name: "x".repeat(700_000), outcome: failed })]
   const { files, find, open } = await openRows([{ results }])
-  const answered = (await briefRun((await files.loadRun(idOf(1)))!, async () => null)).view
+  const answered = (await briefRun((await files.openRun(idOf(1)))!, async () => null)).view
   const [brief] = (await find(1)).briefs
 
   expect(answered.preview).toHaveLength(1)
@@ -236,7 +237,7 @@ it("shows a run without its pictures when they would fill the row", async () => 
     return {
       brief: { ...shared, ownViews: { others: shared.view, byPerson: { ada: shared.view } } },
       changes: [],
-      missingPictures: []
+      missingPictures: new Set()
     }
   })
 
@@ -345,7 +346,7 @@ it("reads one run at a time, also when several lists need different ones", async
     await new Promise((resolve) => setTimeout(resolve, 1))
     reading -= 1
 
-    return { brief: await briefRun(run, async () => null), changes: [], missingPictures: [] }
+    return { brief: await briefRun(run, async () => null), changes: [], missingPictures: new Set() }
   })
 
   const pages = await Promise.all([undefined, idOf(5), idOf(3)].map((before) => find(1, { before })))
@@ -363,7 +364,7 @@ it("saves a run again when it changed while its row was made", async () => {
     isRead.resolve()
     await canGoOn.promise
 
-    return { brief: await briefRun(run, async () => null), changes: [], missingPictures: [] }
+    return { brief: await briefRun(run, async () => null), changes: [], missingPictures: new Set() }
   })
 
   const list = find(1)
@@ -388,7 +389,7 @@ it("finds a picture that arrives behind many that stay missing", async () => {
   const makeRow = vi.fn<RunRowsOptions["brief"]>(async (run) => ({
     brief: await briefRun(run, async () => null),
     changes: [],
-    missingPictures: hasArrived ? [] : missingPictures
+    missingPictures: new Set(hasArrived ? [] : missingPictures)
   }))
 
   const hasPicture = vi.fn<RunRowsOptions["hasPicture"]>(async (hash) => hasArrived && hash === "picture-170")

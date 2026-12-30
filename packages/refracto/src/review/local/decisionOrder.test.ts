@@ -1,9 +1,11 @@
 import { isEqual } from "es-toolkit"
 import { expect, it } from "vite-plus/test"
 import type { Decision, RunRecord, Violation } from "../../contracts/runRecord.ts"
+import type { SlicedRun } from "../../contracts/slicedRun.ts"
 import { saveDecisions } from "../../engine/decisions.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { contrast, createResult, createRun } from "../../fixtures/results.ts"
+import { wholeSource } from "../../fixtures/wholeSource.ts"
 import type { Verdict } from "../model.ts"
 import type { ReviewSource } from "../source.ts"
 import { createLocalSource } from "./createLocalSource.ts"
@@ -18,7 +20,7 @@ interface Step {
   name: string
   decisions: Decisions
   isInTerminal: boolean
-  take(project: Project): Promise<RunRecord | void>
+  take(project: Project): Promise<SlicedRun | void>
 }
 
 interface Expected {
@@ -100,7 +102,7 @@ function openProject(records: Project["records"]): Project {
     findStorybook: async () => ({ state: "missing" })
   })
 
-  return { records, source }
+  return { records, source: wholeSource(source) }
 }
 
 function decideInTerminal(part: Part, decision: Decision): Step {

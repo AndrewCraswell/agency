@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
+import { pipeline } from "node:stream/promises"
 import { MOST_PICTURE_CHARACTERS } from "./schemas.ts"
 import { MOST_PICTURES } from "./source.ts"
 
@@ -31,7 +32,13 @@ export async function answerRequest(
   const request = new Request(`http://${headers.host}${url}`, { method, body })
   const response = await handle(request)
   outgoing.writeHead(response.status, Object.fromEntries(response.headers))
-  outgoing.end(new Uint8Array(await response.arrayBuffer()))
+
+  if (response.body) {
+    // It waits for a slow reader, so a long answer is never in memory as a whole.
+    await pipeline(response.body, outgoing)
+  } else {
+    outgoing.end()
+  }
 }
 
 /** A website can point its own domain at this computer. Checking the name in the request keeps those out. */

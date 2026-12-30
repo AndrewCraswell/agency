@@ -7,8 +7,11 @@ import type { RunRecord } from "./runRecord.ts"
 export interface SavedSlices {
   /** The run without any results. */
   readonly head: RunRecord
-  /** Reads every slice, one after the other. Each result is in exactly one of them. This can happen more than once. */
-  read(this: void): AsyncIterable<RunRecord>
+  /**
+   * Reads every slice, one after the other, in the order of the keys. All results of a story are in the same one. This can
+   * happen more than once. With `start`, only the stories whose ID starts with it have to be there.
+   */
+  read(this: void, start?: string): AsyncIterable<RunRecord>
 }
 
 /** A saved run with changes that nobody has saved yet. They only happen while someone reads the slices. */
