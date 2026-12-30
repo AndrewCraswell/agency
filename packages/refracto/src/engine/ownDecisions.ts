@@ -1,6 +1,6 @@
 import { mapValues, omit } from "es-toolkit"
 import type { OwnDecisions, RunAnswer, RunRecord, StoryResult, UnownedApprovals } from "../contracts/runRecord.ts"
-import { canRecordFailure, setHeld, type ReviewDecision } from "./decisions.ts"
+import { canRecordFailure, setHeld, type FindDecisions, type ReviewDecision } from "./decisions.ts"
 import { canReview, hasFailedAccessibility, hasNewFailure, needsReview, type ReviewPart } from "./gate.ts"
 
 const PARTS = ["image", "violations"] as const satisfies readonly ReviewPart[]
@@ -8,34 +8,23 @@ const PARTS = ["image", "violations"] as const satisfies readonly ReviewPart[]
 /** What one person decided, by the key of each result. */
 export type DecisionsByKey = Readonly<Record<string, OwnDecisions>>
 
-/** Adds new decisions to those that someone has made before. The last one about each part counts. */
-export function addDecisions(
-  { results }: RunRecord,
-  before: DecisionsByKey,
-  decisions: readonly ReviewDecision[]
-): DecisionsByKey {
-  const byKey = new Map(Object.entries(before))
-  const resultOf = new Map(results.map((result) => [result.key, result]))
+/** Adds new decisions about a slice to those that someone has made before. The last one about each part counts. */
+export function addDecisions(slice: RunRecord, before: DecisionsByKey, find: FindDecisions): DecisionsByKey {
+  const added = slice.results.flatMap((result) => {
+    const own = find(result.key, slice)
+      .filter(({ part }) => (part === "failure" ? canRecordFailure(result) : canReview(result, part)))
+      .reduce<OwnDecisions | undefined>(addDecision, before[result.key])
 
-  for (const choice of decisions) {
-    const result = resultOf.get(choice.key)
+    return own ? [[result.key, own] as const] : []
+  })
 
-    if (!result || !(choice.part === "failure" ? canRecordFailure(result) : canReview(result, choice.part))) {
-      continue
-    }
-
-    const own = byKey.get(choice.key) ?? {}
-
-    byKey.set(
-      choice.key,
-      choice.part === "violations" && choice.decision === "accepted"
-        ? { ...own, violations: "accepted", ignoreReasons: { ...own.ignoreReasons, ...choice.reasons } }
-        : { ...own, [choice.part]: choice.decision }
-    )
-  }
-
-  return Object.fromEntries(byKey)
+  return Object.fromEntries([...Object.entries(before), ...added])
 }
+
+const addDecision = (own: OwnDecisions = {}, choice: ReviewDecision): OwnDecisions =>
+  choice.part === "violations" && choice.decision === "accepted"
+    ? { ...own, violations: "accepted", ignoreReasons: { ...own.ignoreReasons, ...choice.reasons } }
+    : { ...own, [choice.part]: choice.decision }
 
 /**
  * What nobody's answer explains, such as the decisions of a run that was reviewed before several people could. Someone who
@@ -184,18 +173,9 @@ export function viewAs(result: StoryResult, own: OwnDecisions = {}): StoryResult
   )
 }
 
-/** What someone says about the whole run. Null while they haven't decided on everything. */
-export function findVerdict(run: RunRecord, own: DecisionsByKey): RunAnswer["verdict"] {
-  if (hasRejected(own)) {
-    return "rejected"
-  }
-
-  if (!run.results.every((result) => isApproved(viewAs(result, own[result.key])))) {
-    return null
-  }
-
-  return canPass(run) ? "approved" : "rejected"
-}
+/** Whether someone has approved everything in a slice, counting what is in the baselines. */
+export const approvesAll = ({ results }: RunRecord, own: DecisionsByKey): boolean =>
+  results.every((result) => isApproved(viewAs(result, own[result.key])))
 
 export const hasRejected = (own: DecisionsByKey) =>
   Object.values(own).some(({ image, violations }) => image === "rejected" || violations === "rejected")
@@ -233,7 +213,8 @@ export const isAllApproved = (run: RunRecord) => run.results.every(isApproved) &
 
 const isFailing = (result: StoryResult) => hasNewFailure(result) || hasFailedAccessibility(result)
 
-const canPass = ({ results }: RunRecord) => !results.some(isFailing)
+/** Whether nothing fails that nobody can approve. */
+export const canPass = ({ results }: RunRecord) => !results.some(isFailing)
 
 /** Nobody can approve a story that fails. */
 const isApproved = (result: StoryResult) =>

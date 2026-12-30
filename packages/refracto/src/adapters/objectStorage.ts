@@ -3,6 +3,7 @@ import type { ObjectStore, ObjectVersion } from "../contracts/objectStore.ts"
 import type { RunFilter, RunStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import type { StartedRun, StartedRunStore } from "../contracts/startedRun.ts"
+import { joinRun, sliceRun } from "../slicedRun.ts"
 
 const RUNS = "runs/"
 const STARTED = "started/"
@@ -172,7 +173,7 @@ export function runsIn(objects: ObjectStore): StoredRuns {
           throw new Error("This run doesn’t exist any more.")
         }
 
-        const changed = await change(parse(stored.bytes))
+        const changed = await joinRun(await change(sliceRun(parse(stored.bytes))))
 
         // If someone else saved the run in the meantime, the change starts again from what they saved.
         if (await objects.write(key, format(changed), { contentType, replaces: stored.version })) {

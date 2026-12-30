@@ -2,10 +2,14 @@ export interface BranchCommit {
   branch: string
   /** The commit that the change started from. */
   parent: string
-  /** The new content of each file by its path, or null to delete one that `parent` has. */
-  files: ReadonlyMap<string, string | null>
-  message: string
+  /** Each file comes once. Hosts send them in groups, so that nobody needs all of them at once. */
+  files: Iterable<BranchFile> | AsyncIterable<BranchFile>
+  /** Returns the message, once every file was read. */
+  describe(this: void): string
 }
+
+/** A file's path and its new content, or null to delete one that `parent` has. */
+export type BranchFile = readonly [path: string, content: string | null]
 
 /** `reason` is the host's own explanation, for when trying again doesn't help. */
 export type CommitResult = { isSaved: true; commit: string } | { isSaved: false; reason: string }
@@ -26,8 +30,8 @@ export interface BranchFiles {
   /** Reads files in the order of their paths, with null for each one that the commit doesn't have. */
   read(commit: string, paths: readonly string[]): Promise<(string | null)[]>
   /**
-   * Changes all the files in one commit. Saves nothing if the branch has a newer commit than `parent`. Rejects if the host
-   * refuses for another reason, such as a file to delete that `parent` doesn't have.
+   * Changes all the files in one commit. Saves nothing if the branch has a newer commit than `parent`. Rejects if reading
+   * the files does, or if the host refuses for another reason, such as a file to delete that `parent` doesn't have.
    */
   commit(change: BranchCommit): Promise<CommitResult>
 }

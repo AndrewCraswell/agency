@@ -5,6 +5,7 @@ import { createRunId } from "../../engine/runParts.ts"
 import { memoryObjects } from "../../fixtures/memoryObjects.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
+import { changeSlices } from "../../slicedRun.ts"
 import type { RunSearch } from "../source.ts"
 import { createLocalSource, type LocalSourceOptions } from "./createLocalSource.ts"
 
@@ -188,7 +189,7 @@ it("finds the run that replaced an older one behind many that only came from dec
 
   expect(await source.loadSavedRun(idOf(1))).toMatchObject({ outcome: "replaced", replacedBy: idOf(2) })
 
-  await stored.updateRun(idOf(2), async (run) => ({ ...run, commit: "approval" }))
+  await stored.updateRun(idOf(2), async (sliced) => changeSlices(sliced, (run) => ({ ...run, commit: "approval" })))
   expect(await source.loadSavedRun(idOf(1))).toMatchObject({ outcome: "review", replacedBy: null })
 })
 
@@ -199,7 +200,9 @@ it("says what became of a run after it was saved, and counts what it reads again
     async correctRuns(runs) {
       const waiting = runs.filter(({ outcome }) => outcome === "review")
       await Promise.all(
-        waiting.map(({ id }) => project.stored.updateRun(id, async (run) => ({ ...run, isClosed: true })))
+        waiting.map(({ id }) =>
+          project.stored.updateRun(id, async (sliced) => changeSlices(sliced, (run) => ({ ...run, isClosed: true })))
+        )
       )
 
       return waiting.length > 0

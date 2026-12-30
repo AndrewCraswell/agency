@@ -134,7 +134,12 @@ it("starts again when someone else commits to the branch in between", async () =
   const baselines = gitBaselines(files, { folder })
 
   vi.spyOn(files, "read").mockImplementationOnce(async (commit, paths) => {
-    await files.commit({ branch: scope.branch, parent: commit, files: new Map([["a.ts", ""]]), message: "Fix it" })
+    await files.commit({
+      branch: scope.branch,
+      parent: commit,
+      files: new Map([["a.ts", ""]]),
+      describe: () => "Fix it"
+    })
 
     return paths.map(() => null)
   })
@@ -165,4 +170,31 @@ it("says when the branch is gone", async () => {
 
   expect(await baselines.loadBaselines(scope)).toBeNull()
   await expect(baselines.updateBaselines(scope, [added])).rejects.toThrow("The branch feature/buttons no longer exists")
+})
+
+it("makes one commit of more approvals than it works on at once", async () => {
+  const { commits, files } = memoryBranchFiles("feature/buttons")
+  const read = vi.spyOn(files, "read")
+  const baselines = gitBaselines(files, { folder })
+
+  const changes = Array.from({ length: 5000 }, (_, index) => ({
+    ...added,
+    key: `component-${Math.floor(index / 10)}--story-${index % 10}/default`
+  }))
+
+  await baselines.updateBaselines(scope, changes)
+
+  expect(commits).toEqual(["feature/buttons: Approve 5,000 changes in Refracto"])
+  expect(Math.max(...read.mock.calls.map(([, paths]) => paths.length))).toBeLessThanOrEqual(200)
+
+  const names = await files.list("commit-1", `${folder}/linux-a`)
+
+  const texts = await files.read(
+    "commit-1",
+    names.map((name) => `${folder}/linux-a/${name}`)
+  )
+
+  expect(Object.keys((await baselines.loadBaselines(scope))?.entries ?? {})).toHaveLength(5000)
+  // The newest of the earlier environments is found by this date, so all files have the same one.
+  expect(new Set(texts.map((text) => /"createdAt": "(.+)"/.exec(text ?? "")?.[1])).size).toBe(1)
 })

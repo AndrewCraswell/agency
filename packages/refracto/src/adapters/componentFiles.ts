@@ -1,3 +1,4 @@
+import { once } from "es-toolkit"
 import type { BaselineChange, BaselineManifest, CaptureEnvironment } from "../contracts/baselines.ts"
 import { hashBytes } from "../hash.ts"
 import { findComponentId } from "../review/findComponentId.ts"
@@ -57,29 +58,70 @@ export const nameComponentFiles = (keys: readonly string[]): string[] => [...new
 
 /**
  * Applies every change to the files of its component, or none. A file that has nothing left has to go. Leaves out files
- * that stay as they are, because GitHub refuses to delete one that doesn't exist.
+ * that stay as they are, because GitHub refuses to delete one that doesn't exist. One update can take several calls, each
+ * with other components.
  */
-export async function changeComponentFiles(
+export function changeComponentFiles(
   environment: CaptureEnvironment,
-  changes: readonly BaselineChange[],
   files: ComponentFiles
-): Promise<ChangedFile[]> {
-  const byName = Map.groupBy(changes, ({ key }) => nameComponentFile(key))
-  const names = [...byName.keys()]
-  const texts = await files.read(names)
-  const manifests = names.map((name, index) => parseOptional(texts[index], name))
-  const isAnyNew = manifests.includes(null)
-  const known = manifests.find((manifest) => manifest !== null) ?? (isAnyNew ? await readFirst(files) : null)
-  const createdAt = known?.createdAt ?? new Date().toISOString()
+): (changes: readonly BaselineChange[]) => Promise<ChangedFile[]> {
+  const readCreatedAt = once(async () => (await readFirst(files))?.createdAt ?? new Date().toISOString())
 
-  return names.flatMap((name, index) => {
-    const before = texts[index] ?? null
-    const current = manifests[index] ?? { environment, createdAt, entries: {} }
-    const manifest = changeManifest(current, environment, byName.get(name)!)
-    const after = Object.keys(manifest.entries).length > 0 ? formatManifest(manifest) : null
+  return async (changes) => {
+    const byName = Map.groupBy(changes, ({ key }) => nameComponentFile(key))
+    const names = [...byName.keys()]
+    const texts = await files.read(names)
+    const manifests = names.map((name, index) => parseOptional(texts[index], name))
+    const known = manifests.find((manifest) => manifest !== null)
+    const createdAt = known?.createdAt ?? (await readCreatedAt())
 
-    return before === after ? [] : [{ name, before, after }]
-  })
+    return names.flatMap((name, index) => {
+      const before = texts[index] ?? null
+      const current = manifests[index] ?? { environment, createdAt, entries: {} }
+      const manifest = changeManifest(current, environment, byName.get(name)!)
+      const after = Object.keys(manifest.entries).length > 0 ? formatManifest(manifest) : null
+
+      return before === after ? [] : [{ name, before, after }]
+    })
+  }
+}
+
+/** Splits changes into groups that each have whole components, so that one component's file is only written once. */
+export async function* groupByFile(
+  changes: Iterable<BaselineChange> | AsyncIterable<BaselineChange>,
+  most: number
+): AsyncIterable<readonly BaselineChange[]> {
+  const finished = new Set<string>()
+  let group: BaselineChange[] = []
+  let current: string | null = null
+
+  for await (const change of changes) {
+    const name = nameComponentFile(change.key)
+
+    if (name !== current) {
+      if (current !== null) {
+        finished.add(current)
+      }
+
+      if (group.length >= most) {
+        yield group
+        group = []
+      }
+
+      current = name
+    }
+
+    // Its file is on its way already, and writing it again would lose what is in there.
+    if (finished.has(name)) {
+      throw new Error(`The changes to ${name} have to come one after the other.`)
+    }
+
+    group.push(change)
+  }
+
+  if (group.length > 0) {
+    yield group
+  }
 }
 
 const parseOptional = (text: string | null | undefined, name: string) =>

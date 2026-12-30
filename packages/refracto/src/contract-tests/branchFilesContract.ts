@@ -13,7 +13,7 @@ async function commit(files: BranchFiles, changed: Record<string, string | null>
     branch: BRANCH,
     parent: parent ?? (await findNewest(files)),
     files: new Map(Object.entries(changed)),
-    message: "Approve"
+    describe: () => "Approve"
   })
 }
 

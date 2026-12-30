@@ -1,5 +1,5 @@
 import { z } from "zod"
-import type { BranchCommit, BranchFiles } from "../../contracts/branchFiles.ts"
+import type { BranchCommit, BranchFile, BranchFiles } from "../../contracts/branchFiles.ts"
 import { checkAnswer, describeAnswer, githubApi, type GithubApiOptions } from "./api.ts"
 import { encodePath, readTexts } from "./readTexts.ts"
 
@@ -34,7 +34,7 @@ export function githubBranchFiles(options: GithubApiOptions): BranchFiles {
     await checkAnswer(response)
     let { sha } = commitSchema.parse(await response.json()).tree
 
-    for (const group of groupFiles(files)) {
+    for await (const group of groupFiles(files)) {
       sha = await create("git/trees", {
         base_tree: sha,
         tree: group.map(([path, content]) => ({
@@ -81,8 +81,9 @@ export function githubBranchFiles(options: GithubApiOptions): BranchFiles {
     },
     read: (commit, paths) => readTexts(options, commit, paths),
     async commit(change) {
-      const { branch, parent, message } = change
-      const commit = await create("git/commits", { message, tree: await createTree(change), parents: [parent] })
+      const { branch, parent, describe } = change
+      const tree = await createTree(change)
+      const commit = await create("git/commits", { message: describe(), tree, parents: [parent] })
 
       const response = await send(`git/refs/heads/${encodePath(branch)}`, {
         method: "PATCH",
@@ -100,22 +101,25 @@ export function githubBranchFiles(options: GithubApiOptions): BranchFiles {
   }
 }
 
-function groupFiles(files: BranchCommit["files"]): (readonly [string, string | null])[][] {
-  const groups: (readonly [string, string | null])[][] = []
+async function* groupFiles(files: BranchCommit["files"]): AsyncIterable<readonly BranchFile[]> {
+  let group: BranchFile[] = []
   let characters = 0
 
-  for (const [path, text] of files) {
+  for await (const file of files) {
+    const [path, text] = file
     const added = path.length + (text?.length ?? 0)
-    const group = groups.at(-1)
 
-    if (group && group.length < MOST_FILES && characters + added <= MOST_CHARACTERS) {
-      group.push([path, text])
-      characters += added
-    } else {
-      groups.push([[path, text]])
-      characters = added
+    if (group.length === MOST_FILES || (group.length > 0 && characters + added > MOST_CHARACTERS)) {
+      yield group
+      group = []
+      characters = 0
     }
+
+    group.push(file)
+    characters += added
   }
 
-  return groups
+  if (group.length > 0) {
+    yield group
+  }
 }

@@ -1,3 +1,4 @@
+import { collect } from "../collect.ts"
 import type { BranchFiles } from "../contracts/branchFiles.ts"
 
 /**
@@ -15,7 +16,9 @@ export function memoryBranchFiles(...branches: readonly string[]) {
     findNewestCommit: async (branch) => newest.get(branch) ?? null,
     list: async (commit, folder) => listNames([...contents.get(commit)!.keys()], folder),
     read: async (commit, paths) => paths.map((path) => contents.get(commit)!.get(path) ?? null),
-    async commit({ branch, parent, files: changed, message }) {
+    async commit({ branch, parent, files: changedFiles, describe }) {
+      const changed = new Map(await collect(changedFiles))
+
       if (newest.get(branch) !== parent) {
         return { isSaved: false, reason: "The branch has changed." }
       }
@@ -27,7 +30,7 @@ export function memoryBranchFiles(...branches: readonly string[]) {
         throw new Error(`There is no ${missing[0]} to delete.`)
       }
 
-      const commit = `commit-${commits.push(`${branch}: ${message}`)}`
+      const commit = `commit-${commits.push(`${branch}: ${describe()}`)}`
       changes.push(changed)
       contents.set(commit, applyFiles(before, changed))
       newest.set(branch, commit)

@@ -1,5 +1,6 @@
 import type { BaselineChange, BaselineManifest, BaselineScope } from "./baselines.ts"
 import type { RunRecord } from "./runRecord.ts"
+import type { SlicedRun } from "./slicedRun.ts"
 import type { StartedRunStore } from "./startedRun.ts"
 
 /** Keeps run records and approved baselines. */
@@ -21,10 +22,10 @@ export interface RunStore {
   name: string
   saveRun(this: void, run: RunRecord): Promise<void>
   /**
-   * Changes a saved run and returns the result. When two changes overlap, the second one starts from what the first one
-   * saved. Saves nothing if `change` rejects. Rejects if the run doesn't exist.
+   * Changes a saved run and returns the result. `change` gets the run as it is saved. When two changes overlap, the second
+   * one starts from what the first one saved. Saves nothing if `change` rejects. Rejects if the run doesn't exist.
    */
-  updateRun(id: string, change: (run: RunRecord) => Promise<RunRecord>): Promise<RunRecord>
+  updateRun(id: string, change: (run: SlicedRun) => Promise<SlicedRun>): Promise<RunRecord>
   /** Without an ID, returns the latest run. */
   loadRun(this: void, id?: string): Promise<RunRecord | null>
   /** Returns up to `limit` runs, the newest first. */
@@ -43,12 +44,13 @@ export interface BaselineStore {
   findPreviousBaselines(scope: BaselineScope, keys?: readonly string[]): Promise<readonly BaselineManifest[]>
   /**
    * Applies every change or none, and loses nothing when two updates overlap. Rejects if an entry no longer matches the
-   * change's `from`. Returns the ID of the commit, or null when nothing was committed. `takesBack` only changes what
-   * the commit says.
+   * change's `from`, or if reading the changes does. Those of one component come one after the other, and a store can read
+   * all of them again. Returns the ID of the commit, or null when nothing was committed. `takesBack` only changes what the
+   * commit says.
    */
   updateBaselines(
     scope: BaselineScope,
-    changes: readonly BaselineChange[],
+    changes: Iterable<BaselineChange> | AsyncIterable<BaselineChange>,
     options?: { takesBack?: boolean }
   ): Promise<string | null>
   /** Finds the newest commit of the run's branch. Only a store that commits to branches itself has this. */

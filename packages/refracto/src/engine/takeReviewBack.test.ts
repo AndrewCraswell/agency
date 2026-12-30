@@ -135,7 +135,7 @@ describe("refusing to take a review back", () => {
       branch: "cards",
       parent: (await files.findNewestCommit("cards"))!,
       files: new Map([["src/card.ts", ""]]),
-      message: "Fix the card"
+      describe: () => "Fix the card"
     })
 
     await expect(takeBack(ada)).rejects.toThrow("The branch cards has changed since your review")

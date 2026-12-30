@@ -1,15 +1,18 @@
 import path from "node:path"
 import type { BaselineChange, BaselineManifest } from "../contracts/baselines.ts"
-import type { BranchFiles } from "../contracts/branchFiles.ts"
+import type { BranchFile, BranchFiles } from "../contracts/branchFiles.ts"
 import type { BaselineStore } from "../contracts/recordStore.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
 import { isForkBranch } from "../forkBranch.ts"
 import { plural } from "../plural.ts"
-import { changeComponentFiles, joinManifests, nameComponentFiles } from "./componentFiles.ts"
+import { changeComponentFiles, groupByFile, joinManifests, nameComponentFiles } from "./componentFiles.ts"
 import { parseManifest, pickPreviousManifests } from "./manifests.ts"
 
 /** How often to start again when someone else commits to the same branch. */
 const ATTEMPTS = 5
+
+/** How many changes to work on at once, so that a large approval needs no more memory than a small one. */
+const CHANGES_AT_ONCE = 2000
 
 export interface GitBaselinesOptions {
   /** The project's folder with baselines, such as `apps/shop/.refracto/baselines`. */
@@ -62,20 +65,23 @@ export function gitBaselines(files: BranchFiles, { folder, mainBranch = "main" }
     },
     findNewestCommit: ({ branch }) => files.findNewestCommit(branch),
     async updateBaselines({ branch, environment }, changes, { takesBack = false } = {}) {
-      if (changes.length === 0) {
-        return null
-      }
-
-      checkBranch(branch, mainBranch)
-
       for (let attempt = 1; ; attempt += 1) {
+        const summary = summarizeChanges()
+        const groups = groupByFile(changes, CHANGES_AT_ONCE)[Symbol.asyncIterator]()
+        const first = await groups.next()
+
+        if (first.done) {
+          return null
+        }
+
+        checkBranch(branch, mainBranch)
         const parent = await files.findNewestCommit(branch)
 
         if (parent === null) {
           throw new DecisionRefusedError(`The branch ${branch} no longer exists, so Refracto can’t commit to it.`)
         }
 
-        const changed = await changeComponentFiles(environment, changes, {
+        const change = changeComponentFiles(environment, {
           list: () => files.list(parent, inFolder(environment.id)),
           read: (names) =>
             files.read(
@@ -84,16 +90,24 @@ export function gitBaselines(files: BranchFiles, { folder, mainBranch = "main" }
             )
         })
 
+        const changed = await skipEmpty(
+          listFiles([first.value], groups, async (group) => {
+            summary.add(group)
+
+            return (await change(group)).map(({ name, after }) => [inFolder(environment.id, name), after])
+          })
+        )
+
         // The branch already has all of it, so a commit would be empty.
-        if (changed.length === 0) {
+        if (changed === null) {
           return null
         }
 
         const result = await files.commit({
           branch,
           parent,
-          files: new Map(changed.map(({ name, after }) => [inFolder(environment.id, name), after])),
-          message: takesBack ? `Take back ${plural(changes.length, "approval")} in Refracto` : describeCommit(changes)
+          files: changed,
+          describe: () => (takesBack ? summary.describeTakingBack() : summary.describe())
         })
 
         if (result.isSaved) {
@@ -108,21 +122,74 @@ export function gitBaselines(files: BranchFiles, { folder, mainBranch = "main" }
   }
 }
 
-function describeCommit(changes: readonly BaselineChange[]): string {
-  const marked = changes.filter(({ from, to }) => to && Boolean(from?.flaky) !== Boolean(to.flaky))
+type ChangeGroup = readonly BaselineChange[]
 
-  // One review can both approve pictures and mark a story, and then the approvals are the news.
-  if (marked.length < changes.length || marked.some(({ from, to }) => (from?.image ?? null) !== to!.image)) {
-    return `Approve ${plural(changes.length, "change")} in Refracto`
+async function* listFiles(
+  first: readonly ChangeGroup[],
+  others: AsyncIterator<ChangeGroup>,
+  change: (group: ChangeGroup) => Promise<readonly BranchFile[]>
+): AsyncGenerator<BranchFile, void> {
+  for (const group of first) {
+    yield* await change(group)
   }
 
-  // A key starts with the story's ID. Each mode has one of its own.
-  const stories = new Set(changes.map(({ key }) => key.split("/")[0]))
-
-  return changes[0]?.to?.flaky
-    ? `Mark ${plural(stories.size, "story", "stories")} as flaky in Refracto`
-    : `Take the flaky mark off ${plural(stories.size, "story", "stories")} in Refracto`
+  for (let next = await others.next(); !next.done; next = await others.next()) {
+    yield* await change(next.value)
+  }
 }
+
+/** Returns the same items, or null when there are none. */
+async function skipEmpty<Item>(items: AsyncGenerator<Item, void>): Promise<AsyncIterable<Item> | null> {
+  const first = await items.next()
+
+  if (first.done) {
+    return null
+  }
+
+  const { value } = first
+
+  return (async function* readAll() {
+    yield value
+    yield* items
+  })()
+}
+
+/** Collects what the commit message says, while the changes pass by. */
+function summarizeChanges() {
+  /** Someone named the stories that they marked, so there are only a few. */
+  const marked = new Set<string>()
+  let count = 0
+  let isOnlyMarks = true
+  let isFlaky = false
+
+  return {
+    add(changes: readonly BaselineChange[]) {
+      count += changes.length
+      // One review can both approve pictures and mark a story, and then the approvals are the news.
+      isOnlyMarks &&= changes.every(isMark)
+
+      if (isOnlyMarks) {
+        isFlaky = changes[0]?.to?.flaky === true
+        // A key starts with the story's ID. Each mode has one of its own.
+        changes.forEach(({ key }) => marked.add(key.split("/")[0]!))
+      }
+    },
+    describeTakingBack: () => `Take back ${plural(count, "approval")} in Refracto`,
+    describe() {
+      if (!isOnlyMarks) {
+        return `Approve ${plural(count, "change")} in Refracto`
+      }
+
+      return isFlaky
+        ? `Mark ${plural(marked.size, "story", "stories")} as flaky in Refracto`
+        : `Take the flaky mark off ${plural(marked.size, "story", "stories")} in Refracto`
+    }
+  }
+}
+
+/** Whether a change only says that a story is flaky, or that it no longer is. */
+const isMark = ({ from, to }: BaselineChange): boolean =>
+  to !== null && Boolean(from?.flaky) !== Boolean(to.flaky) && (from?.image ?? null) === to.image
 
 function checkBranch(branch: string, mainBranch: string): void {
   if (isForkBranch(branch)) {

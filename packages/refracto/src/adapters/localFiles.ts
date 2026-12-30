@@ -1,10 +1,12 @@
 import { readdir, readFile, rm, stat } from "node:fs/promises"
 import path from "node:path"
 import { limitAsync } from "es-toolkit"
+import { collect } from "../collect.ts"
 import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { isIncluded } from "../runFilter.ts"
+import { joinRun, sliceRun } from "../slicedRun.ts"
 import { type ChangedFile, changeComponentFiles, joinManifests, nameComponentFiles } from "./componentFiles.ts"
 import { fileExists, isMissing, withFileLock, writeFileSafely } from "./files.ts"
 import { parseManifest, pickPreviousManifests } from "./manifests.ts"
@@ -104,7 +106,7 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
       }
 
       return withFileLock(file, async () => {
-        const changed = await change(JSON.parse(await readFile(file, "utf8")))
+        const changed = await joinRun(await change(sliceRun(JSON.parse(await readFile(file, "utf8")))))
         await writeRun(changed)
 
         return changed
@@ -163,7 +165,9 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
         environment
       )
     },
-    async updateBaselines({ environment }, changes) {
+    async updateBaselines({ environment }, approved) {
+      const changes = await collect(approved)
+
       if (changes.length === 0) {
         return null
       }
@@ -171,12 +175,12 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
       const folder = path.join(baselines, environment.id)
 
       await withFileLock(folder, async () => {
-        const files = await changeComponentFiles(environment, changes, {
+        const change = changeComponentFiles(environment, {
           list: () => listFolder(folder),
           read: (names) => Promise.all(names.map((name) => readText(path.join(folder, name))))
         })
 
-        await writeBaselines(folder, files)
+        await writeBaselines(folder, await change(changes))
       })
 
       return null

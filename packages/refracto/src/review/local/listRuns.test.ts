@@ -4,6 +4,7 @@ import { createRunId } from "../../engine/runParts.ts"
 import { memoryObjects } from "../../fixtures/memoryObjects.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { createResult, createRun } from "../../fixtures/results.ts"
+import { changeSlices } from "../../slicedRun.ts"
 import type { ReviewerStore } from "../reviewerStore.ts"
 import { createLocalSource, type LocalSourceOptions } from "./createLocalSource.ts"
 
@@ -80,7 +81,7 @@ it("asks who reviews the runs and which of them ended at the same time", async (
 it("reads the runs again when one of them has ended", async () => {
   const { source, runs } = await openProject({
     async correctRuns() {
-      await runs.updateRun("2026-01-02", async (run) => ({ ...run, isClosed: true }))
+      await runs.updateRun("2026-01-02", async (sliced) => changeSlices(sliced, (run) => ({ ...run, isClosed: true })))
 
       return true
     }

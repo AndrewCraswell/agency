@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test"
 import type { Decision, RunRecord } from "../contracts/runRecord.ts"
 import { createChance, type Chance } from "../fixtures/chance.ts"
 import { BROKEN, changedCards } from "../fixtures/changedCards.ts"
+import { sliceRun } from "../slicedRun.ts"
 import {
   canTakeBack,
   saveAnswer,
@@ -356,7 +357,7 @@ describe("answers in any order", () => {
       }
 
       const left = asked.slice(0, 2)
-      const isOver = settle(await load(), left) === "approved"
+      const isOver = (await settle(sliceRun(await load()), left)) === "approved"
       await end(left)
       const isSaved = Object.values(await readImages()).every((image) => image === "new")
 

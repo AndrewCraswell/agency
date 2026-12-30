@@ -1,5 +1,6 @@
 import type { BranchPullRequest } from "@better-apps/refracto/contracts/branchPullRequest"
 import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
+import { joinRun, sliceRun } from "@better-apps/refracto/slicedRun"
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { closedRuns, type OpenRun } from "./closedRuns.ts"
 import { accountAt } from "./fixtures/accounts.ts"
@@ -52,7 +53,7 @@ beforeEach(() => {
     },
     runs: {
       async updateRun(id, change) {
-        const changed = await change(saved.get(id) ?? { ...run, id })
+        const changed = await joinRun(await change(sliceRun(saved.get(id) ?? { ...run, id })))
         saved.set(id, changed)
 
         return changed

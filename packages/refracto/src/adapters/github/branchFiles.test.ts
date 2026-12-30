@@ -69,7 +69,7 @@ it("sends a large change in several parts, and makes one commit", async () => {
     branch: BRANCH,
     parent: (await files.findNewestCommit(BRANCH))!,
     files: new Map(["a", "b", "c"].map((path) => [path, large])),
-    message: "Approve"
+    describe: () => "Approve"
   })
 
   expect(requests.filter((request) => request === "POST git/trees")).toHaveLength(3)
@@ -87,7 +87,7 @@ it("reads all of a file that GitHub cuts off", async () => {
     ["short.json", "all"]
   ])
 
-  await files.commit({ branch: BRANCH, parent, files: contents, message: "Approve" })
+  await files.commit({ branch: BRANCH, parent, files: contents, describe: () => "Approve" })
 
   expect(await files.read((await files.findNewestCommit(BRANCH))!, [...contents.keys()])).toEqual(["all of it", "all"])
 })
@@ -97,7 +97,12 @@ it("doesn't take a list that GitHub cuts off for the whole folder", async () => 
 
   async function add(...paths: readonly string[]) {
     const parent = (await files.findNewestCommit(BRANCH))!
-    await files.commit({ branch: BRANCH, parent, files: new Map(paths.map((path) => [path, ""])), message: "Approve" })
+    await files.commit({
+      branch: BRANCH,
+      parent,
+      files: new Map(paths.map((path) => [path, ""])),
+      describe: () => "Approve"
+    })
 
     return files.list((await files.findNewestCommit(BRANCH))!, "linux")
   }

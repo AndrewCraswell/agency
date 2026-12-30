@@ -104,7 +104,7 @@ const propose = async (text: string) =>
     branch: BRANCH,
     parent: (await branches.files.findNewestCommit(BRANCH))!,
     files: new Map([[FILE, text]]),
-    message: "Change"
+    describe: () => "Change"
   })
 
 describe("reading the settings", () => {

@@ -5,6 +5,7 @@ import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import type { BriefFilter } from "@better-apps/refracto/review/briefStore"
 import { briefRun, toApprovedState } from "@better-apps/refracto/review/local/briefRun"
 import { describeRunChanges } from "@better-apps/refracto/review/local/describeRunChanges"
+import { changeSlices } from "@better-apps/refracto/slicedRun"
 import { sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import { expect, it, vi } from "vite-plus/test"
@@ -67,7 +68,7 @@ it("reads each run once, and again after it changed", async () => {
   await find(3)
   expect(readFile).toHaveBeenCalledTimes(3)
 
-  await files.updateRun(idOf(2), async (run) => ({ ...run, title: "Another title" }))
+  await files.updateRun(idOf(2), async (sliced) => changeSlices(sliced, (run) => ({ ...run, title: "Another title" })))
   const { briefs } = await find(3)
   expect(readFile).toHaveBeenCalledTimes(4)
   expect(briefs[1]).toMatchObject({ id: idOf(2), title: "Another title" })
@@ -83,7 +84,7 @@ it("reads a changed run once when two lists ask at the same moment", async () =>
 it("notices a change to an older run of a branch", async () => {
   const { files, find } = await openRows([{ branch: "buttons" }, {}])
   await find(2)
-  await files.updateRun(idOf(1), async (run) => ({ ...run, isClosed: true }))
+  await files.updateRun(idOf(1), async (sliced) => changeSlices(sliced, (run) => ({ ...run, isClosed: true })))
 
   expect((await find(1, { branch: "buttons" })).briefs[0]?.isClosed).toBe(true)
 })
@@ -184,7 +185,7 @@ it("doesn’t show rows that lack something, or that are older than their file",
   expect(readFile).toHaveBeenCalledTimes(4)
 
   await changeFormat(database, 99)
-  await files.updateRun(idOf(1), async (run) => ({ ...run, title: "Another title" }))
+  await files.updateRun(idOf(1), async (sliced) => changeSlices(sliced, (run) => ({ ...run, title: "Another title" })))
   expect((await find(2)).briefs[1]?.title).toBe("Another title")
   expect(readFile).toHaveBeenCalledTimes(5)
 })
@@ -227,7 +228,7 @@ it("shows a run without its pictures when they would fill the row", async () => 
   expect(answered.preview).toHaveLength(1)
   expect(brief?.view).toEqual({ ...answered, preview: [] })
 
-  await files.updateRun(idOf(1), async (run) => ({ ...run, title: "Another title" }))
+  await files.updateRun(idOf(1), async (sliced) => changeSlices(sliced, (run) => ({ ...run, title: "Another title" })))
 
   const { find: findShared } = open(async (run) => {
     const shared = await briefRun(run, async () => null)
@@ -282,11 +283,13 @@ it("forgets what a run changed once someone changes the run", async () => {
   ])
   expect((await listWaitingStories([idOf(1)])).map(({ id }) => id)).toEqual(["card--one", "tabs--one"])
 
-  await files.updateRun(idOf(1), async (run) => ({
-    ...run,
-    review,
-    results: [newStory("card--one", { decisions: accepted })]
-  }))
+  await files.updateRun(idOf(1), async (sliced) =>
+    changeSlices(sliced, (run) => ({
+      ...run,
+      review,
+      results: [newStory("card--one", { decisions: accepted })]
+    }))
+  )
   await find(1)
 
   expect(await listWaiting([idOf(1)])).toEqual([])
@@ -365,7 +368,7 @@ it("saves a run again when it changed while its row was made", async () => {
 
   const list = find(1)
   await isRead.promise
-  await files.updateRun(idOf(1), async (run) => ({ ...run, title: "After" }))
+  await files.updateRun(idOf(1), async (sliced) => changeSlices(sliced, (run) => ({ ...run, title: "After" })))
   const renewed = renew(idOf(1))
   canGoOn.resolve()
   await Promise.all([list, renewed])
