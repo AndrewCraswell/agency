@@ -16,7 +16,7 @@ export function PictureName({ name, kind, picture }: PictureNameProps) {
   return (
     <span className={classes.root}>
       <Thumbnail picture={picture} kind={kind} />
-      <Body1Strong>{name}</Body1Strong>
+      <Body1Strong className={classes.name}>{name}</Body1Strong>
     </span>
   )
 }
