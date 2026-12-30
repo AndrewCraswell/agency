@@ -2,7 +2,7 @@ import { collect } from "../collect.ts"
 import { compressText, decompressText } from "../compressedText.ts"
 import type { ObjectStore } from "../contracts/objectStore.ts"
 import { hashBytes } from "../hash.ts"
-import { joinTallies, type Tally } from "../storyTally.ts"
+import { joinTallies, NO_TALLY, type Tally } from "../storyTally.ts"
 
 const PAGES = "run-slices/"
 
@@ -30,9 +30,9 @@ export type IsWanted = (page: PageRef, end: string | null) => boolean
 
 /**
  * Keeps small pages in an object store. A page's name comes from its content, so runs share those that are the same, and a
- * page never changes.
+ * page never changes. `join` makes the tally of an index from those of its pages.
  */
-export function pagesIn(objects: ObjectStore) {
+export function pagesIn(objects: ObjectStore, join: (tallies: readonly Tally[]) => Tally = joinTallies) {
   async function read<Content>(hash: string): Promise<Content> {
     const stored = await objects.read(PAGES + hash)
 
@@ -85,7 +85,7 @@ export function pagesIn(objects: ObjectStore) {
     hash: await write(entries),
     first: entries[0]!.first,
     isIndex: true,
-    ...(entries[0]!.tally && { tally: joinTallies(entries.map(({ tally = [] }) => tally)) })
+    ...(entries[0]!.tally && { tally: join(entries.map(({ tally = NO_TALLY }) => tally)) })
   })
 
   /** Replaces some pages of a list, and opens only the indexes that lead to them. The new pages have to start the same. */

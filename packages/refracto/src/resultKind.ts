@@ -1,4 +1,4 @@
-import { mapValues, uniq } from "es-toolkit"
+import { uniq } from "es-toolkit"
 import type {
   AccessibilityResult,
   IgnoreReasons,
@@ -9,7 +9,6 @@ import type {
   UnownedApprovals,
   VisualResult
 } from "./contracts/runRecord.ts"
-import { hashBytes } from "./hash.ts"
 
 /**
  * Everything about a result that says what can be decided about it, and what was. For every decision, results of the same
@@ -66,7 +65,17 @@ export interface KindContext {
 export const MISSING = "missing"
 const APPROVED = "approved"
 const NEW_ISSUE = { impact: "", help: "", helpUrl: "", tags: [], elements: [], isNew: true }
-const SHORT_REASON = /^#[\da-f]{12}$/
+
+/** People decide in any order, and that doesn't make another kind. */
+const toSorted = ({ failure, ignoreReasons, image, violations }: OwnDecisions): OwnDecisions => ({
+  ...(image && { image }),
+  ...(violations && { violations }),
+  ...(failure && { failure }),
+  ...(ignoreReasons && { ignoreReasons })
+})
+
+const sortByName = <Value>(byName: Readonly<Record<string, Value>>) =>
+  Object.entries(byName).toSorted(([one], [other]) => (one < other ? -1 : 1))
 
 export function findKind(result: StoryResult, { isMissing, own, before }: KindContext): ResultKind {
   const { baseline, decisions, heldApprovals, ignoreReasons, isFlaky, outcome } = result
@@ -78,8 +87,7 @@ export function findKind(result: StoryResult, { isMissing, own, before }: KindCo
   const isUncompared = visual?.status === "changed" && isMissing(baseline?.ignored?.image ?? visual.baseline)
   const isDecided = Object.values(decisions).some((decision) => decision !== null)
 
-  const shorten = <Decided extends { ignoreReasons?: IgnoreReasons }>(decided: Decided): Decided =>
-    decided.ignoreReasons ? { ...decided, ignoreReasons: shortenReasons(decided.ignoreReasons, newRules) } : decided
+  const number = numberReasons(newRules)
 
   return {
     outcome: visual?.status ?? (outcome.status === "failed" ? "failed" : "removed"),
@@ -94,13 +102,15 @@ export function findKind(result: StoryResult, { isMissing, own, before }: KindCo
     ...(isFlaky && { isFlaky }),
     ...(isDecided && { decisions }),
     ...(heldApprovals && { heldApprovals }),
-    ...(ignoreReasons && { ignoreReasons: shortenReasons(ignoreReasons, newRules) }),
-    ...(own && { own: mapValues({ ...own }, shorten) }),
+    ...number(ignoreReasons ? { ignoreReasons } : {}),
+    ...(own && {
+      own: Object.fromEntries(sortByName(own).map(([personId, one]) => [personId, number(toSorted(one))]))
+    }),
     ...(before && {
       before: {
         ...before,
-        ...(before.decisions && { decisions: shorten(before.decisions) }),
-        ...(before.own && { own: shorten(before.own) })
+        ...(before.decisions && { decisions: number(before.decisions) }),
+        ...(before.own && { own: number(toSorted(before.own)) })
       }
     })
   }
@@ -116,20 +126,48 @@ const listNewRules = (accessibility: AccessibilityResult): readonly string[] =>
     : []
 
 /**
- * Names a rule by its place among the new ones, and shortens the text. The same reason for the same place stays the same, so
- * results that break different rules can still be of one kind.
+ * Numbers the reasons of one result, and the rules that they are for. Decisions only copy a reason from one place to another,
+ * so what it says doesn't matter, but which ones are the same does. Otherwise, a run would have as many kinds as people have
+ * given reasons.
  */
-const shortenReasons = (reasons: IgnoreReasons, newRules: readonly string[]): IgnoreReasons =>
-  Object.fromEntries(
-    Object.entries(reasons).map(([rule, reason]) => {
-      const place = newRules.indexOf(rule) + 1
+function numberReasons(newRules: readonly string[]) {
+  const rules = new Map(newRules.map((rule, index) => [rule, index + 1]))
+  const reasons = new Map<string, number>()
 
-      return [
-        place > 0 ? String(place) : rule,
-        SHORT_REASON.test(reason) ? reason : `#${hashBytes(reason).slice(0, 12)}`
-      ]
-    })
-  )
+  function findNumber(known: Map<string, number>, text: string): number {
+    const number = known.get(text) ?? known.size + 1
+    known.set(text, number)
+
+    return number
+  }
+
+  return <Decided extends { ignoreReasons?: IgnoreReasons }>(decided: Decided): Decided => {
+    if (!decided.ignoreReasons) {
+      return decided
+    }
+
+    // The rules get their numbers first, and then the reasons in the order of those. A stand-in has the same numbers then.
+    const byRule = Object.entries(decided.ignoreReasons)
+      .map(([rule, reason]) => [findNumber(rules, rule), reason] as const)
+      .toSorted(([one], [other]) => one - other)
+
+    return {
+      ...decided,
+      ignoreReasons: Object.fromEntries(byRule.map(([rule, reason]) => [rule, `reason ${findNumber(reasons, reason)}`]))
+    }
+  }
+}
+
+/** Leaves out what an earlier review remembered, because nobody can take that one back anymore. */
+export function forgetEarlier(kind: ResultKind, review: number): ResultKind {
+  if (!kind.before || kind.before.review === review) {
+    return kind
+  }
+
+  const { before: _, ...rest } = kind
+
+  return rest
+}
 
 /** Makes a result that every decision treats like those of this kind. Its key is the name of the kind. Nobody can show it. */
 export function toStandIn(kind: ResultKind): StoryResult {

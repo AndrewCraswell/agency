@@ -2,10 +2,13 @@ import { expect, it, vi } from "vite-plus/test"
 import { collect } from "../collect.ts"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
+import { saveReview, type ReviewDecision } from "../engine/decisions.ts"
 import { memoryObjects } from "../fixtures/memoryObjects.ts"
-import { createResult, createRun } from "../fixtures/results.ts"
+import { memoryRecords } from "../fixtures/memoryRecords.ts"
+import { capturedOutcome, contrast, createResult, createRun } from "../fixtures/results.ts"
 import type { ComponentLine, FirstComponentLine } from "../review/local/storyLine.ts"
 import { changeSlices, joinRun, naming } from "../slicedRun.ts"
+import { NO_TALLY } from "../storyTally.ts"
 import { runsIn } from "./objectStorage.ts"
 import { pagesIn, type PageRef } from "./pageTree.ts"
 import type { LinePage, SavedRun } from "./savedRun.ts"
@@ -289,10 +292,13 @@ it("counts the results and stories of each kind", async () => {
   await runs.updateRun(run.id, async (latest) => decide(latest, "part-0100--a"))
   const { saved } = await readSaved(objects)
 
-  const count = (root: PageRef | null, decision: string | null) =>
-    (root?.tally ?? [])
-      .filter(({ kinds }) => (kinds[0]?.decisions?.image ?? null) === decision)
-      .reduce((sum, { stories }) => sum + stories, 0)
+  const count = (root: PageRef | null, decision: string | null) => {
+    const { kinds, stories } = root?.tally ?? NO_TALLY
+
+    return stories
+      .filter(([[first]]) => (kinds[first!]?.decisions?.image ?? null) === decision)
+      .reduce((sum, [, , found]) => sum + found, 0)
+  }
 
   expect(count(saved.changes, "accepted")).toBe(1)
   expect(count(saved.changes, null)).toBe(299)
@@ -355,4 +361,88 @@ it("lists the components that weren't captured again", async () => {
   expect((await readList<ComponentLine[]>(saved.notCaptured?.pages)).flat()).toEqual([
     { id: "card", name: "Card", stories: 5 }
   ])
+})
+
+/** Every story has a new picture and two new issues. */
+function createWithIssues(count: number): RunRecord {
+  const violations = [contrast, { ...contrast, rule: "label" }].map((violation) => ({ ...violation, isNew: true }))
+
+  const stories = createResults(
+    Array.from({ length: count / 5 }, (_, index) => name(index)),
+    () => true
+  )
+
+  const results = stories.map((result) => {
+    const outcome = capturedOutcome(result)
+
+    return {
+      ...result,
+      outcome: { ...outcome, accessibility: { status: "checked", reused: false, strict: false, violations } }
+    } satisfies StoryResult
+  })
+
+  return { ...createRun(results), id: "2026-01-01", branch: "cards" }
+}
+
+const ada = { name: "Ada", email: "ada@example.com" }
+const review = { reviewer: ada, submittedAt: "2026-01-02T00:00:00.000Z", note: "" }
+
+/** Opens a run for reviews, and says how many bytes its own file has. */
+async function openForReview(run: RunRecord) {
+  const objects = memoryObjects()
+  const records = { ...memoryRecords(), ...runsIn(objects) }
+  await records.saveRun(run)
+
+  await records.updateBaselines(
+    run,
+    run.results.map(({ baseline, key }) => ({ key, from: null, to: baseline }))
+  )
+
+  async function measure() {
+    const [file] = await objects.list("run-records/", 1)
+
+    return (await objects.read(file!.key))!.bytes.length
+  }
+
+  return { objects, records, measure }
+}
+
+const ignoreFor = (key: string, reasons: Readonly<Record<string, string>>): ReviewDecision[] => [
+  { key, part: "image", decision: "accepted" },
+  { key, part: "violations", decision: "accepted", reasons }
+]
+
+it("keeps the run's own file small when people give thousands of different reasons", async () => {
+  const run = createWithIssues(2000)
+  const { measure, objects, records } = await openForReview(run)
+
+  const decisions = run.results.flatMap(({ key }, index) =>
+    ignoreFor(key, { "color-contrast": `Reason ${index}`, label: `Another reason ${index}` })
+  )
+
+  await saveReview(records, run, decisions, review, run)
+
+  expect(await measure()).toBeLessThan(4000)
+  expect((await readSaved(objects)).saved.changes?.tally?.kinds).toHaveLength(1)
+
+  // The reasons themselves are with the results.
+  const saved = (await records.loadRun(run.id))!
+
+  expect(saved.results.at(-1)?.ignoreReasons).toEqual({ "color-contrast": "Reason 3999", label: "Another reason 3999" })
+})
+
+it("keeps the run's own file small after many reviews", async () => {
+  const run = createWithIssues(1000)
+  const { measure, records } = await openForReview(run)
+  const sizes: number[] = []
+
+  for (const index of Array.from({ length: 12 }, (_, turn) => turn * 160)) {
+    const { key } = run.results[index]!
+    await saveReview(records, run, ignoreFor(key, { "color-contrast": "Later", label: "Later" }), review, run)
+    sizes.push(await measure())
+  }
+
+  expect(Math.max(...sizes)).toBeLessThan(6000)
+  // The later ones don't add anything.
+  expect(Math.abs(sizes.at(-1)! - sizes[5]!)).toBeLessThan(200)
 })

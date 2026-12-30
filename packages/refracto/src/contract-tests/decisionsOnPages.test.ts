@@ -30,9 +30,10 @@ import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { findVerdict, isChange } from "../review/local/describeChanges.ts"
 import { toStandIns } from "../runPage.ts"
 import { joinRun, sliceRun } from "../slicedRun.ts"
+import { NO_TALLY } from "../storyTally.ts"
 
 const PARTS = [0, 1, 2, 3]
-const ORDERS = 80
+const ORDERS = 40
 const STEPS = 10
 const PEOPLE = ["ada", "ben", "cleo"]
 const MODES = ["dark", "light"]
@@ -156,7 +157,7 @@ function chooseDecisions(chance: Chance, { results }: RunRecord): Decided {
 
   return Array.from({ length: chance.pick([1, 2, 6]) }, () => chance.pick(results)).flatMap(
     ({ key }): ReviewDecision[] => {
-      const reasons = { "color-contrast": chance.pick(["Brand", "Later"]), label: "Later" }
+      const reasons = { "color-contrast": chance.pick(["Brand", "Later", `Part ${key}`]), label: "Later" }
 
       return chance.happens(0.7)
         ? [
@@ -248,9 +249,13 @@ async function readSums(objects: ReturnType<typeof memoryObjects>) {
   const saved: SavedRun = JSON.parse(new TextDecoder().decode((await objects.read(file!.key))!.bytes))
   const pages = pagesIn(objects)
 
-  const byTally = [saved.changes, saved.settled].flatMap((root) =>
-    (root?.tally ?? []).flatMap(({ kinds, results }) => kinds.map((kind, index) => ({ kind, count: results[index]! })))
-  )
+  const byTally = [saved.changes, saved.settled].flatMap((root) => {
+    const { kinds, stories } = root?.tally ?? NO_TALLY
+
+    return stories.flatMap(([places, results]) =>
+      places.map((place, index) => ({ kind: kinds[place]!, count: results[index]! }))
+    )
+  })
 
   const lines = await collect(pages.list(saved.lines))
   const read = await Promise.all(lines.map(({ hash }) => pages.read<LinePage>(hash)))

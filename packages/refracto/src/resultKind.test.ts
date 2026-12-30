@@ -142,3 +142,14 @@ it("keeps the text of a reason out of the kind", () => {
 
   expect(nameKind(kind)).not.toContain("Ada")
 })
+
+it("has another kind when two reasons for a result are the same than when they differ", () => {
+  const find = (own: string) =>
+    findKind(
+      createResult({ decisions: { image: null, violations: "accepted" }, ignoreReasons: { label: "Our brand" } }),
+      { ...NOTHING_ELSE, own: { ada: { violations: "accepted", ignoreReasons: { label: own } } } }
+    )
+
+  expect(find("Our brand")).not.toEqual(find("Later"))
+  expect(find("Later")).toEqual(find("Never"))
+})

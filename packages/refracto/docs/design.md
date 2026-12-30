@@ -492,6 +492,8 @@ A run can have hundreds of thousands of results. So its results are on pages, an
   them. For example, both have a new picture that nobody has decided about. Even a run with 200,000 results only has a few
   kinds. An index has the same counts for the pages behind it. So a decision can check one result of each kind instead of
   all of them, and then only reads the pages that it changes.
+  A kind doesn't have the text of a reason to ignore an issue, only which reasons for the same result are the same. The
+  small file then stays small, however many reasons and reviews a run has.
 - **Each story to review has a short line.** It has the story's name, its picture, its open issues, and the kinds of its
   results. The lines are on pages of their own, so a list or a search doesn't read the results. A project's first pictures
   also have a list of all components by name, and so do the stories that a run took from an earlier one.

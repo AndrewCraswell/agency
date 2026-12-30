@@ -3,14 +3,14 @@ import type { ObjectStore } from "../contracts/objectStore.ts"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import type { SavedSlices, SlicedRun } from "../contracts/slicedRun.ts"
 import { hashBytes } from "../hash.ts"
-import { nameKind, type ResultKind } from "../resultKind.ts"
+import { forgetEarlier, nameKind, type ResultKind } from "../resultKind.ts"
 import { findComponentId } from "../review/findComponentId.ts"
 import { gatherRunFacts, type RunFacts } from "../review/local/gatherRunFacts.ts"
 import { describeLine, type StoryLine } from "../review/local/storyLine.ts"
 import { listKinds, toPage, toSlice, toStandIns, type PageOwner, type RunPage } from "../runPage.ts"
 import { gatherSettled, isSettled } from "../settledStories.ts"
 import { groupStories, headOf, joinSlices, perSlice, takeSlice } from "../slicedRun.ts"
-import { gatherTally, joinTallies, listKindsIn, takeOut, tallyStory, type Tally } from "../storyTally.ts"
+import { changeKinds, gatherTally, joinTallies, NO_TALLY, takeOut, type Tally } from "../storyTally.ts"
 import { mapAhead, pagesIn, type IsWanted, type PageRef } from "./pageTree.ts"
 
 export interface PageSizes {
@@ -244,8 +244,8 @@ function startLinePage() {
 }
 
 async function writeLines(pages: Pages, page: LinePage): Promise<PageRef> {
-  const { add, finish } = gatherTally()
-  page.lines.forEach(({ shots }) => add(tallyStory(shots.map(([, kind]) => page.kinds[kind]!))))
+  const { addStory, finish } = gatherTally()
+  page.lines.forEach(({ shots }) => addStory(shots.map(([, kind]) => page.kinds[kind]!)))
 
   return { hash: await pages.write(page), first: nameOf({ storyId: page.lines[0]!.id }), tally: finish() }
 }
@@ -353,8 +353,8 @@ const groupKinds = perSlice((page: RunPage): ReadonlyMap<string, readonly Result
 })
 
 function tallyPage(page: RunPage): Tally {
-  const { add, finish } = gatherTally()
-  groupKinds(page).forEach((kinds) => add(tallyStory(kinds)))
+  const { addStory, finish } = gatherTally()
+  groupKinds(page).forEach((kinds) => addStory(kinds))
 
   return finish()
 }
@@ -411,7 +411,7 @@ export function openSavedRun(objects: ObjectStore, saved: SavedRun, { mostKept =
       for await (const { page } of mapAhead(pages.list(root, covers(missing)), readPage)) {
         for (const [storyId, kinds] of groupKinds(page)) {
           if (missing.delete(storyId)) {
-            tally.add(tallyStory(kinds))
+            tally.addStory(kinds)
           }
         }
       }
@@ -421,15 +421,15 @@ export function openSavedRun(objects: ObjectStore, saved: SavedRun, { mostKept =
     const settledIds = new Set(missing)
     await look(settled)
 
-    return { settledIds, tally: tally.finish() }
+    return { settledIds, tally: tidy(tally.finish(), saved.review) }
   })
 
   /** One result for each kind of the stories that nobody named. */
   const findStandIns = perSet(async (storyIds) => {
-    const everything = joinTallies([changes, settled].map((root) => root?.tally ?? []))
+    const everything = tidy(joinTallies([changes, settled].map(tallyOf)), saved.review)
     const others = storyIds.size > 0 ? takeOut(everything, (await findNamed(storyIds)).tally) : everything
 
-    return toStandIns(saved, listKindsIn(others))
+    return toStandIns(saved, others.kinds)
   })
 
   const slices: SavedSlices = {
@@ -456,7 +456,7 @@ export function openSavedRun(objects: ObjectStore, saved: SavedRun, { mostKept =
     readKinds: findStandIns,
     async *readAlike(standIns, storyIds) {
       const { settledIds } = storyIds.size > 0 ? await findNamed(storyIds) : { settledIds: NO_STORIES }
-      const isAlike = hasKind(standIns)
+      const isAlike = hasKind(standIns, saved.review)
 
       yield* readBoth({ changes: either(isAlike, covers(storyIds)), settled: either(isAlike, covers(settledIds)) })
     },
@@ -477,7 +477,15 @@ export function openSavedRun(objects: ObjectStore, saved: SavedRun, { mostKept =
 
       const { settledIds } = storyIds.size > 0 ? await findNamed(storyIds) : { settledIds: NO_STORIES }
       const moved = moveKinds(changed, saved, owner)
-      const isMoved = hasKind(moved)
+      const isMoved = hasKind(moved, saved.review)
+      const changing = pagesIn(objects, (tallies) => tidy(joinTallies(tallies), owner.review))
+
+      const moveKind = (kind: ResultKind) => {
+        const known = forgetEarlier(kind, saved.review)
+
+        return moved.get(nameKind(known)) ?? forgetEarlier(known, owner.review)
+      }
+
       /** What to save about the named stories in their lines. */
       const named = new Map<string, NamedLine>()
 
@@ -496,13 +504,13 @@ export function openSavedRun(objects: ObjectStore, saved: SavedRun, { mostKept =
           : (await writePage(pages, after, { list, review: owner.review })).ref
       }
 
-      const nextChanges = await pages.change(changes, either(isMoved, covers(storyIds)), changePage("changes"))
-      const nextSettled = await pages.change(settled, either(isMoved, covers(settledIds)), changePage("settled"))
+      const nextChanges = await changing.change(changes, either(isMoved, covers(storyIds)), changePage("changes"))
+      const nextSettled = await changing.change(settled, either(isMoved, covers(settledIds)), changePage("settled"))
 
-      const nextLines = await pages.change(lines, either(isMoved, covers(new Set(named.keys()))), async (ref) => {
+      const nextLines = await changing.change(lines, either(isMoved, covers(new Set(named.keys()))), async (ref) => {
         const page = await pages.read<LinePage>(ref.hash)
 
-        return writeLines(pages, changeLines(page, moved, named))
+        return writeLines(pages, changeLines(page, named, moveKind))
       })
 
       return {
@@ -571,9 +579,14 @@ function findPlace(names: readonly string[], name: string): number {
 
 /** Finds the pages with a result of one of these kinds. */
 const hasKind =
-  (names: Pick<ReadonlySet<string>, "has" | "size">): IsWanted =>
-  ({ tally = [] }) =>
-    names.size > 0 && tally.some(({ kinds }) => kinds.some((kind) => names.has(nameKind(kind))))
+  (names: Pick<ReadonlySet<string>, "has" | "size">, review: number): IsWanted =>
+  ({ tally = NO_TALLY }) =>
+    names.size > 0 && tally.kinds.some((kind) => names.has(nameKind(forgetEarlier(kind, review))))
+
+const tallyOf = (root: PageRef | null): Tally => root?.tally ?? NO_TALLY
+
+/** A page keeps what it remembers from an earlier review. Without this, a run would have more kinds after each review. */
+const tidy = (tally: Tally, review: number): Tally => changeKinds(tally, (kind) => forgetEarlier(kind, review))
 
 const either =
   (one: IsWanted, other: IsWanted): IsWanted =>
@@ -585,7 +598,7 @@ const either =
  * same as changing it now. That has to be asked for every kind, because each part of a run can change with its own file.
  */
 function moveKinds(changed: SlicedRun, saved: SavedRun, owner: PageOwner): ReadonlyMap<string, ResultKind> {
-  const kinds = listKindsIn([saved.changes, saved.settled, saved.lines].flatMap((root) => root?.tally ?? []))
+  const { kinds } = tidy(joinTallies([saved.changes, saved.settled, saved.lines].map(tallyOf)), saved.review)
   const after = changed.change(toStandIns(saved, kinds))
   const later = toStandIns(owner, kinds)
   const describe = (slice: RunRecord, index: number) => toPage(takeSlice(slice, [slice.results[index]!]), owner.review)
@@ -638,10 +651,10 @@ async function rememberLines(
 /** Gives the stories on a page of lines their new kinds. */
 function changeLines(
   { kinds, lines }: LinePage,
-  moved: ReadonlyMap<string, ResultKind>,
-  named: ReadonlyMap<string, NamedLine>
+  named: ReadonlyMap<string, NamedLine>,
+  moveKind: (kind: ResultKind) => ResultKind
 ): LinePage {
-  const next = kinds.map((kind) => moved.get(nameKind(kind)) ?? kind)
+  const next = kinds.map(moveKind)
   const page = startLinePage()
 
   for (const { shots, ...line } of lines) {
