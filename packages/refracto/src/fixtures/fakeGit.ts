@@ -130,7 +130,9 @@ export function fakeGit(branches: readonly string[], { mostCharacters = 500_000 
         const [commit = "", folder = ""] = rest.split(":")
         const names = listNames([...(filesOf(commit)?.keys() ?? [])], folder)
 
-        return names.length > 0 ? answerWith(200, { tree: names.map((name) => ({ path: name })) }) : notFound()
+        return names.length > 0
+          ? answerWith(200, { tree: names.toSorted().map((name) => ({ path: name })) })
+          : notFound()
       }
 
       case "GET contents": {
