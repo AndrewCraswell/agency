@@ -4,6 +4,7 @@ import { expect, it } from "vite-plus/test"
 import { RECENT_RUNS } from "../engine/applyChecks.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
+import { sliceRun } from "../slicedRun.ts"
 import { addUnstableRun, readUnstableRuns } from "./unstableRuns.ts"
 
 const { key } = createResult()
@@ -21,9 +22,9 @@ it("remembers the last runs of the whole project, the newest first", async () =>
   const folder = await createTemporaryFolder()
   expect(await readUnstableRuns(folder)).toEqual([])
 
-  await addUnstableRun(folder, { ...createRun([unstable]), id: "1" })
-  await addUnstableRun(folder, { ...createRun([createResult()]), id: "2" })
-  await addUnstableRun(folder, { ...createRun([unstable]), id: "3", onlyStories: [key] })
+  await addUnstableRun(folder, sliceRun({ ...createRun([unstable]), id: "1" }))
+  await addUnstableRun(folder, sliceRun({ ...createRun([createResult()]), id: "2" }))
+  await addUnstableRun(folder, sliceRun({ ...createRun([unstable]), id: "3", onlyStories: [key] }))
 
   expect(await readUnstableRuns(folder)).toEqual([
     { id: "2", keys: [] },
@@ -36,7 +37,7 @@ it("forgets the oldest runs", async () => {
 
   for (let id = 0; id <= RECENT_RUNS; id += 1) {
     // Each one reads what the last one wrote.
-    await addUnstableRun(folder, { ...createRun([]), id: String(id) })
+    await addUnstableRun(folder, sliceRun({ ...createRun([]), id: String(id) }))
   }
 
   const runs = await readUnstableRuns(folder)

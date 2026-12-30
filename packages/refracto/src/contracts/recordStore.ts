@@ -20,7 +20,11 @@ export interface RunFilter {
 /** Keeps the records of runs, and what people decided about them. */
 export interface RunStore {
   name: string
-  saveRun(this: void, run: RunRecord): Promise<void>
+  /**
+   * Saves a run. One that doesn't fit into memory comes without its results, together with slices that have them in the order
+   * of their keys. It only exists once all of them are saved.
+   */
+  saveRun(this: void, run: RunRecord, slices?: AsyncIterable<RunRecord>): Promise<void>
   /**
    * Changes a saved run and returns the result. `change` gets the run as it is saved. When two changes overlap, the second
    * one starts from what the first one saved. Saves nothing if `change` rejects. Rejects if the run doesn't exist.

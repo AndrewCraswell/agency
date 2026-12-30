@@ -2,8 +2,9 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { z } from "zod"
 import { writeFileSafely } from "../adapters/files.ts"
-import type { RunRecord } from "../contracts/runRecord.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { listUnstable, RECENT_RUNS, type UnstableRun } from "../engine/applyChecks.ts"
+import { gatherAll, headOf } from "../slicedRun.ts"
 
 const runsSchema = z.array(z.object({ id: z.string(), keys: z.array(z.string()) }))
 
@@ -23,12 +24,16 @@ export async function readUnstableRuns(dataDir: string): Promise<readonly Unstab
 }
 
 /** Adds a run of the whole project. Runs without unstable stories count, too, because they push out older ones. */
-export async function addUnstableRun(dataDir: string, { id, results, onlyStories }: RunRecord): Promise<void> {
+export async function addUnstableRun(dataDir: string, run: SlicedRun): Promise<void> {
+  const { id, onlyStories } = headOf(run)
+  const keys: string[] = []
+
   if (onlyStories) {
     return
   }
 
+  await gatherAll(run, [{ add: ({ results }) => void keys.push(...listUnstable(results)) }])
   const earlier = await readUnstableRuns(dataDir)
-  const runs = [{ id, keys: listUnstable(results) }, ...earlier.filter((run) => run.id !== id)]
+  const runs = [{ id, keys }, ...earlier.filter((other) => other.id !== id)]
   await writeFileSafely(fileIn(dataDir), `${JSON.stringify(runs.slice(0, RECENT_RUNS))}\n`)
 }

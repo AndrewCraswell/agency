@@ -1,6 +1,5 @@
 import { expect, it } from "vite-plus/test"
 import type { StoryToReview } from "../../contracts/reporter.ts"
-import { createResult } from "../../fixtures/results.ts"
 import {
   describeCapturing,
   describeEnd,
@@ -29,10 +28,8 @@ function story(title: string, name: string, changes: Partial<StoryToReview> = {}
   return { storyId, title, name, reasons: ["new"], difference: null, unstable: false, pictures: null, ...changes }
 }
 
-function drawReview(toReview: StoryToReview[], storyIds: string[] = []): string {
-  const results = storyIds.map((storyId) => createResult({ storyId }))
-
-  return drawComment(describeReview(subject, { results }, { toReview }))
+function drawReview(toReview: StoryToReview[], stories = 0): string {
+  return drawComment(describeReview(subject, { stories, storiesToReview: toReview.length, toReview }))
 }
 
 /** The comment's rows, with images as their labels and without other tags. */
@@ -63,7 +60,6 @@ function readCard(comment: string): string[][] {
 it("starts with a card that leads to the run and to its Storybook, only from its buttons when it has them", () => {
   const run = `${page}/runs/run-1`
   const storybook = [`${page}/storybooks/run-1/`, `${page}/comment/card-storybook.svg`, "26%", "Open Storybook"]
-  const results = ["a", "a", "b"].map((storyId) => createResult({ storyId }))
 
   expect(readCard(drawComment(describeCapturing(subject)))).toEqual([
     [
@@ -74,7 +70,7 @@ it("starts with a card that leads to the run and to its Storybook, only from its
     ],
     storybook
   ])
-  expect(readCard(drawComment(describeEnd(subject, { results })))).toEqual([
+  expect(readCard(drawComment(describeEnd(subject, { stories: 2 })))).toEqual([
     [
       run,
       `${page}/comment/cards/97b93b9/passed-0-2-storybook.svg`,
@@ -83,7 +79,7 @@ it("starts with a card that leads to the run and to its Storybook, only from its
     ],
     storybook
   ])
-  expect(readCard(drawReview([story("Button", "Primary")], ["a", "b"]))).toEqual([
+  expect(readCard(drawReview([story("Button", "Primary")], 2))).toEqual([
     [
       "picture",
       `${page}/comment/cards/97b93b9/review-1-2-storybook.svg`,
@@ -130,7 +126,7 @@ it("shows the pictures of the first stories, and links each one to its place in 
       story("Menu", "Wide", { reasons: ["changed"], difference: 0.001, pictures: { before, after, areas: [] } }),
       story("Menu", "Tall", { reasons: ["changed"], difference: 0.001, pictures: { before, after, areas: [] } })
     ],
-    ["a", "a", "b", "c", "d", "e"]
+    5
   )
 
   expect(body).toContain("5 of 5 stories to review")
@@ -184,7 +180,7 @@ it("shows a story's name as plain text, whatever it contains", () => {
 })
 
 it("says how to approve a fork's changes", () => {
-  const review = describeReview({ ...subject, branch: "ada:buttons" }, { results: [] }, { toReview: [] })
+  const review = describeReview({ ...subject, branch: "ada:buttons" }, { stories: 0, storiesToReview: 0, toReview: [] })
 
   expect(drawComment(review)).toContain("push them to the fork")
 })

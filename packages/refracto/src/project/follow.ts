@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
+import { sumBy } from "es-toolkit"
 import { findCiProvider } from "../adapters/ciProviders.ts"
 import type { GithubApiOptions } from "../adapters/github/api.ts"
 import { githubPullRequests } from "../adapters/github/pullRequests.ts"
@@ -13,21 +14,22 @@ import {
 } from "../adapters/reviewComment.ts"
 import type { PullRequests, ReviewComment, ReviewStatus } from "../contracts/pullRequests.ts"
 import type { RunSummary } from "../contracts/reporter.ts"
-import type { RunRecord } from "../contracts/runRecord.ts"
-import { summarizeRun } from "../engine/gate.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
+import { gatherSummary } from "../engine/gate.ts"
 import { isForkBranch } from "../forkBranch.ts"
 import { findProjectId, runAddress, storybookAddress } from "../reviewAddress.ts"
+import { gather, headOf } from "../slicedRun.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
 import { downloadArtifact, nameInArtifacts } from "./downloadArtifact.ts"
 import { saveJoinedRun } from "./merge.ts"
-import { hasAllParts, measureResults, partsDirectory } from "./partFiles.ts"
+import { deleteParts, hasAllParts, openParts, partsDirectory } from "./partFiles.ts"
 import type { ReportProgress } from "./progress.ts"
 import { reportRun } from "./reportRun.ts"
 
 /**
- * The dashboard has the newest runs in memory together, and anyone's pull request can send one. This is enough for about
- * 1,250 stories.
+ * A review still sends all changes of a run to the browser at once, and anyone's pull request can send one. This is enough
+ * for about 1,250 stories.
  */
 const MOST_CHARACTERS = 1_000_000
 
@@ -48,7 +50,7 @@ export interface FollowOptions {
 
 type Stage =
   | { name: "capturing" }
-  | { name: "finished"; run: RunRecord; summary: RunSummary }
+  | { name: "finished"; summary: RunSummary }
   | { name: "stopped"; reason: string; logUrl: string }
 
 /**
@@ -119,7 +121,7 @@ export async function followRun(options: FollowOptions): Promise<void> {
     failOnPullRequest(error, stage.name === "finished" ? "everything" : "this run", options)
 
   // After a failure, someone can start this again. It then does what is missing, and keeps a saved run with its reviews.
-  const [saved, hadStorybook] = await Promise.all([records.loadRun(id), storybooks?.has(id)]).catch(failOnStorage)
+  const [saved, hadStorybook] = await Promise.all([records.openRun(id), storybooks?.has(id)]).catch(failOnStorage)
   let hasStorybook = hadStorybook ?? false
   const watcher = watchGithubRun(run, github)
   const storybookArtifact = `refracto-storybook-${artifactId}`
@@ -133,14 +135,14 @@ export async function followRun(options: FollowOptions): Promise<void> {
     title,
     author,
     // The number only helps to find the run, so it's saved without one when nobody answers.
-    pullRequest: saved ? (saved.pullRequest ?? null) : await pullRequests.find(run).catch(() => null),
+    pullRequest: saved ? (headOf(saved).pullRequest ?? null) : await pullRequests.find(run).catch(() => null),
     startedAt,
     isUploadingStorybook: store !== undefined && !hasStorybook,
     hasStopped: false
   }
 
   if (saved) {
-    stage = finish(saved)
+    stage = await finish(saved)
   }
 
   const fetchArtifact = (name: string, folder: string) =>
@@ -234,7 +236,8 @@ export async function followRun(options: FollowOptions): Promise<void> {
   }
 
   async function saveResults(): Promise<Stage> {
-    const size = await measureResults(DATA_DIR)
+    const parts = await openParts(DATA_DIR)
+    const size = sumBy(parts, ({ characters }) => characters)
 
     if (size > MOST_CHARACTERS) {
       throw new Error(
@@ -242,15 +245,13 @@ export async function followRun(options: FollowOptions): Promise<void> {
       )
     }
 
-    const { run: joined } = await saveJoinedRun(
-      config,
-      { id, branch, commit, pullRequest: started.pullRequest },
-      report
-    )
+    const origin = { id, branch, commit, pullRequest: started.pullRequest }
+    const joined = await saveJoinedRun(config, parts, origin, report)
+    // GitHub shows the report on the page of this job.
+    const { summary } = await reportRun(joined, config.reporters, findCiProvider())
+    await deleteParts(DATA_DIR)
 
-    await reportRun(joined, config.reporters, findCiProvider(), report)
-
-    return finish(joined)
+    return { name: "finished", summary }
   }
 
   if (!saved && !(await watcher.waitForArtifact(storybookArtifact))) {
@@ -323,9 +324,10 @@ async function failOnPullRequest<Failure>(
   throw error
 }
 
-function finish(run: RunRecord): Stage {
-  return { name: "finished", run, summary: summarizeRun(run) }
-}
+const finish = async (run: SlicedRun): Promise<Stage> => ({
+  name: "finished",
+  summary: await gather(run, gatherSummary())
+})
 
 function describeStage(stage: Stage, subject: CommentSubject): ReviewComment {
   if (stage.name === "capturing") {
@@ -336,7 +338,7 @@ function describeStage(stage: Stage, subject: CommentSubject): ReviewComment {
     return describeStopped(subject, stage.logUrl)
   }
 
-  return stage.summary.passed ? describeEnd(subject, stage.run) : describeReview(subject, stage.run, stage.summary)
+  return stage.summary.passed ? describeEnd(subject, stage.summary) : describeReview(subject, stage.summary)
 }
 
 function describeStatus(stage: Stage, address: string): Omit<ReviewStatus, "name"> {

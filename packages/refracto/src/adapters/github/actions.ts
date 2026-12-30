@@ -2,8 +2,10 @@ import { appendFile, readFile } from "node:fs/promises"
 import { z } from "zod"
 import type { CiProvider } from "../../contracts/ciProvider.ts"
 import type { Reporter, RunSummary } from "../../contracts/reporter.ts"
-import type { RunRecord, StoryResult, VisualResult } from "../../contracts/runRecord.ts"
-import { describeUnchangedResults } from "../../unchangedResults.ts"
+import type { StoryResult, VisualResult } from "../../contracts/runRecord.ts"
+import type { SlicedRun } from "../../contracts/slicedRun.ts"
+import { gatherAll, type Gatherer } from "../../slicedRun.ts"
+import { describeUnchangedSince } from "../../unchangedResults.ts"
 import { requestGithubProof } from "./proof.ts"
 import { readGithubRun } from "./run.ts"
 
@@ -69,7 +71,7 @@ function jobSummary(): Reporter {
         throw new Error("GitHub Actions didn't say where to write the summary.")
       }
 
-      await appendFile(file, describeRun(run, summary))
+      await appendFile(file, await describeRun(run, summary))
 
       return file
     }
@@ -77,7 +79,7 @@ function jobSummary(): Reporter {
 }
 
 /** The result as Markdown. */
-export function describeRun(run: RunRecord, summary: RunSummary): string {
+export async function describeRun(run: SlicedRun, summary: RunSummary): Promise<string> {
   const counts = [
     ["Unchanged", summary.unchanged],
     ["Changed", summary.changed],
@@ -91,21 +93,29 @@ export function describeRun(run: RunRecord, summary: RunSummary): string {
 
   const shown = counts.filter(([label, count]) => count > 0 || label === "Unchanged")
 
-  const list = (heading: string, matches: (result: StoryResult) => boolean) => {
-    const labels = run.results.filter(matches).map(describeStory)
-    const more = labels.length - LIST_LIMIT
-
-    return labels.length === 0
-      ? []
-      : [`### ${heading}`, "", ...labels.slice(0, LIST_LIMIT), ...(more > 0 ? [`- And ${more} more`] : []), ""]
-  }
-
-  const unchangedResults = describeUnchangedResults(run)
-
   const isVisual =
     (status: VisualResult["status"]) =>
     ({ isFlaky, outcome }: StoryResult) =>
       outcome.status === "captured" && outcome.visual.status === status && !isFlaky
+
+  const lists = [
+    listResults("Changed", isVisual("changed")),
+    listResults("New", isVisual("new")),
+    listResults("Removed", ({ outcome }) => outcome.status === "removed"),
+    listResults("Failed", ({ isFlaky, outcome }) => outcome.status === "failed" && !outcome.isKnown && !isFlaky)
+  ]
+
+  /** The commit that the first result comes from which wasn't captured again. */
+  let unchangedSince: string | undefined
+
+  await gatherAll(run, [
+    ...lists,
+    {
+      add({ results }) {
+        unchangedSince ??= results.find((result) => result.unchangedSince !== undefined)?.unchangedSince
+      }
+    }
+  ])
 
   return [
     summary.passed ? "## Refracto: nothing to review" : "## Refracto: this change can't merge yet",
@@ -114,13 +124,27 @@ export function describeRun(run: RunRecord, summary: RunSummary): string {
     `|${shown.map(() => " ---: |").join("")}`,
     `| ${shown.map(([, count]) => count).join(" | ")} |`,
     "",
-    ...(unchangedResults ? [unchangedResults, ""] : []),
-    ...list("Changed", isVisual("changed")),
-    ...list("New", isVisual("new")),
-    ...list("Removed", ({ outcome }) => outcome.status === "removed"),
-    ...list("Failed", ({ isFlaky, outcome }) => outcome.status === "failed" && !outcome.isKnown && !isFlaky),
+    ...(unchangedSince === undefined ? [] : [describeUnchangedSince(unchangedSince, summary.notCaptured), ""]),
+    ...lists.flatMap(({ finish }) => finish()),
     ""
   ].join("\n")
+}
+
+/** Lists the first results of a kind under a heading, and counts the others. */
+function listResults(heading: string, matches: (result: StoryResult) => boolean): Gatherer<readonly string[]> {
+  const labels: string[] = []
+  let more = 0
+
+  return {
+    add({ results }) {
+      const found = results.filter(matches)
+      const shown = found.slice(0, LIST_LIMIT - labels.length)
+      labels.push(...shown.map(describeStory))
+      more += found.length - shown.length
+    },
+    finish: () =>
+      labels.length === 0 ? [] : [`### ${heading}`, "", ...labels, ...(more > 0 ? [`- And ${more} more`] : []), ""]
+  }
 }
 
 function describeStory({ title, name, mode }: StoryResult): string {

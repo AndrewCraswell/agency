@@ -3,10 +3,11 @@ import path from "node:path"
 import { localFolder } from "../adapters/localFolder.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
-import { joinParts } from "../engine/runParts.ts"
+import { joinRun } from "../slicedRun.ts"
 import { DATA_DIR, ignoreLocalData } from "./dataDir.ts"
 import { downloadArtifact, nameInArtifacts } from "./downloadArtifact.ts"
-import { collectParts, hasAllParts, partsDirectory } from "./partFiles.ts"
+import { joinOnDisk } from "./joinedRun.ts"
+import { collectImages, hasAllParts, openParts, partsDirectory } from "./partFiles.ts"
 import { readProjectFolder } from "./processes.ts"
 import { describeUnfinishedRun, findPullRequestRun, type AskGithub } from "./pullRequestRun.ts"
 
@@ -57,7 +58,9 @@ export async function fetchRun<Result>(
     }
 
     // A part can come from a stranger's fork, so GitHub says which change this is.
-    const run: RunRecord = { ...joinParts(await collectParts(downloads, blobs)), branch, commit }
+    const parts = await openParts(downloads)
+    await collectImages(downloads, blobs)
+    const run = await joinRun(await joinOnDisk(downloads, parts, { branch, commit }))
 
     return await readRun({ run, blobs, folder })
   } finally {

@@ -6,10 +6,12 @@ export function describeUnchangedResults({ results }: Pick<RunRecord, "results">
   const commits = results.flatMap(({ unchangedSince }) => (unchangedSince === undefined ? [] : [unchangedSince]))
   const [commit] = commits
 
-  return commit === undefined
-    ? null
-    : `${plural(commits.length, "result comes", "results come")} from ${nameCommit(commit)}. Nothing that those stories load has changed since, so they weren't captured again.`
+  return commit === undefined ? null : describeUnchangedSince(commit, commits.length)
 }
+
+/** Says the same about this many results. */
+export const describeUnchangedSince = (commit: string, count: number): string =>
+  `${plural(count, "result comes", "results come")} from ${nameCommit(commit)}. Nothing that those stories load has changed since, so they weren't captured again.`
 
 export function nameCommit(commit: string): string {
   const id = shortenCommit(commit)

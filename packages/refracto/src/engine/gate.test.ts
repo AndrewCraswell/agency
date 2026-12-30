@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test"
 import type { StoryOutcome, Violation } from "../contracts/runRecord.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
-import { summarizeRun } from "./gate.ts"
+import { gatherSummary, summarizeRun } from "./gate.ts"
 
 function story(storyId: string, outcome?: StoryOutcome, mode = "default") {
   return createResult({ storyId, key: `${storyId}/${mode}`, mode, ...(outcome && { outcome }) })
@@ -107,4 +107,28 @@ it("lists the stories to review, the most urgent and the largest change first", 
     { storyId: "new", reasons: ["new"], unstable: true, pictures: { before: null, after: "a", areas: [] } },
     { storyId: "removed", reasons: ["removed"], difference: null, pictures: null }
   ])
+})
+
+it("counts every story of a large run in slices, but only names the most urgent ones", () => {
+  const failed = { status: "failed", reason: "play", message: "No button", image: null, content: null } as const
+
+  const slices = Array.from({ length: 30 }, (_value, index) =>
+    createRun([
+      story(`changes-${index}`, changed(index + 1)),
+      story(`fails-${index}`, failed),
+      story(`rests-${index}`, undefined, "dark"),
+      story(`rests-${index}`)
+    ])
+  )
+
+  const summary = gatherSummary({ mostNamed: 20 })
+  slices.forEach(summary.add)
+  const { toReview, ...counts } = summary.finish()
+  const all = summarizeRun(createRun(slices.flatMap(({ results }) => results)))
+
+  expect(counts).toEqual({ ...all, toReview: undefined })
+  expect(counts).toMatchObject({ total: 120, stories: 90, storiesToReview: 60, unchanged: 60, changed: 30, failed: 30 })
+  // No failure has a picture, and a comment on a pull request shows some.
+  expect(toReview).toEqual([...all.toReview.slice(0, 20), ...all.toReview.slice(30, 40)])
+  expect(toReview.at(-1)).toMatchObject({ storyId: "changes-20", difference: 0.021 })
 })

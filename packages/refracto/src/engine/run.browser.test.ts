@@ -8,10 +8,10 @@ import type { StabilizerSettings } from "../contracts/stabilizer.ts"
 import { BOX_FONT } from "../fixtures/boxFont.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { createFakeStorybook, createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
+import { joinInMemory } from "../fixtures/parts.ts"
 import { saveFlakyMark } from "./decisions.ts"
 import { summarizeRun } from "./gate.ts"
 import type { RunPlan } from "./run.ts"
-import { joinParts } from "./runParts.ts"
 
 /**
  * A story that looks different from one capture to the next, in the given order. The window's name is the only thing that
@@ -364,7 +364,7 @@ it("captures a run in parts that join into the same result", async () => {
     results.map(({ key, outcome }) => [key, outcome.status === "captured" ? outcome.visual : outcome.status])
 
   expect(parts.map(({ run }) => run.results.length)).toEqual([2, 1, 1, 0])
-  expect(describeResults(joinParts(parts))).toEqual(describeResults(whole))
+  expect(describeResults(await joinInMemory(parts))).toEqual(describeResults(whole))
   expect(await project.records.openRuns(10)).toHaveLength(savedRuns)
 })
 
@@ -513,7 +513,12 @@ describe("capturing only what can have changed", () => {
       ["abc", "abc"],
       ["captured", "captured"]
     ])
-    expect(summarizeRun(joinParts(parts))).toMatchObject({ total: 4, notCaptured: 2, unchanged: 3, changed: 1 })
+    expect(summarizeRun(await joinInMemory(parts))).toMatchObject({
+      total: 4,
+      notCaptured: 2,
+      unchanged: 3,
+      changed: 1
+    })
   })
 
   /** Shows a picture from another host, or its text if the browser may not use it. */

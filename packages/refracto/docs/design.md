@@ -201,10 +201,10 @@ interface CiProvider {
   reporter: Reporter // shows the result on the service's own page
 }
 
-/** Writes a finished run in some format. */
+/** Writes a finished run in some format. The run comes in slices, because it can have more results than fit into memory. */
 interface Reporter {
   name: string
-  write(run: RunRecord, summary: RunSummary, outputDir: string): Promise<string> // returns the file it wrote
+  write(run: SlicedRun, summary: RunSummary, outputDir: string): Promise<string> // returns the file it wrote
 }
 ```
 
@@ -495,6 +495,15 @@ A run can have hundreds of thousands of results. So its results are on pages, an
   else has saved it since. Otherwise, it starts again from what they saved. Whoever reads the run in the meantime sees all of
   the decision or nothing.
 - **Nothing deletes a page yet.** Another run can still need it.
+
+When several machines share a run, or a hosted dashboard saves it, the results never have to fit into memory together. Each
+machine hands over a file with its results in the order of their keys. Refracto reads all of those side by side, checks them,
+and writes one sorted file to disk. Only a run that passed those checks is saved. The pages, `report.json`, `junit.xml`, and
+the summary all come from that file, a few hundred results at a time. A summary counts every story to review, but only names
+the 100 most urgent ones. The comment on a pull request shows 23 of them at most.
+
+`refracto ci merge` still has the whole run in memory at the end, because it prints what changed. It also joins what each
+machine keeps for `--only-changed`.
 
 Keeping the small baseline files in git gives each branch its own baselines, and merging a branch merges its approvals. Two
 branches conflict only when they change the same story of a component or neighboring lines. An approval reads and writes the
@@ -951,8 +960,8 @@ commit they belong to, and every run gets a new ID, so none can replace another.
 refuses approvals, links that run code, and values it doesn't know, such as a new status. One bad value could otherwise keep
 the dashboard from showing any run. It drops fields that it doesn't know, so a pull request that adds one to the results can
 still be reviewed. The dashboard shows the new field's data once that pull request is merged. A run of more than
-1,000,000 characters is refused too, because the dashboard has the newest ones in memory together. That is enough for about
-1,250 stories. What the parts only have for joining them doesn't count. A fork's Storybook is code and not data, so it
+1,000,000 characters is refused too, because the review still sends all changes of a run to the browser at once. That is
+enough for about 1,250 stories. What the parts only have for joining them doesn't count. A fork's Storybook is code and not data, so it
 [isn't published](#publishing-the-storybook).
 
 ### Two workflows at the same time

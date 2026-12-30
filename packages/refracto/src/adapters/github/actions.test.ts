@@ -3,6 +3,7 @@ import path from "node:path"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { createResult, createRun, passedSummary } from "../../fixtures/results.ts"
 import { createTemporaryFolder } from "../../fixtures/temporaryFolder.ts"
+import { sliceRun } from "../../slicedRun.ts"
 import { describeRun, githubActions } from "./actions.ts"
 
 const github = githubActions()
@@ -79,10 +80,10 @@ describe("readChange", () => {
   })
 })
 
-it("counts flaky stories in the summary, and lists none of them as changed or failed", () => {
+it("counts flaky stories in the summary, and lists none of them as changed or failed", async () => {
   const failed = { status: "failed", reason: "play", message: "", image: null, content: null } as const
 
-  const markdown = describeRun(createRun([createResult({ isFlaky: true, outcome: failed })]), {
+  const markdown = await describeRun(sliceRun(createRun([createResult({ isFlaky: true, outcome: failed })])), {
     ...passedSummary,
     unchanged: 0,
     flaky: 1
@@ -99,9 +100,9 @@ describe("the summary", () => {
     const file = path.join(await createTemporaryFolder(), "summary.md")
     vi.stubEnv("GITHUB_STEP_SUMMARY", file)
     const removed = createResult({ title: "Button", name: "`@ada`\n# Big", outcome: { status: "removed" } })
-    const summary = { ...passedSummary, passed: false, total: 2, removed: 1 }
+    const summary = { ...passedSummary, passed: false, total: 2, notCaptured: 1, removed: 1 }
     const kept = createResult({ unchangedSince: "7de85d5aa0c1" })
-    await github.reporter.write(createRun([kept, removed]), summary, "unused")
+    await github.reporter.write(sliceRun(createRun([kept, removed])), summary, "unused")
 
     expect(await readFile(file, "utf8")).toBe(
       [

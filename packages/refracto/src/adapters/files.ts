@@ -11,7 +11,10 @@ const LOCK_RETRY_MS = 50
 const LOCKED_CODES = new Set(["EEXIST", "EPERM", "EBUSY"])
 
 /** Writes a file so that readers see all of it or none of it, even if the process stops halfway. */
-export async function writeFileSafely(file: string, content: Uint8Array | string): Promise<void> {
+export async function writeFileSafely(
+  file: string,
+  content: Uint8Array | string | AsyncIterable<string>
+): Promise<void> {
   const temporary = `${file}.${randomUUID()}.tmp`
   await mkdir(path.dirname(file), { recursive: true })
 

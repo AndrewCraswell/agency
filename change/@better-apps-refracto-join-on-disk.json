@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Join, save, and report a run of several machines without having all of its results in memory. A reporter of your own now gets the run in slices.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

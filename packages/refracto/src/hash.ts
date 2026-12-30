@@ -6,6 +6,18 @@ export function hashBytes(bytes: Uint8Array | string): string {
   return createHash("sha256").update(bytes).digest("hex")
 }
 
+/** Hashes a list of texts, one after the other. */
+export function hashTexts() {
+  const hash = createHash("sha256")
+
+  return {
+    add(this: void, text: string) {
+      hash.update(`${text}\n`)
+    },
+    finish: () => hash.digest("hex")
+  }
+}
+
 /** Hashes the code in a folder, without its tests. A result only counts for as long as the code that made it. */
 export async function hashCode(folder: string, { withSubfolders = false } = {}): Promise<string> {
   const files = (await readdir(folder, { recursive: withSubfolders }))

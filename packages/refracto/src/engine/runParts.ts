@@ -1,4 +1,4 @@
-import type { RunRecord } from "../contracts/runRecord.ts"
+import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { compareText } from "./capturePlan.ts"
 import type { SavedCaptures } from "./storySelection.ts"
 
@@ -17,6 +17,9 @@ const MOST_FOR_ONE_MACHINE = 400
 /** That time is the same for two machines as for ten, so once it is spent, each one gets a small share. */
 const SHARE_OF_EACH_MACHINE = 150
 const MOST_MACHINES = 16
+
+/** How many results to hand on at the same time, once a story ends. */
+const RESULTS_AT_ONCE = 250
 
 /** Divides a run into the shares that are worth a machine of their own. There is always at least one. */
 export function divideRun(captures: number): RunPart[] {
@@ -40,13 +43,32 @@ export interface FinishedPart {
   captures: SavedCaptures | null
 }
 
+/** A part whose results are still on disk, because all parts together have more than fit into memory. */
+export interface OpenedPart extends Pick<FinishedPart, "captures" | "part"> {
+  /** What this machine planned for the whole run. The hash is the same when another machine planned the same. */
+  plan: { count: number; hash: string }
+  /** The run without its results. */
+  run: RunRecord
+  /** How much text the run is, with its results. */
+  characters: number
+  /** Reads the results in the order of their keys, a few at a time. This can happen more than once. */
+  readResults(this: void): AsyncIterable<readonly StoryResult[]>
+}
+
 /** Deals the items out in turn, so that each part gets some of every component's stories. */
 export function takePart<Item>(items: readonly Item[], { index, count }: RunPart): Item[] {
   return items.filter((_item, position) => position % count === index - 1)
 }
 
+interface JoinedParts {
+  /** The run without its results. */
+  head: RunRecord
+  /** Reads the results of all parts in the order of their keys, a few at a time. Those of a story come together. */
+  readResults(this: void): AsyncIterable<readonly StoryResult[]>
+}
+
 /** Joins the parts of a run into the run that one machine would have made. */
-export function joinParts(parts: readonly FinishedPart[]): RunRecord {
+export function joinParts(parts: readonly OpenedPart[]): JoinedParts {
   const ordered = parts.toSorted((a, b) => a.part.index - b.part.index)
   const first = ordered[0]
 
@@ -78,15 +100,6 @@ export function joinParts(parts: readonly FinishedPart[]): RunRecord {
   }
 
   const runs = ordered.map(({ run }) => run)
-  const results = runs.flatMap((run) => run.results).toSorted((a, b) => compareText(a.key, b.key))
-  const planned = new Set(ordered.flatMap(({ plannedKeys }) => plannedKeys))
-  const captured = results.flatMap(({ outcome, key }) => (outcome.status === "removed" ? [] : [key]))
-
-  if (captured.length !== planned.size || new Set(captured).size !== planned.size) {
-    throw new Error(
-      "The machines didn't capture the same Storybook, so some stories are missing or were captured twice. Build it once, and give every machine that build with `--build-dir`."
-    )
-  }
 
   const joinHosts = (read: (run: RunRecord) => readonly string[]) =>
     [...new Set(runs.flatMap(read))].toSorted(compareText)
@@ -95,13 +108,107 @@ export function joinParts(parts: readonly FinishedPart[]): RunRecord {
   const startedAt = Math.min(...startTimes)
   const finishedAt = Math.max(...runs.map(({ captureMs }, index) => startTimes[index]! + captureMs))
 
-  return {
+  const head = {
     ...runs.find((run) => Date.parse(run.startedAt) === startedAt)!,
     captureMs: finishedAt - startedAt,
     workers: runs.reduce((total, { workers }) => total + workers, 0),
     externalHosts: joinHosts((run) => run.externalHosts),
     unreachableHosts: joinHosts((run) => run.unreachableHosts),
-    results,
+    results: [],
     passedRules: Object.assign({}, ...runs.map(({ passedRules }) => passedRules))
+  }
+
+  return { head, readResults: () => joinResults(ordered) }
+}
+
+/** Checks on the way that the machines captured exactly what they planned together. */
+async function* joinResults(parts: readonly OpenedPart[]): AsyncGenerator<readonly StoryResult[], void> {
+  const [first] = parts
+  let captured = 0
+  let last: StoryResult | null = null
+  let results: StoryResult[] = []
+
+  if (parts.some(({ plan }) => plan.hash !== first?.plan.hash)) {
+    throw describeOtherStorybook()
+  }
+
+  for await (const result of mergeInOrder(parts.map(({ readResults }) => readResults()))) {
+    if (last && compareText(last.key, result.key) >= 0) {
+      throw describeOtherStorybook()
+    }
+
+    if (results.length >= RESULTS_AT_ONCE && last?.storyId !== result.storyId) {
+      yield results
+      results = []
+    }
+
+    captured += result.outcome.status === "removed" ? 0 : 1
+    results.push(result)
+    last = result
+  }
+
+  if (captured !== first?.plan.count) {
+    throw describeOtherStorybook()
+  }
+
+  if (results.length > 0) {
+    yield results
+  }
+}
+
+const describeOtherStorybook = () =>
+  new Error(
+    "The machines didn't capture the same Storybook, so some stories are missing or were captured twice. Build it once, and give every machine that build with `--build-dir`."
+  )
+
+interface Reading {
+  batches: AsyncIterator<readonly StoryResult[]>
+  batch: readonly StoryResult[]
+  position: number
+}
+
+/** Reads sorted lists side by side, and always takes the first of what comes next in them. */
+async function* mergeInOrder(
+  lists: readonly AsyncIterable<readonly StoryResult[]>[]
+): AsyncGenerator<StoryResult, void> {
+  const readings = lists.map((list): Reading => ({ batches: list[Symbol.asyncIterator](), batch: [], position: 0 }))
+  let open: Reading[] = []
+
+  /** Gets the next batch. Returns whether there was one. */
+  async function refill(reading: Reading): Promise<boolean> {
+    do {
+      const { done, value } = await reading.batches.next()
+
+      if (done) {
+        return false
+      }
+
+      Object.assign(reading, { batch: value, position: 0 })
+    } while (reading.batch.length === 0)
+
+    return true
+  }
+
+  const nextIn = ({ batch, position }: Reading) => batch[position]!
+
+  try {
+    for (const reading of readings) {
+      if (await refill(reading)) {
+        open.push(reading)
+      }
+    }
+
+    while (open.length > 0) {
+      const reading = open.reduce((one, other) => (compareText(nextIn(other).key, nextIn(one).key) < 0 ? other : one))
+
+      yield nextIn(reading)
+      reading.position += 1
+
+      if (reading.position === reading.batch.length && !(await refill(reading))) {
+        open = open.filter((other) => other !== reading)
+      }
+    }
+  } finally {
+    await Promise.all(readings.map(async ({ batches }) => batches.return?.()))
   }
 }

@@ -1,23 +1,26 @@
 import path from "node:path"
 import type { CiProvider } from "../contracts/ciProvider.ts"
-import type { Reporter } from "../contracts/reporter.ts"
-import type { RunRecord } from "../contracts/runRecord.ts"
-import { summarizeRun } from "../engine/gate.ts"
+import type { Reporter, RunSummary } from "../contracts/reporter.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
+import { gatherSummary } from "../engine/gate.ts"
+import { gather, headOf } from "../slicedRun.ts"
 import { DATA_DIR } from "./dataDir.ts"
-import type { ReportProgress } from "./progress.ts"
 
-/** Writes the report files. Returns whether the run passed. */
+interface ReportedRun {
+  summary: RunSummary
+  files: readonly string[]
+}
+
+/** Writes the report files. */
 export async function reportRun(
-  run: RunRecord,
+  run: SlicedRun,
   reporters: readonly Reporter[],
-  ci: CiProvider | null,
-  report: ReportProgress
-): Promise<boolean> {
-  const summary = summarizeRun(run)
-  const outputDir = path.join(DATA_DIR, "runs", run.id)
+  ci: CiProvider | null
+): Promise<ReportedRun> {
+  const summary = await gather(run, gatherSummary())
+  const outputDir = path.join(DATA_DIR, "runs", headOf(run).id)
   const files = await Promise.all(reporters.map((reporter) => reporter.write(run, summary, outputDir)))
   await ci?.reporter.write(run, summary, outputDir)
-  report({ type: "reported", run, summary, files })
 
-  return summary.passed
+  return { summary, files }
 }
