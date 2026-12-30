@@ -1175,6 +1175,11 @@ to connect to it.
   has each run's version, so this takes one request for each project and reads no run. Only a project with other versions than
   last time is worked out again. One look checks up to 200 projects, those that wait the longest first, and each one once a
   minute at most. A check that fails is repeated later.
+- **The page asks twice, so its numbers are never from the visit before.** The first answer has the saved states and comes at
+  once (`check=never`). Then the page asks again, and that answer waits for the look at new runs (`check=before`). The first
+  question leaves the look to the second, because a project that was just checked isn't checked again for a minute. The cards
+  take in the new states where they are, and only the next visit sorts them again, so nothing moves under someone's pointer.
+  Without `check`, as from the command line, the look comes after the answer.
 - **The Projects page takes one trip to the database**, about 50 ms for an organization with 1,000 projects and 40 teams
   on a laptop. Only the first three projects of each team go to the browser.
 - **Every address names its project**, as in `/projects/<id>/runs/<run>`. The dashboard finds the project first, then asks what the

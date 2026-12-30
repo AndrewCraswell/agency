@@ -5,5 +5,6 @@ export const useResultLayoutStyles = makeStyles({
   // As wide as a picture, so that all names start in one line.
   picture: { display: "grid", placeItems: "center", width: "60px", height: "46px", flex: "none" },
   words: { display: "grid", flex: "1", minWidth: "0" },
-  facts: { display: "flex", gap: "12px", minWidth: "0", overflow: "hidden" }
+  name: { overflowWrap: "anywhere" },
+  facts: { display: "flex", flexWrap: "wrap", gap: "0 12px", minWidth: "0" }
 })

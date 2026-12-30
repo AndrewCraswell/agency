@@ -1,9 +1,9 @@
 import type { TeamProjects } from "@better-apps/refracto/review/model"
-import { beforeEach, expect, it } from "vite-plus/test"
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import type { ProjectState } from "./database/schema.ts"
 import { memoryDatabase } from "./fixtures/memoryDatabase.ts"
 import { organizationRecords, type OrganizationRecords } from "./organizationRecords.ts"
-import { projectLists, type Look, type ProjectLists } from "./projectLists.ts"
+import { projectLists, type Look, type ProjectLists, type RunCheck } from "./projectLists.ts"
 import type { Role } from "./role.ts"
 
 const ADA = { id: "user_ada", email: "ada@contoso.example" }
@@ -13,18 +13,24 @@ const NO_RUNS = { newestRun: null, waiting: null, storyCount: null, pictures: []
 let records: OrganizationRecords
 let roles: Map<string, Role>
 let lists: ProjectLists
+let checkRuns: (ids: readonly string[]) => Promise<void>
 
 beforeEach(async () => {
+  checkRuns = async () => undefined
   records = organizationRecords(await memoryDatabase())
   roles = new Map([["org_contoso", "reviewer"]])
   lists = projectLists({
     records,
     members: { listRoles: async () => roles },
-    checkRuns: async () => undefined,
+    checkRuns: async (ids) => checkRuns(ids),
     cleanUp: async () => undefined
   })
   await records.addOrganization({ id: "contoso", workosId: "org_contoso", name: "Contoso" })
   await records.addOrganization({ id: "fabrikam", workosId: "org_fabrikam", name: "Fabrikam" })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 async function addProject(name: string, state: Partial<ProjectState> = {}, organizationId = "contoso", place = {}) {
@@ -166,4 +172,46 @@ it("finds every project of a repository, and only those that the person can open
 
   await records.addTeam({ organizationId: "contoso", name: "Shop", projects })
   expect(await find("github.com")).toEqual(all)
+})
+
+it("answers with the saved states first, and with new runs when a page asks again", async () => {
+  const names = ["app", "blog", "cart", "docs"]
+  const ids: string[] = []
+
+  for (const name of names) {
+    ids.push(await addProject(name, ranAt("2026-01-01")))
+  }
+
+  const team = await records.addTeam({ organizationId: "contoso", name: "Shop", projects: ids })
+  const checks: (readonly string[])[] = []
+
+  checkRuns = async (projectIds) => {
+    checks.push(projectIds)
+    await Promise.all(projectIds.map((id) => records.saveState(id, { ...NO_RUNS, ...ranAt("2026-02-01") })))
+  }
+
+  const listDates = async (check: RunCheck) =>
+    (await lists.list(LOOK, { check }))[0]!.teams[0]!.projects.map(({ newestRun }) => newestRun?.startedAt)
+
+  expect(await listDates("never")).toEqual(Array(3).fill("2026-01-01"))
+  expect(checks).toEqual([])
+  // The page shows three of the four, and here it doesn't matter which.
+  expect(await listDates("before")).toEqual(Array(4).fill("2026-02-01"))
+  expect(checks.map((projectIds) => projectIds.toSorted())).toEqual([ids.toSorted()])
+
+  await records.saveState(ids[0]!, { ...NO_RUNS, ...ranAt("2026-01-01") })
+  expect((await lists.loadTeam(LOOK, team, "before"))!.projects[0]!.newestRun?.startedAt).toBe("2026-02-01")
+  expect(checks).toHaveLength(2)
+})
+
+it("goes on looking for new runs after someone left the page, and shows the saved states when it can't", async () => {
+  await addProject("app", ranAt("2026-01-01"))
+  vi.spyOn(console, "error").mockImplementation(() => undefined)
+  checkRuns = async () => Promise.reject(new Error("The storage is away."))
+  const later: Promise<void>[] = []
+
+  const [organization] = await lists.list({ ...LOOK, doLater: (work) => later.push(work) }, { check: "before" })
+
+  expect(organization!.projects[0]!.newestRun?.startedAt).toBe("2026-01-01")
+  expect(later).toHaveLength(2)
 })

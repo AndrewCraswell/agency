@@ -65,6 +65,7 @@ import type {
   StartedConversation
 } from "../../../review/source.ts"
 import { projectAddress } from "../projectAddress.ts"
+import { updateOrganizations, updateTeam } from "./updateProjects.ts"
 
 const conversationUrl = (runId: string, conversationId: string) => `/runs/${runId}/conversations/${conversationId}`
 
@@ -73,6 +74,15 @@ const TEAM_CHANGES = ["OrganizationPeople", "NewProject", "ProjectDetails", "Run
 
 const personPath = (id: string) => `/organization/people/${encodeURIComponent(id)}`
 const teamPath = (id: string) => `/teams/${encodeURIComponent(id)}`
+const teamProjectsPath = (id: string) => `/projects/teams/${encodeURIComponent(id)}`
+
+/**
+ * The lists of projects come in two steps: at once with the saved states, and then again after a look for new runs. The
+ * first question leaves that look to the second.
+ */
+const SAVED = { check: "never" }
+const CHECKED = { check: "before" }
+const ONCE = { subscribe: false, forceRefetch: true }
 
 /** Everything the app reads from the review server and sends to it. */
 export const reviewApi = createApi({
@@ -96,12 +106,61 @@ export const reviewApi = createApi({
   refetchOnFocus: true,
   endpoints: (build) => ({
     getProjects: build.query<readonly OrganizationProjects[], string>({
-      query: (text) => ({ url: "/projects", params: text ? { text } : undefined }),
-      providesTags: ["Runs"]
+      query: (text) => ({ url: "/projects", params: { ...(text && { text }), ...SAVED } }),
+      providesTags: ["Runs"],
+      async onQueryStarted(text, answer) {
+        // Every page with a search also has the list without a text, and its check updates both.
+        if (text !== "") {
+          return
+        }
+
+        try {
+          await answer.queryFulfilled
+          const checking = reviewApi.endpoints.getCheckedProjects.initiate(undefined, ONCE)
+          const checked = await answer.dispatch(checking).unwrap()
+
+          // A newer answer can be without a project that someone just deleted.
+          if (answer.getCacheEntry().requestId !== answer.requestId) {
+            return
+          }
+
+          // What a search found has the same projects.
+          for (const cached of reviewApi.util.selectCachedArgsForQuery(answer.getState(), "getProjects")) {
+            answer.dispatch(
+              reviewApi.util.updateQueryData("getProjects", cached, (shown) => updateOrganizations(shown, checked))
+            )
+          }
+        } catch {
+          // The page keeps the saved states.
+        }
+      }
+    }),
+    /** Only for the list above. The server looks for new runs before it answers. */
+    getCheckedProjects: build.query<readonly OrganizationProjects[], void>({
+      query: () => ({ url: "/projects", params: CHECKED }),
+      keepUnusedDataFor: 0
     }),
     getTeamProjects: build.query<TeamDetails, string>({
-      query: (id) => `/projects/teams/${encodeURIComponent(id)}`,
-      providesTags: ["Runs"]
+      query: (id) => ({ url: teamProjectsPath(id), params: SAVED }),
+      providesTags: ["Runs"],
+      async onQueryStarted(id, answer) {
+        try {
+          await answer.queryFulfilled
+          const checking = reviewApi.endpoints.getCheckedTeamProjects.initiate(id, ONCE)
+          const checked = await answer.dispatch(checking).unwrap()
+
+          if (answer.getCacheEntry().requestId === answer.requestId) {
+            answer.updateCachedData((shown) => updateTeam(shown, checked))
+          }
+        } catch {
+          // The page keeps the saved states.
+        }
+      }
+    }),
+    /** Only for the team above. */
+    getCheckedTeamProjects: build.query<TeamDetails, string>({
+      query: (id) => ({ url: teamProjectsPath(id), params: CHECKED }),
+      keepUnusedDataFor: 0
     }),
     getNewOrganizationOptions: build.query<NewOrganizationOptions, string | null>({
       query: (invitation) => ({ url: "/new-organization", params: invitation ? { invitation } : undefined }),

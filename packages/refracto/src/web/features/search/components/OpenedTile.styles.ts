@@ -5,5 +5,6 @@ export const useOpenedTileStyles = makeStyles({
   active: { background: tokens.colorNeutralBackground1Hover },
   tile: { display: "grid", gap: "8px", minWidth: "0" },
   words: { display: "grid", minWidth: "0" },
-  about: { color: tokens.colorNeutralForeground3 }
+  name: { overflowWrap: "anywhere" },
+  about: { color: tokens.colorNeutralForeground3, overflowWrap: "anywhere" }
 })

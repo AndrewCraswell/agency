@@ -26,19 +26,17 @@ export function TeamCard({ team }: TeamCardProps) {
         <TeamPictures pictures={pictures} />
       </Desk>
       <CardFooter className={classes.footer}>
-        <span className={classes.words}>
-          <CoverLink address={{ to: "/team/$teamId", params: { teamId: id } }}>
-            <Subtitle2 block wrap={false} truncate className={classes.title}>
-              {name}
-            </Subtitle2>
-          </CoverLink>
-          <Body1 className={classes.fact}>
-            {projectCount === null ? "Every project" : plural(projectCount, "project")}
-          </Body1>
-        </span>
+        <CoverLink address={{ to: "/team/$teamId", params: { teamId: id } }}>
+          <Subtitle2 block className={classes.title}>
+            {name}
+          </Subtitle2>
+        </CoverLink>
         <span className={classes.people}>
           <AvatarStack people={people} size={28} count={people.length} />
-          <Body1 className={classes.fact}>{plural(peopleCount, "person", "people")}</Body1>
+        </span>
+        <span className={classes.facts}>
+          <Body1>{projectCount === null ? "Every project" : plural(projectCount, "project")}</Body1>
+          <Body1>{plural(peopleCount, "person", "people")}</Body1>
         </span>
       </CardFooter>
     </Card>

@@ -15,7 +15,7 @@ import type { Notices } from "./notices.ts"
 import type { OrganizationPages } from "./organizationPages.ts"
 import { NO_PROJECT, NOT_ANSWERING } from "./projectAccess.ts"
 import type { ProjectDetailsPages } from "./projectDetails.ts"
-import type { DoLater, Look, ProjectLists } from "./projectLists.ts"
+import type { DoLater, Look, ProjectLists, RunCheck } from "./projectLists.ts"
 import { STORYBOOKS, type ProjectPages } from "./projectPages.ts"
 import type { ProjectSetups } from "./projectSetups.ts"
 import { isSameSite, refuse } from "./sameSite.ts"
@@ -152,8 +152,9 @@ export function createDashboard(options: DashboardOptions) {
 
     const path = searchParams.get("repository")
     const repository = path === null ? null : { host: searchParams.get("host"), path }
-    const filter = { text: searchParams.get("text") ?? "", repository }
-    const read = async () => (teamId ? lists.loadTeam(look, teamId) : lists.list(look, filter))
+    const check = readCheck(searchParams.get("check"))
+    const filter = { text: searchParams.get("text") ?? "", repository, check }
+    const read = async () => (teamId ? lists.loadTeam(look, teamId, check) : lists.list(look, filter))
 
     const answer = await attempted(read())
 
@@ -268,6 +269,8 @@ export function createDashboard(options: DashboardOptions) {
 }
 
 /** An address always shows the same drawing, so GitHub can keep it. */
+const readCheck = (asked: string | null): RunCheck => (asked === "before" || asked === "never" ? asked : "after")
+
 function showDrawing(drawing: string | null): Response {
   return drawing === null
     ? new Response("There is no picture at this address.", { status: 404 })

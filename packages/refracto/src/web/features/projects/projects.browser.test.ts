@@ -1,8 +1,9 @@
 import type { Page } from "playwright"
 import { expect, it } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import type { OrganizationProjects, ProjectSummary } from "../../../review/model.ts"
 import { pathOf, prepareApp } from "../../testing/prepareApp.ts"
-import { failsToAnswer } from "../../testing/sources.ts"
+import { failsToAnswer, withLongNames } from "../../testing/sources.ts"
 
 const openApp = prepareApp()
 
@@ -118,4 +119,125 @@ it("asks for a team outside of any project, because “teams” isn’t one", as
 
   await expect.poll(pathOf(page)).toBe("/projects")
   await expect.poll(teamsOf(page)).toContain("Design systems")
+})
+
+it.each([1050, 1211])("shows every name in full when the window is %i pixels wide", async (width) => {
+  const demo = createDemoSource()
+  const source = { ...demo, ...withLongNames(demo) }
+
+  for (const url of ["/projects", "/projects/teams/design-systems", "/team?tab=teams"]) {
+    const { page } = await openApp(url, { source, width })
+    await expect.poll(namesOf(page)).not.toHaveLength(0)
+
+    const names = await page
+      .getByRole("group")
+      .getByRole("link")
+      .evaluateAll((links) =>
+        links.map((link) => {
+          const [text] = link.children
+
+          return { name: link.textContent, isCut: !text || text.scrollWidth > text.clientWidth }
+        })
+      )
+
+    expect(Math.max(...names.map(({ name }) => name.length))).toBeGreaterThan(60)
+    expect(names.filter(({ isCut }) => isCut)).toEqual([])
+  }
+})
+
+it("takes in new runs by itself, once, and leaves every card in its place", async () => {
+  const demo = createDemoSource()
+  const checked = Promise.withResolvers<void>()
+  let asked = 0
+
+  const change = (organizations: readonly OrganizationProjects[], edit: (project: ProjectSummary) => ProjectSummary) =>
+    organizations.map((organization) => ({
+      ...organization,
+      teams: [],
+      projects: organization.teams
+        .filter(({ name }) => name === "Payments")
+        .flatMap(({ projects }) => projects)
+        .map(edit)
+    }))
+
+  const { page } = await openApp("/projects", {
+    source: {
+      async listProjects(text) {
+        asked += 1
+        const organizations = await demo.listProjects(text)
+
+        if (asked === 1) {
+          return change(organizations, (project) => ({ ...project, storyCount: 248, waiting: null }))
+        }
+
+        await checked.promise
+        const newest = change(organizations, (project) => ({ ...project, storyCount: 255 }))
+
+        return newest.map((organization) => ({ ...organization, projects: organization.projects.toReversed() }))
+      }
+    }
+  })
+
+  await expect.poll(() => page.getByText("248 stories").count()).toBe(2)
+  const names = await namesOf(page)()
+  expect(await page.getByText("Needs review").count()).toBe(0)
+
+  checked.resolve()
+  await expect.poll(() => page.getByText("255 stories").count()).toBe(2)
+  expect(await page.getByText("Needs review").count()).toBe(1)
+  expect(await namesOf(page)()).toEqual(names)
+  expect(asked).toBe(2)
+})
+
+it("takes them in when someone comes with a search, too", async () => {
+  const demo = createDemoSource()
+  const checked = Promise.withResolvers<void>()
+  let askedForAll = 0
+
+  const { page } = await openApp("/projects?filter=checkout", {
+    source: {
+      async listProjects(text) {
+        askedForAll += text === "" ? 1 : 0
+        const isCheck = askedForAll === 2 && text === ""
+
+        if (isCheck) {
+          await checked.promise
+        }
+
+        return (await demo.listProjects(text)).map((organization) => ({
+          ...organization,
+          teams: organization.teams.map((team) => ({
+            ...team,
+            projects: team.projects.map((project) => ({ ...project, storyCount: isCheck ? 255 : 248 }))
+          }))
+        }))
+      }
+    }
+  })
+
+  await expect.poll(() => page.getByText("248 stories").count()).toBe(1)
+  checked.resolve()
+  await expect.poll(() => page.getByText("255 stories").count()).toBe(1)
+  expect(await namesOf(page)()).toEqual(["Contoso checkout"])
+})
+
+it("keeps the numbers that it has when the look for new runs fails", async () => {
+  const demo = createDemoSource()
+  let asked = 0
+
+  const { page } = await openApp("/projects/teams/design-systems", {
+    source: {
+      async loadTeamProjects(id) {
+        asked += 1
+
+        return asked === 1 ? demo.loadTeamProjects(id) : failsToAnswer()
+      }
+    }
+  })
+
+  await expect.poll(() => asked).toBe(2)
+  await page.waitForLoadState("networkidle")
+
+  expect(await namesOf(page)()).toHaveLength(5)
+  expect(await page.getByRole("button", { name: "Try again" }).count()).toBe(0)
 })

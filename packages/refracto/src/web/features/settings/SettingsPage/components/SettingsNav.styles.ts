@@ -16,7 +16,7 @@ export const useSettingsNavStyles = makeStyles({
   heading: { margin: "0 0 10px 8px", fontWeight: tokens.fontWeightRegular },
   nextHeading: { marginTop: "28px" },
   // It keeps its height while the name is on its way.
-  name: { minHeight: "20px", maxWidth: "164px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  name: { minHeight: "20px", maxWidth: "164px", overflowWrap: "anywhere" },
   item: {
     minHeight: "40px",
     alignItems: "center",
