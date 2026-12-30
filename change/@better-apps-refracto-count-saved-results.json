@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Save runs of up to about 1,250 stories in the dashboard, and say how large a refused one is",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}
