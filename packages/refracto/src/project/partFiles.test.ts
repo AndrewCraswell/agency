@@ -2,11 +2,12 @@ import { writeFile } from "node:fs/promises"
 import path from "node:path"
 import { expect, it } from "vite-plus/test"
 import { localFolder } from "../adapters/localFolder.ts"
+import { collect } from "../collect.ts"
 import { writeBlob } from "../engine/blobs.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { hashBytes } from "../hash.ts"
-import { collectParts, deleteParts, measureResults, startPart } from "./partFiles.ts"
+import { collectImages, deleteParts, openParts, startPart } from "./partFiles.ts"
 
 const bytes = (text: string) => new TextEncoder().encode(text)
 
@@ -59,9 +60,18 @@ it("carries the results, the new images, and the approved ones to compare them w
   await part.save(run, ["button--primary/default"], captures)
 
   const other = localFolder(path.join(await createTemporaryFolder(), "images"))
-  const parts = await collectParts(dataDir, other)
+  const [opened] = await openParts(dataDir, { withCaptures: true })
+  await collectImages(dataDir, other)
 
-  expect(parts).toEqual([{ part: { index: 1, count: 2 }, plannedKeys: ["button--primary/default"], run, captures }])
+  expect(opened).toMatchObject({
+    part: { index: 1, count: 2 },
+    plan: { count: 1 },
+    run: { ...run, results: [] },
+    captures
+  })
+  expect((await collect(opened!.readResults())).flat()).toEqual(run.results)
+  // Whoever only saves the run doesn't need them, and they can be as large as the results.
+  expect(await openParts(dataDir)).toMatchObject([{ captures: null }])
   expect(await other.read(drawn)).toEqual(Buffer.from("new"))
   expect(await other.read(approved)).toEqual(Buffer.from("approved"))
   // Nobody has to look at a story that matches.
@@ -70,7 +80,7 @@ it("carries the results, the new images, and the approved ones to compare them w
   expect(await machine.read(drawn)).not.toBeNull()
 
   await deleteParts(dataDir)
-  expect(await collectParts(dataDir, other)).toEqual([])
+  expect(await openParts(dataDir)).toEqual([])
 })
 
 it("carries the small copies of new images, but doesn't trust any other", async () => {
@@ -89,7 +99,7 @@ it("carries the small copies of new images, but doesn't trust any other", async 
 
   const other = localFolder(path.join(await createTemporaryFolder(), "images"))
   await writeBlob(other, bytes("known"))
-  await collectParts(dataDir, other)
+  await collectImages(dataDir, other)
 
   expect(await other.previews.read(added!)).toEqual(Buffer.from(preview))
   expect(await other.previews.read(page!)).toBeNull()
@@ -99,14 +109,17 @@ it("carries the small copies of new images, but doesn't trust any other", async 
 it("measures only what a run saves, and not the plan of each machine", async () => {
   const dataDir = await createTemporaryFolder()
   const blobs = localFolder(path.join(dataDir, "images"))
-  const run = createRun([createResult({ baseline: null, outcome: { status: "removed" } })])
+  const removed = createResult({ baseline: null, outcome: { status: "removed" } })
+  const run = createRun([removed, removed])
 
   for (const index of [1, 2]) {
     const part = await startPart(dataDir, { index, count: 2 }, blobs)
     await part.save(run, ["planned".repeat(1000)], null)
   }
 
-  expect(await measureResults(dataDir)).toBe(JSON.stringify(run).length * 2)
+  const { length } = JSON.stringify(run)
+
+  expect(await openParts(dataDir)).toMatchObject([{ characters: length }, { characters: length }])
 })
 
 it("names the file and the value when it can't use a part", async () => {
@@ -115,7 +128,7 @@ it("names the file and the value when it can't use a part", async () => {
   const part = await startPart(dataDir, { index: 1, count: 1 }, blobs)
   await part.save({ ...createRun([]), startedAt: "yesterday" }, [], null)
 
-  await expect(collectParts(dataDir, blobs)).rejects.toThrow(/part\.json[^]*run\.startedAt/)
+  await expect(openParts(dataDir)).rejects.toThrow(/part\.json[^]*run\.startedAt/)
 })
 
 it("doesn't let a damaged image take the name of a good one", async () => {
@@ -125,7 +138,7 @@ it("doesn't let a damaged image take the name of a good one", async () => {
   await part.save(createRun([]), [], null)
   const name = hashBytes("good")
   await writeFile(path.join(dataDir, "parts", "1-of-1", `${name}.png`), "damaged")
-  await collectParts(dataDir, blobs)
+  await collectImages(dataDir, blobs)
 
   expect(await blobs.read(name)).toBeNull()
 })

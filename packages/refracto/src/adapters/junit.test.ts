@@ -4,6 +4,7 @@ import { testReporter } from "../contract-tests/reporterContract.ts"
 import type { StoryResult } from "../contracts/runRecord.ts"
 import { capturedOutcome, contrast, createResult, createRun, passedSummary } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
+import { sliceRun } from "../slicedRun.ts"
 import { junit } from "./junit.ts"
 
 testReporter("junit", junit(), createTemporaryFolder)
@@ -11,7 +12,7 @@ testReporter("junit", junit(), createTemporaryFolder)
 async function report(...results: StoryResult[]): Promise<string> {
   const run = createRun(results)
 
-  return readFile(await junit().write(run, passedSummary, await createTemporaryFolder()), "utf8")
+  return readFile(await junit().write(sliceRun(run), passedSummary, await createTemporaryFolder()), "utf8")
 }
 
 it("reports a visual change and a new violation as separate failures", async () => {

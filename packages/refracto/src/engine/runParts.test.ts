@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test"
 import type { RunRecord } from "../contracts/runRecord.ts"
+import { joinInMemory } from "../fixtures/parts.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
-import { divideRun, joinParts, takePart } from "./runParts.ts"
+import { divideRun, takePart } from "./runParts.ts"
 
 const resultFor = (storyId: string) => createResult({ key: `${storyId}/default`, storyId })
 
@@ -31,7 +32,7 @@ it("gives every item to exactly one part", () => {
 describe("joinParts", () => {
   const plan = (...stories: string[]) => stories.map((story) => `${story}/default`)
 
-  it("makes the run that one machine would have made", () => {
+  it("makes the run that one machine would have made", async () => {
     const early = {
       id: "early",
       startedAt: "2026-01-01T00:00:00.000Z",
@@ -52,7 +53,7 @@ describe("joinParts", () => {
       results: [resultFor("a"), resultFor("c")]
     }
 
-    const joined = joinParts([
+    const joined = await joinInMemory([
       createPart(2, 2, early, plan("a", "b", "c", "d")),
       createPart(1, 2, late, plan("a", "b", "c", "d"))
     ])
@@ -93,8 +94,13 @@ describe("joinParts", () => {
         createPart(2, 2, { results: [resultFor("a")] }, plan("b", "a"))
       ],
       "didn't capture the same Storybook"
+    ],
+    [
+      "a machine whose results aren't in order",
+      [createPart(1, 1, { results: [resultFor("b"), resultFor("a")] }, plan("a", "b"))],
+      "didn't capture the same Storybook"
     ]
-  ])("refuses %s", (_name, parts, message) => {
-    expect(() => joinParts(parts)).toThrow(message)
+  ])("refuses %s", async (_name, parts, message) => {
+    await expect(joinInMemory(parts)).rejects.toThrow(message)
   })
 })

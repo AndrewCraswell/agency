@@ -122,7 +122,8 @@ export function pagesIn(objects: ObjectStore) {
 /** Works on a few items at the same time, and returns the results in the order of the items. */
 export async function* mapAhead<Item, Result>(
   items: AsyncIterable<Item>,
-  map: (item: Item) => Promise<Result>
+  map: (item: Item) => Promise<Result>,
+  mostAtOnce = PAGES_AT_ONCE
 ): AsyncGenerator<Result, void> {
   const started: Promise<Result>[] = []
 
@@ -132,7 +133,7 @@ export async function* mapAhead<Item, Result>(
     result.catch(() => undefined)
     started.push(result)
 
-    if (started.length === PAGES_AT_ONCE) {
+    if (started.length === mostAtOnce) {
       yield await started.shift()!
     }
   }

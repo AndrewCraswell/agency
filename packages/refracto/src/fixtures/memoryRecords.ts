@@ -6,7 +6,7 @@ import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { isIncluded } from "../runFilter.ts"
 import { gatherSettled, isSettled } from "../settledStories.ts"
-import { joinRun, openSlices, takeSlice } from "../slicedRun.ts"
+import { joinRun, joinSlices, openSlices, takeSlice } from "../slicedRun.ts"
 
 interface MemoryRecords extends RecordStore {
   /** Starts another store with the same runs and baselines. */
@@ -34,7 +34,9 @@ export function memoryRecords(
   return {
     name: "memory",
     copy: () => memoryRecords(savedRuns, savedManifests),
-    saveRun: async (run) => void savedRuns.set(run.id, run),
+    async saveRun(run, slices) {
+      savedRuns.set(run.id, slices ? joinSlices(run, await collect(slices)) : run)
+    },
     async updateRun(id, change) {
       const changed = lastChange.then(async () => {
         const run = savedRuns.get(id)

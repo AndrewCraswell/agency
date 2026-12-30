@@ -1,6 +1,7 @@
-import { orderBy } from "es-toolkit"
+import { mapValues, orderBy } from "es-toolkit"
 import type { PicturesToReview, ReviewReason, RunSummary, StoryToReview } from "../contracts/reporter.ts"
 import type { RunRecord, StoryResult, Violation, VisualResult } from "../contracts/runRecord.ts"
+import type { Gatherer } from "../slicedRun.ts"
 
 export type ReviewPart = "image" | "violations"
 
@@ -115,25 +116,67 @@ export function listNewViolations({ outcome }: StoryResult): Violation[] {
 export const allPass = ({ results }: Pick<RunRecord, "results">): boolean =>
   results.every((result) => passes(result) && !result.heldApprovals)
 
-export function summarizeRun(run: RunRecord): RunSummary {
-  const count = (matches: (result: StoryResult) => boolean) => run.results.filter(matches).length
-  const countVisual = (status: VisualResult["status"]) => count((result) => hasPicture(result, status))
+/** Which numbers of a summary each result counts for. */
+const COUNTS = {
+  notCaptured: ({ unchangedSince }) => unchangedSince !== undefined,
+  unchanged: (result) => hasPicture(result, "unchanged"),
+  changed: (result) => hasPicture(result, "changed"),
+  new: (result) => hasPicture(result, "new"),
+  removed: ({ outcome }) => outcome.status === "removed",
+  failed: hasNewFailure,
+  knownFailures: hasKnownFailure,
+  flaky: isSetAside,
+  unstable: isUnstable,
+  accessibilityFailures: (result) => hasNewViolations(result) || hasFailedAccessibility(result)
+} satisfies Partial<Record<keyof RunSummary, (result: StoryResult) => boolean>>
+
+/** How many stories to name when a run is too large to name them all, and how many of them with pictures. */
+const MOST_NAMED = 100
+const MOST_PICTURED = 10
+
+/** Sums a run up while its slices pass by. */
+export function gatherSummary({ mostNamed = MOST_NAMED } = {}): Gatherer<RunSummary> {
+  let counts = mapValues(COUNTS, () => 0)
+  let passed = true
+  let total = 0
+  let stories = 0
+  let storiesToReview = 0
+  let toReview: StoryToReview[] = []
 
   return {
-    passed: allPass(run),
-    total: run.results.length,
-    notCaptured: count(({ unchangedSince }) => unchangedSince !== undefined),
-    unchanged: countVisual("unchanged"),
-    changed: countVisual("changed"),
-    new: countVisual("new"),
-    removed: count(({ outcome }) => outcome.status === "removed"),
-    failed: count(hasNewFailure),
-    knownFailures: count(hasKnownFailure),
-    flaky: count(isSetAside),
-    unstable: count(isUnstable),
-    accessibilityFailures: count((result) => hasNewViolations(result) || hasFailedAccessibility(result)),
-    toReview: listStoriesToReview(run.results)
+    add(slice) {
+      const { results } = slice
+      const open = listStoriesToReview(results)
+      passed &&= allPass(slice)
+      total += results.length
+      stories += new Set(results.map(({ storyId }) => storyId)).size
+      storiesToReview += open.length
+      toReview = leaveMostUrgent([...toReview, ...open], mostNamed)
+      counts = mapValues(COUNTS, (matches, name) => counts[name] + results.filter(matches).length)
+    },
+    finish: () => ({ passed, total, stories, ...counts, storiesToReview, toReview })
   }
+}
+
+/** Sums up a run that is in memory. This names every story. */
+export function summarizeRun(run: RunRecord): RunSummary {
+  const summary = gatherSummary({ mostNamed: Infinity })
+  summary.add(run)
+
+  return summary.finish()
+}
+
+/** Failures come first and often have no picture, so this also leaves the first stories that have one. */
+function leaveMostUrgent(stories: readonly StoryToReview[], mostNamed: number): StoryToReview[] {
+  const ordered = orderByUrgency(stories)
+
+  if (ordered.length <= mostNamed) {
+    return ordered
+  }
+
+  const pictured = new Set(ordered.filter(({ pictures }) => pictures !== null).slice(0, MOST_PICTURED))
+
+  return ordered.filter((story, index) => index < mostNamed || pictured.has(story))
 }
 
 /** Whether a story was captured and its picture is unchanged, changed, or new. One that is set aside counts apart. */
@@ -154,7 +197,7 @@ function listStoriesToReview(results: readonly StoryResult[]): StoryToReview[] {
     ({ storyId }) => storyId
   )
 
-  const stories = [...byStory.values()].map((open): StoryToReview => {
+  return [...byStory.values()].map((open): StoryToReview => {
     const modes = orderBy(open, [(result) => measureDifference(result) ?? 0], ["desc"])
     const { storyId, title, name } = modes[0]!
 
@@ -168,7 +211,9 @@ function listStoriesToReview(results: readonly StoryResult[]): StoryToReview[] {
       pictures: modes.map(findPictures).find((pictures) => pictures !== null) ?? null
     }
   })
+}
 
+function orderByUrgency(stories: readonly StoryToReview[]): StoryToReview[] {
   const urgency = REASONS.map(([reason]) => reason)
 
   return orderBy(

@@ -99,7 +99,7 @@ async function startFollowing({
       records: {
         ...localFiles(),
         ...runs,
-        loadRun: (id) => ask("find the run").then(() => runs.loadRun(id)),
+        openRun: (id) => ask("find the run").then(() => runs.openRun(id)),
         started: {
           ...runs.started,
           save(started) {

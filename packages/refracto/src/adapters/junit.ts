@@ -1,6 +1,8 @@
 import path from "node:path"
 import type { Reporter } from "../contracts/reporter.ts"
-import type { AccessibilityResult, RunRecord, StoryResult, Violation, VisualResult } from "../contracts/runRecord.ts"
+import type { AccessibilityResult, StoryResult, Violation, VisualResult } from "../contracts/runRecord.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
+import { readSlices } from "../slicedRun.ts"
 import { nameCommit } from "../unchangedResults.ts"
 import { writeFileSafely } from "./files.ts"
 
@@ -26,19 +28,46 @@ export function junit(): Reporter {
   }
 }
 
-function formatRun(run: RunRecord): string {
-  const suites = [
-    formatSuite("Visual", run.results.map(toVisualTest)),
-    formatSuite("Accessibility", run.results.flatMap(toAccessibilityTests))
-  ]
+/** The tests that each suite makes of a result. */
+const SUITES: readonly [name: string, toTests: (result: StoryResult) => readonly TestCase[]][] = [
+  ["Visual", (result) => [toVisualTest(result)]],
+  ["Accessibility", toAccessibilityTests]
+]
 
-  return [
-    `<?xml version="1.0" encoding="UTF-8"?>`,
-    `<testsuites name="Refracto">`,
-    ...suites,
-    `</testsuites>`,
-    ""
-  ].join("\n")
+/** Reads the run once for each suite, and once before for their totals, which come first in the file. */
+async function* formatRun(run: SlicedRun): AsyncGenerator<string, void> {
+  const totals = SUITES.map(() => ({ tests: 0, failures: 0, skipped: 0, seconds: 0 }))
+
+  for await (const [{ results }] of readSlices(run)) {
+    for (const [index, [, toTests]] of SUITES.entries()) {
+      const total = totals[index]!
+
+      for (const { outcome, seconds } of results.flatMap(toTests)) {
+        total.tests += 1
+        total.failures += outcome === "failed" ? 1 : 0
+        total.skipped += outcome === "skipped" ? 1 : 0
+        total.seconds += seconds
+      }
+    }
+  }
+
+  yield `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="Refracto">\n`
+
+  for (const [index, [name, toTests]] of SUITES.entries()) {
+    const { seconds, ...counts } = totals[index]!
+    yield `  <testsuite ${attributes({ name, ...counts, time: seconds.toFixed(3) })}>\n`
+
+    for await (const [{ results }] of readSlices(run)) {
+      yield results
+        .flatMap(toTests)
+        .map((test) => `${formatTest(test)}\n`)
+        .join("")
+    }
+
+    yield "  </testsuite>\n"
+  }
+
+  yield "</testsuites>\n"
 }
 
 function toVisualTest(result: StoryResult): TestCase {
@@ -170,17 +199,6 @@ function formatViolation({ rule, impact, help, helpUrl, elements }: Violation): 
 
 function describeTest({ title, name, mode }: StoryResult): Pick<TestCase, "className" | "name"> {
   return { className: title, name: name ? `${name} (${mode})` : `(${mode})` }
-}
-
-function formatSuite(name: string, tests: readonly TestCase[]): string {
-  const count = (outcome: TestCase["outcome"]) => tests.filter((test) => test.outcome === outcome).length
-  const seconds = tests.reduce((total, test) => total + test.seconds, 0)
-
-  return [
-    `  <testsuite ${attributes({ name, tests: tests.length, failures: count("failed"), skipped: count("skipped"), time: seconds.toFixed(3) })}>`,
-    ...tests.map(formatTest),
-    `  </testsuite>`
-  ].join("\n")
 }
 
 function formatTest({ className, name, seconds, outcome, message, details }: TestCase): string {

@@ -40,27 +40,26 @@ export function describeStopped(subject: CommentSubject, logUrl: string): Review
 }
 
 /** Nothing needs a review. Without results, the change touched nothing that the stories load. */
-export function describeEnd(subject: CommentSubject, run: Pick<RunRecord, "results"> | null): ReviewComment {
-  return run
-    ? describe(subject, { state: "passed", stories: { toReview: 0, total: countStories(run) } })
+export function describeEnd(subject: CommentSubject, summary: Pick<RunSummary, "stories"> | null): ReviewComment {
+  return summary
+    ? describe(subject, { state: "passed", stories: { toReview: 0, total: summary.stories } })
     : describe(subject, { state: "passed", link: { label: "Open Refracto", url: subject.dashboardUrl } })
 }
 
 /** Shows what to review: pictures of the most urgent stories, and the names of the others. */
 export function describeReview(
   subject: CommentSubject,
-  run: Pick<RunRecord, "results">,
-  { toReview }: Pick<RunSummary, "toReview">
+  { stories, storiesToReview, toReview }: Pick<RunSummary, "stories" | "storiesToReview" | "toReview">
 ): ReviewComment {
   const { dashboardUrl, id, branch } = subject
   const url = runAddress(dashboardUrl, id)
   const shown = toReview.filter(({ pictures }) => pictures !== null).slice(0, MOST_PICTURES)
   const listed = toReview.filter((story) => !shown.includes(story))
-  const left = listed.length - MOST_LISTED
+  const left = storiesToReview - shown.length - MOST_LISTED
 
   return describe(subject, {
     state: "review",
-    stories: { toReview: toReview.length, total: countStories(run) },
+    stories: { toReview: storiesToReview, total: stories },
     pictured: shown.map((story) => addPictures(describeStory(story, url), story.pictures!, dashboardUrl)),
     listed: listed.slice(0, MOST_LISTED).map((story) => describeStory(story, url)),
     more: left > 0 ? { count: left, url } : null,
@@ -92,11 +91,6 @@ function describe(
     note: null,
     ...content
   }
-}
-
-/** A story can have several results, such as one for each size. */
-function countStories({ results }: Pick<RunRecord, "results">): number {
-  return new Set(results.map(({ storyId }) => storyId)).size
 }
 
 function describeStory(story: StoryToReview, reviewUrl: string): CommentStory {

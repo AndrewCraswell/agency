@@ -5,6 +5,7 @@ import type { FarmSession } from "../contracts/captureFarm.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { runStorybook } from "../engine/run.ts"
 import type { RunPart } from "../engine/runParts.ts"
+import { sliceRun } from "../slicedRun.ts"
 import { buildStorybook } from "./buildStorybook.ts"
 import { readCaptures, writeCaptures } from "./capturesFile.ts"
 import { readChecks } from "./checksFile.ts"
@@ -154,8 +155,11 @@ async function captureStorybook(
           await writeCaptures(DATA_DIR, captures)
         }
 
-        await addUnstableRun(DATA_DIR, record)
-        passed = await reportRun(record, config.reporters, ci, report)
+        const slices = sliceRun(record)
+        await addUnstableRun(DATA_DIR, slices)
+        const reported = await reportRun(slices, config.reporters, ci)
+        report({ type: "reported", run: record, ...reported })
+        passed = reported.summary.passed
         finished = record
       }
 

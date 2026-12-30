@@ -53,8 +53,8 @@ async function tryToCorrect(states: StateStore, readFiles: () => Promise<SavedSt
 export function watchRuns<Store extends RunStore>(runs: Store, onChange: (id: string) => Promise<void>): Store {
   return {
     ...runs,
-    async saveRun(run) {
-      await runs.saveRun(run)
+    async saveRun(run, slices) {
+      await runs.saveRun(run, slices)
       await onChange(run.id)
     },
     async updateRun(id, change) {

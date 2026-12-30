@@ -1,6 +1,7 @@
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { ObjectStore, ObjectVersion } from "../contracts/objectStore.ts"
 import type { RunFilter, RunStore } from "../contracts/recordStore.ts"
+import type { RunRecord } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
 import type { StartedRun, StartedRunStore } from "../contracts/startedRun.ts"
 import { hashBytes } from "../hash.ts"
@@ -129,9 +130,8 @@ export function runsIn(objects: ObjectStore): StoredRuns {
 
       return run && joinRun(run)
     },
-    async saveRun(run) {
-      const results = run.results.toSorted((a, b) => (a.key < b.key ? -1 : 1))
-      const saved = await saveRunPages(objects, takeSlice(run, []), [{ ...run, results }])
+    async saveRun(run, slices) {
+      const saved = await saveRunPages(objects, takeSlice(run, []), slices ?? [sortResults(run)])
       // Whoever finds the run has to find its pages.
       await objects.write(keyFor(run.id), format(saved), { contentType })
 
@@ -191,6 +191,11 @@ export function runsIn(objects: ObjectStore): StoredRuns {
     started: startedRunsIn(objects)
   }
 }
+
+const sortResults = (run: RunRecord): RunRecord => ({
+  ...run,
+  results: run.results.toSorted((a, b) => (a.key < b.key ? -1 : 1))
+})
 
 /** A branch can have any name. Not every computer can have a folder that is called the same. */
 const branchFolder = (branch: string) => `${BRANCHES}${hashBytes(branch)}/`

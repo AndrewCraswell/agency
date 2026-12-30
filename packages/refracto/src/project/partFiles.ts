@@ -1,23 +1,41 @@
-import { readdir, readFile, rm } from "node:fs/promises"
+import { createReadStream } from "node:fs"
+import { opendir, readFile, rm } from "node:fs/promises"
 import path from "node:path"
-import { limitAsync, sumBy, uniq } from "es-toolkit"
+import { limitAsync, uniq } from "es-toolkit"
 import { z } from "zod"
 import { isMissing, writeFileSafely } from "../adapters/files.ts"
 import { localFolder } from "../adapters/localFolder.ts"
+import { mapAhead } from "../adapters/pageTree.ts"
+import { collect } from "../collect.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { readBlob } from "../engine/blobs.ts"
 import { listReasons } from "../engine/gate.ts"
-import type { FinishedPart, RunPart } from "../engine/runParts.ts"
+import type { FinishedPart, OpenedPart, RunPart } from "../engine/runParts.ts"
 import type { SavedCaptures } from "../engine/storySelection.ts"
-import { hashBytes } from "../hash.ts"
+import { hashBytes, hashTexts } from "../hash.ts"
 import { PNG_HEADER_BYTES } from "../pngSize.ts"
 import { findComparison } from "../review/local/describeChanges.ts"
 import { findLooks } from "../review/local/findPictures.ts"
 import { partSchema } from "./partSchema.ts"
+import { takeLists } from "./takeLists.ts"
 
 const PART_FILE = "part.json"
 const IMAGES_AT_ONCE = 16
+
+/** How many results to check at the same time. */
+const RESULTS_AT_ONCE = 100
+
+/** A thousand times as much as a result usually has. One that is larger can only be there to fill the memory. */
+const MOST_IN_RESULT = 2_000_000
+
+/** The same for everything in a part that isn't a list, such as the names of the rules that passed. */
+const MOST_IN_REST = 5_000_000
+
+/** What a machine keeps for later runs is as large as its results. JavaScript can't have much longer texts. */
+const MOST_WITH_CAPTURES = 500_000_000
+
+const CHUNK_BYTES = 256 * 1024
 
 export const partsDirectory = (dataDir: string) => path.join(dataDir, "parts")
 
@@ -81,13 +99,17 @@ function listPicturesToReview(result: StoryResult): string[] {
   return [before?.image, after?.image, difference].filter((hash) => hash !== null && hash !== undefined)
 }
 
-/** Reads the parts that other machines saved, and puts their images in the blob store. */
-export async function collectParts(dataDir: string, blobs: BlobStore): Promise<FinishedPart[]> {
-  const files = await listFiles(partsDirectory(dataDir))
-  const images = files.filter((file) => file.endsWith(".png"))
-  await Promise.all(images.map((file) => collectImage(file, blobs)))
+/** Puts the images of the parts that other machines saved in the blob store. */
+export async function collectImages(dataDir: string, blobs: BlobStore): Promise<void> {
+  const collecting = mapAhead(
+    listFiles(partsDirectory(dataDir), (name) => name.endsWith(".png")),
+    (file) => collectImage(file, blobs),
+    IMAGES_AT_ONCE
+  )
 
-  return Promise.all(files.filter((file) => path.basename(file) === PART_FILE).map(readPart))
+  for await (const _done of collecting) {
+    // Only so many of them are in memory at the same time.
+  }
 }
 
 /**
@@ -127,11 +149,110 @@ function isWebp(bytes: Uint8Array): boolean {
   return text(0) === "RIFF" && text(8) === "WEBP"
 }
 
-async function readPart(file: string): Promise<FinishedPart> {
-  const part = partSchema.safeParse(JSON.parse(await readFile(file, "utf8")))
+/**
+ * Opens the parts that other machines saved. Their results stay on disk until someone reads them. What each machine keeps
+ * for later runs is about as large, so only whoever needs it gets it.
+ */
+export async function openParts(dataDir: string, { withCaptures = false } = {}): Promise<OpenedPart[]> {
+  const parts: OpenedPart[] = []
+
+  for await (const file of listPartFiles(dataDir)) {
+    parts.push(await openPart(file, withCaptures))
+  }
+
+  return parts
+}
+
+async function openPart(file: string, withCaptures: boolean): Promise<OpenedPart> {
+  const plan = hashTexts()
+  let planned = 0
+  let resultCharacters = 0
+
+  const lists = takeLists({
+    lists: [
+      {
+        path: ["plannedKeys"],
+        onItem(text) {
+          plan.add(text)
+          planned += 1
+        }
+      },
+      {
+        path: ["run", "results"],
+        onItem(text) {
+          // A comma follows every result but the last one.
+          resultCharacters += text.length + 1
+        }
+      }
+    ],
+    dropped: withCaptures ? [] : [["captures"]],
+    mostInItem: MOST_IN_RESULT,
+    mostLeft: withCaptures ? MOST_WITH_CAPTURES : MOST_IN_REST
+  })
+
+  for await (const chunk of readText(file)) {
+    lists.add(chunk)
+  }
+
+  const { captures, ...rest } = checkPart(file, JSON.parse(lists.finish()))
+  const { part, run } = rest
+
+  return {
+    part,
+    plan: { count: planned, hash: plan.finish() },
+    run,
+    captures,
+    characters: JSON.stringify(run).length + Math.max(resultCharacters - 1, 0),
+    readResults: () => readResults(file, { ...rest, captures: null })
+  }
+}
+
+/** Reads the results a few at a time, and checks them. */
+async function* readResults(file: string, part: FinishedPart): AsyncGenerator<readonly StoryResult[], void> {
+  let texts: string[] = []
+  let checked = 0
+
+  const check = (items: readonly string[]): readonly StoryResult[] => {
+    const results: StoryResult[] = items.map((text) => JSON.parse(text))
+    const { run } = checkPart(file, { ...part, run: { ...part.run, results } }, checked)
+    checked += items.length
+
+    return run.results
+  }
+
+  const lists = takeLists({
+    lists: [{ path: ["run", "results"], onItem: (text) => texts.push(text) }],
+    dropped: [["plannedKeys"], ["captures"]],
+    mostInItem: MOST_IN_RESULT,
+    mostLeft: MOST_IN_REST
+  })
+
+  for await (const chunk of readText(file)) {
+    lists.add(chunk)
+
+    if (texts.length >= RESULTS_AT_ONCE) {
+      const ready = texts
+      texts = []
+      yield check(ready)
+    }
+  }
+
+  if (texts.length > 0) {
+    yield check(texts)
+  }
+}
+
+const readText = (file: string): AsyncIterable<string> =>
+  createReadStream(file, { encoding: "utf8", highWaterMark: CHUNK_BYTES })
+
+/** `from` is the place of the first result in the file, because the message counts from there. */
+function checkPart(file: string, content: FinishedPart, from = 0): FinishedPart {
+  const part = partSchema.safeParse(content)
 
   if (!part.success) {
-    throw new Error(`Refracto can't use the results in ${file}.\n${z.prettifyError(part.error)}`)
+    const place = from > 0 ? ` after the first ${from.toLocaleString("en")}` : ""
+
+    throw new Error(`Refracto can't use the results${place} in ${file}.\n${z.prettifyError(part.error)}`)
   }
 
   return part.data
@@ -139,37 +260,28 @@ async function readPart(file: string): Promise<FinishedPart> {
 
 /** Whether every machine's part is there. Each one is in a folder with its number, such as `2-of-3`. */
 export async function hasAllParts(dataDir: string): Promise<boolean> {
-  const files = await listFiles(partsDirectory(dataDir))
-
-  const folders = files
-    .filter((file) => path.basename(file) === PART_FILE)
-    .map((file) => path.basename(path.dirname(file)))
+  const folders = (await collect(listPartFiles(dataDir))).map((file) => path.basename(path.dirname(file)))
 
   return folders.length > 0 && folders.length === Number(folders[0]!.split("-of-")[1])
-}
-
-/** How many characters of results a run of these parts would save. Half of a part is only for joining it to the others. */
-export async function measureResults(dataDir: string): Promise<number> {
-  const files = await listFiles(partsDirectory(dataDir))
-  const parts = await Promise.all(files.filter((file) => path.basename(file) === PART_FILE).map(readPart))
-
-  return sumBy(parts, ({ run }) => JSON.stringify(run).length)
 }
 
 export async function deleteParts(dataDir: string): Promise<void> {
   await rm(partsDirectory(dataDir), { recursive: true, force: true })
 }
 
-async function listFiles(directory: string): Promise<string[]> {
+const listPartFiles = (dataDir: string) => listFiles(partsDirectory(dataDir), (name) => name === PART_FILE)
+
+/** Lists files one after the other, because a run can have hundreds of thousands of images. */
+async function* listFiles(directory: string, isWanted: (name: string) => boolean): AsyncGenerator<string, void> {
   try {
-    const entries = await readdir(directory, { recursive: true, withFileTypes: true })
-
-    return entries.filter((entry) => entry.isFile()).map((entry) => path.join(entry.parentPath, entry.name))
-  } catch (error) {
-    if (isMissing(error)) {
-      return []
+    for await (const entry of await opendir(directory, { recursive: true })) {
+      if (entry.isFile() && isWanted(entry.name)) {
+        yield path.join(entry.parentPath, entry.name)
+      }
     }
-
-    throw error
+  } catch (error) {
+    if (!isMissing(error)) {
+      throw error
+    }
   }
 }

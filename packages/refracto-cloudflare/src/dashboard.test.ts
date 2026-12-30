@@ -471,7 +471,7 @@ it("takes a review back in the reviewer's name, until the pull request is merged
 it("still opens and approves a run that is too old for the list, because its pull request links to it", async () => {
   const { approve, commits, saveRun, send } = await openDashboard()
   const newer = Array.from({ length: 40 }, (_value, index) => ({ ...run, id: `2027-01-01T00-00-${10 + index}-000Z` }))
-  await Promise.all(newer.map(saveRun))
+  await Promise.all(newer.map((run) => saveRun(run)))
   const listed: { id: string }[] = await (await send("/api/runs", "ada")).json()
 
   expect(listed.map(({ id }) => id)).not.toContain(run.id)

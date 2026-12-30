@@ -3,6 +3,7 @@ import path from "node:path"
 import { describe, expect, it } from "vite-plus/test"
 import type { Reporter } from "../contracts/reporter.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
+import { sliceRun } from "../slicedRun.ts"
 
 const run: RunRecord = {
   formatVersion: 1,
@@ -53,6 +54,7 @@ export function testReporter(name: string, reporter: Reporter, createDirectory: 
       const summary = {
         passed: false,
         total: 1,
+        stories: 1,
         notCaptured: 0,
         unchanged: 0,
         changed: 0,
@@ -63,10 +65,11 @@ export function testReporter(name: string, reporter: Reporter, createDirectory: 
         flaky: 0,
         unstable: 0,
         accessibilityFailures: 0,
+        storiesToReview: 0,
         toReview: []
       }
 
-      const file = await reporter.write(run, summary, directory)
+      const file = await reporter.write(sliceRun(run), summary, directory)
 
       expect(path.dirname(path.resolve(file))).toBe(path.resolve(directory))
       expect(await readFile(file, "utf8")).toContain("Primary")
