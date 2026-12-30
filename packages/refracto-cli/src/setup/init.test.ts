@@ -1,5 +1,6 @@
 import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
+import { initTestRepository } from "@better-apps/refracto/fixtures/gitRepository"
 import { createTemporaryFolder } from "@better-apps/refracto/fixtures/temporaryFolder"
 import type * as processes from "@better-apps/refracto/project/processes"
 import { runCommand, runOrFail } from "@better-apps/refracto/project/processes"
@@ -56,7 +57,7 @@ async function prepare(files: Record<string, string>, folder = "") {
     await writeFile(path.join(root, name), content)
   }
 
-  await runOrFail("git", ["init", "--quiet", "--initial-branch=main"], root)
+  initTestRepository(root)
   const start = process.cwd()
   process.chdir(path.join(root, folder))
   onTestFinished(() => process.chdir(start))

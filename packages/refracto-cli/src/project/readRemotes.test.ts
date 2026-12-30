@@ -1,4 +1,4 @@
-import { initTestRepository } from "@better-apps/refracto/fixtures/gitRepository"
+import { clearParentGitEnvironment, initTestRepository } from "@better-apps/refracto/fixtures/gitRepository"
 import { createTemporaryFolder } from "@better-apps/refracto/fixtures/temporaryFolder"
 import { runOrFail } from "@better-apps/refracto/project/processes"
 import { expect, it } from "vite-plus/test"
@@ -31,6 +31,7 @@ it("knows no service for a name that only this computer has, and no repository f
 })
 
 it("starts with the repository that this one was cloned from", async () => {
+  clearParentGitEnvironment()
   const folder = await createTemporaryFolder()
   expect(await readRemotes(folder)).toEqual([])
 
