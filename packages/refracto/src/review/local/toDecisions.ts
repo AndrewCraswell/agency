@@ -5,7 +5,7 @@ import { DecisionRefusedError } from "../../decisionRefused.ts"
 import type { ReviewDecision } from "../../engine/decisions.ts"
 import { gatherFirstRun } from "../../engine/firstRun.ts"
 import { hasFailedAccessibility, hasNewFailure, listNewViolations } from "../../engine/gate.ts"
-import { gather, readSlices } from "../../slicedRun.ts"
+import { gatherChanges, naming, readChanges } from "../../slicedRun.ts"
 import type { ReviewSubmission, Verdict } from "../model.ts"
 import { isOpenIssue } from "../verdicts.ts"
 import { describeIssues } from "./describeIssues.ts"
@@ -22,7 +22,7 @@ export async function toDecisions(
   { verdicts, acceptedIssues, acceptsFailures = false }: ReviewSubmission,
   findPicture: FindPicture
 ): Promise<ReviewDecision[]> {
-  if (acceptsFailures && !(await gather(run, gatherFirstRun()))) {
+  if (acceptsFailures && !(await isFirst(run))) {
     throw new DecisionRefusedError("Only the first pictures of a project can be approved with stories that fail.")
   }
 
@@ -32,7 +32,7 @@ export async function toDecisions(
     Object.entries(verdicts).map(([storyId, byMode]) => [storyId, new Set(Object.keys(byMode))] as const)
   )
 
-  for await (const [{ results }] of readSlices(run)) {
+  for await (const [{ results }] of readChanges(naming(run, missing.keys()))) {
     const approved = results.filter(({ mode, storyId }) => verdicts[storyId]?.[mode] === "approved")
 
     await Promise.all(
@@ -53,6 +53,14 @@ export async function toDecisions(
   }
 
   return decisions
+}
+
+/** Whether these are the first pictures of a project. */
+export async function isFirst(run: SlicedRun): Promise<boolean> {
+  const { add, finish } = gatherFirstRun()
+  await gatherChanges(run, [{ add }])
+
+  return finish()
 }
 
 /** Saving leaves out what a screenshot has nothing to decide about, such as issues that it doesn't have. */

@@ -17,13 +17,17 @@ import { isOneOf, type D1Database } from "./organizationRecords.ts"
 import { timed } from "./timings.ts"
 
 /** Goes up when a `RunBrief` or a `ComponentChange` changes. A row from before then is made again after the next list. */
-const FORMAT = 2
+const FORMAT = 3
 
 /**
  * Lists can still show rows from this format on, so nobody waits for the new ones. Set it to `FORMAT` when a list needs
- * something that the rows before don't have. Everyone then waits once for the rows of their project.
+ * something that the rows before don't have, or when the files that they are from count no longer. Everyone then waits once
+ * for the rows of their project.
  */
-const OLDEST_SHOWN = 2
+const OLDEST_SHOWN = 3
+
+/** A number at the start of a text counts as that number. */
+const isShown = sql`cast(${runs.version} as integer) >= ${OLDEST_SHOWN}`
 
 /** How many files one step of a search passes. Most of them have a row already, so it reads only a few. */
 const PASSED_AT_ONCE = 100
@@ -58,6 +62,8 @@ export interface BriefedRun {
    */
   missingPictures: ReadonlySet<string>
 }
+
+const isItsRun = and(eq(runs.projectId, componentChanges.projectId), eq(runs.id, componentChanges.runId))
 
 /** What the history of a component says about a run. The rest of what is saved about it can be large. */
 const ITS_NAME = sql<ApprovedChange["run"]>`json_object(
@@ -252,7 +258,8 @@ export function runRows(database: D1Database) {
         const newest = orm
           .select({ at: componentChanges.approvedAt })
           .from(componentChanges)
-          .where(and(isApproved, sql`${componentChanges.componentId} = wanted.value`))
+          .innerJoin(runs, isItsRun)
+          .where(and(isApproved, isShown, sql`${componentChanges.componentId} = wanted.value`))
           .orderBy(desc(componentChanges.runId))
           .limit(1)
 
@@ -266,8 +273,8 @@ export function runRows(database: D1Database) {
         const found = await orm
           .select({ run: ITS_NAME, at: componentChanges.approvedAt, shot: componentChanges.shot })
           .from(componentChanges)
-          .innerJoin(runs, and(eq(runs.projectId, componentChanges.projectId), eq(runs.id, componentChanges.runId)))
-          .where(and(isApproved, eq(componentChanges.componentId, componentId)))
+          .innerJoin(runs, isItsRun)
+          .where(and(isApproved, isShown, eq(componentChanges.componentId, componentId)))
           .orderBy(desc(componentChanges.runId))
           .limit(limit)
 

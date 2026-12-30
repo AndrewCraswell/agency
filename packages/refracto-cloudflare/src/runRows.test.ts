@@ -298,7 +298,7 @@ it("forgets what a run changed once someone changes the run", async () => {
 })
 
 it("finds the newest approved changes of a component among many runs", async () => {
-  const { find, renew, findChangeDates, listApproved } = await openRows([
+  const { database, find, renew, findChangeDates, listApproved } = await openRows([
     ...many(12, { results: [newStory("card--one", { decisions: accepted })], review }),
     { results: [newStory("card--one")] },
     { onlyStories: ["card"], results: [newStory("card--one", { decisions: accepted })] }
@@ -317,6 +317,13 @@ it("finds the newest approved changes of a component among many runs", async () 
   expect(await listApproved("card", 2)).toHaveLength(2)
   expect(await listApproved("car", 2)).toEqual([])
   expect(await findChangeDates(["card", "gone"])).toEqual(new Map([["card", "2026-02-01"]]))
+
+  // Their files count no longer, and no list asks for them. The numbers must not compare as texts.
+  await changeFormat(database, 2)
+  expect(await listApproved("card", 20)).toEqual([])
+  expect(await findChangeDates(["card"])).toEqual(new Map())
+  await changeFormat(database, 10)
+  expect(await listApproved("card", 20)).toHaveLength(11)
 })
 
 it("keeps the changes of a run with thousands of stories in one component, or in as many", async () => {

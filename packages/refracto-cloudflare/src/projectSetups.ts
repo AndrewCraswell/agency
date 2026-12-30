@@ -49,7 +49,7 @@ export interface ProjectSetupsOptions {
   address: string
   /** The files of all projects. */
   objects: ObjectStore
-  records: Pick<OrganizationRecords, "deleteProject" | "findGrants" | "findProject">
+  records: Pick<OrganizationRecords, "deleteProject" | "findGrants" | "findProject" | "findState">
   members: Pick<Members, "findRole">
   /** The services that keep repositories, by the name that the database has for them. */
   hosts: ReadonlyMap<string, RepositoryHost>
@@ -276,10 +276,11 @@ export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
     return isRefusal(found) ? refuseWith(found) : Response.json(await readFirstRun(found.project))
   }
 
-  async function hasRuns({ id, organizationId }: Project): Promise<boolean> {
+  async function hadRuns({ id, organizationId }: Project): Promise<boolean> {
     const runs = runsIn(projectObjects(objects, { organization: organizationId, project: id }))
+    const [state, versions] = await Promise.all([records.findState(id), runs.listVersions(1)])
 
-    return (await runs.listVersions(1)).length > 0
+    return versions.length > 0 || state?.isSettingUp === false
   }
 
   /** Whoever sets up a project can undo that. Once it has runs, others lose something too. */
@@ -290,7 +291,7 @@ export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
       return refuseWith(found)
     }
 
-    if (!found.isAdmin && (await hasRuns(found.project))) {
+    if (!found.isAdmin && (await hadRuns(found.project))) {
       return refuse(403, "This project has runs now, so only admins can delete it.")
     }
 

@@ -1,6 +1,6 @@
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { SlicedRun } from "../../contracts/slicedRun.ts"
-import { headOf, readSlices } from "../../slicedRun.ts"
+import { headOf, readChanges } from "../../slicedRun.ts"
 import type { ComponentChange, WaitingStory } from "../briefStore.ts"
 import { findApprovedPicture, isApprovedChange } from "./approvedPicture.ts"
 import { describeChange, findVerdict, isChange, listStories, showRun, type ShownRun } from "./describeChanges.ts"
@@ -54,7 +54,7 @@ async function* findChanges(run: SlicedRun): AsyncGenerator<FoundChange, void> {
   const isOpen = isWaiting(headOf(run))
   let found: FoundChange | null = null
 
-  for await (const [slice] of readSlices(run)) {
+  for await (const [slice] of readChanges(run)) {
     for (const results of listStories(slice)) {
       const [first] = results
       const { id: componentId } = describeStory(first!)

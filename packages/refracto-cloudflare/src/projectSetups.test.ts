@@ -365,6 +365,14 @@ describe("deleting a project", () => {
     expect(deleted).toEqual([shop])
   })
 
+  it("only works for admins when the project had runs, also when they are gone", async () => {
+    const state = { newestRun: null, pictures: [], storyCount: 0, waiting: null, isSettingUp: false, runs: "" }
+    await records.saveState(shop, state)
+
+    expect(await ask("bob", `projects/${shop}`, { method: "DELETE" })).toMatchObject({ status: 403 })
+    expect(deleted).toEqual([])
+  })
+
   it.each(["started", "finished"])("only works for admins once a run has %s", async (state) => {
     const runs = filesOf(shop)
     await (state === "started"

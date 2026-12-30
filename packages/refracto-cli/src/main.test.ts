@@ -1,8 +1,9 @@
 import { execFile } from "node:child_process"
-import { readFile, writeFile } from "node:fs/promises"
+import { writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify, stripVTControlCharacters } from "node:util"
+import { localFiles } from "@better-apps/refracto/adapters/localFiles"
 import type { ImageComparison, RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
 import type { TestRecord } from "@better-apps/refracto/contracts/testRecord"
 import { initTestRepository } from "@better-apps/refracto/fixtures/gitRepository"
@@ -21,9 +22,9 @@ vi.setConfig({ testTimeout: 30_000 })
 async function createRepository(run: RunRecord, branch = run.branch) {
   const project = await createRunProject(run)
   initTestRepository(project.directory, { branch })
-  const runFile = path.join(project.directory, ".refracto", "runs", run.id, "run.json")
+  const { loadRun } = localFiles({ runs: path.join(project.directory, ".refracto", "runs") })
 
-  return { ...project, readRun: async (): Promise<RunRecord> => JSON.parse(await readFile(runFile, "utf8")) }
+  return { ...project, readRun: async (): Promise<RunRecord> => (await loadRun(run.id))! }
 }
 
 function changedStory(storyId: string, comparison: ImageComparison): StoryResult {
@@ -299,8 +300,8 @@ it("shows one story to people and to scripts, and ends with the code that fits",
     story: "button",
     passed: false,
     pictures: [
-      { mode: "default", status: ["accessibility", "new"], issues: [{ rule: "color-contrast" }], test: null },
-      { mode: "dark" }
+      { mode: "dark" },
+      { mode: "default", status: ["accessibility", "new"], issues: [{ rule: "color-contrast" }], test: null }
     ]
   })
   expect(everyMode.code).toBe(1)

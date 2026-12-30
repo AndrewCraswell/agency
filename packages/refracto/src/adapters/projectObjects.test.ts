@@ -26,7 +26,7 @@ it.each([
   expect(await imagesIn(other).read("abc")).toBeNull()
   expect(await imagesIn(other).previews.read("abc")).toBeNull()
   expect(await runsIn(other).loadRun(run.id)).toBeNull()
-  expect(await runsIn(other).listRuns(5)).toEqual([])
+  expect(await runsIn(other).openRuns(5)).toEqual([])
   expect(await other.list("", 5)).toEqual([])
 
   // Both can have a run with the same ID, and neither changes the other's.
@@ -34,10 +34,10 @@ it.each([
 
   expect((await runsIn(own).loadRun(run.id))?.title).toBe(run.title)
   expect((await own.list("", 5)).map(({ key }) => key.split("/")[0])).toEqual([
-    "branches",
     "images",
     "previews",
-    "runs"
+    "run-branches",
+    "saved-runs"
   ])
   await expect(runsIn(other).updateRun("2026-01-02", async (changed) => changed)).rejects.toThrow("doesn’t exist")
 })

@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "The tests read the new files of runs",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "none"
+}

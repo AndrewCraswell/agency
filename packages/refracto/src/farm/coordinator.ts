@@ -1,5 +1,5 @@
 import { sumBy } from "es-toolkit"
-import { compressText, decompressText } from "./compressedText.ts"
+import { compressText, decompressText } from "../compressedText.ts"
 import { BUSY_SHARE, countMachines, countMissing, LEAST_SHARE, type Crew, type Workload } from "./machinePlan.ts"
 import { median } from "./median.ts"
 import { createPageStarts, type StartMemory } from "./pageStarts.ts"

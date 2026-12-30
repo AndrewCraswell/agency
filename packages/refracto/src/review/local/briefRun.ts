@@ -4,10 +4,11 @@ import type { SlicedRun } from "../../contracts/slicedRun.ts"
 import { withoutHeldApprovals } from "../../engine/decisions.ts"
 import { gatherFirstRun } from "../../engine/firstRun.ts"
 import { isDecided } from "../../engine/ownDecisions.ts"
-import { changeSlices, gatherAll, headOf, perSlice, seeing, type Gatherer } from "../../slicedRun.ts"
+import { isSettled } from "../../settledStories.ts"
+import { changeSlices, gatherChanges, headOf, perSlice, seeing, type Gatherer } from "../../slicedRun.ts"
 import type { RunBrief, RunView } from "../briefStore.ts"
 import { describeStopped, gatherStopped } from "./describeAccessibility.ts"
-import { showRun } from "./describeChanges.ts"
+import { listStories, showRun } from "./describeChanges.ts"
 import { describeView, gatherNote, gatherView, type FoundView } from "./describeRun.ts"
 import { countOpenIssues } from "./findOpenViolations.ts"
 import { gatherApprovals } from "./listPastApprovers.ts"
@@ -24,12 +25,12 @@ export async function briefRun(run: SlicedRun, findPicture: FindPicture): Promis
   const everyone = gatherView()
   const own = gatherOwnViews(head)
   const stopped = seeing(approved, gatherStopped())
-  const issueCount = seeing(approved, gatherIssueCount())
+  const issueCount = seeing(approved, gatherIssueCount(run.saved.countSettledIssues()))
   const isApproved = seeing(approved, gatherIsApproved())
   const approvals = gatherApprovals(head)
   const note = gatherNote(head)
   const first = gatherFirstRun()
-  await gatherAll(run, [everyone, own, stopped, issueCount, isApproved, approvals, note, first])
+  await gatherChanges(run, [everyone, own, stopped, issueCount, isApproved, approvals, note, first])
   const ownViews = own.finish()
   const describe = (view: FoundView) => describeView(view, shown, findPicture)
 
@@ -73,12 +74,14 @@ const takeOutHeld = (slice: RunRecord): RunRecord => ({ ...slice, results: slice
 /** The run without the approvals that still wait for someone else, because those don't count yet. */
 export const toApprovedState = (run: SlicedRun): SlicedRun => changeSlices(run, takeOutHeld)
 
-function gatherIssueCount(): Gatherer<number> {
-  let count = 0
+/** The settled stories are counted already. */
+function gatherIssueCount(settled: number): Gatherer<number> {
+  let count = settled
 
   return {
     add(slice) {
-      count += countOpenIssues(slice)
+      const changed = listStories(slice).filter((story) => !isSettled(story))
+      count += countOpenIssues(slice, changed.flat())
     },
     finish: () => count
   }

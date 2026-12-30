@@ -1,22 +1,24 @@
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { ObjectStore, ObjectVersion } from "../contracts/objectStore.ts"
 import type { RunFilter, RunStore } from "../contracts/recordStore.ts"
-import type { RunRecord } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
 import type { StartedRun, StartedRunStore } from "../contracts/startedRun.ts"
-import { joinRun, openWhole, sliceRun } from "../slicedRun.ts"
+import { hashBytes } from "../hash.ts"
+import { joinRun, openSlices, takeSlice } from "../slicedRun.ts"
+import { openSavedRun, saveRunPages, type SavedRun } from "./savedRun.ts"
 
-const RUNS = "runs/"
-const STARTED = "started/"
+/** A small file for each run. Its results are on pages, which runs share. */
+const RUNS = "saved-runs/"
+const STARTED = "started-runs/"
 
 /**
  * Has an empty object for each run, by branch, except for runs of named stories. That finds a branch's newest run without
  * reading those of the others.
  */
-const BRANCHES = "branches/"
+const BRANCHES = "run-branches/"
 
 /** The same by the number of the pull request. */
-const PULL_REQUESTS = "pull-requests/"
+const PULL_REQUESTS = "run-pull-requests/"
 
 /** Keeps a project's images in an object store. An image's name comes from its content. */
 export function imagesIn(objects: Omit<ObjectStore, "list">): Required<BlobStore> {
@@ -75,29 +77,18 @@ interface VersionedRun {
  */
 export function runsIn(objects: ObjectStore): StoredRuns {
   const keyFor = (id: string) => RUNS + nameFor(id)
-  const branchFolder = (branch: string) => `${BRANCHES}${encodeURIComponent(branch)}/`
-  const pullRequestFolder = (number: number) => `${PULL_REQUESTS}${number}/`
-  const parse = (bytes: Uint8Array): RunRecord => JSON.parse(new TextDecoder().decode(bytes))
-  const format = (run: RunRecord) => new TextEncoder().encode(JSON.stringify(run))
   const contentType = "application/json"
-  /** Runs that were read before. A list has each one's version, so only the ones that changed are read again. */
-  const known = new Map<string, { version: string; run: RunRecord }>()
+  const parse = (bytes: Uint8Array): SavedRun => JSON.parse(new TextDecoder().decode(bytes))
+  const format = (run: SavedRun) => new TextEncoder().encode(JSON.stringify(run))
 
-  async function readRun(key: string): Promise<RunRecord | null> {
-    const stored = await objects.read(key)
+  async function readSaved(name: string) {
+    const stored = await objects.read(RUNS + name)
 
-    if (!stored) {
-      return null
-    }
-
-    const run = parse(stored.bytes)
-    known.set(key, { version: stored.version, run })
-
-    return run
+    return stored && { saved: parse(stored.bytes), version: stored.version }
   }
 
   /** Lists the names of runs. Those of one branch or pull request are in a folder of their own. */
-  async function listNames(limit: number, { after, before, branch, pullRequest }: RunFilter) {
+  async function listNames(limit: number, { after, before, branch, pullRequest }: RunFilter = {}) {
     let folder = RUNS
 
     if (pullRequest !== undefined) {
@@ -117,48 +108,32 @@ export function runsIn(objects: ObjectStore): StoredRuns {
     }))
   }
 
-  /** Finds older runs, or those of one branch or pull request. It doesn't remember them, because there is no end to them. */
-  async function findRuns(limit: number, filter: RunFilter): Promise<RunRecord[]> {
-    const names = await listNames(limit, filter)
+  async function openRun(id?: string): Promise<SlicedRun | null> {
+    const name = id === undefined ? (await listNames(1))[0]?.name : nameFor(id)
+    const found = name === undefined ? null : await readSaved(name)
 
-    const runs = await Promise.all(
-      names.map(async ({ name }) => {
-        const stored = await objects.read(RUNS + name)
-
-        return stored && parse(stored.bytes)
-      })
-    )
-
-    return runs.filter((run) => run !== null)
-  }
-
-  async function listNewestRuns(limit: number): Promise<RunRecord[]> {
-    const versions = await objects.list(RUNS, limit)
-
-    const runs = await Promise.all(
-      versions.map(async ({ key, version }) => {
-        const earlier = known.get(key)
-
-        return earlier?.version === version ? earlier.run : readRun(key)
-      })
-    )
-
-    return runs.filter((run) => run !== null)
-  }
-
-  const reading: Pick<RunStore, "listRuns" | "loadRun"> = {
-    async loadRun(id) {
-      return id === undefined ? ((await listNewestRuns(1))[0] ?? null) : readRun(keyFor(id))
-    },
-    listRuns: async (limit, filter) => (filter ? findRuns(limit, filter) : listNewestRuns(limit))
+    return found && openSlices(openSavedRun(objects, found.saved).slices)
   }
 
   return {
     name: objects.name,
-    ...reading,
-    ...openWhole(reading),
+    openRun,
+    async openRuns(limit, filter) {
+      const names = await listNames(limit, filter)
+      const found = await Promise.all(names.map(({ name }) => readSaved(name)))
+
+      return found.flatMap((run) => (run ? [openSlices(openSavedRun(objects, run.saved, { mostKept: 0 }).slices)] : []))
+    },
+    async loadRun(id) {
+      const run = await openRun(id)
+
+      return run && joinRun(run)
+    },
     async saveRun(run) {
-      await objects.write(keyFor(run.id), format(run), { contentType })
+      const results = run.results.toSorted((a, b) => (a.key < b.key ? -1 : 1))
+      const saved = await saveRunPages(objects, takeSlice(run, []), [{ ...run, results }])
+      // Whoever finds the run has to find its pages.
+      await objects.write(keyFor(run.id), format(saved), { contentType })
 
       if (run.onlyStories) {
         return
@@ -174,35 +149,28 @@ export function runsIn(objects: ObjectStore): StoredRuns {
       )
     },
     async updateRun(id, change) {
-      const key = keyFor(id)
-
       for (;;) {
-        const stored = await objects.read(key)
+        const found = await readSaved(nameFor(id))
 
-        if (!stored) {
+        if (!found) {
           throw new Error("This run doesn’t exist any more.")
         }
 
-        const changed = await joinRun(await change(sliceRun(parse(stored.bytes))))
+        const { saveChange, slices } = openSavedRun(objects, found.saved)
+        const changed = await saveChange(await change(openSlices(slices)))
 
         // If someone else saved the run in the meantime, the change starts again from what they saved.
-        if (await objects.write(key, format(changed), { contentType, replaces: stored.version })) {
-          return sliceRun(changed)
+        if (await objects.write(keyFor(id), format(changed), { contentType, replaces: found.version })) {
+          return openSlices(openSavedRun(objects, changed).slices)
         }
       }
-    },
-    async findNewestRun(branch) {
-      const folder = branchFolder(branch)
-      const [newest] = await objects.list(folder, 1)
-
-      return newest ? readRun(RUNS + newest.key.slice(folder.length)) : null
     },
     async listVersions(limit) {
       const versions = await objects.list(RUNS, limit)
 
       return versions.length > 0 ? versions : objects.list(STARTED, limit)
     },
-    async listFiles(limit, filter = {}) {
+    async listFiles(limit, filter) {
       const names = await listNames(limit, filter)
 
       const found = await Promise.all(
@@ -216,13 +184,17 @@ export function runsIn(objects: ObjectStore): StoredRuns {
       return found.flatMap(({ id, version }) => (version === undefined ? [] : [{ id, version }]))
     },
     async readFile(id) {
-      const stored = await objects.read(keyFor(id))
+      const found = await readSaved(nameFor(id))
 
-      return stored && { run: sliceRun(parse(stored.bytes)), version: stored.version }
+      return found && { run: openSlices(openSavedRun(objects, found.saved).slices), version: found.version }
     },
     started: startedRunsIn(objects)
   }
 }
+
+/** A branch can have any name. Not every computer can have a folder that is called the same. */
+const branchFolder = (branch: string) => `${BRANCHES}${hashBytes(branch)}/`
+const pullRequestFolder = (number: number) => `${PULL_REQUESTS}${number}/`
 
 function startedRunsIn(objects: ObjectStore): StartedRunStore {
   async function read(key: string): Promise<StartedRun | null> {

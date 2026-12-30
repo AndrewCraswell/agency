@@ -61,12 +61,7 @@ async function readAs(email: string): Promise<readonly string[]> {
   const hidden = hideIn(runs)
   const opened = [await hidden.openRun(full.id), ...(await hidden.openRuns(1))].filter((run) => run !== null)
 
-  const found = [
-    await hidden.loadRun(full.id),
-    await hidden.listRuns(1),
-    await hidden.findNewestRun(full.branch),
-    ...(await Promise.all(opened.map(joinRun)))
-  ]
+  const found = [await hidden.loadRun(full.id), ...(await Promise.all(opened.map(joinRun)))]
 
   expect(opened).toHaveLength(2)
 

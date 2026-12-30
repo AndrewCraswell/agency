@@ -205,7 +205,7 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     const needsEarlierRuns = captured.results.some(({ outcome }) => isAgreedChange(outcome))
 
     const results = needsEarlierRuns
-      ? markKnownUnstable(captured.results, await records.listRuns(EARLIER_RUNS))
+      ? await markKnownUnstable(captured.results, await records.openRuns(EARLIER_RUNS))
       : captured.results
 
     const others = [

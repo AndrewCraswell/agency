@@ -1,0 +1,251 @@
+import { expect, it, vi } from "vite-plus/test"
+import { collect } from "../collect.ts"
+import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
+import { memoryObjects } from "../fixtures/memoryObjects.ts"
+import { createResult, createRun } from "../fixtures/results.ts"
+import { changeSlices, joinRun, naming } from "../slicedRun.ts"
+import { runsIn } from "./objectStorage.ts"
+
+const MODES = ["dark", "light"]
+const name = (index: number) => `part-${String(index).padStart(4, "0")}`
+
+/** Components with five stories in two modes each, in the order of their keys. */
+function createResults(components: readonly string[], isChanged: (storyId: string) => boolean = () => false) {
+  return components.flatMap((component) =>
+    ["a", "b", "c", "d", "e"].flatMap((story) =>
+      MODES.map((mode): StoryResult => {
+        const storyId = `${component}--${story}`
+        const image = `${storyId}-${mode}`
+
+        return createResult({
+          key: `${storyId}/${mode}`,
+          storyId,
+          mode,
+          durationMs: Math.round(Math.random() * 1000),
+          baseline: { image, violations: {} },
+          outcome: {
+            status: "captured",
+            content: null,
+            accessibility: { status: "checked", reused: false, strict: false, violations: [] },
+            visual: isChanged(storyId)
+              ? {
+                  status: "changed",
+                  image: `new-${image}`,
+                  baseline: image,
+                  comparison: { status: "unavailable" },
+                  unstable: false
+                }
+              : { status: "unchanged", image, unstable: false }
+          }
+        })
+      })
+    )
+  )
+}
+
+const components = Array.from({ length: 300 }, (_, index) => name(index))
+
+const createLargeRun = (results: readonly StoryResult[], id = "2026-01-01"): RunRecord => ({
+  ...createRun(results),
+  id,
+  missingPictures: ["part-0007--c-dark"],
+  pictureSizes: Object.fromEntries(results.map(({ key }, index) => [key.replace("/", "-"), [index, 10]] as const))
+})
+
+/** Counts the pages that a store reads and writes. */
+function watchPages(objects: ReturnType<typeof memoryObjects>) {
+  const calls = { read: vi.spyOn(objects, "read"), write: vi.spyOn(objects, "write") }
+
+  const count = (kind: keyof typeof calls) =>
+    calls[kind].mock.calls.filter(([key]) => key.startsWith("run-pages/")).length
+
+  return {
+    count,
+    clear: () => Object.values(calls).forEach((call) => call.mockClear())
+  }
+}
+
+const decide = (run: SlicedRun, storyId: string) =>
+  changeSlices(run, (slice) =>
+    slice.results.some((result) => result.storyId === storyId)
+      ? {
+          ...slice,
+          results: slice.results.map((result) =>
+            result.storyId === storyId ? { ...result, decisions: { ...result.decisions, image: "accepted" } } : result
+          )
+        }
+      : slice
+  )
+
+it("returns a large run as it was saved, one page after the other", async () => {
+  const runs = runsIn(memoryObjects())
+  const run = createLargeRun(createResults(components, (storyId) => storyId.endsWith("--c")))
+  await runs.saveRun(run)
+
+  const opened = (await runs.openRun(run.id))!
+  const slices = await collect(opened.saved.read())
+
+  expect(await joinRun(opened)).toEqual(run)
+  expect(slices.length).toBeGreaterThan(5)
+  expect(Math.max(...slices.map(({ results }) => results.length))).toBeLessThanOrEqual(1000)
+  // Every slice only has the sizes of its own pictures.
+  expect(slices.every(({ pictureSizes, results }) => Object.keys(pictureSizes!).length === results.length)).toBe(true)
+})
+
+it("finds the stories of one component without reading the other pages", async () => {
+  const objects = memoryObjects()
+  const runs = runsIn(objects)
+  await runs.saveRun(createLargeRun(createResults(components, (storyId) => storyId.endsWith("--c"))))
+  const { count } = watchPages(objects)
+
+  const opened = (await runs.openRun())!
+  const found = (await collect(opened.saved.read("part-0150--"))).flatMap(({ results }) => results)
+  const own = found.filter(({ storyId }) => storyId.startsWith("part-0150--"))
+
+  expect(own.map(({ key }) => key)).toEqual(createResults(["part-0150"]).map(({ key }) => key))
+  // An index and a page of each list at most.
+  expect(count("read")).toBeLessThanOrEqual(4)
+})
+
+it("keeps stories in the order of their keys, also when one name is the start of another one", async () => {
+  const runs = runsIn(memoryObjects())
+  const results = createResults(["card", "card-group"], (storyId) => storyId.startsWith("card--"))
+
+  const extended = results.map((result) =>
+    result.storyId === "card--b" ? { ...result, storyId: "card--a-b", key: `card--a-b/${result.mode}` } : result
+  )
+
+  const run = createLargeRun(extended.toSorted((a, b) => (a.key < b.key ? -1 : 1)))
+  await runs.saveRun({ ...run, results: run.results.toReversed() })
+
+  expect((await runs.loadRun())?.results).toEqual(run.results)
+})
+
+it("shares the pages of settled stories between runs, whatever changed elsewhere", async () => {
+  const objects = memoryObjects()
+  const runs = runsIn(objects)
+  await runs.saveRun(createLargeRun(createResults(components)))
+  const { clear, count } = watchPages(objects)
+
+  // Another run takes a different time for each story.
+  await runs.saveRun({
+    ...createLargeRun(createResults(components), "2026-01-02"),
+    pictureSizes: {},
+    missingPictures: []
+  })
+  const withoutSizes = count("write")
+  clear()
+  await runs.saveRun({
+    ...createLargeRun(
+      createResults(["new-one", ...components], (storyId) => storyId === "part-0100--b"),
+      "2026-01-03"
+    ),
+    pictureSizes: {},
+    missingPictures: []
+  })
+
+  expect(withoutSizes).toBeGreaterThan(5)
+  // The new component, the page that lost a story, the page of changes, the examples, and the index.
+  expect(count("write")).toBeLessThanOrEqual(5)
+})
+
+it("reads and writes only the pages that a decision is about", async () => {
+  const objects = memoryObjects()
+  const runs = runsIn(objects)
+  const run = createLargeRun(createResults(components, (storyId) => storyId === "part-0100--b"))
+  await runs.saveRun(run)
+  const { clear, count } = watchPages(objects)
+
+  await runs.updateRun(run.id, async (latest) => decide(latest, "part-0100--b"))
+
+  expect(count("read")).toBeLessThanOrEqual(1)
+  expect(count("write")).toBe(1)
+
+  clear()
+
+  // Nothing had changed in this story, so the change has to name it.
+  await runs.updateRun(run.id, async (latest) =>
+    changeSlices(naming(latest, ["part-0200--a"]), (slice) => ({
+      ...slice,
+      results: slice.results.map((result) =>
+        result.storyId === "part-0200--a" ? { ...result, isFlaky: true } : result
+      )
+    }))
+  )
+
+  expect(count("write")).toBeLessThanOrEqual(3)
+
+  const { results } = (await runs.loadRun(run.id))!
+
+  expect(results.flatMap(({ isFlaky, key }) => (isFlaky ? [key] : []))).toEqual([
+    "part-0200--a/dark",
+    "part-0200--a/light"
+  ])
+  expect(results.flatMap(({ decisions, key }) => (decisions.image ? [key] : []))).toEqual([
+    "part-0100--b/dark",
+    "part-0100--b/light"
+  ])
+})
+
+it("keeps the stories of a component together when a decision is about settled ones, too", async () => {
+  const runs = runsIn(memoryObjects())
+  const results = createResults(components, (storyId) => storyId.endsWith("--c"))
+  await runs.saveRun(createLargeRun(results))
+
+  const { saved } = (await runs.openRun())!
+  const named = new Set(["part-0003--a", "part-0003--e", "part-0250--b"])
+  const keys = (await collect(saved.readChanges(named))).flatMap((slice) => slice.results.map(({ key }) => key))
+  const own = keys.slice(0, keys.lastIndexOf("part-0299--c/light") + 1)
+
+  expect(own).toEqual(own.toSorted())
+  expect(own.filter((key) => key.startsWith("part-0003--"))).toEqual(createResults(["part-0003"]).map(({ key }) => key))
+})
+
+it("keeps what each person decided with the results that it is about", async () => {
+  const runs = runsIn(memoryObjects())
+  const results = createResults(components, (storyId) => storyId.endsWith("--c"))
+  const own = { image: "accepted" } as const
+  const answer = { reviewer: null, submittedAt: "2026-01-01T00:00:00Z", note: "", verdict: null } as const
+
+  const run: RunRecord = {
+    ...createLargeRun(results),
+    answers: [
+      { ...answer, personId: "ada", decisions: { "part-0003--c/dark": own, "part-0290--c/light": own } },
+      { ...answer, personId: "kim", decisions: {} }
+    ],
+    beforeReview: {
+      review: null,
+      personId: "ada",
+      results: { "part-0290--c/light": { decisions: { image: null, violations: null } } },
+      answer: { ...answer, personId: "ada", decisions: { "part-0003--c/dark": own } },
+      unowned: { "part-0003--c/light": ["image"] }
+    }
+  }
+
+  await runs.saveRun(run)
+
+  expect(await runs.loadRun(run.id)).toEqual(run)
+
+  const later = await runs.updateRun(run.id, async (latest) =>
+    changeSlices(latest, ({ answers, beforeReview: _, ...slice }) => ({ ...slice, answers: answers!.slice(1) }))
+  )
+
+  const { beforeReview: _, ...rest } = run
+
+  expect(await joinRun(later)).toEqual({ ...rest, answers: [run.answers![1]] })
+  expect(await runs.loadRun(run.id)).toEqual({ ...rest, answers: [run.answers![1]] })
+})
+
+it("starts a decision again when someone else was faster, and loses neither", async () => {
+  const runs = runsIn(memoryObjects())
+  const run = createLargeRun(createResults(components, (storyId) => storyId.endsWith("--c")))
+  await runs.saveRun(run)
+  const stories = ["part-0001--c", "part-0002--c", "part-0299--c"]
+
+  await Promise.all(stories.map((storyId) => runs.updateRun(run.id, async (latest) => decide(latest, storyId))))
+
+  const accepted = (await runs.loadRun(run.id))!.results.filter(({ decisions }) => decisions.image === "accepted")
+
+  expect([...new Set(accepted.map(({ storyId }) => storyId))]).toEqual(stories)
+})

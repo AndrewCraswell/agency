@@ -1,4 +1,4 @@
-import { capitalize, uniq } from "es-toolkit"
+import { capitalize } from "es-toolkit"
 import type { CaptureEnvironment } from "../../contracts/baselines.ts"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { SlicedRun } from "../../contracts/slicedRun.ts"
@@ -8,9 +8,9 @@ import { gatherFirstRun } from "../../engine/firstRun.ts"
 import { hasNewFailure } from "../../engine/gate.ts"
 import { isOnMain } from "../../engine/mainBranch.ts"
 import { describeUnreachableHosts } from "../../engine/unreachableHosts.ts"
-import { gatherAll, headOf, type Gatherer } from "../../slicedRun.ts"
+import { gatherAll, gatherChanges, headOf, type Gatherer } from "../../slicedRun.ts"
 import type { RunBrief, RunView } from "../briefStore.ts"
-import { keepBest, keepBestOfGroups, type Compare } from "../keepBest.ts"
+import { keepBest, type Compare } from "../keepBest.ts"
 import type { Change, Person, RunOutcome, RunSummary } from "../model.ts"
 import type { StreamedRun } from "../streamedSource.ts"
 import { relist } from "../streamJson.ts"
@@ -29,13 +29,10 @@ import { describePassedRules } from "./describePassedRules.ts"
 import { describePerson } from "./describePerson.ts"
 import { describeReviewers, type Reviewing } from "./describeReviewers.ts"
 import { describeStory } from "./describeStory.ts"
-import { findContent } from "./frameContent.ts"
+import { gatherSamples, measureContent, SAMPLE_SIZE } from "./gatherSamples.ts"
 import type { FindPicture } from "./pictures.ts"
 
 const PREVIEW_SIZE = 4
-
-/** One picture in a list is as wide as this many fit. */
-const SAMPLE_SIZE = 3
 
 /** Everything about a run that no decision changes. */
 type ListedRun = Omit<
@@ -53,7 +50,7 @@ export async function summarizeForReview(
   const head = headOf(run)
   const view = gatherView()
   const note = gatherNote(head)
-  await gatherAll(run, [view, note])
+  await gatherChanges(run, [view, note])
   const shown = await describeView(view.finish(), showRun(run), findPicture)
 
   return summarizeView({ ...head, note: note.finish() }, shown, me, reviewing)
@@ -90,7 +87,13 @@ export function gatherView(): Gatherer<FoundView> {
         counts: { changed, ...verdicts },
         storyCount,
         isHeldBack,
-        preview: changed === 0 ? samples.finish() : changes.finish()
+        preview:
+          changed === 0
+            ? samples
+                .finish()
+                .slice(0, SAMPLE_SIZE)
+                .map((result) => [result])
+            : changes.finish()
       }
     }
   }
@@ -247,26 +250,6 @@ function gatherPreview(): Gatherer<FoundView["preview"]> {
   }
 }
 
-/** Picks a few pictures of a run that changed none, from as many kinds of components as it can, and the largest first. */
-function gatherSamples(): Gatherer<FoundView["preview"]> {
-  const compare: Compare<StoryResult> = (one, other) => measureContent(other) - measureContent(one)
-  const kinds = keepBestOfGroups<StoryResult>(SAMPLE_SIZE, (result) => describeStory(result).kind, compare)
-  const components = keepBestOfGroups<StoryResult>(SAMPLE_SIZE, (result) => describeStory(result).id, compare)
-
-  return {
-    add({ results }) {
-      for (const result of results.filter(({ outcome }) => outcome.status === "captured")) {
-        kinds.add(result)
-        components.add(result)
-      }
-    },
-    finish: () =>
-      uniq([...kinds.best, ...components.best])
-        .slice(0, SAMPLE_SIZE)
-        .map((result) => [result])
-  }
-}
-
 /** How many pixels changed in the mode that changed the most. In a new story, everything it draws counts. */
 function measureChange(results: readonly StoryResult[]): number {
   return Math.max(
@@ -280,12 +263,6 @@ function measureChange(results: readonly StoryResult[]): number {
       return comparison?.status === "different" ? comparison.differentPixels : measureContent(result)
     })
   )
-}
-
-function measureContent(result: StoryResult): number {
-  const [, , width, height] = findContent(result) ?? [0, 0, 0, 0]
-
-  return width * height
 }
 
 function findOutcome(run: Pick<RunRecord, "isClosed" | "review">, { counts, isHeldBack }: RunView): RunOutcome {

@@ -3,7 +3,8 @@ import { collect } from "../collect.ts"
 import type { BaselineScope } from "../contracts/baselines.ts"
 import type { RecordStore, RunFilter } from "../contracts/recordStore.ts"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
-import { changeSlices, headOf, joinRun } from "../slicedRun.ts"
+import { saveFlakyMark } from "../engine/decisions.ts"
+import { changeSlices, headOf, joinRun, naming } from "../slicedRun.ts"
 
 const scope: BaselineScope = {
   project: "shop",
@@ -55,6 +56,22 @@ const createResult = (key: string): StoryResult => ({
   decisions: { image: null, violations: null }
 })
 
+const createSettled = (storyId: string, mode: string): StoryResult => ({
+  ...createResult(`${storyId}/${mode}`),
+  mode,
+  durationMs: mode === "dark" ? 12 : 8,
+  baseline: entry,
+  outcome: {
+    status: "captured",
+    visual: { status: "unchanged", image: "one", unstable: false },
+    accessibility: { status: "checked", reused: false, strict: false, violations: [] },
+    content: null
+  }
+})
+
+const listRuns = async (store: RecordStore, limit: number, filter?: RunFilter) =>
+  Promise.all((await store.openRuns(limit, filter)).map(joinRun))
+
 /** Checks the promises that every record store makes. */
 export function testRecordStore(name: string, createStore: () => Promise<RecordStore>): void {
   describe(`${name} as a record store`, () => {
@@ -74,17 +91,17 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
     it("lists the newest runs first, and shows a run's latest state after it is saved again", async () => {
       const store = await createStore()
 
-      expect(await store.listRuns(5)).toEqual([])
+      expect(await listRuns(store, 5)).toEqual([])
 
       for (const id of ["2026-01-02", "2026-01-03", "2026-01-01"]) {
         await store.saveRun(createRun(id))
       }
 
-      expect((await store.listRuns(2)).map(({ id }) => id)).toEqual(["2026-01-03", "2026-01-02"])
+      expect((await listRuns(store, 2)).map(({ id }) => id)).toEqual(["2026-01-03", "2026-01-02"])
 
       await store.saveRun({ ...createRun("2026-01-02"), title: "Reviewed" })
 
-      expect((await store.listRuns(5)).map(({ title }) => title)).toEqual([null, "Reviewed", null])
+      expect((await listRuns(store, 5)).map(({ title }) => title)).toEqual([null, "Reviewed", null])
     })
 
     it("finds the newest run of a branch, whatever its name is", async () => {
@@ -99,13 +116,15 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
         await store.saveRun({ ...createRun(id), branch })
       }
 
-      expect((await store.findNewestRun("buttons"))?.id).toBe("2026-01-02")
-      expect((await store.findNewestRun("buttons/éclair #1%"))?.id).toBe("2026-01-03")
-      expect(await store.findNewestRun("button")).toBeNull()
+      const findNewest = async (branch: string) => (await listRuns(store, 1, { branch }))[0]?.id
+
+      expect(await findNewest("buttons")).toBe("2026-01-02")
+      expect(await findNewest("buttons/éclair #1%")).toBe("2026-01-03")
+      expect(await findNewest("button")).toBeUndefined()
 
       await store.saveRun({ ...createRun("2026-01-05"), branch: "buttons", onlyStories: ["button"] })
 
-      expect((await store.findNewestRun("buttons"))?.id).toBe("2026-01-02")
+      expect(await findNewest("buttons")).toBe("2026-01-02")
     })
 
     it("lists older runs, and those of one branch or pull request", async () => {
@@ -122,7 +141,8 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
         await store.saveRun({ ...createRun(id), branch, ...changes })
       }
 
-      const list = async (limit: number, filter: RunFilter) => (await store.listRuns(limit, filter)).map(({ id }) => id)
+      const list = async (limit: number, filter: RunFilter) =>
+        (await listRuns(store, limit, filter)).map(({ id }) => id)
 
       expect(await list(2, { before: "2026-01-04" })).toEqual(["2026-01-03", "2026-01-02"])
       expect(await list(5, { before: "2026-01-01" })).toEqual([])
@@ -132,7 +152,7 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       expect(await list(5, { after: "2026-01-02", before: "2026-01-04" })).toEqual(["2026-01-03"])
       expect(await list(1, { pullRequest: 142 })).toEqual(["2026-01-03"])
       expect(await list(5, { pullRequest: 1 })).toEqual([])
-      expect((await store.listRuns(1, { pullRequest: 142 }))[0]?.pullRequest).toEqual(pullRequest)
+      expect((await listRuns(store, 1, { pullRequest: 142 }))[0]?.pullRequest).toEqual(pullRequest)
     })
 
     it("starts each change to a run from what the one before it saved", async () => {
@@ -159,7 +179,7 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
 
       await expect(store.updateRun(run.id, () => Promise.reject(new Error("Not now")))).rejects.toThrow("Not now")
       await expect(store.updateRun("2026-01-02", async (missing) => missing)).rejects.toBeInstanceOf(Error)
-      expect(await store.listRuns(5)).toEqual([run])
+      expect(await listRuns(store, 5)).toEqual([run])
 
       const changed = await store.updateRun(run.id, async (saved) =>
         changeSlices(saved, (slice) => ({ ...slice, title: "Later" }))
@@ -195,6 +215,81 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
 
       const cards = (await collect(opened!.saved.read("card--"))).flatMap((slice) => slice.results)
       expect(cards.filter(({ storyId }) => storyId.startsWith("card--"))).toEqual([results[2]])
+    })
+
+    it("changes a story in which nothing had changed, and only reads what someone can decide about", async () => {
+      const store = await createStore()
+      const names = ["button--small", "button--tall", "card--one", "card--two", "card-group--one"]
+      const results = names.flatMap((storyId) => [createSettled(storyId, "dark"), createSettled(storyId, "light")])
+      const changed = { ...createResult("card--one/light"), mode: "light" }
+
+      const run = {
+        ...createRun("2026-01-01"),
+        results: results.map((result) => (result.key === changed.key ? changed : result))
+      }
+
+      await store.saveRun(run)
+
+      const listStoryIds = async (slices: AsyncIterable<RunRecord>) => [
+        ...new Set((await collect(slices)).flatMap((slice) => slice.results.map(({ storyId }) => storyId)))
+      ]
+
+      const saved = (await store.openRun())!.saved
+
+      expect((await listStoryIds(saved.read())).toSorted()).toEqual(names)
+      expect(await listStoryIds(saved.readChanges(new Set(["card--two"])))).toEqual(
+        expect.arrayContaining(["card--one", "card--two"])
+      )
+      expect(saved.countSettledIssues()).toBe(0)
+
+      await store.updateRun(run.id, async (latest) =>
+        changeSlices(naming(latest, ["card--two"]), (slice) => ({
+          ...slice,
+          results: slice.results.map((result) =>
+            result.storyId === "card--two" ? { ...result, isFlaky: true } : result
+          )
+        }))
+      )
+
+      const later = await store.openRun()
+
+      const flaky = async (slices: AsyncIterable<RunRecord>) =>
+        (await collect(slices)).flatMap((slice) => slice.results.flatMap(({ isFlaky, key }) => (isFlaky ? [key] : [])))
+
+      expect(await flaky(later!.saved.read())).toEqual(["card--two/dark", "card--two/light"])
+      expect((await joinRun(later!)).results).toHaveLength(10)
+    })
+
+    it("marks changed and settled stories of several components as flaky at once", async () => {
+      const store = await createStore()
+      const run = createRun("2026-01-01")
+
+      const changed = (storyId: string): StoryResult => ({
+        ...createSettled(storyId, "default"),
+        outcome: {
+          status: "captured",
+          visual: { status: "new", image: "two", previous: null, unstable: false },
+          accessibility: { status: "checked", reused: false, strict: false, violations: [] },
+          content: null
+        }
+      })
+
+      const results = [changed("a--one"), createSettled("a--two", "default"), changed("b--one")]
+      const storyIds = results.map(({ storyId }) => storyId)
+      await store.saveRun({ ...run, results })
+      await store.updateBaselines(
+        scope,
+        results.map(({ key }) => ({ key, from: null, to: entry }))
+      )
+      await saveFlakyMark(store, run, { storyIds, isFlaky: true }, scope)
+
+      const entries = (await store.loadBaselines(scope))?.entries ?? {}
+      const saved = await store.loadRun(run.id)
+
+      expect(Object.keys(entries).filter((key) => entries[key]?.flaky)).toEqual(results.map(({ key }) => key))
+      expect(saved?.results.flatMap(({ key, isFlaky }) => (isFlaky ? [key] : []))).toEqual(
+        results.map(({ key }) => key)
+      )
     })
 
     it("adds, replaces, and removes baselines", async () => {

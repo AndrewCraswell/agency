@@ -32,10 +32,6 @@ export interface RunStore {
   openRuns(this: void, limit: number, filter?: RunFilter): Promise<readonly SlicedRun[]>
   /** Reads a run with all of its results. Without an ID, returns the latest run. */
   loadRun(this: void, id?: string): Promise<RunRecord | null>
-  /** Returns up to `limit` runs, the newest first. */
-  listRuns(this: void, limit: number, filter?: RunFilter): Promise<readonly RunRecord[]>
-  /** Finds a branch's newest run of every story, no matter how many other runs there were since. */
-  findNewestRun(branch: string): Promise<RunRecord | null>
   /** Only a store that several machines use has this. */
   started?: StartedRunStore
 }

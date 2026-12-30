@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "The dashboard reads the new files of runs. Its lists leave out runs in the format before, and a project whose runs are gone stays set up",
+  "packageName": "@better-apps/refracto-cloudflare",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

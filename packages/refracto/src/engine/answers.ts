@@ -3,7 +3,7 @@ import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, BeforeReview, RunAnswer, RunRecord, RunReview, UnownedApprovals } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
-import { changeSlices, everySlice, headOf, perSlice, readSlices, someSlice } from "../slicedRun.ts"
+import { changeSlices, everySlice, headOf, perSlice, readChanges, someSlice } from "../slicedRun.ts"
 import {
   applyFlakyMark,
   approveResults,
@@ -336,7 +336,7 @@ export async function saveSharedFlakyMark(
 async function listNewlyFlaky(marked: SlicedRun): Promise<ReadonlySet<string>> {
   const keys = new Set<string>()
 
-  for await (const [{ results }, saved] of readSlices(marked)) {
+  for await (const [{ results }, saved] of readChanges(marked)) {
     results
       .filter(({ isFlaky }, index) => isFlaky && !saved.results[index]!.isFlaky)
       .forEach(({ key }) => keys.add(key))
@@ -420,7 +420,7 @@ async function findVerdicts(run: SlicedRun, findAnswers: FindAnswers): Promise<V
   let isApproved = true
   let passes = true
 
-  for await (const [slice, saved] of readSlices(run)) {
+  for await (const [slice, saved] of readChanges(run)) {
     isApproved &&= isAllApproved(slice)
     passes &&= canPass(slice)
 
@@ -492,7 +492,7 @@ async function countAnswers(run: SlicedRun, findAnswers: FindAnswers, asked: rea
 
   // Only what an optional reviewer says can be an opinion.
   if (findAnswers(run.saved.head).some(({ personId }) => isOptionalFor(asked, personId))) {
-    for await (const [, saved] of readSlices(run)) {
+    for await (const [, saved] of readChanges(run)) {
       findAnswers(saved)
         .filter(({ decisions, personId }) => isOptionalFor(asked, personId) && hasRejected(decisions))
         .forEach(({ personId }) => opinions.add(personId))

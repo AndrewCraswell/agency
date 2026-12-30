@@ -14,7 +14,7 @@ import type {
 } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
-import { changeSlices, headOf, readSlices, someSlice } from "../slicedRun.ts"
+import { changeSlices, headOf, naming, readChanges, someSlice } from "../slicedRun.ts"
 import { countViolations } from "./accessibility.ts"
 import { canReview, hasFailedAccessibility, hasNewFailure, passes } from "./gate.ts"
 import { toRecordedFailure } from "./knownFailures.ts"
@@ -240,11 +240,13 @@ export async function saveFlakyMark(
 /** Changes the mark in the baselines, and returns the run with it, which the caller still has to save. */
 export async function applyFlakyMark(
   records: RecordStore,
-  run: SlicedRun,
+  saved: SlicedRun,
   { storyIds, isFlaky }: FlakyMark,
   /** False while approvals wait for other people, whatever the mark changes. */
   isAgreed?: false
 ): Promise<SlicedRun> {
+  // Someone can also mark a story in which nothing has changed.
+  const run = naming(saved, storyIds)
   const results = await findStories(run, new Set(storyIds))
   const marked = isFlaky ? await findApproved(records, headOf(run), results) : results
   const markedIds = new Set(marked.map(({ storyId }) => storyId))
@@ -262,11 +264,11 @@ export async function applyFlakyMark(
   return updateApproved(records, run, await changeResults(run, mark, isAgreed))
 }
 
-/** Only for a few stories that someone named. */
+/** Only for a few stories that the run names. */
 async function findStories(run: SlicedRun, storyIds: ReadonlySet<string>): Promise<StoryResult[]> {
   const found: StoryResult[] = []
 
-  for await (const [{ results }] of readSlices(run)) {
+  for await (const [{ results }] of readChanges(run)) {
     found.push(...results.filter(({ storyId }) => storyIds.has(storyId)))
   }
 
@@ -547,8 +549,8 @@ async function* groupChanged(run: SlicedRun, changed: SlicedRun): AsyncIterable<
   let group: ChangedSlice[] = []
   let count = 0
 
-  for await (const [before, saved] of readSlices(run)) {
-    const after = changed.change(saved)
+  for await (const [after, saved] of readChanges(changed)) {
+    const before = run.change(saved)
     const keys = before.results.flatMap((result, index) => (after.results[index] === result ? [] : [result.key]))
 
     if (keys.length > 0) {

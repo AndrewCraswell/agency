@@ -1,4 +1,6 @@
-import type { RunRecord, StoryOutcome, StoryResult, VisualResult } from "../contracts/runRecord.ts"
+import type { StoryOutcome, StoryResult, VisualResult } from "../contracts/runRecord.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
+import { readChanges } from "../slicedRun.ts"
 
 type ChangedVisual = Extract<VisualResult, { status: "changed" }>
 
@@ -13,14 +15,27 @@ export function isAgreedChange(outcome: StoryOutcome): outcome is ChangedOutcome
  * Marks each changed story that an earlier run found unstable with the baseline it still has. `earlier` holds the saved
  * runs, newest first.
  */
-export function markKnownUnstable(results: readonly StoryResult[], earlier: readonly RunRecord[]): StoryResult[] {
+export async function markKnownUnstable(
+  results: readonly StoryResult[],
+  earlier: readonly SlicedRun[]
+): Promise<StoryResult[]> {
+  /** The baselines that matter. The earlier runs can have far more. */
+  const wanted = new Set(
+    results.flatMap(({ key, outcome }) => (isAgreedChange(outcome) ? [`${key} ${outcome.visual.baseline}`] : []))
+  )
+
   const runIds = new Map<string, string>()
 
+  // One after the other, so that only a part of one run is in memory.
   for (const run of earlier) {
-    for (const { key, outcome } of run.results) {
-      for (const image of outcome.status === "captured" ? findUnreliableImages(outcome.visual) : []) {
-        const entry = `${key} ${image}`
-        runIds.set(entry, runIds.get(entry) ?? run.id)
+    for await (const [slice] of readChanges(run)) {
+      for (const { key, outcome } of slice.results) {
+        const images = outcome.status === "captured" ? findUnreliableImages(outcome.visual) : []
+
+        images
+          .map((image) => `${key} ${image}`)
+          .filter((entry) => wanted.has(entry) && !runIds.has(entry))
+          .forEach((entry) => runIds.set(entry, slice.id))
       }
     }
   }

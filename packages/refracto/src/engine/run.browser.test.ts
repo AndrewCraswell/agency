@@ -343,7 +343,7 @@ it("captures a run in parts that join into the same result", async () => {
   const stories = { a: `root.innerHTML = "<h1>A</h1>"`, b: `root.innerHTML = "<h1>B</h1>"` }
   await project.acceptEverything(await project.run({ ...stories, removed: `root.innerHTML = "<h1>Old</h1>"` }))
   const whole = await project.run({ ...stories, c: `root.innerHTML = "<h1>C</h1>"` })
-  const savedRuns = (await project.records.listRuns(10)).length
+  const savedRuns = (await project.records.openRuns(10)).length
 
   // The fourth part has nothing to capture.
   const parts = await Promise.all(
@@ -365,7 +365,7 @@ it("captures a run in parts that join into the same result", async () => {
 
   expect(parts.map(({ run }) => run.results.length)).toEqual([2, 1, 1, 0])
   expect(describeResults(joinParts(parts))).toEqual(describeResults(whole))
-  expect(await project.records.listRuns(10)).toHaveLength(savedRuns)
+  expect(await project.records.openRuns(10)).toHaveLength(savedRuns)
 })
 
 const PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="red"/></svg>`

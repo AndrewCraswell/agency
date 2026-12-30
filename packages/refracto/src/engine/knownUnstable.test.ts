@@ -1,5 +1,7 @@
 import { expect, it } from "vite-plus/test"
-import type { RunRecord, StoryResult, VisualResult } from "../contracts/runRecord.ts"
+import type { StoryResult, VisualResult } from "../contracts/runRecord.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
+import { sliceByStory } from "../fixtures/memoryRecords.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { markKnownUnstable } from "./knownUnstable.ts"
 
@@ -12,8 +14,8 @@ function resultWith(visual: VisualResult, key = "input/phone"): StoryResult {
   })
 }
 
-function savedRun(id: string, visual: VisualResult, key?: string): RunRecord {
-  return { ...createRun([resultWith(visual, key)]), id }
+function savedRun(id: string, visual: VisualResult, key?: string): SlicedRun {
+  return sliceByStory({ ...createRun([resultWith(visual, key)]), id })
 }
 
 const change: VisualResult = { status: "changed", image: "ring", baseline: "no ring", comparison, unstable: false }
@@ -30,13 +32,14 @@ it.each<[string, VisualResult]>([
     "produced the image that became the baseline, as a changed one",
     { ...change, image: "no ring", baseline: "first", unstable: true }
   ]
-])("marks a change when an unstable capture %s", (_name, visual) => {
-  const [marked] = markKnownUnstable([resultWith(change)], [savedRun("newest", visual), savedRun("older", visual)])
+])("marks a change when an unstable capture %s", async (_name, visual) => {
+  const earlier = [savedRun("newest", visual), savedRun("older", visual)]
+  const [marked] = await markKnownUnstable([resultWith(change)], earlier)
 
   expect(marked).toEqual(resultWith({ ...change, unstable: true, unstableInRun: "newest" }))
 })
 
-it.each<[string, RunRecord]>([
+it.each<[string, SlicedRun]>([
   ["the captures agreed", savedRun("earlier", { status: "unchanged", image: "no ring", unstable: false })],
   // Runs saved before new stories were captured twice have no `unstable` on them.
   ["the run doesn't say", savedRun("earlier", { status: "new", image: "no ring", previous: null })],
@@ -49,6 +52,6 @@ it.each<[string, RunRecord]>([
     "it was another mode of the story",
     savedRun("earlier", { status: "unchanged", image: "no ring", unstable: true }, "input/desktop")
   ]
-])("leaves a change alone when %s", (_name, earlier) => {
-  expect(markKnownUnstable([resultWith(change)], [earlier])).toEqual([resultWith(change)])
+])("leaves a change alone when %s", async (_name, earlier) => {
+  expect(await markKnownUnstable([resultWith(change)], [earlier])).toEqual([resultWith(change)])
 })

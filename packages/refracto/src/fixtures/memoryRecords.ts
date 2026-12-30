@@ -1,9 +1,11 @@
-import { isEqual } from "es-toolkit"
+import { isEqual, partition } from "es-toolkit"
 import { collect } from "../collect.ts"
 import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore, RunFilter } from "../contracts/recordStore.ts"
-import type { RunRecord } from "../contracts/runRecord.ts"
+import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { isIncluded } from "../runFilter.ts"
+import { gatherSettled, isSettled } from "../settledStories.ts"
 import { joinRun, openSlices, takeSlice } from "../slicedRun.ts"
 
 interface MemoryRecords extends RecordStore {
@@ -58,8 +60,6 @@ export function memoryRecords(
     },
     openRuns: async (limit, filter) => findRuns(limit, filter).map(sliceByStory),
     loadRun: async (id) => findRun(id),
-    listRuns: async (limit, filter) => findRuns(limit, filter),
-    findNewestRun: async (branch) => listRuns().find((run) => run.branch === branch && !run.onlyStories) ?? null,
     loadBaselines: async ({ environment }) => savedManifests.get(environment.id) ?? null,
     findPreviousBaselines: async ({ environment: { id, os, browser } }) =>
       [...savedManifests.values()]
@@ -93,13 +93,33 @@ export function memoryRecords(
   }
 }
 
-/** The smallest slices that there can be. Whatever only looks at one slice then misses something. */
-export const sliceByStory = (run: RunRecord) =>
-  openSlices({
+/**
+ * The smallest slices that there can be. Whatever only looks at one slice then misses something, and so does whatever needs
+ * more of the settled stories than their summary.
+ */
+export function sliceByStory(run: RunRecord): SlicedRun {
+  const stories = [...Map.groupBy(run.results, ({ storyId }) => storyId).values()]
+  const [settled, changed] = partition(stories, isSettled)
+  const summary = gatherSettled()
+  settled.forEach(summary.add)
+  const { examples, issueCount } = summary.finish()
+
+  return openSlices({
     head: takeSlice(run, []),
     async *read() {
-      for (const results of Map.groupBy(run.results, ({ storyId }) => storyId).values()) {
-        yield takeSlice(run, results)
+      for (const story of stories) {
+        yield takeSlice(run, story)
       }
-    }
+    },
+    async *readChanges(storyIds = new Set()) {
+      const isNamed = ([first]: readonly StoryResult[]) => storyIds.has(first!.storyId)
+
+      const inOrder = stories.filter((story) => changed.includes(story) || isNamed(story))
+
+      for (const story of [...inOrder, examples.filter((result) => !isNamed([result]))]) {
+        yield takeSlice(run, story)
+      }
+    },
+    countSettledIssues: () => issueCount
   })
+}

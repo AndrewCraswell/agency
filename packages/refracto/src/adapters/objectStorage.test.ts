@@ -29,22 +29,6 @@ it("writes an image that is already there only once", async () => {
   expect(write).toHaveBeenCalledOnce()
 })
 
-it("reads a run again only after it changed", async () => {
-  const objects = memoryObjects()
-  const read = vi.spyOn(objects, "read")
-  const shop = runsIn(objects)
-  await shop.saveRun({ ...createRun([]), id: "2026-01-01" })
-  await shop.saveRun({ ...createRun([]), id: "2026-01-02" })
-
-  expect((await shop.listRuns(5)).map(({ id }) => id)).toEqual(["2026-01-02", "2026-01-01"])
-
-  await shop.saveRun({ ...createRun([]), id: "2026-01-01", title: "Later" })
-  read.mockClear()
-
-  expect((await shop.listRuns(5)).map(({ title }) => title)).toEqual(["Bigger buttons", "Later"])
-  expect(read).toHaveBeenCalledOnce()
-})
-
 it("reads only one run to find the newest one of a branch", async () => {
   const objects = memoryObjects()
   const shop = runsIn(objects)
@@ -58,8 +42,9 @@ it("reads only one run to find the newest one of a branch", async () => {
   }
 
   const read = vi.spyOn(objects, "read")
+  const found = await shop.openRuns(1, { branch: "buttons" })
 
-  expect((await runsIn(objects).findNewestRun("buttons"))?.id).toBe("2026-01-02")
+  expect(found.map((run) => headOf(run).id)).toEqual(["2026-01-02"])
   expect(read).toHaveBeenCalledOnce()
 })
 
@@ -139,5 +124,5 @@ it("keeps runs that have started apart from the finished ones", async () => {
   expect(await shop.started.list(1)).toHaveLength(1)
   expect((await shop.started.list(5, "2026-01-01")).map(({ id }) => id)).toEqual(["2026-01-02"])
   expect(await shop.started.load("2026-01-01")).toEqual({ ...start("2026-01-01"), hasStopped: true })
-  expect(await shop.listRuns(5)).toEqual([])
+  expect(await shop.openRuns(5)).toEqual([])
 })

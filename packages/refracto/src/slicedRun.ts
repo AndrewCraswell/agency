@@ -1,9 +1,10 @@
-import { uniq } from "es-toolkit"
+import { sumBy, uniq } from "es-toolkit"
 import { collect } from "./collect.ts"
-import type { RunStore } from "./contracts/recordStore.ts"
 import type { BeforeReview, RunAnswer, RunRecord, StoryResult } from "./contracts/runRecord.ts"
 import type { SavedSlices, SlicedRun } from "./contracts/slicedRun.ts"
 import { listPictures } from "./listPictures.ts"
+import { countSettled } from "./review/local/findOpenViolations.ts"
+import { isSettled } from "./settledStories.ts"
 
 /** Something about a slice that several steps need, so that it's only worked out once while the slice is in memory. */
 export function perSlice<Value>(find: (saved: RunRecord) => Value): (saved: RunRecord) => Value {
@@ -21,52 +22,64 @@ export function perSlice<Value>(find: (saved: RunRecord) => Value): (saved: RunR
 export const openSlices = (saved: SavedSlices): SlicedRun => ({ saved, change: (slice) => slice })
 
 /** Makes one slice of a run that is in memory anyway. */
-export const sliceRun = (run: RunRecord): SlicedRun =>
-  openSlices({
+export function sliceRun(run: RunRecord): SlicedRun {
+  async function* read() {
+    yield run
+  }
+
+  return openSlices({
     head: takeSlice(run, []),
-    async *read() {
-      yield run
-    }
+    read,
+    readChanges: read,
+    countSettledIssues: () => sumBy(groupStories(run).filter(isSettled), countSettled)
   })
+}
 
-/** Opens the runs of a store that reads each of them as a whole. */
-export const openWhole = ({
-  loadRun,
-  listRuns
-}: Pick<RunStore, "listRuns" | "loadRun">): Pick<RunStore, "openRun" | "openRuns"> => ({
-  async openRun(id) {
-    const run = await loadRun(id)
+/** Groups results by story. Those of a story come one after the other. */
+export function groupStories({ results }: Pick<RunRecord, "results">): StoryResult[][] {
+  const stories: StoryResult[][] = []
 
-    return run && sliceRun(run)
-  },
-  openRuns: async (limit, filter) => (await listRuns(limit, filter)).map(sliceRun)
-})
+  for (const result of results) {
+    const last = stories.at(-1)
+
+    if (last?.[0]?.storyId === result.storyId) {
+      last.push(result)
+    } else {
+      stories.push([result])
+    }
+  }
+
+  return stories
+}
 
 /** Leaves only these results in a run, with their pictures and what people decided about them. */
 export function takeSlice(run: RunRecord, results: readonly StoryResult[]): RunRecord {
   const { answers, beforeReview, missingPictures, pictureSizes } = run
-  const keys = new Set(results.map(({ key }) => key))
-  const pictures = new Set(results.flatMap(listPictures))
+  const keys = results.map(({ key }) => key)
+  const pictures = uniq(results.flatMap(listPictures))
 
   return {
     ...run,
     results,
     ...(pictureSizes && { pictureSizes: takeKeys(pictureSizes, pictures) }),
-    ...(missingPictures && { missingPictures: missingPictures.filter((hash) => pictures.has(hash)) }),
+    ...(missingPictures && { missingPictures: pictures.filter((hash) => findMissing(run).has(hash)) }),
     ...(answers && { answers: answers.map((answer) => takeAnswer(answer, keys)) }),
     ...(beforeReview && { beforeReview: takeBefore(beforeReview, keys) })
   }
 }
 
-const takeKeys = <Value>(byKey: Readonly<Record<string, Value>>, keys: ReadonlySet<string>): Record<string, Value> =>
-  Object.fromEntries(Object.entries(byKey).filter(([key]) => keys.has(key)))
+/** Someone can take many small slices of a large run, so this doesn't look at the whole run for each of them. */
+const findMissing = perSlice(({ missingPictures }) => new Set(missingPictures))
 
-const takeAnswer = (answer: RunAnswer, keys: ReadonlySet<string>): RunAnswer => ({
+const takeKeys = <Value>(byKey: Readonly<Record<string, Value>>, keys: readonly string[]): Record<string, Value> =>
+  Object.fromEntries(keys.flatMap((key) => (Object.hasOwn(byKey, key) ? [[key, byKey[key]!] as const] : [])))
+
+const takeAnswer = (answer: RunAnswer, keys: readonly string[]): RunAnswer => ({
   ...answer,
   decisions: takeKeys(answer.decisions, keys)
 })
 
-const takeBefore = (before: BeforeReview, keys: ReadonlySet<string>): BeforeReview => ({
+const takeBefore = (before: BeforeReview, keys: readonly string[]): BeforeReview => ({
   ...before,
   results: takeKeys(before.results, keys),
   ...(before.answer && { answer: takeAnswer(before.answer, keys) }),
@@ -82,7 +95,12 @@ export async function joinRun(run: SlicedRun): Promise<RunRecord> {
     return first
   }
 
-  const { answers, beforeReview, missingPictures, pictureSizes, ...head } = headOf(run)
+  return joinSlices(headOf(run), slices)
+}
+
+/** Makes one slice of several. `whole` is the run without results. */
+export function joinSlices(whole: RunRecord, slices: readonly RunRecord[]): RunRecord {
+  const { answers, beforeReview, missingPictures, pictureSizes, ...head } = whole
 
   return {
     ...head,
@@ -123,8 +141,14 @@ export const headOf = ({ saved, change }: SlicedRun): RunRecord => change(saved.
  * single results in every slice in the same way, and also in the one without results.
  */
 export const changeSlices = (run: SlicedRun, change: (slice: RunRecord, saved: RunRecord) => RunRecord): SlicedRun => ({
-  saved: run.saved,
+  ...run,
   change: perSlice((saved) => change(run.change(saved), saved))
+})
+
+/** Says which stories a change is about, because it can then also be about settled ones. */
+export const naming = (run: SlicedRun, storyIds: Iterable<string>): SlicedRun => ({
+  ...run,
+  storyIds: new Set([...(run.storyIds ?? []), ...storyIds])
 })
 
 /** Reads each slice as it is now, together with how it was saved. */
@@ -133,6 +157,13 @@ export async function* readSlices(
   start?: string
 ): AsyncIterable<readonly [slice: RunRecord, saved: RunRecord]> {
   for await (const saved of run.saved.read(start)) {
+    yield [run.change(saved), saved]
+  }
+}
+
+/** Does the same with what someone can decide about, and with the settled stories that the run names. */
+export async function* readChanges(run: SlicedRun): AsyncIterable<readonly [slice: RunRecord, saved: RunRecord]> {
+  for await (const saved of run.saved.readChanges(run.storyIds)) {
     yield [run.change(saved), saved]
   }
 }
@@ -157,18 +188,28 @@ export async function gatherAll(run: SlicedRun, gatherers: readonly Pick<Gathere
   }
 }
 
+/** Does the same for what doesn't need every settled story, such as a list of what to decide. */
+export async function gatherChanges(
+  run: SlicedRun,
+  gatherers: readonly Pick<Gatherer<unknown>, "add">[]
+): Promise<void> {
+  for await (const [slice] of readChanges(run)) {
+    gatherers.forEach(({ add }) => add(slice))
+  }
+}
+
 /** Lets a gatherer see the slices with a change. */
 export const seeing = <Found>(
   change: (slice: RunRecord) => RunRecord,
   { add, finish }: Gatherer<Found>
 ): Gatherer<Found> => ({ add: (slice) => add(change(slice)), finish })
 
-/** Whether this is true for any slice. It reads no further than it has to. */
+/** Whether this is true for any slice that someone can decide about. It reads no further than it has to. */
 export async function someSlice(
   run: SlicedRun,
   matches: (slice: RunRecord, saved: RunRecord) => boolean
 ): Promise<boolean> {
-  for await (const [slice, saved] of readSlices(run)) {
+  for await (const [slice, saved] of readChanges(run)) {
     if (matches(slice, saved)) {
       return true
     }
