@@ -56,7 +56,7 @@ beforeEach(() => {
         const changed = await joinRun(await change(sliceRun(saved.get(id) ?? { ...run, id })))
         saved.set(id, changed)
 
-        return changed
+        return sliceRun(changed)
       }
     },
     onChange: async () => void (changes += 1)

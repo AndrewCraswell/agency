@@ -10,6 +10,7 @@ import {
 import { needsReview, summarizeRun, type ReviewPart } from "@better-apps/refracto/engine/gate"
 import { readGitDetails } from "@better-apps/refracto/project/processes"
 import { IGNORE_REASONS } from "@better-apps/refracto/review/ignoreReasons"
+import { joinRun } from "@better-apps/refracto/slicedRun"
 import { loadLatestRun } from "./decide.ts"
 import { ignoreNewIssues, rejectNewIssues } from "./issues.ts"
 import { openFile } from "./openExternally.ts"
@@ -165,12 +166,14 @@ async function askAboutSteps(
       }
 
       if (answer.type === "choice") {
-        run = await saveDecisions(
+        const saved = await saveDecisions(
           config.records,
           run,
           toDecisions(step, answer.choice),
           await readGitDetails(process.cwd())
         )
+
+        run = await joinRun(saved)
         choices = choices.with(position, answer.choice)
       }
 

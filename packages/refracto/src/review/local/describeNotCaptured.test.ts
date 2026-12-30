@@ -1,6 +1,11 @@
 import { expect, it } from "vite-plus/test"
-import { createResult } from "../../fixtures/results.ts"
-import { describeNotCaptured } from "./describeNotCaptured.ts"
+import type { StoryResult } from "../../contracts/runRecord.ts"
+import { sliceByStory } from "../../fixtures/memoryRecords.ts"
+import { createResult, createRun } from "../../fixtures/results.ts"
+import { gather } from "../../slicedRun.ts"
+import { gatherNotCaptured } from "./describeNotCaptured.ts"
+
+const describe = (results: readonly StoryResult[]) => gather(sliceByStory(createRun(results)), gatherNotCaptured())
 
 const commit = "7de85d5aa0c1"
 
@@ -10,7 +15,7 @@ const story = (title: string, name: string, changes: Parameters<typeof createRes
   return createResult({ key: `${storyId}/default`, storyId, title: `Components/${title}`, name, ...changes })
 }
 
-it("groups the stories that no mode captured by component", () => {
+it("groups the stories that no mode captured by component", async () => {
   const partly = story("Menu", "Open", { unchangedSince: commit })
 
   const results = [
@@ -22,7 +27,7 @@ it("groups the stories that no mode captured by component", () => {
     { ...partly, key: `${partly.storyId}/dark`, mode: "dark", unchangedSince: undefined }
   ]
 
-  expect(describeNotCaptured({ results })).toEqual({
+  expect(await describe(results)).toEqual({
     since: "7de85d5",
     components: [
       { id: "button", name: "Button", stories: ["Primary"] },
@@ -31,9 +36,9 @@ it("groups the stories that no mode captured by component", () => {
   })
 })
 
-it("shows nothing for a run that captured everything, and no commit for one without git", () => {
-  expect(describeNotCaptured({ results: [story("Card", "Small")] })).toBeNull()
-  expect(describeNotCaptured({ results: [story("Card", "Small", { unchangedSince: "unknown" })] })).toMatchObject({
+it("shows nothing for a run that captured everything, and no commit for one without git", async () => {
+  expect(await describe([story("Card", "Small")])).toBeNull()
+  expect(await describe([story("Card", "Small", { unchangedSince: "unknown" })])).toMatchObject({
     since: null
   })
 })

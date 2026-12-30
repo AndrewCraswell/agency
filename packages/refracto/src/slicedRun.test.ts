@@ -2,7 +2,7 @@ import { expect, it, vi } from "vite-plus/test"
 import type { RunRecord } from "./contracts/runRecord.ts"
 import { saveReview } from "./engine/decisions.ts"
 import { changedCards } from "./fixtures/changedCards.ts"
-import { sliceByResult } from "./fixtures/memoryRecords.ts"
+import { sliceByStory } from "./fixtures/memoryRecords.ts"
 import { createResult, createRun } from "./fixtures/results.ts"
 import { changeSlices, everySlice, headOf, joinRun, someSlice } from "./slicedRun.ts"
 
@@ -12,7 +12,7 @@ const accepted = { image: "accepted" } as const
 
 /** A run where every kind of thing belongs to single results. */
 const answered: RunRecord = {
-  ...createRun(KEYS.map((key) => createResult({ key }))),
+  ...createRun(KEYS.map((key) => createResult({ key, storyId: key.split("/")[0]! }))),
   answers: [
     { ...review, personId: "ada", verdict: null, decisions: { [KEYS[0]!]: accepted, [KEYS[2]!]: accepted } },
     { ...review, personId: "ben", verdict: null, decisions: {} }
@@ -27,12 +27,12 @@ const answered: RunRecord = {
 }
 
 it("puts a run together again, with what people decided about each result", async () => {
-  expect(await joinRun(sliceByResult(answered))).toEqual(answered)
-  expect(await joinRun(sliceByResult(createRun([])))).toEqual(createRun([]))
+  expect(await joinRun(sliceByStory(answered))).toEqual(answered)
+  expect(await joinRun(sliceByStory(createRun([])))).toEqual(createRun([]))
 })
 
 it("gives a slice only what people decided about its own results", async () => {
-  const slices = sliceByResult(answered)
+  const slices = sliceByStory(answered)
 
   expect(headOf(slices)).toMatchObject({ results: [], answers: [{ decisions: {} }, { decisions: {} }] })
   expect(headOf(slices).beforeReview).toMatchObject({ results: {}, answer: { decisions: {} }, unowned: {} })
@@ -47,7 +47,7 @@ it("gives a slice only what people decided about its own results", async () => {
 
 it("reads no further than it has to, and changes a slice only once for several readers", async () => {
   const change = vi.fn<(slice: RunRecord) => RunRecord>((slice) => ({ ...slice, title: "Changed" }))
-  const changed = changeSlices(sliceByResult(answered), change)
+  const changed = changeSlices(sliceByStory(answered), change)
   const seen: string[] = []
 
   const isFound = await someSlice(changed, (slice, saved) => {

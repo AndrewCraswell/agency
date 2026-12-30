@@ -4,9 +4,11 @@ import path from "node:path"
 import { text } from "node:stream/consumers"
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { createDemoSource } from "../../demo/createDemoSource.ts"
+import { collect } from "../collect.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { serveReview } from "./server.ts"
 import type { ReviewSource } from "./source.ts"
+import { relist } from "./streamJson.ts"
 
 async function startServer() {
   const folder = await createTemporaryFolder()
@@ -93,4 +95,28 @@ describe("the review server", () => {
     expect(await send("/api/runs", { headers: { host: "example.com" } })).toMatchObject({ status: 403 })
     expect(await send("/runs", { headers: { host: "example.com" } })).toMatchObject({ status: 400 })
   })
+})
+
+it("starts to send a long list before it has read all of it", async () => {
+  const [component] = await collect(await createDemoSource().listComponents())
+  const canGoOn = Promise.withResolvers<void>()
+
+  const listComponents = async () =>
+    relist(async function* () {
+      for (let index = 0; index < 1000; index += 1) {
+        yield component!
+      }
+
+      await canGoOn.promise
+      yield component!
+    })
+
+  const server = await serveReview({ source: { ...createDemoSource(), listComponents }, appDir: ".", port: 0 })
+  onTestFinished(() => server.close())
+
+  // This would wait forever if the server collected the whole answer first.
+  const response = await fetch(`${server.url}/api/components`)
+  canGoOn.resolve()
+
+  expect(await response.json()).toHaveLength(1001)
 })

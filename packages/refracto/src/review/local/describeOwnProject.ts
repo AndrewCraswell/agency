@@ -1,4 +1,5 @@
-import { orderBy, uniqBy } from "es-toolkit"
+import { orderBy } from "es-toolkit"
+import { keepBestOfGroups } from "../keepBest.ts"
 import type { ComponentSummary, Picture, ProjectSummary, RunSummary } from "../model.ts"
 import { hasResults } from "./findReplacedRuns.ts"
 
@@ -11,11 +12,11 @@ export interface OwnProject {
   name: string
   storyCount: number
   runs: readonly Pick<RunSummary, "branch" | "id" | "outcome" | "startedAt">[]
-  components: readonly ComponentSummary[]
+  pictures: readonly Picture[]
 }
 
 /** Describes the project that this server shows. */
-export function describeOwnProject({ name, storyCount, runs, components }: OwnProject): ProjectSummary {
+export function describeOwnProject({ name, storyCount, runs, pictures }: OwnProject): ProjectSummary {
   const newestFirst = orderBy(runs.filter(hasResults), ["startedAt"], ["desc"])
   const waiting = newestFirst.filter(({ outcome }) => outcome === "review")
   const [newest] = newestFirst
@@ -26,7 +27,7 @@ export function describeOwnProject({ name, storyCount, runs, components }: OwnPr
     name,
     repository: null,
     folder: null,
-    pictures: pickPictures(components),
+    pictures,
     storyCount: newest ? storyCount : null,
     newestRun: newest ? { outcome: newest.outcome, startedAt: newest.startedAt } : null,
     waiting: newestWaiting ? { count: waiting.length, startedAt: newestWaiting.startedAt } : null,
@@ -34,15 +35,22 @@ export function describeOwnProject({ name, storyCount, runs, components }: OwnPr
   }
 }
 
-/** Shows as many kinds of components as it can, the largest picture first. */
-function pickPictures(components: readonly ComponentSummary[]): Picture[] {
-  const largestFirst = components
-    .flatMap(({ kind, picture }) => (picture ? [{ kind, picture }] : []))
-    .toSorted((left, right) => areaOf(right.picture) - areaOf(left.picture))
+/** Picks as many kinds of components as it can, the largest picture first. */
+export function choosePictures() {
+  const { add, best } = keepBestOfGroups<{ kind: string; picture: Picture }>(
+    PICTURE_COUNT,
+    ({ kind }) => kind,
+    (one, other) => areaOf(other.picture) - areaOf(one.picture)
+  )
 
-  return uniqBy(largestFirst, ({ kind }) => kind)
-    .slice(0, PICTURE_COUNT)
-    .map(({ picture }) => picture)
+  return {
+    add(this: void, { kind, picture }: Pick<ComponentSummary, "kind" | "picture">) {
+      if (picture) {
+        add({ kind, picture })
+      }
+    },
+    finish: (): readonly Picture[] => best.map(({ picture }) => picture)
+  }
 }
 
 function areaOf({ content, width, height }: Picture): number {

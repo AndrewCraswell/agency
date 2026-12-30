@@ -63,7 +63,7 @@ async function read({ runs = [approvedRun], repositories, files, permission = { 
       host,
       access: { canReview: async () => permission },
       audience: async () => ORGANIZATION,
-      briefs: briefsOf({ list: (limit, filter) => records.listRuns(limit, filter), findPicture })
+      briefs: briefsOf({ list: (limit, filter) => records.openRuns(limit, filter), findPicture })
     },
     ada
   )

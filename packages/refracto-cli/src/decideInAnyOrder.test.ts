@@ -38,7 +38,10 @@ async function prepare() {
   const blobs = imagesIn(memoryObjects())
   await writeBlob(blobs, picture)
   const openReviewers = memoryReviewers(NAMES)
-  await openReviewers("ada").save(run, { personIds: ["ada", "ben"], isOptional: false })
+  await openReviewers("ada").save(
+    { ...run, storyCount: PICTURES.length },
+    { personIds: ["ada", "ben"], isOptional: false }
+  )
 
   return {
     keys,

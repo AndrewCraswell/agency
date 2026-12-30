@@ -12,6 +12,7 @@ import { writeBlob } from "@better-apps/refracto/engine/blobs"
 import { contrast, createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import { hashBytes } from "@better-apps/refracto/hash"
 import { summarizeForReview } from "@better-apps/refracto/review/local/describeRun"
+import { sliceRun } from "@better-apps/refracto/slicedRun"
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { createRunProject } from "./fixtures/runProject.ts"
 import { status, type StatusFlags } from "./status.ts"
@@ -484,7 +485,12 @@ describe("for scripts", () => {
     ])
 
     const { report } = await readJson(run)
-    const { counts } = await summarizeForReview(run, { id: "ada", name: "Ada", email: null }, async () => null)
+
+    const { counts } = await summarizeForReview(
+      sliceRun(run),
+      { id: "ada", name: "Ada", email: null },
+      async () => null
+    )
 
     expect(report).toMatchObject({ passed: false, left: 3 })
     expect(counts).toMatchObject({ open: 3, rejected: 1 })

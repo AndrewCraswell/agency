@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test"
 import type { ComponentSummary, RunOutcome } from "../model.ts"
-import { describeOwnProject, type OwnProject } from "./describeOwnProject.ts"
+import { choosePictures, describeOwnProject, type OwnProject } from "./describeOwnProject.ts"
 
 function createComponent(kind: string, width: number): ComponentSummary {
   return {
@@ -27,7 +27,7 @@ const run = (outcome: RunOutcome, startedAt: string, branch: string = outcome): 
 })
 
 const describe = (project: Partial<OwnProject>) =>
-  describeOwnProject({ name: "Shop", storyCount: 12, runs: [], components: [], ...project })
+  describeOwnProject({ name: "Shop", storyCount: 12, runs: [], pictures: [], ...project })
 
 it("counts the runs that wait for a review, and says when the newest of them started", () => {
   const { newestRun, waiting, storyCount } = describe({
@@ -66,15 +66,17 @@ it("has no run, no review, no stories, and no picture before the first results",
 })
 
 it("shows the largest picture of three kinds of components", () => {
-  const { pictures } = describe({
-    components: [
-      createComponent("Actions", 200),
-      createComponent("Overlays", 500),
-      createComponent("Overlays", 400),
-      createComponent("Inputs", 300),
-      createComponent("Feedback", 100)
-    ]
-  })
+  const { add, finish } = choosePictures()
 
-  expect(pictures.map(({ url }) => url)).toEqual(["/Overlays-500.png", "/Inputs-300.png", "/Actions-200.png"])
+  const components = [
+    createComponent("Actions", 200),
+    createComponent("Overlays", 500),
+    createComponent("Overlays", 400),
+    createComponent("Inputs", 300),
+    createComponent("Feedback", 100)
+  ]
+
+  components.forEach(add)
+
+  expect(finish().map(({ url }) => url)).toEqual(["/Overlays-500.png", "/Inputs-300.png", "/Actions-200.png"])
 })

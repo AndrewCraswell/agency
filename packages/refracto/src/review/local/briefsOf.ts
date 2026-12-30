@@ -1,5 +1,7 @@
 import { orderBy } from "es-toolkit"
-import type { RunRecord } from "../../contracts/runRecord.ts"
+import { collect } from "../../collect.ts"
+import type { SlicedRun } from "../../contracts/slicedRun.ts"
+import { headOf } from "../../slicedRun.ts"
 import type { BriefFilter, BriefPage, BriefStore, ComponentChange, RunBrief } from "../briefStore.ts"
 import { briefRun, toApprovedState } from "./briefRun.ts"
 import { describeRunChanges } from "./describeRunChanges.ts"
@@ -7,7 +9,7 @@ import { matches } from "./findRuns.ts"
 import type { FindPicture } from "./pictures.ts"
 
 interface Runs {
-  list(this: void, limit: number, filter?: BriefFilter): Promise<readonly RunRecord[]>
+  list(this: void, limit: number, filter?: BriefFilter): Promise<readonly SlicedRun[]>
   findPicture: FindPicture
 }
 
@@ -28,8 +30,8 @@ export function briefsOf({ list, findPicture }: Runs): BriefStore {
       changes.map((change) => ({ ...change, run: brief }))
     )
 
-  async function remember(runs: readonly RunRecord[], briefs: readonly RunBrief[]) {
-    const changes = await Promise.all(runs.map((run) => describeRunChanges(toApprovedState(run), findPicture)))
+  async function remember(runs: readonly SlicedRun[], briefs: readonly RunBrief[]) {
+    const changes = await Promise.all(runs.map((run) => collect(describeRunChanges(toApprovedState(run), findPicture))))
     briefs.forEach((brief, index) => known.set(brief.id, { brief, changes: changes[index]! }))
   }
 
@@ -46,7 +48,7 @@ export function briefsOf({ list, findPicture }: Runs): BriefStore {
   return {
     async find(limit, filter): Promise<BriefPage> {
       const runs = await list(limit, filter)
-      const matching = runs.filter((run) => matches(run, filter ?? {}))
+      const matching = runs.filter((run) => matches(headOf(run), filter ?? {}))
       const briefs = await Promise.all(matching.map((run) => briefRun(run, findPicture)))
 
       // A few runs of one branch would make the history of some components longer than that of others.
@@ -54,7 +56,7 @@ export function briefsOf({ list, findPicture }: Runs): BriefStore {
         await remember(matching, briefs)
       }
 
-      return { briefs, next: runs.length < limit ? null : runs.at(-1)!.id }
+      return { briefs, next: runs.length < limit ? null : headOf(runs.at(-1)!).id }
     },
     listWaiting: async (runIds) =>
       listWaitingIn(runIds).map(({ runId, componentId, waiting: { changeId } }) => ({ runId, componentId, changeId })),

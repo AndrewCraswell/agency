@@ -1,5 +1,6 @@
 import { omit, orderBy, uniqBy } from "es-toolkit"
 import type { Decision, RunRecord, RunReview, StoryResult } from "../../contracts/runRecord.ts"
+import type { Gatherer } from "../../slicedRun.ts"
 import type { Approver, Person } from "../model.ts"
 import { describePerson } from "./describePerson.ts"
 
@@ -15,25 +16,34 @@ export function listPastApprovers(reviews: readonly RunReview[], me: Person): re
 }
 
 /** Lists the reviews of a run that approved something, without what they decided about each picture. */
-export function listApprovals({ answers, earlyApprovals = [], review, results }: RunRecord): readonly RunReview[] {
-  if (answers) {
-    return [
-      ...earlyApprovals,
-      ...answers.flatMap((answer) => (answer.verdict === "approved" ? [omit(answer, ["decisions"])] : []))
-    ]
+export function gatherApprovals({ answers, earlyApprovals = [], review }: RunRecord): Gatherer<readonly RunReview[]> {
+  let isAccepted = false
+  let isRejected = false
+  let isHeld = false
+
+  /**
+   * Whether the review approved anything itself. A run also keeps what someone else approved before. But once something is
+   * rejected, it marks what the review approved, because that has to wait.
+   */
+  const approvesSomething = () => (isRejected ? isHeld : isAccepted)
+
+  return {
+    add({ results }) {
+      isAccepted ||= results.some((result) => hasDecision(result, "accepted"))
+      isRejected ||= results.some((result) => hasDecision(result, "rejected"))
+      isHeld ||= results.some(({ heldApprovals = [] }) => heldApprovals.length > 0)
+    },
+    finish() {
+      if (answers) {
+        return [
+          ...earlyApprovals,
+          ...answers.flatMap((answer) => (answer.verdict === "approved" ? [omit(answer, ["decisions"])] : []))
+        ]
+      }
+
+      return review && approvesSomething() ? [...earlyApprovals, review] : earlyApprovals
+    }
   }
-
-  return review && approvesSomething(results) ? [...earlyApprovals, review] : earlyApprovals
-}
-
-/**
- * Whether the review approved anything itself. A run also keeps what someone else approved before. But once something is
- * rejected, it marks what the review approved, because that has to wait.
- */
-function approvesSomething(results: readonly StoryResult[]): boolean {
-  return results.some((result) => hasDecision(result, "rejected"))
-    ? results.some(({ heldApprovals = [] }) => heldApprovals.length > 0)
-    : results.some((result) => hasDecision(result, "accepted"))
 }
 
 const hasDecision = ({ decisions }: StoryResult, decision: Decision) =>

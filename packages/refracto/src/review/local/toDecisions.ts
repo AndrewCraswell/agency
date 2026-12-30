@@ -1,10 +1,12 @@
 import { pick } from "es-toolkit"
-import type { IgnoreReasons, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
+import type { IgnoreReasons, StoryResult } from "../../contracts/runRecord.ts"
+import type { SlicedRun } from "../../contracts/slicedRun.ts"
 import { DecisionRefusedError } from "../../decisionRefused.ts"
 import type { ReviewDecision } from "../../engine/decisions.ts"
-import { isFirstRun } from "../../engine/firstRun.ts"
+import { gatherFirstRun } from "../../engine/firstRun.ts"
 import { hasFailedAccessibility, hasNewFailure, listNewViolations } from "../../engine/gate.ts"
-import type { ReviewSubmission } from "../model.ts"
+import { gather, readSlices } from "../../slicedRun.ts"
+import type { ReviewSubmission, Verdict } from "../model.ts"
 import { isOpenIssue } from "../verdicts.ts"
 import { describeIssues } from "./describeIssues.ts"
 import { describeStory } from "./describeStory.ts"
@@ -16,64 +18,66 @@ import type { FindPicture } from "./pictures.ts"
  * that nobody could compare.
  */
 export async function toDecisions(
-  run: RunRecord,
+  run: SlicedRun,
   { verdicts, acceptedIssues, acceptsFailures = false }: ReviewSubmission,
   findPicture: FindPicture
 ): Promise<ReviewDecision[]> {
-  if (acceptsFailures && !isFirstRun(run)) {
+  if (acceptsFailures && !(await gather(run, gatherFirstRun()))) {
     throw new DecisionRefusedError("Only the first pictures of a project can be approved with stories that fail.")
   }
 
-  const byStory = Map.groupBy(run.results, ({ storyId }) => storyId)
+  const decisions: ReviewDecision[] = []
 
-  const decided = Object.entries(verdicts).flatMap(([storyId, byMode]) =>
-    Object.entries(byMode).map(([mode, verdict]) => ({
-      verdict,
-      result: findResult(byStory.get(storyId), storyId, mode)
-    }))
+  const missing = new Map(
+    Object.entries(verdicts).map(([storyId, byMode]) => [storyId, new Set(Object.keys(byMode))] as const)
   )
 
-  await Promise.all(
-    decided
-      .filter(({ verdict }) => verdict === "approved")
-      .map(({ result }) => checkApproval(result, acceptedIssues[result.storyId] ?? {}, findPicture))
-  )
+  for await (const [{ results }] of readSlices(run)) {
+    const approved = results.filter(({ mode, storyId }) => verdicts[storyId]?.[mode] === "approved")
+
+    await Promise.all(
+      approved.map((result) => checkApproval(result, acceptedIssues[result.storyId] ?? {}, findPicture))
+    )
+
+    for (const result of results) {
+      const { mode, storyId } = result
+      missing.get(storyId)?.delete(mode)
+      decisions.push(...decideOn(result, verdicts[storyId]?.[mode] ?? null, acceptedIssues[storyId], acceptsFailures))
+    }
+  }
+
+  for (const [storyId, modes] of missing) {
+    for (const mode of modes) {
+      throw new DecisionRefusedError(`This run has no story called ${storyId} in the mode ${mode}.`)
+    }
+  }
+
+  return decisions
+}
+
+/** Saving leaves out what a screenshot has nothing to decide about, such as issues that it doesn't have. */
+function decideOn(
+  result: StoryResult,
+  verdict: Verdict | null,
+  accepted: Readonly<Record<string, string>> | undefined,
+  acceptsFailures: boolean
+): ReviewDecision[] {
+  const { key } = result
+
+  const failure: ReviewDecision[] =
+    acceptsFailures && hasNewFailure(result) ? [{ key, part: "failure", decision: "accepted" }] : []
+
+  if (verdict === "approved") {
+    return [{ key, part: "image", decision: "accepted" }, ignoreNewViolations(result, accepted ?? {}), ...failure]
+  }
+
+  if (verdict === "rejected") {
+    return [{ key, part: "image", decision: "rejected" }, { key, part: "violations", decision: "rejected" }, ...failure]
+  }
 
   // Ignoring all new issues of a picture is a decision of its own. It doesn't approve the picture, which can look the same,
   // be flaky, or still wait for someone.
-  const settled = run.results.filter((result) => {
-    const accepted = acceptedIssues[result.storyId]
-
-    return accepted && !verdicts[result.storyId]?.[result.mode] && !hasOpenIssue(result, accepted)
-  })
-
-  const failures = acceptsFailures ? run.results.filter(hasNewFailure) : []
-
-  const ignoreIssues = (result: StoryResult) => ignoreNewViolations(result, acceptedIssues[result.storyId] ?? {})
-
-  // Saving leaves out what a screenshot has nothing to decide about, such as issues that it doesn't have.
-  return [
-    ...decided.flatMap(({ verdict, result }): ReviewDecision[] =>
-      verdict === "approved"
-        ? [{ key: result.key, part: "image", decision: "accepted" }, ignoreIssues(result)]
-        : [
-            { key: result.key, part: "image", decision: "rejected" },
-            { key: result.key, part: "violations", decision: "rejected" }
-          ]
-    ),
-    ...settled.map(ignoreIssues),
-    ...failures.map(({ key }): ReviewDecision => ({ key, part: "failure", decision: "accepted" }))
-  ]
-}
-
-function findResult(results: readonly StoryResult[] | undefined, storyId: string, mode: string): StoryResult {
-  const result = results?.find((candidate) => candidate.mode === mode)
-
-  if (!result) {
-    throw new DecisionRefusedError(`This run has no story called ${storyId} in the mode ${mode}.`)
-  }
-
-  return result
+  return accepted && !hasOpenIssue(result, accepted) ? [ignoreNewViolations(result, accepted), ...failure] : failure
 }
 
 /** The app gives one reason for all modes of a story, so this leaves out the rules that aren't new in this mode. */

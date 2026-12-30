@@ -1,6 +1,9 @@
+import { uniq } from "es-toolkit"
 import { collect } from "./collect.ts"
+import type { RunStore } from "./contracts/recordStore.ts"
 import type { BeforeReview, RunAnswer, RunRecord, StoryResult } from "./contracts/runRecord.ts"
 import type { SavedSlices, SlicedRun } from "./contracts/slicedRun.ts"
+import { listPictures } from "./listPictures.ts"
 
 /** Something about a slice that several steps need, so that it's only worked out once while the slice is in memory. */
 export function perSlice<Value>(find: (saved: RunRecord) => Value): (saved: RunRecord) => Value {
@@ -26,14 +29,30 @@ export const sliceRun = (run: RunRecord): SlicedRun =>
     }
   })
 
-/** Leaves only these results in a run, and what people decided about them. */
+/** Opens the runs of a store that reads each of them as a whole. */
+export const openWhole = ({
+  loadRun,
+  listRuns
+}: Pick<RunStore, "listRuns" | "loadRun">): Pick<RunStore, "openRun" | "openRuns"> => ({
+  async openRun(id) {
+    const run = await loadRun(id)
+
+    return run && sliceRun(run)
+  },
+  openRuns: async (limit, filter) => (await listRuns(limit, filter)).map(sliceRun)
+})
+
+/** Leaves only these results in a run, with their pictures and what people decided about them. */
 export function takeSlice(run: RunRecord, results: readonly StoryResult[]): RunRecord {
-  const { answers, beforeReview } = run
+  const { answers, beforeReview, missingPictures, pictureSizes } = run
   const keys = new Set(results.map(({ key }) => key))
+  const pictures = new Set(results.flatMap(listPictures))
 
   return {
     ...run,
     results,
+    ...(pictureSizes && { pictureSizes: takeKeys(pictureSizes, pictures) }),
+    ...(missingPictures && { missingPictures: missingPictures.filter((hash) => pictures.has(hash)) }),
     ...(answers && { answers: answers.map((answer) => takeAnswer(answer, keys)) }),
     ...(beforeReview && { beforeReview: takeBefore(beforeReview, keys) })
   }
@@ -63,11 +82,15 @@ export async function joinRun(run: SlicedRun): Promise<RunRecord> {
     return first
   }
 
-  const { answers, beforeReview, ...head } = headOf(run)
+  const { answers, beforeReview, missingPictures, pictureSizes, ...head } = headOf(run)
 
   return {
     ...head,
     results: slices.flatMap(({ results }) => results),
+    ...(pictureSizes && { pictureSizes: joinKeys(slices, (slice) => slice.pictureSizes) }),
+    ...(missingPictures && {
+      missingPictures: uniq(slices.flatMap((slice) => slice.missingPictures ?? []))
+    }),
     ...(answers && {
       answers: answers.map((answer, index) => ({
         ...answer,
@@ -105,11 +128,40 @@ export const changeSlices = (run: SlicedRun, change: (slice: RunRecord, saved: R
 })
 
 /** Reads each slice as it is now, together with how it was saved. */
-export async function* readSlices(run: SlicedRun): AsyncIterable<readonly [slice: RunRecord, saved: RunRecord]> {
-  for await (const saved of run.saved.read()) {
+export async function* readSlices(
+  run: SlicedRun,
+  start?: string
+): AsyncIterable<readonly [slice: RunRecord, saved: RunRecord]> {
+  for await (const saved of run.saved.read(start)) {
     yield [run.change(saved), saved]
   }
 }
+
+/** Works something out while the slices of a run pass by. */
+export interface Gatherer<Found> {
+  add(this: void, slice: RunRecord): void
+  finish(this: void): Found
+}
+
+/** Reads a run once for something that depends on all of its results. */
+export async function gather<Found>(run: SlicedRun, gatherer: Gatherer<Found>): Promise<Found> {
+  await gatherAll(run, [gatherer])
+
+  return gatherer.finish()
+}
+
+/** Reads a run once for several gatherers. They can finish afterwards. */
+export async function gatherAll(run: SlicedRun, gatherers: readonly Pick<Gatherer<unknown>, "add">[]): Promise<void> {
+  for await (const [slice] of readSlices(run)) {
+    gatherers.forEach(({ add }) => add(slice))
+  }
+}
+
+/** Lets a gatherer see the slices with a change. */
+export const seeing = <Found>(
+  change: (slice: RunRecord) => RunRecord,
+  { add, finish }: Gatherer<Found>
+): Gatherer<Found> => ({ add: (slice) => add(change(slice)), finish })
 
 /** Whether this is true for any slice. It reads no further than it has to. */
 export async function someSlice(

@@ -6,6 +6,7 @@ import { testRecordStore } from "../contract-tests/recordStoreContract.ts"
 import { memoryObjects } from "../fixtures/memoryObjects.ts"
 import { createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
+import { headOf } from "../slicedRun.ts"
 import { localFiles } from "./localFiles.ts"
 import { imagesIn, runsIn } from "./objectStorage.ts"
 
@@ -92,7 +93,8 @@ it("lists the files of runs with their versions, also those of one branch", asyn
   const read = await runs.readFile("2026-01-03")
 
   expect(all.map(({ id }) => id)).toEqual(["2026-01-03", "2026-01-02", "2026-01-01"])
-  expect(read).toEqual({ run: await runs.loadRun("2026-01-03"), version: all[0]!.version })
+  expect(read?.version).toBe(all[0]!.version)
+  expect(headOf(read!.run)).toEqual(await runs.loadRun("2026-01-03"))
   expect(await runs.listFiles(5, { branch: "buttons" })).toEqual([all[0], all[2]])
   expect(await runs.listFiles(1, { before: "2026-01-03" })).toEqual([all[1]])
   expect(await runs.readFile("2026-01-04")).toBeNull()

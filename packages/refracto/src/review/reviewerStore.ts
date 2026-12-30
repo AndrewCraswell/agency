@@ -11,21 +11,24 @@ export interface AskedReviewer {
   askedBy: { id: string; name: string } | null
 }
 
-export type ReviewedRun = Pick<RunRecord, "branch" | "id" | "pullRequest" | "results" | "title">
+export type ReviewedRun = Pick<RunRecord, "branch" | "id" | "pullRequest" | "title">
+
+/** The run to ask someone about. */
+export interface AskedRun extends ReviewedRun {
+  /** How many stories it changes. */
+  storyCount: number
+}
 
 /** Keeps who was asked to review the runs of one project, for the person who is looking. */
 export interface ReviewerStore {
   /** The account of the person who is looking. */
   myId: string
   /** Who was asked, by the ID of each run. Those of a pull request stay the same after another push. */
-  list(
-    this: void,
-    runs: readonly Omit<ReviewedRun, "results">[]
-  ): Promise<ReadonlyMap<string, readonly AskedReviewer[]>>
+  list(this: void, runs: readonly ReviewedRun[]): Promise<ReadonlyMap<string, readonly AskedReviewer[]>>
   /** Rejects for someone who can't review the project. */
   check(this: void, personId: string): Promise<void>
   /** Saves all of them, or none. */
-  save(this: void, run: ReviewedRun, choice: ReviewerChoice): Promise<void>
+  save(this: void, run: AskedRun, choice: ReviewerChoice): Promise<void>
   remove(this: void, run: ReviewedRun, personIds: readonly string[]): Promise<void>
   /** Rejects when this person can't approve. A change to the reviewers can end the wait of an approval. */
   checkApprover(this: void): Promise<void>

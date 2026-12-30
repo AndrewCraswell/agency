@@ -4,7 +4,7 @@ import path from "node:path"
 import { contentTypeOf } from "../engine/contentTypes.ts"
 import { handleReviewRequest } from "./handleRequest.ts"
 import { answerRequest, isLocalHost } from "./nodeListener.ts"
-import type { ReviewSource } from "./source.ts"
+import type { StreamedSource } from "./streamedSource.ts"
 import { withoutSignIn, type SignInAnswers } from "./withoutSignIn.ts"
 
 export interface ReviewServer {
@@ -14,7 +14,7 @@ export interface ReviewServer {
 
 /** Serves the review app and its data to this computer only. */
 export async function serveReview(options: {
-  source: ReviewSource
+  source: StreamedSource
   /** The folder with the built app. */
   appDir: string
   /** The app keeps unfinished reviews in the browser by address, so the port has to stay the same. 0 picks a free one. */

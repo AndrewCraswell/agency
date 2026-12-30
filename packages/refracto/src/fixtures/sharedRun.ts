@@ -5,6 +5,7 @@ import { createLocalSource } from "../review/local/createLocalSource.ts"
 import type { Conversation } from "../review/model.ts"
 import type { ReviewSource } from "../review/source.ts"
 import { changedCards } from "./changedCards.ts"
+import { wholeSource } from "./wholeSource.ts"
 
 /** Every picture is there, so people can approve all of them. */
 const blobs: BlobStore = { name: "memory", read: async () => new Uint8Array(24), write: async () => undefined }
@@ -20,31 +21,33 @@ export async function sharedRun(
 
   /** The dashboard as this person sees it. */
   const openAs = (personId: string): ReviewSource =>
-    createLocalSource({
-      project: "shop",
-      projectDir: ".",
-      configFile: null,
-      blobs,
-      records,
-      readCheckout: async () => run,
-      me: { name: personId, email: `${personId}@example.com` },
-      findStorybook: async () => ({ state: "missing" }),
-      comments: {
-        list: async () => conversations,
-        start: unused,
-        update: unused,
-        addMessage: unused,
-        updateMessage: unused
-      },
-      reviewers: {
-        myId: personId,
-        list: async (runs) => new Map(runs.map(({ id }) => [id, reviewers])),
-        check: () => Promise.resolve(),
-        save: () => Promise.resolve(),
-        remove: () => Promise.resolve(),
-        checkApprover: () => Promise.resolve()
-      }
-    })
+    wholeSource(
+      createLocalSource({
+        project: "shop",
+        projectDir: ".",
+        configFile: null,
+        blobs,
+        records,
+        readCheckout: async () => run,
+        me: { name: personId, email: `${personId}@example.com` },
+        findStorybook: async () => ({ state: "missing" }),
+        comments: {
+          list: async () => conversations,
+          start: unused,
+          update: unused,
+          addMessage: unused,
+          updateMessage: unused
+        },
+        reviewers: {
+          myId: personId,
+          list: async (runs) => new Map(runs.map(({ id }) => [id, reviewers])),
+          check: () => Promise.resolve(),
+          save: () => Promise.resolve(),
+          remove: () => Promise.resolve(),
+          checkApprover: () => Promise.resolve()
+        }
+      })
+    )
 
   return {
     run,

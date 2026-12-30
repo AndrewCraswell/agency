@@ -1,5 +1,5 @@
 import type { Notice } from "@better-apps/refracto/review/model"
-import type { ReviewSource } from "@better-apps/refracto/review/source"
+import type { StreamedSource } from "@better-apps/refracto/review/streamedSource"
 import { expect, it, vi } from "vite-plus/test"
 import { prepareProject } from "../fixtures/dashboard.ts"
 import { createOrganization } from "../fixtures/organization.ts"
@@ -43,7 +43,7 @@ async function prepare(...notices: readonly Notice[]) {
   const read: (string | null)[] = []
   const openBrowser = vi.fn<typeof openAddress>()
 
-  const source: ReviewSource = {
+  const source: StreamedSource = {
     ...createOrganization().source,
     async listNotices(after) {
       const start = Number(after)

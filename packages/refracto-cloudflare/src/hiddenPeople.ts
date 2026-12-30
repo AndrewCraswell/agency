@@ -1,10 +1,12 @@
 import type { RunStore } from "@better-apps/refracto/contracts/recordStore"
 import type { Author, RunRecord, RunReview } from "@better-apps/refracto/contracts/runRecord"
+import type { SlicedRun } from "@better-apps/refracto/contracts/slicedRun"
 import type { StartedRun, StartedRunStore } from "@better-apps/refracto/contracts/startedRun"
 import type { BriefStore, RunBrief } from "@better-apps/refracto/review/briefStore"
 import type { HiddenAuthor } from "@better-apps/refracto/review/local/describePerson"
 import { matches } from "@better-apps/refracto/review/local/findRuns"
 import { sendProblem } from "@better-apps/refracto/review/sendProblem"
+import { changeSlices, headOf } from "@better-apps/refracto/slicedRun"
 import type { Fingerprint } from "./fingerprint.ts"
 import { shownName } from "./personName.ts"
 
@@ -59,6 +61,32 @@ export function hidePeople({ projectId, email, fingerprint }: HiddenPeopleOption
       }),
       ...(earlyApprovals && { earlyApprovals: await Promise.all(earlyApprovals.map(hideReviewer)) })
     }
+  }
+
+  /** Only what isn't about single results names people, so it's enough to find them once. */
+  async function hideInSlices(run: SlicedRun): Promise<SlicedRun> {
+    const { answers = [], author, beforeReview, earlyApprovals, review } = await hideInRun(headOf(run))
+
+    return changeSlices(run, (slice) => ({
+      ...slice,
+      author,
+      review,
+      ...(slice.answers && {
+        answers: slice.answers.map((answer, index) => ({ ...answer, reviewer: answers[index]!.reviewer }))
+      }),
+      ...(slice.beforeReview &&
+        beforeReview && {
+          beforeReview: {
+            ...slice.beforeReview,
+            review: beforeReview.review,
+            ...(slice.beforeReview.answer &&
+              beforeReview.answer && {
+                answer: { ...slice.beforeReview.answer, reviewer: beforeReview.answer.reviewer }
+              })
+          }
+        }),
+      ...(earlyApprovals && { earlyApprovals })
+    }))
   }
 
   const hideInStarted = async (run: StartedRun): Promise<StartedRun> => ({
@@ -122,6 +150,12 @@ export function hidePeople({ projectId, email, fingerprint }: HiddenPeopleOption
 
       return {
         ...runs,
+        async openRun(id) {
+          const run = await runs.openRun(id)
+
+          return run && hideInSlices(run)
+        },
+        openRuns: async (limit, filter) => Promise.all((await runs.openRuns(limit, filter)).map(hideInSlices)),
         async loadRun(id) {
           const run = await runs.loadRun(id)
 

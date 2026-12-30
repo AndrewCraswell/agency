@@ -11,6 +11,7 @@ import type {
 } from "../contracts/runRecord.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
+import { joinRun } from "../slicedRun.ts"
 import { markNewViolations } from "./accessibility.ts"
 import {
   applyDecisions,
@@ -314,12 +315,8 @@ describe("deciding in the terminal after a review with a rejection", () => {
       run.results.map(({ key, baseline }) => ({ key, from: null, to: baseline }))
     )
 
-    const reviewed = await saveReview(
-      records,
-      run,
-      [decide("card", "accepted"), decide("icon", "rejected")],
-      review,
-      run
+    const reviewed = await joinRun(
+      await saveReview(records, run, [decide("card", "accepted"), decide("icon", "rejected")], review, run)
     )
 
     const readImages = async () => {
@@ -345,7 +342,7 @@ describe("deciding in the terminal after a review with a rejection", () => {
 
     expect(run.results.map(({ heldApprovals }) => heldApprovals)).toEqual([["image"], undefined])
 
-    const released = await saveDecisions(records, run, [decide("icon", "accepted")], run)
+    const released = await joinRun(await saveDecisions(records, run, [decide("icon", "accepted")], run))
 
     expect(await readImages()).toEqual({ "card/default": "new", "icon/default": "new" })
     expect(released.results.map(({ heldApprovals }) => heldApprovals)).toEqual([undefined, undefined])
@@ -446,8 +443,8 @@ describe("marking a story as flaky", () => {
     return {
       records,
       run,
-      mark: (isFlaky: boolean, storyId = "button--primary") =>
-        saveFlakyMark(records, run, { storyIds: [storyId], isFlaky }, run),
+      mark: async (isFlaky: boolean, storyId = "button--primary") =>
+        joinRun(await saveFlakyMark(records, run, { storyIds: [storyId], isFlaky }, run)),
       readEntries: async () => (await records.loadBaselines(run))?.entries
     }
   }
@@ -668,7 +665,7 @@ describe("reviewing a run where a story already fails on main", () => {
 
     await records.saveRun(run)
 
-    const reviewed = await saveReview(records, run, [accept("image")], review, run)
+    const reviewed = await joinRun(await saveReview(records, run, [accept("image")], review, run))
 
     expect((await records.loadBaselines(run))?.entries[key]).toEqual(saved)
     expect(summarizeRun(reviewed).passed).toBe(isKnown)

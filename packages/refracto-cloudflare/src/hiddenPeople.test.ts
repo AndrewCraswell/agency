@@ -9,6 +9,7 @@ import type {
 } from "@better-apps/refracto/contracts/runRecord"
 import { briefRun } from "@better-apps/refracto/review/local/briefRun"
 import { describeRunChanges } from "@better-apps/refracto/review/local/describeRunChanges"
+import { joinRun, sliceRun } from "@better-apps/refracto/slicedRun"
 import { expect, it } from "vite-plus/test"
 import { fingerprintWith } from "./fingerprint.ts"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
@@ -58,7 +59,16 @@ async function readAs(email: string): Promise<readonly string[]> {
   await runs.saveRun(full)
   const { hideIn } = hidePeople({ projectId: "shop", email, fingerprint: fingerprintWith("only-for-this-test") })
   const hidden = hideIn(runs)
-  const found = [await hidden.loadRun(full.id), await hidden.listRuns(1), await hidden.findNewestRun(full.branch)]
+  const opened = [await hidden.openRun(full.id), ...(await hidden.openRuns(1))].filter((run) => run !== null)
+
+  const found = [
+    await hidden.loadRun(full.id),
+    await hidden.listRuns(1),
+    await hidden.findNewestRun(full.branch),
+    ...(await Promise.all(opened.map(joinRun)))
+  ]
+
+  expect(opened).toHaveLength(2)
 
   return found.map((read) => JSON.stringify(read))
 }
@@ -85,14 +95,14 @@ it("still shows people their own address, wherever a run names them", async () =
 })
 
 it("does the same in what lists show of a run", async () => {
-  const brief = await briefRun(full, async () => null)
+  const brief = await briefRun(sliceRun(full), async () => null)
 
   const results = full.results.map((result): StoryResult => ({
     ...result,
     decisions: { image: "accepted", violations: null }
   }))
 
-  const changes = await describeRunChanges({ ...full, results }, async () => null)
+  const changes = await Array.fromAsync(describeRunChanges(sliceRun({ ...full, results }), async () => null))
   const approved = changes.flatMap((change) => change.approved ?? [])
   const name = { id: brief.id, branch: brief.branch, title: brief.title, author: brief.author }
   const saved = JSON.stringify(brief)

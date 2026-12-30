@@ -1,6 +1,7 @@
 import { uniqBy } from "es-toolkit"
 import type { SearchResult } from "../model.ts"
 import type { Searchable } from "../source.ts"
+import type { StreamedSearchable } from "../streamedSource.ts"
 
 /** Something that a search can find, with the words that people know it by. */
 export interface Candidate {
@@ -12,43 +13,53 @@ export interface Candidate {
   commitId: string | null
 }
 
-export function listCandidates(searchable: Omit<Searchable, "findStoryPicture">): Candidate[] {
+/** Lists everything that a search can find, one by one, because a project can have more stories than fit into memory. */
+export async function* listCandidates(
+  searchable: Omit<StreamedSearchable, "findStoryPicture">
+): AsyncGenerator<Candidate, void> {
   const { projects, teams, runs, components, stories } = searchable
 
-  return [
-    ...projects.map((found): Candidate => ({
-      result: { kind: "projects", ...found },
-      name: found.project.name,
-      details: [found.project.repository ?? ""],
-      commitId: null
-    })),
-    ...teams.map((team): Candidate => ({
-      result: { kind: "teams", team },
-      name: team.name ?? "",
-      details: [],
-      commitId: null
-    })),
-    ...listPullRequests(runs),
-    ...uniqBy(runs, ({ id, commit }) => commit.id ?? id).map((run): Candidate => ({
-      result: { kind: "commits", run },
-      name: run.commit.title,
-      // A branch with a pull request finds that instead.
-      details: [run.author?.name ?? "", run.pullRequest ? "" : run.branch],
-      commitId: run.commit.id
-    })),
-    ...components.map(({ id, kind, name, picture, storyCount }): Candidate => ({
+  yield* projects.map((found): Candidate => ({
+    result: { kind: "projects", ...found },
+    name: found.project.name,
+    details: [found.project.repository ?? ""],
+    commitId: null
+  }))
+
+  yield* teams.map((team): Candidate => ({
+    result: { kind: "teams", team },
+    name: team.name ?? "",
+    details: [],
+    commitId: null
+  }))
+
+  yield* listPullRequests(runs)
+
+  yield* uniqBy(runs, ({ id, commit }) => commit.id ?? id).map((run): Candidate => ({
+    result: { kind: "commits", run },
+    name: run.commit.title,
+    // A branch with a pull request finds that instead.
+    details: [run.author?.name ?? "", run.pullRequest ? "" : run.branch],
+    commitId: run.commit.id
+  }))
+
+  for await (const { id, kind, name, picture, storyCount } of components) {
+    yield {
       result: { kind: "components", component: { id, kind, name, picture, storyCount } },
       name,
       details: [],
       commitId: null
-    })),
-    ...stories.map((story): Candidate => ({
+    }
+  }
+
+  for await (const story of stories) {
+    yield {
       result: { kind: "stories", story, picture: null },
       name: `${story.component.name} ${story.name}`,
       details: [],
       commitId: null
-    }))
-  ]
+    }
+  }
 }
 
 /** A pull request shows what its newest run does. */

@@ -38,10 +38,11 @@ import {
 import { SEARCH_KINDS } from "./search/kinds.ts"
 import { search } from "./search/search.ts"
 import { sendProblem } from "./sendProblem.ts"
-import type { ReviewSource } from "./source.ts"
+import type { StreamedSource } from "./streamedSource.ts"
+import { streamJson } from "./streamJson.ts"
 
 /** Answers one request from the review app. It works wherever `Request` and `Response` exist, so tests can call it too. */
-export async function handleReviewRequest(source: ReviewSource, request: Request): Promise<Response> {
+export async function handleReviewRequest(source: StreamedSource, request: Request): Promise<Response> {
   const { pathname, searchParams } = new URL(request.url)
   const path = pathname.split("/").slice(2).map(decodeURIComponent)
   const readBody = async <T>(schema: z.ZodType<T>) => schema.parse(await request.json().catch(() => null))
@@ -232,7 +233,7 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 
         return done(source.setFlaky(id, storyIds, isFlaky))
       })
-      .with(["GET", "components"], async () => Response.json(await source.listComponents()))
+      .with(["GET", "components"], async () => streamJson(await source.listComponents()))
       .with(["GET", "components", P.string], async ([, , id]) => jsonOrMissing(await source.loadComponent(id)))
       .with(["GET", "accessibility"], async () => Response.json(await source.loadAccessibility()))
       .with(["GET", "notifications"], async () => Response.json(await source.listNotices(searchParams.get("after"))))
@@ -302,7 +303,7 @@ export async function handleReviewRequest(source: ReviewSource, request: Request
 }
 
 /** The next page is in the `link` header, so that the answer is a list of runs either way. */
-async function sendFoundRuns(source: ReviewSource, url: string): Promise<Response> {
+async function sendFoundRuns(source: StreamedSource, url: string): Promise<Response> {
   const { searchParams } = new URL(url)
   const search = runSearchSchema.parse({ ...Object.fromEntries(searchParams), state: searchParams.getAll("state") })
   const { state, ...rest } = search
@@ -323,8 +324,8 @@ async function done(work: Promise<void>): Promise<Response> {
   return Response.json({})
 }
 
-function jsonOrMissing<Input>(value: Input | null): Response {
-  return value ? Response.json(value) : sendProblem(404, "It doesn’t exist.")
+async function jsonOrMissing<Input extends object>(value: Input | null): Promise<Response> {
+  return value ? streamJson(value) : sendProblem(404, "It doesn’t exist.")
 }
 
 function sendPicture(bytes: Uint8Array | null, type = "image/png"): Response {

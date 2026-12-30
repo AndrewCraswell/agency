@@ -7,7 +7,7 @@ import { initTestRepository } from "@better-apps/refracto/fixtures/gitRepository
 import { createTemporaryFolder } from "@better-apps/refracto/fixtures/temporaryFolder"
 import { runOrFail } from "@better-apps/refracto/project/processes"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
-import type { ReviewSource } from "@better-apps/refracto/review/source"
+import type { StreamedSource } from "@better-apps/refracto/review/streamedSource"
 import { CONNECTIONS_HEADER, type TerminalProblem } from "@better-apps/refracto/review/terminalSignIn"
 import { onTestFinished, vi } from "vite-plus/test"
 import { z } from "zod"
@@ -45,7 +45,7 @@ interface FakeDashboard {
   /** What else a project answers, by the address that asks. */
   answers: Map<string, FakeAnswer>
   /** Answers everything about the project "Shop" the way the real server does. */
-  source: ReviewSource | null
+  source: StreamedSource | null
 }
 
 type Answer = Readonly<Record<string, number | string | readonly object[] | readonly string[]>> | readonly object[]

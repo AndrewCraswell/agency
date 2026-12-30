@@ -35,7 +35,7 @@ export interface ManualRunsPlace {
   repository: string
   host: Pick<RepositoryHost, "address" | "name" | "proposals" | "repositories" | "workflowRuns">
   access: Pick<ProjectAccess, "canReview">
-  runs: Pick<RunStore, "loadRun"> & { started: StartedRunStore }
+  runs: Pick<RunStore, "openRun"> & { started: StartedRunStore }
   /** Says what this person may learn about someone who wrote a commit. */
   describeAuthor(this: void, author: Author): Promise<Person>
 }
@@ -145,7 +145,7 @@ export function manualRuns(place: ManualRunsPlace, reviewer: Reviewer): ManualRu
     },
     async runAgain(runId) {
       const { workflows, repositories } = await open()
-      const known = (await runs.loadRun(runId)) ?? (await runs.started.load(runId))
+      const known = (await runs.openRun(runId)) ?? (await runs.started.load(runId))
 
       if (!known) {
         throw new NotStartedError("This run isn’t here anymore.")

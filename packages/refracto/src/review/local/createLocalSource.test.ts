@@ -12,9 +12,12 @@ import { memoryObjects } from "../../fixtures/memoryObjects.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { capturedOutcome, contrast, createResult, createRun } from "../../fixtures/results.ts"
 import { createTemporaryFolder } from "../../fixtures/temporaryFolder.ts"
+import { wholeSource } from "../../fixtures/wholeSource.ts"
 import { changeSlices } from "../../slicedRun.ts"
 import { NotImplementedError } from "../notImplemented.ts"
 import { createLocalSource, type LocalSourceOptions } from "./createLocalSource.ts"
+
+const openSource = (options: LocalSourceOptions) => wholeSource(createLocalSource(options))
 
 /** Opens a project with one saved run. Unless a test says otherwise, the run's own branch is checked out. */
 async function openRun(run: RunRecord, checkout: Checkout = run, mostRuns?: number) {
@@ -23,7 +26,7 @@ async function openRun(run: RunRecord, checkout: Checkout = run, mostRuns?: numb
   const blobs = localFolder(path.join(folder, "images"))
   await records.saveRun(run)
 
-  const source = createLocalSource({
+  const source = openSource({
     project: "shop",
     projectDir: folder,
     configFile: null,
@@ -846,7 +849,7 @@ describe("the people to ask for an approval", () => {
     }
 
     const open = (keepApprovers?: LocalSourceOptions["keepApprovers"]) =>
-      createLocalSource({
+      openSource({
         project: "shop",
         projectDir: "shop",
         configFile: null,
@@ -1188,7 +1191,7 @@ describe("opening a run from the cloud", () => {
     await runs.saveRun({ ...run, ...(isMeasured && (await measurePictures(results, blobs))) })
     const read = vi.spyOn(objects, "read")
 
-    const source = createLocalSource({
+    const source = openSource({
       project: "shop",
       projectDir: ".",
       configFile: null,
@@ -1216,8 +1219,10 @@ describe("opening a run from the cloud", () => {
 
   it("reads each picture of an older run once", async () => {
     const theRunItself = 1
+    // The preview has four changes. The list looks again for what it missed, because a picture can come back.
+    const missingInPreview = 2
 
-    expect(await countReads(40, { isMeasured: false })).toBe(theRunItself + 80)
+    expect(await countReads(40, { isMeasured: false })).toBe(theRunItself + 80 + missingInPreview)
   })
 })
 

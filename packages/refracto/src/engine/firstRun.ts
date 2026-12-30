@@ -1,4 +1,5 @@
 import type { RunRecord, StoryOutcome } from "../contracts/runRecord.ts"
+import type { Gatherer } from "../slicedRun.ts"
 
 /**
  * Whether nothing was approved before this run, here or in an earlier environment. It can't make anything worse, so what
@@ -10,6 +11,22 @@ export function isFirstRun({ onlyStories, results }: Pick<RunRecord, "onlyStorie
     results.length > 0 &&
     results.every(({ baseline, outcome }) => baseline === null && !hasEarlierBaseline(outcome))
   )
+}
+
+/** The same for a run that comes in slices. */
+export function gatherFirstRun(): Gatherer<boolean> {
+  let isFirst = false
+  let isLater = false
+
+  return {
+    add(slice) {
+      if (slice.results.length > 0) {
+        isFirst ||= isFirstRun(slice)
+        isLater ||= !isFirstRun(slice)
+      }
+    },
+    finish: () => isFirst && !isLater
+  }
 }
 
 function hasEarlierBaseline(outcome: StoryOutcome): boolean {

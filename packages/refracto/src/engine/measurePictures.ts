@@ -1,6 +1,7 @@
-import { isString, limitAsync } from "es-toolkit"
+import { limitAsync } from "es-toolkit"
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import { listPictures } from "../listPictures.ts"
 import { PNG_HEADER_BYTES, readPngSize } from "../pngSize.ts"
 
 /** A computer can only have so many files open. */
@@ -29,20 +30,4 @@ export async function measurePictures(
     ),
     missingPictures: measured.flatMap(({ hash, size }) => (size ? [] : [hash]))
   }
-}
-
-function listPictures({ baseline, outcome }: StoryResult): string[] {
-  const visual = outcome.status === "captured" ? outcome.visual : null
-
-  const previous = visual?.status === "new" ? visual.previous : null
-
-  return [
-    baseline?.image,
-    baseline?.ignored?.image,
-    outcome.status === "failed" ? outcome.image : visual?.image,
-    outcome.status === "captured" ? outcome.ignored?.image : null,
-    visual?.status === "changed" ? visual.baseline : null,
-    previous?.image,
-    previous?.ignored?.image
-  ].filter((hash) => isString(hash))
 }

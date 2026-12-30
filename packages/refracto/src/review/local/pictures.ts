@@ -13,6 +13,9 @@ export interface PictureFinder {
   learnSizes(this: void, run: Pick<RunRecord, "missingPictures" | "pictureSizes">): void
 }
 
+/** Enough for what one page shows. A large run has more pictures than fit into memory, and reading a size again is quick. */
+const MOST_SIZES = 20_000
+
 type Size = Pick<Picture, "height" | "width">
 
 /** The addresses of the pictures start with `address`. */
@@ -22,12 +25,21 @@ export function createPictureFinder(blobs: BlobStore, address = ""): PictureFind
   /** A review asks for some pictures more than once at the same time. */
   const reading = new Map<string, Promise<Size | null>>()
 
+  function learn(hash: string, size: Size | null) {
+    sizes.set(hash, size)
+
+    if (sizes.size > MOST_SIZES) {
+      const [oldest] = sizes.keys()
+      sizes.delete(oldest!)
+    }
+  }
+
   async function readSize(hash: string): Promise<Size | null> {
     try {
       const size = readPngSize(await blobs.read(hash, PNG_HEADER_BYTES))
 
       if (size) {
-        sizes.set(hash, size)
+        learn(hash, size)
       }
 
       return size
@@ -66,12 +78,12 @@ export function createPictureFinder(blobs: BlobStore, address = ""): PictureFind
     },
     learnSizes({ missingPictures = [], pictureSizes = {} }) {
       for (const [hash, [width, height]] of Object.entries(pictureSizes)) {
-        sizes.set(hash, { width, height })
+        learn(hash, { width, height })
       }
 
       // Another run can have found the picture.
       for (const hash of missingPictures.filter((missing) => !sizes.has(missing))) {
-        sizes.set(hash, null)
+        learn(hash, null)
       }
     }
   }

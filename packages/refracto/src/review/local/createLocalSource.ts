@@ -1,9 +1,10 @@
 import path from "node:path"
-import { filterAsync, omit, once, orderBy, pick, uniq } from "es-toolkit"
+import { filterAsync, memoize, omit, orderBy, pick, uniq } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../../checks.ts"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
 import type { Author, RunRecord } from "../../contracts/runRecord.ts"
+import type { SlicedRun } from "../../contracts/slicedRun.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
 import { DecisionRefusedError } from "../../decisionRefused.ts"
 import {
@@ -17,8 +18,8 @@ import {
 } from "../../engine/answers.ts"
 import { readBlob } from "../../engine/blobs.ts"
 import {
-  applyDecisions,
   holdsBackApprovals,
+  isLeftOpen,
   saveDecisions,
   saveFlakyMark,
   saveReview,
@@ -26,20 +27,20 @@ import {
   type Checkout,
   type ReviewDecision
 } from "../../engine/decisions.ts"
-import { isFirstRun } from "../../engine/firstRun.ts"
-import { passes, summarizeRun } from "../../engine/gate.ts"
+import { gatherFirstRun } from "../../engine/firstRun.ts"
+import { allPass } from "../../engine/gate.ts"
 import { rehearse } from "../../engine/rehearse.ts"
 import { createRunId } from "../../engine/runParts.ts"
-import { sliceRun } from "../../slicedRun.ts"
+import { changeSlices, everySlice, gather, gatherAll, headOf, readSlices, someSlice } from "../../slicedRun.ts"
 import type { BriefStore, RunBrief } from "../briefStore.ts"
 import { ClosedRunError } from "../closedRunError.ts"
 import type { CommentStore, DiscussedRun } from "../commentStore.ts"
 import type {
   Approver,
+  ComponentSummary,
   Conversation,
   Person,
   ReviewSubmission,
-  RunDetails,
   RunOutcome,
   RunStorybook,
   RunSummary
@@ -48,22 +49,24 @@ import { notImplemented } from "../notImplemented.ts"
 import { findProjects } from "../projects.ts"
 import { ReplacedRunError } from "../replacedRunError.ts"
 import type { AskedReviewer, ReviewedRun, ReviewerStore } from "../reviewerStore.ts"
-import type { ReviewSource, SavedRun } from "../source.ts"
+import type { StreamedRecord, StreamedRun, StreamedSavedRun, StreamedSource } from "../streamedSource.ts"
+import { ListedByKey, relist, type Listed } from "../streamJson.ts"
 import { pickView, toApprovedState } from "./briefRun.ts"
 import { briefsOf } from "./briefsOf.ts"
 import { countByWeek, describeProblems, pickFeatured } from "./describeAccessibility.ts"
-import { describeComponent, groupByComponent, listComponents } from "./describeComponents.ts"
-import { describeOwnProject } from "./describeOwnProject.ts"
+import { findChange } from "./describeChanges.ts"
+import { describeComponent, listComponents } from "./describeComponents.ts"
+import { choosePictures, describeOwnProject } from "./describeOwnProject.ts"
 import { describePerson } from "./describePerson.ts"
-import { describeProjectModes } from "./describeProjectModes.ts"
+import { describeProjectModes, gatherExample, gatherModes } from "./describeProjectModes.ts"
 import type { Reviewing } from "./describeReviewers.ts"
 import { describeReviewNote } from "./describeReviewNote.ts"
-import { describeRun, summarizeForReview, summarizeView, titleOf } from "./describeRun.ts"
+import { describeRun, gatherView, summarizeForReview, summarizeView, titleOf } from "./describeRun.ts"
 import { describeStartedRun, isCapturing, isRecent, LONGEST_RUN_MS } from "./describeStartedRun.ts"
 import { describeStories } from "./describeStories.ts"
-import { describeStory } from "./describeStory.ts"
 import { findReplacedRuns, isUnanswered, listWaitingRuns } from "./findReplacedRuns.ts"
 import { findRuns, matches } from "./findRuns.ts"
+import { gatherCounts } from "./gatherCounts.ts"
 import { findMainRun, findNewestOnMain, listBriefs } from "./listBriefs.ts"
 import { listPastApprovers } from "./listPastApprovers.ts"
 import { createPictureFinder } from "./pictures.ts"
@@ -82,9 +85,6 @@ const NEWER_AT_ONCE = 10
 
 /** How many approved changes the page of a component shows. */
 const MOST_VERSIONS = 20
-
-/** For a list that only shows what the components look like. */
-const NO_NEWS = { inReview: new Set<string>(), changeDates: new Map<string, string>() }
 
 /** More than a team captures at the same time. */
 const MOST_STARTED_RUNS = 20
@@ -130,22 +130,25 @@ interface ReviewerChange {
 }
 
 /** Shows and reviews saved runs. */
-export function createLocalSource(options: LocalSourceOptions): ReviewSource {
+export function createLocalSource(options: LocalSourceOptions): StreamedSource {
   const { project, address, projectDir, blobs, records, mostRuns = MANY_RUNS, readCheckout, findStorybook } = options
   const { comments, correctRuns = async () => false, reviewers } = options
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
   const { find: findPicture, learnSizes } = createPictureFinder(blobs, address)
 
+  /** Whoever reads a slice also gets the sizes of its pictures. */
+  const learnFrom = (run: SlicedRun): SlicedRun =>
+    changeSlices(run, (slice) => {
+      learnSizes(slice)
+
+      return slice
+    })
+
   const briefs =
     options.briefs ??
     briefsOf({
       findPicture,
-      async list(limit, filter) {
-        const runs = await records.listRuns(limit, filter)
-        runs.forEach(learnSizes)
-
-        return runs
-      }
+      list: async (limit, filter) => (await records.openRuns(limit, filter)).map(learnFrom)
     })
 
   const listNewest = () => listBriefs(briefs, mostRuns)
@@ -157,13 +160,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   const isRunId = (id: string) => /^[\w-]+$/.test(id)
 
   const findRun = async (id: string) => {
-    const run = isRunId(id) ? await records.loadRun(id) : null
+    const run = isRunId(id) ? await records.openRun(id) : null
 
-    if (run) {
-      learnSizes(run)
-    }
-
-    return run
+    return run && learnFrom(run)
   }
 
   const findRunToChange = async (id: string) => {
@@ -177,7 +176,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   }
 
   /** Who can review each run, by its ID. It asks once for all of them. */
-  async function readReviewing(runs: readonly Omit<ReviewedRun, "results">[]): Promise<ReadonlyMap<string, Reviewing>> {
+  async function readReviewing(runs: readonly ReviewedRun[]): Promise<ReadonlyMap<string, Reviewing>> {
     if (!reviewers || runs.length === 0) {
       return new Map()
     }
@@ -189,18 +188,37 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   }
 
   /** The run as this person has to review it. */
-  const showMine = (run: RunRecord) => (reviewers ? showOwnDecisions(run, reviewers.myId) : run)
+  const showMine = async (run: SlicedRun) => (reviewers ? showOwnDecisions(run, reviewers.myId) : run)
 
   /** What this person decided themself. Null where a run only has one answer, which is then everyone's. */
-  function findMine({ answers = [], review }: RunRecord): SavedRun["mine"] {
+  function findMine(run: SlicedRun): StreamedSavedRun["mine"] {
+    const { answers = [], review } = headOf(run)
     // They reviewed it before several people could.
     const isOlder = answers.length === 0 && review !== null && review.reviewer?.email === options.me?.email
 
-    return !reviewers || isOlder ? null : (answers.find(({ personId }) => personId === reviewers.myId)?.decisions ?? {})
+    if (!reviewers || isOlder) {
+      return null
+    }
+
+    const { myId } = reviewers
+
+    return new ListedByKey(
+      relistSlices(run, (slice) =>
+        Object.entries(slice.answers?.find(({ personId }) => personId === myId)?.decisions ?? {})
+      )
+    )
   }
 
-  const summarize = async (run: RunRecord, reviewing?: Reviewing) =>
-    summarizeForReview(showMine(run), me, findPicture, reviewing ?? (await readReviewing([run])).get(run.id))
+  async function summarize(run: SlicedRun, reviewing?: Reviewing) {
+    const head = headOf(run)
+
+    return summarizeForReview(
+      await showMine(run),
+      me,
+      findPicture,
+      reviewing ?? (await readReviewing([head])).get(head.id)
+    )
+  }
 
   async function describeStorybook(
     run: Pick<RunRecord, "id" | "branch">,
@@ -217,7 +235,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return started?.isUploadingStorybook && isRecent(started) ? { state: "uploading" } : storybook
   }
 
-  async function loadStartedRun(id: string): Promise<RunDetails | null> {
+  async function loadStartedRun(id: string): Promise<StreamedRun | null> {
     const run = isRunId(id) ? await records.started?.load(id) : null
 
     return run ? { ...describeStartedRun(run), storybook: await describeStorybook(run, run) } : null
@@ -264,7 +282,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   }
 
   /** Reads the run that shows the project as it is now. An approval that waits for someone else doesn't count yet. */
-  async function loadMainRun(runs: readonly RunBrief[]): Promise<RunRecord | null> {
+  async function loadMainRun(runs: readonly RunBrief[]): Promise<SlicedRun | null> {
     const main = await findMainRun(briefs, runs)
     const run = main ? await findRun(main.id) : null
 
@@ -273,57 +291,49 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
   const listWaitingIds = (runs: readonly RunBrief[]) => listWaitingRuns(runs).map(({ id }) => id)
 
-  async function listAllComponents(runs: readonly RunBrief[], main: RunRecord | null) {
+  /** Lists what the project has now. Without `runs`, nobody needs to know what they say about each component. */
+  async function listAllComponents(
+    main: SlicedRun | null,
+    runs: readonly RunBrief[] | null
+  ): Promise<Listed<ComponentSummary>> {
     if (!main) {
       return []
     }
 
-    const [waiting, changeDates] = await Promise.all([
-      briefs.listWaiting(listWaitingIds(runs)),
-      briefs.findChangeDates(Object.keys(groupByComponent(main)))
-    ])
+    const waiting = runs ? await briefs.listWaiting(listWaitingIds(runs)) : []
 
-    return listComponents(
-      main,
-      { inReview: new Set(waiting.map(({ componentId }) => componentId)), changeDates },
-      findPicture
-    )
+    const news = {
+      inReview: new Set(waiting.map(({ componentId }) => componentId)),
+      findChangeDates: runs ? briefs.findChangeDates : async () => new Map<string, string>()
+    }
+
+    return relist(() => listComponents(main, news, findPicture))
   }
 
   /** How many issues were open at the end of each week. It looks further back than the list of runs. */
   const countOpenByWeek = () =>
     countByWeek(new Date(), (end) => findNewestOnMain(briefs, createRunId(new Date(end.getTime() + 1))))
 
-  /** What a list of projects shows. It reads only one whole run. */
-  async function describeProject() {
-    const newest = await listNewest()
-    const [runs, main] = await Promise.all([describeRuns(newest), loadMainRun(newest)])
-    const components = main ? await listComponents(main, NO_NEWS, findPicture) : []
+  /** What a list of projects shows. It reads only one run with its results. */
+  async function describeProject(runs: readonly RunSummary[], main: SlicedRun | null) {
+    const pictures = choosePictures()
 
-    return describeOwnProject({ name: project, storyCount: countStories(main), runs, components })
-  }
-
-  /** Everything that a search can find. It reads only one whole run. */
-  async function describeEverything() {
-    const newest = await listNewest()
-    const main = await loadMainRun(newest)
-
-    const [runs, components, waiting] = await Promise.all([
-      describeRuns(newest),
-      listAllComponents(newest, main),
-      briefs.listWaitingStories(listWaitingIds(newest))
-    ])
-
-    return {
-      runs,
-      components,
-      stories: describeStories(main, waiting, findPicture),
-      own: describeOwnProject({ name: project, storyCount: countStories(main), runs, components })
+    for await (const component of await listAllComponents(main, null)) {
+      pictures.add(component)
     }
+
+    const counts = main && (await gather(main, gatherCounts()))
+
+    return describeOwnProject({
+      name: project,
+      storyCount: counts?.storyCount ?? 0,
+      runs,
+      pictures: pictures.finish()
+    })
   }
 
   /** The newest run of the same branch, when it replaced this one. A run of named stories is only about those, so it stays. */
-  async function findReplacement(run: RunRecord, outcome: RunOutcome): Promise<string | null> {
+  async function findReplacement(run: Omit<RunRecord, "results">, outcome: RunOutcome): Promise<string | null> {
     if (!isUnanswered({ outcome }) || run.onlyStories) {
       return null
     }
@@ -352,21 +362,22 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     }
   }
 
-  async function loadRun(id: string): Promise<RunDetails | null> {
+  async function loadRun(id: string): Promise<StreamedRun | null> {
     const run = await findRun(id)
 
     if (!run) {
       return loadStartedRun(id)
     }
 
-    const reviewing = (await readReviewing([run])).get(run.id)
+    const head = headOf(run)
+    const reviewing = (await readReviewing([head])).get(head.id)
 
     const [details, storybook] = await Promise.all([
-      describeRun(showMine(run), me, findPicture, reviewing),
-      describeStorybook(run)
+      describeRun(await showMine(run), me, findPicture, reviewing),
+      describeStorybook(head)
     ])
 
-    const replacedBy = await findReplacement(run, details.outcome)
+    const replacedBy = await findReplacement(head, details.outcome)
 
     return { ...details, ...(replacedBy && { outcome: "replaced" }), replacedBy, storybook }
   }
@@ -377,7 +388,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     const newest = id && (await findRun(id))
 
     if (newest) {
-      throw new ReplacedRunError(titleOf(newest))
+      throw new ReplacedRunError(titleOf(headOf(newest)))
     }
 
     if (run.isClosed) {
@@ -386,12 +397,12 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   }
 
   /** The notes of a run's reviews, the oldest first. */
-  async function listNotes(run: RunRecord): Promise<readonly Conversation[]> {
-    const early = (run.earlyApprovals ?? []).flatMap((approval, index) =>
+  async function listNotes(run: SlicedRun): Promise<readonly Conversation[]> {
+    const { answers = [], earlyApprovals = [], review } = headOf(run)
+
+    const early = earlyApprovals.flatMap((approval, index) =>
       describeReviewNote(approval, { id: `approval-${index + 1}`, me, verdict: "approved" })
     )
-
-    const { answers = [], review } = run
 
     const answered = answers.flatMap((answer) =>
       describeReviewNote(answer, { id: `review-${answer.personId}`, me, verdict: answer.verdict })
@@ -414,16 +425,20 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     return reviewing ? { personId: reviewing.myId, asked: reviewing.asked } : null
   }
 
-  const listComments = async (run: RunRecord) => (await comments?.list(await discuss(run))) ?? []
+  const listComments = async (run: SlicedRun) => (await comments?.list(await discuss(run))) ?? []
 
   /**
    * Saves a change that isn't an approval. It can still be all that a run waited for, and is then refused while a comment
    * blocks the run.
    */
-  async function changeUnlessBlocked(run: RunRecord, change: (store: RecordStore) => Promise<RunRecord>) {
+  async function changeUnlessBlocked(run: SlicedRun, change: (store: RecordStore) => Promise<SlicedRun>) {
     const isBlocked = (await listComments(run)).some(isBlockingNow)
 
-    if (isBlocked && !summarizeRun(run).passed && summarizeRun(await rehearse(records, run, change)).passed) {
+    if (
+      isBlocked &&
+      !(await everySlice(run, allPass)) &&
+      (await everySlice(await rehearse(records, run, change), allPass))
+    ) {
       throw new DecisionRefusedError(BLOCKED)
     }
 
@@ -433,23 +448,24 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
   /** Changes who reviews a run. When it waited only for someone who doesn't have to answer anymore, its approvals count now. */
   async function changeReviewers(
     runId: string,
-    change: (run: RunRecord, asked: readonly AskedReviewer[], store: ReviewerStore) => Promise<ReviewerChange>
+    change: (run: SlicedRun, asked: readonly AskedReviewer[], store: ReviewerStore) => Promise<ReviewerChange>
   ) {
     if (!reviewers) {
       return notImplemented("reviewers")
     }
 
     const run = await findRunToChange(runId)
+    const head = headOf(run)
     const { outcome } = await summarize(run)
-    await refuseOutdated(run, outcome)
+    await refuseOutdated(head, outcome)
 
     if (outcome !== "review") {
       throw new DecisionRefusedError("Nobody has to review this run anymore, so its reviewers stay as they are.")
     }
 
-    const asked = (await reviewers.list([run])).get(run.id) ?? []
+    const asked = (await reviewers.list([head])).get(head.id) ?? []
     const { next, save } = await change(run, asked, reviewers)
-    const settled = await settle(sliceRun(run), next)
+    const settled = await settle(run, next)
 
     if (settled === "approved") {
       await reviewers.checkApprover()
@@ -457,25 +473,25 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
     // This can be refused, and the run then still waits for the same people.
     if (settled !== "waiting") {
-      const checkout = await readCheckout(run)
-      await changeUnlessBlocked(run, (store) => saveSettled(store, run, checkout, next))
+      const checkout = await readCheckout(head)
+      await changeUnlessBlocked(run, (store) => saveSettled(store, head, checkout, next))
     }
 
     await save()
   }
 
-  async function discuss(run: RunRecord): Promise<DiscussedRun> {
-    const describe = once(() => describeRun(run, me, findPicture))
-    const findChange = async (changeId: string) => (await describe()).changes.find(({ id }) => id === changeId)
+  async function discuss(run: SlicedRun): Promise<DiscussedRun> {
+    // Many comments can be about the same story.
+    const find = memoize((changeId: string) => findChange(run, changeId, findPicture))
 
     return {
-      record: run,
+      record: headOf(run),
       notes: await listNotes(run),
       async findShot({ changeId, shotId }) {
-        return (await findChange(changeId))?.shots.find(({ id }) => id === shotId) ?? null
+        return (await find(changeId))?.shots.find(({ id }) => id === shotId) ?? null
       },
       async nameStory({ changeId }) {
-        const change = await findChange(changeId)
+        const change = await find(changeId)
 
         return change ? `${change.title} ${change.subtitle}` : null
       }
@@ -492,7 +508,9 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
   return {
     async listProjects(text) {
-      const projects = findProjects([await describeProject()], text)
+      const newest = await listNewest()
+      const [runs, main] = await Promise.all([describeRuns(newest), loadMainRun(newest)])
+      const projects = findProjects([await describeProject(runs, main)], text)
 
       return [{ id: "local", name: null, canCreate: true, teams: [], projects }]
     },
@@ -545,30 +563,43 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     updateProject: async () => notImplemented("projectDetails"),
     async loadProject() {
       const run = await loadMainRun(await listNewest())
-      const results = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []
+      const head = run && headOf(run)
+
+      const example = gatherExample()
+      const counts = gatherCounts()
+      const modes = head ? gatherModes(head) : null
+
+      if (run && modes) {
+        await gatherAll(run, [counts, example, modes])
+      }
 
       return {
         name: project,
         me,
-        storyCount: countStories(run),
-        screenshotCount: results.length,
-        componentCount: new Set(results.map((result) => describeStory(result).id)).size,
-        modes: run ? await describeProjectModes(run, findPicture) : [],
+        ...counts.finish(),
+        modes: head && modes ? await describeProjectModes(head, modes.finish(), example.finish(), findPicture) : [],
         folder: path.resolve(projectDir),
         configFile: options.configFile,
-        mainRunId: run?.id ?? null,
-        storybook: run ? await describeStorybook(run) : { state: "missing" }
+        mainRunId: head?.id ?? null,
+        storybook: head ? await describeStorybook(head) : { state: "missing" }
       }
     },
     async loadSearchable() {
-      const { runs, components, stories, own } = await describeEverything()
+      const newest = await listNewest()
+      const main = await loadMainRun(newest)
+
+      const [runs, components, waiting] = await Promise.all([
+        describeRuns(newest),
+        listAllComponents(main, newest),
+        briefs.listWaitingStories(listWaitingIds(newest))
+      ])
 
       return {
-        projects: [{ project: own, teams: [], organization: null }],
+        projects: [{ project: await describeProject(runs, main), teams: [], organization: null }],
         teams: [],
         runs,
         components,
-        ...stories
+        ...describeStories(main, waiting, findPicture)
       }
     },
     listRuns,
@@ -609,7 +640,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
       const capturing = await filterAsync(
         started.filter((run) => !read.has(run.id) && isCapturing(run) && matches(run, search)),
-        async ({ id }) => (await records.loadRun(id)) === null
+        async ({ id }) => (await records.openRun(id)) === null
       )
 
       return { ...found, runs: [...capturing.map(describeStartedRun), ...found.runs] }
@@ -620,7 +651,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return (
         details && {
           // Who said what is in the list of reviewers. The rest is only for taking an answer back.
-          run: run && omit(showMine(run), ["answers", "beforeReview"]),
+          run: run && streamRecord(await showMine(run)),
           mine: run && findMine(run),
           outcome: details.outcome,
           replacedBy: details.replacedBy,
@@ -631,7 +662,7 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     async listComponents() {
       const newest = await listNewest()
 
-      return listAllComponents(newest, await loadMainRun(newest))
+      return listAllComponents(await loadMainRun(newest), newest)
     },
     async loadComponent(id) {
       const newest = await listNewest()
@@ -729,45 +760,47 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     },
     async submitReview(runId, submission) {
       const run = await findRunToChange(runId)
+      const head = headOf(run)
       const { outcome } = await summarize(run)
       // Someone else can have answered since the page opened, and a second answer would be just as outdated.
-      await refuseOutdated(run, outcome === "unchanged" ? outcome : "review")
+      await refuseOutdated(head, outcome === "unchanged" ? outcome : "review")
       refuseHeldUp(submission, await listComments(run))
 
       const review = {
         reviewer: options.me,
         submittedAt: new Date().toISOString(),
-        note: submission.note || keptNote(run, { me: options.me, myId: reviewers?.myId })
+        note: submission.note || (await keptNote(run, { me: options.me, myId: reviewers?.myId }))
       }
 
       // Looks for each approved picture itself, because one that a run has the size of can be gone by now.
-      const own = reviewers ? viewRunAs(run, reviewers.myId) : run
+      const own = reviewers ? changeSlices(run, (slice) => viewRunAs(slice, reviewers.myId)) : run
       const decisions = await toDecisions(own, submission, createPictureFinder(blobs, address).find)
-      const [checkout, panel] = await Promise.all([readCheckout(run), readPanel(run)])
+      const [checkout, panel] = await Promise.all([readCheckout(head), readPanel(head)])
       const isWaited = panel?.asked.some(({ isOptional, personId }) => !isOptional && personId !== panel.personId)
 
       // Next to an answer that counts, what this person approves has to wait like everything else.
-      const hasAnswers = run.answers?.some(({ isOpinion, personId }) => !isOpinion || personId === panel?.personId)
+      const hasAnswers = head.answers?.some(({ isOpinion, personId }) => !isOpinion || personId === panel?.personId)
 
-      if (!isWaited && !hasAnswers && leavesOpen(run, submission, decisions)) {
-        await saveDecisions(records, run, decisions, checkout, review)
+      if (!isWaited && !hasAnswers && (await leavesOpen(run, submission, decisions))) {
+        await saveDecisions(records, head, decisions, checkout, review)
       } else if (panel) {
-        await saveAnswer(records, run, decisions, review, checkout, panel)
+        await saveAnswer(records, head, decisions, review, checkout, panel)
       } else {
-        await saveReview(records, run, decisions, review, checkout)
+        await saveReview(records, head, decisions, review, checkout)
       }
     },
     async withdrawReview(runId) {
       const run = await findRunToChange(runId)
+      const head = headOf(run)
       // Without its review, the run would wait again. So the same runs replace it as before the review.
-      await refuseOutdated(run, "review")
-      const [checkout, panel] = await Promise.all([readCheckout(run), readPanel(run)])
+      await refuseOutdated(head, "review")
+      const [checkout, panel] = await Promise.all([readCheckout(head), readPanel(head)])
 
       // Before several people could review a run, it only had one review.
       await changeUnlessBlocked(run, (store) =>
-        panel && run.answers
-          ? takeAnswerBack(store, run, checkout, panel)
-          : takeReviewBack(store, run, options.me, checkout)
+        panel && head.answers
+          ? takeAnswerBack(store, head, checkout, panel)
+          : takeReviewBack(store, head, options.me, checkout)
       )
     },
     findBranches: async () => notImplemented("startRun"),
@@ -788,7 +821,10 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
         return {
           next: [...others, ...personIds.map((personId) => ({ personId, isOptional }))],
-          save: () => store.save(run, { personIds, isOptional })
+          async save() {
+            const { storyCount } = await gather(run, gatherView())
+            await store.save({ ...headOf(run), storyCount }, { personIds, isOptional })
+          }
         }
       })
     },
@@ -796,9 +832,11 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       const personIds = uniq(ids.map(toAccount))
 
       await changeReviewers(runId, async (run, asked, store) => {
+        const head = headOf(run)
+
         for (const personId of personIds) {
           const person = asked.find((candidate) => candidate.personId === personId)
-          const answer = run.answers?.find((candidate) => candidate.personId === personId)
+          const answer = head.answers?.find((candidate) => candidate.personId === personId)
 
           if (answer && answer.verdict !== null) {
             const name = person?.name ?? "This person"
@@ -812,28 +850,28 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
 
         return {
           next: asked.filter(({ personId }) => !personIds.includes(personId)),
-          save: () => store.remove(run, personIds)
+          save: () => store.remove(head, personIds)
         }
       })
     },
     remindReviewer: async () => notImplemented("reviewers"),
     async setFlaky(runId, storyIds, isFlaky) {
       const run = await findRunToChange(runId)
+      const head = headOf(run)
       const { outcome } = await summarize(run)
-      await refuseOutdated(run, outcome)
-      const known = new Set(run.results.map(({ storyId }) => storyId))
-      const unknown = storyIds.find((id) => !known.has(id))
+      await refuseOutdated(head, outcome)
+      const unknown = await findUnknownStory(run, storyIds)
 
-      if (unknown !== undefined) {
+      if (unknown !== null) {
         throw new DecisionRefusedError(`This run has no story called ${unknown}.`)
       }
 
-      const [checkout, panel] = await Promise.all([readCheckout(run), readPanel(run)])
+      const [checkout, panel] = await Promise.all([readCheckout(head), readPanel(head)])
 
       await changeUnlessBlocked(run, (store) =>
         panel
-          ? saveSharedFlakyMark(store, run, { storyIds, isFlaky }, checkout, panel.asked)
-          : saveFlakyMark(store, run, { storyIds, isFlaky }, checkout)
+          ? saveSharedFlakyMark(store, head, { storyIds, isFlaky }, checkout, panel.asked)
+          : saveFlakyMark(store, head, { storyIds, isFlaky }, checkout)
       )
     },
     invite: async () => notImplemented("invitations"),
@@ -877,27 +915,63 @@ function refuseHeldUp({ verdicts }: ReviewSubmission, conversations: readonly Co
  * Whether the first pictures of a project are approved while something in the run still needs work. That isn't the answer to
  * the run yet, and it doesn't hold back the pictures.
  */
-function leavesOpen(run: RunRecord, { verdicts }: ReviewSubmission, decisions: readonly ReviewDecision[]): boolean {
+async function leavesOpen(
+  run: SlicedRun,
+  { verdicts }: ReviewSubmission,
+  decisions: readonly ReviewDecision[]
+): Promise<boolean> {
   const hasRejected = Object.values(verdicts).some((byMode) => Object.values(byMode).includes("rejected"))
 
-  return isFirstRun(run) && !hasRejected && !applyDecisions(run, decisions).run.results.every(passes)
+  return !hasRejected && (await gather(run, gatherFirstRun())) && isLeftOpen(run, decisions)
 }
 
 /** One person can answer in several steps. What they said about a rejected story then stays, until they say something else. */
-function keptNote(run: RunRecord, { me, myId }: { me: Author | null; myId: string | undefined }): string {
-  const mine = run.answers?.find(({ personId }) => personId === myId)
+async function keptNote(
+  run: SlicedRun,
+  { me, myId }: { me: Author | null; myId: string | undefined }
+): Promise<string> {
+  const { answers, review } = headOf(run)
+  const mine = answers?.find(({ personId }) => personId === myId)
 
   if (mine) {
     return mine.verdict === "approved" ? "" : mine.note
   }
 
-  const isOwn = me !== null && run.review?.reviewer?.email === me.email
+  const isOwn = me !== null && review?.reviewer?.email === me.email
 
-  return isOwn && run.review && holdsBackApprovals(run) ? run.review.note : ""
+  return isOwn && review && (await someSlice(run, holdsBackApprovals)) ? review.note : ""
 }
 
-function countStories(run: RunRecord | null): number {
-  const present = run?.results.filter(({ outcome }) => outcome.status !== "removed") ?? []
+/** Finds the first of these stories that the run doesn't have. */
+async function findUnknownStory(run: SlicedRun, storyIds: readonly string[]): Promise<string | null> {
+  const unknown = new Set(storyIds)
 
-  return new Set(present.map(({ storyId }) => storyId)).size
+  for await (const [{ results }] of readSlices(run)) {
+    results.forEach(({ storyId }) => unknown.delete(storyId))
+  }
+
+  const [first] = unknown
+
+  return first ?? null
+}
+
+/** Reads something out of every slice, each time that someone asks for it. */
+const relistSlices = <Item>(run: SlicedRun, find: (slice: RunRecord) => Iterable<Item>) =>
+  relist(async function* () {
+    for await (const [slice] of readSlices(run)) {
+      yield* find(slice)
+    }
+  })
+
+function streamRecord(run: SlicedRun): StreamedRecord {
+  const { pictureSizes, missingPictures, ...head } = omit(headOf(run), ["answers", "beforeReview"])
+
+  return {
+    ...head,
+    results: relistSlices(run, ({ results }) => results),
+    ...(pictureSizes && {
+      pictureSizes: new ListedByKey(relistSlices(run, (slice) => Object.entries(slice.pictureSizes ?? {})))
+    }),
+    ...(missingPictures && { missingPictures: relistSlices(run, (slice) => slice.missingPictures ?? []) })
+  }
 }
