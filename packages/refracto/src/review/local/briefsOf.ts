@@ -1,4 +1,4 @@
-import { orderBy } from "es-toolkit"
+import { maxBy, orderBy } from "es-toolkit"
 import { collect } from "../../collect.ts"
 import type { SlicedRun } from "../../contracts/slicedRun.ts"
 import { headOf } from "../../slicedRun.ts"
@@ -70,6 +70,15 @@ export function briefsOf({ list, findPicture }: Runs): BriefStore {
           return newest ? [[id, newest.at] as const] : []
         })
       ),
-    listApproved: async (componentId, limit) => listApproved(componentId).slice(0, limit)
+    listApproved: async (componentId, limit) => listApproved(componentId).slice(0, limit),
+    countOpenIssues: async (branches, before) =>
+      Promise.all(
+        before.map(async (id) => {
+          const newest = await Promise.all(branches.map((branch) => list(1, { branch, before: id })))
+          const run = maxBy(newest.flat(), (candidate) => Date.parse(headOf(candidate).startedAt))
+
+          return run ? (await briefRun(run, findPicture)).openIssueCount : null
+        })
+      )
   }
 }

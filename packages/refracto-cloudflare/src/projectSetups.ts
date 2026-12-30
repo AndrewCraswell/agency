@@ -219,8 +219,8 @@ export function projectSetups(options: ProjectSetupsOptions): ProjectSetups {
   /** CI saves a run once its Storybook is built, and again with its results. Nothing else about it is known here yet. */
   async function readFirstRun({ id, organizationId }: Project): Promise<FirstRun> {
     const runs = runsIn(projectObjects(objects, { organization: organizationId, project: id }))
-    const [finished, started] = await Promise.all([runs.openRun(), runs.started?.list(1)])
-    const [newest] = started ?? []
+    const [finished, [startedId]] = await Promise.all([runs.openRun(), runs.started.listIds(1)])
+    const newest = startedId === undefined ? null : await runs.started.load(startedId)
     const step = newest ? "pictures" : "pullRequest"
 
     return {

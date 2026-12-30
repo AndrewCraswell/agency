@@ -8,6 +8,7 @@ import { DEFAULT_CHECKS } from "../../checks.ts"
 import type { ImageComparison, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import { saveDecisions, type Checkout } from "../../engine/decisions.ts"
 import { measurePictures } from "../../engine/measurePictures.ts"
+import { createRunId } from "../../engine/runParts.ts"
 import { memoryObjects } from "../../fixtures/memoryObjects.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
 import { capturedOutcome, contrast, createResult, createRun } from "../../fixtures/results.ts"
@@ -133,6 +134,43 @@ describe("showing a saved run", () => {
     expect((await source.listRuns()).map(({ id }) => id)).toEqual(["run-1"])
     expect(await source.loadProject()).toMatchObject({ mainRunId: "run-1", storyCount: 2 })
     expect(await source.loadRun("run-2")).toMatchObject({ id: "run-2" })
+  })
+
+  it("reads only the started runs that have no results yet and belong into the list", async () => {
+    const runs = runsIn(memoryObjects())
+    const load = vi.spyOn(runs.started, "load")
+    const idAt = (minutesAgo: number) => createRunId(new Date(Date.now() - minutesAgo * 60_000))
+    const [capturing, second, first, forgotten] = [1, 2, 3, 4].map(idAt)
+
+    for (const id of [capturing!, second!, first!, forgotten!]) {
+      const { project, branch, commit, title, author } = createRun([])
+      const run = { id, project, branch, commit, title, author, startedAt: new Date().toISOString() }
+      await runs.started.save({ ...run, isUploadingStorybook: false, hasStopped: false })
+    }
+
+    await runs.saveRun({ ...createRun([createResult()]), id: first!, branch: "cards" })
+    await runs.saveRun({ ...createRun([createResult()]), id: second!, branch: "buttons" })
+
+    const source = openSource({
+      project: "shop",
+      projectDir: "",
+      configFile: null,
+      blobs: imagesIn(memoryObjects()),
+      records: { ...memoryRecords(), ...runs },
+      mostRuns: 2,
+      readCheckout: async (run) => run,
+      me: null,
+      findStorybook: async () => ({ state: "missing" })
+    })
+
+    const listed = await source.listRuns()
+
+    expect(listed.map(({ id, outcome }) => [id, outcome])).toEqual([
+      [capturing, "capturing"],
+      [second, "unchanged"],
+      [first, "unchanged"]
+    ])
+    expect(load.mock.calls).toEqual([[capturing]])
   })
 
   it("finds a run only by its ID, and never by a path to it", async () => {

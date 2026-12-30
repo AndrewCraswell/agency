@@ -101,6 +101,51 @@ it("only reads so many new runs in one step, and says where to go on", async () 
   expect((await findIds(12)).ids).toHaveLength(12)
 })
 
+it("counts the open issues at several moments with one question to the database", async () => {
+  const issue = {
+    rule: "label",
+    impact: "serious",
+    help: "",
+    helpUrl: "",
+    tags: [],
+    elements: [],
+    isNew: true
+  } as const
+
+  const withIssues = (count: number): Partial<RunRecord> => ({
+    results: Array.from({ length: count }, (_, index) =>
+      createResult({
+        key: `card--${index}/default`,
+        storyId: `card--${index}`,
+        outcome: {
+          status: "captured",
+          visual: { status: "unchanged", image: "a", unstable: false },
+          accessibility: { status: "checked", reused: false, strict: false, violations: [{ ...issue, elements: [] }] },
+          content: null
+        }
+      })
+    )
+  })
+
+  const { countOpenIssues, database, find } = await openRows([
+    withIssues(1),
+    { ...withIssues(4), branch: "buttons" },
+    { ...withIssues(2), branch: "master" },
+    withIssues(3)
+  ])
+
+  const moments = [idOf(1), idOf(3), idOf(4), idOf(9)]
+  const asked = vi.spyOn(database, "prepare")
+
+  expect(await countOpenIssues(["main", "master"], moments)).toEqual([null, 1, 2, 3])
+
+  // Everything has a row now.
+  asked.mockClear()
+  await countOpenIssues(["main", "master"], moments)
+  expect(asked).toHaveBeenCalledTimes(1)
+  expect((await find(1)).briefs[0]?.openIssueCount).toBe(3)
+})
+
 it("goes from page to page", async () => {
   const { findIds } = await openRows(many(3))
 

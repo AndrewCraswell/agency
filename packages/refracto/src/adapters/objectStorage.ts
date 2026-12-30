@@ -57,6 +57,10 @@ export interface StoredRuns extends RunStore {
   listVersions(this: void, limit: number): Promise<readonly ObjectVersion[]>
   /** Lists saved runs without reading one, the newest first. */
   listFiles(this: void, limit: number, filter?: RunFilter): Promise<readonly RunFile[]>
+  /** Lists only the IDs. With a filter, that takes one request instead of one for each run. */
+  listIds(this: void, limit: number, filter?: RunFilter): Promise<readonly string[]>
+  /** Finds the files of these runs, in the same order. It leaves out the ones that don't exist. */
+  findFiles(this: void, ids: readonly string[]): Promise<readonly RunFile[]>
   /** Opens a run together with the version of its file. */
   readFile(this: void, id: string): Promise<VersionedRun | null>
 }
@@ -107,6 +111,18 @@ export function runsIn(objects: ObjectStore): StoredRuns {
       // In another folder, it isn't the version of the run.
       version: folder === RUNS ? version : null
     }))
+  }
+
+  async function findVersions(names: readonly { name: string; version: string | null }[]): Promise<RunFile[]> {
+    const found = await Promise.all(
+      names.map(async ({ name, version }) => ({
+        id: idIn(name),
+        // The first byte is enough to learn the version.
+        version: version ?? (await objects.read(RUNS + name, 1))?.version
+      }))
+    )
+
+    return found.flatMap(({ id, version }) => (version === undefined ? [] : [{ id, version }]))
   }
 
   async function openRun(id?: string): Promise<SlicedRun | null> {
@@ -171,18 +187,10 @@ export function runsIn(objects: ObjectStore): StoredRuns {
       return versions.length > 0 ? versions : objects.list(STARTED, limit)
     },
     async listFiles(limit, filter) {
-      const names = await listNames(limit, filter)
-
-      const found = await Promise.all(
-        names.map(async ({ name, version }) => ({
-          id: idIn(name),
-          // The first byte is enough to learn the version.
-          version: version ?? (await objects.read(RUNS + name, 1))?.version
-        }))
-      )
-
-      return found.flatMap(({ id, version }) => (version === undefined ? [] : [{ id, version }]))
+      return findVersions(await listNames(limit, filter))
     },
+    listIds: async (limit, filter) => (await listNames(limit, filter)).map(({ name }) => idIn(name)),
+    findFiles: (ids) => findVersions(ids.map((id) => ({ name: nameFor(id), version: null }))),
     async readFile(id) {
       const found = await readSaved(nameFor(id))
 
@@ -214,13 +222,12 @@ function startedRunsIn(objects: ObjectStore): StartedRunStore {
       await objects.write(STARTED + nameFor(run.id), content, { contentType: "application/json" })
     },
     load: (id) => read(STARTED + nameFor(id)),
-    async list(limit, after) {
+    async listIds(limit, after) {
       const found = await objects.list(STARTED, limit)
       // The names of newer runs come first.
       const wanted = after === undefined ? found : found.filter(({ key }) => key < STARTED + nameFor(after))
-      const runs = await Promise.all(wanted.map(({ key }) => read(key)))
 
-      return runs.filter((run) => run !== null)
+      return wanted.map(({ key }) => idIn(key.slice(STARTED.length)))
     }
   }
 }

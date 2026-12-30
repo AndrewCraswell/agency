@@ -114,6 +114,7 @@ it("does the same in what lists show of a run", async () => {
 
     const { find, listApproved } = hideInBriefs({
       find: async () => ({ briefs: [brief], next: null }),
+      countOpenIssues: async () => [],
       listApproved: async () => approved.map((change) => ({ run: name, ...change })),
       listWaiting: async () => [],
       listWaitingStories: async () => [],

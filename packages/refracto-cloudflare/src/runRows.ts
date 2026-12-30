@@ -35,6 +35,9 @@ const PASSED_AT_ONCE = 100
 /** Each file can be large, and a Worker has little time. A list that needs more goes on in another step. */
 const MOST_READ = 10
 
+/** As many names as the storage returns at once. */
+const LISTED_AT_ONCE = 1000
+
 /** A list looks for this many missing pictures again. Usually there are none. */
 const MOST_LOOKED_FOR = 50
 
@@ -47,7 +50,7 @@ const MOST_CHARACTERS = 600_000
 export interface RunRowsOptions {
   projectId: string
   /** The files of the runs. They are always right, and the rows only save reading them. */
-  files: Pick<StoredRuns, "listFiles" | "readFile">
+  files: Pick<StoredRuns, "findFiles" | "listFiles" | "listIds" | "readFile">
   brief(this: void, run: SlicedRun): Promise<BriefedRun>
   /** Whether the storage has a picture now. */
   hasPicture(this: void, hash: string): Promise<boolean>
@@ -212,6 +215,22 @@ export function runRows(database: D1Database) {
       await work
     }
 
+    /** Lists the runs of a branch since the newest one from before `start`, the newest first. */
+    async function listSince(branch: string, start: string): Promise<string[]> {
+      const ids: string[] = []
+      let before: string | undefined
+
+      for (;;) {
+        const found = await files.listIds(LISTED_AT_ONCE, { branch, before })
+        ids.push(...found)
+        before = found.at(-1)
+
+        if (found.length < LISTED_AT_ONCE || before! < start) {
+          return ids
+        }
+      }
+    }
+
     async function renew(id: string): Promise<void> {
       // It can have read the file before the change, so its row would be old.
       await making.get(id)?.catch(() => undefined)
@@ -279,6 +298,30 @@ export function runRows(database: D1Database) {
           .limit(limit)
 
         return found.flatMap(({ run, at, shot }) => (at !== null && shot ? [{ run, at, shot }] : []))
+      },
+      async countOpenIssues(branches, before) {
+        const start = before.toSorted()[0] ?? ""
+
+        const lists = await timed("files", async () =>
+          Promise.all(branches.map(async (branch) => listSince(branch, start)))
+        )
+
+        const newest = lists.flat().toSorted().toReversed()
+        const wanted = before.map((end) => newest.find((id) => id < end) ?? null)
+        const ids = [...new Set(wanted.filter((id) => id !== null))]
+        const listed = await timed("files", () => files.findFiles(ids))
+        let rows = await read(ids, {})
+        const old = listed.filter(({ id, version }) => !canShow(rows.get(id)?.version, version))
+
+        for (const { id } of old) {
+          await timed("newRows", () => make(id))
+        }
+
+        if (old.length > 0) {
+          rows = await read(ids, {})
+        }
+
+        return wanted.map((id) => (id === null ? null : (rows.get(id)?.brief?.openIssueCount ?? null)))
       },
       async find(limit, filter = {}) {
         const { after, before, branch, pullRequest, commit, author } = filter

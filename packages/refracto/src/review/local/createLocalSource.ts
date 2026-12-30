@@ -28,6 +28,7 @@ import {
   type ReviewDecision
 } from "../../engine/decisions.ts"
 import { allPass } from "../../engine/gate.ts"
+import { MAIN_BRANCHES } from "../../engine/mainBranch.ts"
 import { rehearse } from "../../engine/rehearse.ts"
 import { createRunId } from "../../engine/runParts.ts"
 import {
@@ -77,7 +78,7 @@ import { describeStories } from "./describeStories.ts"
 import { findReplacedRuns, isUnanswered, listWaitingRuns } from "./findReplacedRuns.ts"
 import { findRuns, matches } from "./findRuns.ts"
 import { gatherCounts } from "./gatherCounts.ts"
-import { findMainRun, findNewestOnMain, listBriefs } from "./listBriefs.ts"
+import { findMainRun, listBriefs } from "./listBriefs.ts"
 import { listPastApprovers } from "./listPastApprovers.ts"
 import { createPictureFinder } from "./pictures.ts"
 import { showOwnDecisions, viewRunAs } from "./showOwnDecisions.ts"
@@ -98,6 +99,9 @@ const MOST_VERSIONS = 20
 
 /** More than a team captures at the same time. */
 const MOST_STARTED_RUNS = 20
+
+/** Most of the runs that have started lately are finished, so this asks for the names of more than it reads. */
+const MOST_STARTED_NAMES = 200
 
 export interface LocalSourceOptions {
   project: string
@@ -254,9 +258,23 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
   const summarizeAll = (runs: readonly RunBrief[], reviewing?: ReadonlyMap<string, Reviewing>): RunSummary[] =>
     runs.map((run) => summarizeView(run, pickView(run, reviewers?.myId), me, reviewing?.get(run.id)))
 
-  /** Lists the runs that can still take pictures. The names say when each one started, so this doesn't read the others. */
-  const listStarted = async () =>
-    (await records.started?.list(MOST_STARTED_RUNS, createRunId(new Date(Date.now() - LONGEST_RUN_MS)))) ?? []
+  /** Names the runs that can still take pictures. The names say when each one started, so this doesn't read any. */
+  const nameStarted = async () =>
+    (await records.started?.listIds(MOST_STARTED_NAMES, createRunId(new Date(Date.now() - LONGEST_RUN_MS)))) ?? []
+
+  async function readStarted(ids: readonly string[]): Promise<StartedRun[]> {
+    const runs = await Promise.all(ids.slice(0, MOST_STARTED_RUNS).map(async (id) => records.started?.load(id)))
+
+    return runs.flatMap((run) => run ?? [])
+  }
+
+  /** Reads the ones that a list of the newest runs has to add. A full list doesn't go back to before its last run. */
+  function readUnlisted(ids: readonly string[], runs: readonly RunBrief[]): Promise<StartedRun[]> {
+    const listed = new Set(runs.map(({ id }) => id))
+    const start = runs.length < mostRuns ? "" : (runs.at(-1)?.id ?? "")
+
+    return readStarted(ids.filter((id) => id > start && !listed.has(id)))
+  }
 
   /** Without `reviewing`, the runs are right except for who reviews them. */
   function describeList(
@@ -278,15 +296,24 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
   }
 
   async function describeRuns(runs: readonly RunBrief[]) {
-    const [started, reviewing] = await Promise.all([listStarted(), readReviewing(runs)])
+    const [started, reviewing] = await Promise.all([
+      nameStarted().then((ids) => readUnlisted(ids, runs)),
+      readReviewing(runs)
+    ])
 
     return describeList(runs, started, reviewing)
   }
 
   /** Each of these can take a while, so whatever doesn't need the others goes on at the same time. */
   async function listRuns() {
-    const [runs, started] = await Promise.all([listNewest(), listStarted()])
-    const [reviewing, isOutdated] = await Promise.all([readReviewing(runs), correctRuns(describeList(runs, started))])
+    const [runs, ids] = await Promise.all([listNewest(), nameStarted()])
+    const starting = readUnlisted(ids, runs)
+
+    const [reviewing, started, isOutdated] = await Promise.all([
+      readReviewing(runs),
+      starting,
+      starting.then((unlisted) => correctRuns(describeList(runs, unlisted)))
+    ])
 
     return isOutdated ? describeRuns(await listNewest()) : describeList(runs, started, reviewing)
   }
@@ -322,7 +349,12 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
 
   /** How many issues were open at the end of each week. It looks further back than the list of runs. */
   const countOpenByWeek = () =>
-    countByWeek(new Date(), (end) => findNewestOnMain(briefs, createRunId(new Date(end.getTime() + 1))))
+    countByWeek(new Date(), (ends) =>
+      briefs.countOpenIssues(
+        MAIN_BRANCHES,
+        ends.map((end) => createRunId(new Date(end.getTime() + 1)))
+      )
+    )
 
   /** What a list of projects shows. It reads only one run with its results. */
   async function describeProject(runs: readonly RunSummary[], main: SlicedRun | null) {
@@ -646,10 +678,11 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
       })
 
       const isWanted = search.before === undefined && (search.states?.includes("capturing") ?? true)
-      const started = isWanted ? await listStarted() : []
+      const names = isWanted ? await nameStarted() : []
+      const started = await readStarted(names.filter((id) => !read.has(id)))
 
       const capturing = await filterAsync(
-        started.filter((run) => !read.has(run.id) && isCapturing(run) && matches(run, search)),
+        started.filter((run) => isCapturing(run) && matches(run, search)),
         async ({ id }) => (await records.openRun(id)) === null
       )
 
