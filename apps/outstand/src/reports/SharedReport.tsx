@@ -81,13 +81,18 @@ export function SharedReport() {
       </header>
       <article className="mx-auto max-w-4xl rounded-xl bg-card p-6 md:p-12 shadow-sm print:shadow-none print:p-0 wrap-anywhere space-y-9 motion-safe:animate-reveal">
         <div className="flex flex-wrap gap-3 items-baseline justify-between border-b pb-6">
-          <strong className="text-xl">{copy.workspaceName}</strong>
+          <strong className="text-xl border-l-4 pl-3" style={{ borderColor: copy.accent ?? "var(--primary)" }}>
+            {copy.workspaceName}
+          </strong>
           <span>{copy.period}</span>
         </div>
         <section className="space-y-4">
-          <h1 className="text-3xl leading-tight md:text-4xl font-serif">{copy.title}</h1>
+          <h1 className={"text-3xl leading-tight md:text-4xl " + (copy.editorial ? "font-serif" : "font-bold")}>
+            {copy.title}
+          </h1>
           <p className="whitespace-pre-wrap text-base leading-relaxed">{copy.body}</p>
         </section>
+        {!copy.metrics.length && <p>No measurements for {copy.period}.</p>}
         {copy.metrics.length > 0 && (
           <dl className="grid gap-6 grid-cols-2 md:grid-cols-4 bg-secondary text-secondary-foreground rounded-xl p-6 break-inside-avoid">
             {copy.metrics.map((m) => (

@@ -103,6 +103,15 @@ await test("planner keyboard and drag moves both require confirmation and respec
   const page = await desktop(t)
   await page.emulateMedia({ reducedMotion: "reduce" })
   await open(page, "/planner")
+  await button(page, "Skip to content").press("Enter")
+  assert.equal(await page.locator("#workspace-content:focus").count(), 1)
+  const cards = page.locator("[data-slot-card]")
+  const first = cards.first()
+  await first.press("ArrowRight")
+  assert.equal(await first.evaluate((el) => el.closest("[data-planner-day]").contains(document.activeElement)), false)
+  await page.keyboard.press("ArrowLeft")
+  assert.equal(await first.evaluate((el) => el === document.activeElement), true)
+  await capture(page, "02.01-keyboard")
   const card = page.locator('[data-planner-day] button[aria-keyshortcuts="M"]').first()
   const original = await card.getAttribute("aria-label")
   const dialog = page.getByRole("dialog", { name: "Reschedule post" })
@@ -285,6 +294,25 @@ await test("channel media stay independent of the shared carousel when a draft i
   assert.equal(post.gallery.length, 3)
 })
 
+await test("editing a channel follows the preview and preserves custom copy and media search", async (t) => {
+  const p = await desktop(t)
+  await open(p, "/" + views["03.01"].path)
+  await p.getByRole("tab", { name: "LinkedIn", exact: true }).click()
+  await p.getByLabel("LinkedIn caption").fill("A version for LinkedIn")
+  await button(p, "Customize media").click()
+  await p.getByLabel("Find media").fill("cold brew")
+  await capture(p, "03.01-channel")
+  await p.getByLabel("Preview channel").selectOption("X")
+  await p.getByLabel("X caption").fill("x".repeat(281))
+  await p.getByText("Shorten the X version to 280 characters.", { exact: true }).first().waitFor()
+  await capture(p, "03.01-validation")
+  await p.getByRole("tab", { name: "Shared", exact: true }).click()
+  await button(p, "Edit X").click()
+  assert.equal(await p.getByLabel("X caption").inputValue(), "x".repeat(281))
+  await p.getByLabel("Preview channel").selectOption("LinkedIn")
+  assert.equal(await p.getByLabel("LinkedIn caption").inputValue(), "A version for LinkedIn")
+})
+
 await test("brand wording persists into a composer and can be previewed and undone", async (t) => {
   const p = await desktop(t)
   await open(p, "/" + views["10.02"].path)
@@ -376,6 +404,7 @@ await test("stored analytics become a frozen report with printable highlights an
     .getByText(/measured posts?/)
     .first()
     .waitFor()
+  await capture(p, "09.01-period")
   await button(p, "Reports").click()
   await button(p, "New report").click()
   await p.getByLabel("Posts published in").selectOption(period)
@@ -811,12 +840,16 @@ await test("an article keeps its connected blog, cover, formatting and metadata 
   await button(p, "Start list").click()
   await p.getByRole("menuitem", { name: "Bulleted list" }).click()
   assert.equal(await body.inputValue(), "- Mill\n- Brew")
-  await button(p, "Done writing").click()
+  await capture(p, "04.03-body")
+  await body.press("Control+Enter")
+  await body.waitFor({ state: "hidden" })
   await button(p, "Post details").click()
   await p.getByLabel("Category", { exact: true }).fill("New coffee")
   await p.getByLabel("Excerpt", { exact: true }).fill("Making coffee at home")
   await p.getByLabel("WordPress author ID", { exact: true }).fill("21")
   await button(p, "Add an optional cover").click()
+  await p.getByLabel("Find media").waitFor()
+  await capture(p, "04.03-cover")
   await p
     .getByRole("button", { name: /^Use cover / })
     .first()
@@ -1169,6 +1202,7 @@ await test("a new text template persists with the brand and creates an independe
   const dialog = page.getByRole("dialog")
   await dialog.getByLabel("Template name").fill("Opening notice")
   await dialog.getByLabel("Post text").fill("We open at {time} on Friday.")
+  await capture(page, "10.06-edit")
   await button(dialog, "Add template").click()
 
   const written = page.waitForResponse(
@@ -1180,7 +1214,67 @@ await test("a new text template persists with the brand and creates an independe
   await open(page, path)
   await page.getByRole("heading", { name: "Opening notice" }).waitFor()
   await page.getByRole("button", { name: "Use template" }).last().click()
-  assert.equal(await page.getByLabel("Shared caption").inputValue(), "We open at {time} on Friday.")
+  const personalize = page.getByRole("dialog")
+  assert.equal(await button(personalize, "Create draft").isDisabled(), true)
+  await personalize.getByLabel("time").fill("9 am")
+  await capture(page, "10.06-apply")
+  await button(personalize, "Create draft").click()
+  assert.equal(await page.getByLabel("Shared caption").inputValue(), "We open at 9 am on Friday.")
+})
+
+await test("a locked template creates a reusable image without altering its source", async (t) => {
+  const p = await desktop(t)
+  await open(p, "/" + views["10.06"].path)
+  const initial = (await (await p.request.get("/api/organization")).json()).document
+  const buttonEdit = button(p, "Edit Weekly special")
+  await buttonEdit.focus()
+  await buttonEdit.press("Enter")
+  const dialog = p.getByRole("dialog")
+  await dialog.getByRole("checkbox", { name: /Lock the brand/ }).check()
+  await capture(p, "10.06-brand")
+  await button(dialog, "Update template").click()
+  const saved = p.waitForResponse((r) => r.url().includes("/api/organizations/") && r.request().method() === "PATCH")
+  await button(p, "Save changes").click()
+  assert.ok((await saved).ok())
+  await open(p, "/" + views["10.06"].path)
+  await p.getByRole("button", { name: "Use template" }).nth(1).click()
+
+  for (const [field, value] of [
+    ["drink", "Tea"],
+    ["price", "$4"],
+    ["day", "Friday"]
+  ]) {
+    await dialog.getByLabel(new RegExp(field, "i")).fill(value)
+  }
+
+  await capture(p, "10.06-graphic")
+  await button(dialog, "Create draft").click()
+  await p.getByLabel("Shared caption").waitFor()
+  assert.equal(await p.getByLabel("Shared caption").inputValue(), "Enjoy Tea for $4 this Friday.")
+  const after = (await (await p.request.get("/api/organization")).json()).document
+  assert.equal(after.media.length, initial.media.length + 1)
+  assert.equal(after.media[0].folder, "Brand graphics")
+  assert.deepEqual(after.media.slice(1), initial.media)
+  await capture(p, "03.01-graphic")
+})
+
+await test("organized files remain searchable together after a reload", async (t) => {
+  const p = await desktop(t)
+  await open(p, "/" + views["10.04"].path)
+  await button(p, "Organize").click()
+  const panel = p.getByRole("dialog", { name: "Organize files" })
+  const boxes = panel.getByRole("checkbox")
+  await boxes.nth(1).check()
+  await boxes.nth(2).check()
+  await panel.getByLabel("Move to folder").fill("Winter")
+  await panel.getByLabel("Add tags").fill("promotion, launch")
+  await capture(p, "10.04-organize")
+  await button(panel, "Update selected files (2)").click()
+  await panel.waitFor({ state: "hidden" })
+  await open(p, "/" + views["10.04"].path)
+  await p.getByLabel("Search media", { exact: true }).fill("promotion winter")
+  await p.getByText("2 files", { exact: true }).waitFor()
+  await capture(p, "10.04-search")
 })
 
 async function mockAccountRequest(p) {
@@ -1229,6 +1323,10 @@ await test("onboarding creates one portal and stays on the account step", async 
       platforms: ["instagram", "googlebusiness"]
     }
   ])
+  await open(p, "/" + views["12.03"].path)
+  await button(p, "Copy link").waitFor()
+  assert.equal(commands.length, 1)
+  await capture(p, "12.03-resumed")
   await p.getByRole("checkbox", { name: "Google Business" }).uncheck()
   assert.equal(await button(p, "Copy link").count(), 0)
   await button(p, "Skip for now").click()
@@ -1556,6 +1654,32 @@ await test("report actions fit a narrow screen and monthly drafts do not require
   assert.equal(document.preferences["repeat-" + report.id], "on")
   assert.equal(report.recipient, "")
   assert.equal(report.sentAt, undefined)
+  await p.setViewportSize({ width: 1440, height: 960 })
+  await open(p, "/" + views["09.07"].path)
+  await button(p, "Delivery schedules").click()
+  await button(panel, "Pause").click()
+  await button(panel, "Resume").waitFor()
+  await capture(p, "09.07-paused")
+  await button(panel, "Resume").click()
+  await button(panel, "Pause").waitFor()
+})
+
+await test("the report options keep hidden sections out of the print view", async (t) => {
+  const p = await desktop(t)
+  await open(p, "/" + views["09.13"].path)
+  const panel = p.getByRole("dialog")
+  await button(panel, "Sections and branding").click()
+  await p.getByRole("checkbox", { name: "Results by channel" }).uncheck()
+  await p.getByRole("checkbox", { name: "Best posts by reach" }).uncheck()
+  await capture(p, "09.13-sections")
+  await p.keyboard.press("Escape")
+  await button(panel, "Preview report").click()
+  await p.emulateMedia({ media: "print" })
+  const print = p.getByLabel("Printable report")
+  await print.waitFor()
+  assert.equal(await print.getByText("Results by channel").count(), 0)
+  assert.equal(await print.getByText("Top posts").count(), 0)
+  await capture(p, "09.10-print")
 })
 
 await test("internal and client reminder preferences stay independent across reloads", async (t) => {

@@ -13,7 +13,7 @@ import {
   NotebookPen,
   GripVertical
 } from "lucide-react"
-import { useState } from "react"
+import { useState, type KeyboardEvent } from "react"
 import { canEditPost } from "../compose/usePostAccess"
 import { useOrganization } from "../context"
 import { workspaceZone } from "../domain/clock.ts"
@@ -28,6 +28,7 @@ import { Face } from "../ui/Face"
 import { PostPopover } from "../ui/PostPopover"
 import { PostRow } from "../ui/PostRow"
 import { Status, statusColor } from "../ui/Status"
+import { hourlyPlacement, hourPosition } from "./calendar"
 import { Channels } from "./Channels"
 import { PostPages } from "./PostPages"
 import { Reschedule } from "./Reschedule"
@@ -35,6 +36,8 @@ import { useCalendarMove } from "./useCalendarMove"
 
 export function PlannerGrid({
   days,
+  offset,
+  setOffset,
   posts,
   month,
   dense,
@@ -42,6 +45,8 @@ export function PlannerGrid({
   content,
   setContent
 }: {
+  offset: number
+  setOffset: (value: number) => void
   days: Date[]
   posts: Post[]
   month: boolean
@@ -69,7 +74,6 @@ export function PlannerGrid({
 
   const gaps = shortfalls(goals).map((row) => row.workspace)
 
-  const [offset, setOffset] = useState(focused ? 0 : Math.min(2, (now.getDay() + 6) % 7))
   const short = !month && !compact && !hourly
   let columns = "grid-cols-7"
 
@@ -89,12 +93,12 @@ export function PlannerGrid({
       : "px-2 py-2 h-10 border-0 shadow-none "
   } else if (hourly) {
     columns = "grid-cols-[82px_repeat(7,minmax(0,1fr))] min-[1350px]:mr-[5px]"
-    dayStyle = ""
-    cardStyle = "px-2 gap-0 justify-start border-0 shadow-none "
-    slotsStyle = "grid grid-rows-none auto-rows-[66px] relative pb-16"
+    dayStyle = "relative"
+    cardStyle = "px-2 gap-0 justify-center border-0 shadow-none "
+    slotsStyle = "grid grid-rows-none auto-rows-[66px] relative pb-[110px]"
   } else if (short) {
     columns = "grid-cols-5"
-    dayStyle = "px-[11px] space-y-[19px] min-h-[640px]"
+    dayStyle = "px-[11px] flex flex-col gap-[19px] min-h-[640px]"
     cardStyle = "h-[216px] p-[11px] gap-2 rounded-[11px] bg-card "
     slotsStyle = "grid gap-[9px]"
   }
@@ -152,6 +156,43 @@ export function PlannerGrid({
     containerStyle = "bg-muted -mx-3 px-3 min-[1281px]:-mx-9 min-[1281px]:px-9 min-[1281px]:-mt-3 min-[1281px]:pt-3"
   }
 
+  function navigateCard(event: KeyboardEvent<HTMLButtonElement>) {
+    const target = event.currentTarget
+
+    if (event.metaKey || event.altKey || event.ctrlKey) {
+      return
+    }
+
+    const buttons = (column: Element) => Array.from(column.querySelectorAll<HTMLButtonElement>("[data-slot-card]"))
+
+    const column = target.closest("[data-planner-day]")
+
+    if (!column) {
+      return
+    }
+
+    const index = buttons(column).indexOf(target)
+    const step = event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1
+    let next: HTMLButtonElement | undefined
+
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      next = buttons(column)[index + step]
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      let adjacent = step < 0 ? column.previousElementSibling : column.nextElementSibling
+
+      while (adjacent && !next) {
+        const items = buttons(adjacent)
+        next = items[Math.min(index, items.length - 1)]
+        adjacent = step < 0 ? adjacent.previousElementSibling : adjacent.nextElementSibling
+      }
+    }
+
+    if (next) {
+      event.preventDefault()
+      next.focus()
+    }
+  }
+
   function plan(date: string) {
     settings("slotDate", date)
     go("02.02")
@@ -184,7 +225,7 @@ export function PlannerGrid({
           >
             <ChevronLeft />
           </Button>
-          <small className="w-28 text-center">
+          <small aria-live="polite" aria-atomic="true" className="w-28 text-center">
             {weekday(visible[0])} to {weekday(visible[4])}
           </small>
           <Button
@@ -337,7 +378,7 @@ export function PlannerGrid({
                     {hovered && hourly && (
                       <div
                         className="absolute inset-x-0 z-20 border-t-2 border-primary pointer-events-none"
-                        style={{ top: ((Number(target.slice(11, 13)) - first) * 60 + Number(target.slice(14))) * 1.1 }}
+                        style={{ top: hourPosition(Number(target.slice(11, 13)), first, Number(target.slice(14))) }}
                       >
                         <Badge className="rounded-md">
                           {new Date(target).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
@@ -373,7 +414,7 @@ export function PlannerGrid({
                       const stack = group.length > 1
                       const position = placement[index]
                       const tall = position?.tall
-                      const hourlyHeight = tall ? "h-[111px] py-2 gap-1 " : "h-16 py-1 "
+                      const hourlyHeight = tall ? "h-full py-2 gap-1 " : "h-full py-1 "
                       const FormatIcon = { Text: Type, Article: Newspaper, Social: Image }[p.format]
 
                       const time = new Date(p.date).toLocaleTimeString("en-US", {
@@ -385,12 +426,19 @@ export function PlannerGrid({
 
                       const body = stack ? (
                         <Button
-                          aria-label={time + " / " + group.length + " posts"}
-                          className="w-full flex-col gap-1 h-[66px] px-2 items-start bg-[#133930] text-white max-[1281px]:h-[60px] min-[1152px]:max-[1281px]:h-[63px]"
+                          data-slot-card=""
+                          onKeyDownCapture={navigateCard}
+                          aria-label={
+                            (hourly ? weekday(day) + " at " + dayHour(p.date) : time) + " / " + group.length + " posts"
+                          }
+                          className={
+                            "w-full flex-col gap-1 px-2 items-start bg-[#133930] text-white " +
+                            (hourly ? "h-full" : "h-[66px] max-[1281px]:h-[60px] min-[1152px]:max-[1281px]:h-[63px]")
+                          }
                           onClick={() => edit(p, compact ? "02.14" : "02.06")}
                         >
                           <span className="flex w-full justify-between">
-                            <b>{time}</b>
+                            <b>{hourly ? dayHour(p.date) : time}</b>
                             <ArrowRight />
                           </span>
                           <span className="flex items-center justify-between w-full">
@@ -421,6 +469,9 @@ export function PlannerGrid({
                           trigger={
                             <Button
                               {...dragProps(p)}
+                              data-slot-card=""
+                              onKeyDownCapture={navigateCard}
+                              aria-description={[name, weekday(day), time, p.status, ...p.channels].join(", ")}
                               aria-label={p.title}
                               variant="outline"
                               className={
@@ -463,7 +514,7 @@ export function PlannerGrid({
                                   )}
                                 </span>
                               )}
-                              {hourly && p.asset && (
+                              {hourly && p.asset && (tall || position.height >= 64) && (
                                 <span className={tall ? "w-full h-[46px] shrink-0" : "w-full h-6 shrink-0"}>
                                   <Artwork post={p} cover />
                                 </span>
@@ -485,6 +536,7 @@ export function PlannerGrid({
                                     <span className="font-normal">{time.replace(" AM", "a").replace(" PM", "p")}</span>
                                   </>
                                 )}
+                                {position?.tight && <span className="shrink-0 text-[10px]">{time}</span>}
                                 <span className="truncate">{p.title}</span>
                               </span>
                               {short && !p.asset && (
@@ -497,12 +549,12 @@ export function PlannerGrid({
                                   {p.body}
                                 </span>
                               )}
-                              {!month && (
+                              {!month && !position?.tight && (
                                 <span
                                   className={
                                     "mt-auto flex shrink-0 items-center w-full leading-tight text-muted-foreground " +
                                     (short
-                                      ? "text-xs border-t pt-2 gap-2 max-[1300px]:text-[11px] whitespace-nowrap"
+                                      ? "text-xs border-t pt-2 gap-1 max-[1300px]:text-[11px] whitespace-nowrap"
                                       : "text-[11px] gap-1")
                                   }
                                 >
@@ -524,7 +576,7 @@ export function PlannerGrid({
                                           p.status === "Changes requested" ||
                                           (p.format === "Article" && p.status === "Draft")
                                             ? "hidden"
-                                            : "ml-auto max-[1300px]:hidden"
+                                            : "ml-auto max-[1200px]:hidden"
                                         }
                                       >
                                         <Channels names={p.channels.slice(0, 2)} />
@@ -552,14 +604,12 @@ export function PlannerGrid({
                       return (
                         <div
                           key={p.id}
-                          className={hourly ? "min-w-0 px-[5px]" : "min-w-0"}
+                          className={hourly ? "absolute inset-x-[5px] min-w-0 z-[1]" : "min-w-0"}
                           style={
                             position
                               ? {
-                                  gridColumn: 1,
-                                  gridRow: position.row,
-                                  zIndex: 1,
-                                  transform: "translateY(" + position.offset + "px)"
+                                  top: position.start,
+                                  height: position.height
                                 }
                               : undefined
                           }
@@ -569,6 +619,9 @@ export function PlannerGrid({
                       )
                     })}
                   </div>
+                  {short && !notes.some((n) => n.date === date) && content === "Day notes" && (
+                    <p className="text-center text-sm text-muted-foreground">No notes</p>
+                  )}
                   {(compact || (short && (suggestion || list.length === 0) && content !== "Day notes")) && (
                     <Button
                       className={
@@ -716,27 +769,12 @@ function Legend({ compact = false }: { compact?: boolean }) {
   )
 }
 
-function groupSlots(posts: Post[], hourly: boolean) {
-  return [...groupPosts(posts, (post) => slotKey(post.date, hourly)).values()]
+function dayHour(date: string) {
+  return new Date(date).toLocaleTimeString("en-US", { hour: "numeric" })
 }
 
-function hourlyPlacement(groups: Post[][], first: number) {
-  const starts = groups.map(([post]) => {
-    const date = new Date(post.date)
-
-    return (date.getHours() - first) * 66 + date.getMinutes() * 1.1
-  })
-
-  let available = 0
-
-  return groups.map(([post, ...others], index) => {
-    const start = Math.max(available, starts[index])
-    const row = Math.floor(starts[index] / 66)
-    const tall = !!post.asset && !others.length && (starts[index + 1] ?? Infinity) - start >= 113
-    available = start + (tall ? 113 : 66)
-
-    return { row: row + 1, offset: start - row * 66, tall }
-  })
+function groupSlots(posts: Post[], hourly: boolean) {
+  return [...groupPosts(posts, (post) => slotKey(post.date, hourly)).values()]
 }
 
 function calendarCardStyle(post: Post, fill: boolean, compact: boolean) {
@@ -763,7 +801,7 @@ function titleStyle(post: Post, short: boolean, month: boolean) {
   }
 
   if (post.format === "Article" && !post.asset) {
-    return "font-serif text-[19px] min-[1152px]:text-[19px] mt-2 font-semibold"
+    return "font-serif text-[19px] min-[1152px]:text-[19px] leading-6 mt-2 font-semibold [&>span]:whitespace-normal [&>span]:line-clamp-2"
   }
 
   return post.asset ? "font-semibold min-[1152px]:text-sm" : "font-semibold min-[1152px]:text-[15px] mt-1"

@@ -1,5 +1,11 @@
 # Organization access and account connections
 
+## Resume client setup
+
+Choose the platforms the client needs. **Connect first** lets you choose which sign-in to start when you manage more than one account. The other choices stay selected. You can also create one link for the client and continue drafting.
+
+Returning to the account step restores a pending link when its outstanding platforms match your selection. Connected platforms remain visible in the request. Change the selection to prepare a different request. Revoke unwanted links in Accounts. If the account list fails to refresh, retry before creating another request. For long destination lists, search by name or location. Selections stay checked across searches.
+
 ## Sign in and switch organizations
 
 Open [registration](http://127.0.0.1:4137/register). Create an organization and a workspace for its first client, then open **Account** and choose **Organizations and security**. This page lists the organizations and workspaces available to you. Use it to switch organizations, create another one, change your password or sign out other devices.

@@ -1,5 +1,13 @@
 # Planner and workspace refresh
 
+## Move around the calendar
+
+The comfortable week starts with the next five days when they fit in the current week. Other weeks open on Monday. Use the arrows beside the date range to reveal hidden days. **Today** returns to this week and reveals today.
+
+Focus a calendar card. Up and Down move through posts in the day. Left and Right move to the nearest populated day in the same row. Press Enter to preview a post or open a stack. Press M on an editable post to review a new time. Dragging and keyboard moves both require confirmation.
+
+**Exact times** groups posts in the same clock hour. The detail panel shows individual posting times. A card near the next booking shrinks to keep the later booking in place.
+
 ## Working with long lists
 
 The post list, feed, writing schedule, unscheduled drafts and posts outside the week show up to 24 at a time.

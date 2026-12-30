@@ -62,6 +62,7 @@ function reportKeys(reports: Organization["reports"]) {
     "boost",
     "compare",
     "attachPdf",
+    "branding",
     "reviewDelivery",
     "repeat",
     "schedule"

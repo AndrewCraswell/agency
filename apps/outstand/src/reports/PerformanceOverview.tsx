@@ -124,12 +124,7 @@ export function PerformanceOverview({ period, channel, compare }: PerformanceOve
             })}
           </span>
         )}
-        {prior && compare && (
-          <span>
-            {previous ? "Compared with posts from " : "No measurements for "}
-            {prior}
-          </span>
-        )}
+        {prior && previous && <span>Compared with posts from {prior}</span>}
       </div>
     </div>
   )

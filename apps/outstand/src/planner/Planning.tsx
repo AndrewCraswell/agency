@@ -40,6 +40,7 @@ import { EmptyState } from "../ui/EmptyState"
 import { Status } from "../ui/Status"
 import { WorkspacePicker } from "../ui/WorkspacePicker"
 import { AccountFilter } from "./AccountFilter"
+import { weekWindow } from "./calendar"
 import { Channels } from "./Channels"
 import { DayNote } from "./DayNote"
 import { DayPlan } from "./DayPlan"
@@ -107,6 +108,13 @@ export function Planning({ parent }: { parent?: string }) {
   const dense = densityChoice === "Compact"
   const list = current === "List"
   const comfortable = current === "Week" && !compact && id !== "02.05" && !writing
+  const [windowStart, showWindow] = useState<number>()
+
+  function navigate(period: number, today = false) {
+    showWindow(today ? Math.min(2, (now.getDay() + 6) % 7) : undefined)
+    move(period)
+  }
+
   const [content, setContent] = useState("All content")
   const month = current === "Month"
   const byMonth = month || list || feed
@@ -337,7 +345,7 @@ export function Planning({ parent }: { parent?: string }) {
             size="icon"
             variant="outline"
             aria-label={byMonth ? "Previous month" : "Previous week"}
-            onClick={() => move(offset - 1)}
+            onClick={() => navigate(offset - 1)}
           >
             <ChevronLeft />
           </Button>
@@ -345,12 +353,16 @@ export function Planning({ parent }: { parent?: string }) {
             size="icon"
             variant="outline"
             aria-label={byMonth ? "Next month" : "Next week"}
-            onClick={() => move(offset + 1)}
+            onClick={() => navigate(offset + 1)}
           >
             <ChevronRight />
           </Button>
         </div>
-        <Button className={compact ? "min-w-[83px]" : "min-w-[73px]"} variant="outline" onClick={() => move(0)}>
+        <Button
+          className={compact ? "min-w-[83px]" : "min-w-[73px]"}
+          variant="outline"
+          onClick={() => navigate(0, true)}
+        >
           Today
         </Button>
         {!compact && layout}
@@ -595,6 +607,8 @@ export function Planning({ parent }: { parent?: string }) {
           {feed && <Feed key={pageKey} posts={filtered} platform={destination?.platform ?? platform} dense={dense} />}
           {["Week", "Month"].includes(current) && (
             <PlannerGrid
+              offset={windowStart ?? weekWindow(weekOffset, now.getDay())}
+              setOffset={showWindow}
               days={days}
               posts={filtered}
               month={month}

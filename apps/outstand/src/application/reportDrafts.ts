@@ -2,6 +2,7 @@ import type { Organization } from "../domain/model"
 import { reportRecipients } from "../domain/reportRecipients.ts"
 import { saveLayout, reportSetting, validLayout, type ReportLayout } from "../domain/reportSettings.ts"
 import { captureResults } from "../domain/reportSnapshot.ts"
+import { competingSchedule, deliverySchedules } from "./reportRecurrence.ts"
 
 type Composition = {
   workspaceId: string
@@ -100,14 +101,23 @@ export function configureDelivery(
     return false
   }
 
+  const repeatKey = reportSetting(id, "repeat")
+  const paused = w.preferences[repeatKey] === "paused"
+
+  if (repeat && (!deliverySchedules.some((value) => value === schedule) || (!paused && competingSchedule(w, row)))) {
+    return false
+  }
+
   w.preferences.selectedReport = id
   row.recipient = addresses.join(", ")
   row.delivery = repeat ? undefined : date || undefined
 
-  for (const [key, value] of Object.entries({ attachPdf: pdf, reviewDelivery: review, repeat })) {
+  for (const [key, value] of Object.entries({ attachPdf: pdf, reviewDelivery: review })) {
     w.preferences[reportSetting(id, key)] = value ? "on" : "off"
   }
 
+  const monthly = paused ? "paused" : "on"
+  w.preferences[repeatKey] = repeat ? monthly : "off"
   w.preferences[reportSetting(id, "schedule")] = schedule
 
   return true

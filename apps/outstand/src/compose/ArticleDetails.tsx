@@ -18,13 +18,14 @@ import { useOrganization } from "../context"
 import { chooseSite } from "../domain/article"
 import { workspaceZone } from "../domain/clock"
 import { zoneName } from "../domain/dates"
+import { canManage } from "../domain/identity"
 import { sites } from "../domain/model"
 import { Choice } from "../ui/Choice"
 import { BlogPicker } from "./BlogPicker"
 import { usePostAccess } from "./usePostAccess"
 
 export function ArticleDetails({ onCover }: { onCover: () => void }) {
-  const { draft: p, edit, data, setDraft, change, now } = useOrganization()
+  const { draft: p, edit, data, setDraft, change, now, account } = useOrganization()
   const { contributor } = usePostAccess()
   const site = p.channels[0]
   const cms = site === "Webflow"
@@ -167,7 +168,9 @@ export function ArticleDetails({ onCover }: { onCover: () => void }) {
                     <Button
                       variant="link"
                       className="text-[13px] mr-7"
-                      disabled={!p.title.trim() || !p.body.trim() || saved}
+                      disabled={
+                        !canManage(account.session) || !p.title.trim() || !p.body.trim() || saved || !p.channels.length
+                      }
                       onClick={template}
                     >
                       {saved ? "Template saved" : "Save as template"}

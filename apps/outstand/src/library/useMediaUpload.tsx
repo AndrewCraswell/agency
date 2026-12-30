@@ -171,6 +171,7 @@ export function useMediaUpload({ workspaceId, folder, photosOnly, onSaved }: Opt
   return {
     busy,
     choose,
+    saveFile: (file: File) => start({ file, folder }),
     controls: (
       <>
         <input

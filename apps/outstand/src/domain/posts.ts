@@ -273,6 +273,20 @@ export function destinationContent(post: Post, channel: string) {
   }
 }
 
+export function captionMeter(post: Post, tab: string) {
+  const shared = tab === "Shared"
+  const destinations = shared ? post.channels.filter((c) => post.variants[c] === undefined) : [tab]
+  const text = shared ? post.body : (post.variants[tab] ?? post.body)
+
+  return destinations
+    .flatMap((channel) => {
+      const limit = captionLimit(post, channel)
+
+      return limit ? [{ channel, limit, count: characterCount(text, channel) }] : []
+    })
+    .sort((a, b) => a.limit - a.count - (b.limit - b.count))[0]
+}
+
 export function destinationError(post: Post, channel: string) {
   const caption = post.variants[channel] ?? post.body
 

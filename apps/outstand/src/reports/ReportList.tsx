@@ -14,6 +14,7 @@ import { EmptyState } from "../ui/EmptyState"
 import { Face } from "../ui/Face"
 import { dateRange } from "./performance"
 import { reportRoute } from "./reportRoute"
+import { Schedules } from "./Schedules"
 
 function status(data: Organization, r: Organization["reports"][number]): "Sent" | "Planned" | "Draft" {
   if (r.sentAt) {
@@ -82,18 +83,7 @@ export function ReportList() {
           <h1>Client reports</h1>
           <p className="text-muted-foreground">{period.size === 1 ? visible[0].period : "All reporting periods"}</p>
         </div>
-        {draft && canManage(account.session) && (
-          <Button
-            variant="outline"
-            className="relative pl-8 w-[204px] mt-1 font-semibold"
-            onClick={() => {
-              go("09.12", { report: draft.id })
-            }}
-          >
-            <CalendarClock className="absolute left-3" />
-            Delivery preferences
-          </Button>
-        )}
+        {canManage(account.session) && <Schedules draft={draft?.id} />}
         <Button className="relative pl-8 w-[176px] mt-1 font-semibold" onClick={() => go("09.08")}>
           <Plus className="absolute left-3" />
           New report

@@ -1,5 +1,9 @@
 # Report sharing
 
+## Choose what the client sees
+
+Open **Report options** and choose **Sections and branding** to change the channel results, best posts, comparison, next steps and client colors. Best posts require the reach measure. Preview the report to save the choices. Shared copies and PDFs use the saved options. The PDF repeats the period, workspace and page count and keeps short result rows together.
+
 ## Share a saved copy
 
 In a local workspace, open a report. Choose **Report actions**, then **Share report** for an existing delivery or **Delivery preferences** for a draft. In the editor, **Share report** first saves your changes.
@@ -23,6 +27,8 @@ In a draft’s **Delivery preferences**, enter up to ten addresses, separated by
 Open **Notifications**, then **Test inbox**, to read the copies and download the attached PDF. **Delivery history** identifies each test copy separately from scheduled deliveries and link activity. When **Attach a PDF** is on, the local worker saves the rendered PDF bytes at delivery time. The development server renders the same React PDF template as the reader. Its internal renderer accepts validated client data over loopback only.
 
 ## Prepare a monthly draft
+
+Each workspace can have one active monthly schedule. In **Delivery schedules**, pause the current schedule before starting another. Pausing also holds automatic delivery for pending monthly reports. Resuming can release these reports. Changing a schedule leaves previously delivered reports intact.
 
 With review on, you can save a schedule without entering an email address. Saving opens the delivery settings for that same draft. Reloading the page keeps the draft selected.
 

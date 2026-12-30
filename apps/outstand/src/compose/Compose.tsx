@@ -11,7 +11,7 @@ import { removePost } from "../application/postSelection"
 import { useOrganization } from "../context"
 import { type Post } from "../domain/model"
 import {
-  captionLimit,
+  captionMeter,
   characterCount,
   channelPhotos,
   destinationError,
@@ -97,13 +97,19 @@ export function Compose() {
   const text = tab === "Shared" ? p.body : (p.variants[tab] ?? p.body)
   const { original: old, contributor, editable } = usePostAccess()
   const error = reviewError(p)
-  const activeError = tab === "Shared" ? error : destinationError(p, tab) || error
-  const counter = tab === "Shared" ? p.channels.find((c) => p.variants[c] === undefined && captionLimit(p, c)) : tab
-  const measured = tab === "Shared" && p.channels.includes("X") ? "X" : counter
-  const limit = measured && captionLimit(p, measured)
+  const activeError = shared ? error : destinationError(p, tab)
+  const issueChannel = !article && error && p.channels.find((c) => destinationError(p, c) === error)
+  const meter = !article && captionMeter(p, tab)
+  const words = article && editing ? (text.match(/\S+/gu)?.length ?? 0) : 0
 
-  const measuredCount =
-    measured === "X" ? xLength : characterCount(p.variants[measured ?? ""] ?? p.body, measured ?? "")
+  function selectChannel(value: string) {
+    setTab(value)
+    setSlide(0)
+
+    if (value !== "Shared") {
+      setPreview(value)
+    }
+  }
 
   const photoSpace =
     tab === "Instagram"
@@ -285,16 +291,7 @@ export function Compose() {
               ))}
             </ol>
           )}
-          {!article && (
-            <PublishTabs
-              tab={tab}
-              onChange={(value) => {
-                setTab(value)
-                setSlide(0)
-              }}
-              onReset={resetChannel}
-            />
-          )}
+          {!article && <PublishTabs tab={tab} onChange={selectChannel} onReset={resetChannel} />}
           <div className={article ? "grid" : "rounded-[14px] border focus-within:border-ring"}>
             <PostToolbar
               article={
@@ -365,6 +362,18 @@ export function Compose() {
                   onFocus={() => article && toggleEditing(true)}
                   onKeyDown={(event) => {
                     if (
+                      article &&
+                      (event.ctrlKey || event.metaKey) &&
+                      event.key === "Enter" &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault()
+                      toggleEditing(false)
+
+                      return
+                    }
+
+                    if (
                       (event.ctrlKey || event.metaKey) &&
                       !event.altKey &&
                       !event.shiftKey &&
@@ -375,6 +384,8 @@ export function Compose() {
                     }
                   }}
                   maxLength={60000}
+                  aria-invalid={!!meter && meter.count > meter.limit}
+                  aria-describedby={activeError && (p.body || p.title) ? "composer-error" : undefined}
                   aria-label={article ? "Article body" : tab + " caption"}
                   placeholder={article ? "Write your article…" : "Write your post…"}
                   className={
@@ -387,9 +398,18 @@ export function Compose() {
                   onChange={(e) => write(e.target.value)}
                 />
                 {article && p.body.trim() && (
-                  <Button variant="outline" className="justify-self-end mt-3" onClick={() => toggleEditing(false)}>
-                    Done writing
-                  </Button>
+                  <div className="flex items-center justify-between mt-3">
+                    <small>
+                      {words} {words === 1 ? "word" : "words"} / {Math.ceil(words / 200)} min read
+                    </small>
+                    <Button
+                      variant="outline"
+                      aria-keyshortcuts="Control+Enter Meta+Enter"
+                      onClick={() => toggleEditing(false)}
+                    >
+                      Done writing
+                    </Button>
+                  </div>
                 )}
               </>
             )}
@@ -400,19 +420,46 @@ export function Compose() {
                     ? tab + " only"
                     : "Shared with " + sharedCount + (sharedCount === 1 ? " channel" : " channels")}
                 </span>
-                {measured && limit && (
-                  <span className={measuredCount > limit ? "text-destructive" : ""}>
-                    {measuredCount} / {limit.toLocaleString("en-US")} characters
-                    {tab === "Shared" ? " on " + measured : ""}
+                {meter && (
+                  <span className={meter.count > meter.limit ? "text-destructive" : ""}>
+                    {meter.count} / {meter.limit.toLocaleString("en-US")} characters
+                    {shared ? " on " + meter.channel : ""}
                   </span>
                 )}
               </div>
             )}
           </div>
 
-          {activeError && (p.body || p.title) && <output className="block text-destructive mt-4">{activeError}</output>}
+          {activeError && (p.body || p.title) && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <output id="composer-error" className="text-destructive">
+                {activeError}
+              </output>
+              {shared && issueChannel && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    selectChannel(issueChannel)
+                    requestAnimationFrame(() => editor.current?.focus())
+                  }}
+                >
+                  Edit {issueChannel}
+                </Button>
+              )}
+            </div>
+          )}
           <div className={article ? "grid gap-4" : mediaClass}>
-            {!shared && <ChannelMedia post={p} channel={tab} update={patch} slide={cropSlide} onSlide={setSlide} />}
+            {!shared && (
+              <ChannelMedia
+                key={p.id + tab}
+                post={p}
+                channel={tab}
+                update={patch}
+                slide={cropSlide}
+                onSlide={setSlide}
+              />
+            )}
             {shared && p.video && (
               <div className="flex gap-3 flex-wrap items-center">
                 <Button variant="outline" onClick={() => edit(p, "03.06")}>
@@ -455,14 +502,19 @@ export function Compose() {
                 Check the crop on slide {cropSlide + 1} before sending.
               </p>
             )}
-            {tooLong && (
+            {tooLong && (shared || tab === "X") && (
               <Button variant="outline" onClick={() => edit(p, "03.08")}>
                 Shorten for X
               </Button>
             )}
             {shared && !p.asset && !article && !p.video && (
               <div className="flex gap-3 flex-wrap">
-                <Button variant="outline" className="w-[146px] text-[13px]" onClick={() => setMedia(!media)}>
+                <Button
+                  variant="outline"
+                  className="w-[146px] text-[13px]"
+                  aria-expanded={media}
+                  onClick={() => (media ? setMedia(false) : showMedia())}
+                >
                   <ImagePlus />
                   <span className="grow">Add media</span>
                 </Button>
@@ -482,11 +534,15 @@ export function Compose() {
                 </Button>
               </div>
             )}
-            {shared && p.format === "Text" && !p.asset && !error && (
-              <p className="text-muted-foreground min-[1281px]:pt-3.5">
-                You can publish this post as text{p.channels.length === 2 ? " on both channels" : ""}.
-              </p>
-            )}
+            {shared &&
+              p.format === "Text" &&
+              !p.asset &&
+              !error &&
+              !p.channels.some((c) => channelPhotos(p, c).length) && (
+                <p className="text-muted-foreground min-[1281px]:pt-3.5">
+                  You can publish this post as text{p.channels.length === 2 ? " on both channels" : ""}.
+                </p>
+              )}
             {shared && media && !p.video && (
               <MediaPicker key={p.workspaceId + ":" + p.id} post={p} update={patch} close={() => setMedia(false)} />
             )}
@@ -610,8 +666,11 @@ export function Compose() {
             onSlide={setSlide}
             cropSlide={cropSlide}
             onPreview={(c) => {
-              setTab("Shared")
-              setPreview(c)
+              if (shared) {
+                setPreview(c)
+              } else {
+                selectChannel(c)
+              }
             }}
             onRemove={shared ? clearMedia : undefined}
           />

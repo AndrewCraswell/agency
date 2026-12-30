@@ -13,7 +13,7 @@ import { Textarea } from "@buildkitgg/shadcn/textarea"
 import { toast } from "@buildkitgg/shadcn/toast"
 import { useState, useId } from "react"
 import type { Asset } from "../adapters/upload"
-import { describeMedia } from "../application/library"
+import { describeMedia, mediaTags, tagLimit } from "../application/library"
 import { useOrganization } from "../context"
 import { isVideoSource } from "../domain/media"
 
@@ -33,16 +33,8 @@ export function MediaDetails({ asset, onClose }: { asset: Asset; onClose: () => 
     )
   ]
 
-  const labels = [
-    ...new Set(
-      tags
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-    )
-  ]
-
-  const invalid = labels.length > 20 || labels.some((s) => s.length > 40)
+  const labels = mediaTags(tags)
+  const invalid = tagLimit(labels)
 
   async function save() {
     setSaving(true)

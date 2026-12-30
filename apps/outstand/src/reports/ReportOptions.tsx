@@ -5,6 +5,7 @@ import { useState } from "react"
 import { previousMonthLabel } from "../domain/reports"
 import {
   enabled,
+  reportExtras,
   reportSetting,
   sectionsFor,
   saveLayout,
@@ -28,6 +29,7 @@ export function ReportOptions({ parent }: { parent: string }) {
     target: data.preferences[reportSetting(report.id, "target")] || "",
     goal: data.preferences[reportSetting(report.id, "goal")] || "Clicks",
     sections: sectionsFor(report),
+    extras: Object.fromEntries(reportExtras.map(([key]) => [key, enabled(data, report.id, key)])),
     deliveryNotes: enabled(data, report.id, "deliveryNotes"),
     boost: enabled(data, report.id, "boost")
   }))
@@ -148,7 +150,7 @@ export function ReportOptions({ parent }: { parent: string }) {
           <h2 className="text-base wrap-anywhere">{workspaceName}</h2>
           <small>
             {report.period}
-            {enabled(data, report.id, "compare")
+            {options.extras?.compare && report.snapshot?.previous
               ? " compared with " + previousMonthLabel(report.period).split(" ")[0]
               : ""}
           </small>

@@ -95,6 +95,24 @@ export function requestedAccounts(w: Organization, workspaceId: string) {
     .map((a) => a.platform)
 }
 
+export function matchingRequest(invites: Invitation[], platforms: string[]) {
+  const chosen = new Set(platforms)
+
+  if (!chosen.size) {
+    return undefined
+  }
+
+  return invites.find((invite): invite is Invitation & { inviteUrl: string } => {
+    if (invite.status !== "pending" || !invite.inviteUrl) {
+      return false
+    }
+
+    const pending = invite.steps.filter((step) => !step.connected)
+
+    return pending.length === chosen.size && pending.every((step) => chosen.has(platformName(step.platform)))
+  })
+}
+
 export function accountChoices(data: Organization, workspaceId: string) {
   const connected = new Set(
     data.accounts.filter((a) => a.workspaceId === workspaceId && a.state === "Connected").map((a) => a.platform)

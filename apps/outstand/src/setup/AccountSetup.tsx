@@ -9,12 +9,16 @@ import { accountChoices, canRequest } from "../connections/request"
 import { useConnection } from "../connections/useConnection"
 import { useOrganization } from "../context"
 import { channels } from "../domain/model"
+import { Choice } from "../ui/Choice"
 import { SetupActions } from "./SetupActions"
 
 export function AccountSetup() {
-  const { workspace, data, settings } = useOrganization()
+  const { workspace, data, settings, go } = useOrganization()
   const { connected, requestable: chosen } = accountChoices(data, workspace.id)
-  const { connect, busy, enabled, error } = useConnection(chosen[0] || "", { load: false })
+  const [direct, choose] = useState("")
+  const next = chosen.includes(direct) ? direct : chosen[0]
+  const { connect, busy, enabled, error } = useConnection(next || "", { load: false })
+  const finished = !chosen.length && connected.size > 0
   const [expanded, toggle] = useState(false)
 
   const available = channels.filter(canRequest)
@@ -27,9 +31,9 @@ export function AccountSetup() {
     <>
       <div className="grid gap-[18px]">
         <h1>Connect your accounts</h1>
-        <p>Choose the accounts you manage or prepare a request for your client. You can draft while you wait.</p>
+        <p>Choose the accounts you manage or send a link to the client. You can draft posts while you wait.</p>
       </div>
-      <div className="grid grid-cols-2 gap-3.5 pt-1">
+      <div className="grid sm:grid-cols-2 gap-3.5 pt-1">
         {platforms.map((platform) => {
           const selected = chosen.includes(platform)
           const linked = connected.has(platform)
@@ -37,7 +41,7 @@ export function AccountSetup() {
           return (
             <Label
               className={
-                "flex cursor-pointer has-disabled:cursor-default rounded-xl h-[71px] items-center gap-4 px-4 border text-[15px] [&>svg]:size-5 " +
+                "flex cursor-pointer has-disabled:cursor-default rounded-xl min-h-[71px] items-center gap-3 px-4 motion-safe:transition-colors border text-[15px] [&>svg]:size-5 " +
                 (selected ? "bg-secondary border-primary" : "hover:bg-muted")
               }
               key={platform}
@@ -65,22 +69,32 @@ export function AccountSetup() {
           {expanded ? "Show fewer platforms" : "Show more platforms"}
         </Button>
       )}
-      <small className="mt-6 text-sm">
-        {chosen.length} of {available.length} platforms selected
-        {more.length > 0 && ", including " + new Intl.ListFormat("en").format(more)}
-      </small>
+      <div className="mt-4 flex gap-3 flex-wrap items-center justify-between">
+        <small aria-live="polite" className="text-sm">
+          {connected.size > 0 && connected.size + " connected, "}
+          {chosen.length} of {available.length} platforms selected
+          {more.length > 0 && ", including " + new Intl.ListFormat("en").format(more)}
+        </small>
+        {chosen.length > 1 && (
+          <div className="flex items-center gap-2 text-xs">
+            <span>Connect first</span>
+            <Choice label="Connect first" value={next} options={chosen} onChange={choose} />
+          </div>
+        )}
+      </div>
       <Progress
         value={(chosen.length / available.length) * 100}
         className="-mt-2 mb-4"
         aria-label="Selected platforms"
       />
+
       {error && <p role="alert">{error}</p>}
       <SetupActions
-        navigation={{ back: "12.02", skip: "12.04" }}
-        icon={ExternalLink}
-        disabled={!enabled || busy}
-        onContinue={() => connect()}
-        label={"Connect " + (chosen[0] || "account")}
+        navigation={{ back: "12.02", skip: finished ? undefined : "12.04" }}
+        icon={finished ? undefined : ExternalLink}
+        disabled={(!finished && !enabled) || busy}
+        onContinue={() => (finished ? go("12.04") : connect())}
+        label={finished ? "Continue to drafts" : "Connect " + (next || "account")}
       />
     </>
   )

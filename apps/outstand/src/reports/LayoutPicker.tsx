@@ -3,9 +3,10 @@ import { Checkbox } from "@buildkitgg/shadcn/checkbox"
 import { Input } from "@buildkitgg/shadcn/input"
 import { Label } from "@buildkitgg/shadcn/label"
 import { NativeSelect, NativeSelectOption } from "@buildkitgg/shadcn/native-select"
+import { Popover, PopoverTrigger, PopoverTitle, PopoverContent } from "@buildkitgg/shadcn/popover"
 import { CircleCheck, Info } from "lucide-react"
 import { useId, useState } from "react"
-import { measures, measureLabel, type ReportLayout, validLayout } from "../domain/reportSettings"
+import { reportExtras, measures, measureLabel, type ReportLayout, validLayout } from "../domain/reportSettings"
 
 type LayoutPickerProps = {
   value: ReportLayout
@@ -109,7 +110,37 @@ export function LayoutPicker({ value, onChange, image, month, title, color }: La
         )}
       </fieldset>
       <fieldset>
-        <legend className="font-semibold text-lg mb-5">Measures</legend>
+        <legend className="w-full font-semibold text-lg mb-5">
+          <span className="flex items-center justify-between">
+            Measures
+            {value.extras && (
+              <Popover>
+                <PopoverTrigger render={<Button size="xs" variant="ghost" className="text-primary font-medium" />}>
+                  Sections and branding
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-[min(420px,90vw)]">
+                  <PopoverTitle>Report sections and branding</PopoverTitle>
+                  <div className="grid gap-4 pt-4 sm:grid-cols-2 motion-safe:animate-reveal">
+                    {reportExtras.map(([key, label]) => {
+                      const hidden = key === "topPosts" && !value.sections.includes("Reach")
+
+                      return (
+                        <Label key={key}>
+                          <Checkbox
+                            disabled={hidden}
+                            checked={!hidden && !!value.extras?.[key]}
+                            onCheckedChange={(checked) => update({ extras: { ...value.extras, [key]: checked } })}
+                          />
+                          {label}
+                        </Label>
+                      )
+                    })}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )}
+          </span>
+        </legend>
         <div className="grid grid-cols-2 gap-6 [&_label]:gap-3 [&_label]:font-normal [&_label]:leading-5">
           {measures.map((m) => (
             <Label key={m}>
@@ -133,6 +164,7 @@ export function LayoutPicker({ value, onChange, image, month, title, color }: La
           </Label>
         </div>
       </fieldset>
+
       <p className="rounded-lg p-3 bg-secondary text-secondary-foreground flex items-center gap-3 text-[13px]">
         <Info size={16} className="shrink-0" />
         Articles count toward delivery. Social metrics appear separately.

@@ -1,5 +1,11 @@
 # Articles and channel edits
 
+## Check a version
+
+The shared counter shows the channel with the fewest characters left among those using the shared caption. Editing a channel gives it a separate counter. Choose **Edit** beside a warning to open the affected version. Changing the preview while editing a channel also changes the active editor. Changing it from **Shared** keeps the shared editor open.
+
+Search for a file by name, tag, folder or description in the media picker. A channel can keep its own selection or use text alone where the destination supports it. The article editor shows a word count and approximate reading time. Press Ctrl+Enter or Command+Enter to return to the formatted article.
+
 ## Prepare an article
 
 In **Article details**, choose WordPress, Shopify, Wix or Webflow and select a blog or collection. Outstand loads

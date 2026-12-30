@@ -46,7 +46,16 @@ export const reportParts = [
   ["showNext", "Next steps"]
 ] as const
 
+export const reportExtras = [
+  ["channels", "Results by channel"],
+  ["topPosts", "Best posts by reach"],
+  ["compare", "Compare with previous month"],
+  ["showNext", "Next steps"],
+  ["branding", "Client colors"]
+] as const
+
 export type ReportLayout = {
+  extras?: Partial<Record<(typeof reportExtras)[number][0], boolean>>
   layout: string
   target: string
   goal: string
@@ -73,6 +82,7 @@ export function saveLayout(w: Organization, id: string, options: ReportLayout) {
   const { layout, target, goal, deliveryNotes, boost } = options
 
   for (const [name, value] of Object.entries({
+    ...Object.fromEntries(Object.entries(options.extras ?? {}).map(([k, v]) => [k, v ? "on" : "off"])),
     layout,
     target,
     goal,

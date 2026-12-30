@@ -8,6 +8,10 @@ If Facebook succeeds and LinkedIn fails, Facebook comments and measurements can 
 
 The suggested posting hour compares engagement divided by reach. It needs at least two measured posts in each of two different hours. The calculation uses the client’s time zone and counts a cross-posted item once toward the sample size.
 
+## Compare months
+
+Pick a month in **Performance**. Outstand compares it with the previous calendar month when measurements exist. Choose an earlier measured month to compare nonconsecutive periods. The comparison uses the current workspace and channel filters. A missing month stays empty until you change the dates. A measured zero remains zero.
+
 ## How the local worker refreshes measurements
 
 While the development server runs, the worker checks signed-in client profiles hourly. It reads the [Zernio post metrics](https://docs.zernio.com/v2/metrics/get-post-metrics.md) and [account metrics](https://docs.zernio.com/v2/metrics/get-account-metrics.md) response formats through a local simulator. The simulator derives sample measurements from recorded publication receipts. It makes no provider requests.
