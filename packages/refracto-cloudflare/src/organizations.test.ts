@@ -1129,6 +1129,17 @@ describe("how a project is doing", () => {
       return list
     }
 
+    it("is known in the second answer to a page, however soon it asks", async () => {
+      const readState = async (check: string) => {
+        const [organization] = await (await ask("cleo", `/api/projects?check=${check}`)).json()
+
+        return organization.projects[0].newestRun?.outcome
+      }
+
+      expect(await readState("never")).toBeUndefined()
+      expect(await readState("before")).toBe("review")
+    })
+
     it("is known to the next one who opens the list", async () => {
       await look("cleo")
       expect(await stateOf(shop)).toBe("review")

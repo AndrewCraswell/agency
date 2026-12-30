@@ -3,7 +3,7 @@ import { screen } from "storybook/test"
 import type { OrganizationPeople } from "../../../../review/model.ts"
 import { notImplemented } from "../../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
-import { failsToAnswer, neverAnswers, withNothingWaiting } from "../../../testing/sources.ts"
+import { failsToAnswer, neverAnswers, withLongNames, withNothingWaiting } from "../../../testing/sources.ts"
 import { TeamPage } from "./TeamPage.tsx"
 
 const meta = {
@@ -61,6 +61,8 @@ export const Loading: Story = { parameters: { source: () => ({ listTeam: neverAn
 export const Unavailable: Story = { parameters: { source: () => ({ listTeam: failsToAnswer }) } }
 
 export const Teams: Story = { parameters: teamsPage }
+
+export const TeamsWithLongNames: Story = { parameters: { ...teamsPage, source: withLongNames } }
 
 /** A team can also have every project, or none yet. */
 export const EveryProjectOrNone: Story = {

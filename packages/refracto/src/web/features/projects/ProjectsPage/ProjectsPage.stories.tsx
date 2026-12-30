@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import type { OrganizationProjects, ProjectSummary } from "../../../../review/model.ts"
 import { sortProjects } from "../../../../review/projects.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
-import { failsToAnswer, neverAnswers } from "../../../testing/sources.ts"
+import { failsToAnswer, neverAnswers, withLongNames } from "../../../testing/sources.ts"
 import { ProjectsPage } from "./ProjectsPage.tsx"
 
 const meta = {
@@ -29,6 +29,8 @@ export const Projects: Story = {}
 export const AllTeams: Story = { parameters: { url: "/projects?teams=all" } }
 
 export const ManyProjects: Story = { parameters: { url: "/projects?teams=all", isCrowded: true } }
+
+export const LongNames: Story = { parameters: { source: withLongNames } }
 
 export const TwoOrganizations: Story = {
   parameters: withOrganizations((organization) => [

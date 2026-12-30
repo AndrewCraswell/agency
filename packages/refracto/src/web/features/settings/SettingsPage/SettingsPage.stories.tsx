@@ -6,7 +6,7 @@ import type { OrganizationDetails, OrganizationPeople, OrganizationPerson } from
 import { notImplemented } from "../../../../review/notImplemented.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
 import { withoutSignIn, type SignInAnswers } from "../../../../review/withoutSignIn.ts"
-import { failsToAnswer, neverAnswers, withManyModes } from "../../../testing/sources.ts"
+import { failsToAnswer, neverAnswers, withLongNames, withManyModes } from "../../../testing/sources.ts"
 import { SettingsPage } from "./SettingsPage.tsx"
 
 const meta = {
@@ -241,6 +241,8 @@ export const ReviewsNotAvailableYet: Story = {
 }
 
 export const Project: Story = { parameters: { url: "/settings?tab=project" } }
+
+export const LongProjectName: Story = { parameters: { url: "/settings?tab=project", source: withLongNames } }
 
 export const ManyModes: Story = { parameters: { url: "/settings?tab=project", source: withManyModes } }
 

@@ -4,7 +4,7 @@ import { createDemoSource } from "../../../../demo/createDemoSource.ts"
 import type { SearchKind } from "../../../review/model.ts"
 import { search } from "../../../review/search/search.ts"
 import { projectKeyOf, useRecentlyOpened, type OpenedResult } from "../../shared/state/recentlyOpened.ts"
-import { failsToAnswer, neverAnswers } from "../../testing/sources.ts"
+import { failsToAnswer, neverAnswers, withLongNames } from "../../testing/sources.ts"
 import { AppFrame } from "./AppFrame.tsx"
 
 const meta = {
@@ -68,6 +68,11 @@ export const SearchingForACommit: Story = {
 
 export const OnlyProjects: Story = {
   play: searchFor("air", { kind: "Projects", shows: findOption("Contoso Air booking") })
+}
+
+export const LongNames: Story = {
+  parameters: { source: withLongNames },
+  play: searchFor("contoso", { kind: "Projects", shows: findOption("@contoso/web-platform-design-system-forms") })
 }
 
 export const OnlyTeams: Story = { play: searchFor("to", { kind: "Teams", shows: findOption("Storefront") }) }
