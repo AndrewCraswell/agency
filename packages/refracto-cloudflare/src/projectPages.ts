@@ -9,11 +9,12 @@ import { DecisionRefusedError } from "@better-apps/refracto/decisionRefused"
 import { isForkBranch } from "@better-apps/refracto/forkBranch"
 import type { BriefStore } from "@better-apps/refracto/review/briefStore"
 import { handleReviewRequest } from "@better-apps/refracto/review/handleRequest"
-import { briefRun } from "@better-apps/refracto/review/local/briefRun"
+import { briefRun, toApprovedState } from "@better-apps/refracto/review/local/briefRun"
 import { createLocalSource } from "@better-apps/refracto/review/local/createLocalSource"
 import { describePerson } from "@better-apps/refracto/review/local/describePerson"
 import { titleOf } from "@better-apps/refracto/review/local/describeRun"
-import { createPictureFinder } from "@better-apps/refracto/review/local/pictures"
+import { describeRunChanges } from "@better-apps/refracto/review/local/describeRunChanges"
+import { createPictureFinder, type FindPicture } from "@better-apps/refracto/review/local/pictures"
 import type {
   Approver,
   Person,
@@ -138,7 +139,18 @@ export function openProject(options: ProjectOptions): ProjectPages {
   const address = `/projects/${id}`
   const pictures = commentPictures(objects, address)
   const savedRuns = runsIn(objects)
-  const runs = watchRuns(savedRuns, updateState)
+
+  const runs = watchRuns(savedRuns, async (runId) => {
+    // The run can be older than those of the list, and an approval in it still belongs to the history of its components.
+    const renewed = await attempted(renewRow(runId))
+
+    if (renewed instanceof Error) {
+      console.error("The history of a component can miss what just changed.", renewed)
+    }
+
+    await updateState()
+  })
+
   const closed = closedRuns({ runs: savedRuns, host, repository, onChange: updateState })
 
   const briefs = rows?.open({
@@ -151,7 +163,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
       learnSizes({ pictureSizes: run.pictureSizes })
       const missing = new Set<string>()
 
-      const brief = await briefRun(run, async (hash, background) => {
+      const findPicture: FindPicture = async (hash, background) => {
         const picture = await find(hash, background)
 
         if (!picture) {
@@ -159,9 +171,14 @@ export function openProject(options: ProjectOptions): ProjectPages {
         }
 
         return picture
-      })
+      }
 
-      return { brief, missingPictures: [...missing] }
+      const [brief, changes] = await Promise.all([
+        briefRun(run, findPicture),
+        describeRunChanges(toApprovedState(run), findPicture)
+      ])
+
+      return { brief, changes, missingPictures: [...missing] }
     },
     hasPicture: async (hash) => (await createPictureFinder(blobs).find(hash, "")) !== null
   })
@@ -300,6 +317,10 @@ export function openProject(options: ProjectOptions): ProjectPages {
     return { newestRun, pictures, storyCount, waiting, isSettingUp, runs: await fingerprint(versions) }
   }
 
+  async function renewRow(runId: string) {
+    await briefs?.renew(runId)
+  }
+
   async function updateState() {
     if (states) {
       await correctState(states, readState)
@@ -436,8 +457,8 @@ export function openProject(options: ProjectOptions): ProjectPages {
         // Without an organization, someone set the project up by hand, and its workflow says nothing about this
         // address.
         loadLastSteps: async () =>
-          audience
-            ? readLastSteps({ address, repository, folder, host, access, audience, runs: view.runs }, reviewer)
+          audience && view.briefs
+            ? readLastSteps({ address, repository, folder, host, access, audience, briefs: view.briefs }, reviewer)
             : null
       },
       request

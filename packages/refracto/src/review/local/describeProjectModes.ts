@@ -1,7 +1,7 @@
 import { groupBy, orderBy } from "es-toolkit"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { ProjectMode } from "../model.ts"
-import { findApprovedPicture } from "./describeComponents.ts"
+import { findApprovedPicture } from "./approvedPicture.ts"
 import { describeModes } from "./describeMode.ts"
 import { findContent } from "./frameContent.ts"
 import type { FindPicture } from "./pictures.ts"

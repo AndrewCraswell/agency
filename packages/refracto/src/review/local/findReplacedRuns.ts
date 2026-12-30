@@ -39,7 +39,12 @@ export function listNewestOfBranches<Run extends { branch: string }>(runs: reado
   return uniqBy(runs, ({ branch }) => branch)
 }
 
-/** Lists the saved runs that still wait for a review. Nobody has to answer one whose pull request is closed. */
-export function listWaitingRuns(runs: readonly RunRecord[]): readonly RunRecord[] {
-  return listNewestOfBranches(runs).filter(({ review, isClosed }) => !review && !isClosed)
+/** Whether a saved run has no answer yet. Nobody has to answer one whose pull request is closed. */
+export const isWaiting = ({ review, isClosed }: Pick<RunRecord, "isClosed" | "review">): boolean => !review && !isClosed
+
+/** Lists the saved runs that still wait for a review. */
+export function listWaitingRuns<Run extends Pick<RunRecord, "branch" | "isClosed" | "review">>(
+  runs: readonly Run[]
+): readonly Run[] {
+  return listNewestOfBranches(runs).filter(isWaiting)
 }

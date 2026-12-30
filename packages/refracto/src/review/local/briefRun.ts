@@ -1,8 +1,11 @@
 import { omit, pick } from "es-toolkit"
 import type { RunRecord } from "../../contracts/runRecord.ts"
-import type { BriefFilter, BriefPage, BriefStore, RunBrief, RunView } from "../briefStore.ts"
+import { withoutHeldApprovals } from "../../engine/decisions.ts"
+import { isFirstRun } from "../../engine/firstRun.ts"
+import type { RunBrief, RunView } from "../briefStore.ts"
+import { describeStopped } from "./describeAccessibility.ts"
 import { describeNote, describeView } from "./describeRun.ts"
-import { matches } from "./findRuns.ts"
+import { countOpenIssues } from "./findOpenViolations.ts"
 import { listApprovals } from "./listPastApprovers.ts"
 import type { FindPicture } from "./pictures.ts"
 import { isOver, viewRunAs } from "./showOwnDecisions.ts"
@@ -10,7 +13,13 @@ import { isOver, viewRunAs } from "./showOwnDecisions.ts"
 /** Works out once what every list needs of a run, whoever is looking. */
 export async function briefRun(run: RunRecord, findPicture: FindPicture): Promise<RunBrief> {
   const { answers } = run
-  const [view, ownViews] = await Promise.all([describeView(run, findPicture), describeOwnViews(run, findPicture)])
+  const approvedState = toApprovedState(run)
+
+  const [view, ownViews, stopped] = await Promise.all([
+    describeView(run, findPicture),
+    describeOwnViews(run, findPicture),
+    describeStopped(approvedState, findPicture)
+  ])
 
   return {
     ...pick(run, [
@@ -30,8 +39,26 @@ export async function briefRun(run: RunRecord, findPicture: FindPicture): Promis
     ...(answers && { answers: answers.map((answer) => omit(answer, ["decisions"])) }),
     approvals: listApprovals(run),
     note: describeNote(run),
+    openIssueCount: countOpenIssues(approvedState),
+    stopped,
+    ...(isFirstRun(run) && { firstPictures: describeFirstPictures(approvedState) }),
     view,
     ...(ownViews && { ownViews })
+  }
+}
+
+/** The run without the approvals that still wait for someone else, because those don't count yet. */
+export const toApprovedState = (run: RunRecord): RunRecord => ({
+  ...run,
+  results: run.results.map(withoutHeldApprovals)
+})
+
+function describeFirstPictures({ earlyApprovals, results, review }: RunRecord): RunBrief["firstPictures"] {
+  const approval = earlyApprovals?.[0] ?? review
+
+  return {
+    isApproved: results.some(({ decisions }) => decisions.image === "accepted"),
+    approval: approval && pick(approval, ["reviewer", "submittedAt", "note"])
   }
 }
 
@@ -62,23 +89,4 @@ export function pickView({ answers = [], ownViews, view }: RunBrief, myId: strin
   }
 
   return ownViews.byPerson[myId] ?? ownViews.others
-}
-
-interface Runs {
-  list(this: void, limit: number, filter?: BriefFilter): Promise<readonly RunRecord[]>
-  brief(this: void, run: RunRecord): Promise<RunBrief>
-}
-
-/** Reads the whole runs each time, for a place that keeps nothing else about them. */
-export function briefsOf({ list, brief }: Runs): BriefStore {
-  return {
-    async find(limit, filter): Promise<BriefPage> {
-      const runs = await list(limit, filter)
-
-      return {
-        briefs: await Promise.all(runs.filter((run) => matches(run, filter ?? {})).map(brief)),
-        next: runs.length < limit ? null : runs.at(-1)!.id
-      }
-    }
-  }
 }

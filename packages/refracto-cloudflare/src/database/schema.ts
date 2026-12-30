@@ -1,5 +1,6 @@
-import type { RunBrief } from "@better-apps/refracto/review/briefStore"
-import type { ProjectSummary } from "@better-apps/refracto/review/model"
+import type { ComponentChange, RunBrief } from "@better-apps/refracto/review/briefStore"
+import type { ProjectSummary, Shot } from "@better-apps/refracto/review/model"
+import { sql } from "drizzle-orm"
 import {
   foreignKey,
   index,
@@ -119,6 +120,33 @@ export const runs = sqliteTable(
     missingPictures: text({ mode: "json" }).$type<readonly string[]>().notNull()
   },
   (table) => [primaryKey({ columns: [table.projectId, table.id] })]
+)
+
+/** What each of those runs does to a component, for pages that show many runs at once. It is as new as the row of the run. */
+export const componentChanges = sqliteTable(
+  "component_changes",
+  {
+    projectId: text().notNull(),
+    runId: text().notNull(),
+    componentId: text().notNull(),
+    /** Null when nobody has to look at the component in this run anymore. */
+    waiting: text({ mode: "json" }).$type<ComponentChange["waiting"]>(),
+    /** When someone approved a change to it. */
+    approvedAt: text(),
+    /** The first of the changes that someone approved. */
+    shot: text({ mode: "json" }).$type<Shot>()
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.runId, table.componentId] }),
+    foreignKey({
+      name: "component_changes_run",
+      columns: [table.projectId, table.runId],
+      foreignColumns: [runs.projectId, runs.id]
+    }).onDelete("cascade"),
+    index("component_changes_approved")
+      .on(table.projectId, table.componentId, table.runId, table.approvedAt)
+      .where(sql`${table.approvedAt} is not null`)
+  ]
 )
 
 /** Decides who sees a project. It doesn't change what someone may do there. */

@@ -1179,6 +1179,11 @@ to connect to it.
   A run in review also has the counts of each person who has started, because everyone sees their own decisions first. A new
   field in `RunBrief` makes old rows useless, so `FORMAT` goes up with it, and the next list makes them again. A dashboard
   for one project has no database, and reads the runs themselves.
+- **The Library, the Accessibility page, and the search read one run.** That is the newest one of the main branch, because it
+  shows the project as it is now. What the other runs say about a component is in the table `component_changes`: which of its
+  stories still wait for a review, and the first change that someone approved. A row there is made together with the row of
+  its run. The weekly numbers of the Accessibility page come from the rows of the runs, and `describeRunChanges.ts` works out
+  the rest. Someone can review a run that is older than those of the list, so saving a run also renews its rows.
 - **The Projects page finds new runs by itself.** CI saves a run straight into the storage and can't reach the database. So the
   page answers with what the database has, and then the server lists the runs of the projects that this person can open. A list
   has each run's version, so this takes one request for each project and reads no run. Only a project with other versions than
@@ -1209,8 +1214,8 @@ to connect to it.
 - **The app loads again for another project**, instead of switching in place. So nothing of the first project is left in memory.
   What the browser keeps, such as an unfinished review, is saved for each project, because two projects can have a run of the
   same ID.
-- **A project shows its newest 30 runs.** They are enough for a few weeks. The Library reads their results, and those of more
-  runs don't fit in a Worker's memory.
+- **A project shows its newest 30 runs.** They are enough for a few weeks. The history of a component and the weekly
+  numbers of the Accessibility page look further back.
 
 ## Finding the Storybooks in a repository
 

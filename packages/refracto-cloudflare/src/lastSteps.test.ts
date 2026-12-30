@@ -1,6 +1,7 @@
 import type { RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
 import type { RepositoryList } from "@better-apps/refracto/contracts/repositoryList"
 import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
+import { briefRun } from "@better-apps/refracto/review/local/briefRun"
 import { expect, it } from "vite-plus/test"
 import { accountAt } from "./fixtures/accounts.ts"
 import { repositoriesWith } from "./fixtures/repositories.ts"
@@ -44,7 +45,11 @@ interface Choices {
   permission?: Permission
 }
 
-function read({ runs = [approvedRun], repositories, files, permission = { isGranted: true } }: Choices = {}) {
+async function read({ runs = [approvedRun], repositories, files, permission = { isGranted: true } }: Choices = {}) {
+  // Rows leave out runs of named stories.
+  const listed = runs.filter(({ onlyStories }) => !onlyStories)
+  const briefs = await Promise.all(listed.map((saved) => briefRun(saved, async () => null)))
+
   const host: Pick<RepositoryHost, "address" | "repositories"> = {
     address: "forge.example",
     repositories: () => repositoriesWith(files, repositories)
@@ -58,7 +63,7 @@ function read({ runs = [approvedRun], repositories, files, permission = { isGran
       host,
       access: { canReview: async () => permission },
       audience: async () => ORGANIZATION,
-      runs: { listRuns: async (limit) => runs.slice(0, limit) }
+      briefs: { find: async (limit) => ({ briefs: briefs.slice(0, limit), next: null }) }
     },
     ada
   )
