@@ -1,55 +1,13 @@
 import { uniq } from "es-toolkit"
+import type { KindBefore, ResultKind } from "./contracts/runLines.ts"
 import type {
   AccessibilityResult,
   IgnoreReasons,
   OwnDecisions,
-  StoryDecisions,
   StoryOutcome,
   StoryResult,
-  UnownedApprovals,
   VisualResult
 } from "./contracts/runRecord.ts"
-
-/**
- * Everything about a result that says what can be decided about it, and what was. For every decision, results of the same
- * kind are the same. A run has only a few kinds, however many results it has.
- */
-export interface ResultKind {
-  outcome: "changed" | "failed" | "new" | "removed" | "unchanged"
-  /** The story's test failed, and not the story itself. */
-  isTest?: true
-  /** It fails like this on the main branch. */
-  isKnown?: true
-  /** The baselines say how it fails. */
-  hasRecord?: true
-  /** Nothing was ever approved for it, here or in an earlier environment. */
-  isFirst?: true
-  /** There is an approved picture. */
-  hasBefore?: true
-  /** The approved picture wasn't there when the run was saved. */
-  isUncompared?: true
-  /** It has accessibility issues that nobody can ignore. */
-  isBlocked?: true
-  /** How many rules it newly breaks, when someone can ignore that. */
-  newIssues?: number
-  isFlaky?: true
-  decisions?: StoryResult["decisions"]
-  heldApprovals?: NonNullable<StoryResult["heldApprovals"]>
-  ignoreReasons?: IgnoreReasons
-  /** What each person decided about it, by their account. */
-  own?: Readonly<Record<string, OwnDecisions>>
-  before?: KindBefore
-}
-
-/** What a review can bring back. */
-export interface KindBefore {
-  /** The number of the review. A later one makes this out of date. */
-  review: number
-  decisions?: StoryDecisions
-  /** What the same person had decided before. */
-  own?: OwnDecisions
-  unowned?: UnownedApprovals[string]
-}
 
 /** Two kinds with the same name are the same. */
 export const nameKind = (kind: ResultKind): string => JSON.stringify(kind)

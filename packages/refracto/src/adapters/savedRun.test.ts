@@ -1,17 +1,17 @@
 import { expect, it, vi } from "vite-plus/test"
 import { collect } from "../collect.ts"
+import type { ComponentLine, FirstComponentLine, LinePage } from "../contracts/runLines.ts"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { saveReview, type ReviewDecision } from "../engine/decisions.ts"
 import { memoryObjects } from "../fixtures/memoryObjects.ts"
 import { memoryRecords } from "../fixtures/memoryRecords.ts"
 import { capturedOutcome, contrast, createResult, createRun } from "../fixtures/results.ts"
-import type { ComponentLine, FirstComponentLine } from "../review/local/storyLine.ts"
 import { changeSlices, joinRun, naming } from "../slicedRun.ts"
 import { NO_TALLY } from "../storyTally.ts"
 import { runsIn } from "./objectStorage.ts"
 import { pagesIn, type PageRef } from "./pageTree.ts"
-import type { LinePage, SavedRun } from "./savedRun.ts"
+import type { SavedRun } from "./savedRun.ts"
 
 const MODES = ["dark", "light"]
 const name = (index: number) => `part-${String(index).padStart(4, "0")}`

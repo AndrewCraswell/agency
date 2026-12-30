@@ -1,16 +1,14 @@
 import { groupBy, minBy, uniq } from "es-toolkit"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { SlicedRun } from "../../contracts/slicedRun.ts"
-import { headOf, readSlices, type Gatherer } from "../../slicedRun.ts"
+import { headOf, readSlices } from "../../slicedRun.ts"
 import type { RunBrief } from "../briefStore.ts"
 import type { AccessibilityOverview, IssueLevel, OpenIssue, Problem } from "../model.ts"
-import { isOpenIssue } from "../verdicts.ts"
-import { describeChange, listChangedStories, type ShownRun } from "./describeChanges.ts"
-import { describeIssues, describeLevel, describeStandard } from "./describeIssues.ts"
+import { describeChange, type ShownRun } from "./describeChanges.ts"
+import { describeLevel, describeStandard } from "./describeIssues.ts"
 import { backgroundOf } from "./describeMode.ts"
 import { describeStory } from "./describeStory.ts"
 import { findOpenViolations, type OpenViolation } from "./findOpenViolations.ts"
-import { isWaiting } from "./findReplacedRuns.ts"
 import { framePicture } from "./frameContent.ts"
 import type { FindPicture } from "./pictures.ts"
 import { describeRule } from "./rules.ts"
@@ -130,28 +128,6 @@ export interface FoundStopped {
   count: number
   /** The first story with one of them. */
   results: readonly StoryResult[]
-}
-
-/** Finds the new issues that a run holds back while it waits for a review. */
-export function gatherStopped(): Gatherer<FoundStopped | null> {
-  let found: FoundStopped | null = null
-
-  return {
-    add(slice) {
-      const stories = isWaiting(slice)
-        ? listChangedStories(slice).filter((results) => results.every(({ decisions }) => decisions.violations === null))
-        : []
-
-      for (const results of stories) {
-        const count = describeIssues(results).filter(isOpenIssue).length
-
-        if (count > 0) {
-          found = { results: found?.results ?? results, count: (found?.count ?? 0) + count }
-        }
-      }
-    },
-    finish: () => found
-  }
 }
 
 export async function describeStopped(

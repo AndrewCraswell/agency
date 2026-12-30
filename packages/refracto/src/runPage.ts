@@ -1,6 +1,7 @@
 import { isEmptyObject, isEqual } from "es-toolkit"
+import type { ResultKind } from "./contracts/runLines.ts"
 import type { BeforeReview, OwnDecisions, RunAnswer, RunRecord, StoryResult } from "./contracts/runRecord.ts"
-import { findKind, MISSING, nameKind, toStandIn, type ResultKind } from "./resultKind.ts"
+import { findKind, MISSING, nameKind, toStandIn } from "./resultKind.ts"
 import { listUnownedApprovals } from "./unownedApprovals.ts"
 
 type OwnByKey = Readonly<Record<string, OwnDecisions>>
@@ -129,6 +130,20 @@ export function listKinds({ before, decisions = {}, missingPictures, results }: 
       }
     )
   })
+}
+
+/** The kinds of each story's results on a page. */
+export function groupKinds(page: RunPage): ReadonlyMap<string, readonly ResultKind[]> {
+  const found = new Map<string, ResultKind[]>()
+
+  listKinds(page).forEach((kind, index) => {
+    const { storyId } = page.results[index]!
+    const known = found.get(storyId) ?? []
+    known.push(kind)
+    found.set(storyId, known)
+  })
+
+  return found
 }
 
 /** Makes a slice of the run with one result for each kind, which stands for all others of that kind. */

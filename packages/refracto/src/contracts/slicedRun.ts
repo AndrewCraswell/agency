@@ -1,3 +1,4 @@
+import type { RunLines } from "./runLines.ts"
 import type { RunRecord } from "./runRecord.ts"
 
 /**
@@ -18,6 +19,8 @@ export interface SavedSlices {
    * and everything else in the order of the keys.
    */
   readChanges(this: void): AsyncIterable<RunRecord>
+  /** Reads only those examples. */
+  readExamples(this: void): AsyncIterable<RunRecord>
   /** Reads the slices with these stories, in the order of the keys. Other stories can be in them, too. */
   readStories(this: void, storyIds: ReadonlySet<string>): AsyncIterable<RunRecord>
   /**
@@ -29,6 +32,8 @@ export interface SavedSlices {
   readAlike(this: void, standIns: ReadonlySet<string>, storyIds: ReadonlySet<string>): AsyncIterable<RunRecord>
   /** How many accessibility issues all settled stories have. */
   countSettledIssues(this: void): number
+  /** One line for each story that someone can decide about. */
+  readonly lines: RunLines
 }
 
 /** A saved run with changes that nobody has saved yet. They only happen while someone reads the slices. */

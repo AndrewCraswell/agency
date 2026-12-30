@@ -3,6 +3,7 @@ import { filterAsync, memoize, omit, orderBy, pick, uniq } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../../checks.ts"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
+import type { LineRange } from "../../contracts/runLines.ts"
 import type { Author, RunRecord } from "../../contracts/runRecord.ts"
 import type { SlicedRun } from "../../contracts/slicedRun.ts"
 import type { StartedRun } from "../../contracts/startedRun.ts"
@@ -25,8 +26,9 @@ import {
   saveReview,
   takeReviewBack,
   type Checkout,
-  type ReviewDecision
+  type Decided
 } from "../../engine/decisions.ts"
+import { ChangedRunError, expectVersion } from "../../engine/expectVersion.ts"
 import { allPass } from "../../engine/gate.ts"
 import { MAIN_BRANCHES } from "../../engine/mainBranch.ts"
 import { rehearse } from "../../engine/rehearse.ts"
@@ -36,7 +38,6 @@ import {
   everySlice,
   gather,
   gatherAll,
-  gatherChanges,
   headOf,
   naming,
   readNamed,
@@ -50,9 +51,11 @@ import type {
   Approver,
   ComponentSummary,
   Conversation,
+  ListPart,
   Person,
   ReviewSubmission,
   RunOutcome,
+  RunOverview,
   RunStorybook,
   RunSummary
 } from "../model.ts"
@@ -67,25 +70,37 @@ import { briefsOf } from "./briefsOf.ts"
 import { countByWeek, describeProblems, pickFeatured } from "./describeAccessibility.ts"
 import { findChange } from "./describeChanges.ts"
 import { describeComponent, listComponents } from "./describeComponents.ts"
+import { backgroundOf } from "./describeMode.ts"
 import { choosePictures, describeOwnProject } from "./describeOwnProject.ts"
 import { describePerson } from "./describePerson.ts"
 import { describeProjectModes, gatherExample, gatherModes } from "./describeProjectModes.ts"
 import type { Reviewing } from "./describeReviewers.ts"
 import { describeReviewNote } from "./describeReviewNote.ts"
-import { describeRun, findRunOutcome, gatherView, summarizeView, titleOf } from "./describeRun.ts"
-import { describeStartedRun, isCapturing, isRecent, LONGEST_RUN_MS } from "./describeStartedRun.ts"
+import { describeOverview, describeRun, findRunOutcome, summarizeView, titleOf } from "./describeRun.ts"
+import {
+  describeStartedOverview,
+  describeStartedRun,
+  isCapturing,
+  isRecent,
+  LONGEST_RUN_MS
+} from "./describeStartedRun.ts"
 import { describeStories } from "./describeStories.ts"
 import { findReplacedRuns, isUnanswered, listWaitingRuns } from "./findReplacedRuns.ts"
 import { findRuns, matches } from "./findRuns.ts"
 import { gatherCounts } from "./gatherCounts.ts"
 import { findMainRun, listBriefs } from "./listBriefs.ts"
 import { listPastApprovers } from "./listPastApprovers.ts"
+import { listStories } from "./listStories.ts"
 import { createPictureFinder } from "./pictures.ts"
-import { showOwnDecisions, viewRunAs } from "./showOwnDecisions.ts"
+import { showOwnDecisions } from "./showOwnDecisions.ts"
+import { countRun } from "./storyStates.ts"
 import { isFirst, toDecisions } from "./toDecisions.ts"
 
 /** Enough history for the eight weeks that the accessibility page shows, in a project that runs a few times a day. */
 const MANY_RUNS = 200
+
+/** Someone else can decide at the same moment, but not again and again. */
+const SUBMIT_ATTEMPTS = 3
 const HASH = /^[\da-f]{64}$/
 
 /** Someone who has to ask picks one of them, so more wouldn't help. */
@@ -148,7 +163,7 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
   const { project, address, projectDir, blobs, records, mostRuns = MANY_RUNS, readCheckout, findStorybook } = options
   const { comments, correctRuns = async () => false, reviewers } = options
   const me: Person = options.me ? describePerson(options.me) : { id: "me", name: "You", email: null }
-  const { find: findPicture, learnSizes } = createPictureFinder(blobs, address)
+  const { find: findPicture, learnSizes, show: showPicture } = createPictureFinder(blobs, address)
 
   /** Whoever reads a slice also gets the sizes of its pictures. */
   const learnFrom = (run: SlicedRun): SlicedRun =>
@@ -238,10 +253,13 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
     return started?.isUploadingStorybook && isRecent(started) ? { state: "uploading" } : storybook
   }
 
-  async function loadStartedRun(id: string): Promise<StreamedRun | null> {
+  async function loadStarted<Details>(
+    id: string,
+    describe: (run: StartedRun) => Details
+  ): Promise<(Details & { storybook: RunStorybook }) | null> {
     const run = isRunId(id) ? await records.started?.load(id) : null
 
-    return run ? { ...describeStartedRun(run), storybook: await describeStorybook(run, run) } : null
+    return run ? { ...describe(run), storybook: await describeStorybook(run, run) } : null
   }
 
   const summarizeAll = (runs: readonly RunBrief[], reviewing?: ReadonlyMap<string, Reviewing>): RunSummary[] =>
@@ -397,20 +415,42 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
     const run = await findRun(id)
 
     if (!run) {
-      return loadStartedRun(id)
+      return loadStarted(id, describeStartedRun)
     }
 
+    return describeAround(run, (shown, reviewing) => describeRun(shown, me, findPicture, reviewing))
+  }
+
+  async function loadRunOverview(id: string): Promise<RunOverview | null> {
+    const run = await findRun(id)
+
+    if (!run) {
+      return loadStarted(id, describeStartedOverview)
+    }
+
+    return describeAround(run, (shown, reviewing) =>
+      describeOverview(shown, me, { reviewing, isOwnView: shown !== run })
+    )
+  }
+
+  /** Adds what the run itself doesn't say: whether a newer one replaced it, and where its Storybook is. */
+  async function describeAround<Details extends { outcome: RunOutcome }>(
+    run: SlicedRun,
+    describe: (shown: SlicedRun, reviewing: Reviewing | undefined) => Promise<Details>
+  ): Promise<Details & { replacedBy: string | null; storybook: RunStorybook }> {
     const head = headOf(run)
     const reviewing = (await readReviewing([head])).get(head.id)
-
-    const [details, storybook] = await Promise.all([
-      describeRun(await showMine(run), me, findPicture, reviewing),
-      describeStorybook(head)
-    ])
-
+    const [details, storybook] = await Promise.all([describe(await showMine(run), reviewing), describeStorybook(head)])
     const replacedBy = await findReplacement(head, details.outcome)
 
-    return { ...details, ...(replacedBy && { outcome: "replaced" }), replacedBy, storybook }
+    return { ...details, ...(replacedBy && { outcome: "replaced" as const }), replacedBy, storybook }
+  }
+
+  /** Reads something out of a run the way this person sees it. */
+  async function readShown<Found>(id: string, read: (shown: SlicedRun) => Promise<Found>): Promise<Found | null> {
+    const run = await findRun(id)
+
+    return run && read(await showMine(run))
   }
 
   /** A page can be older than the newest run, or than the end of the pull request, so it can still offer decisions. */
@@ -509,6 +549,54 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
     }
 
     await save()
+  }
+
+  async function submitReview(runId: string, submission: ReviewSubmission, attemptsLeft = SUBMIT_ATTEMPTS) {
+    const run = await findRunToChange(runId)
+    const head = headOf(run)
+    const outcome = await findRunOutcome(await showMine(run))
+    // Someone else can have answered since the page opened, and a second answer would be just as outdated.
+    await refuseOutdated(head, outcome === "unchanged" ? outcome : "review")
+    const allowed = refuseHeldUp(submission, await listComments(run))
+
+    const review = {
+      reviewer: options.me,
+      submittedAt: new Date().toISOString(),
+      note: submission.note || (await keptNote(run, { me: options.me, myId: reviewers?.myId }))
+    }
+
+    const decisions = await toDecisions(run, allowed, {
+      // Looks for each approved picture itself, because one that a run has the size of can be gone by now.
+      findPicture: createPictureFinder(blobs, address).find,
+      myId: reviewers?.myId
+    })
+
+    const [checkout, panel] = await Promise.all([readCheckout(head), readPanel(head)])
+    const isWaited = panel?.asked.some(({ isOptional, personId }) => !isOptional && personId !== panel.personId)
+
+    // Next to an answer that counts, what this person approves has to wait like everything else.
+    const hasAnswers = head.answers?.some(({ isOpinion, personId }) => !isOpinion || personId === panel?.personId)
+
+    // What is ready is only known for the run as it was read just now.
+    const store = submission.approvesReady
+      ? expectVersion(records, (await run.saved.lines.readSums()).version)
+      : records
+
+    try {
+      if (!isWaited && !hasAnswers && (await leavesOpen(run, submission, decisions))) {
+        await saveDecisions(store, head, decisions, checkout, review)
+      } else if (panel) {
+        await saveAnswer(store, head, decisions, review, checkout, panel)
+      } else {
+        await saveReview(store, head, decisions, review, checkout)
+      }
+    } catch (error) {
+      if (!(error instanceof ChangedRunError) || attemptsLeft <= 1) {
+        throw error
+      }
+
+      await submitReview(runId, submission, attemptsLeft - 1)
+    }
   }
 
   async function discuss(run: SlicedRun): Promise<DiscussedRun> {
@@ -635,6 +723,31 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
     },
     listRuns,
     loadRun,
+    loadRunOverview,
+    listRunStories: (id, search) => readShown(id, (run) => listStories(run, search, showPicture)),
+    async loadRunStory(id, storyId) {
+      return readShown(id, (run) => findChange(run, storyId, findPicture))
+    },
+    listFirstComponents: (id, part) =>
+      readShown(id, async (run) => {
+        const components = await run.saved.lines.readFirstComponents(toRange(part))
+
+        return Promise.all(
+          components.map(async ({ group, name, picture, stories, storyId }) => ({
+            name,
+            kind: group,
+            storyCount: stories,
+            storyId,
+            picture: picture && (await showPicture(picture, backgroundOf(headOf(run), picture.mode)))
+          }))
+        )
+      }),
+    listNotCaptured: (id, part) =>
+      readShown(id, async (run) => {
+        const components = await run.saved.lines.readNotCaptured(toRange(part))
+
+        return components.map(({ id: componentId, name, stories }) => ({ id: componentId, name, storyCount: stories }))
+      }),
     async findRuns(search) {
       const newest = new Map<string, Promise<RunBrief | undefined>>()
 
@@ -790,37 +903,7 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
     async readPreview(id) {
       return HASH.test(id) ? ((await blobs.previews?.read(id)) ?? null) : null
     },
-    async submitReview(runId, submission) {
-      const run = await findRunToChange(runId)
-      const head = headOf(run)
-      const outcome = await findRunOutcome(await showMine(run))
-      // Someone else can have answered since the page opened, and a second answer would be just as outdated.
-      await refuseOutdated(head, outcome === "unchanged" ? outcome : "review")
-      refuseHeldUp(submission, await listComments(run))
-
-      const review = {
-        reviewer: options.me,
-        submittedAt: new Date().toISOString(),
-        note: submission.note || (await keptNote(run, { me: options.me, myId: reviewers?.myId }))
-      }
-
-      // Looks for each approved picture itself, because one that a run has the size of can be gone by now.
-      const own = reviewers ? changeSlices(run, (slice) => viewRunAs(slice, reviewers.myId)) : run
-      const decisions = await toDecisions(own, submission, createPictureFinder(blobs, address).find)
-      const [checkout, panel] = await Promise.all([readCheckout(head), readPanel(head)])
-      const isWaited = panel?.asked.some(({ isOptional, personId }) => !isOptional && personId !== panel.personId)
-
-      // Next to an answer that counts, what this person approves has to wait like everything else.
-      const hasAnswers = head.answers?.some(({ isOpinion, personId }) => !isOpinion || personId === panel?.personId)
-
-      if (!isWaited && !hasAnswers && (await leavesOpen(run, submission, decisions))) {
-        await saveDecisions(records, head, decisions, checkout, review)
-      } else if (panel) {
-        await saveAnswer(records, head, decisions, review, checkout, panel)
-      } else {
-        await saveReview(records, head, decisions, review, checkout)
-      }
-    },
+    submitReview,
     async withdrawReview(runId) {
       const run = await findRunToChange(runId)
       const head = headOf(run)
@@ -854,9 +937,7 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
         return {
           next: [...others, ...personIds.map((personId) => ({ personId, isOptional }))],
           async save() {
-            const view = gatherView()
-            await gatherChanges(run, [view])
-            const { storyCount } = view.finish()
+            const { storyCount } = countRun(run, (await run.saved.lines.readSums()).stories)
             await store.save({ ...headOf(run), storyCount }, { personIds, isOptional })
           }
         }
@@ -925,35 +1006,49 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
   }
 }
 
+const toRange = ({ count, from }: ListPart): LineRange => ({ from, to: from + count })
+
 const BLOCKED = "A comment blocks this approval. Resolve it first."
 
 const isBlockingNow = ({ isBlocking, resolved }: Conversation) => isBlocking && !resolved
 
 /**
  * Refuses an approval while a comment blocks it. Whoever rejects something doesn't have to wait for answers, but can't
- * approve the picture of such a comment along with it.
+ * approve the picture of such a comment along with it. Approving everything that is ready leaves that one open.
  */
-function refuseHeldUp({ verdicts }: ReviewSubmission, conversations: readonly Conversation[]) {
+function refuseHeldUp(submission: ReviewSubmission, conversations: readonly Conversation[]): ReviewSubmission {
+  const { approvesReady, verdicts } = submission
   const isRejecting = Object.values(verdicts).some((byMode) => Object.values(byMode).includes("rejected"))
+  const blocking = conversations.filter(isBlockingNow)
 
-  const isHeldUp = conversations
-    .filter(isBlockingNow)
-    .some(({ place }) => !isRejecting || (place !== null && verdicts[place.changeId]?.[place.shotId] === "approved"))
+  const isHeldUp = blocking.some(
+    ({ place }) => !isRejecting || (place !== null && verdicts[place.changeId]?.[place.shotId] === "approved")
+  )
 
   if (isHeldUp) {
     throw new DecisionRefusedError(BLOCKED)
   }
+
+  if (!approvesReady) {
+    return submission
+  }
+
+  const leavesOpen = { ...approvesReady.leavesOpen }
+
+  for (const { place } of blocking) {
+    if (place) {
+      leavesOpen[place.changeId] = [...(leavesOpen[place.changeId] ?? []), place.shotId]
+    }
+  }
+
+  return { ...submission, approvesReady: { ...approvesReady, leavesOpen } }
 }
 
 /**
  * Whether the first pictures of a project are approved while something in the run still needs work. That isn't the answer to
  * the run yet, and it doesn't hold back the pictures.
  */
-async function leavesOpen(
-  run: SlicedRun,
-  { verdicts }: ReviewSubmission,
-  decisions: readonly ReviewDecision[]
-): Promise<boolean> {
+async function leavesOpen(run: SlicedRun, { verdicts }: ReviewSubmission, decisions: Decided): Promise<boolean> {
   const hasRejected = Object.values(verdicts).some((byMode) => Object.values(byMode).includes("rejected"))
 
   return !hasRejected && (await isFirst(run)) && isLeftOpen(run, decisions)

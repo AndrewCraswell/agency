@@ -19,6 +19,43 @@ describe("answering the review app", () => {
     expect(await ask("/api/runs/1")).toMatchObject({ status: 404 })
   })
 
+  it("sends a run in parts, and says when a part doesn’t exist", async () => {
+    const { status, body } = await ask("/api/runs/1042/overview")
+
+    expect(status).toBe(200)
+    expect(body).toMatchObject({ id: "1042", seen: expect.any(String) })
+    expect(body).not.toHaveProperty("changes")
+
+    const { body: list } = await ask("/api/runs/1042/stories?group=change&from=1&count=2&text=")
+
+    expect(list).toMatchObject({ groups: { change: expect.any(Number) }, stories: expect.any(Array) })
+    expect(list.stories.length).toBeLessThanOrEqual(2)
+
+    const { body: all } = await ask("/api/runs/1042/stories")
+    const [{ id }] = all.stories
+
+    expect(await ask(`/api/runs/1042/stories/${id}`)).toMatchObject({ status: 200, body: { id } })
+    expect(await ask("/api/runs/1042/stories/gone")).toMatchObject({ status: 404 })
+    expect(await ask("/api/runs/1/overview")).toMatchObject({ status: 404 })
+    expect(await ask("/api/runs/1/stories")).toMatchObject({ status: 404 })
+  })
+
+  it.each(["count=0", "count=1000", "from=-1&group=change", "from=5", "group=other"])(
+    "refuses a part of a list with %s",
+    async (query) => {
+      expect(await ask(`/api/runs/1042/stories?${query}`)).toMatchObject({ status: 400 })
+    }
+  )
+
+  it("passes on what an approval of everything covers", async () => {
+    const submitReview = vi.fn<ReviewSource["submitReview"]>(async () => undefined)
+    const approvesReady = { seen: "all page", leavesOpen: { "button--primary": ["default"] } }
+    const body = { verdicts: {}, acceptedIssues: {}, note: "", approvesReady }
+    await ask("/api/runs/1042/review", { method: "POST", body, source: { submitReview } })
+
+    expect(submitReview).toHaveBeenCalledWith("1042", expect.objectContaining({ approvesReady }))
+  })
+
   it("searches the runs, and links to the next page", async () => {
     const demo = createDemoSource()
     const runs = (await demo.listRuns()).slice(0, 1)

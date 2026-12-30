@@ -317,6 +317,14 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   can be right in one mode and wrong in the other. A mode that looks the same needs none, unless it has a new accessibility
   issue. Then ignoring that issue, with a reason, is the decision. A story is done once all its screenshots are, and it
   counts as rejected when one of them is.
+- **A review can load in parts.** The server sends the counts of a run, up to 200 lines of its list, what a search finds, or
+  a single story. It reads the short lines for that, and the results of only the stories that it shows. A group of the list
+  is `attention`, `change`, `flaky`, `known`, or `done`, and `storyGroups.ts` has the rules for them. The list knows nothing
+  about comments, so a story that only a comment holds up stays in its group. The app's own pages still load a whole run.
+- **Approving everything covers only what someone could see.** The counts come with a name for that version of the run.
+  `readyDecisions.ts` compares the lines of that version with the ones of today, and leaves open what became ready since. It
+  stops with a message when a newer run has replaced this one, or when too much has changed. The approval is a rule and not a
+  list of screenshots, so it doesn't grow with the run.
 - **The app doesn't claim that changes belong together.** Two pictures can change alike for different reasons, and Refracto
   only sees the pictures. So it never offers to approve "the same change" elsewhere.
 - **Decisions stay in the browser until they are submitted.** Submitting sends them all at once, and the server refuses an
@@ -496,7 +504,8 @@ A run can have hundreds of thousands of results. So its results are on pages, an
   small file then stays small, however many reasons and reviews a run has.
 - **Each story to review has a short line.** It has the story's name, its picture, its open issues, and the kinds of its
   results. The lines are on pages of their own, so a list or a search doesn't read the results. A project's first pictures
-  also have a list of all components by name, and so do the stories that a run took from an earlier one.
+  also have a list of all components by name, and so do the stories that a run took from an earlier one. A row in the list of
+  runs comes from the counts and these lines, too. It reads the results of only the few stories in its preview.
 - **Runs share their pages.** A page with the same content has the same name, so a run only saves the pages that no run
   had before. How long each story took is different every time, so the index has that. The names of the components decide
   where a page starts. One more story then changes one page, and not all pages behind it.

@@ -2,6 +2,7 @@ import { isEqual, sumBy, uniq } from "es-toolkit"
 import { collect } from "./collect.ts"
 import type { BeforeReview, RunAnswer, RunRecord, StoryResult } from "./contracts/runRecord.ts"
 import type { SavedSlices, SlicedRun } from "./contracts/slicedRun.ts"
+import { linesInMemory } from "./linesInMemory.ts"
 import { listPictures } from "./listPictures.ts"
 import { countSettled } from "./review/local/findOpenViolations.ts"
 import { isSettled } from "./settledStories.ts"
@@ -27,12 +28,14 @@ export const openSlices = (saved: SavedSlices): SlicedRun => ({ saved, change: (
 export const readsAll = (
   read: () => AsyncIterable<RunRecord>,
   head: RunRecord
-): Pick<SavedSlices, "read" | "readAlike" | "readChanges" | "readKinds" | "readStories"> => ({
+): Omit<SavedSlices, "countSettledIssues" | "head"> => ({
   read,
   readChanges: read,
+  readExamples: read,
   readStories: read,
   readAlike: read,
-  readKinds: async () => head
+  readKinds: async () => head,
+  lines: linesInMemory(head, read)
 })
 
 /** Makes one slice of a run that is in memory anyway. */

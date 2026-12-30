@@ -4,6 +4,7 @@ import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore, RunFilter } from "../contracts/recordStore.ts"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
+import { linesInMemory } from "../linesInMemory.ts"
 import { nameKind } from "../resultKind.ts"
 import { isIncluded } from "../runFilter.ts"
 import { listKinds, toPage, toStandIns } from "../runPage.ts"
@@ -118,12 +119,20 @@ export function sliceByStory(run: RunRecord): SlicedRun {
     }
   }
 
+  const read = () => readWhere(() => true)
+
+  async function* readExamples() {
+    yield takeSlice(run, examples)
+  }
+
   return openSlices({
     head,
-    read: () => readWhere(() => true),
+    lines: linesInMemory(head, read),
+    read,
+    readExamples,
     async *readChanges() {
       yield* readWhere((story) => changed.includes(story))
-      yield takeSlice(run, examples)
+      yield* readExamples()
     },
     readStories: (storyIds) => readWhere((story) => isIn(storyIds, story)),
     readKinds: async (storyIds) =>

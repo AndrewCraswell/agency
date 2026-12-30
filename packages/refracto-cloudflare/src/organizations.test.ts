@@ -540,6 +540,7 @@ describe("what people from outside learn about others", () => {
       ["projects", plans],
       ["repositories", encodeURIComponent("git/plans")],
       ["runs", run.id],
+      ["stories", run.results[0]!.storyId],
       ["teams", "designers"]
     ])
 
@@ -556,6 +557,7 @@ describe("what people from outside learn about others", () => {
       ...paths.map((parts) => `/${parts.join("/")}`),
       `/runs/${STORYBOOK_RUN}`,
       `/runs/${STARTED}`,
+      `/runs/${STARTED}/overview`,
       "/runs?limit=10",
       "/runs?author=n",
       "/search?text=n",
@@ -625,12 +627,14 @@ describe("what people from outside learn about others", () => {
       "/runs",
       "/branches",
       `/runs/${run.id}`,
+      `/runs/${run.id}/overview`,
       `/runs/${run.id}/record`,
       "/components/button",
       "/people",
       "/approvers",
       `/runs/${STORYBOOK_RUN}`,
       `/runs/${STARTED}`,
+      `/runs/${STARTED}/overview`,
       "/runs?limit=10",
       "/runs?author=n",
       "/search?text=n",

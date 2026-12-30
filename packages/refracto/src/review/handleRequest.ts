@@ -16,6 +16,7 @@ import {
   deletedTeamSchema,
   emailSettingsSchema,
   messageChangeSchema,
+  listPartSchema,
   messageSchema,
   newOrganizationSchema,
   newDomainSchema,
@@ -30,6 +31,7 @@ import {
   reviewSettingsChangeSchema,
   ruleSchema,
   runSearchSchema,
+  storySearchSchema,
   submissionSchema,
   teamApprovalSchema,
   teamNameSchema,
@@ -194,6 +196,19 @@ export async function handleReviewRequest(source: StreamedSource, request: Reque
       .with(["GET", "branches"], async () => Response.json(await source.findBranches(searchParams.get("text") ?? "")))
       .with(["POST", "branches", "pull-request"], async () => Response.json(await source.openStartPullRequest()))
       .with(["GET", "runs", P.string], async ([, , id]) => jsonOrMissing(await source.loadRun(id)))
+      .with(["GET", "runs", P.string, "overview"], async ([, , id]) => jsonOrMissing(await source.loadRunOverview(id)))
+      .with(["GET", "runs", P.string, "stories"], async ([, , id]) =>
+        jsonOrMissing(await source.listRunStories(id, storySearchSchema.parse(Object.fromEntries(searchParams))))
+      )
+      .with(["GET", "runs", P.string, "stories", P.string], async ([, , id, , storyId]) =>
+        jsonOrMissing(await source.loadRunStory(id, storyId))
+      )
+      .with(["GET", "runs", P.string, "first-components"], async ([, , id]) =>
+        jsonOrMissing(await source.listFirstComponents(id, listPartSchema.parse(Object.fromEntries(searchParams))))
+      )
+      .with(["GET", "runs", P.string, "not-captured"], async ([, , id]) =>
+        jsonOrMissing(await source.listNotCaptured(id, listPartSchema.parse(Object.fromEntries(searchParams))))
+      )
       .with(["GET", "runs", P.string, "record"], async ([, , id]) => jsonOrMissing(await source.loadSavedRun(id)))
       .with(["POST", "runs", P.string, "again"], async ([, , id]) => Response.json(await source.runAgain(id)))
       .with(["POST", "runs", P.string, "review"], async ([, , id]) =>

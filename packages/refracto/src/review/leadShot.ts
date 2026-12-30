@@ -22,4 +22,5 @@ export function leadShot({ shots, flaky }: Change): Shot | null {
 }
 
 /** Whether nobody can see what changed, because the approved picture is missing. */
-export const isUncompared = ({ isUncompared: cannotCompare = false }: Shot): boolean => cannotCompare
+export const isUncompared = ({ isUncompared: cannotCompare = false }: Pick<Shot, "isUncompared">): boolean =>
+  cannotCompare

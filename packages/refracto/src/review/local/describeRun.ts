@@ -1,38 +1,28 @@
-import { capitalize } from "es-toolkit"
+import { capitalize, omit } from "es-toolkit"
 import type { CaptureEnvironment } from "../../contracts/baselines.ts"
+import type { RunSums } from "../../contracts/runLines.ts"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { SlicedRun } from "../../contracts/slicedRun.ts"
 import { canTakeBack } from "../../engine/answers.ts"
-import { gatherEnvironmentChange } from "../../engine/environmentChange.ts"
-import { gatherFirstRun } from "../../engine/firstRun.ts"
-import { hasNewFailure } from "../../engine/gate.ts"
+import { explainChange } from "../../engine/environmentChange.ts"
 import { isOnMain } from "../../engine/mainBranch.ts"
 import { describeUnreachableHosts } from "../../engine/unreachableHosts.ts"
-import { gatherAll, headOf, readKinds, type Gatherer } from "../../slicedRun.ts"
+import { gatherAll, headOf } from "../../slicedRun.ts"
+import { shortenCommit } from "../../unchangedResults.ts"
 import type { RunBrief, RunView } from "../briefStore.ts"
-import { keepBest, type Compare } from "../keepBest.ts"
-import type { Change, Person, RunOutcome, RunSummary } from "../model.ts"
+import type { Change, Person, RunOutcome, RunOverview, RunSummary } from "../model.ts"
 import type { StreamedRun } from "../streamedSource.ts"
 import { relist } from "../streamJson.ts"
-import {
-  describeChange,
-  findComparison,
-  findVerdict,
-  isChange,
-  listChangedStories,
-  listChanges,
-  showRun,
-  type ShownRun
-} from "./describeChanges.ts"
+import { describeChange, findComparison, listChanges, showRun, type ShownRun } from "./describeChanges.ts"
 import { gatherNotCaptured } from "./describeNotCaptured.ts"
 import { describePassedRules } from "./describePassedRules.ts"
 import { describePerson } from "./describePerson.ts"
 import { describeReviewers, type Reviewing } from "./describeReviewers.ts"
-import { describeStory } from "./describeStory.ts"
-import { gatherSamples, measureContent, SAMPLE_SIZE } from "./gatherSamples.ts"
+import { measureContent } from "./gatherSamples.ts"
 import type { FindPicture } from "./pictures.ts"
-
-const PREVIEW_SIZE = 4
+import { readViews, type FoundView } from "./readViews.ts"
+import { nameSeen } from "./readyDecisions.ts"
+import { countGroups, countRun } from "./storyStates.ts"
 
 /** Everything about a run that no decision changes. */
 type ListedRun = Omit<
@@ -40,74 +30,18 @@ type ListedRun = Omit<
   "approvals" | "decisionCommits" | "firstPictures" | "openIssueCount" | "ownViews" | "stopped" | "view"
 >
 
-/** What is decided in a run, and the stories to show of it. */
-export interface FoundView extends Omit<RunView, "preview"> {
-  preview: readonly (readonly StoryResult[])[]
-}
-
-/** Counts what is decided in a run, and picks what a list shows of it. */
-export function gatherView(): Gatherer<FoundView> {
-  const counts = gatherCounts()
-  const changes = gatherPreview()
-  const samples = gatherSamples()
-  let storyCount = 0
-
-  return {
-    add(slice) {
-      counts.add(slice)
-      storyCount += listChangedStories(slice).length
-      changes.add(slice)
-      samples.add(slice)
-    },
-    finish() {
-      const found = counts.finish()
-
-      return {
-        ...found,
-        storyCount,
-        preview:
-          found.counts.changed === 0
-            ? samples
-                .finish()
-                .slice(0, SAMPLE_SIZE)
-                .map((result) => [result])
-            : changes.finish()
-      }
-    }
-  }
-}
-
-type Verdicts = Pick<RunView, "counts" | "isHeldBack">
-
-function gatherCounts(): Gatherer<Verdicts> {
-  const verdicts = { approved: 0, rejected: 0, open: 0 }
-  let isHeldBack = false
-
-  return {
-    add(slice) {
-      for (const result of slice.results.filter(isChange)) {
-        verdicts[findVerdict(slice, result) ?? "open"] += 1
-      }
-
-      isHeldBack ||= slice.results.some(({ heldApprovals }) => heldApprovals)
-    },
-    finish: () => ({
-      counts: { changed: verdicts.approved + verdicts.rejected + verdicts.open, ...verdicts },
-      isHeldBack
-    })
-  }
-}
-
-/** Finds only the outcome of a run. One result of each kind is enough for it, so this doesn't read the others. */
+/** Finds only the outcome of a run, without reading a story. */
 export async function findRunOutcome(run: SlicedRun): Promise<RunOutcome> {
-  const { add, finish } = gatherCounts()
+  const { stories } = await run.saved.lines.readSums()
 
-  for await (const [slice] of readKinds(run)) {
-    add(slice)
-  }
-
-  return findOutcome(headOf(run), finish())
+  return findOutcome(headOf(run), countRun(run, stories))
 }
+
+/** Finds what to know about a run before reviewing it. */
+export const describeNote = (
+  run: Pick<RunRecord, "environment" | "unreachableHosts">,
+  { environmentChange }: Pick<RunSums, "environmentChange">
+): string | null => describeUnreachableHosts(run) ?? explainChange(run, environmentChange)
 
 export async function describeView(view: FoundView, run: ShownRun, findPicture: FindPicture): Promise<RunView> {
   return {
@@ -123,13 +57,6 @@ const withoutPassedRules = (change: Change): Change => ({
   ...change,
   shots: change.shots.map((shot) => ({ ...shot, passedRules: null }))
 })
-
-/** Finds what to know about a run before reviewing it. */
-export function gatherNote(run: Pick<RunRecord, "environment" | "unreachableHosts">): Gatherer<string | null> {
-  const { add, finish } = gatherEnvironmentChange(run)
-
-  return { add, finish: () => describeUnreachableHosts(run) ?? finish() }
-}
 
 /** Describes a run without its results. */
 export function summarizeView(run: ListedRun, view: RunView, me: Person, reviewing?: Reviewing): RunSummary {
@@ -177,88 +104,54 @@ export async function describeRun(
 ): Promise<Omit<StreamedRun, "replacedBy" | "storybook">> {
   const head = headOf(run)
 
-  const view = gatherView()
-  const note = gatherNote(head)
   const notCaptured = gatherNotCaptured()
-  const first = gatherFirstRun()
-  await gatherAll(run, [view, note, notCaptured, first])
-  const shown = await describeView(view.finish(), showRun(run), findPicture)
+  await gatherAll(run, [notCaptured])
+  const { sums, views } = await readViews(run.saved, [run])
+  const view = await describeView(views[0]!, showRun(run), findPicture)
 
   return {
-    ...summarizeView({ ...head, note: note.finish() }, shown, me, reviewing),
+    ...summarizeView({ ...head, note: describeNote(head, sums) }, view, me, reviewing),
     changes: relist(() => listChanges(run, findPicture)),
     rules: describePassedRules(head),
     notCaptured: notCaptured.finish(),
     progress: null,
     failure: null,
-    canChangeReview:
-      reviewing && head.answers ? canTakeBack(head, reviewing.myId) : head.beforeReview !== undefined && !head.isClosed,
-    isFirst: first.finish()
+    canChangeReview: canChangeReview(head, reviewing),
+    isFirst: sums.firstComponentCount !== null
   }
 }
 
-interface RankedStory {
-  story: readonly StoryResult[]
-  size: number
-  isDecided: boolean
-  hasFailed: boolean
-  isRepeat: boolean
-  index: number
-}
-
-const compareStories: Compare<RankedStory> = (one, other) =>
-  Number(one.isDecided) - Number(other.isDecided) ||
-  Number(one.hasFailed) - Number(other.hasFailed) ||
-  Number(one.isRepeat) - Number(other.isRepeat) ||
-  other.size - one.size ||
-  one.index - other.index
-
-/**
- * Picks the stories that show best what a run changed: the ones without a decision, one for each component before a
- * second one of the same, and the largest change first. A story that failed isn't finished, so it comes last.
- */
-function gatherPreview(): Gatherer<FoundView["preview"]> {
-  const { add, best } = keepBest(PREVIEW_SIZE, compareStories)
-  /** The largest change of the component that passes by. The stories of a component come one after the other. */
-  let largest: { component: string; ranked: RankedStory } | null = null
-  let index = 0
+/** Describes a run for a review that reads its stories in parts. This doesn't read a single one. */
+export async function describeOverview(
+  run: SlicedRun,
+  me: Person,
+  { isOwnView, reviewing }: { reviewing: Reviewing | undefined; isOwnView: boolean }
+): Promise<Omit<RunOverview, "replacedBy" | "storybook">> {
+  const head = headOf(run)
+  const { stories, ...sums } = await run.saved.lines.readSums()
+  const { heldByIssuesCount, readyCount, waitingCount, ...counted } = countRun(run, stories)
+  const note = describeNote(head, sums)
 
   return {
-    add(slice) {
-      for (const story of listChangedStories(slice)) {
-        const { id: component } = describeStory(story[0]!)
-
-        const ranked: RankedStory = {
-          story,
-          size: measureChange(story),
-          isDecided: story.filter(isChange).every((result) => findVerdict(slice, result) !== null),
-          hasFailed: story.some(hasNewFailure),
-          isRepeat: false,
-          index
-        }
-
-        index += 1
-
-        if (largest?.component === component && largest.ranked.size >= ranked.size) {
-          add({ ...ranked, isRepeat: true })
-        } else {
-          if (largest) {
-            add({ ...largest.ranked, isRepeat: largest.component === component })
-          }
-
-          largest = { component, ranked }
-        }
-      }
+    ...omit(summarizeView({ ...head, note }, { ...counted, preview: [] }, me, reviewing), ["preview"]),
+    groups: countGroups(run, stories),
+    readyCount,
+    heldByIssuesCount,
+    seen: nameSeen(head, { version: sums.version, isOwnView, isWaiting: waitingCount > 0 }),
+    rules: describePassedRules(head),
+    notCaptured: sums.notCaptured && {
+      since: shortenCommit(sums.notCaptured.since),
+      componentCount: sums.notCaptured.count
     },
-    finish() {
-      if (largest) {
-        add(largest.ranked)
-      }
-
-      return best.map(({ story }) => story)
-    }
+    firstComponentCount: sums.firstComponentCount,
+    progress: null,
+    failure: null,
+    canChangeReview: canChangeReview(head, reviewing)
   }
 }
+
+const canChangeReview = (head: RunRecord, reviewing: Reviewing | undefined): boolean =>
+  reviewing && head.answers ? canTakeBack(head, reviewing.myId) : head.beforeReview !== undefined && !head.isClosed
 
 /** How many pixels changed in the mode that changed the most. In a new story, everything it draws counts. */
 export function measureChange(results: readonly StoryResult[]): number {
@@ -274,6 +167,8 @@ export function measureChange(results: readonly StoryResult[]): number {
     })
   )
 }
+
+type Verdicts = Pick<RunView, "counts" | "isHeldBack">
 
 function findOutcome(run: Pick<RunRecord, "isClosed" | "review">, { counts, isHeldBack }: Verdicts): RunOutcome {
   const waiting = run.isClosed ? "closed" : "review"

@@ -8,13 +8,26 @@ import type { FindPicture } from "./pictures.ts"
  * by name in the terminal settles it.
  */
 export async function isUncompared(result: StoryResult, findPicture: FindPicture): Promise<boolean> {
+  const image = findNeededImage(result)
+
+  return image !== null && (await findPicture(image, "")) === null
+}
+
+/** The same with what the run knows about its pictures. */
+export function lacksPicture(result: StoryResult, missing: ReadonlySet<string>): boolean {
+  const image = findNeededImage(result)
+
+  return image !== null && missing.has(image)
+}
+
+/** Finds the approved picture that someone has to compare the story with. */
+function findNeededImage(result: StoryResult): string | null {
   const { baseline, decisions, outcome } = result
 
-  return (
-    canReview(result, "image") &&
+  return canReview(result, "image") &&
     outcome.status === "captured" &&
     outcome.visual.status === "changed" &&
-    decisions.image !== "accepted" &&
-    (await findPicture(findComparedImage({ image: outcome.visual.baseline, ignored: baseline?.ignored }), "")) === null
-  )
+    decisions.image !== "accepted"
+    ? findComparedImage({ image: outcome.visual.baseline, ignored: baseline?.ignored })
+    : null
 }

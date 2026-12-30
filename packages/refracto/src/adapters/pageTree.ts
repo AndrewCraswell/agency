@@ -1,8 +1,9 @@
 import { collect } from "../collect.ts"
 import { compressText, decompressText } from "../compressedText.ts"
 import type { ObjectStore } from "../contracts/objectStore.ts"
+import type { Tally } from "../contracts/runLines.ts"
 import { hashBytes } from "../hash.ts"
-import { joinTallies, NO_TALLY, type Tally } from "../storyTally.ts"
+import { joinTallies, NO_TALLY } from "../storyTally.ts"
 
 const PAGES = "run-slices/"
 
@@ -123,6 +124,50 @@ export function pagesIn(objects: ObjectStore, join: (tallies: readonly Tally[]) 
     return changed.every((entry, index) => entry === entries[index]) ? root : writeIndex(changed)
   }
 
+  /** Gives a list a name that says exactly what is in it. */
+  const nameList = (root: PageRef | null): string => (root ? `${root.isIndex ? "index" : "page"}-${root.hash}` : "none")
+
+  /** Finds a list by its name, which can come from a web address. Undefined when it isn't there. */
+  async function findList(name: string): Promise<PageRef | null | undefined> {
+    if (name === "none") {
+      return null
+    }
+
+    const { hash, kind } = /^(?<kind>index|page)-(?<hash>[\da-f]{64})$/.exec(name)?.groups ?? {}
+
+    if (hash === undefined || !(await objects.has(PAGES + hash))) {
+      return undefined
+    }
+
+    return { hash, first: "", ...(kind === "index" && { isIndex: true }) }
+  }
+
+  /** Finds the pages that are different in two states of one list. A decision never adds a page, or takes one away. */
+  async function* compare(
+    before: PageRef | null,
+    after: PageRef | null
+  ): AsyncGenerator<readonly [before: PageRef, after: PageRef], void> {
+    if (before?.hash === after?.hash) {
+      return
+    }
+
+    if (!before || !after || before.isIndex !== after.isIndex) {
+      throw new Error("These are two different lists.")
+    }
+
+    if (!before.isIndex) {
+      yield [before, after]
+
+      return
+    }
+
+    const [earlier, later] = await Promise.all([before, after].map(({ hash }) => read<readonly PageRef[]>(hash)))
+
+    for (const [index, entry] of later!.entries()) {
+      yield* compare(earlier![index] ?? null, entry)
+    }
+  }
+
   /** Starts a list, whose pages have to come in their order. It only keeps one page of each level of the index. */
   function startList() {
     const levels: PageRef[][] = []
@@ -156,7 +201,7 @@ export function pagesIn(objects: ObjectStore, join: (tallies: readonly Tally[]) 
     }
   }
 
-  return { read, write, list, change, startList }
+  return { read, write, list, change, nameList, findList, compare, startList }
 }
 
 /** Works on a few items at the same time, and returns the results in the order of the items. */

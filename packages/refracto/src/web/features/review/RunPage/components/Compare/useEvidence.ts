@@ -1,9 +1,9 @@
 import { useState } from "react"
 import type { Issue, Shot } from "../../../../../../review/model.ts"
+import type { Block, EvidenceTab } from "../../../../../../review/storyGroups.ts"
 import type { Screenshot } from "../../../../../../review/verdicts.ts"
 import { levels } from "../../../../../shared/components/IssueLevel/levels.tsx"
 import type { Mark } from "../../../../../shared/components/Stage/Stage.types.ts"
-import type { Block, EvidenceTab } from "../../../../../shared/state/review.ts"
 import type { TestFailureCardProps } from "./TestFailureCard/TestFailureCard.tsx"
 
 interface Choice {

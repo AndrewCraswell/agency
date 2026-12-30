@@ -1,21 +1,6 @@
 import { zip } from "es-toolkit"
-import { nameKind, type ResultKind } from "./resultKind.ts"
-
-/** Counts stories by what can be decided about them, and what was. */
-export interface Tally {
-  /** Each kind once. When people disagree about many stories, the same few kinds are together in many ways. */
-  kinds: readonly ResultKind[]
-  stories: readonly TalliedStories[]
-}
-
-/** How many stories have results of just these kinds. */
-export type TalliedStories = readonly [
-  /** Places in the list of kinds, in their order. */
-  kinds: readonly number[],
-  /** How many results there are of each. */
-  results: readonly number[],
-  stories: number
-]
+import type { ResultKind, Tally } from "./contracts/runLines.ts"
+import { nameKind } from "./resultKind.ts"
 
 export const NO_TALLY: Tally = { kinds: [], stories: [] }
 
