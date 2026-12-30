@@ -21,9 +21,7 @@ export function EmailPaper({ subject, time, isOff = false, children }: EmailPape
       <div className={classes.header}>
         <Logo size={28} />
         <span className={classes.words}>
-          <Body1Strong truncate wrap={false}>
-            {subject}
-          </Body1Strong>
+          <Body1Strong>{subject}</Body1Strong>
           <Quiet isSmall>Refracto</Quiet>
         </span>
         <Quiet isSmall>{time}</Quiet>

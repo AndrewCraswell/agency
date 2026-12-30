@@ -51,9 +51,7 @@ export function FolderList({ repository, parent, chosen, onChoose, onOpen }: Fol
           className={mergeClasses(classes.item, path === chosen && classes.chosen)}
         >
           <Folder20Regular />
-          <Body1 wrap={false} truncate className={classes.name}>
-            {name}
-          </Body1>
+          <Body1 className={classes.name}>{name}</Body1>
           {hasStorybook && <StorybookLogo />}
           {hasFolders ? (
             <Button

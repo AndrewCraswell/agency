@@ -4,7 +4,7 @@ import type { RunDetails } from "../../../../review/model.ts"
 import type { RefusalReason } from "../../../../review/reviewRefused.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
 import { withStartingIssues } from "../../../testing/firstPictures.ts"
-import { failsToAnswer, neverAnswers } from "../../../testing/sources.ts"
+import { failsToAnswer, neverAnswers, withLongNames } from "../../../testing/sources.ts"
 import { FirstPicturesPage } from "./FirstPicturesPage.tsx"
 
 const PAGE = "/runs/900/first-pictures"
@@ -101,6 +101,8 @@ export const NotSaved: Story = {
 }
 
 export const DidNotLoad: Story = { parameters: { url: `${PAGE}?show=broken` } }
+
+export const DidNotLoadWithLongNames: Story = { parameters: { url: `${PAGE}?show=broken`, source: withLongNames } }
 
 export const GitHubNotConnected: Story = refusing("notConnected")
 

@@ -41,9 +41,7 @@ export function DecisionRow({ run, decision, screenshots, onShowAll }: DecisionR
         <Body1Strong>
           {isEverything ? "All" : formatNumber(count)} {decision}
         </Body1Strong>
-        <Quiet isSmall isTruncated>
-          {joinNames(components.map(({ title }) => title))}
-        </Quiet>
+        <Quiet isSmall>{joinNames(components.map(({ title }) => title))}</Quiet>
       </span>
       <span className={classes.pictures}>
         <ComponentPictures changes={changes} width={56} height={42} most={isLong ? MOST_PICTURES - 1 : MOST_PICTURES} />

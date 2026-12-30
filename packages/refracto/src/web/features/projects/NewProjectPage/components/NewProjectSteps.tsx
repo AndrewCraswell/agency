@@ -89,9 +89,7 @@ export function NewProjectSteps({ account, accounts, organizations }: NewProject
           {isNarrow && repository && (
             <div className={classes.chosen}>
               <GitHubLogo />
-              <Body1Strong wrap={false} truncate className={classes.chosenName}>
-                {repository.path}
-              </Body1Strong>
+              <Body1Strong className={classes.chosenName}>{repository.path}</Body1Strong>
               <Button appearance="transparent" onClick={handleChooseOther}>
                 Change
               </Button>

@@ -35,7 +35,7 @@ export const useComponentHistoryStyles = makeStyles({
     background: tokens.colorBrandBackground2,
     ":hover": { background: tokens.colorBrandBackground2Hover }
   },
-  words: { display: "grid", minWidth: "0" },
+  words: { display: "grid", minWidth: "0", overflowWrap: "anywhere" },
   quiet: { color: tokens.colorNeutralForeground2 },
   compare: {
     display: "flex",

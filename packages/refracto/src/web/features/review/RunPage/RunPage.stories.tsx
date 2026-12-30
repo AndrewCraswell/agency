@@ -12,6 +12,7 @@ import {
   withClosedPullRequest,
   withConversation,
   withKnownFailure,
+  withLongNames,
   withLongTestError,
   withStoriesNotCaptured,
   withUploadingStorybook
@@ -197,6 +198,10 @@ export const MarkedAsFlaky: Story = { parameters: { url: "/runs/1042/toast--succ
 export const OneChangeInManyScreenshots: Story = { parameters: { url: "/runs/1039/text" } }
 
 export const Comments: Story = { parameters: { url: "/runs/1042?comments=open" } }
+
+export const CommentsWithLongNames: Story = {
+  parameters: { url: "/runs/1042?comments=open", source: withLongNames }
+}
 
 export const CommentsBesideAPicture: Story = { parameters: { url: "/runs/1042/button--primary?comments=open" } }
 

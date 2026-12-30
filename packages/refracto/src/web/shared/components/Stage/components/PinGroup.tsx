@@ -66,9 +66,7 @@ export function PinGroup({ conversations, position, onOpen }: PinGroupProps) {
               <MarkedAvatar name={first?.author.name ?? ""} mark={isBlocking && !resolved ? "blocking" : undefined} />
               <span className={classes.words}>
                 <span className={classes.heading}>
-                  <Body1Strong truncate wrap={false}>
-                    {first?.author.name}
-                  </Body1Strong>
+                  <Body1Strong>{first?.author.name}</Body1Strong>
                   <Quiet isSmall className={classes.age}>
                     {first && ageOf(first.createdAt)}
                   </Quiet>

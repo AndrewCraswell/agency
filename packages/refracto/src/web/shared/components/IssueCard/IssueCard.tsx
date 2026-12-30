@@ -30,13 +30,13 @@ export function IssueCard({ problem, issue, scope }: IssueCardProps) {
             search: { issue: issue.id }
           }}
         >
-          <Subtitle2 block wrap={false} truncate className={classes.title}>
+          <Subtitle2 block className={classes.title}>
             {problem.title}
           </Subtitle2>
         </CoverLink>
         <span className={classes.facts}>
           <IssueLevel level={problem.level} />
-          <Quiet isTruncated>{scope}</Quiet>
+          <Quiet>{scope}</Quiet>
         </span>
       </CardFooter>
     </Card>

@@ -18,6 +18,6 @@ export const usePinGroupStyles = makeStyles({
     ":hover": { background: tokens.colorNeutralBackground1Hover }
   },
   words: { display: "grid", flex: "1", minWidth: "0" },
-  heading: { display: "flex", alignItems: "center", gap: "8px" },
+  heading: { display: "flex", alignItems: "center", gap: "8px", overflowWrap: "anywhere" },
   age: { whiteSpace: "nowrap" }
 })

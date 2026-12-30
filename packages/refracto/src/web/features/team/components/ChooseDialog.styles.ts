@@ -29,7 +29,7 @@ export const useChooseDialogStyles = makeStyles({
   item: { display: "flex", alignItems: "center", minHeight: "60px", "& > label": { flex: "1", minWidth: "0" } },
   box: { alignSelf: "center" },
   choice: { display: "flex", alignItems: "center", gap: "12px", flex: "1", minWidth: "0" },
-  words: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", flex: "1", minWidth: "0" },
+  words: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", flex: "1", minWidth: "0", overflowWrap: "anywhere" },
   name: { overflowWrap: "anywhere", color: tokens.colorNeutralForeground1 },
   action: { whiteSpace: "nowrap" }
 })

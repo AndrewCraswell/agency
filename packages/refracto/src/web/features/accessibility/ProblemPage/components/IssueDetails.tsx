@@ -42,11 +42,7 @@ export function IssueDetails({ problem, issue }: IssueDetailsProps) {
           <Body1Strong as="h3" className={classes.heading}>
             The fix
           </Body1Strong>
-          {fix && (
-            <Quiet isSmall isTruncated>
-              {fix.file}
-            </Quiet>
-          )}
+          {fix && <Quiet isSmall>{fix.file}</Quiet>}
         </span>
         {fix ? <CodeFix fix={fix} /> : <Body1>Refracto can’t suggest one yet.</Body1>}
       </section>

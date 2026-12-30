@@ -37,14 +37,8 @@ export function PictureListItem(props: PictureListItemProps) {
       <span className={classes.name}>
         <CoverLink address={address} isCurrent={isCurrent}>
           <span className={classes.words}>
-            <Body1 wrap={false} truncate className={mergeClasses(isCurrent && classes.currentTitle)}>
-              {isInside ? subtitle : title}
-            </Body1>{" "}
-            {!isInside && (
-              <Quiet isSmall isTruncated>
-                {subtitle}
-              </Quiet>
-            )}
+            <Body1 className={mergeClasses(isCurrent && classes.currentTitle)}>{isInside ? subtitle : title}</Body1>{" "}
+            {!isInside && <Quiet isSmall>{subtitle}</Quiet>}
           </span>
         </CoverLink>
       </span>

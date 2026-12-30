@@ -48,10 +48,8 @@ export function BranchField({ search, isDisabled }: BranchFieldProps) {
           <Option key={name} value={name} text={name} checkIcon={null} className={optionClasses.option}>
             <Avatar name={author?.name} color="colorful" aria-hidden />
             <span className={classes.words}>
-              <Body1 wrap={false} truncate>
-                {name}
-              </Body1>
-              <Quiet isSmall isTruncated>
+              <Body1>{name}</Body1>
+              <Quiet isSmall>
                 {title}, {inSentence(ageOf(committedAt))}
               </Quiet>
             </span>

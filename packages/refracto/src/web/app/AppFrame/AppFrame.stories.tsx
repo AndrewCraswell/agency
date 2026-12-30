@@ -75,6 +75,11 @@ export const LongNames: Story = {
   play: searchFor("contoso", { kind: "Projects", shows: findOption("@contoso/web-platform-design-system-forms") })
 }
 
+export const StoriesWithLongNames: Story = {
+  parameters: { source: withLongNames },
+  play: searchFor("label", { shows: findOption("Primary action button") })
+}
+
 export const OnlyTeams: Story = { play: searchFor("to", { kind: "Teams", shows: findOption("Storefront") }) }
 
 export const OnlyStories: Story = {

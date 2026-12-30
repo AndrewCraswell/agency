@@ -14,5 +14,5 @@ export const useEmailPaperStyles = makeStyles({
   },
   off: { opacity: "0.45", filter: "grayscale(1)" },
   header: { display: "flex", alignItems: "center", gap: "12px", padding: "16px 20px" },
-  words: { display: "grid", flex: "1", minWidth: "0" }
+  words: { display: "grid", flex: "1", minWidth: "0", overflowWrap: "anywhere" }
 })

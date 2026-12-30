@@ -33,16 +33,12 @@ export function MentionOption({ id, candidate, query, isActive, onPick }: Mentio
       <span className={classes.row}>
         {person ? <MarkedAvatar name={name} size={32} isQuiet={!person.canOpenProject} /> : <GroupAvatar />}
         <span className={classes.words}>
-          <Body1 truncate wrap={false}>
+          <Body1>
             {before}
             <span className={classes.hit}>{hit}</span>
             {after}
           </Body1>
-          {note && (
-            <Quiet isSmall isTruncated>
-              {note}
-            </Quiet>
-          )}
+          {note && <Quiet isSmall>{note}</Quiet>}
         </span>
       </span>
     </Option>

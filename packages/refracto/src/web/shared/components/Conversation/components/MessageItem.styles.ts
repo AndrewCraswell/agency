@@ -4,7 +4,7 @@ import { PLAIN_TINT } from "../../../surfaces.ts"
 export const useMessageItemStyles = makeStyles({
   root: { display: "grid", gridTemplateColumns: "28px minmax(0, 1fr)", gap: "0 10px" },
   body: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "2px" },
-  heading: { display: "flex", alignItems: "center", gap: "8px", minHeight: "24px" },
+  heading: { display: "flex", alignItems: "center", gap: "8px", minHeight: "24px", overflowWrap: "anywhere" },
   age: { flex: "1", whiteSpace: "nowrap" },
   tools: { display: "flex", alignItems: "center", gap: "2px", flex: "none", marginRight: "-4px" },
   tool: { color: tokens.colorNeutralForeground3 },

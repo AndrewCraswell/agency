@@ -33,6 +33,13 @@ export const usePictureChoicesStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1,
     boxShadow: `0 0 0 1px ${tokens.colorNeutralBackground1}`
   },
-  words: { display: "flex", alignItems: "center", minHeight: "44px", padding: "0 12px" },
+  words: {
+    display: "flex",
+    alignItems: "center",
+    boxSizing: "border-box",
+    minHeight: "44px",
+    padding: "8px 12px",
+    overflowWrap: "anywhere"
+  },
   chosenLabel: { fontWeight: tokens.fontWeightSemibold }
 })

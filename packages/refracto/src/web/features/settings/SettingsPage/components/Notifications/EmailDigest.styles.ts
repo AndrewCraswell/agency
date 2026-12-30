@@ -9,6 +9,6 @@ export const useEmailDigestStyles = makeStyles({
     minHeight: "72px",
     "& + &": { borderTop: `1px solid ${tokens.colorNeutralStroke2}` }
   },
-  words: { display: "grid", flex: "1", minWidth: "0" },
+  words: { display: "grid", flex: "1", minWidth: "0", overflowWrap: "anywhere" },
   action: { justifySelf: "start" }
 })

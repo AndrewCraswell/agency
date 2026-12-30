@@ -28,9 +28,7 @@ export function AssignableRun({ run }: AssignableRunProps) {
     <Card aria-label={title} focusMode="off" className={mergeClasses(cover.card, classes.card)}>
       <PictureStack changes={preview} />
       <span className={classes.words}>
-        <Body1Strong id={titleId} wrap={false} truncate>
-          {title}
-        </Body1Strong>
+        <Body1Strong id={titleId}>{title}</Body1Strong>
         <Quiet>{[author?.name, describeSize(run)].filter(Boolean).join(", ")}</Quiet>
       </span>
       <Body1 className={classes.age}>{ageOf(startedAt)}</Body1>

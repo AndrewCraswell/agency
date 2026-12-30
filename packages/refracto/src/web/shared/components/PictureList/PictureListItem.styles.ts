@@ -13,7 +13,7 @@ export const usePictureListItemStyles = makeStyles({
   },
   inside: { padding: "6px 10px 6px 24px" },
   current: currentItem,
-  name: { flex: "1", minWidth: "0" },
+  name: { flex: "1", minWidth: "0", overflowWrap: "anywhere" },
   words: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)" },
   currentTitle: { fontWeight: tokens.fontWeightSemibold }
 })

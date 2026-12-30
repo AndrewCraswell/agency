@@ -37,7 +37,7 @@ export const usePeopleTableStyles = makeStyles({
     [PHONE]: { gridTemplateColumns: "minmax(0, 1fr)", rowGap: "8px", padding: "12px 8px 12px 16px" }
   },
   person: { display: "flex", height: "auto", alignItems: "center", gap: "12px", minWidth: "0", padding: "0" },
-  words: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", flex: "1", minWidth: "0" },
+  words: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", flex: "1", minWidth: "0", overflowWrap: "anywhere" },
   name: { overflowWrap: "anywhere" },
   teams: {
     height: "auto",

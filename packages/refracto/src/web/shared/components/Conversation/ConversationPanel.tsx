@@ -44,7 +44,7 @@ export function ConversationPanel(props: ConversationPanelProps) {
                 <Button appearance="subtle" icon={<ArrowLeft20Regular />} onClick={onBack} />
               </Hint>
             )}
-            <Body1Strong as="h2" truncate wrap={false} className={classes.title}>
+            <Body1Strong as="h2" className={classes.title}>
               {headingOf(conversation)}
             </Body1Strong>
             <ConversationActions runId={run.id} conversation={conversation} />

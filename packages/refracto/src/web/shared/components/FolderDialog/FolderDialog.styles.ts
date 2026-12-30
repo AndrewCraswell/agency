@@ -8,8 +8,8 @@ export const useFolderDialogStyles = makeStyles({
     display: "flex",
     alignItems: "center",
     gap: "12px",
-    height: "44px",
-    padding: "0 4px 0 12px",
+    minHeight: "44px",
+    padding: "6px 4px 6px 12px",
     boxSizing: "border-box",
     borderRadius: tokens.borderRadiusMedium,
     cursor: "pointer",
@@ -20,7 +20,7 @@ export const useFolderDialogStyles = makeStyles({
     fontWeight: tokens.fontWeightSemibold,
     ":hover": { background: tokens.colorNeutralBackground1Selected }
   },
-  name: { flex: "1", minWidth: "0", fontWeight: "inherit" },
+  name: { flex: "1", minWidth: "0", fontWeight: "inherit", overflowWrap: "anywhere" },
   // Keeps the logos in one column.
   noFolders: { width: "32px" }
 })

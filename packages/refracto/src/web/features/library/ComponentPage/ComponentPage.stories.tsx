@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import type { ComponentDetails } from "../../../../review/model.ts"
 import type { ReviewSource } from "../../../../review/source.ts"
-import { failsToAnswer, neverAnswers } from "../../../testing/sources.ts"
+import { failsToAnswer, neverAnswers, withLongNames } from "../../../testing/sources.ts"
 import { ComponentPage } from "./ComponentPage.tsx"
 
 const meta = {
@@ -27,6 +27,10 @@ function withComponent(edit: (component: ComponentDetails) => Partial<ComponentD
 export const Stories: Story = {}
 
 export const History: Story = { parameters: { url: "/library/button-primary?tab=history" } }
+
+export const HistoryWithLongNames: Story = {
+  parameters: { url: "/library/button-primary?tab=history", source: withLongNames }
+}
 
 export const Accessibility: Story = { parameters: { url: "/library/button-primary?tab=accessibility" } }
 

@@ -43,7 +43,7 @@ export function NewConversation({ run, change, place, onClose }: NewConversation
   return (
     <div className={classes.root}>
       <span className={classes.heading}>
-        <Body1Strong as="h3" truncate wrap={false} className={classes.title}>
+        <Body1Strong as="h3" className={classes.title}>
           {place.part ?? (place.area ? "Marked area" : "New comment")}
         </Body1Strong>
         <Hint label="Close (Esc)">

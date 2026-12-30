@@ -36,7 +36,7 @@ export function ConversationBundle({ run, conversations, startsOpen, onOpen }: C
           <ConversationPicture run={run} conversation={conversations[0]} />
         </span>
         <span className={classes.words}>
-          <Body1 wrap={false} truncate>
+          <Body1>
             <span className={classes.title}>{title}</span>
             <span className={classes.subtitle}> {subtitle}</span>
           </Body1>

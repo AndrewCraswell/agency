@@ -65,18 +65,14 @@ export function ConversationRow({ run, conversation, isInside = false, onOpen }:
       <span className={classes.words}>
         <span className={classes.heading}>
           <CoverLink address={linkToConversation(run.id, conversation)} onClick={handleClick}>
-            <Body1 block wrap={false} truncate className={classes.subject}>
+            <Body1 block className={classes.subject}>
               <span className={classes.title}>{isInside ? first.author.name : title}</span>
               {!isInside && subtitle && <span className={classes.subtitle}> {subtitle}</span>}
             </Body1>
           </CoverLink>
-          {isUnread ? (
-            <UnreadDot />
-          ) : (
-            <Quiet isSmall className={classes.age}>
-              {ageOf(first.createdAt).replace(" ago", "")}
-            </Quiet>
-          )}
+          <span className={classes.end}>
+            {isUnread ? <UnreadDot /> : <Quiet isSmall>{ageOf(first.createdAt).replace(" ago", "")}</Quiet>}
+          </span>
         </span>
         <Caption1 className={mergeClasses(classes.text, isUnread && classes.unread)}>{first.text}</Caption1>
         {replies && <Quiet isSmall>{replies}</Quiet>}
