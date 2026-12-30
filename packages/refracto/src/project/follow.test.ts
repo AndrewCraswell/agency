@@ -404,7 +404,7 @@ it("refuses results that are too large for the dashboard", async () => {
   addStorybook()
   await finishWith({ ...changed, title: "x".repeat(1_100_000) })
 
-  await expect(following).rejects.toThrow("too large")
+  await expect(following).rejects.toThrow(/too large.* have 1,10\d,\d{3} characters\. The most is 1,000,000/)
   expect(await runs.loadRun(ID)).toBeNull()
 })
 

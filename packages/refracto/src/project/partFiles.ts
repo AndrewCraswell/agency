@@ -1,6 +1,6 @@
-import { readdir, readFile, rm, stat } from "node:fs/promises"
+import { readdir, readFile, rm } from "node:fs/promises"
 import path from "node:path"
-import { limitAsync, sum, uniq } from "es-toolkit"
+import { limitAsync, sumBy, uniq } from "es-toolkit"
 import { z } from "zod"
 import { isMissing, writeFileSafely } from "../adapters/files.ts"
 import { localFolder } from "../adapters/localFolder.ts"
@@ -148,15 +148,12 @@ export async function hasAllParts(dataDir: string): Promise<boolean> {
   return folders.length > 0 && folders.length === Number(folders[0]!.split("-of-")[1])
 }
 
-/** How many bytes of results the parts have, without their images. */
-export async function measureParts(dataDir: string): Promise<number> {
+/** How many characters of results a run of these parts would save. Half of a part is only for joining it to the others. */
+export async function measureResults(dataDir: string): Promise<number> {
   const files = await listFiles(partsDirectory(dataDir))
+  const parts = await Promise.all(files.filter((file) => path.basename(file) === PART_FILE).map(readPart))
 
-  const sizes = await Promise.all(
-    files.filter((file) => path.basename(file) === PART_FILE).map(async (file) => (await stat(file)).size)
-  )
-
-  return sum(sizes)
+  return sumBy(parts, ({ run }) => JSON.stringify(run).length)
 }
 
 export async function deleteParts(dataDir: string): Promise<void> {
