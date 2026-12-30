@@ -1,0 +1,19 @@
+{
+  "environment": {
+    "id": "linux-chromium-151.0.7922.34-8fa888a4",
+    "os": "linux",
+    "browser": "chromium",
+    "browserVersion": "151.0.7922.34"
+  },
+  "createdAt": "2026-12-28T08:09:56.196Z",
+  "entries": {
+    "screens-setup--adding/default": {"image":"9dc3d434de6a1ad457d0fedc5b1a5f6e1eacf1162800110fc9053f435096eeb1","violations":{}},
+    "screens-setup--default/default": {"image":"bd3e574296af1215f0e96c7392234b9a5baee77f18473841d8baed51e3b7cecc","violations":{}},
+    "screens-setup--done/default": {"image":"7e366909bf3056ba947e85f400905eb3a869c2df3347011af751b84a909acec2","violations":{}},
+    "screens-setup--everything-there/default": {"image":"b45d1dba475e17c41b7c302c5fe2631da7cd4b0aa50d378a07c2d1cf3d480b51","violations":{}},
+    "screens-setup--light/default": {"image":"f3b3ae5c4f312bb215a6ab91267a9906556e5a06f831c791df5f25ee0aace640","violations":{}},
+    "screens-setup--narrow-window/default": {"image":"1676ad4481712c2c82e1ed862f44dd21770902883100a9cb40f2fd4e70f31dea","violations":{}},
+    "screens-setup--only-letters/default": {"image":"1702b37d4f2ca88bc77e08d1181cd01302cd3f0bb2eeb93ff81c74b4bf5556a3","violations":{}},
+    "screens-setup--some-there/default": {"image":"022b2e905cfc46c261ddf1b7cdbb8f33afee2b45d37ac6a7e7801fa60bd35e61","violations":{}}
+  }
+}

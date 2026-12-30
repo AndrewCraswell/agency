@@ -15,7 +15,7 @@ export async function changedCards(
   storyIds: readonly string[] = ["card", "icon"],
   { hasFailure = false, oldImage = "old" } = {}
 ) {
-  const { commits, files } = memoryBranchFiles()
+  const { commits, files } = memoryBranchFiles("cards")
   const records: RecordStore = { ...memoryRecords(), ...gitBaselines(files, { folder }) }
 
   const broken = createResult({

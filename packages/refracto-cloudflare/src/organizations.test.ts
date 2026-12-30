@@ -132,8 +132,8 @@ const forge: RepositoryHost = {
   checkProof: async () => null,
   files: (_token, repository) => ({
     list: async () => [],
-    read: async () => "",
-    findNewestCommit: async () => null,
+    read: async (_commit, paths) => paths.map(() => null),
+    findNewestCommit: async () => "abc",
     async commit() {
       commits.push(repository)
 

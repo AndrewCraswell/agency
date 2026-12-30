@@ -37,9 +37,10 @@ export interface RunStore {
 
 /** Keeps approved baselines. They often live apart from the runs, in git. */
 export interface BaselineStore {
-  loadBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
+  /** With keys, it only has to find what is approved for those, so a large project's approvals aren't all read. */
+  loadBaselines(scope: BaselineScope, keys?: readonly string[]): Promise<BaselineManifest | null>
   /** Finds the project's baselines from other environments with the same operating system and browser, newest first. */
-  findPreviousBaselines(scope: BaselineScope): Promise<readonly BaselineManifest[]>
+  findPreviousBaselines(scope: BaselineScope, keys?: readonly string[]): Promise<readonly BaselineManifest[]>
   /**
    * Applies every change or none, and loses nothing when two updates overlap. Rejects if an entry no longer matches the
    * change's `from`. Returns the ID of the commit, or null when nothing was committed. `takesBack` only changes what

@@ -1,11 +1,16 @@
-import { readdir, readFile, stat } from "node:fs/promises"
+import { readdir, readFile, rm, stat } from "node:fs/promises"
 import path from "node:path"
+import { limitAsync } from "es-toolkit"
 import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import { isIncluded } from "../runFilter.ts"
+import { type ChangedFile, changeComponentFiles, joinManifests, nameComponentFiles } from "./componentFiles.ts"
 import { fileExists, isMissing, withFileLock, writeFileSafely } from "./files.ts"
-import { changeManifest, formatManifest, parseManifest, pickPreviousManifests } from "./manifests.ts"
+import { parseManifest, pickPreviousManifests } from "./manifests.ts"
+
+/** A system lets a program have about a thousand files open, and a project can have more components. */
+const FILES_AT_ONCE = 64
 
 /**
  * Keeps one project's baselines and runs in folders on this machine. It ignores the branch and commit, because the
@@ -13,7 +18,6 @@ import { changeManifest, formatManifest, parseManifest, pickPreviousManifests } 
  */
 export function localFiles(directories: { baselines?: string; runs?: string } = {}): RecordStore {
   const { baselines = ".refracto/baselines", runs = ".refracto/runs" } = directories
-  const manifestFile = (environmentId: string) => path.join(baselines, `${environmentId}.json`)
   const runFile = (id: string) => path.join(runs, id, "run.json")
   /** Runs that were read before, because a list of large runs takes seconds to read from disk. */
   const known = new Map<string, { changedAt: number; run: RunRecord }>()
@@ -50,21 +54,42 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
   }
 
   const listRunIds = async () => (await listFolder(runs)).toSorted().toReversed()
+  const readText = limitAsync(readOptional, FILES_AT_ONCE)
 
-  async function readManifest(file: string): Promise<BaselineManifest | null> {
-    const content = await readOptional(file)
+  /** Reads what one environment has for these keys, or everything without them. */
+  async function readManifest(environmentId: string, keys?: readonly string[]): Promise<BaselineManifest | null> {
+    const folder = path.join(baselines, environmentId)
 
-    return content === null ? null : parseManifest(content, file)
-  }
-
-  async function readManifests(): Promise<BaselineManifest[]> {
-    const files = await listFolder(baselines)
+    const names = keys
+      ? nameComponentFiles(keys)
+      : (await listFolder(folder)).filter((name) => name.endsWith(".json")).toSorted()
 
     const manifests = await Promise.all(
-      files.filter((file) => file.endsWith(".json")).map((file) => readManifest(path.join(baselines, file)))
+      names.map(async (name) => {
+        const file = path.join(folder, name)
+        const content = await readText(file)
+
+        return content === null ? null : parseManifest(content, file)
+      })
     )
 
-    return manifests.filter((manifest) => manifest !== null)
+    return joinManifests(manifests.filter((manifest) => manifest !== null))
+  }
+
+  async function writeBaselines(folder: string, files: readonly ChangedFile[]): Promise<void> {
+    const write = limitAsync(async (name: string, content: string | null) => {
+      const file = path.join(folder, name)
+      await (content === null ? rm(file, { force: true }) : writeFileSafely(file, content))
+    }, FILES_AT_ONCE)
+
+    const written = await Promise.allSettled(files.map(({ name, after }) => write(name, after)))
+    const failed = written.find((result) => result.status === "rejected")
+
+    if (failed) {
+      // Another program can have one of the files open. Half of an approval would be worse than none.
+      await Promise.allSettled(files.map(({ name, before }) => write(name, before)))
+      throw failed.reason
+    }
   }
 
   return {
@@ -128,20 +153,29 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
 
       return null
     },
-    loadBaselines: ({ environment }) => readManifest(manifestFile(environment.id)),
-    findPreviousBaselines: async ({ environment }) => pickPreviousManifests(await readManifests(), environment),
-    async updateBaselines(scope, changes) {
+    loadBaselines: ({ environment }, keys) => readManifest(environment.id, keys),
+    async findPreviousBaselines({ environment }, keys) {
+      const others = (await listFolders(baselines)).filter((name) => name !== environment.id)
+      const manifests = await Promise.all(others.map((name) => readManifest(name, keys)))
+
+      return pickPreviousManifests(
+        manifests.filter((manifest) => manifest !== null),
+        environment
+      )
+    },
+    async updateBaselines({ environment }, changes) {
       if (changes.length === 0) {
         return null
       }
 
-      const file = manifestFile(scope.environment.id)
+      const folder = path.join(baselines, environment.id)
 
-      await withFileLock(file, async () => {
-        await writeFileSafely(
-          file,
-          formatManifest(changeManifest(await readManifest(file), scope.environment, changes))
+      await withFileLock(folder, async () => {
+        const files = await changeComponentFiles(environment, changes, (names) =>
+          Promise.all(names.map((name) => readText(path.join(folder, name))))
         )
+
+        await writeBaselines(folder, files)
       })
 
       return null
@@ -159,6 +193,13 @@ async function readOptional(file: string): Promise<string | null> {
 
     throw error
   }
+}
+
+async function listFolders(directory: string): Promise<string[]> {
+  const names = await listFolder(directory)
+  const found = await Promise.all(names.map((name) => stat(path.join(directory, name)).catch(() => null)))
+
+  return names.filter((_, index) => found[index]?.isDirectory())
 }
 
 async function listFolder(directory: string): Promise<string[]> {

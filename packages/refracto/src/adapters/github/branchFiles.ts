@@ -1,50 +1,55 @@
 import { z } from "zod"
-import type { BranchFiles } from "../../contracts/branchFiles.ts"
+import type { BranchCommit, BranchFiles } from "../../contracts/branchFiles.ts"
 import { checkAnswer, describeAnswer, githubApi, type GithubApiOptions } from "./api.ts"
+import { encodePath, readTexts } from "./readTexts.ts"
 
 const NOT_FOUND = 404
 
-/** GitHub's answers when the file isn't the one that the change started from. */
-const CONFLICTS = new Set([409, 422])
+/** GitHub's answers when the branch has a newer commit, or when a rule protects it. */
+const REFUSED = new Set([409, 422])
 
-const savedSchema = z.object({ commit: z.object({ sha: z.string() }) })
-const folderSchema = z.array(z.object({ name: z.string(), sha: z.string() }))
+/** GitHub is slow with a request that has many or large files, and stops it after a while. */
+const MOST_FILES = 500
+const MOST_CHARACTERS = 1_000_000
 
 const refSchema = z.object({ object: z.object({ sha: z.string() }) })
+const createdSchema = z.object({ sha: z.string() })
+const commitSchema = z.object({ tree: createdSchema })
+const folderSchema = z.object({ tree: z.array(z.object({ path: z.string() })) })
 
-const encodePath = (path: string) =>
-  path
-    .split("/")
-    .flatMap((part) => (part ? [encodeURIComponent(part)] : []))
-    .join("/")
-
-const addressOf = (path: string) => `contents/${encodePath(path)}`
-
-/** Reads and commits files through GitHub. A file's version is the hash that git gives its content. */
+/** Reads and commits files through GitHub. */
 export function githubBranchFiles(options: GithubApiOptions): BranchFiles {
   const send = githubApi(options)
 
+  async function create<Body extends object>(path: string, body: Body): Promise<string> {
+    const response = await send(path, { method: "POST", body: JSON.stringify(body) })
+    await checkAnswer(response)
+
+    return createdSchema.parse(await response.json()).sha
+  }
+
+  /** Sends the files in groups. Nobody sees any of them before the branch moves to the commit. */
+  async function createTree({ parent, files }: BranchCommit): Promise<string> {
+    const response = await send(`git/commits/${parent}`)
+    await checkAnswer(response)
+    let { sha } = commitSchema.parse(await response.json()).tree
+
+    for (const group of groupFiles(files)) {
+      sha = await create("git/trees", {
+        base_tree: sha,
+        tree: group.map(([path, content]) => ({
+          path,
+          mode: "100644",
+          type: "blob",
+          ...(content === null ? { sha: null } : { content })
+        }))
+      })
+    }
+
+    return sha
+  }
+
   return {
-    async list(branch, folder) {
-      const response = await send(`${addressOf(folder)}?ref=${encodeURIComponent(branch)}`)
-
-      if (response.status === NOT_FOUND) {
-        return []
-      }
-
-      await checkAnswer(response)
-
-      return folderSchema
-        .parse(await response.json())
-        .map(({ name, sha }) => ({ path: `${folder}/${name}`, version: sha }))
-    },
-    async read({ version }) {
-      // A folder's list leaves out the content, and this way there is no limit of 1 MB.
-      const response = await send(`git/blobs/${version}`, { accept: "application/vnd.github.raw+json" })
-      await checkAnswer(response)
-
-      return response.text()
-    },
     async findNewestCommit(branch) {
       const response = await send(`git/ref/heads/${encodePath(branch)}`)
 
@@ -56,24 +61,54 @@ export function githubBranchFiles(options: GithubApiOptions): BranchFiles {
 
       return refSchema.parse(await response.json()).object.sha
     },
-    async commit({ branch, path, text, message, replaces }) {
-      const response = await send(addressOf(path), {
-        method: "PUT",
-        body: JSON.stringify({
-          message,
-          content: Buffer.from(text).toString("base64"),
-          branch,
-          ...(replaces !== null && { sha: replaces })
-        })
+    async list(commit, folder) {
+      const response = await send(`git/trees/${commit}:${encodePath(folder)}`)
+
+      if (response.status === NOT_FOUND) {
+        return []
+      }
+
+      await checkAnswer(response)
+
+      return folderSchema.parse(await response.json()).tree.map(({ path }) => path)
+    },
+    read: (commit, paths) => readTexts(options, commit, paths),
+    async commit(change) {
+      const { branch, parent, message } = change
+      const commit = await create("git/commits", { message, tree: await createTree(change), parents: [parent] })
+
+      const response = await send(`git/refs/heads/${encodePath(branch)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ sha: commit, force: false })
       })
 
-      if (CONFLICTS.has(response.status)) {
+      if (REFUSED.has(response.status)) {
         return { isSaved: false, reason: await describeAnswer(response) }
       }
 
       await checkAnswer(response)
 
-      return { isSaved: true, commit: savedSchema.parse(await response.json()).commit.sha }
+      return { isSaved: true, commit }
     }
   }
+}
+
+function groupFiles(files: BranchCommit["files"]): (readonly [string, string | null])[][] {
+  const groups: (readonly [string, string | null])[][] = []
+  let characters = 0
+
+  for (const [path, text] of files) {
+    const added = path.length + (text?.length ?? 0)
+    const group = groups.at(-1)
+
+    if (group && group.length < MOST_FILES && characters + added <= MOST_CHARACTERS) {
+      group.push([path, text])
+      characters += added
+    } else {
+      groups.push([[path, text]])
+      characters = added
+    }
+  }
+
+  return groups
 }

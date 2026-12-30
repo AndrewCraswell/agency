@@ -158,8 +158,8 @@ interface RunStore {
   findNewestRun(branch: string): Promise<RunRecord | null>
 }
 interface BaselineStore {
-  loadBaselines(scope: BaselineScope): Promise<BaselineManifest | null>
-  findPreviousBaselines(scope: BaselineScope): Promise<readonly BaselineManifest[]> // same system and browser, other environments, newest first
+  loadBaselines(scope: BaselineScope, keys?: readonly string[]): Promise<BaselineManifest | null> // keys: only those are needed
+  findPreviousBaselines(scope: BaselineScope, keys?: readonly string[]): Promise<readonly BaselineManifest[]> // same system and browser, other environments, newest first
   updateBaselines(scope: BaselineScope, changes: readonly BaselineChange[]): Promise<void>
 }
 type CaptureEnvironment = { id: string; os: OperatingSystem; browser: BrowserName; browserVersion: string }
@@ -223,7 +223,7 @@ Everything outside of `adapters/github/` asks a contract and doesn't know which 
 |---|---|
 | `CiProvider` | What is tested, and how does the run show which repository it belongs to? |
 | `RepositoryHost` | Is that proof real, and what may this person do in the repository? |
-| `BranchFiles` | What is on a branch, and how is a file committed to it? |
+| `BranchFiles` | What is on a branch, and how are files committed to it? |
 | `PullRequests` | Where do the statuses and the comment go? |
 | `RepositoryList` | Which repositories can this person see, and [what is in them](#finding-the-storybooks-in-a-repository)? |
 
@@ -255,6 +255,7 @@ the contract is wrong and changes first.
 | `BaselineEntry.failure` was added, and only for stories that fail | A failure that is already on main doesn't block other branches, and CI starts from a fresh clone, so it only knows what is committed |
 | `BaselineEntry.flaky` was added, and only for stories that someone marked | A flaky story shouldn't block any branch, so the mark has to be committed like an approval |
 | `BaselineEntry.ignored` was added, and only for stories that mark an element | The comparison needs the approved image without those elements. A run on main can draw that one again, but not the one with them |
+| `BaselineStore` can load the baselines of some keys, and `BranchFiles` commits many files at once | Each component has a file of its own, and an approval should neither read all of them nor make a commit for each |
 | `Reporter.write` also receives the summary | Otherwise each reporter would decide for itself whether a run passed |
 | A store that several machines use has `started`, next to its runs | The dashboard shows a run while its pictures are taken. A run without results isn't a `RunRecord`, and keeping it apart means that nothing else has to expect one |
 | `connect()` may return a browser that other workers share | Four workers per browser was about as fast as one each, with a quarter of the browsers to start |
@@ -442,7 +443,7 @@ Upgrading the browser in its own pull request keeps upgrade differences apart fr
 |---|---|---|
 | Images, named by the SHA-256 of the PNG file | `.refracto/images/`, or `images/` in R2 | No, unless a team commits its local folder |
 | Small copies of images wider than 640 pixels, as WebP | Beside the images, or `previews/` in R2 | No |
-| Baseline manifest: one sorted line per story and mode, with its image hash, its ignored accessibility issues, and how it fails on main | `.refracto/baselines/<environment>.json` | Yes |
+| Baselines, with a file for each component: one sorted line per story and mode, with its image hash, its ignored accessibility issues, and how it fails on main | `.refracto/baselines/<environment>/<component>.json` | Yes |
 | [What runs let pass](#what-a-projects-runs-let-pass) | `.refracto/settings.json` | Yes |
 | Run records and review decisions | `.refracto/runs/`, or `runs/` in R2 | No |
 
@@ -455,8 +456,14 @@ A farm works the same way. The address of every request names the project, and t
 projects and with the repository that GitHub signed for. Its machines only reach the folder of their own project, and a run
 can only be found in the project that started it.
 
-Keeping the small manifest in git gives each branch its own baselines, and merging a branch merges its approvals. Two
-branches conflict only when they change the same story or neighboring lines.
+Keeping the small baseline files in git gives each branch its own baselines, and merging a branch merges its approvals. Two
+branches conflict only when they change the same story of a component or neighboring lines. An approval reads and writes the
+files of its own components only, so it takes as long in a large project as in a small one. On GitHub, it is one commit,
+however many components are in it.
+
+A component's file is named after its part of the story ID. If a name has capital letters or anything else that a system could
+refuse, or is longer than 64 characters, the file gets a shorter name that ends in a hash. Otherwise, Windows and macOS would
+take `Button` and `button` for the same file. When a component has no baselines left, its file is deleted.
 
 ## Repeatable rendering
 
@@ -1743,7 +1750,7 @@ every image again.
 | Choice | Why it is hard to undo | Alternative considered |
 |---|---|---|
 | Environment ID formula | Any change starts a new environment for everyone, and a review like the one after a browser upgrade | Let teams name environments. Simpler, but nothing stops two different machines from sharing a name |
-| Baseline manifest in the user's git repo | Its path and format become part of every repo | Keep approvals on a server. Needs a server from day one |
+| Baseline files in the user's git repo | Their paths and format become part of every repo | Keep approvals on a server. Needs a server from day one |
 | Hashing the PNG file, not its pixels | Every stored image is named this way | Hash decoded pixels. Survives PNG encoder changes, but every image must be decoded |
 | Runners return a Playwright `Browser` | Every runner is tied to Playwright and its versions | Runners take a batch of stories and return images. More freedom, but each runner would reimplement capture |
 | Story ID and mode name in the key | Renaming a story or mode loses its baseline | Track renames. Can be added later as a move command |

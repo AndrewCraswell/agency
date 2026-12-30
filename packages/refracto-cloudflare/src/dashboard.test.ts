@@ -1,8 +1,9 @@
 import { createServer } from "node:http"
-import { json } from "node:stream/consumers"
+import { text } from "node:stream/consumers"
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
+import { fakeGit } from "@better-apps/refracto/fixtures/fakeGit"
 import type { RunStorybook } from "@better-apps/refracto/review/model"
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { accessByRepository } from "./accessByRepository.ts"
@@ -20,43 +21,23 @@ const ORIGIN = "https://refracto.example.com"
 /** Stands in for GitHub. Ada can push to the shop's repository, Bob can only see it, and Eve only has one of her own. */
 async function startFakeGithub() {
   const commits: { branch: string; author: string; content: string }[] = []
+  const git = fakeGit(["feature/buttons"])
   const trouble = { status: 0 }
   /** What GitHub knows about the branch of the run. */
   const pullRequests: { state: string; closedAt: string | null }[] = []
 
   const server = createServer(async (request, response) => {
     const person = request.headers.authorization?.replace("Bearer token-of-", "") ?? ""
-    const send = <Body>(status: number, body: Body) => response.writeHead(status).end(JSON.stringify(body))
+    const body = await text(request)
+    const send = <Body>(status: number, answer: Body) => response.writeHead(status).end(JSON.stringify(answer))
 
     if (request.url === "/repos/eve/rival") {
       send(person === "eve" ? 200 : 404, { permissions: { push: true } })
     } else if (person === "eve") {
       send(404, { message: "Not Found" })
-    } else if (request.method === "PUT") {
-      const body = await json(request)
-
-      if (
-        !(body instanceof Object) ||
-        !("branch" in body) ||
-        !("content" in body) ||
-        body.content?.constructor !== String ||
-        body.branch?.constructor !== String
-      ) {
-        throw new Error("Invalid commit request")
-      }
-
-      const { branch, content } = body
-      commits.push({ branch, author: person, content: Buffer.from(content, "base64").toString() })
-      send(200, { commit: { sha: `commit-${commits.length}` } })
-    } else if (commits.length > 0 && request.url?.startsWith("/repos/ada/shop/contents/")) {
-      send(200, [{ name: "linux-a.json", sha: `file-${commits.length}` }])
-    } else if (request.url === `/repos/ada/shop/git/blobs/file-${commits.length}`) {
-      response.end(commits.at(-1)?.content)
-    } else if (request.url === "/repos/ada/shop/git/ref/heads/feature/buttons") {
-      send(200, { object: { sha: `commit-${commits.length}` } })
     } else if (trouble.status) {
       send(trouble.status, { message: "Try again later" })
-    } else if (request.url === "/graphql") {
+    } else if (request.url === "/graphql" && body.includes("pullRequests(")) {
       const nodes = pullRequests.map((pullRequest) => ({
         ...pullRequest,
         number: 7,
@@ -69,7 +50,15 @@ async function startFakeGithub() {
     } else if (request.url === "/repos/ada/shop") {
       send(200, { permissions: { push: person === "ada" } })
     } else {
-      send(404, { message: "Not Found" })
+      const { method = "", url = "" } = request
+      const answer = git.answer({ method, path: url.replace("/repos/ada/shop/", ""), body })
+
+      // The branch moved, so the approval is in it now.
+      for (const { branch, files } of git.saved.slice(commits.length)) {
+        commits.push({ branch, author: person, content: [...files.values()].join("\n") })
+      }
+
+      response.writeHead(answer?.status ?? 404).end(answer?.body ?? JSON.stringify({ message: "Not Found" }))
     }
   })
 

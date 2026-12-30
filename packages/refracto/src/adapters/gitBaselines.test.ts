@@ -1,4 +1,4 @@
-import { expect, it } from "vite-plus/test"
+import { expect, it, vi } from "vite-plus/test"
 import { testRecordStore } from "../contract-tests/recordStoreContract.ts"
 import type { BaselineScope } from "../contracts/baselines.ts"
 import type { BranchFiles } from "../contracts/branchFiles.ts"
@@ -20,13 +20,13 @@ const added = { key: "button/default", from: null, to: { image: "one", violation
 
 testRecordStore("gitBaselines", async () => {
   // The contract tests use the main branch, which this store refuses to change.
-  const baselines = gitBaselines(memoryBranchFiles().files, { folder, mainBranch: "trunk" })
+  const baselines = gitBaselines(memoryBranchFiles("main").files, { folder, mainBranch: "trunk" })
 
   return { ...runsIn(memoryObjects()), ...baselines }
 })
 
 it("commits to the pull request's own branch", async () => {
-  const { commits, files } = memoryBranchFiles()
+  const { commits, files } = memoryBranchFiles("feature/buttons")
   const baselines = gitBaselines(files, { folder })
   await baselines.updateBaselines(scope, [added])
 
@@ -36,7 +36,7 @@ it("commits to the pull request's own branch", async () => {
 })
 
 it("says in the commit when stories were only marked as flaky", async () => {
-  const { commits, files } = memoryBranchFiles()
+  const { commits, files } = memoryBranchFiles("feature/buttons")
   const baselines = gitBaselines(files, { folder })
   const approved = { image: "one", violations: {} }
   const marked = { ...approved, flaky: true } as const
@@ -59,7 +59,7 @@ it("says in the commit when stories were only marked as flaky", async () => {
 })
 
 it("doesn't commit to the main branch or to a fork", async () => {
-  const { commits, files } = memoryBranchFiles()
+  const { commits, files } = memoryBranchFiles("feature/buttons")
   const baselines = gitBaselines(files, { folder })
 
   await expect(baselines.updateBaselines({ ...scope, branch: "main" }, [added])).rejects.toThrow("main branch")
@@ -69,11 +69,85 @@ it("doesn't commit to the main branch or to a fork", async () => {
 
 it("gives the host's reason when a commit is refused every time", async () => {
   const files: BranchFiles = {
-    ...memoryBranchFiles().files,
+    ...memoryBranchFiles("feature/buttons").files,
     commit: async () => ({ isSaved: false, reason: "Only signed commits are allowed here." })
   }
 
   await expect(gitBaselines(files, { folder }).updateBaselines(scope, [added])).rejects.toThrow(
     "Only signed commits are allowed here."
   )
+})
+
+it("changes only the files of the components in the approval, and deletes one that has nothing left", async () => {
+  const { changes, commits, files } = memoryBranchFiles("feature/buttons")
+  const baselines = gitBaselines(files, { folder })
+  const to = { image: "one", violations: {} }
+  const keys = ["button--small/default", "button--large/default", "card--plain/default", "icon--plain/default"]
+  const fileOf = (name: string) => `${folder}/linux-a/${name}.json`
+
+  await baselines.updateBaselines(
+    scope,
+    keys.map((key) => ({ key, from: null, to }))
+  )
+  await baselines.updateBaselines(scope, [
+    { key: "button--small/default", from: to, to: null },
+    { key: "card--plain/default", from: to, to: null }
+  ])
+
+  expect(commits).toHaveLength(2)
+  expect(Array.from(changes[0]!.keys())).toEqual(["button", "card", "icon"].map(fileOf))
+  expect(Object.fromEntries(changes[1]!)).toEqual({
+    [fileOf("button")]: expect.stringContaining("button--large"),
+    [fileOf("card")]: null
+  })
+  expect(Object.keys((await baselines.loadBaselines(scope))?.entries ?? {})).toEqual([
+    "button--large/default",
+    "icon--plain/default"
+  ])
+})
+
+it("reads only the components that someone asks for", async () => {
+  const { files } = memoryBranchFiles("feature/buttons")
+  const baselines = gitBaselines(files, { folder })
+  const keys = ["button--small/default", "card--plain/default"]
+
+  await baselines.updateBaselines(
+    scope,
+    keys.map((key) => ({ ...added, key }))
+  )
+
+  const upgraded = { ...scope, environment: { ...scope.environment, id: "linux-b" } }
+  const read = vi.spyOn(files, "read")
+
+  expect(Object.keys((await baselines.loadBaselines(scope, ["card--plain/default"]))!.entries)).toEqual([
+    "card--plain/default"
+  ])
+  expect(await baselines.loadBaselines(scope, ["icon--plain/default"])).toBeNull()
+  expect(await baselines.findPreviousBaselines(upgraded, ["button--small/default"])).toHaveLength(1)
+  expect(read.mock.calls.map(([, paths]) => paths)).toEqual(
+    ["card", "icon", "button"].map((name) => [`${folder}/linux-a/${name}.json`])
+  )
+})
+
+it("starts again when someone else commits to the branch in between", async () => {
+  const { commits, files } = memoryBranchFiles("feature/buttons")
+  const baselines = gitBaselines(files, { folder })
+
+  vi.spyOn(files, "read").mockImplementationOnce(async (commit, paths) => {
+    await files.commit({ branch: scope.branch, parent: commit, files: new Map([["a.ts", ""]]), message: "Fix it" })
+
+    return paths.map(() => null)
+  })
+
+  await baselines.updateBaselines(scope, [added])
+
+  expect(commits).toEqual(["feature/buttons: Fix it", "feature/buttons: Approve 1 change in Refracto"])
+  expect((await baselines.loadBaselines(scope))?.entries).toEqual({ [added.key]: added.to })
+})
+
+it("says when the branch is gone", async () => {
+  const baselines = gitBaselines(memoryBranchFiles().files, { folder })
+
+  expect(await baselines.loadBaselines(scope)).toBeNull()
+  await expect(baselines.updateBaselines(scope, [added])).rejects.toThrow("The branch feature/buttons no longer exists")
 })

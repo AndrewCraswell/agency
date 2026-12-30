@@ -206,7 +206,7 @@ jobs:
         with: &images
           path: ${{ inputs.folder }}/.refracto/images
           key: &images-key >-
-            refracto-images-${{ steps.project.outputs.id }}-${{ hashFiles(format('{0}/.refracto/baselines/*.json',
+            refracto-images-${{ steps.project.outputs.id }}-${{ hashFiles(format('{0}/.refracto/baselines/**/*.json',
             inputs.folder)) }}
           restore-keys: refracto-images-${{ steps.project.outputs.id }}-
       # From here on, this machine is only needed if it can do everything alone.

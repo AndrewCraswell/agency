@@ -43,8 +43,8 @@ const forgeWith = (onCommit: () => void): RepositoryHost => ({
   checkProof: async () => null,
   files: () => ({
     list: async () => [],
-    read: async () => "",
-    findNewestCommit: async () => null,
+    read: async (_commit, paths) => paths.map(() => null),
+    findNewestCommit: async () => "abc",
     commit: async () => {
       onCommit()
 

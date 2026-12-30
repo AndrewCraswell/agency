@@ -158,6 +158,22 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
       })
     })
 
+    it("finds what is approved for some keys, whatever else there is", async () => {
+      const store = await createStore()
+      const keys = ["button--small/default", "Button--small/default", `${"long-name-".repeat(30)}--one/dark`]
+      await store.updateBaselines(
+        scope,
+        keys.map((key) => ({ key, from: null, to: { ...entry, image: key } }))
+      )
+
+      for (const key of keys) {
+        expect((await store.loadBaselines(scope, [key]))?.entries[key]?.image).toBe(key)
+        expect((await store.findPreviousBaselines(upgraded, [key]))[0]?.entries[key]?.image).toBe(key)
+      }
+
+      expect(Object.keys((await store.loadBaselines(scope))?.entries ?? {}).toSorted()).toEqual(keys.toSorted())
+    })
+
     it("keeps how a story fails with its baseline", async () => {
       const store = await createStore()
       const failing = { ...entry, failure: { reason: "play", message: 'No button named "Save"' } } as const

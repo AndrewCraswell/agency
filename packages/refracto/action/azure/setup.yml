@@ -34,7 +34,7 @@ steps:
       done
       for bin in "$root" "$folder"; do echo "##vso[task.prependpath]$PWD/$bin/node_modules/.bin"; done
       # The cache of approved images belongs to the approved baselines.
-      baselines=$(cat "$folder"/.refracto/baselines/*.json 2> /dev/null | git hash-object --stdin || true)
+      baselines=$(git rev-parse --quiet --verify "HEAD:./$folder/.refracto/baselines" || true)
       echo "##vso[task.setvariable variable=REFRACTO_BASELINES]$baselines"
 
       lockfile=$(find_lockfile)

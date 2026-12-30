@@ -71,10 +71,10 @@ export function projectChecks(
 
   async function readProposed(token: string): Promise<string | null> {
     const files = host.files(token, repository)
-    const listed = await files.list(branch, file.slice(0, file.lastIndexOf("/")))
-    const found = listed.find(({ path }) => path === file)
+    const commit = await files.findNewestCommit(branch)
+    const [content = null] = commit === null ? [] : await files.read(commit, [file])
 
-    return found ? files.read(found) : null
+    return content
   }
 
   async function findProposal(token: string): Promise<{ pullRequest: PullRequestLink; content: string | null } | null> {

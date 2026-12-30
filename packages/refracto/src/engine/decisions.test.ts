@@ -635,7 +635,7 @@ describe("marking a story as flaky", () => {
 
     await saveDecisions(records, run, [accept("image")], run)
 
-    expect(await readEntries()).toEqual({})
+    expect(await readEntries()).toBeUndefined()
   })
 
   it("saves nothing while another branch is checked out", async () => {

@@ -1,12 +1,14 @@
+import path from "node:path"
 import type { BaselineChange, BaselineManifest } from "../contracts/baselines.ts"
-import type { BranchFile, BranchFiles } from "../contracts/branchFiles.ts"
+import type { BranchFiles } from "../contracts/branchFiles.ts"
 import type { BaselineStore } from "../contracts/recordStore.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
 import { isForkBranch } from "../forkBranch.ts"
 import { plural } from "../plural.ts"
-import { changeManifest, formatManifest, parseManifest, pickPreviousManifests } from "./manifests.ts"
+import { changeComponentFiles, joinManifests, nameComponentFiles } from "./componentFiles.ts"
+import { parseManifest, pickPreviousManifests } from "./manifests.ts"
 
-/** How often to start again when someone else commits to the same file. */
+/** How often to start again when someone else commits to the same branch. */
 const ATTEMPTS = 5
 
 export interface GitBaselinesOptions {
@@ -21,34 +23,42 @@ export interface GitBaselinesOptions {
  * which then pass. `files` reaches the host where the repository lives.
  */
 export function gitBaselines(files: BranchFiles, { folder, mainBranch = "main" }: GitBaselinesOptions): BaselineStore {
-  const pathOf = (environmentId: string) => `${folder}/${environmentId}.json`
+  const inFolder = (...parts: string[]) => path.posix.join(folder, ...parts)
 
-  async function listManifests(branch: string): Promise<readonly BranchFile[]> {
-    const listed = await files.list(branch, folder)
+  /** Reads what one environment has for these keys, or everything without them. */
+  async function readManifest(
+    commit: string,
+    environmentId: string,
+    keys: readonly string[] | undefined
+  ): Promise<BaselineManifest | null> {
+    const names = keys
+      ? nameComponentFiles(keys)
+      : (await files.list(commit, inFolder(environmentId))).filter((name) => name.endsWith(".json"))
 
-    return listed.filter(({ path }) => path.endsWith(".json"))
-  }
+    const paths = names.map((name) => inFolder(environmentId, name))
+    const texts = await files.read(commit, paths)
 
-  async function readManifest(file: BranchFile): Promise<BaselineManifest> {
-    return parseManifest(await files.read(file), file.path)
-  }
-
-  async function findFile(branch: string, environmentId: string): Promise<BranchFile | null> {
-    const listed = await listManifests(branch)
-
-    return listed.find(({ path }) => path === pathOf(environmentId)) ?? null
+    return joinManifests(texts.flatMap((text, index) => (text === null ? [] : [parseManifest(text, paths[index]!)])))
   }
 
   return {
-    async loadBaselines({ branch, environment }) {
-      const file = await findFile(branch, environment.id)
+    async loadBaselines({ branch, environment }, keys) {
+      const commit = await files.findNewestCommit(branch)
 
-      return file && readManifest(file)
+      return commit === null ? null : readManifest(commit, environment.id, keys)
     },
-    async findPreviousBaselines({ branch, environment }) {
-      const listed = await listManifests(branch)
+    async findPreviousBaselines({ branch, environment }, keys) {
+      const commit = await files.findNewestCommit(branch)
+      const names = commit === null ? [] : await files.list(commit, folder)
 
-      return pickPreviousManifests(await Promise.all(listed.map(readManifest)), environment)
+      const manifests = await Promise.all(
+        names.filter((name) => name !== environment.id).map((name) => readManifest(commit!, name, keys))
+      )
+
+      return pickPreviousManifests(
+        manifests.filter((manifest) => manifest !== null),
+        environment
+      )
     },
     findNewestCommit: ({ branch }) => files.findNewestCommit(branch),
     async updateBaselines({ branch, environment }, changes, { takesBack = false } = {}) {
@@ -59,15 +69,24 @@ export function gitBaselines(files: BranchFiles, { folder, mainBranch = "main" }
       checkBranch(branch, mainBranch)
 
       for (let attempt = 1; ; attempt += 1) {
-        const file = await findFile(branch, environment.id)
-        const manifest = changeManifest(file && (await readManifest(file)), environment, changes)
+        const parent = await files.findNewestCommit(branch)
+
+        if (parent === null) {
+          throw new DecisionRefusedError(`The branch ${branch} no longer exists, so Refracto can’t commit to it.`)
+        }
+
+        const changed = await changeComponentFiles(environment, changes, (names) =>
+          files.read(
+            parent,
+            names.map((name) => inFolder(environment.id, name))
+          )
+        )
 
         const result = await files.commit({
           branch,
-          path: pathOf(environment.id),
-          text: formatManifest(manifest),
-          message: takesBack ? `Take back ${plural(changes.length, "approval")} in Refracto` : describeCommit(changes),
-          replaces: file && file.version
+          parent,
+          files: new Map(changed.map(({ name, after }) => [inFolder(environment.id, name), after])),
+          message: takesBack ? `Take back ${plural(changes.length, "approval")} in Refracto` : describeCommit(changes)
         })
 
         if (result.isSaved) {

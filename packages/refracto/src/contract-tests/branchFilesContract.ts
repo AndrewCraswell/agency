@@ -1,82 +1,92 @@
 import { describe, expect, it } from "vite-plus/test"
-import type { BranchFile, BranchFiles } from "../contracts/branchFiles.ts"
+import type { BranchFiles } from "../contracts/branchFiles.ts"
 
+export const BRANCH = "feature/buttons"
 const FOLDER = "apps/my shop/.refracto/baselines"
-
-const change = {
-  branch: "feature/buttons",
-  path: `${FOLDER}/one.json`,
-  text: "first",
-  message: "Approve",
-  replaces: null
-}
+const ONE = `${FOLDER}/linux/one.json`
+const TWO = `${FOLDER}/linux/two.json`
 
 const saved = { isSaved: true, commit: expect.stringMatching(/\w/) }
 
-async function findFile(files: BranchFiles, path = change.path): Promise<BranchFile> {
-  const listed = await files.list(change.branch, FOLDER)
+async function commit(files: BranchFiles, changed: Record<string, string | null>, parent?: string) {
+  return files.commit({
+    branch: BRANCH,
+    parent: parent ?? (await findNewest(files)),
+    files: new Map(Object.entries(changed)),
+    message: "Approve"
+  })
+}
 
-  return listed.find((file) => file.path === path)!
+async function findNewest(files: BranchFiles): Promise<string> {
+  return (await files.findNewestCommit(BRANCH))!
 }
 
 /**
- * Checks the promises that every host's branch files make. Each call of `createFiles` returns a repository without the
- * folder that the tests write to.
+ * Checks the promises that every host's branch files make. Each call of `createFiles` returns a repository whose only branch
+ * is `BRANCH`, without the folder that the tests write to.
  */
 export function testBranchFiles(name: string, createFiles: () => Promise<BranchFiles>): void {
   describe(`${name} as branch files`, () => {
     it("lists and reads what was committed to a branch", async () => {
       const files = await createFiles()
 
-      expect(await files.list(change.branch, FOLDER)).toEqual([])
+      expect(await files.list(await findNewest(files), FOLDER)).toEqual([])
+      expect(await commit(files, { [ONE]: "Größe ✓", [TWO]: "second" })).toEqual(saved)
 
-      expect(await files.commit({ ...change, text: "Größe ✓" })).toEqual(saved)
-      await files.commit({ ...change, path: `${FOLDER}/two.json`, text: "second" })
+      const newest = await findNewest(files)
 
-      const listed = await files.list(change.branch, FOLDER)
-
-      expect(listed.map(({ path }) => path).toSorted()).toEqual([`${FOLDER}/one.json`, `${FOLDER}/two.json`])
-      expect(await files.read(await findFile(files))).toBe("Größe ✓")
-      expect(await files.list("feature/cards", FOLDER)).toEqual([])
+      expect(await files.list(newest, FOLDER)).toEqual(["linux"])
+      expect((await files.list(newest, `${FOLDER}/linux`)).toSorted()).toEqual(["one.json", "two.json"])
+      expect(await files.read(newest, [TWO, `${FOLDER}/none.json`, ONE])).toEqual(["second", null, "Größe ✓"])
+      expect(await files.read(newest, [])).toEqual([])
     })
 
-    it("replaces a file only while it has the version that the change started from", async () => {
+    it("changes, adds, and deletes files in one commit, and leaves the others alone", async () => {
       const files = await createFiles()
-      await files.commit(change)
-      const { version } = await findFile(files)
+      await commit(files, { [ONE]: "first", [TWO]: "second", "README.md": "Read me" })
+      const before = await findNewest(files)
+      const three = `${FOLDER}/linux/three.json`
 
-      expect(await files.commit({ ...change, text: "second", replaces: version })).toEqual(saved)
+      expect(await commit(files, { [ONE]: "changed", [TWO]: null, [three]: "third" })).toEqual({
+        isSaved: true,
+        commit: await files.findNewestCommit(BRANCH)
+      })
 
-      for (const replaces of [version, null]) {
-        expect(await files.commit({ ...change, text: "too late", replaces })).toEqual({
-          isSaved: false,
-          reason: expect.stringMatching(/\w/)
-        })
-      }
+      const paths = [ONE, TWO, three, "README.md"]
 
-      expect(await files.read(await findFile(files))).toBe("second")
+      expect(await files.read(await findNewest(files), paths)).toEqual(["changed", null, "third", "Read me"])
+      expect(await files.read(before, paths)).toEqual(["first", "second", null, "Read me"])
     })
 
-    it("finds the newest commit of a branch", async () => {
+    it("saves nothing once the branch has a newer commit than the one that the change started from", async () => {
       const files = await createFiles()
+      const before = await findNewest(files)
+      await commit(files, { [ONE]: "first" })
 
-      expect(await files.findNewestCommit(change.branch)).toBeNull()
-
-      const first = await files.commit(change)
-      expect(first).toEqual({ isSaved: true, commit: await files.findNewestCommit(change.branch) })
-
-      await files.commit({ ...change, path: `${FOLDER}/two.json` })
-      expect(first).not.toEqual({ isSaved: true, commit: await files.findNewestCommit(change.branch) })
-      expect(await files.findNewestCommit("feature/cards")).toBeNull()
+      expect(await commit(files, { [TWO]: "too late" }, before)).toEqual({
+        isSaved: false,
+        reason: expect.stringMatching(/\w/)
+      })
+      expect(await files.read(await findNewest(files), [ONE, TWO])).toEqual(["first", null])
     })
 
-    it("still reads the version that it listed after the file has changed", async () => {
-      const files = await createFiles()
-      await files.commit(change)
-      const before = await findFile(files)
-      await files.commit({ ...change, text: "second", replaces: before.version })
+    it("knows a branch that doesn't exist", async () => {
+      expect(await (await createFiles()).findNewestCommit("feature/cards")).toBeNull()
+    })
 
-      expect(await files.read(before)).toBe("first")
+    it("commits and reads more files than fit in one request", async () => {
+      const files = await createFiles()
+
+      const many = Object.fromEntries(
+        Array.from({ length: 1100 }, (_, index) => [`${FOLDER}/linux/${index}.json`, `${index}`])
+      )
+
+      expect(await commit(files, many)).toEqual(saved)
+
+      const newest = await findNewest(files)
+
+      expect(await files.list(newest, `${FOLDER}/linux`)).toHaveLength(1100)
+      expect(await files.read(newest, Object.keys(many))).toEqual(Object.values(many))
     })
   })
 }

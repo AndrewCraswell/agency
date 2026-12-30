@@ -35,7 +35,7 @@ beforeEach(() => {
   pullRequest = null
   result = { kind: "opened", pullRequest: PULL_REQUEST }
   proposed = []
-  branches = memoryBranchFiles()
+  branches = memoryBranchFiles(BRANCH)
 
   project = openProject({
     hideAddress: fingerprintWith("only-for-this-test"),
@@ -99,8 +99,13 @@ async function send(
 const load = async (): Promise<ProjectChecks> => (await send("GET", "checks")).answer
 const open = () => send("POST", "checks/pull-request", { body: NEXT })
 
-const propose = (text: string) =>
-  branches.files.commit({ branch: BRANCH, path: FILE, text, message: "Change", replaces: null })
+const propose = async (text: string) =>
+  branches.files.commit({
+    branch: BRANCH,
+    parent: (await branches.files.findNewestCommit(BRANCH))!,
+    files: new Map([[FILE, text]]),
+    message: "Change"
+  })
 
 describe("reading the settings", () => {
   it("shows what the main branch says", async () => {
@@ -170,7 +175,7 @@ describe("reading the settings", () => {
 
   it("says when the service isn’t answering", async () => {
     const log = vi.spyOn(console, "error").mockReturnValue()
-    vi.spyOn(branches.files, "list").mockRejectedValue(new Error("Bad gateway"))
+    vi.spyOn(branches.files, "read").mockRejectedValue(new Error("Bad gateway"))
     pullRequest = PULL_REQUEST
 
     expect(await send("GET", "checks")).toEqual({

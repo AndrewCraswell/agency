@@ -3,6 +3,7 @@ import { z } from "zod"
 import type { RepositoryFiles, RepositoryList } from "../../contracts/repositoryList.ts"
 import { activitySchema, isPush } from "./activity.ts"
 import { checkAnswer, type GithubAccess, githubApi, githubRequest } from "./api.ts"
+import { HEAD, readTexts } from "./readTexts.ts"
 
 const PAGE_SIZE = 100
 const EMPTY_REPOSITORY = 409
@@ -68,10 +69,6 @@ const branchSchema = z.object({
 const treeSchema = z.object({
   truncated: z.boolean(),
   tree: z.array(z.object({ path: z.string(), type: z.string(), sha: z.string() }))
-})
-
-const textsSchema = z.object({
-  data: z.object({ repository: z.record(z.string(), z.object({ text: z.string().nullish() }).nullable()) })
 })
 
 /** Finds repositories with the token of a person who connected their GitHub account to Refracto's app. */
@@ -229,36 +226,7 @@ function openFiles(repository: string, access: GithubAccess): RepositoryFiles {
   }
 
   return {
-    list: () => listFiles("HEAD", ""),
-    async read(paths) {
-      if (paths.length === 0) {
-        return []
-      }
-
-      const [owner, name] = repository.split("/")
-      const expressions = paths.map((path, index) => [`path${index}`, `HEAD:${path}`] as const)
-
-      // One question for all files. Reading them one by one takes a request for each.
-      const query = `query($owner: String!, $name: String!, ${expressions.map(([key]) => `$${key}: String!`).join(", ")}) {
-        repository(owner: $owner, name: $name) {
-          ${expressions.map(([key]) => `${key}: object(expression: $${key}) { ... on Blob { text } }`).join("\n")}
-        }
-      }`
-
-      const response = await githubRequest(access)("/graphql", {
-        method: "POST",
-        body: JSON.stringify({ query, variables: { owner, name, ...Object.fromEntries(expressions) } })
-      })
-
-      await checkAnswer(response)
-
-      const answer = textsSchema.safeParse(await response.json())
-
-      if (!answer.success) {
-        throw new Error(`GitHub didn't send the files of ${repository}.`)
-      }
-
-      return expressions.map(([key]) => answer.data.data.repository[key]?.text ?? null)
-    }
+    list: () => listFiles(HEAD, ""),
+    read: (paths) => readTexts({ ...access, repository }, HEAD, paths)
   }
 }
