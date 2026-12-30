@@ -99,14 +99,15 @@ it("carries the small copies of new images, but doesn't trust any other", async 
 it("measures only what a run saves, and not the plan of each machine", async () => {
   const dataDir = await createTemporaryFolder()
   const blobs = localFolder(path.join(dataDir, "images"))
-  const run = createRun([createResult({ baseline: null, outcome: { status: "removed" } })])
+  const title = "x".repeat(100_000)
+  const run = createRun([createResult({ title, baseline: null, outcome: { status: "removed" } })])
 
   for (const index of [1, 2]) {
     const part = await startPart(dataDir, { index, count: 2 }, blobs)
-    await part.save(run, ["planned".repeat(1000)], null)
+    await part.save(run, ["planned".repeat(100_000)], null)
   }
 
-  expect(await measureResults(dataDir)).toBe(JSON.stringify(run).length * 2)
+  expect(await measureResults(dataDir)).toBe(2 * JSON.stringify(run).length * 2)
 })
 
 it("names the file and the value when it can't use a part", async () => {

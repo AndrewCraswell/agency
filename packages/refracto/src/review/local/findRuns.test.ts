@@ -121,6 +121,33 @@ it("reads only so many runs at once, and says where to go on", async () => {
   expect(await find({ commit: "abcdef", before: idOf(2) })).toEqual({ found: [[idOf(1), "unchanged"]], next: null })
 })
 
+it("never reads more than two runs at once, because they can be large", async () => {
+  const { find, objects } = await openProject(Array.from({ length: 5 }, () => ({ results: [isNew] })))
+  const read = objects.read.bind(objects)
+  let reading = 0
+  let mostReading = 0
+  vi.spyOn(objects, "read").mockImplementation(async (key) => {
+    reading++
+    mostReading = Math.max(mostReading, reading)
+    const stored = await read(key)
+    reading--
+
+    return stored
+  })
+
+  expect((await find()).found).toHaveLength(5)
+  expect(mostReading).toBe(2)
+})
+
+it("reads no run again that the list of runs has in memory", async () => {
+  const { find, objects, source } = await openProject([{}, {}, {}])
+  await source.listRuns()
+  const read = vi.spyOn(objects, "read")
+
+  expect((await find({ states: ["unchanged"] })).found).toHaveLength(3)
+  expect(read).not.toHaveBeenCalled()
+})
+
 it("has the runs that still take pictures on the first page", async () => {
   const { find, stored } = await openProject([{}, {}])
 
@@ -190,7 +217,7 @@ it("says what became of a run after it was saved, and counts what it reads again
     }
   })
 
-  expect(await project.find({ states: ["review"] })).toEqual({ found: [], next: idOf(12) })
+  expect(await project.find({ states: ["review"] })).toEqual({ found: [], next: idOf(16) })
   expect((await project.find({ states: ["closed"], limit: 2 })).found).toEqual([
     [idOf(31), "closed"],
     [idOf(30), "closed"]

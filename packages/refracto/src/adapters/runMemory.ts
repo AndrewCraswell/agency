@@ -4,7 +4,7 @@ import type { RunRecord } from "../contracts/runRecord.ts"
 import { measureRuns, shareRuns } from "./shareRuns.ts"
 
 /** While a run is read, it is in memory as text, too. So this doesn't read all of them together. */
-const READS_AT_ONCE = 4
+const READS_AT_ONCE = 3
 
 export interface ReadRun {
   version: string
@@ -31,6 +31,8 @@ export interface ProjectRuns {
     versions: readonly ObjectVersion[],
     read: (key: string) => Promise<ReadRun | null>
   ): Promise<RunRecord[]>
+  /** Returns the run if it is in memory and hasn't changed. */
+  find(this: void, version: ObjectVersion): RunRecord | null
   /** Remembers a run that was read for another reason, if there is room, until a list shows that it isn't a new one. */
   keep(this: void, key: string, fresh: ReadRun): RunRecord
 }
@@ -159,7 +161,15 @@ export function createRunMemory(mostBytes = Number.POSITIVE_INFINITY): RunMemory
         return runs
       }
 
-      return { list, keep }
+      return {
+        list,
+        find({ key, version }) {
+          const found = known.get(key)
+
+          return found?.version === version ? found.run : null
+        },
+        keep
+      }
     }
   }
 }

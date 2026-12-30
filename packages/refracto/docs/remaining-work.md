@@ -48,7 +48,7 @@ The code is there. These need someone's approval, an account, or another compute
 | Recognize a farm's repositories by their ID | The setting `PROJECTS` only has their names. After a repository gets another name, someone else can take the old one and use the farm for that project. GitHub's proof already carries the ID |
 | Keep organizations apart on a farm that they share | The farm's key works for every project on the farm's list. That is right for a farm of your own, where one person has the key | On a farm for many organizations, nobody outside Refracto may get that key. Someone who captures from their own computer needs a key for their project alone |
 | Delete a farm's old Storybooks for many projects | They are in `files/` in each project's folder. A bucket rule can only name one folder, and a bucket has up to 1,000 rules. With more projects, a Worker has to delete them on a schedule |
-| Save runs of more than about 6,000 stories | The dashboard refuses more than 5 MB of results. Runs share equal results in memory, but each one is still read as a whole, so runs of 10,000 stories needed more than a Worker's 128 MB in a test with Node. A list could read a summary of each run instead |
+| Save runs of more than about 6,000 stories | The dashboard refuses results that need more than 11 MB of memory. Runs share equal results in memory, but each one is still read as a whole, so runs of 10,000 stories needed more than a Worker's 128 MB in a test with Node. A list could read a summary of each run instead |
 | Delete old files from R2, and limit new ones | Nothing limits how many pictures one run can add, and nothing deletes any. A bucket rule could delete Storybooks and runs by age, but images have no date of their last use |
 
 ## Projects

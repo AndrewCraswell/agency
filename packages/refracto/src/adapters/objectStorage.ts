@@ -92,10 +92,11 @@ export function runsIn(objects: ObjectStore, memory: RunMemory = createRunMemory
     const found = await objects.list(folder, limit, before === undefined ? undefined : folder + nameFor(before))
 
     const runs = await Promise.all(
-      found.map(async ({ key }) => {
-        const stored = await readRun(RUNS + key.slice(folder.length))
+      found.map(async (one) => {
+        // In the other folders, a version says nothing about the run.
+        const remembered = folder === RUNS ? known.find(one) : null
 
-        return stored && stored.run
+        return remembered ?? (await readRun(RUNS + one.key.slice(folder.length)))?.run ?? null
       })
     )
 

@@ -131,7 +131,7 @@ it("remembers only as many opened runs as there is room for", async () => {
   read.mockClear()
 
   expect(await listIds()).toEqual(["2026-01-04", "2026-01-03"])
-  expect(read).toHaveBeenCalledTimes(2)
+  expect(read).toHaveBeenCalledOnce()
 })
 
 it.each([

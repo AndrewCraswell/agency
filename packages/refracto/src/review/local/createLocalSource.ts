@@ -1,5 +1,5 @@
 import path from "node:path"
-import { filterAsync, omit, once, orderBy, uniq } from "es-toolkit"
+import { filterAsync, omit, once, orderBy, pick, uniq } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../../checks.ts"
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { RecordStore } from "../../contracts/recordStore.ts"
@@ -480,7 +480,8 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
     listRuns: async () => describeRuns(await loadRuns()),
     loadRun,
     async findRuns(search) {
-      const newest = new Map<string, Promise<RunRecord | null>>()
+      /** Only what this needs of them, because there can be one for each run. */
+      const newest = new Map<string, Pick<RunRecord, "id" | "startedAt"> | null>()
       const reviewing = new Map<string, Reviewing>()
 
       /** A search can go back further than the list of runs, so the branch says which run is its newest. */
@@ -492,10 +493,13 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
           return summary
         }
 
-        const finding = newest.get(run.branch) ?? records.findNewestRun(run.branch)
-        newest.set(run.branch, finding)
-        const other = await finding
-        const isReplaced = other !== null && other.id !== run.id && other.startedAt > run.startedAt
+        if (!newest.has(run.branch)) {
+          const found = await records.findNewestRun(run.branch)
+          newest.set(run.branch, found && pick(found, ["id", "startedAt"]))
+        }
+
+        const other = newest.get(run.branch)
+        const isReplaced = other && other.id !== run.id && other.startedAt > run.startedAt
 
         return isReplaced ? { ...summary, outcome: "replaced" } : summary
       }

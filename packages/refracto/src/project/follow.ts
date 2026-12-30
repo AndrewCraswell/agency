@@ -26,10 +26,10 @@ import type { ReportProgress } from "./progress.ts"
 import { reportRun } from "./reportRun.ts"
 
 /**
- * The dashboard has the newest runs in memory together, and anyone's pull request can send one. This is enough for about
- * 6,000 stories.
+ * How many bytes of memory the results of a run can need. The dashboard has the newest runs in memory together, and
+ * anyone's pull request can send one. This is enough for about 6,000 stories.
  */
-const MOST_CHARACTERS = 5_000_000
+const MOST_BYTES = 11_000_000
 
 export interface FollowOptions {
   config: ResolvedConfig
@@ -236,9 +236,9 @@ export async function followRun(options: FollowOptions): Promise<void> {
   async function saveResults(): Promise<Stage> {
     const size = await measureResults(DATA_DIR)
 
-    if (size > MOST_CHARACTERS) {
+    if (size > MOST_BYTES) {
       throw new Error(
-        `These results are too large for the dashboard. They have ${toMegabytes(size)} MB, and it takes ${toMegabytes(MOST_CHARACTERS)} MB, which is enough for about 6,000 stories.`
+        `These results are too large for the dashboard. They need ${toMegabytes(size)} MB of memory, and it takes ${toMegabytes(MOST_BYTES)} MB, which is enough for about 6,000 stories.`
       )
     }
 
@@ -353,4 +353,4 @@ function describeStatus(stage: Stage, address: string): Omit<ReviewStatus, "name
     : { state: "pending", description: "Waiting for a review", url: address }
 }
 
-const toMegabytes = (characters: number) => (characters / 1_000_000).toFixed(1)
+const toMegabytes = (bytes: number) => (bytes / 1_000_000).toFixed(1)

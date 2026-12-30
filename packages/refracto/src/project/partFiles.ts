@@ -2,6 +2,7 @@ import { readdir, readFile, rm } from "node:fs/promises"
 import path from "node:path"
 import { limitAsync, sumBy, uniq } from "es-toolkit"
 import { z } from "zod"
+import { createEstimate } from "../adapters/estimateMemory.ts"
 import { isMissing, writeFileSafely } from "../adapters/files.ts"
 import { localFolder } from "../adapters/localFolder.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
@@ -148,12 +149,17 @@ export async function hasAllParts(dataDir: string): Promise<boolean> {
   return folders.length > 0 && folders.length === Number(folders[0]!.split("-of-")[1])
 }
 
-/** How many characters of results a run of these parts would save. Half of a part is only for joining it to the others. */
+/**
+ * How many bytes of memory someone needs to read the run of these parts. That is at least two for each character, because
+ * the file and its text are in memory, too. Half of a part is only for joining it to the others, and doesn't count.
+ */
 export async function measureResults(dataDir: string): Promise<number> {
   const files = await listFiles(partsDirectory(dataDir))
   const parts = await Promise.all(files.filter((file) => path.basename(file) === PART_FILE).map(readPart))
 
-  return sumBy(parts, ({ run }) => JSON.stringify(run).length)
+  const estimate = createEstimate()
+
+  return sumBy(parts, ({ run }) => Math.max(estimate(run), JSON.stringify(run).length * 2))
 }
 
 export async function deleteParts(dataDir: string): Promise<void> {

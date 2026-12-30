@@ -399,12 +399,37 @@ it("reports results that it can't save, and keeps the reason in its own log", as
   expect(await runs.started.load(ID)).toMatchObject({ hasStopped: true })
 })
 
-it("refuses results that are too large for the dashboard", async () => {
+const withManyAreas = createResult({
+  outcome: {
+    status: "captured",
+    visual: {
+      status: "changed",
+      image,
+      baseline: image,
+      unstable: false,
+      comparison: {
+        status: "different",
+        differentPixels: 1,
+        totalPixels: 100,
+        sizeChanged: false,
+        areas: Array.from({ length: 130_000 }, () => [1, 2, 3, 4] as const),
+        diffImage: image
+      }
+    },
+    accessibility: { status: "off" },
+    content: null
+  }
+})
+
+it.each([
+  ["a long text", { ...changed, title: "x".repeat(5_600_000) }, "11.2"],
+  ["a short text that needs much memory", { ...withManyAreas, baseline: null }, "11.4"]
+])("refuses results that are too large for the dashboard: %s", async (_, result, size) => {
   const { addStorybook, finishWith, following, runs } = await startFollowing()
   addStorybook()
-  await finishWith({ ...changed, title: "x".repeat(5_100_000) })
+  await finishWith(result)
 
-  await expect(following).rejects.toThrow("too large for the dashboard. They have 5.1 MB, and it takes 5.0 MB")
+  await expect(following).rejects.toThrow(`They need ${size} MB of memory, and it takes 11.0 MB`)
   expect(await runs.loadRun(ID)).toBeNull()
 })
 

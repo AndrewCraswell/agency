@@ -8,7 +8,7 @@ type SearchedRun = Pick<RunRecord, "author" | "branch" | "commit" | "id" | "only
 
 /** Each run is a large file, and a Worker has little memory and time. So a search goes on in the next request. */
 const MOST_READ = 30
-const READ_AT_ONCE = 10
+const READ_AT_ONCE = 2
 
 interface Runs {
   list: RunStore["listRuns"]
@@ -25,8 +25,14 @@ export async function findRuns(search: RunSearch, { list, describe, correct }: R
 
   async function read(filter: RunFilter) {
     const runs = await list(READ_AT_ONCE, filter)
+    const described: RunSummary[] = []
 
-    return { runs, described: await Promise.all(runs.filter((run) => matches(run, search)).map(describe)) }
+    // This can read the newest run of the branch, so it also takes one after the other.
+    for (const run of runs.filter((one) => matches(one, search))) {
+      described.push(await describe(run))
+    }
+
+    return { runs, described }
   }
 
   for (let count = 0; count < MOST_READ; count += READ_AT_ONCE) {

@@ -1,8 +1,6 @@
 import { isEqual } from "es-toolkit"
 import type { PictureSizes, RunRecord, StoryResult } from "../contracts/runRecord.ts"
-
-/** What a story's result needs in memory when another run has all of its values. */
-const RESULT_BYTES = 100
+import { createEstimate, type EstimateMemory, OBJECT_BYTES, VALUE_BYTES } from "./estimateMemory.ts"
 
 /**
  * Nearly all stories have the same result as in the run before, and each run has its own copy. This returns a function that
@@ -29,22 +27,23 @@ export function shareRuns(earlier: readonly RunRecord[]): (run: RunRecord) => Ru
 }
 
 /**
- * Returns a function that says about how much memory one run after another needs, measured as text. A value that the runs
- * share only counts for the first one.
+ * Returns a function that says about how much memory one run after another needs. A value that the runs share only counts
+ * for the first one.
  */
 export function measureRuns(): (run: RunRecord) => number {
   const last = rememberLast()
+  const estimate = createEstimate()
 
   return (run) => {
     const { results, pictureSizes, ...rest } = run
-    let bytes = measure(rest) + results.length * RESULT_BYTES
+    let bytes = estimate(rest)
 
     for (const result of results) {
-      bytes += measureOwn(result, last.findResult(result.key))
+      bytes += measureOwn(result, last.findResult(result.key), estimate)
     }
 
     if (pictureSizes) {
-      bytes += measureOwn(pictureSizes, last.findSizes())
+      bytes += measureOwn(pictureSizes, last.findSizes(), estimate)
     }
 
     last.remember(run)
@@ -90,20 +89,20 @@ function shareValues<Item extends object>(item: Item, known: Item | undefined): 
   return isSame ? known : shared
 }
 
-function measureOwn<Item extends object>(item: Item, known: Item | undefined): number {
+function measureOwn<Item extends object>(item: Item, known: Item | undefined, estimate: EstimateMemory): number {
   if (!known) {
-    return measure(item)
+    return estimate(item)
   }
 
-  let bytes = 0
+  if (item === known) {
+    return VALUE_BYTES
+  }
 
-  if (item !== known) {
-    for (const name in item) {
-      bytes += item[name] === known[name] ? 0 : measure(item[name])
-    }
+  let bytes = VALUE_BYTES + OBJECT_BYTES
+
+  for (const name in item) {
+    bytes += item[name] === known[name] ? VALUE_BYTES : estimate(item[name])
   }
 
   return bytes
 }
-
-const measure = <Value>(value: Value) => JSON.stringify(value)?.length ?? 0

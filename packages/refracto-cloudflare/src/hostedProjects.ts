@@ -25,10 +25,10 @@ const PROJECT_LIFE_MS = 60_000
 const CHECK_PAUSE_MS = 60_000
 
 /**
- * How much the runs of all projects can have, measured as text. In memory, that is up to twice as much. A Worker has
- * 128 MB, and also needs room for the runs that it reads and for its answers.
+ * How much memory the runs of all projects can have together. A Worker has 128 MB, and also needs room for the runs that
+ * it reads and for its answers.
  */
-const MOST_RUN_BYTES = 30_000_000
+const MOST_RUN_BYTES = 40_000_000
 
 /** One look at the list checks this many projects. Each one costs a request to the storage. */
 const MOST_CHECKS = 200
