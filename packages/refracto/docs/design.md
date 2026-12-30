@@ -898,8 +898,9 @@ always runs it with the code on the main branch. To it, a pull request's results
 commit they belong to, and every run gets a new ID, so none can replace another. Refracto checks every value in a part, and
 refuses approvals, links that run code, and values it doesn't know, such as a new status. One bad value could otherwise keep
 the dashboard from showing any run. It drops fields that it doesn't know, so a pull request that adds one to the results can
-still be reviewed. The dashboard shows the new field's data once that pull request is merged. A run of more than 1 MB is
-refused too, because the dashboard has the newest ones in memory together. A fork's Storybook is code and not data, so it
+still be reviewed. The dashboard shows the new field's data once that pull request is merged. A run of more than
+1,000,000 characters is refused too, because the dashboard has the newest ones in memory together. That is enough for about
+1,250 stories. What the parts only have for joining them doesn't count. A fork's Storybook is code and not data, so it
 [isn't published](#publishing-the-storybook).
 
 ### Two workflows at the same time

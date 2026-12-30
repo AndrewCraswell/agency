@@ -6,7 +6,7 @@ import { writeBlob } from "../engine/blobs.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { hashBytes } from "../hash.ts"
-import { collectParts, deleteParts, startPart } from "./partFiles.ts"
+import { collectParts, deleteParts, measureResults, startPart } from "./partFiles.ts"
 
 const bytes = (text: string) => new TextEncoder().encode(text)
 
@@ -94,6 +94,19 @@ it("carries the small copies of new images, but doesn't trust any other", async 
   expect(await other.previews.read(added!)).toEqual(Buffer.from(preview))
   expect(await other.previews.read(page!)).toBeNull()
   expect(await other.previews.read(known!)).toBeNull()
+})
+
+it("measures only what a run saves, and not the plan of each machine", async () => {
+  const dataDir = await createTemporaryFolder()
+  const blobs = localFolder(path.join(dataDir, "images"))
+  const run = createRun([createResult({ baseline: null, outcome: { status: "removed" } })])
+
+  for (const index of [1, 2]) {
+    const part = await startPart(dataDir, { index, count: 2 }, blobs)
+    await part.save(run, ["planned".repeat(1000)], null)
+  }
+
+  expect(await measureResults(dataDir)).toBe(JSON.stringify(run).length * 2)
 })
 
 it("names the file and the value when it can't use a part", async () => {

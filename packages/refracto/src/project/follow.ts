@@ -21,12 +21,15 @@ import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
 import { downloadArtifact, nameInArtifacts } from "./downloadArtifact.ts"
 import { saveJoinedRun } from "./merge.ts"
-import { hasAllParts, measureParts, partsDirectory } from "./partFiles.ts"
+import { hasAllParts, measureResults, partsDirectory } from "./partFiles.ts"
 import type { ReportProgress } from "./progress.ts"
 import { reportRun } from "./reportRun.ts"
 
-/** The dashboard has the newest runs in memory together, and anyone's pull request can send one. They have about 0.1 MB. */
-const MOST_BYTES = 1_000_000
+/**
+ * The dashboard has the newest runs in memory together, and anyone's pull request can send one. This is enough for about
+ * 1,250 stories.
+ */
+const MOST_CHARACTERS = 1_000_000
 
 export interface FollowOptions {
   config: ResolvedConfig
@@ -231,8 +234,12 @@ export async function followRun(options: FollowOptions): Promise<void> {
   }
 
   async function saveResults(): Promise<Stage> {
-    if ((await measureParts(DATA_DIR)) > MOST_BYTES) {
-      throw new Error("These results are too large for the dashboard.")
+    const size = await measureResults(DATA_DIR)
+
+    if (size > MOST_CHARACTERS) {
+      throw new Error(
+        `These results are too large for the dashboard. They have ${size.toLocaleString("en")} characters. The most is ${MOST_CHARACTERS.toLocaleString("en")}, which is enough for about 1,250 stories.`
+      )
     }
 
     const { run: joined } = await saveJoinedRun(
