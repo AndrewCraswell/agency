@@ -1,6 +1,7 @@
 import type { StoredRuns } from "@better-apps/refracto/adapters/objectStorage"
 import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
 import type { BriefFilter, BriefStore, RunBrief, RunView } from "@better-apps/refracto/review/briefStore"
+import { matches } from "@better-apps/refracto/review/local/findRuns"
 import { and, eq, or, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import { projects, runs } from "./database/schema.ts"
@@ -41,7 +42,7 @@ export function runRows(database: D1Database) {
         .select({
           id: runs.id,
           version: runs.version,
-          brief: sql<RunBrief | null>`case when ${matches(filter)} then ${runs.brief} end`.mapWith(runs.brief)
+          brief: sql<RunBrief | null>`case when ${isFound(filter)} then ${runs.brief} end`.mapWith(runs.brief)
         })
         .from(runs)
         .where(and(eq(runs.projectId, projectId), isOneOf(runs.id, ids)))
@@ -117,7 +118,9 @@ export function runRows(database: D1Database) {
 
         const rest = old[MOST_READ]
         const passed = rest ? ids.slice(0, ids.indexOf(rest.id)) : ids
-        const found = passed.flatMap((id) => rows.get(id)?.brief ?? [])
+        const briefs = passed.flatMap((id) => rows.get(id)?.brief ?? [])
+        // The files are in one folder for each branch, and in one for each pull request, but not in one for both.
+        const found = briefs.filter((run) => matches(run, { branch, pullRequest }))
 
         if (found.length > limit) {
           return { briefs: found.slice(0, limit), next: found[limit - 1]!.id }
@@ -133,7 +136,7 @@ export function runRows(database: D1Database) {
 
 const toVersion = (version: string) => `${FORMAT} ${version}`
 
-function matches({ commit, author }: BriefFilter) {
+function isFound({ commit, author }: BriefFilter) {
   const wanted = author?.toLowerCase()
 
   return and(

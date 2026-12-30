@@ -176,6 +176,19 @@ it("hands out a run the way it was saved", async () => {
   expect(await source.loadSavedRun("../runs/1")).toBeNull()
 })
 
+it("finds the run that replaced an older one behind many that only came from decisions about it", async () => {
+  const { source, stored } = await openProject([
+    { branch: "buttons", results: [isNew], decisionCommits: ["approval"] },
+    { branch: "buttons", results: [isNew], commit: "push" },
+    ...Array.from({ length: 12 }, () => ({ branch: "buttons", commit: "approval" }))
+  ])
+
+  expect(await source.loadSavedRun(idOf(1))).toMatchObject({ outcome: "replaced", replacedBy: idOf(2) })
+
+  await stored.updateRun(idOf(2), async (run) => ({ ...run, commit: "approval" }))
+  expect(await source.loadSavedRun(idOf(1))).toMatchObject({ outcome: "review", replacedBy: null })
+})
+
 it("says what became of a run after it was saved, and counts what it reads again", async () => {
   const late = Array.from({ length: 31 }, (_, index) => ({ branch: `branch-${index}`, results: [isNew] }))
 

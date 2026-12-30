@@ -112,6 +112,19 @@ it("finds a few runs among many by commit and author, without skipping any", asy
   expect((await findIds(5, { commit: "%" })).ids).toEqual([])
 })
 
+it("needs both the branch and the pull request when a search has both", async () => {
+  const pullRequest = { number: 7, url: "https://forge.example/7", title: "New buttons" }
+
+  const { findIds } = await openRows([
+    { branch: "buttons", pullRequest },
+    { branch: "forms", pullRequest },
+    { branch: "buttons" }
+  ])
+
+  expect(await findIds(5, { branch: "buttons", pullRequest: 7 })).toEqual({ ids: [idOf(1)], next: null })
+  expect((await findIds(5, { pullRequest: 7 })).ids).toEqual([idOf(2), idOf(1)])
+})
+
 it("leaves out runs of named stories, and doesn’t read them again", async () => {
   const { readFile, findIds } = await openRows([{}, { onlyStories: ["Card"] }])
   await findIds(2)

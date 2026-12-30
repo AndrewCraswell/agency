@@ -76,8 +76,8 @@ const HASH = /^[\da-f]{64}$/
 /** Someone who has to ask picks one of them, so more wouldn't help. */
 const MOST_APPROVERS = 3
 
-/** More than one branch gets while someone still looks at an earlier run of it. */
-const MOST_NEWER_RUNS = 10
+/** Usually the first one of them has already replaced the run. */
+const NEWER_AT_ONCE = 10
 
 /** More than a team captures at the same time. */
 const MOST_STARTED_RUNS = 20
@@ -298,17 +298,28 @@ export function createLocalSource(options: LocalSourceOptions): ReviewSource {
       return null
     }
 
-    const newer = await briefs.find(MOST_NEWER_RUNS, { branch: run.branch, after: run.id })
+    let before: string | undefined
 
-    const others = newer.briefs.map(({ id, branch, commit, startedAt }) => ({
-      id,
-      branch,
-      commit,
-      startedAt,
-      outcome: "unchanged" as const
-    }))
+    for (;;) {
+      const { briefs: newer, next } = await briefs.find(NEWER_AT_ONCE, { branch: run.branch, after: run.id, before })
 
-    return findReplacedRuns([{ ...run, outcome }, ...others]).get(run.id) ?? null
+      const others = newer.map(({ id, branch, commit, startedAt }) => ({
+        id,
+        branch,
+        commit,
+        startedAt,
+        outcome: "unchanged" as const
+      }))
+
+      const found = findReplacedRuns([{ ...run, outcome }, ...others]).get(run.id)
+
+      // The newest ones can all come from decisions about this run, and those don't replace it.
+      if (found !== undefined || next === null) {
+        return found ?? null
+      }
+
+      before = next
+    }
   }
 
   async function loadRun(id: string): Promise<RunDetails | null> {
