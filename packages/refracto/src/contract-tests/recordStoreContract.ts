@@ -3,6 +3,7 @@ import { collect } from "../collect.ts"
 import type { BaselineScope } from "../contracts/baselines.ts"
 import type { RecordStore, RunFilter } from "../contracts/recordStore.ts"
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import { saveFlakyMark } from "../engine/decisions.ts"
 import { changeSlices, headOf, joinRun, naming } from "../slicedRun.ts"
 
 const scope: BaselineScope = {
@@ -257,6 +258,38 @@ export function testRecordStore(name: string, createStore: () => Promise<RecordS
 
       expect(await flaky(later!.saved.read())).toEqual(["card--two/dark", "card--two/light"])
       expect((await joinRun(later!)).results).toHaveLength(10)
+    })
+
+    it("marks changed and settled stories of several components as flaky at once", async () => {
+      const store = await createStore()
+      const run = createRun("2026-01-01")
+
+      const changed = (storyId: string): StoryResult => ({
+        ...createSettled(storyId, "default"),
+        outcome: {
+          status: "captured",
+          visual: { status: "new", image: "two", previous: null, unstable: false },
+          accessibility: { status: "checked", reused: false, strict: false, violations: [] },
+          content: null
+        }
+      })
+
+      const results = [changed("a--one"), createSettled("a--two", "default"), changed("b--one")]
+      const storyIds = results.map(({ storyId }) => storyId)
+      await store.saveRun({ ...run, results })
+      await store.updateBaselines(
+        scope,
+        results.map(({ key }) => ({ key, from: null, to: entry }))
+      )
+      await saveFlakyMark(store, run, { storyIds, isFlaky: true }, scope)
+
+      const entries = (await store.loadBaselines(scope))?.entries ?? {}
+      const saved = await store.loadRun(run.id)
+
+      expect(Object.keys(entries).filter((key) => entries[key]?.flaky)).toEqual(results.map(({ key }) => key))
+      expect(saved?.results.flatMap(({ key, isFlaky }) => (isFlaky ? [key] : []))).toEqual(
+        results.map(({ key }) => key)
+      )
     })
 
     it("adds, replaces, and removes baselines", async () => {
