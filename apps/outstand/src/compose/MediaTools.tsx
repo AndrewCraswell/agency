@@ -19,13 +19,19 @@ type MediaToolsProps = {
 
 export function MediaTools({ media, tool, onSelect: choose }: MediaToolsProps) {
   return (
-    <nav aria-label={media + " editing tools"} className="flex flex-col gap-[18px] items-center px-2.5 pt-[23px]">
+    <nav
+      aria-label={media + " editing tools"}
+      className={
+        "flex items-center px-2.5 flex-col gap-[18px] pt-[23px] " +
+        (media === "Photo" ? "max-md:flex-row max-md:gap-1 max-md:overflow-x-auto max-md:py-1" : "")
+      }
+    >
       {tools.map(({ Icon, label }) => (
         <Button
           key={label}
           aria-pressed={tool === label}
           variant={tool === label ? "secondary" : "ghost"}
-          className="flex-col gap-3 w-full h-[72px] text-xs"
+          className="flex-col gap-3 w-full h-[72px] text-xs max-md:w-16"
           onClick={() => choose(label)}
         >
           <Icon className="size-[22px]" />

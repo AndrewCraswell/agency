@@ -5,7 +5,7 @@ import { requestView } from "./request"
 import { usePortal } from "./usePortal"
 
 export function ClientPortal() {
-  const [token, setToken] = useState("")
+  const [token, setToken] = useState<string>()
   useEffect(() => {
     document.title = "Connect your accounts | Outstand"
 
@@ -19,7 +19,7 @@ export function ClientPortal() {
     return () => window.removeEventListener("hashchange", readLink)
   }, [])
 
-  return <Portal key={token} token={token} />
+  return token === undefined ? <PortalNotice status="loading" /> : <Portal key={token} token={token} />
 }
 
 function Portal({ token }: { token: string }) {

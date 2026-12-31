@@ -1,30 +1,36 @@
 import type { DeliverySnapshot, Post, Organization } from "./model"
+import { paidBreakdown } from "./paidMetrics.ts"
 import { channelPost } from "./posts.ts"
 import { dailyReach, monthLabel, rankedPosts, previousMonthLabel, periodStart, totals } from "./reports.ts"
 import { reportPosts } from "./reportSettings.ts"
 import { publishedOn } from "./scheduling.ts"
 
 export function measurementPeriod(posts: Post[], rows: Organization["metrics"], period?: string, baseline?: string) {
-  const dates = new Map<string, { post: Post; date: Date }>()
+  const records = new Map(posts.map((post) => [post.id, post]))
 
-  for (const post of posts) {
-    if (post.date) {
-      dates.set(post.id, { post, date: new Date(post.date) })
-    }
+  const measuredDate = (row: Organization["metrics"][number]) => {
+    const date = row.source === "boost" ? Object.keys(row.dailyReach ?? {})[0] + "T12:00" : records.get(row.post)?.date
+
+    return date ? new Date(date) : undefined
   }
 
   const measured = rows
     .filter((row) => {
-      const entry = dates.get(row.post)
+      const post = records.get(row.post)
 
-      return entry && entry.post.workspaceId === row.workspaceId && publishedOn(entry.post, row.channel)
+      return (
+        post &&
+        Number.isFinite(Number(measuredDate(row))) &&
+        post.workspaceId === row.workspaceId &&
+        publishedOn(post, row.channel)
+      )
     })
-    .toSorted((a, b) => Number(dates.get(a.post)?.date) - Number(dates.get(b.post)?.date))
+    .toSorted((a, b) => Number(measuredDate(a)) - Number(measuredDate(b)))
 
   const grouped = new Map<string, Organization["metrics"]>()
 
   for (const result of measured) {
-    const date = dates.get(result.post)?.date
+    const date = measuredDate(result)
 
     if (!date) {
       continue
@@ -41,7 +47,12 @@ export function measurementPeriod(posts: Post[], rows: Organization["metrics"], 
   const history = selected ? months.filter((name) => periodStart(name) < periodStart(selected)) : []
   let prior = selected ? previousMonthLabel(selected) : undefined
 
-  if (baseline && history.includes(baseline)) {
+  if (
+    baseline &&
+    selected &&
+    monthLabel(periodStart(baseline)) === baseline &&
+    periodStart(baseline) < periodStart(selected)
+  ) {
     prior = baseline
   }
 
@@ -114,25 +125,32 @@ export function reportDelivery(
   return deliveryTotals(w, report.workspaceId, report.period)
 }
 
+export function comparisonPeriod(period: string, months?: string | number) {
+  return previousMonthLabel(period, Number(months) || 1)
+}
+
 export function captureResults(
-  w: Pick<Organization, "posts" | "metrics" | "workspaces">,
+  w: Pick<Organization, "posts" | "metrics" | "workspaces" | "paidMetrics">,
   workspaceId: string,
   period: string,
-  capturedAt: string
+  capturedAt: string,
+  baseline?: string
 ) {
   const posts = w.posts.filter((p) => p.workspaceId === workspaceId)
 
   const { selected, metrics, previous, prior } = measurementPeriod(
     posts,
-    w.metrics.filter((row) => row.workspaceId === workspaceId),
-    period
+    w.metrics.concat(w.paidMetrics ?? []).filter((row) => row.workspaceId === workspaceId),
+    period,
+    baseline
   )
 
   if (!selected || !metrics.length) {
     return undefined
   }
 
-  const boosts = metrics.flatMap((row) => (row.boost ? [{ ...row.boost, post: row.post }] : []))
+  const paid = paidBreakdown(metrics)
+  const promoted = new Set(metrics.filter((m) => m.boost).map((m) => m.post))
 
   const channels = [...new Set(metrics.map((row) => row.channel))].map((name) => ({
     name,
@@ -142,19 +160,22 @@ export function captureResults(
   return {
     capturedAt,
     channels,
-    boost: boosts.length
+    paid,
+    priorPeriod: previous ? prior : undefined,
+    boost: paid
       ? {
+          spendUsd: paid.spendUsd,
+          reach: paid.reach,
           title:
-            boosts.length === 1
-              ? posts.find((post) => post.id === boosts[0].post)?.title || "promoted post"
-              : "promoted posts",
-          spendUsd: boosts.reduce((sum, row) => sum + row.spendUsd, 0),
-          reach: boosts.reduce((sum, row) => sum + Object.values(row.dailyReach).reduce((a, b) => a + b, 0), 0)
+            promoted.size === 1 ? posts.find((p) => promoted.has(p.id))?.title || "promoted post" : "promoted posts"
         }
       : undefined,
     ...totals(metrics),
     dailyReach: dailyReach(metrics, period),
-    previous: previous && prior ? { ...totals(previous), dailyReach: dailyReach(previous, prior) } : undefined,
+    previous:
+      previous && prior
+        ? { ...totals(previous), paid: paidBreakdown(previous), dailyReach: dailyReach(previous, prior) }
+        : undefined,
     topPosts: topPosts(posts, metrics),
     delivery: deliveryTotals(w, workspaceId, period)
   }

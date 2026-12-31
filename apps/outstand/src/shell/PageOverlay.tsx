@@ -9,7 +9,7 @@ import { EditAltText } from "../compose/EditAltText"
 import { EditShortPost } from "../compose/EditShortPost"
 import { InstagramOptions } from "../compose/InstagramOptions"
 import { AccountPanel } from "../connections/AccountPanel"
-import { AccountStep } from "../connections/AccountStep"
+import { AccountStep, LocationPanel } from "../connections/AccountStep"
 import { ProviderIcon, providers } from "../connections/BlogSites"
 import { ConnectPlatform } from "../connections/ConnectPlatform"
 import { State, useOrganization } from "../context"
@@ -167,10 +167,7 @@ const overlays = new Map<
     "11.03",
     { Panel: ConnectPlatform, parent: "11.01", sheet: false, width: 540, height: 466, heading: "Platform sign-in" }
   ],
-  [
-    "11.04",
-    { Panel: AccountStep, parent: "11.01", sheet: false, width: 520, heading: "Choose Google Business locations" }
-  ],
+  ["11.04", { DialogPanel: LocationPanel, parent: "11.01" }],
   ["11.05", { DialogPanel: AccountPanel, parent: "11.01" }],
   ["11.06", { Panel: AccountStep, parent: "11.01", sheet: true, width: 460, heading: "Connection progress" }],
   ["11.09", { Panel: ConnectPlatform, parent: "11.10", sheet: false, width: 540, height: 395, heading: "Sign in" }],
@@ -237,7 +234,7 @@ export function PageOverlay({ previous }: PageOverlayProps) {
   const blogProvider = providers.find((provider) => provider.route === id)
 
   const largeTitle =
-    ["01.02", "02.02", "02.10", "02.12"].includes(id) ||
+    ["01.02", "02.02", "02.10", "02.12", "10.05"].includes(id) ||
     blogProvider ||
     id.startsWith("14.") ||
     id === "12.06" ||

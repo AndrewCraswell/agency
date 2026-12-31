@@ -66,3 +66,27 @@ To test a failed invitation in the sample, select **Simulate a delivery failure*
 The link covers only the selected versions. If the team edits a post, refresh the queue and share the new revision. A stale decision cannot approve a replacement. Requesting changes returns the post to the team. **Keep previous approvals** retains eligible votes only for unchanged versions when the team resubmits.
 
 **Schedule after approval** adds the post to the local calendar once all required decisions are in. The post needs a valid future time and no conflicts on its accounts. Paused clients and posts that fail validation stay approved for follow-up. No content is sent to a platform.
+
+## Review the client calendar and results
+
+Open **Calendar** to see the shared schedule in the workspace time zone. Switch between **Week** and
+**Month** to keep the date in view. Filter by channel to count only the posts that need your decision
+there. **Review** opens that version. Open a post without a review button to read its details.
+
+While writing a comment, choose **Clear comment draft** to start over. You can use **Restore comment
+draft** before you type a replacement or leave the post. This only affects the selected channel.
+
+In **Approvals**, open **Review history** to check first comments, replies and resolved discussions.
+When you have more than four posts in your history, search by title or channel. **Continue review**
+returns you to a post that still needs your decision. Once you finish, your history appears automatically.
+
+Signed-in reviewers can open **Results** when the agency shares a report. Select a period, open the
+report and choose **Download PDF** to save a copy. Guest links only open the requested reviews.
+
+## Conditional internal steps
+
+In Settings, open Approval workflow and expand a step. Choose individual email addresses, admins or editors. Use At least to require a specific number of distinct votes. The app checks the current role when a reviewer votes and again before a reminder goes out. A role step needs enough eligible members when you start review.
+
+Match a step to channels, account IDs or labels. One match includes the step. A deadline of 1 to 720 hours starts when the step becomes active. The earlier of this deadline and the post deadline can bring a reminder forward. Choosing Never stops reminders. A missed deadline never grants approval.
+
+An admin can omit a step for a single review by recording a reason. Other steps stay in order. Contributors still need an internal check. When restarting after feedback, a change to the applicable steps or their reviewed content invalidates the affected votes.

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { fetchPortal, type PortalState } from "../adapters/connections"
 
 export function usePortal(token: string) {
   const [state, setState] = useState<PortalState>({ status: "loading" })
   const [busy, setBusy] = useState(false)
   const [action, run] = useState({ renew: false })
+  const deadline = useRef<number | undefined>(undefined)
   useEffect(() => {
     const controller = new AbortController()
     let timer: number | undefined
@@ -14,6 +15,7 @@ export function usePortal(token: string) {
       const remaining = expires - Date.now()
 
       if (remaining <= 0) {
+        deadline.current = undefined
         setState({ status: "expired" })
         controller.abort()
         setBusy(false)
@@ -26,7 +28,7 @@ export function usePortal(token: string) {
     }
 
     async function load(renew: boolean) {
-      if (loading) {
+      if (loading || controller.signal.aborted) {
         return
       }
 
@@ -43,12 +45,15 @@ export function usePortal(token: string) {
         window.clearTimeout(timer)
 
         setState(next)
+        deadline.current = next.status === "ready" ? Date.parse(next.data.expiresAt) : undefined
 
-        if (next.status === "ready") {
-          scheduleExpiry(Date.parse(next.data.expiresAt))
+        if (deadline.current !== undefined) {
+          scheduleExpiry(deadline.current)
         }
       } catch {
         if (!controller.signal.aborted) {
+          deadline.current = undefined
+          window.clearTimeout(timer)
           setState({ status: renew ? "renewalError" : "error" })
         }
       } finally {
@@ -66,13 +71,20 @@ export function usePortal(token: string) {
       }
     }
 
+    // Keep the original deadline active even if a manual refresh stalls.
+    if (deadline.current !== undefined) {
+      scheduleExpiry(deadline.current)
+    }
+
     void load(action.renew)
     window.addEventListener("focus", onFocus)
+    window.addEventListener("online", onFocus)
 
     return () => {
       controller.abort()
       window.clearTimeout(timer)
       window.removeEventListener("focus", onFocus)
+      window.removeEventListener("online", onFocus)
     }
   }, [token, action])
 

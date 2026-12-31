@@ -319,3 +319,56 @@ await test("scheduling rejects skipped wall times, ambiguous times and mismatche
   assert.equal(resolveInstant({ ...time, offset: "+02:00" }), undefined)
   assert.equal(resolveInstant({ ...time, localTime: "2027-03-14T02:30" }), undefined)
 })
+
+await test("a week without receipt service never causes another send, even with competing workers", async (t) => {
+  const { store, provider, sql, lookup, db, organizationId, post } = await setup(t)
+  let sends = 0
+
+  const outage = {
+    async send(job) {
+      sends++
+      await provider.send(job)
+      throw new Error("Lost confirmation")
+    },
+    reconcile() {
+      throw new Error("Provider offline")
+    }
+  }
+
+  const day = 86400000
+
+  for (let i = 0; i < 7; i++) {
+    const clock = () => new Date(i * day)
+    await Promise.all([runDue(store, outage, clock), runDue(store, outage, clock)])
+    assert.equal(lookup().state, "unknown")
+    assert.equal(sends, 1)
+  }
+
+  await runDue(store, provider, () => new Date(7 * day))
+  assert.equal(lookup().state, "published")
+  const event = { post: post.id, workspaceId: post.workspaceId, delivery: lookup().id }
+  db.batch(await applyResult(db, organizationId, event))
+  assert.deepEqual(await applyResult(db, organizationId, event), [])
+  assert.equal(sql.prepare("SELECT count(*) n FROM simulated_receipts").get().n, 1)
+})
+
+await test("preflight outage and expired access hold a job until the same connection is restored", async (t) => {
+  const { store, provider, sql, clock, lookup } = await setup(t)
+
+  const unavailable = {
+    ...store,
+    check() {
+      throw new Error("Directory offline")
+    }
+  }
+
+  await runDue(unavailable, provider, clock)
+  assert.equal(lookup().state, "held")
+  sql.exec("UPDATE accounts SET data=json_set(data,'$.expiresAt','1970-01-01T00:00:30.000Z')")
+  await runDue(store, provider, () => new Date(86400000))
+  assert.equal(lookup().state, "held")
+  assert.equal(sql.prepare("SELECT count(*) n FROM simulated_receipts").get().n, 0)
+  sql.exec("UPDATE accounts SET data=json_remove(data,'$.expiresAt')")
+  await runDue(store, provider, () => new Date(2 * 86400000))
+  assert.equal(lookup().state, "published")
+})

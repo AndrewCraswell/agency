@@ -11,9 +11,11 @@ import {
   posts,
   reportSnapshots
 } from "../../db/schema.ts"
+import { advertising } from "../../domain/advertising.ts"
 import { freezeReport } from "../../domain/clientCopy.ts"
 import type { Identity } from "../../domain/identity"
 import { emptyOrganization, collections, organizationSchema, type Organization } from "../../domain/model.ts"
+import { paidMetrics } from "../../domain/paidMetrics.ts"
 import { reviewStatements } from "./decisionStore.server.ts"
 import { scheduledJobs } from "./enqueue.server.ts"
 import { enqueue } from "./outbox.server.ts"
@@ -105,7 +107,7 @@ async function loadExisting(db: D1Database, organizationId: string, workspaceId?
   const orm = drizzle(db)
   const { resource, id, selected = collections, from, until } = scope ?? {}
 
-  const [meta, activity, ...items] = await orm.batch([
+  const [meta, activity, books, ...items] = await orm.batch([
     orm
       .select({ revision: organizationProjection.revision, settings: organizationProjection.settings })
       .from(organizationProjection)
@@ -121,6 +123,16 @@ async function loadExisting(db: D1Database, organizationId: string, workspaceId?
       )
       .orderBy(desc(log.at), sql`rowid DESC`)
       .limit(resource ? 0 : 500),
+    orm
+      .select({ data: promotions.data, workspaceId: promotions.workspaceId })
+      .from(promotions)
+      .where(
+        and(
+          eq(promotions.organizationId, organizationId),
+          workspaceId ? eq(promotions.workspaceId, workspaceId) : undefined
+        )
+      )
+      .limit(selected.includes("metrics") && selected.includes("posts") ? -1 : 0),
     ...selected.map((name) => {
       const table = tables[name]
 
@@ -161,7 +173,15 @@ async function loadExisting(db: D1Database, organizationId: string, workspaceId?
     document[table] = items[i].map((row) => JSON.parse(String(row.data)))
   }
 
-  return { revision: Number(head.revision), document: organizationSchema.parse(document) }
+  const data = organizationSchema.parse(document)
+  const now = Date.now()
+  const paid = books.flatMap((row) => paidMetrics(data, row.workspaceId, advertising.parse(JSON.parse(row.data)), now))
+
+  if (paid.length) {
+    data.paidMetrics = paid
+  }
+
+  return { revision: Number(head.revision), document: data }
 }
 
 export function organizationRepository(db: D1Database, organizationId: string, actor?: Identity, scope?: ReadScope) {

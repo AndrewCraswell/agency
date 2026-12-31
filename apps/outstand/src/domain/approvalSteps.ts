@@ -1,5 +1,6 @@
 import { z } from "zod"
-import { canSchedule, type Identity } from "./identity.ts"
+import { canManage, canSchedule, type Identity } from "./identity.ts"
+import { postLabels } from "./labels.ts"
 import { type Organization, type Post, stepDefinition as definition } from "./model.ts"
 import { destinationContent } from "./posts.ts"
 
@@ -47,6 +48,10 @@ export function minimum(step: Step) {
     return Math.max(1, editors(step).length)
   }
 
+  if (step.rule === "At least") {
+    return step.count ?? 1
+  }
+
   return step.rule === "Two editors" ? 2 : 1
 }
 
@@ -76,7 +81,31 @@ export function stepsError(input?: string) {
       return "Check the email addresses in step " + (i + 1) + "."
     }
 
-    if (step.rule !== "Anyone" && names.length < minimum(step)) {
+    if (step.hours !== undefined && (!Number.isInteger(step.hours) || step.hours < 1 || step.hours > 720)) {
+      return "Choose a deadline from 1 to 720 hours for step " + (i + 1) + "."
+    }
+
+    if (
+      step.condition &&
+      (!step.matches?.length ||
+        step.matches.length > 60 ||
+        step.matches.some((item) => !item.trim() || item.length > 150))
+    ) {
+      return "Choose at least one match for step " + (i + 1) + "."
+    }
+
+    if (
+      step.rule === "At least" &&
+      (!step.count || !Number.isInteger(step.count) || step.count < 1 || step.count > 50)
+    ) {
+      return "Enter the number of approvals for step " + (i + 1) + "."
+    }
+
+    if (step.role && (step.rule === "Everyone" || names.length)) {
+      return "Choose a role or named editors for step " + (i + 1) + "."
+    }
+
+    if (!step.role && step.rule !== "Anyone" && names.length < minimum(step)) {
       return "List the required editors in step " + (i + 1) + "."
     }
   }
@@ -96,11 +125,23 @@ export function voter(email: string) {
   return email.trim().toLowerCase() || "sample@example.test"
 }
 
-export function canVote(p: Post, email: string) {
+export function canVote(p: Post, email: string, actor?: Identity) {
+  if (!canSchedule(actor)) {
+    return false
+  }
+
   const step = activeStep(p)
 
   if (!step) {
     return !p.steps?.length
+  }
+
+  if (step.role === "Admins" && !canManage(actor)) {
+    return false
+  }
+
+  if (step.role === "Editors" && actor?.access !== "Editor") {
+    return false
   }
 
   const members = editors(step)
@@ -109,10 +150,10 @@ export function canVote(p: Post, email: string) {
   return !step.votes.includes(id) && (!members.length || members.includes(id))
 }
 
-export function castVote(p: Post, email: string) {
+export function castVote(p: Post, email: string, actor?: Identity) {
   const step = activeStep(p)
 
-  if (!step || !canVote(p, email)) {
+  if (!step || !canVote(p, email, actor)) {
     return
   }
 
@@ -140,6 +181,42 @@ function content(p: Post, scope: Step["scope"]) {
   ])
 }
 
+export function applicableSteps(w: Organization, p: Post) {
+  const steps = readSteps(w.preferences[p.workspaceId + "approvalSteps"])
+  const ids = p.variants.accountId ? [p.variants.accountId] : p.accountIds
+
+  return steps
+    .map((step, index) => ({ step, index }))
+    .filter(({ step }) => {
+      const selected = step.matches ?? []
+
+      switch (step.condition) {
+        case "Labels":
+          return postLabels(p).some((label) =>
+            selected.some((value) => value.trim().toLowerCase() === label.toLowerCase())
+          )
+        case "Accounts":
+          return w.accounts.some(
+            (a) =>
+              a.workspaceId === p.workspaceId &&
+              selected.includes(a.id) &&
+              p.channels.includes(a.platform) &&
+              (!ids?.length || ids.includes(a.id))
+          )
+        case "Channels":
+          return p.channels.some((channel) => selected.includes(channel))
+        case undefined:
+          return true
+      }
+    })
+}
+
+export function stepDeadline(p: Post) {
+  const hours = activeStep(p)?.hours
+
+  return hours && p.requestedAt ? Date.parse(p.requestedAt) + hours * 3600000 : undefined
+}
+
 export function reviewSteps(w: Organization, p: Post, old?: Post, contributor = false): Progress | undefined {
   const key = p.workspaceId
 
@@ -147,9 +224,15 @@ export function reviewSteps(w: Organization, p: Post, old?: Post, contributor = 
     return
   }
 
-  const list = readSteps(w.preferences[key + "approvalSteps"])
+  if (!w.preferences[key + "approvalSteps"]) {
+    return
+  }
 
-  if (!list.length) {
+  const list = applicableSteps(w, p)
+    .filter(({ index }) => !p.skippedSteps?.includes(index))
+    .map(({ step }) => step)
+
+  if (!list.length && contributor) {
     return
   }
 
@@ -181,7 +264,7 @@ export function stepError(w: Organization, old: Post | undefined, p: Post, actor
   const starting = old?.reviewRound !== p.reviewRound
   const config = w.preferences[p.workspaceId + "approvalSteps"]
 
-  if (!p.steps && !old?.steps && !config) {
+  if (!p.steps && !old?.steps && !config && !p.skippedSteps) {
     return ""
   }
 
@@ -189,8 +272,26 @@ export function stepError(w: Organization, old: Post | undefined, p: Post, actor
     return ""
   }
 
+  if (!starting && JSON.stringify(old?.skippedSteps) !== JSON.stringify(p.skippedSteps)) {
+    return failed
+  }
+
   if (!old?.steps && old?.reviewRound && !starting && !p.steps) {
     return ""
+  }
+
+  if (starting && p.skippedSteps?.length) {
+    const positions = applicableSteps(w, p).map((s) => s.index)
+
+    if (
+      !canManage(actor) ||
+      p.skipInternalReview ||
+      !p.reviewException?.trim() ||
+      p.skippedSteps.some((i) => !positions.includes(i)) ||
+      new Set(p.skippedSteps).size !== p.skippedSteps.length
+    ) {
+      return failed
+    }
   }
 
   if (!starting && old?.steps) {
@@ -199,7 +300,7 @@ export function stepError(w: Organization, old: Post | undefined, p: Post, actor
     }
 
     if (JSON.stringify(old.steps) !== JSON.stringify(p.steps)) {
-      const vote = castVote(old, email)
+      const vote = castVote(old, email, actor)
 
       if (
         old.status !== "In review" ||

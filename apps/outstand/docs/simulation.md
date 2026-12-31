@@ -34,3 +34,9 @@ The timer continues while the local server is running, even with the browser clo
 The planner interprets wall times in the workspace zone. Missing and ambiguous local times require correction. The reservation API accepts an explicit offset for a repeated hour. A schedule with missing destinations waits for accounts. If the time passes before it can resolve them, the post goes on hold. Automatic publishing requires the intended content, a valid approval, an active account, and a publisher with current access. The simulator records delivery URLs under `simulation.invalid`.
 
 [Integration tests](../tests/simulation.test.mjs) exercise organization isolation, invitation capture, reconnect, cancellations, stale events, lease expiry and replay. [Delivery tests](../tests/dispatch.test.mjs) cover ambiguous outcomes and retry safety.
+
+## Run an agency month
+
+From the app folder, run `node --test tests/agencyMonth.test.mjs tests/dispatch.test.mjs`. These tests use an isolated SQLite database, simulated receipts and a controlled clock. Two clients rotate through 30 days of publication. Two editors sign off, two deliveries fail and recover, six conversations receive replies and the local mailbox captures separate monthly reports. Only one client runs a boost.
+
+A failed account check holds a delivery. After a possible send the worker only checks receipts, even if the provider is unreachable for days. An inconclusive response that needs a human decision stays in review. A late worker cannot overwrite a newer receipt.

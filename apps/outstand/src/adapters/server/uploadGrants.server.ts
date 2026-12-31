@@ -4,7 +4,11 @@ import { mediaAccess } from "../../db/schema.ts"
 import type { Organization } from "../../domain/model"
 
 export async function validUploads(db: D1Database, organizationId: string, document: Organization) {
-  const uploads = document.media.filter((m) => m.src.startsWith("/api/media/"))
+  const sources = document.workspaces.flatMap(({ id, cloudLibrary }) =>
+    (cloudLibrary?.files ?? []).map(({ src }) => ({ src, workspaceId: id }))
+  )
+
+  const uploads = [...document.media, ...sources].filter((m) => m.src.startsWith("/api/media/"))
 
   if (!uploads.length) {
     return true

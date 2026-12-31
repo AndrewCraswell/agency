@@ -41,7 +41,9 @@ function MessageBody({ html }: { html: string }) {
 export function InvitationPreview({ workspaceId }: { workspaceId: string }) {
   const { account, go } = useOrganization()
   const [preview, setPreview] = useState<EmailPreview>()
-  const [recipient, setRecipient] = useState("")
+  const [edited, setEdited] = useState<string>()
+  const recipient = edited ?? preview?.recipient ?? ""
+  const confirmation = useRef<HTMLOutputElement>(null)
   const [error, setError] = useState("")
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState("")
@@ -49,6 +51,12 @@ export function InvitationPreview({ workspaceId }: { workspaceId: string }) {
   const session = account.session
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const address = z.email().max(254).safeParse(recipient.trim())
+  const invalid = !!recipient && !address.success
+  useEffect(() => {
+    if (sent) {
+      confirmation.current?.focus()
+    }
+  }, [sent])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -63,9 +71,7 @@ export function InvitationPreview({ workspaceId }: { workspaceId: string }) {
         )
 
         if (!controller.signal.aborted) {
-          const draft = emailPreview.parse(response)
-          setRecipient(draft.recipient ?? "")
-          setPreview(draft)
+          setPreview(emailPreview.parse(response))
         }
       } catch (reason) {
         if (!controller.signal.aborted) {
@@ -152,9 +158,15 @@ export function InvitationPreview({ workspaceId }: { workspaceId: string }) {
                         className="h-8 text-[13px]"
                         autoComplete="off"
                         disabled={sending || !!sent}
-                        aria-invalid={!!recipient && !address.success}
-                        onChange={(e) => setRecipient(e.target.value)}
+                        aria-invalid={invalid}
+                        aria-describedby={invalid ? "recipient-error" : undefined}
+                        onChange={(e) => setEdited(e.target.value)}
                       />
+                      {invalid && (
+                        <p id="recipient-error" className="mt-1 text-destructive" role="alert">
+                          Enter a valid email address.
+                        </p>
+                      )}
                     </dd>
                   </>
                 )}
@@ -174,7 +186,11 @@ export function InvitationPreview({ workspaceId }: { workspaceId: string }) {
           </p>
         )}
         {sent && (
-          <output className="flex gap-2 items-center font-medium">
+          <output
+            ref={confirmation}
+            tabIndex={-1}
+            className="flex gap-2 items-center font-medium motion-safe:animate-reveal"
+          >
             <Check className="text-primary" size={16} />
             {preview?.sentAt ? "Reminder sent to " : "Invitation sent to "}
             {sent}
@@ -191,6 +207,7 @@ export function InvitationPreview({ workspaceId }: { workspaceId: string }) {
             !sent && (
               <Button
                 disabled={!address.success || sending || !!preview?.unavailable || !preview?.invite}
+                aria-busy={sending}
                 onClick={send}
               >
                 <Send />

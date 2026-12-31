@@ -10,7 +10,7 @@ export function ChangedVersion({ parent }: { parent: string }) {
   const channel = reviewChannel(post)
   const other = post.channels.filter((c) => c !== channel)
   const caption = post.variants[channel] ?? post.body
-  const previous = post.history[0]
+  const previous = post.history[0]?.variants[channel] ?? post.history[0]?.body
   const added = previous && caption.startsWith(previous) && caption.slice(previous.length).trim()
   const count = channelPhotos(post, channel).length
   const comment = firstComment(post, channel)

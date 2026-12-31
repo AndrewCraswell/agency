@@ -1,10 +1,10 @@
-import { and, eq, gt, inArray } from "drizzle-orm"
+import { and, eq, gt, inArray, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 import { hash } from "../../application/deliveryPolicy.ts"
 import type { Account } from "../../application/organizationSession"
 import type { OrganizationResources } from "../../application/ports"
 import { changedRows } from "../../application/workspaceRefresh.ts"
-import { organizationProjection, resourceVersions as versions } from "../../db/schema.ts"
+import { promotions, organizationProjection, resourceVersions as versions } from "../../db/schema.ts"
 import type { Organization } from "../../domain/model"
 
 // Account connections and directory grants can change outside the document revision.
@@ -12,9 +12,10 @@ export async function workspaceTag(
   account: Account,
   revision: number,
   accounts: Organization["accounts"],
-  due: number
+  due: number,
+  paid?: Organization["paidMetrics"]
 ) {
-  const fingerprint = await hash(JSON.stringify([account, revision, accounts, due]))
+  const fingerprint = await hash(JSON.stringify([account, revision, accounts, due, paid]))
 
   return 'W/"' + due + "-" + fingerprint + '"'
 }
@@ -43,7 +44,7 @@ export async function workspaceRefresh(
     !Number.isSafeInteger(since) ||
     since < 0 ||
     since >= revision ||
-    tag !== (await workspaceTag(account, since, document.accounts, Number(match[1])))
+    tag !== (await workspaceTag(account, since, document.accounts, Number(match[1]), document.paidMetrics))
   ) {
     return { document }
   }
@@ -88,6 +89,24 @@ export async function unchangedWorkspace(
     .get()
 
   if (!head) {
+    return false
+  }
+
+  // A paid campaign can start or reach another billing day without a document write.
+  if (
+    session.access !== "Reviewer" &&
+    (await drizzle(db)
+      .select({ id: promotions.workspaceId })
+      .from(promotions)
+      .where(
+        and(
+          eq(promotions.organizationId, session.organizationId),
+          session.role === "Member" ? eq(promotions.workspaceId, session.workspaceId) : undefined,
+          sql`json_array_length(${promotions.data}, '$.campaigns')>0`
+        )
+      )
+      .get())
+  ) {
     return false
   }
 

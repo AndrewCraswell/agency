@@ -29,7 +29,7 @@ import {
   Unlink,
   ShieldCheck
 } from "lucide-react"
-import { useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { ChannelMark } from "../compose/ChannelMark"
 import { useOrganization } from "../context"
 import { invitePlatforms, platformName } from "../domain/connections"
@@ -424,6 +424,7 @@ export function ManagedAccounts() {
   const blog = id.startsWith("05.")
   const [filter, changeFilter] = useState("All accounts")
   const [query, search] = useState("")
+  const searchField = useRef<HTMLInputElement>(null)
   const term = query.trim().toLowerCase()
   const matches = (name: string, platform: string) => (name + " " + platform).toLowerCase().includes(term)
   const destinations = state.accounts.filter((item) => sites.includes(item.platform) === blog)
@@ -562,6 +563,7 @@ export function ManagedAccounts() {
           <Search className="absolute top-1/2 -translate-y-1/2 left-3 size-4 text-muted-foreground pointer-events-none" />
           <Input
             type="search"
+            ref={searchField}
             aria-label="Search accounts"
             placeholder="Search accounts"
             className="pl-9 sm:w-52"
@@ -622,13 +624,20 @@ export function ManagedAccounts() {
           {results.length + outstanding.length === 0
             ? "No matching accounts."
             : "Matching accounts " + (results.length + outstanding.length)}
-          <Button size="sm" variant="outline" onClick={() => search("")}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              search("")
+              searchField.current?.focus()
+            }}
+          >
             Clear search
           </Button>
         </output>
       )}
-      {!term && filter === "Needs action" && !rows.length && <p>No accounts need attention.</p>}
-      {!term && filter === "Waiting for client" && !waiting.length && <p>No pending accounts.</p>}
+      {!term && !reading && filter === "Needs action" && !rows.length && <p>No accounts need attention.</p>}
+      {!term && !reading && filter === "Waiting for client" && !waiting.length && <p>No pending accounts.</p>}
       {!term && filter === "All accounts" && !destinations.length && !waiting.length && !reading && (
         <p className="text-muted-foreground">
           No {blog ? "sites" : "social accounts"} connected for {workspace.name}.

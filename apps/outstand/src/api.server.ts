@@ -266,7 +266,7 @@ export async function api(request: Request, bindings: Bindings) {
     const state = await service.open()
     const document = await service.read(state.document)
     const due = local ? service.nextReminderAt(state) : 0
-    headers.set("ETag", await workspaceTag(account, state.revision, document.accounts, due))
+    headers.set("ETag", await workspaceTag(account, state.revision, document.accounts, due, document.paidMetrics))
 
     const result = await workspaceRefresh(
       db,

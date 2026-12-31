@@ -16,13 +16,13 @@ export function periodStart(period: string) {
   return index === -1 ? new Date(Number.NaN) : new Date(Number(year), index, 1)
 }
 
-export function previousMonthLabel(period: string) {
+export function previousMonthLabel(period: string, months = 1) {
   const start = periodStart(period)
 
-  return monthLabel(new Date(start.getFullYear(), start.getMonth() - 1, 1))
+  return monthLabel(new Date(start.getFullYear(), start.getMonth() - months, 1))
 }
 
-export function dailyReach(rows: Organization["metrics"], period: string) {
+export function dailyReach(rows: Pick<Organization["metrics"][number], "dailyReach">[], period: string) {
   const start = periodStart(period)
 
   if (!Number.isFinite(start.getTime())) {
@@ -74,6 +74,11 @@ export function totals(rows: Organization["metrics"]) {
     reach += row.reach
     engagements += row.engagements
     clicks += row.clicks
+
+    if (row.source === "boost") {
+      continue
+    }
+
     const key = JSON.stringify([row.workspaceId, row.channel])
     const prior = followers.get(key)
 

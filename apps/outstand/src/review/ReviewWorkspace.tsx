@@ -20,7 +20,7 @@ import { workspaceQueue, workspaceChannels, reviewQueue } from "../application/r
 import { ChannelMark } from "../compose/ChannelMark"
 import { Preview } from "../compose/Preview"
 import { useOrganization } from "../context"
-import { workspaceZone } from "../domain/clock.ts"
+import { scheduleInstant, workspaceZone } from "../domain/clock.ts"
 import { zoneName } from "../domain/dates"
 import type { Post } from "../domain/model"
 import { firstComment } from "../domain/posts"
@@ -52,12 +52,12 @@ function nextStep(post: Post) {
     : "Schedule this post after approval."
 }
 
-type ReviewWorkspaceProps = { clientView?: boolean }
+type ReviewWorkspaceProps = { clientView?: boolean; initialChannel?: string }
 
-export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
+export function ReviewWorkspace({ clientView = false, initialChannel = "" }: ReviewWorkspaceProps) {
   const { draft, go, edit, id, requested, data, queries, account, workspace } = useOrganization()
   const [seen, setSeen] = useState<string[]>([])
-  const [tab, setTab] = useState(id === "07.13" ? "Facebook" : "")
+  const [tab, setTab] = useState(id === "07.13" ? "Facebook" : initialChannel)
 
   const [filter, setFilter] = useState<string>(
     draft.status === "Approved" && draft.clientReview?.length ? "With clients" : draft.status
@@ -87,9 +87,11 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
     ? "max-w-[422px]"
     : "max-w-[342px] min-[1150px]:max-w-[386px] min-[1281px]:max-w-[424px]"
 
-  const scheduled = post.date ? new Date(post.date) : undefined
+  const timeZone = workspaceZone(data.preferences, post.workspaceId)
+  const instant = scheduleInstant(post.date, timeZone)
+  const scheduled = instant !== undefined && Number.isFinite(instant) ? new Date(instant) : undefined
   const approved = shared || account.demo ? post.previousApproval?.[active] : undefined
-  const priorBody = post.variants[active] === undefined ? post.history[0] : undefined
+  const priorBody = post.history[0]?.variants[active] ?? post.history[0]?.body
   const previous = clientView ? approved?.caption : priorBody
   const current = post.variants[active] ?? post.body
   const approvalPage = ["16.01", "16.02"].includes(requested) ? requested : "07.02"
@@ -102,6 +104,8 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
 
   const shortcut = useEffectEvent((event: KeyboardEvent) => {
     if (
+      event.defaultPrevented ||
+      event.isComposing ||
       event.ctrlKey ||
       event.metaKey ||
       event.altKey ||
@@ -115,15 +119,25 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
     const key = event.key.toLowerCase()
 
     if (key === "j" || key === "k") {
-      const next = queue[index + (key === "j" ? 1 : -1)]
+      const position = index + (key === "j" ? 1 : -1)
+      const next = queue[position]
 
       if (next) {
+        event.preventDefault()
+        reviewPanel.current?.querySelectorAll<HTMLButtonElement>("nav button")[position]?.focus()
         edit(next, destination)
       }
     }
 
     if (key === "a" || key === "r") {
-      reviewPanel.current?.querySelector<HTMLButtonElement>(key === "a" ? "[data-approve]" : "[data-request]")?.focus()
+      const action = reviewPanel.current?.querySelector<HTMLButtonElement>(
+        key === "a" ? "[data-approve]" : "[data-request]"
+      )
+
+      if (action && !action.disabled) {
+        event.preventDefault()
+        action.focus()
+      }
     }
   })
 
@@ -219,6 +233,7 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
           </div>
           <nav
             aria-label="Posts to review"
+            aria-keyshortcuts="J K"
             className={
               "grid grid-cols-1 min-w-0 overflow-y-auto " +
               (clientView
@@ -231,7 +246,7 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
                 key={q.id}
                 className={
                   clientView
-                    ? "justify-start text-left h-[88px] gap-[13px] px-[9px] items-start pt-[9px] text-foreground"
+                    ? "justify-start text-left min-h-[88px] h-auto gap-[13px] px-[9px] items-start pt-[9px] text-foreground motion-safe:transition-colors"
                     : "justify-start text-left h-[78px] min-[1150px]:max-[1281px]:px-[9px] max-[1149px]:pt-2 max-[1149px]:text-[13px] min-[1281px]:h-[91px] gap-2.5 px-2 items-start pt-2.5 text-foreground"
                 }
                 variant={q.id === post.id ? "secondary" : "ghost"}
@@ -378,17 +393,20 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
               {scheduled ? (
                 <>
                   {scheduled.toLocaleDateString("en-US", {
+                    timeZone,
                     weekday: clientView ? "short" : undefined,
                     month: "short",
                     day: "numeric"
                   })}{" "}
                   at{" "}
-                  {scheduled.toLocaleTimeString("en-US", {
-                    hour: "numeric",
-                    minute: scheduled.getMinutes() ? "2-digit" : undefined
-                  })}
-                  {" " +
-                    zoneName(scheduled, workspaceZone(data.preferences, selected.workspaceId)).replace(/ Time$/, "")}
+                  {scheduled
+                    .toLocaleTimeString("en-US", {
+                      hour: "numeric",
+                      timeZone,
+                      minute: "2-digit"
+                    })
+                    .replace(":00 ", " ")}
+                  {" " + zoneName(scheduled, timeZone).replace(/ Time$/, "")}
                 </>
               ) : (
                 "Unscheduled"
@@ -500,7 +518,7 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
                     <h3 className="text-[11px] uppercase tracking-wider pt-11 pl-2">What changed</h3>
                     <Card>
                       <CardContent className="relative grid sm:grid-cols-2 gap-10 min-h-20 px-5 text-[13px]">
-                        <ArrowRight className="absolute text-muted-foreground size-4 left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2" />
+                        <ArrowRight className="max-sm:hidden absolute text-muted-foreground size-4 left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2" />
                         {[
                           [previous, (shared ? "You approved version " : "Previous version ") + approved?.revision],
                           [current, "Version " + post.revision]

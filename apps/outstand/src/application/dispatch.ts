@@ -47,16 +47,20 @@ export async function runDue(store: DeliveryStore, publisher: Publisher, clock: 
     }
 
     let outcome: Outcome
+    let sending = false
 
     try {
       if (job.state === "unknown") {
         outcome = await publisher.reconcile(job)
       } else {
         const action = await store.check(job, clock().getTime())
+        sending = action === "send"
         outcome = action === "send" ? await publisher.send(job) : { state: action }
       }
     } catch {
-      outcome = { state: job.state === "unknown" ? "needs_review" : "unknown" }
+      // A preflight outage is safe to retry. Once a send may have happened,
+      // retry only the receipt lookup until the provider returns a decision.
+      outcome = { state: job.state === "unknown" || sending ? "unknown" : "held" }
     }
 
     if (await store.finish(job, outcome, clock().getTime())) {

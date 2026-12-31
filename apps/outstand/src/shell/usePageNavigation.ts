@@ -30,8 +30,14 @@ export function usePageNavigation(requested: string) {
     const frame = requestAnimationFrame(() => {
       trigger.current = null
 
-      if (target.isConnected) {
+      const fallback = document.getElementById("workspace-content")
+
+      if (target.isConnected && !target.matches(":disabled,[inert] *")) {
         target.focus({ preventScroll: true })
+      }
+
+      if (!target.isConnected || document.activeElement === document.body) {
+        fallback?.focus({ preventScroll: true })
       }
     })
 

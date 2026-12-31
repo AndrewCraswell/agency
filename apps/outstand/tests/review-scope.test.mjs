@@ -21,7 +21,7 @@ function sample() {
     ...createPost("Text", workspace.id, "Opening", "Internal body"),
     status: "Approved",
     revision: 4,
-    history: ["Private draft"],
+    history: [{ ...createPost("Text", workspace.id, "Earlier", "Private draft"), revision: 3 }],
     variants: { LinkedIn: "Welcome", X: "Internal channel" },
     reviewEmails: [email],
     reviewRound: "this round",

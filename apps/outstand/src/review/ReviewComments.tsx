@@ -8,7 +8,7 @@ import { addReviewComment, setCommentResolution } from "../application/postTrans
 import { workspaceChannels } from "../application/reviewQueue"
 import { useOrganization } from "../context"
 import { approvalProgress, currentVotes, threshold } from "../domain/approval"
-import { activeStep, editors, minimum, canVote } from "../domain/approvalSteps"
+import { activeStep, editors, minimum, canVote, stepDeadline } from "../domain/approvalSteps"
 import type { Post } from "../domain/model"
 import { Face } from "../ui/Face"
 import { Status } from "../ui/Status"
@@ -30,7 +30,11 @@ export function ReviewComments({ post, clientView, channel }: ReviewCommentsProp
   const update = (text: string, audience: string) =>
     setDrafts((all) => ({ ...all, [channel]: { note: text, visibility: audience } }))
 
-  const comments = post.comments?.filter((c) => !clientView || !c.private) ?? []
+  const comments =
+    post.comments?.filter(
+      (c) => !clientView || (!c.private && (!c.channels?.length || c.channels.includes(channel)))
+    ) ?? []
+
   const [show, setShow] = useState("All")
   const resolved = comments.filter((c) => c.resolved).length
   const scope = resolved ? show : "All"
@@ -38,6 +42,16 @@ export function ReviewComments({ post, clientView, channel }: ReviewCommentsProp
 
   const required = post.requiredApprovals ?? threshold(data, post.workspaceId)
   const current = activeStep(post)
+  const due = stepDeadline(post)
+
+  const waiting =
+    current &&
+    (current.role?.toLowerCase() ||
+      editors(current)
+        .filter((e) => !current.votes.includes(e))
+        .join(", ") ||
+      "another editor")
+
   const votes = currentVotes(post)
   const workspacePending = post.status === "Approved" && !!post.clientReview?.length
 
@@ -156,16 +170,26 @@ export function ReviewComments({ post, clientView, channel }: ReviewCommentsProp
                 (current ? (
                   <>
                     <b>{current.name}</b>
+                    {due && (
+                      <small>
+                        Step due{" "}
+                        <time dateTime={new Date(due).toISOString()}>
+                          {new Date(due).toLocaleString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit"
+                          })}
+                        </time>
+                      </small>
+                    )}
                     <small>
                       {current.votes.length} of {minimum(current)} approved
                     </small>
                     <small className="wrap-anywhere">
-                      {canVote(post, account.email)
+                      {canVote(post, account.email, account.session)
                         ? "Waiting for your approval"
-                        : "Waiting for " +
-                          editors(current)
-                            .filter((e) => !current.votes.includes(e))
-                            .join(", ")}
+                        : "Waiting for " + waiting}
                     </small>
                   </>
                 ) : (
@@ -307,7 +331,14 @@ export function ReviewComments({ post, clientView, channel }: ReviewCommentsProp
               <p>{n}</p>
             </div>
           ))}
-        {!comments.length && !notes.length && <p className="text-muted-foreground">No comments yet.</p>}
+        {!comments.length && !notes.length && (
+          <p className="text-muted-foreground">
+            {clientView ? "No comments on " + channel + " yet." : "No comments yet."}
+          </p>
+        )}
+        {scope === "Open" && resolved === comments.length && (
+          <output className="text-muted-foreground">All comments are resolved.</output>
+        )}
       </div>
       {error && <p role="alert">{error}</p>}
       {clientView && <ClientComment post={post} channel={channel} />}

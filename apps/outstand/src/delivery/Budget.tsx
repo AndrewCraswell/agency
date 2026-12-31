@@ -28,7 +28,7 @@ async function request(
 }
 
 export function Budget({ parent, manage }: { parent: string; manage?: { workspaceId: string; close: () => void } }) {
-  const { account, data, draft: p, go, now } = useOrganization()
+  const { account, data, draft: p, go, now, reload } = useOrganization()
   const [book, update] = useState<Advertising>()
   const [busy, wait] = useState(false)
   const [error, fail] = useState("")
@@ -99,6 +99,10 @@ export function Budget({ parent, manage }: { parent: string; manage?: { workspac
     try {
       const result = await request(account, workspaceId, { revision: book.revision, command })
       update(result)
+
+      if (!(await reload())) {
+        fail("Boost saved. Reload to see the latest results.")
+      }
 
       return true
     } catch (e) {

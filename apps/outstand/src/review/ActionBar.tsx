@@ -38,9 +38,9 @@ export function ActionBar({ post, channel }: { post: Post; channel: string }) {
             <Button
               data-approve=""
               className="min-[1024px]:w-[175px] min-[1150px]:w-[180px] text-[13px]"
-              disabled={busy || !!reviewError(post) || !canVote(post, account.email)}
+              disabled={busy || !!reviewError(post) || !canVote(post, account.email, account.session)}
               onClick={() => {
-                const next = approveInternally(data, post, new Date(), account.email)
+                const next = approveInternally(data, post, new Date(), account.email, account.session)
                 void save(next, next.status === "In review" ? "07.02" : "07.11")
               }}
             >

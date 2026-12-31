@@ -141,9 +141,9 @@ export function PostDetails({ parent }: { parent: string }) {
           <PopoverContent align="start" className="max-h-80 w-[355px] overflow-y-auto">
             <PopoverTitle>Version {post.revision}</PopoverTitle>
             {post.history.length ? (
-              post.history.map((text, i) => (
+              post.history.map(({ body }, i) => (
                 <p key={i} className="border-l-2 pl-3 whitespace-pre-line break-words">
-                  {text}
+                  {body}
                 </p>
               ))
             ) : (

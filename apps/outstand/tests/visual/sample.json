@@ -994,7 +994,60 @@
           ],
           "asset": "534e9a22-c9d0-4fa1-a3e1-1444b4ba7bf4",
           "alt": "A glass of iced cold brew on a sunlit wooden table, with a long shadow stretching to the left.",
-          "history": ["Cold brew is back at two cafés.", "Our summer menu is nearly here."]
+          "history": [
+            {
+              "title": "Cold brew season",
+              "workspaceId": "0693e856-3cbd-4fdd-9b57-d8dc5ca371e4",
+              "format": "Social",
+              "body": "Cold brew is back at two cafés.",
+              "channels": ["Instagram", "Facebook", "LinkedIn", "X"],
+              "labels": ["Summer menu"],
+              "variants": {
+                "Instagram": "Cold brew is back on Wednesday. Steeped for 18 hours and poured over ice at all four Northwind cafés.\n\n#NorthwindCoffee #ColdBrew",
+                "firstComment": "Which café will we see you at this week?",
+                "location": "Pearl District, Portland",
+                "auto": "on",
+                "keywords": "price, cost, how much",
+                "replyType": "Suggested reply",
+                "reply": "Our 12 oz bag is $18. Which roast would you like to try?",
+                "X": "Cold brew is back on Wednesday. Find it at all four cafés, poured over ice after an 18-hour steep."
+              },
+              "gallery": [
+                "39161375-06af-4024-b0e1-487ef0df08c6",
+                "3a82d322-e9ea-415c-80dc-e249e686a54c",
+                "3f7a5b69-2baa-4c9e-a5a1-81e4cef76a76"
+              ],
+              "asset": "534e9a22-c9d0-4fa1-a3e1-1444b4ba7bf4",
+              "alt": "A glass of iced cold brew on a sunlit wooden table, with a long shadow stretching to the left.",
+              "revision": 2
+            },
+            {
+              "title": "Cold brew season",
+              "workspaceId": "0693e856-3cbd-4fdd-9b57-d8dc5ca371e4",
+              "format": "Social",
+              "body": "Our summer menu is nearly here.",
+              "channels": ["Instagram", "Facebook", "LinkedIn", "X"],
+              "labels": ["Summer menu"],
+              "variants": {
+                "Instagram": "Cold brew is back on Wednesday. Steeped for 18 hours and poured over ice at all four Northwind cafés.\n\n#NorthwindCoffee #ColdBrew",
+                "firstComment": "Which café will we see you at this week?",
+                "location": "Pearl District, Portland",
+                "auto": "on",
+                "keywords": "price, cost, how much",
+                "replyType": "Suggested reply",
+                "reply": "Our 12 oz bag is $18. Which roast would you like to try?",
+                "X": "Cold brew is back on Wednesday. Find it at all four cafés, poured over ice after an 18-hour steep."
+              },
+              "gallery": [
+                "39161375-06af-4024-b0e1-487ef0df08c6",
+                "3a82d322-e9ea-415c-80dc-e249e686a54c",
+                "3f7a5b69-2baa-4c9e-a5a1-81e4cef76a76"
+              ],
+              "asset": "534e9a22-c9d0-4fa1-a3e1-1444b4ba7bf4",
+              "alt": "A glass of iced cold brew on a sunlit wooden table, with a long shadow stretching to the left.",
+              "revision": 1
+            }
+          ]
         },
         {
           "id": "0b06c131-dd09-4e87-89cd-fd4e555486ba",
@@ -1040,8 +1093,30 @@
           "asset": "",
           "alt": "",
           "history": [
-            "We’re opening an hour earlier this summer.\n\nStarting June 15, all four cafés open at 7 AM on weekdays.\n\nWhat’s the first thing you’d order?",
-            "Longer days, earlier starts. Summer hours begin June 15."
+            {
+              "title": "New summer hours",
+              "workspaceId": "0693e856-3cbd-4fdd-9b57-d8dc5ca371e4",
+              "format": "Text",
+              "body": "We’re opening an hour earlier this summer.\n\nStarting June 15, all four cafés open at 7 AM on weekdays.\n\nWhat’s the first thing you’d order?",
+              "channels": ["LinkedIn", "X"],
+              "labels": ["News"],
+              "variants": {},
+              "asset": "",
+              "alt": "",
+              "revision": 2
+            },
+            {
+              "title": "New summer hours",
+              "workspaceId": "0693e856-3cbd-4fdd-9b57-d8dc5ca371e4",
+              "format": "Text",
+              "body": "Longer days, earlier starts. Summer hours begin June 15.",
+              "channels": ["LinkedIn", "X"],
+              "labels": ["News"],
+              "variants": {},
+              "asset": "",
+              "alt": "",
+              "revision": 1
+            }
           ],
           "previousApproval": {
             "LinkedIn": {
@@ -1107,7 +1182,32 @@
           "variants": {},
           "asset": "7e29b2e0-3c21-4167-9cfd-e8ab2e108e8a",
           "alt": "Meet our baristas",
-          "history": ["Meet Leo, the first one through the door.", "Meet the team at Northwind Coffee."]
+          "history": [
+            {
+              "title": "Meet our baristas",
+              "workspaceId": "0693e856-3cbd-4fdd-9b57-d8dc5ca371e4",
+              "format": "Social",
+              "body": "Meet Leo, the first one through the door.",
+              "channels": ["Instagram", "Facebook", "LinkedIn", "X"],
+              "labels": ["Team"],
+              "variants": {},
+              "asset": "7e29b2e0-3c21-4167-9cfd-e8ab2e108e8a",
+              "alt": "Meet our baristas",
+              "revision": 2
+            },
+            {
+              "title": "Meet our baristas",
+              "workspaceId": "0693e856-3cbd-4fdd-9b57-d8dc5ca371e4",
+              "format": "Social",
+              "body": "Meet the team at Northwind Coffee.",
+              "channels": ["Instagram", "Facebook", "LinkedIn", "X"],
+              "labels": ["Team"],
+              "variants": {},
+              "asset": "7e29b2e0-3c21-4167-9cfd-e8ab2e108e8a",
+              "alt": "Meet our baristas",
+              "revision": 1
+            }
+          ]
         },
         {
           "id": "cc1b803f-8c72-4cbd-8546-121e9bd598d0",
@@ -1162,7 +1262,42 @@
           },
           "asset": "",
           "alt": "",
-          "history": ["Steep the coffee overnight and serve over ice.", "Start with a coarse grind."]
+          "history": [
+            {
+              "title": "A slower way to brew",
+              "workspaceId": "0693e856-3cbd-4fdd-9b57-d8dc5ca371e4",
+              "format": "Article",
+              "body": "Steep the coffee overnight and serve over ice.",
+              "channels": ["WordPress"],
+              "variants": {
+                "blog": "Northwind Journal",
+                "category": "Brew guides",
+                "author": "Leo Park",
+                "tags": "Cold brew, How to",
+                "slug": "a-slower-way-to-brew"
+              },
+              "asset": "",
+              "alt": "",
+              "revision": 2
+            },
+            {
+              "title": "A slower way to brew",
+              "workspaceId": "0693e856-3cbd-4fdd-9b57-d8dc5ca371e4",
+              "format": "Article",
+              "body": "Start with a coarse grind.",
+              "channels": ["WordPress"],
+              "variants": {
+                "blog": "Northwind Journal",
+                "category": "Brew guides",
+                "author": "Leo Park",
+                "tags": "Cold brew, How to",
+                "slug": "a-slower-way-to-brew"
+              },
+              "asset": "",
+              "alt": "",
+              "revision": 1
+            }
+          ]
         },
         {
           "id": "1955e75e-8cb9-418b-86b4-b1871bda4f69",

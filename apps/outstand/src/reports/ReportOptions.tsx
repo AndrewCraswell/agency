@@ -2,7 +2,8 @@ import { Badge } from "@buildkitgg/shadcn/badge"
 import { Button } from "@buildkitgg/shadcn/button"
 import { Eye, ChevronLeft, CalendarClock, CircleCheck, Link } from "lucide-react"
 import { useState } from "react"
-import { previousMonthLabel } from "../domain/reports"
+import { refreshReport } from "../application/reportDrafts"
+import { periodStart, previousMonthLabel } from "../domain/reports"
 import {
   enabled,
   reportExtras,
@@ -12,6 +13,8 @@ import {
   validLayout,
   type ReportLayout
 } from "../domain/reportSettings"
+import { measurementPeriod } from "../domain/reportSnapshot"
+import { Choice } from "../ui/Choice"
 import { Face } from "../ui/Face"
 import { LayoutPicker } from "./LayoutPicker"
 import { LinkAccess } from "./LinkAccess"
@@ -20,11 +23,12 @@ import { ReportReceipts } from "./ReportReceipts"
 import { useReportContext } from "./useReportContext"
 
 export function ReportOptions({ parent }: { parent: string }) {
-  const { id, queries, report, go, change, data, nameOf, flush } = useReportContext()
+  const { id, queries, report, go, change, data, nameOf, flush, now } = useReportContext()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
 
   const [options, update] = useState<ReportLayout>(() => ({
+    comparisonMonths: Number(data.preferences[reportSetting(report.id, "comparisonMonths")]) || 1,
     layout: data.preferences[reportSetting(report.id, "layout")] || "Visual",
     target: data.preferences[reportSetting(report.id, "target")] || "",
     goal: data.preferences[reportSetting(report.id, "goal")] || "Clicks",
@@ -33,6 +37,17 @@ export function ReportOptions({ parent }: { parent: string }) {
     deliveryNotes: enabled(data, report.id, "deliveryNotes"),
     boost: enabled(data, report.id, "boost")
   }))
+
+  const baseline = previousMonthLabel(report.period, options.comparisonMonths)
+  const { history } = measurementPeriod(queries.posts, queries.results(report.workspaceId), report.period)
+
+  const comparisons = [
+    ...new Set([
+      previousMonthLabel(report.period),
+      ...history.filter((month) => periodStart(month) >= periodStart(previousMonthLabel(report.period, 120))),
+      baseline
+    ])
+  ]
 
   const workspaceName = nameOf(report.workspaceId)
   const month = report.period.split(" ")[0]
@@ -52,7 +67,16 @@ export function ReportOptions({ parent }: { parent: string }) {
     setError(false)
 
     try {
-      const saved = change((w) => saveLayout(w, report.id, options))
+      const saved = change((w) => {
+        if (!saveLayout(w, report.id, options)) {
+          return false
+        }
+
+        return (
+          options.comparisonMonths === (Number(data.preferences[reportSetting(report.id, "comparisonMonths")]) || 1) ||
+          refreshReport(w, report.id, now)
+        )
+      })
 
       if (saved && (await flush())) {
         go(options.layout === "Editorial" ? "09.14" : "09.10")
@@ -150,9 +174,7 @@ export function ReportOptions({ parent }: { parent: string }) {
           <h2 className="text-base wrap-anywhere">{workspaceName}</h2>
           <small>
             {report.period}
-            {options.extras?.compare && report.snapshot?.previous
-              ? " compared with " + previousMonthLabel(report.period).split(" ")[0]
-              : ""}
+            {options.extras?.compare && report.snapshot?.previous ? " compared with " + baseline.split(" ")[0] : ""}
           </small>
         </div>
       </div>
@@ -164,6 +186,25 @@ export function ReportOptions({ parent }: { parent: string }) {
         color={data.workspaces.find((c) => c.id === report.workspaceId)?.colors?.[0]}
         image={image?.src}
       />
+      {options.extras?.compare && comparisons.length > 1 && (
+        <div className="flex items-center justify-between gap-3 py-3">
+          Compare results with
+          <Choice
+            label="Comparison month"
+            value={baseline}
+            options={comparisons}
+            onChange={(value) => {
+              const to = periodStart(report.period),
+                from = periodStart(value)
+
+              update({
+                ...options,
+                comparisonMonths: (to.getFullYear() - from.getFullYear()) * 12 + to.getMonth() - from.getMonth()
+              })
+            }}
+          />
+        </div>
+      )}
       {error && (
         <p role="alert" className="text-destructive">
           Couldn’t save these options. Try again.

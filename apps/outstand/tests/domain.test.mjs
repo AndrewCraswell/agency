@@ -32,7 +32,10 @@ await test("post content owns the revision, independently of review and scheduli
   const second = updatePost(organization, { ...p, body: "New text" })
   const scheduled = updatePost(organization, { ...second, status: "Scheduled", date: "2038-01-01T12:00" })
   assert.equal(scheduled.revision, 2)
-  assert.deepEqual(scheduled.history, ["Today"])
+  assert.deepEqual(
+    scheduled.history.map(({ body, revision }) => [body, revision]),
+    [["Today", 1]]
+  )
   assert.equal(updatePost(organization, { ...scheduled, alt: "New alt" }).revision, 3)
 })
 

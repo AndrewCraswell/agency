@@ -1,4 +1,4 @@
-import { reviewSteps, stepIndex, activeStep, castVote, stepError, editors } from "./approvalSteps.ts"
+import { reviewSteps, stepIndex, activeStep, castVote, stepError, editors, stepDeadline } from "./approvalSteps.ts"
 import { workspaceZone, scheduleInstant } from "./clock.ts"
 import { canManage, type Identity } from "./identity.ts"
 import { postLabels } from "./labels.ts"
@@ -125,7 +125,7 @@ export function reviewChangeError(
     ["Approved", "Scheduled"].includes(post.status)
   ) {
     const workflow = w.preferences[post.workspaceId + "Approval workflow"]
-    const retained = starting && actor.access === "Editor" && post.steps?.length && !activeStep(post)
+    const retained = starting && actor.access === "Editor" && !!post.steps && !activeStep(post)
     const direct = retained || workflow === "Off" || (starting && workflow === "One step" && post.clientReview?.length)
 
     if (!direct && (!previous || ["Draft", "Changes requested"].includes(previous.status))) {
@@ -148,6 +148,7 @@ export function reviewChangeError(
     if (
       post.reviewException !== previous?.reviewException ||
       post.skipInternalReview !== previous?.skipInternalReview ||
+      JSON.stringify(post.skippedSteps) !== JSON.stringify(previous?.skippedSteps) ||
       post.reviewMembersOnly !== previous?.reviewMembersOnly
     ) {
       return "Start a new review to change guest access or skip a required approval."
@@ -184,7 +185,7 @@ export function reviewChangeError(
   const omitted = reviewChannels(w, post).filter((channel) => !scope.includes(channel))
 
   if (
-    (omitted.length || post.skipInternalReview || post.reviewException) &&
+    (omitted.length || post.skipInternalReview || post.skippedSteps?.length || post.reviewException) &&
     (!canManage(actor) || !post.reviewException?.trim())
   ) {
     return "An admin must explain why this post can skip a required approval."
@@ -273,11 +274,11 @@ export function scheduleApproved(w: Organization, p: Post, now: number) {
   return p
 }
 
-export function approveInternally(w: Organization, input: Post, now: Date, email = ""): Post {
+export function approveInternally(w: Organization, input: Post, now: Date, email = "", actor?: Identity): Post {
   let post = input
 
   if (activeStep(input)) {
-    const steps = castVote(input, email)
+    const steps = castVote(input, email, actor)
 
     if (!steps) {
       return input
@@ -323,6 +324,10 @@ export function requestReview(w: Organization, post: Post, now: Date, contributo
   const defaults = reviewChannels(w, post)
   const reason = !contributor && post.reviewException?.trim()
   const skipInternal = !!reason && workflow === "In order" && !!post.skipInternalReview
+
+  const skippedSteps =
+    reason && workflow === "In order" && !skipInternal && post.skippedSteps?.length ? post.skippedSteps : undefined
+
   const selected = post.clientReview ?? defaults
 
   const channels =
@@ -336,8 +341,10 @@ export function requestReview(w: Organization, post: Post, now: Date, contributo
     remindedAt: undefined,
     clientReview: channels,
     reviewScope: channels,
-    reviewException: reason && (skipInternal || defaults.some((c) => !channels.includes(c))) ? reason : undefined,
+    reviewException:
+      reason && (skipInternal || skippedSteps || defaults.some((c) => !channels.includes(c))) ? reason : undefined,
     skipInternalReview: skipInternal || undefined,
+    skippedSteps,
     reviewMembersOnly: !!channels.length && post.reviewMembersOnly ? true : undefined,
     reviewEmails:
       w.preferences[post.workspaceId + "Who must approve?"] === "Everyone listed"
@@ -407,11 +414,11 @@ export function remainingChannels(post: Post) {
     .map((item) => item.channel)
 }
 
-export function reminderRecipients(p: Post, w: Organization) {
+export function reminderRecipients(p: Post, w: Organization, members: string[] = []) {
   if (p.status === "In review") {
     const step = activeStep(p)
 
-    return step ? editors(step).filter((e) => !step.votes.includes(e)) : []
+    return step ? (step.role ? members : editors(step)).filter((e) => !step.votes.includes(e)) : []
   }
 
   return p.status === "Approved"
@@ -432,7 +439,7 @@ export function nextReminder(p: Post, w: Organization) {
   }
 
   const next = Date.parse(p.remindedAt ?? p.requestedAt) + Number.parseInt(delay, 10) * 3600000
-  const deadline = p.reviewBy ? Date.parse(p.reviewBy) : NaN
+  const deadline = Math.min(p.reviewBy ? Date.parse(p.reviewBy) : Infinity, stepDeadline(p) ?? Infinity)
 
   return Number.isFinite(deadline) && deadline > Date.parse(p.remindedAt ?? p.requestedAt)
     ? Math.min(next, deadline)

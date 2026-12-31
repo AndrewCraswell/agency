@@ -1,5 +1,5 @@
 import type { Organization } from "../domain/model"
-import { monthLabel } from "../domain/reports.ts"
+import { measurementPeriod } from "../domain/reportSnapshot.ts"
 
 export function workspaceQueries(
   data: Organization,
@@ -14,7 +14,8 @@ export function workspaceQueries(
   const conversations = selected ? data.conversations.filter(visible) : data.conversations
   const reports = selected ? data.reports.filter(visible) : data.reports
   const alerts = selected ? data.alerts.filter(visible) : data.alerts
-  const metrics = selected ? data.metrics.filter(visible) : data.metrics
+  const all = data.paidMetrics?.length ? data.metrics.concat(data.paidMetrics) : data.metrics
+  const metrics = selected ? all.filter(visible) : all
   const inbox = (state: string) => conversations.filter((c) => c.state === state)
   const approvals = (status: string) => posts.filter((p) => p.status === status)
 
@@ -48,15 +49,11 @@ export function workspaceQueries(
         return []
       }
 
-      const reportPosts = new Set(
-        posts
-          .filter(
-            (p) => p.workspaceId === report.workspaceId && p.date && monthLabel(new Date(p.date)) === report.period
-          )
-          .map((p) => p.id)
-      )
-
-      return metrics.filter((m) => reportPosts.has(m.post))
+      return measurementPeriod(
+        posts,
+        metrics.filter((m) => m.workspaceId === report.workspaceId),
+        report.period
+      ).metrics
     }
   }
 }

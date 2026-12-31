@@ -1,7 +1,7 @@
 import type { Organization } from "../domain/model"
 import { reportRecipients } from "../domain/reportRecipients.ts"
 import { saveLayout, reportSetting, validLayout, type ReportLayout } from "../domain/reportSettings.ts"
-import { captureResults } from "../domain/reportSnapshot.ts"
+import { comparisonPeriod, captureResults } from "../domain/reportSnapshot.ts"
 import { competingSchedule, deliverySchedules } from "./reportRecurrence.ts"
 
 type Composition = {
@@ -38,7 +38,13 @@ export function createReport(w: Organization, { workspaceId, title, period, opti
     title,
     body: "",
     period,
-    snapshot: captureResults(w, workspaceId, period, now.toISOString()),
+    snapshot: captureResults(
+      w,
+      workspaceId,
+      period,
+      now.toISOString(),
+      comparisonPeriod(period, options.comparisonMonths)
+    ),
     recipient: "",
     sections: []
   })
@@ -58,7 +64,13 @@ export function refreshReport(w: Organization, id: string, now: Date) {
     return false
   }
 
-  const snapshot = captureResults(w, row.workspaceId, row.period, now.toISOString())
+  const snapshot = captureResults(
+    w,
+    row.workspaceId,
+    row.period,
+    now.toISOString(),
+    comparisonPeriod(row.period, w.preferences[reportSetting(id, "comparisonMonths")])
+  )
 
   if (!snapshot) {
     return false
@@ -77,7 +89,13 @@ export function updateReport(w: Organization, id: string, { title, body, steps, 
   }
 
   Object.assign(row, { title: title.trim(), body })
-  row.snapshot ??= captureResults(w, row.workspaceId, row.period, now.toISOString())
+  row.snapshot ??= captureResults(
+    w,
+    row.workspaceId,
+    row.period,
+    now.toISOString(),
+    comparisonPeriod(row.period, w.preferences[reportSetting(id, "comparisonMonths")])
+  )
   w.preferences[reportSetting(id, "nextSteps")] = steps
   w.preferences[reportSetting(id, "deliveryNotes")] = notes ? "on" : "off"
 

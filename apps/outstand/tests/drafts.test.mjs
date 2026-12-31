@@ -1,15 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { chromium, expect } from "@playwright/test"
-import {
-  canAutosave,
-  independentDraft,
-  recoverDraft,
-  draftConflict,
-  restoreWording
-} from "../src/application/draftRecovery.ts"
+import { canAutosave, independentDraft, recoverDraft, draftConflict } from "../src/application/draftRecovery.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
-import { createPost } from "../src/domain/posts.ts"
+import { createPost, updatePost } from "../src/domain/posts.ts"
 import { readTarget, targetFor } from "../src/shell/recordLocation.ts"
 import { agency } from "./lifecycleSandbox.mjs"
 import { capture, requireSandbox, sandbox as baseURL } from "./view.mjs"
@@ -48,29 +42,66 @@ async function linked(page, key) {
   return new URL(page.url()).searchParams.get(key)
 }
 
-await test("restored wording keeps current media and targets without inheriting overrides or automation", () => {
-  const source = {
-    ...createPost("Social", "workspace", "Spring", "New wording"),
-    status: "Scheduled",
-    channels: ["Instagram"],
-    accountIds: ["my-account"],
-    video: true,
-    asset: "media",
-    variants: { Instagram: "New caption", LinkedIn: "Hidden override", auto: "on", videoSrc: "/art/movie.mp4" },
-    history: ["First version"],
-    scheduleAfterApproval: true
-  }
+await test("restoring a revision recreates complete editable content with no approvals, campaign or delivery state", () => {
+  for (const format of ["Article", "Social"]) {
+    const source = {
+      ...createPost(format, "workspace", "Spring", "Earlier wording"),
+      labels: ["opening"],
+      accountIds: ["old-account"],
+      asset: "coffee",
+      alt: "Coffee",
+      gallery: ["milk"],
+      channelMedia: { Instagram: [{ asset: "brew", alt: "Cold brew" }] },
+      instagramCrops: { brew: { x: 40, y: 55, zoom: 120 } },
+      variants:
+        format === "Article"
+          ? { blogId: "old", author: "Editor", slug: "spring", tags: "Spring", seoTitle: "Opening" }
+          : { LinkedIn: "Original LinkedIn", firstComment: "Earlier comment", "firstComment-Instagram": "More" },
+      date: "2031-02-03",
+      status: "Published",
+      reviewRound: "previous",
+      scheduleAfterApproval: true
+    }
 
-  const copy = restoreWording(source, source.history[0])
-  assert.notEqual(copy.id, source.id)
-  assert.equal(copy.status, "Draft")
-  assert.equal(copy.body, "First version")
-  assert.equal(copy.asset, source.asset)
-  assert.equal(copy.video, true)
-  assert.deepEqual(copy.accountIds, source.accountIds)
-  assert.deepEqual(copy.variants, { videoSrc: "/art/movie.mp4" })
-  assert.equal(copy.scheduleAfterApproval, undefined)
-  assert.equal(source.variants.Instagram, "New caption")
+    const w = { posts: [source] }
+
+    const edited = updatePost(w, {
+      ...createPost(format, source.workspaceId, "Updated", "Later wording"),
+      id: source.id,
+      video: true,
+      variants: { videoSrc: "movie.mp4" }
+    })
+
+    const copy = independentDraft(edited.history[0])
+    assert.notEqual(copy.id, source.id)
+    assert.equal(copy.status, "Draft")
+    assert.equal(copy.date, "")
+    assert.equal(copy.revision, 1)
+    assert.deepEqual(copy.history, [])
+
+    for (const k of [
+      "body",
+      "title",
+      "format",
+      "asset",
+      "alt",
+      "accountIds",
+      "labels",
+      "variants",
+      "gallery",
+      "channelMedia",
+      "instagramCrops",
+      "channels",
+      "video"
+    ]) {
+      assert.deepEqual(copy[k], source[k])
+    }
+
+    assert.equal(copy.scheduleAfterApproval, undefined)
+    assert.equal(copy.reviewRound, undefined)
+    copy.variants.title = "New"
+    assert.equal(edited.history[0].variants.title, undefined)
+  }
 })
 
 await test("scratch edits never schedule, request review, or carry receipts into a copy", () => {
@@ -107,7 +138,7 @@ await test("scratch edits never schedule, request review, or carry receipts into
   assert.equal(copy.reviewRound, undefined)
   assert.equal(copy.comments, undefined)
   assert.equal(copy.reviewEmails, undefined)
-  const submitted = { ...base, revision: 2, history: ["earlier"] }
+  const submitted = { ...base, revision: 2, history: [{ ...base, body: "earlier" }] }
   const latest = { ...base, body: "later" }
   const result = recoverDraft({ post: latest, submitted }, submitted)
   assert.equal(result.post.body, "later")

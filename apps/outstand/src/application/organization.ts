@@ -1,6 +1,6 @@
 import { merge, project } from "../domain/access.ts"
 import { nextReminder, reminderRecipients, reviewChangeError } from "../domain/approval.ts"
-import { stepsError, stepIndex } from "../domain/approvalSteps.ts"
+import { minimum, stepsError, stepIndex, activeStep } from "../domain/approvalSteps.ts"
 import { canManage, canSchedule, type Identity } from "../domain/identity.ts"
 import { hasValidReferences, type Organization } from "../domain/model.ts"
 import { replyRuleError, replyRuleKey } from "../domain/replyRules.ts"
@@ -111,17 +111,27 @@ export class OrganizationService {
     trackChanges(state.document, document, "Outstand", now, this.targets)
 
     const batch = commitFor(state, document)
-    batch.reminders = due
-      .filter((post) => post.reviewRound)
-      .flatMap((post) =>
-        reminderRecipients(post, document).map((recipient) => ({
+    batch.reminders = []
+
+    for (const post of due) {
+      if (!post.reviewRound) {
+        continue
+      }
+
+      const step = activeStep(post)
+      const members = step?.role ? await this.resources.roleEmails(post.workspaceId, step.role) : []
+
+      for (const recipient of reminderRecipients(post, document, members)) {
+        batch.reminders.push({
           post: post.id,
-          round: post.reviewRound ?? "",
+          round: post.reviewRound,
           step: stepIndex(post),
           recipient,
           subject: "Review " + post.title
-        }))
-      )
+        })
+      }
+    }
+
     const committed = await this.repository.commit(batch)
 
     if (committed === null) {
@@ -199,7 +209,8 @@ export class OrganizationService {
       next.posts.some(
         (post) =>
           post.reviewRound !== prior.get(post.id)?.reviewRound &&
-          next.preferences[post.workspaceId + "Applies to"] === "Selected accounts"
+          (next.preferences[post.workspaceId + "Applies to"] === "Selected accounts" ||
+            !!next.preferences[post.workspaceId + "approvalSteps"])
       )
 
     const accounts = needsAccounts ? await this.resources.accounts(user.actor.workspaceId) : next.accounts
@@ -213,8 +224,32 @@ export class OrganizationService {
       }
     }
 
+    const roles = new Map<string, string[]>()
+
     for (const post of next.posts) {
       const old = prior.get(post.id)
+
+      if (user && post.reviewRound !== old?.reviewRound) {
+        for (const step of post.steps ?? []) {
+          if (step.role) {
+            const key = post.workspaceId + ":" + step.role
+            const members = roles.get(key) ?? (await this.resources.roleEmails(post.workspaceId, step.role))
+            roles.set(key, members)
+
+            if (members.length < minimum(step)) {
+              return failure(
+                "invalid",
+                "There aren’t enough " +
+                  step.role.toLowerCase() +
+                  " to approve “" +
+                  step.name +
+                  "”. Check the step or invite another reviewer."
+              )
+            }
+          }
+        }
+      }
+
       const ruleChanged = replyRuleKey(post.variants) !== replyRuleKey(old?.variants ?? {})
 
       if (ruleChanged) {

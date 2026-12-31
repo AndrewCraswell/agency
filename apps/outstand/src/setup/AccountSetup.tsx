@@ -27,6 +27,8 @@ export function AccountSetup() {
   const platforms = expanded ? available : featured
   const more = chosen.filter((name) => !platforms.includes(name))
 
+  const action = finished ? "Continue to drafts" : "Connect " + (next || "account")
+
   return (
     <>
       <div className="grid gap-[18px]">
@@ -41,14 +43,14 @@ export function AccountSetup() {
           return (
             <Label
               className={
-                "flex cursor-pointer has-disabled:cursor-default rounded-xl min-h-[71px] items-center gap-3 px-4 motion-safe:transition-colors border text-[15px] [&>svg]:size-5 " +
+                "flex cursor-pointer has-disabled:cursor-default rounded-xl xl:min-h-[71px] min-h-14 items-center max-xl:gap-2 gap-3 max-xl:px-2 px-4 motion-safe:transition-colors border text-[15px] [&>svg]:size-5 " +
                 (selected ? "bg-secondary border-primary" : "hover:bg-muted")
               }
               key={platform}
             >
               <ChannelMark channel={platform} decorative />
-              <span className="grow font-medium">{platform}</span>
-              {linked && <small>Connected</small>}
+              <span className="grow min-w-0 whitespace-normal font-medium">{platform}</span>
+              {linked && <small className="max-xl:sr-only">Connected</small>}
               <Checkbox
                 disabled={linked}
                 checked={selected || linked}
@@ -74,7 +76,7 @@ export function AccountSetup() {
           {expanded ? "Show fewer platforms" : "Show more platforms"}
         </Button>
       )}
-      <div className="mt-4 flex gap-3 flex-wrap items-center justify-between">
+      <div className="xl:mt-4 flex gap-3 flex-wrap items-center justify-between">
         <small aria-live="polite" className="text-sm">
           {connected.size > 0 && connected.size + " connected, "}
           {chosen.length} of {available.length} platforms selected
@@ -90,17 +92,17 @@ export function AccountSetup() {
       <Progress
         value={Math.round((chosen.length / available.length) * 100)}
         aria-valuetext={chosen.length + " of " + available.length + " platforms selected"}
-        className="-mt-2.5 mb-4"
+        className="-mt-2.5 xl:mb-4"
         aria-label="Selected platforms"
       />
 
       {error && <p role="alert">{error}</p>}
       <SetupActions
-        navigation={{ back: "12.02", skip: finished ? undefined : "12.04" }}
+        navigation={{ back: () => go("12.02"), skip: finished ? undefined : "12.04", busy }}
         icon={finished ? undefined : ExternalLink}
         disabled={(!finished && !enabled) || busy}
         onContinue={() => (finished ? go("12.04") : connect())}
-        label={finished ? "Continue to drafts" : "Connect " + (next || "account")}
+        label={busy ? "Connecting…" : action}
       />
     </>
   )

@@ -55,6 +55,7 @@ export const reportExtras = [
 ] as const
 
 export type ReportLayout = {
+  comparisonMonths?: number
   extras?: Partial<Record<(typeof reportExtras)[number][0], boolean>>
   layout: string
   target: string
@@ -66,6 +67,8 @@ export type ReportLayout = {
 
 export function validLayout(value: ReportLayout) {
   return (
+    (value.comparisonMonths === undefined ||
+      (Number.isInteger(value.comparisonMonths) && value.comparisonMonths > 0 && value.comparisonMonths <= 120)) &&
     !!value.sections.length &&
     (!value.target || (Number.isSafeInteger(Number(value.target)) && Number(value.target) > 0))
   )
@@ -83,6 +86,7 @@ export function saveLayout(w: Organization, id: string, options: ReportLayout) {
 
   for (const [name, value] of Object.entries({
     ...Object.fromEntries(Object.entries(options.extras ?? {}).map(([k, v]) => [k, v ? "on" : "off"])),
+    comparisonMonths: String(options.comparisonMonths ?? 1),
     layout,
     target,
     goal,

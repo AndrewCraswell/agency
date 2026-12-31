@@ -33,6 +33,7 @@ const campaign = plan.extend({
   approvedBy: key.optional(),
   approvedAt: z.number().optional(),
   started: z.number().optional(),
+  charges: z.array(z.number()).max(30).optional(),
   elapsed: z.number().default(0),
   closed: z.enum(["Cancelled", "Declined"]).optional()
 })
@@ -65,12 +66,45 @@ export function parseBudget(value: string) {
   return /^\d{1,7}(?:\.\d\d?)?$/.test(value) ? Math.round(Number(value) * 100) : 0
 }
 
+// Each active day is billed at its start. Keep its timestamp when a run stops so
+// resuming after a pause never attributes old spend to a new reporting month.
+export function chargeDates(c: Campaign, now: number) {
+  const dates = [...(c.charges ?? [])]
+
+  if (c.started !== undefined && now >= c.started) {
+    for (let i = dates.length; i < c.days; i++) {
+      const at = c.started + i * 86400000 - c.elapsed
+
+      if (at > now) {
+        break
+      }
+
+      dates.push(at)
+    }
+  }
+
+  return dates
+}
+
+function stopRun(c: Campaign, now: number) {
+  if (c.started === undefined) {
+    return
+  }
+
+  c.charges = chargeDates(c, now)
+  c.elapsed = Math.max(1, paidResults(c, now).elapsed)
+  delete c.started
+}
+
+export function daySpend(c: Campaign, days: number) {
+  return Math.floor((c.budget * days) / c.days)
+}
+
 export function paidResults(c: Campaign, now: number) {
   const day = 86400000
   const duration = c.days * day
   const elapsed = Math.min(duration, c.elapsed + (c.started === undefined ? 0 : Math.max(0, now - c.started)))
-  const days = Math.min(c.days, Math.floor(elapsed / day) + (elapsed > 0 || c.started !== undefined ? 1 : 0))
-  const spend = Math.floor((c.budget * days) / c.days)
+  const spend = daySpend(c, chargeDates(c, now).length)
 
   function status() {
     if (c.closed) {
@@ -201,8 +235,7 @@ export async function changeAdvertising(original: Advertising, input: AdCommand,
 
     for (const c of book.campaigns.filter((c) => c.account === next.id && !c.closed)) {
       if (next.paused && c.started !== undefined) {
-        c.elapsed = Math.max(1, paidResults(c, now).elapsed)
-        delete c.started
+        stopRun(c, now)
       }
 
       if (!next.paused) {
@@ -232,8 +265,7 @@ export async function changeAdvertising(original: Advertising, input: AdCommand,
     }
 
     previous.closed = input.action === "cancel" ? "Cancelled" : "Declined"
-    previous.elapsed = Math.max(previous.started === undefined ? 0 : 1, paidResults(previous, now).elapsed)
-    delete previous.started
+    stopRun(previous, now)
 
     return book
   }

@@ -1,28 +1,11 @@
 import { z } from "zod"
 import type { Organization } from "./model"
+import { clientCopySchema, type ClientCopy } from "./reportCopySchema.ts"
 import { comparison, previousMonthLabel } from "./reports.ts"
 import { enabled, measureLabel, reportSetting, sectionsFor } from "./reportSettings.ts"
 import { captureResults, reportDelivery } from "./reportSnapshot.ts"
 
-const row = z.object({ label: z.string(), value: z.string(), detail: z.string().optional() })
-
-export const clientCopySchema = z.object({
-  organizationName: z.string(),
-  accent: z
-    .string()
-    .regex(/^#[0-9a-f]{6}$/i)
-    .optional(),
-  editorial: z.boolean(),
-  workspaceName: z.string(),
-  title: z.string(),
-  period: z.string(),
-  body: z.string(),
-  metrics: z.array(row),
-  groups: z.array(z.object({ title: z.string(), rows: z.array(row) })),
-  next: z.string()
-})
-
-export type ClientCopy = z.infer<typeof clientCopySchema>
+export { clientCopySchema, type ClientCopy } from "./reportCopySchema.ts"
 
 export const linkState = z.object({
   url: z.string().optional(),
@@ -83,7 +66,9 @@ export function freezeReport(data: Organization, report: Report): FrozenReport {
         return {
           label: measureLabel(name),
           value: format(current),
-          detail: before ? comparison(current, before[name]) + " vs. " + previousMonthLabel(report.period) : undefined
+          detail: before
+            ? comparison(current, before[name]) + " vs. " + (summary.priorPeriod ?? previousMonthLabel(report.period))
+            : undefined
         }
       })
     : []
@@ -120,13 +105,47 @@ export function freezeReport(data: Organization, report: Report): FrozenReport {
   }
 
   if (summary?.boost && include("boost")) {
+    const split = summary.paid
+    const earlier = include("compare") ? summary.previous?.paid : undefined
+
+    const change = (value: number, previous?: number) =>
+      previous === undefined ? undefined : comparison(value, previous) + " vs. " + summary.priorPeriod
+
+    const breakdown: ClientCopy["metrics"] = []
+
+    if (names.includes("Reach")) {
+      if (split?.organicReach !== undefined) {
+        breakdown.push({
+          label: "Organic reach",
+          value: format(split.organicReach),
+          detail: change(split.organicReach, earlier?.organicReach)
+        })
+      }
+
+      breakdown.push({
+        label: "Paid reach",
+        value: format(summary.boost.reach),
+        detail: change(summary.boost.reach, earlier?.reach)
+      })
+    }
+
+    if (names.includes("Clicks") && split?.clicks !== undefined) {
+      breakdown.push({
+        label: "Paid link clicks",
+        value: format(split.clicks),
+        detail: change(split.clicks, earlier?.clicks)
+      })
+    }
+
     groups.push({
       title: "Boost spend",
       rows: [
         {
           label: summary.boost.title,
+          detail: change(summary.boost.spendUsd, earlier?.spendUsd),
           value: summary.boost.spendUsd.toLocaleString("en-US", { style: "currency", currency: "USD" })
-        }
+        },
+        ...breakdown
       ]
     })
   }

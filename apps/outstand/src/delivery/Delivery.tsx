@@ -459,7 +459,7 @@ export function Delivery() {
               <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground">
                 {p.history.length ? "Version " + (p.revision - 1) + " to " + p.revision : "Caption"}
               </h3>
-              {p.history[0] && <del className="line-clamp-2 text-destructive">{p.history[0]}</del>}
+              {p.history[0] && <del className="line-clamp-2 text-destructive">{p.history[0].body}</del>}
               <p className="whitespace-pre-line line-clamp-3 text-primary">{p.body || "No shared caption"}</p>
             </section>
             <p className="text-muted-foreground text-xs mt-5">A new draft leaves live posts alone.</p>

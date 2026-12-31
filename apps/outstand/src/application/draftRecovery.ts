@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { channels, postSchema, type Post } from "../domain/model.ts"
+import { postContent, postSchema, type Post } from "../domain/model.ts"
 import { createPost, draftError } from "../domain/posts.ts"
 
 const workingPost = postSchema.extend({ title: z.string().max(150) })
@@ -66,48 +66,8 @@ export function recoverDraft(entry: DraftEntry, current?: Post) {
   return entry
 }
 
-// History records shared wording only. A newer override would mask the restored copy.
-export function restoreWording(source: Post, body: string) {
-  const variants = { ...source.variants }
+export function independentDraft(post: Post | Post["history"][number]): Post {
+  const { workspaceId, format, ...fields } = postContent.parse(post)
 
-  for (const channel of channels) {
-    delete variants[channel]
-  }
-
-  delete variants.auto
-
-  return independentDraft({ ...source, body, variants })
-}
-
-export function independentDraft(post: Post): Post {
-  const {
-    format,
-    workspaceId,
-    title,
-    body,
-    channels,
-    accountIds,
-    labels,
-    variants,
-    asset,
-    alt,
-    video,
-    gallery,
-    channelMedia,
-    instagramCrops
-  } = post
-
-  return {
-    ...createPost(format, workspaceId, title, body),
-    channels,
-    accountIds,
-    labels,
-    variants,
-    asset,
-    alt,
-    video,
-    gallery,
-    channelMedia,
-    instagramCrops
-  }
+  return { ...createPost(format, workspaceId), ...fields }
 }

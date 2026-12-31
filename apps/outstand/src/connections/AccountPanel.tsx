@@ -48,6 +48,7 @@ function AccountChooser() {
   const [draft, setDraft] = useState(id === "11.05")
   const [self, setSelf] = useState(!!selectedAccount && id === "11.02")
   const [search, setSearch] = useState("")
+  const searchBox = useRef<HTMLInputElement>(null)
   const [expanded, setExpanded] = useState(false)
 
   const [selected, setSelected] = useState(
@@ -58,6 +59,12 @@ function AccountChooser() {
   const service = useConnection(direct)
   const fields = useRequestDraft()
   const { state, result, busy, enabled, connect } = service
+
+  function clearSearch() {
+    setSearch("")
+    searchBox.current?.focus()
+  }
+
   const query = search.trim().toLowerCase()
 
   const visible = query
@@ -132,11 +139,19 @@ function AccountChooser() {
         <div className="relative">
           <Search size={16} className="absolute left-2.5 top-2 text-muted-foreground" aria-hidden="true" />
           <Input
+            ref={searchBox}
             aria-label="Search platforms"
             placeholder="Search platforms"
             type="search"
             className="h-8 pl-8 text-[13px]"
             value={search}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && search) {
+                event.preventDefault()
+                event.stopPropagation()
+                clearSearch()
+              }
+            }}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
@@ -147,7 +162,7 @@ function AccountChooser() {
             return (
               <Label
                 key={name}
-                className="group min-h-13 gap-2 sm:gap-2.5 px-2 sm:px-[11px] py-1 cursor-pointer border rounded-[10px] has-disabled:cursor-default has-disabled:opacity-50 hover:bg-muted has-checked:border-primary has-checked:ring-1 has-checked:ring-inset has-checked:ring-primary has-checked:bg-secondary text-[13px] leading-4 transition-colors"
+                className="group min-h-13 gap-2 sm:gap-2.5 px-2 sm:px-[11px] py-1 cursor-pointer border rounded-[10px] has-disabled:cursor-default has-disabled:opacity-50 hover:bg-muted has-checked:border-primary has-checked:ring-1 has-checked:ring-inset has-checked:ring-primary has-checked:bg-secondary text-[13px] leading-4 motion-safe:transition-colors"
               >
                 <Checkbox
                   disabled={disabled}
@@ -166,9 +181,13 @@ function AccountChooser() {
             )
           })}
         </div>
-        {!visible.length && <p>No platforms match your search.</p>}
+        {!visible.length && <output>No platforms match your search.</output>}
         <div className="flex justify-between items-center text-muted-foreground text-xs">
-          {!query && (
+          {query ? (
+            <Button variant="link" size="xs" className="p-0 h-4" onClick={clearSearch}>
+              Clear search
+            </Button>
+          ) : (
             <Button
               variant="link"
               size="xs"
@@ -187,12 +206,22 @@ function AccountChooser() {
             className="grid gap-2.5 sm:grid-cols-2"
             value={self ? "self" : "client"}
             disabled={busy}
-            onValueChange={(value) => setSelf(value === "self")}
+            onValueChange={(value) => {
+              if (value === "self" && selected.length === 1) {
+                setDirect(selected[0])
+              }
+
+              if (value === "client" && direct && canRequest(direct) && !selected.includes(direct)) {
+                setSelected([...selected, direct])
+              }
+
+              setSelf(value === "self")
+            }}
           >
             {["client", "self"].map((value) => (
               <Label
                 key={value}
-                className="cursor-pointer items-start gap-3 rounded-[10px] border p-3 sm:min-h-[84px] has-checked:bg-secondary has-checked:border-primary has-checked:ring-1 has-checked:ring-inset has-checked:ring-primary hover:bg-muted transition-colors"
+                className="cursor-pointer items-start gap-3 rounded-[10px] border p-3 sm:min-h-[84px] has-checked:bg-secondary has-checked:border-primary has-checked:ring-1 has-checked:ring-inset has-checked:ring-primary hover:bg-muted motion-safe:transition-colors"
               >
                 <RadioGroupItem className="mt-0.5" value={value} />
                 <span className="grid gap-1 text-[13px]">

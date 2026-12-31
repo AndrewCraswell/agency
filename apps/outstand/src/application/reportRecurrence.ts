@@ -1,9 +1,14 @@
 import type { Organization } from "../domain/model"
 import { monthLabel, periodStart } from "../domain/reports.ts"
 import { reportSetting } from "../domain/reportSettings.ts"
-import { captureResults } from "../domain/reportSnapshot.ts"
+import { comparisonPeriod, captureResults } from "../domain/reportSnapshot.ts"
 
-export const deliverySchedules = ["First weekday at 9 AM Pacific", "First Monday at 9 AM Pacific"] as const
+export const deliverySchedules = [
+  "First weekday at 9 AM Pacific",
+  "First Monday at 9 AM Pacific",
+  "5th at 9 AM Pacific",
+  "15th at 9 AM Pacific"
+] as const
 
 const clock = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Los_Angeles",
@@ -14,11 +19,40 @@ const clock = new Intl.DateTimeFormat("en-US", {
   hourCycle: "h23"
 })
 
-export function duePeriod(now: Date, schedule: string) {
-  const time = Object.fromEntries(clock.formatToParts(now).map((p) => [p.type, Number(p.value)]))
-  const first = new Date(Date.UTC(time.year, time.month - 1, 1)).getUTCDay()
+function deliveryDate(year: number, month: number, schedule: string) {
+  const first = new Date(Date.UTC(year, month - 1, 1)).getUTCDay()
   const weekdays = [2, 1, 1, 1, 1, 1, 3]
-  const due = schedule === deliverySchedules[1] ? 1 + ((8 - first) % 7) : weekdays[first]
+
+  switch (schedule) {
+    case deliverySchedules[1]:
+      return 1 + ((8 - first) % 7)
+    case deliverySchedules[2]:
+      return 5
+    case deliverySchedules[3]:
+      return 15
+    default:
+      return weekdays[first]
+  }
+}
+
+function pacific(now: Date) {
+  return Object.fromEntries(clock.formatToParts(now).map((p) => [p.type, Number(p.value)]))
+}
+
+export function nextDelivery(now: Date, schedule: string, sourcePeriod: string) {
+  const { year, month } = pacific(now)
+  const start = periodStart(sourcePeriod)
+  const next = new Date(year, month - 1 + (duePeriod(now, schedule) ? 1 : 0), 1)
+  const earliest = new Date(start.getFullYear(), start.getMonth() + 2, 1)
+  const at = earliest > next ? earliest : next
+  at.setDate(deliveryDate(at.getFullYear(), at.getMonth() + 1, schedule))
+
+  return at.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+}
+
+export function duePeriod(now: Date, schedule: string) {
+  const time = pacific(now)
+  const due = deliveryDate(time.year, time.month, schedule)
 
   if (time.day < due || (time.day === due && time.hour < 9)) {
     return
@@ -75,7 +109,14 @@ export function recurringDrafts(data: Organization, now: Date) {
     }
 
     const preparedAt = now.toISOString()
-    const snapshot = captureResults(data, source.workspaceId, period, preparedAt)
+
+    const snapshot = captureResults(
+      data,
+      source.workspaceId,
+      period,
+      preparedAt,
+      comparisonPeriod(period, data.preferences[reportSetting(source.id, "comparisonMonths")])
+    )
 
     if (!snapshot) {
       continue
@@ -101,6 +142,7 @@ export function recurringDrafts(data: Organization, now: Date) {
       "branding",
       "channels",
       "topPosts",
+      "comparisonMonths",
       "compare",
       "showNext",
       "boost",

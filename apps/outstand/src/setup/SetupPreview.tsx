@@ -3,6 +3,7 @@ import { Card, CardContent } from "@buildkitgg/shadcn/card"
 import { Separator } from "@buildkitgg/shadcn/separator"
 import { Check, Lock, Pencil, Plus } from "lucide-react"
 import { SetupRequest } from "../connections/RequestDraft"
+import type { useRequestDraft } from "../connections/useRequestDraft"
 import { useOrganization } from "../context"
 import { isVideoSource } from "../domain/media"
 import { createPost } from "../domain/posts"
@@ -11,6 +12,7 @@ import { dollars, monthlyPrice } from "../settings/billingPreview"
 import { Face } from "../ui/Face"
 
 type SetupPreviewProps = {
+  request: ReturnType<typeof useRequestDraft>
   colors?: string[]
   logo?: string
   name: string
@@ -28,7 +30,7 @@ function TemplatePreview({ name }: { name: string }) {
     <>
       <small className="font-semibold text-primary uppercase tracking-widest text-[11px]">Templates for {name}</small>
       <h2 className="text-[25px] font-bold mt-1">Start with your brand</h2>
-      <div className="grid sm:grid-cols-2 gap-[25px] mt-2">
+      <div className="grid sm:grid-cols-2 gap-4 xl:gap-[25px] mt-2">
         {(["Social", "Article", "Text"] as const).map((format) => {
           const example = items.find((p) => p.format === format && !p.video)
           const image = data.media.find((item) => item.id === example?.asset)
@@ -42,8 +44,8 @@ function TemplatePreview({ name }: { name: string }) {
               key={format}
               className={
                 social
-                  ? "sm:col-span-2 relative overflow-hidden h-[230px] bg-primary text-primary-foreground py-0"
-                  : "h-[288px] " + (article ? "bg-[#fbf3e6] text-[#38241a]" : "bg-secondary")
+                  ? "sm:col-span-2 relative overflow-hidden h-[200px] xl:h-[230px] bg-primary text-primary-foreground py-0"
+                  : "min-h-[230px] xl:min-h-[288px] " + (article ? "bg-[#fbf3e6] text-[#38241a]" : "bg-secondary")
               }
             >
               {social && image && (
@@ -59,15 +61,15 @@ function TemplatePreview({ name }: { name: string }) {
               <CardContent
                 className={
                   social
-                    ? "flex flex-row items-end justify-between gap-3 relative grow p-6 text-white"
-                    : "flex flex-col grow gap-8 px-4"
+                    ? "flex sm:flex-row flex-col items-start sm:items-end justify-between gap-3 relative grow p-4 xl:p-6 text-white"
+                    : "flex flex-col grow gap-5 xl:gap-8 px-3 xl:px-4"
                 }
               >
-                <div className={social ? "grid gap-3 min-w-0" : "flex flex-col-reverse gap-8"}>
+                <div className={social ? "grid gap-3 min-w-0" : "flex flex-col-reverse gap-5 xl:gap-8"}>
                   <h3
                     className={
                       social
-                        ? "font-serif font-normal text-[38px] leading-tight line-clamp-2"
+                        ? "font-serif font-normal text-2xl xl:text-[38px] leading-tight line-clamp-2"
                         : (article
                             ? "font-serif font-normal text-[27px] leading-[38px]"
                             : "text-[21px] font-semibold leading-7") + " line-clamp-3"
@@ -86,7 +88,7 @@ function TemplatePreview({ name }: { name: string }) {
                 </div>
                 <Button
                   className={
-                    "text-foreground bg-background text-[13px] font-semibold mt-auto w-[165px] " +
+                    "text-foreground bg-background text-[13px] font-semibold mt-auto max-w-full xl:w-[165px] " +
                     (social ? "" : "mb-2")
                   }
                   variant="outline"
@@ -117,22 +119,34 @@ function TemplatePreview({ name }: { name: string }) {
   )
 }
 
-export function SetupPreview({ name, organizationName, step, voice, editIdentity, colors, logo }: SetupPreviewProps) {
+export function SetupPreview({
+  request,
+  name,
+  organizationName,
+  step,
+  voice,
+  editIdentity,
+  colors,
+  logo
+}: SetupPreviewProps) {
   const { workspace, data } = useOrganization()
   const images = data.media.filter((item) => item.workspaceId === workspace?.id && !isVideoSource(item.src))
   const logoSrc = logo ?? images.find((m) => m.id === workspace?.logo)?.src
   const image = images.find((item) => item.id === workspace?.cover) ?? images[0]
   const heading = name || "Your first workspace"
   const identity = step === "12.02"
-  const defaultStyle = step === "12.04" ? "p-[27px] pt-[36px] bg-muted border" : "bg-muted border p-[31px]"
+
+  const padding = step === "12.03" ? "bg-muted border p-[34px] pt-[36px]" : "bg-muted border p-[31px]"
+  const defaultStyle = step === "12.04" ? "p-[27px] pt-[36px] bg-muted border" : padding
+
   const plan = data.preferences.plan === "Pro" ? "Pro" : "Starter"
   const example = workspace?.voiceExamples?.[0]?.split(/(?<=[.!?])\s+/)
 
   return (
     <aside
       className={
-        "grid content-start gap-6 rounded-[20px] overflow-hidden min-h-[784px] min-w-0 " +
-        (identity ? "bg-[#fbf3e6] text-[#38241a] p-8 pt-0" : defaultStyle)
+        "grid grid-cols-1 content-start gap-4 xl:gap-6 rounded-[20px] overflow-hidden xl:min-h-[min(784px,calc(100svh-154px))] min-w-0 max-xl:p-5 max-sm:p-4 wrap-anywhere " +
+        (identity ? "bg-[#fbf3e6] text-[#38241a] p-8 pt-0 max-xl:pt-0" : defaultStyle)
       }
     >
       {step === "12.03" && (
@@ -144,13 +158,11 @@ export function SetupPreview({ name, organizationName, step, voice, editIdentity
               <small>Account access</small>
             </div>
           </div>
-          <h2 className="text-2xl mt-6">Does your client own the accounts?</h2>
-          <p className="text-base leading-[22px] text-muted-foreground">
+          <h2 className="text-xl xl:text-2xl xl:mt-6">Does your client own the accounts?</h2>
+          <p className="text-sm xl:text-base leading-[22px] text-muted-foreground">
             Send a private link so they can sign in on each platform without sharing passwords.
           </p>
-          <section className="grid [&_input]:h-10 [&_input]:bg-background [&_textarea]:min-h-[100px] [&_textarea]:bg-background [&_fieldset>div]:p-0 [&_fieldset>div]:border-none [&_fieldset>div>span]:px-3 [&_fieldset>div>span]:border [&_fieldset>div>span]:bg-background [&_fieldset>div>span]:h-10 [&_footer_button]:w-64 [&_footer_button]:h-[42px] [&_footer_button]:text-[13px]">
-            <SetupRequest key={workspace.id} />
-          </section>
+          <SetupRequest draft={request} />
         </>
       )}
       {step === "12.04" && <TemplatePreview name={name} />}
@@ -232,10 +244,10 @@ export function SetupPreview({ name, organizationName, step, voice, editIdentity
             </section>
           ) : (
             <>
-              <Card className="relative -mt-[80px] mx-7 px-5 h-[118px] justify-center rounded-xl">
+              <Card className="relative -mt-[80px] sm:mx-4 xl:mx-7 px-4 xl:px-5 h-[118px] justify-center rounded-xl">
                 <CardContent className="flex flex-row gap-5 px-0 items-center [&>span]:size-16 [&_svg]:size-9 [&>span]:rounded-2xl">
                   {logoSrc ? (
-                    <img className="h-[86px] w-full object-contain" alt={heading} src={logoSrc} />
+                    <img className="size-16 shrink-0 object-contain" alt={heading} src={logoSrc} />
                   ) : (
                     <Face name={heading} large />
                   )}
@@ -247,7 +259,7 @@ export function SetupPreview({ name, organizationName, step, voice, editIdentity
                   </div>
                 </CardContent>
               </Card>
-              <div className="flex justify-between items-center mt-7 pr-10">
+              <div className="flex justify-between items-center gap-4 xl:mt-7 xl:pr-10">
                 <h2 className="text-xl">{plan}</h2>
                 <h3 className="text-base">
                   {dollars(monthlyPrice[plan])} a month{plan === "Pro" ? " per workspace" : ""}
