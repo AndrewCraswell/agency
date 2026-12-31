@@ -52,7 +52,7 @@ export async function startPart(dataDir: string, part: RunPart, blobs: BlobStore
 
   const copyingBlobs: BlobStore = {
     name: blobs.name,
-    read: (hash) => blobs.read(hash),
+    read: (hash, length) => blobs.read(hash, length),
     async write(hash, bytes) {
       if (!(await blobs.read(hash))) {
         await newImages.write(hash, bytes)

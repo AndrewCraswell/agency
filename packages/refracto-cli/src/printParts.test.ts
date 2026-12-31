@@ -1,8 +1,10 @@
 import { writeFile } from "node:fs/promises"
 import path from "node:path"
+import { localFolder } from "@better-apps/refracto/adapters/localFolder"
 import { captureKey, parseKey } from "@better-apps/refracto/contracts/captureMode"
 import { identifySettings } from "@better-apps/refracto/engine/captureSettings"
 import { fingerprintStories } from "@better-apps/refracto/engine/finishedFiles/fingerprintStories"
+import { writeDifference } from "@better-apps/refracto/engine/pngFiles"
 import { saveCaptures } from "@better-apps/refracto/engine/storySelection"
 import { createFakeStorybook, createFakeViteStorybook } from "@better-apps/refracto/fixtures/fakeStorybook"
 import { NOTHING_LOADED } from "@better-apps/refracto/fixtures/nothingLoaded"
@@ -39,7 +41,8 @@ it("counts only the stories that a run with the same flag would capture", async 
   const before = await createFakeViteStorybook(stories("before"))
   const after = await createFakeViteStorybook(stories("after"))
   const project = await createRunProject()
-  const image = hashBytes("image")
+  const picture = writeDifference({ width: 1, height: 1, data: Buffer.alloc(4) }, [255, 0, 0])
+  const image = hashBytes(picture)
   const { modes } = await loadConfig(project.directory)
   const mode = Object.keys(modes)[0]!
   const keys = Object.keys(stories("")).map((id) => captureKey(id, mode))
@@ -76,6 +79,12 @@ it("counts only the stories that a run with the same flag would capture", async 
   await writeCaptures(path.join(project.directory, ".refracto"), captures!)
 
   expect((await project.refracto("ci", "parts", "--build-dir", after)).output).toBe('["1/4","2/4","3/4","4/4"]\n')
+  // A merge can restore the verified manifest before it has any approved pictures.
+  expect((await project.refracto("ci", "parts", "--build-dir", after, "--only-changed")).output).toBe(
+    '["1/4","2/4","3/4","4/4"]\n'
+  )
+
+  await localFolder(path.join(project.directory, ".refracto", "images")).write(image, picture)
   expect((await project.refracto("ci", "parts", "--build-dir", after, "--only-changed")).output).toBe('["1/1"]\n')
   expect(
     (await project.refracto("ci", "parts", "--build-dir", after, "--only-changed", "--no-accessibility")).output

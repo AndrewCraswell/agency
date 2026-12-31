@@ -16,6 +16,7 @@ import type { FingerprintResult, StoryFingerprints } from "../contracts/storyFin
 import type { TestRecord } from "../contracts/testRecord.ts"
 import { hashBytes } from "../hash.ts"
 import { mapAhead } from "../mapAhead.ts"
+import { PNG_HEADER_BYTES, readPngSize } from "../pngSize.ts"
 import type { Table, Spool } from "../spool.ts"
 import { markNewViolations } from "./accessibility.ts"
 import { readBlob } from "./blobs.ts"
@@ -126,7 +127,11 @@ export function reuseChecks(
   })
 
   return {
-    hasImage: async (hash: string) => Boolean(await readBlob(blobs, hash)),
+    // Check presence without downloading every approved PNG from a remote store. Verify pending pictures in full.
+    hasImage: async (hash: string, purpose: "approved" | "review") =>
+      purpose === "approved"
+        ? Boolean(readPngSize(await blobs.read(hash, PNG_HEADER_BYTES)))
+        : Boolean(await readBlob(blobs, hash)),
     hasPrevious: async (key: string) => (await previous()).has(key)
   }
 }
@@ -143,8 +148,8 @@ export async function selectStories(options: {
   fingerprintResult: FingerprintResult
   manifest: BaselineManifest | null
   readFile(this: void, file: string): Promise<Uint8Array | null>
-  /** A pending review also needs its original pictures. */
-  hasImage?(this: void, hash: string): Promise<boolean>
+  /** A verified manifest can outlive the images in a separate cache. */
+  hasImage(this: void, hash: string, purpose: "approved" | "review"): Promise<boolean>
   /** New stories with an earlier environment need a fresh comparison. */
   hasPrevious?(this: void, key: string): Promise<boolean>
   selected?: Table<SavedVersion>
@@ -209,12 +214,19 @@ export async function selectStories(options: {
     }
 
     if (approved?.image === saved.image && isEqual(approved.ignored, saved.ignored)) {
+      if (
+        !(await options.hasImage(saved.image, "approved")) ||
+        (saved.ignored && !(await options.hasImage(saved.ignored.image, "approved")))
+      ) {
+        return { story }
+      }
+
       return { story, saved }
     }
 
     const pending = saved.pending
 
-    if (!pending || pending.image !== saved.image || pending.unstable !== false || !options.hasImage) {
+    if (!pending || pending.image !== saved.image || pending.unstable !== false) {
       return { story }
     }
 
@@ -243,7 +255,7 @@ export async function selectStories(options: {
     }
 
     for (const image of images) {
-      if (!(await options.hasImage(image))) {
+      if (!(await options.hasImage(image, "review"))) {
         return { story }
       }
     }

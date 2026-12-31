@@ -1688,6 +1688,9 @@ the worker asks other websites for:
 - If the worker doesn't read such a file, Chromium doesn't show what is in it, and the story is captured each time. Mock
   Service Worker does read them.
 
+The manifest and the approved images can expire separately. Before reusing an approval, Refracto checks for the
+original image and any copy with ignored elements removed. If either is missing, it captures that story and mode again.
+
 **What a run says about it.** A result that was taken over has `unchangedSince` with the commit it comes from. It counts as
 unchanged, and its accessibility issues are compared with the ones that are ignored now. A run that left stories out never replaces
 `captures.json`, so mistakes can't add up: each comparison goes back to real captures.

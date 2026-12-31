@@ -111,6 +111,7 @@ function startSelecting(changes: SelectChanges = {}) {
     conditions,
     fingerprintResult: { fingerprints: fingerprintsOf(before) },
     manifest: approved,
+    hasImage: async () => true,
     readFile: async (file) => (Object.hasOwn(files, file) ? bytes(files[file]!) : null),
     askAgain: async () => null,
     ...options
@@ -145,6 +146,26 @@ describe("selectStories", () => {
 
     expect(await select({ manifest })).toMatchObject({ captured: ["button"], left: ["card"] })
     expect(await select({ manifest: null })).toMatchObject({ captured: ["button", "card"], left: [] })
+  })
+
+  it("rebuilds a missing approved image even with a matching capture manifest", async () => {
+    expect(await select({ hasImage: async (hash) => hash !== "image-of-button" })).toMatchObject({
+      captured: ["button"],
+      left: ["card"]
+    })
+  })
+
+  it("rebuilds a missing comparison image when the original image is still present", async () => {
+    const ignored = { image: "masked", areas: [] }
+    const since = save([resultOf("card", { ignored })], before)
+    const manifest = manifestOf({ card: "image-of-card" })
+    const entries = { "card/default": { ...manifest.entries["card/default"]!, ignored } }
+    const options = { plan: planOf("card"), since, manifest: { ...manifest, entries } }
+
+    expect(await select(options)).toMatchObject({ left: ["card"] })
+    expect(await select({ ...options, hasImage: async (hash) => hash !== "masked" })).toMatchObject({
+      captured: ["card"]
+    })
   })
 
   it("reuses a stable change only while its baseline, image and difference are available", async () => {

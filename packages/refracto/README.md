@@ -1205,7 +1205,8 @@ A story is left out only when all of this is true:
 - Its code and dependencies match. For Vite builds, Refracto can check independent story objects in the same file
   separately. Shared helpers and metadata count for the whole file. If a dependency imports the story file again or
   computes an import path at runtime, Refracto checks all the stories in that file together.
-- Its picture matches the approved one, or its pending review still has the same baseline and the required images.
+- Its picture matches the approved one or its pending review still has the same baseline. In both cases the required
+  images must still be available.
 - It didn't fail, and it wasn't unstable.
 - The files that it loads from other websites, such as fonts, are the same. Refracto asks for them again to find out.
 
