@@ -1,6 +1,8 @@
 import type { Browser } from "playwright"
 
-export type BrowserName = "chromium"
+export const browserNames = ["chromium", "firefox", "webkit", "edge"] as const
+
+export type BrowserName = (typeof browserNames)[number]
 
 export type OperatingSystem = "windows" | "linux" | "macos"
 

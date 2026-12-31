@@ -4,9 +4,9 @@ import { parseArgs } from "node:util"
 import { sum, sumBy } from "es-toolkit"
 import { localFiles } from "../src/adapters/localFiles.ts"
 import { localRunner } from "../src/adapters/localRunner.ts"
+import { selectedBrowsers } from "../src/contracts/browserModes.ts"
 import type { FarmSession } from "../src/contracts/captureFarm.ts"
-import type { CaptureMode } from "../src/contracts/captureMode.ts"
-import { parseKey } from "../src/engine/capturePlan.ts"
+import { parseKey, type CaptureMode } from "../src/contracts/captureMode.ts"
 import { applyDecisions } from "../src/engine/decisions.ts"
 import type { MachineAnswer, MachineTimes } from "../src/engine/farmCrew.ts"
 import { summarizeRun } from "../src/engine/gate.ts"
@@ -16,6 +16,7 @@ import { type SavedCaptures, type SavedStory, captureTables } from "../src/engin
 import { farmAt } from "../src/farm/farmAt.ts"
 import { readMachineProgram } from "../src/farm/machineProgram.ts"
 import { readCaptures, writeCaptures } from "../src/project/capturesFile.ts"
+import { loadConfig } from "../src/project/config.ts"
 import { joinRun } from "../src/slicedRun.ts"
 import { createSpool } from "../src/spool.ts"
 
@@ -25,6 +26,7 @@ import { createSpool } from "../src/spool.ts"
  *   REFRACTO_FARM=https://… REFRACTO_FARM_KEY=… node benchmark/farm.ts --build-dir .refracto/storybook --machines 25
  *
  * `--early 5` asks for the machines 5 seconds before the Storybook is there, as in a run that builds it first.
+ * `--modes project` runs the actual modes and browsers from the current folder's Refracto config.
  * `--modes 7` captures every story in 7 sizes and color schemes, to see how a large project does. `--project shop` is for
  * another project's Storybook. The first run of either approves its own pictures. `--save answers.json` keeps what the machines answered.
  *
@@ -57,10 +59,23 @@ const farm = farmAt({
   project: values.project
 })
 
-const program = await readMachineProgram()
+const useProject = values.modes === "project"
 
-// Opens the connection, so that the first request isn't slower than in a run that has one already.
-await farm.images.read("0".repeat(64))
+if (!useProject && !/^[1-9]\d*$/.test(values.modes)) {
+  throw new Error("Use --modes project or give a positive number of modes.")
+}
+
+const modes = useProject
+  ? (await loadConfig(process.cwd())).modes
+  : Object.fromEntries(
+      Array.from({ length: Number(values.modes) }, (_value, index): [string, CaptureMode] => [
+        index === 0 ? "default" : `size-${index}`,
+        { viewport: { width: 1280 - index * 20, height: 800 }, colorScheme: index % 2 === 0 ? "light" : "dark" }
+      ])
+    )
+
+const browsers = selectedBrowsers(modes)
+const program = await readMachineProgram(browsers)
 
 const asked = Date.now()
 const answers: (Pick<MachineAnswer, "result" | "stepTimes" | "times"> & { at: number; bytes: number })[] = []
@@ -75,20 +90,14 @@ const session = watch(
   })
 )
 
-const modes = Object.fromEntries(
-  Array.from({ length: Number(values.modes) }, (_value, index): [string, CaptureMode] => [
-    index === 0 ? "default" : `size-${index}`,
-    { viewport: { width: 1280 - index * 20, height: 800 }, colorScheme: index % 2 === 0 ? "light" : "dark" }
-  ])
-)
-
-const approvesItself = values.project !== OWN || Number(values.modes) > 1
+const approvesItself = useProject || values.project !== OWN || Number(values.modes) > 1
 
 const pictures = path.join(
   import.meta.dirname,
   ".generated",
   "farm",
-  ...(values.project === OWN ? [] : [values.project])
+  ...(values.project === OWN ? [] : [values.project]),
+  ...(useProject ? ["project-modes"] : [])
 )
 
 const records = localFiles(approvesItself ? { baselines: pictures } : {})
@@ -170,9 +179,19 @@ function changeStories(captures: SavedCaptures, percent: number): SavedCaptures 
 function watch(opened: FarmSession): FarmSession {
   const note = (name: string) => void (marks[name] ??= Date.now())
 
+  // Measure readiness even when a simulated Storybook build delays the first capture.
+  const ready = opened.waitForMachine().then((description) => {
+    note("first machine ready")
+
+    return description
+  })
+
+  // The run awaits this same promise after its build delay.
+  ready.catch(() => undefined)
+
   return {
     ...opened,
-    waitForMachine: () => opened.waitForMachine().finally(() => note("first machine ready")),
+    waitForMachine: () => ready,
     async prepare(preparation) {
       note("Storybook packed")
       await opened.prepare(preparation)
@@ -233,8 +252,8 @@ function report() {
     "machine starts, from asking",
     first.map(({ started }) => (started + ahead - asked) / 1000)
   )
-  line("gets the program", between("started", "gotProgram"))
-  line("opens the browser and draws the test page", between("gotProgram", "openedBrowser"))
+  line("loads the program and Playwright", between("started", "gotProgram"))
+  line("opens browsers and draws test pages", between("gotProgram", "openedBrowser"))
   line("warms up", between("openedBrowser", "warmedUp"))
 
   console.warn("Once per run:")
@@ -242,6 +261,9 @@ function report() {
   const once = (name: string, from: number, to: number) =>
     console.warn(`  ${name.padEnd(46)} ${((to - from) / 1000).toFixed(2)} s`)
 
+  console.warn(`  Requested browsers: ${browsers.join(", ")}`)
+  once("farm request to first machine ready", asked, marks["first machine ready"]!)
+  once("farm request to first screenshot result", asked, marks["first answer"]!)
   once("packs the Storybook", began, marks["Storybook packed"]!)
   once("sends it", marks["Storybook packed"]!, marks["Storybook sent"]!)
   once("until the first story starts", marks["Storybook sent"]!, firstStarted)

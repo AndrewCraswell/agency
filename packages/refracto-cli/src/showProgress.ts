@@ -34,7 +34,7 @@ export function showProgress(): (progress: Progress) => void | Promise<void> {
       case "reported":
         return printRun(progress.run, progress.summary, progress.files)
       case "browsersClosing":
-        return print("\nWaiting for Chromium to close.")
+        return print("\nWaiting for browsers to close.")
       case "storybookReady":
         return print("The Storybook can be opened now.")
       case "nothingToSave":

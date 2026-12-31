@@ -1,11 +1,19 @@
 import { z } from "zod"
 import type { BaselineChange, BaselineEntry, BaselineManifest, CaptureEnvironment } from "../contracts/baselines.ts"
+import { browserNames } from "../contracts/captureRunner.ts"
 
-export const environmentSchema = z.object({
-  id: z.string(),
+const browserEnvironment = z.object({
+  id: z
+    .string()
+    .regex(/^[\w.-]+$/)
+    .refine((id) => id !== "." && id !== ".."),
   os: z.enum(["windows", "linux", "macos"]),
-  browser: z.enum(["chromium"]),
+  browser: z.enum(browserNames),
   browserVersion: z.string()
+})
+
+export const environmentSchema = browserEnvironment.extend({
+  browsers: z.array(browserEnvironment).min(2).max(browserNames.length).optional()
 })
 
 export const failureReasonSchema = z.enum(["missing", "render", "play", "timeout", "browser"])
@@ -67,10 +75,16 @@ export function changeManifest(
 /** Picks the baselines from other environments with the same operating system and browser, newest first. */
 export function pickPreviousManifests(
   manifests: readonly BaselineManifest[],
-  { id, os, browser }: CaptureEnvironment
+  current: CaptureEnvironment
 ): BaselineManifest[] {
+  const active = current.browsers ?? [current]
+
   return manifests
-    .filter(({ environment }) => environment.id !== id && environment.os === os && environment.browser === browser)
+    .filter(({ environment }) =>
+      active.some(
+        ({ id, os, browser }) => environment.id !== id && environment.os === os && environment.browser === browser
+      )
+    )
     .toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 }
 

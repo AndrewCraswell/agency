@@ -1,4 +1,5 @@
 import { upperFirst } from "es-toolkit"
+import { browserForMode, browserLabels } from "../../contracts/browserModes.ts"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { Mode, Shot } from "../model.ts"
 
@@ -16,10 +17,21 @@ export function nameMode(id: string): string {
   return words.map(upperFirst).join(" ") || id
 }
 
+function captureName(run: RunRecord, id: string): string {
+  const name = nameMode(id.split("@")[0]!)
+  const browser = browserForMode(id)
+
+  if (browser === "webkit") {
+    return `${name} (Safari, WebKit)`
+  }
+
+  return run.environment.browsers || browser !== "chromium" ? `${name} (${browserLabels[browser]})` : name
+}
+
 export function describeModes(run: RunRecord): Mode[] {
   return Object.entries(run.modes).map(([id, mode]) => ({
     id,
-    name: nameMode(id),
+    name: captureName(run, id),
     ...mode.viewport,
     storyCount: run.results.filter((result) => result.mode === id && result.outcome.status !== "removed").length
   }))
@@ -33,7 +45,7 @@ export function describeModeOf(
   run: RunRecord,
   { mode, viewport }: Pick<StoryResult, "mode" | "viewport">
 ): Pick<Shot, "modeId" | "modeName" | "modeSize"> {
-  return { modeId: mode, modeName: nameMode(mode), modeSize: viewport ?? run.modes[mode]?.viewport ?? null }
+  return { modeId: mode, modeName: captureName(run, mode), modeSize: viewport ?? run.modes[mode]?.viewport ?? null }
 }
 
 /** The color behind a picture. Screenshots are opaque, so it only shows while one loads. */

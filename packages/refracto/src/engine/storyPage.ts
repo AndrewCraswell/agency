@@ -19,7 +19,7 @@ import {
 import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import { CONTEXT_OPTIONS } from "./renderingProfile.ts"
 import { takeScreenshot, type OpenPage } from "./screenshot.ts"
-import { readPathname } from "./siteServer.ts"
+import { RESET_PATH, readPathname } from "./siteServer.ts"
 import type { ScreenshotSettings } from "./stabilizers/builtIn.ts"
 import { isBuiltIn } from "./stabilizers/list.ts"
 import type { StepClock } from "./stepTimes.ts"
@@ -121,7 +121,7 @@ export async function openStoryPage(
   const { origin } = new URL(siteUrl)
   const context = await browser.newContext(CONTEXT_OPTIONS)
   const page = await context.newPage()
-  const devTools = await context.newCDPSession(page)
+  const devTools = browser.browserType().name() === "chromium" ? await context.newCDPSession(page) : null
   const requests = watchRequests(page, origin, options)
   let currentMode: CaptureMode | undefined
   let isFirst = true
@@ -133,6 +133,16 @@ export async function openStoryPage(
 
   // The cache for files stays, because loading Storybook again for every story would take most of the run.
   async function clearStorage() {
+    if (!devTools) {
+      if (!isFirst) {
+        // setStorageState would evict the whole HTTP cache. Leave the story before clearing its databases.
+        await Promise.all([context.clearCookies(), page.goto(siteUrl + RESET_PATH, { waitUntil: "domcontentloaded" })])
+        await page.evaluate(clearOrigin)
+      }
+
+      return
+    }
+
     await devTools.send("Storage.clearDataForOrigin", {
       origin,
       storageTypes: "cookies,local_storage,indexeddb,cache_storage,service_workers,file_systems"
@@ -286,6 +296,27 @@ export async function openStoryPage(
     },
     close: () => context.close()
   }
+}
+
+/** Runs on a blank page at the Storybook origin, with no open database connections from the story. */
+async function clearOrigin() {
+  localStorage.clear()
+  sessionStorage.clear()
+  const registrations = (await navigator.serviceWorker?.getRegistrations()) ?? []
+  await Promise.all(registrations.map((worker) => worker.unregister()))
+  const [names, databases] = await Promise.all([caches.keys(), indexedDB.databases()])
+
+  await Promise.all([
+    ...names.map((name) => caches.delete(name)),
+    ...databases.map(
+      ({ name }) =>
+        new Promise<void>((resolve, reject) => {
+          const request = indexedDB.deleteDatabase(name!)
+          request.onsuccess = () => resolve()
+          request.onerror = () => reject(request.error)
+        })
+    )
+  ])
 }
 
 /** Runs in the browser. */

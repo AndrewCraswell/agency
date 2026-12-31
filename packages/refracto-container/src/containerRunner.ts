@@ -2,11 +2,11 @@ import { randomUUID } from "node:crypto"
 import { createServer } from "node:net"
 import { countWorkers } from "@better-apps/refracto/adapters/countWorkers"
 import { shareBrowsers } from "@better-apps/refracto/adapters/shareBrowsers"
-import type { CaptureRunner } from "@better-apps/refracto/contracts/captureRunner"
+import type { BrowserName, CaptureRunner } from "@better-apps/refracto/contracts/captureRunner"
 import { hashCode } from "@better-apps/refracto/hash"
-import { chromium, type Browser } from "playwright"
+import { chromium, firefox, webkit, type Browser } from "playwright"
 import { captureImageName } from "./captureImage.ts"
-import { checkDrawing } from "./checkDrawing.ts"
+import { checkDrawing, expectedDrawing } from "./checkDrawing.ts"
 import { planConnection, type Connection } from "./connection.ts"
 import { findContainerTool, runTool } from "./containerTools.ts"
 import { prepareImage } from "./prepareImage.ts"
@@ -23,17 +23,47 @@ const STOP_LIMIT_MS = 10_000
  */
 export function containerRunner(options: { workersPerBrowser?: number } = {}): CaptureRunner {
   const { workersPerBrowser = 4 } = options
+  // All sessions for this runner share the server, including concurrent starts on a cold machine.
+  let starting: ReturnType<typeof startContainer> | undefined
+  let users = 0
+
+  async function acquire(name: BrowserName, launchArgs: readonly string[]) {
+    starting ??= startContainer()
+    users += 1
+    const pending = starting
+
+    async function release() {
+      users -= 1
+
+      if (!users) {
+        starting = undefined
+        const container = await pending.catch(() => null)
+        await container?.stop()
+      }
+    }
+
+    try {
+      const container = await pending
+      const connect = () => connectBrowser(container, name, launchArgs)
+      const browser = await connectWhenReady(connect, container.readLog)
+
+      return { browser, connect, release }
+    } catch (error) {
+      await release()
+      throw error
+    }
+  }
 
   return {
     name: "container",
     defaultWorkers: countWorkers(),
-    async open({ launchArgs }) {
-      const { container, connect, browser } = await startAgain(() => startBrowser(launchArgs))
+    async open({ browser: name, launchArgs }) {
+      const { release, connect, browser } = await startAgain(() => acquire(name, launchArgs))
       // It is needed anyway, and it can only connect once the container is ready.
       let first: Browser | null = browser
 
       try {
-        await checkDrawing(browser)
+        await checkDrawing(browser, expectedDrawing[name])
 
         const browsers = shareBrowsers({
           workersPerBrowser,
@@ -50,28 +80,20 @@ export function containerRunner(options: { workersPerBrowser?: number } = {}): C
           rendererId: `${await captureImageName()} ${await hashCode(import.meta.dirname)}`,
           connect: browsers.connect,
           async close() {
-            await first?.close()
-            await browsers.close()
-            await container.stop()
+            try {
+              await first?.close()
+              await browsers.close()
+            } finally {
+              await release()
+            }
           }
         }
       } catch (error) {
-        await container.stop()
+        await browser.close().catch(() => undefined)
+        await release()
         throw error
       }
     }
-  }
-}
-
-async function startBrowser(launchArgs: readonly string[]) {
-  const container = await startContainer()
-  const connect = () => connectBrowser(container, launchArgs)
-
-  try {
-    return { container, connect, browser: await connectWhenReady(connect, container.readLog) }
-  } catch (error) {
-    await container.stop()
-    throw error
   }
 }
 
@@ -114,11 +136,15 @@ async function startContainer() {
 
 function connectBrowser(
   { address, connectOptions }: { address: string; connectOptions: Connection["options"] },
+  name: BrowserName,
   launchArgs: readonly string[]
 ): Promise<Browser> {
-  return chromium.connect(address, {
+  const driver = name === "edge" || name === "chromium" ? chromium : { firefox, webkit }[name]
+  const options = { args: launchArgs, headless: true, ...(name === "edge" && { channel: "msedge" }) }
+
+  return driver.connect(address, {
     ...connectOptions,
-    headers: { "x-playwright-launch-options": JSON.stringify({ args: launchArgs, headless: true }) }
+    headers: { "x-playwright-launch-options": JSON.stringify(options) }
   })
 }
 

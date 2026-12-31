@@ -1,3 +1,7 @@
+export const browsers = ["chrome", "firefox", "safari", "edge"] as const
+
+export type CaptureBrowser = (typeof browsers)[number]
+
 /** How large the window is that a story is drawn in. */
 export interface Viewport {
   width: number
@@ -15,4 +19,17 @@ export interface CaptureMode {
   accessibility?: boolean
 }
 
+export interface ConfiguredMode extends CaptureMode {
+  /** Replaces the project's list for this mode. Safari uses Playwright WebKit. */
+  browsers?: readonly CaptureBrowser[]
+}
+
+export type ConfiguredModes = Readonly<Record<string, ConfiguredMode>>
+
 export type CaptureModes = Readonly<Record<string, CaptureMode>>
+
+export function parseKey(key: string) {
+  const [storyId = "", mode = ""] = key.split("/", 2)
+
+  return { storyId, mode }
+}

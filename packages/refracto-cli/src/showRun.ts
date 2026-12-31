@@ -159,7 +159,7 @@ export function showRun(firstTerminal: Terminal, output: RunWindow): RunScreen {
             print(drawFinishedRun(view, terminal))
           })
         case "browsersClosing":
-          print("\n   Waiting for Chromium to close.")
+          print("\n   Waiting for browsers to close.")
 
           return
         case "captured":

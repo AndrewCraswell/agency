@@ -9,6 +9,8 @@ import { contentTypeOf } from "./contentTypes.ts"
  * so other programs hardly ever have it.
  */
 const USUAL_PORT = 26116
+export const RESET_PATH = "/__refracto/reset.html"
+const RESET_PAGE = Buffer.from("<!doctype html><title>Refracto</title>")
 
 /** Reads a file by its path. Returns null when there is none. */
 export type ReadFile = (this: void, file: string) => Promise<Uint8Array | null>
@@ -52,6 +54,10 @@ export async function serveSite(
   let requested: string[] = []
 
   function find(pathname: string): Uint8Array | Promise<Uint8Array | null> {
+    if (pathname === RESET_PATH) {
+      return RESET_PAGE
+    }
+
     const extraFile = extraFiles[pathname]
 
     if (extraFile) {

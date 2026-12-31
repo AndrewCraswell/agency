@@ -1,5 +1,7 @@
 import { once } from "es-toolkit"
 import type { BaselineChange, BaselineManifest, CaptureEnvironment } from "../contracts/baselines.ts"
+import { browserForMode } from "../contracts/browserModes.ts"
+import { parseKey } from "../contracts/captureMode.ts"
 import { hashBytes } from "../hash.ts"
 import { findComponentId } from "../review/findComponentId.ts"
 import { changeManifest, formatManifest, parseManifest } from "./manifests.ts"
@@ -14,6 +16,48 @@ const RESERVED = /^(?:aux|con|nul|prn|com\d|lpt\d)$/
 
 /** A component can really be called that. Without a hash of its own, it could share the file of another component. */
 const HASHED = new RegExp(`-[0-9a-f]{${SHORT_HASH}}$`)
+
+/** Adding a browser must not invalidate a different browser's approvals. */
+export async function readBrowserBaselines(
+  environment: CaptureEnvironment,
+  read: (id: string) => Promise<BaselineManifest | null>
+): Promise<BaselineManifest | null> {
+  if (!environment.browsers) {
+    return read(environment.id)
+  }
+
+  const manifests = await Promise.all(environment.browsers.map(({ id }) => read(id)))
+  const combined = joinManifests(manifests.filter((item) => item !== null))
+
+  return combined && { ...combined, environment }
+}
+
+/** Keep one atomic update across the browser folders, even for a streamed review. */
+export function changeBrowserFiles(environment: CaptureEnvironment, inFolder: (id: string) => ComponentFiles) {
+  const writers = new Map(
+    (environment.browsers ?? [environment]).map(
+      (item) => [item.browser, { id: item.id, change: changeComponentFiles(item, inFolder(item.id)) }] as const
+    )
+  )
+
+  return async (changes: readonly BaselineChange[]) => {
+    const groups = Map.groupBy(changes, ({ key }) => browserForMode(parseKey(key).mode))
+
+    const files = await Promise.all(
+      [...groups].map(async ([browser, group]) => {
+        const writer = writers.get(browser)
+
+        if (!writer) {
+          throw new Error(`This run has no baselines for ${browser}.`)
+        }
+
+        return (await writer.change(group)).map((file) => ({ ...file, name: `${writer.id}/${file.name}` }))
+      })
+    )
+
+    return files.flat()
+  }
+}
 
 /** Reads the files of one environment. */
 export interface ComponentFiles {

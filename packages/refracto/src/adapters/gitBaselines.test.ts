@@ -35,6 +35,28 @@ it("commits to the pull request's own branch", async () => {
   expect(await baselines.loadBaselines({ ...scope, branch: "feature/cards" })).toBeNull()
 })
 
+it("commits a mixed review once and reads each browser's approvals independently", async () => {
+  const { commits, files } = memoryBranchFiles(scope.branch)
+  const baselines = gitBaselines(files, { folder })
+  const firefox = { ...scope.environment, id: "linux-b", browser: "firefox" } as const
+
+  const mixed = {
+    ...scope,
+    environment: { ...scope.environment, id: "mixed", browsers: [scope.environment, firefox] }
+  }
+
+  const other = { ...added, key: "button/default@firefox", to: { image: "two", violations: {} } }
+  await baselines.updateBaselines(mixed, [added, other])
+
+  expect(commits).toHaveLength(1)
+  expect((await baselines.loadBaselines(scope))?.entries).toEqual({ [added.key]: added.to })
+  expect((await baselines.loadBaselines({ ...scope, environment: firefox }))?.entries).toEqual({
+    [other.key]: other.to
+  })
+  expect((await baselines.loadBaselines(mixed))?.entries).toEqual({ [added.key]: added.to, [other.key]: other.to })
+  expect(await baselines.findPreviousBaselines(mixed)).toEqual([])
+})
+
 it("says in the commit when stories were only marked as flaky", async () => {
   const { commits, files } = memoryBranchFiles("feature/buttons")
   const baselines = gitBaselines(files, { folder })

@@ -616,6 +616,11 @@ export async function shrinkPicture({ png, width }: { png: string; width: number
   context.imageSmoothingQuality = "high"
   context.drawImage(picture, 0, 0, canvas.width, canvas.height)
   const preview = await canvas.convertToBlob({ type: "image/webp", quality: 0.8 })
+
+  if (preview.type !== "image/webp") {
+    return ""
+  }
+
   const reader = new FileReader()
 
   return new Promise((resolve, reject) => {

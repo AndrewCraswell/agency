@@ -1,7 +1,25 @@
 # The image for the machines of a farm on Cloudflare. It draws exactly like the capture image that GitHub's machines use,
 # because it is that image. Cloudflare can't prepare the original, whose files are in several layers, so this has only one.
 ARG CAPTURE_IMAGE
-FROM ${CAPTURE_IMAGE} AS capture
+FROM ${CAPTURE_IMAGE} AS browsers
+WORKDIR /app
+
+# Scan the fixed set of fonts and media plugins once during the build. Keep only the two indexes, never
+# browser profiles, shader caches, or other machine-specific state.
+FROM browsers AS indexes
+RUN /usr/local/bin/node --input-type=module <<'JS'
+import { webkit } from "playwright-core"
+
+const browser = await webkit.launch()
+const page = await browser.newPage()
+await page.setContent("<p>Refracto</p>")
+await page.screenshot()
+await browser.close()
+JS
+
+FROM browsers AS capture
+COPY --from=indexes --chown=1000:1000 /tmp/fontconfig /tmp/fontconfig
+COPY --from=indexes --chown=1000:1000 /tmp/.cache/gstreamer-1.0 /tmp/.cache/gstreamer-1.0
 COPY --chmod=644 start.mjs /app/start.mjs
 
 FROM scratch

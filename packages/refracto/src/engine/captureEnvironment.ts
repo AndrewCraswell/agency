@@ -27,9 +27,17 @@ export async function measureEnvironment(
 
   try {
     const page = await context.newPage()
-    const devTools = await context.newCDPSession(page)
+    const devTools = browser.browserType().name() === "chromium" ? await context.newCDPSession(page) : null
     await page.setContent(TEST_PAGE)
-    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    await page.evaluate(async (waitForPaint) => {
+      await document.fonts.ready
+
+      if (waitForPaint) {
+        // The native screenshot paths can otherwise catch the first paint before the fonts settle.
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      }
+    }, !devTools)
+
     const rendering = hashBytes(await takeScreenshot({ page, devTools }, SCREENSHOT_TIMEOUT_MS)).slice(0, 8)
     const browserVersion = browser.version()
 

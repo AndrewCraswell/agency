@@ -1,7 +1,8 @@
 import path from "node:path"
+import { selectedBrowsers } from "../contracts/browserModes.ts"
 import { AXE_PATH, createFileCache } from "./accessibility.ts"
 import { readAxe } from "./axeFile.ts"
-import { openSession } from "./browserSession.ts"
+import { openBrowsers } from "./browserSession.ts"
 import type { CaptureCrew } from "./captureCrew.ts"
 import { captureStories } from "./captureStories.ts"
 import { prepareStabilizers } from "./pageStabilizers.ts"
@@ -27,12 +28,17 @@ export type LocalCrewOptions = Pick<
 export async function openLocalCrew(options: LocalCrewOptions): Promise<CaptureCrew> {
   const { accessibilityCacheDir, blobs, buildDir, modes, projectDir, runner, timeoutMs } = options
   const stabilizers = prepareStabilizers(options.stabilizers)
-  const [axe, { session, environment }] = await Promise.all([readAxe(), openSession(runner)])
+
+  const [axe, { sessions, environment, rendererId }] = await Promise.all([
+    readAxe(),
+    openBrowsers(runner, selectedBrowsers(modes))
+  ])
+
   const countWorkers = (stories: number) => Math.min(options.workers ?? runner.defaultWorkers, stories)
 
   return {
     environment,
-    rendererId: session.rendererId ?? null,
+    rendererId,
     countWorkers,
     async capture(certain, { onResult, rest, traces, findBaseline }) {
       const more = await rest
@@ -43,7 +49,7 @@ export async function openLocalCrew(options: LocalCrewOptions): Promise<CaptureC
       const site = await serveSite(readFile, options.accessibility ? { [AXE_PATH]: axe.source } : {})
 
       await captureStories({
-        session,
+        sessions,
         site,
         readSiteFile: readFile,
         readSource: (file) => readSiteFile(projectDir, file),
@@ -78,6 +84,6 @@ export async function openLocalCrew(options: LocalCrewOptions): Promise<CaptureC
 
       return { requestedFiles }
     },
-    close: () => session.close()
+    close: sessions.close
   }
 }

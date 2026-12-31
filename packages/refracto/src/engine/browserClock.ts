@@ -22,7 +22,7 @@ export function keepBrowserClock() {
   const startTimer = window.setTimeout.bind(window)
   const stopTimer = window.clearTimeout.bind(window)
   const askForFrame = window.requestAnimationFrame.bind(window)
-  const askForIdleTime = window.requestIdleCallback.bind(window)
+  const askForIdleTime = window.requestIdleCallback?.bind(window)
 
   globalThis.__REFRACTO_CLOCK__ = {
     now: performance.now.bind(performance),
@@ -33,7 +33,11 @@ export function keepBrowserClock() {
       await new Promise((resolve) => askForFrame(resolve))
     },
     async untilIdle(mostMs) {
-      await new Promise((resolve) => askForIdleTime(resolve, { timeout: mostMs }))
+      if (askForIdleTime) {
+        await new Promise((resolve) => askForIdleTime(resolve, { timeout: mostMs }))
+      } else {
+        await new Promise((resolve) => askForFrame(resolve))
+      }
     },
     async withOwnTimers(run) {
       const timersOfPage = { clearTimeout: window.clearTimeout, setTimeout: window.setTimeout }

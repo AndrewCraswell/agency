@@ -20,7 +20,7 @@ declare global {
 /** A page, and the connection to its browser. */
 export interface OpenPage {
   page: Page
-  devTools: CDPSession
+  devTools: CDPSession | null
 }
 
 /**
@@ -49,6 +49,16 @@ export async function takeScreenshot(
     try {
       const size = await page.evaluate(holdStill, settings)
       const [x, y, width, height] = part ?? [0, 0, ...size]
+
+      if (!devTools) {
+        return await page.screenshot({
+          fullPage: true,
+          clip: { x, y, width, height },
+          timeout: timeoutMs,
+          caret: "initial"
+        })
+      }
+
       const { data } = await devTools.send("Page.captureScreenshot", { clip: { x, y, width, height, scale: 1 } })
 
       return Buffer.from(data, "base64")

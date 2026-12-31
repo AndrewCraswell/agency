@@ -219,6 +219,9 @@ done. It needs Cloudflare's Workers Paid plan. It has these connections and sett
 | `KEY`      | A long random text that lets your own computer in, for every project in the list. A secret. Leave it out if only GitHub uses the farm, or if several organizations share it                               |
 | `PROJECTS` | The projects that may use the farm, each with the repository on GitHub whose workflows may do so, as in `acme/shop=ada/shop, acme/blog=ada/shop`. Leave out the repository if a project only uses the key |
 
+Rebuild the farm image when you change browser versions or upgrade from a Chromium-only image. Each machine runs the
+project's [selected browsers](../refracto/README.md#choose-browsers) and takes work from the same queue.
+
 First, put the image for the machines in Cloudflare's registry. It draws exactly like the
 [capture image](../refracto-container/README.md), because it is made from it:
 
@@ -260,6 +263,21 @@ export default defineConfig({
 
 Then name the farm in the project's [Refracto config](../refracto/README.md#capture-on-a-farm). A new version of
 Refracto works with the same image. Build a new one only when the capture image changes.
+
+### Measure startup
+
+From the repository's `packages/refracto` folder, set `REFRACTO_FARM` and `REFRACTO_FARM_KEY` for a test farm. Run
+`node benchmark/farm.ts --modes project --machines 1 --early 0 --build-dir .refracto/storybook` with a finished
+Storybook. This uses the browsers and modes in the current folder's Refracto config. It keeps benchmark approvals
+separate. The farm receives the Storybook and incurs normal container charges.
+
+Compare the time from requesting the farm to the first ready machine and to the first screenshot. The first interval
+includes scheduling, image preparation, loading the capture program and Playwright, starting browsers and drawing test
+pages. Cloudflare can place a fresh machine on a host that already has the image. Measure a new image's first run
+separately from repeats. The farm image includes the font and GStreamer indexes, so each machine can skip scanning those
+files. Its entrypoint loads Playwright while the run's program downloads.
+
+### Stored files and cost
 
 The farm keeps each Storybook that it gets in the project's folder, such as `acme/shop/files/`. Let the bucket delete
 what is in there after 30 days with an

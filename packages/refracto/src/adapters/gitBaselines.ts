@@ -5,7 +5,13 @@ import type { BaselineStore } from "../contracts/recordStore.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
 import { isForkBranch } from "../forkBranch.ts"
 import { plural } from "../plural.ts"
-import { changeComponentFiles, groupByFile, joinManifests, nameComponentFiles } from "./componentFiles.ts"
+import {
+  changeBrowserFiles,
+  readBrowserBaselines,
+  groupByFile,
+  joinManifests,
+  nameComponentFiles
+} from "./componentFiles.ts"
 import { parseManifest, pickPreviousManifests } from "./manifests.ts"
 
 /** How often to start again when someone else commits to the same branch. */
@@ -48,7 +54,7 @@ export function gitBaselines(files: BranchFiles, { folder, mainBranch = "main" }
     async loadBaselines({ branch, environment }, keys) {
       const commit = await files.findNewestCommit(branch)
 
-      return commit === null ? null : readManifest(commit, environment.id, keys)
+      return commit === null ? null : readBrowserBaselines(environment, (id) => readManifest(commit, id, keys))
     },
     async findPreviousBaselines({ branch, environment }, keys) {
       const commit = await files.findNewestCommit(branch)
@@ -81,20 +87,20 @@ export function gitBaselines(files: BranchFiles, { folder, mainBranch = "main" }
           throw new DecisionRefusedError(`The branch ${branch} no longer exists, so Refracto can’t commit to it.`)
         }
 
-        const change = changeComponentFiles(environment, {
-          list: () => files.list(parent, inFolder(environment.id)),
+        const change = changeBrowserFiles(environment, (id) => ({
+          list: () => files.list(parent, inFolder(id)),
           read: (names) =>
             files.read(
               parent,
-              names.map((name) => inFolder(environment.id, name))
+              names.map((name) => inFolder(id, name))
             )
-        })
+        }))
 
         const changed = await skipEmpty(
           listFiles([first.value], groups, async (group) => {
             summary.add(group)
 
-            return (await change(group)).map(({ name, after }) => [inFolder(environment.id, name), after])
+            return (await change(group)).map(({ name, after }) => [inFolder(name), after])
           })
         )
 

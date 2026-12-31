@@ -1,5 +1,6 @@
-import { capitalize, omit } from "es-toolkit"
+import { omit } from "es-toolkit"
 import type { CaptureEnvironment } from "../../contracts/baselines.ts"
+import { browserLabels } from "../../contracts/browserModes.ts"
 import type { RunSums } from "../../contracts/runLines.ts"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { SlicedRun } from "../../contracts/slicedRun.ts"
@@ -91,8 +92,10 @@ export function describeCommit({ branch, commit, title }: Pick<RunRecord, "branc
 }
 
 /** Leaves out the parts of the version that say nothing to people. */
-function describeBrowser({ browser, browserVersion }: CaptureEnvironment): string {
-  return `${capitalize(browser)} ${browserVersion.split(".")[0]}`
+function describeBrowser(environment: CaptureEnvironment): string {
+  return (environment.browsers ?? [environment])
+    .map(({ browser, browserVersion }) => `${browserLabels[browser]} ${browserVersion.split(".")[0]}`)
+    .join(", ")
 }
 
 /** Describes a run with everything that a review shows. Its changes are only read once someone asks for them. */

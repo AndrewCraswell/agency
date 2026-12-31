@@ -4,9 +4,9 @@ Visual regression testing for Storybook that runs on your own machine. Refracto 
 compares it with an approved baseline, checks accessibility, and tells CI whether the change can merge. "Refracto" is a
 working name.
 
-It captures any finished Storybook, whatever built it, with Chromium on Windows, macOS, and Linux. It has been tested on
-Windows and on GitHub's Linux machines, but not on a Mac. The [design](docs/design.md) covers how it works and what
-comes next, and the [benchmark](docs/benchmark.md) shows how fast it is.
+It captures any finished Storybook, whatever built it, on Windows, macOS, and Linux. It has been tested on Windows and
+on GitHub's Linux machines, but not on a Mac. The [design](docs/design.md) covers how it works and what comes next, and
+the [benchmark](docs/benchmark.md) shows how fast it is.
 
 ## Get started
 
@@ -57,8 +57,31 @@ To try it on a project in this repository without adding the dependency, build t
 node packages/refracto-cli/src/main.ts run --cwd apps/blog-writer
 ```
 
-Without the container package, Refracto uses the Chromium on your own computer. Install it with
-`pnpm exec playwright install chromium`.
+## Choose browsers
+
+Refracto uses Chrome by default. Set `browsers` in `refracto.config.ts` to choose the browsers for every mode. A mode
+can replace that list. This example takes five pictures of each story.
+
+```ts
+import { defineConfig } from "@better-apps/refracto"
+
+export default defineConfig({
+  browsers: ["chrome", "firefox", "safari", "edge"],
+  modes: {
+    desktop: { viewport: { width: 1280, height: 800 } },
+    phone: { viewport: { width: 390, height: 844 }, browsers: ["safari"] }
+  }
+})
+```
+
+Each combination appears in review with its own baseline, such as “Desktop (Firefox)”. Removing Firefox from the list
+leaves the other browsers' approvals intact. Refracto passes the same globals to Storybook for each browser. It reads
+modes from Refracto's config. It doesn't import `parameters.chromatic.modes`.
+
+Chrome uses Playwright's Chromium, Firefox uses its Firefox build, and Safari uses its WebKit build. A WebKit capture
+doesn't run Apple's Safari app. Edge uses Microsoft Edge. The [container](../refracto-container/README.md) pins all
+four. For local runs without the container, install the engines you use with
+`pnpm exec playwright install chromium firefox webkit` and install Microsoft Edge Stable separately if you select Edge.
 
 ## Commands
 
@@ -1222,6 +1245,7 @@ export default defineConfig({
 
 | Setting                                   | Default                                                 | What it controls                                                                                                                            |
 | ----------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browsers`                                | `["chrome"]`                                            | [Browsers to capture](#choose-browsers) unless a mode sets its own list                                                                     |
 | `modes`                                   | One mode, 1280 by 800 pixels                            | Viewport, color scheme, and Storybook globals. Every story is captured in every mode, on its own screen if it [chooses one](docs/design.md) |
 | `accessibility`                           | `true`                                                  | Accessibility checks. A mode can also turn them off for itself                                                                              |
 | `workers`                                 | Every thread on a build machine, half of them elsewhere | How many stories to capture at once                                                                                                         |
