@@ -521,7 +521,12 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
             )}
           </div>
         </section>
-        <ReviewComments key={"comments" + post.id} post={post} clientView={clientView} />
+        <ReviewComments
+          key={post.id + "/" + post.revision + "/" + post.reviewRound}
+          post={post}
+          channel={active}
+          clientView={clientView}
+        />
       </div>
     </>
   )

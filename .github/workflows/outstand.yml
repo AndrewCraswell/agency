@@ -1,0 +1,58 @@
+name: Outstand
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: outstand-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: Desktop and sandbox
+    # Match the OS used to review and record Outstand's Chromium snapshots.
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      CI: "true"
+      TZ: America/Los_Angeles
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install pinned dependencies and generate UI components
+        run: |
+          npm install --global (Get-Content package.json -Raw | ConvertFrom-Json).packageManager
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm install --frozen-lockfile --ignore-scripts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm --filter outstand run postinstall
+      - name: Install Chromium
+        run: pnpm --filter outstand exec playwright install chromium
+      - name: Type check
+        run: pnpm --filter outstand exec tsc --noEmit
+      - name: Build the Worker and web application
+        run: pnpm --filter outstand exec vp build
+      - name: Exercise the local database, workflows and visual references
+        working-directory: apps/outstand
+        run: |
+          node --input-type=module -e "import { writeFileSync } from 'node:fs'; writeFileSync('.dev.vars', 'BETTER_AUTH_SECRET=' + crypto.randomUUID() + crypto.randomUUID(), {flag:'wx'})"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/checkDesktop.mjs
+      - name: Save screenshot differences
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: outstand-visual-differences
+          path: apps/outstand/tests/results/visual/**/*.png
+          if-no-files-found: ignore
+          retention-days: 7

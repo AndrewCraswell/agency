@@ -143,7 +143,7 @@ export function PostPopover({ post, initial = false, trigger, calendar }: PostPo
           className={
             today
               ? "flex flex-col px-[21px] pt-6 pb-[25px] min-h-[390px]"
-              : "flex flex-col px-5 pt-5 pb-4 min-h-[354px] min-[1281px]:min-h-[378px]"
+              : "flex flex-col px-5 py-[22px] min-h-[354px] min-[1281px]:pt-5 min-[1281px]:pb-4 min-[1281px]:min-h-[378px]"
           }
         >
           <div className="flex items-start justify-between gap-3">
@@ -165,7 +165,7 @@ export function PostPopover({ post, initial = false, trigger, calendar }: PostPo
           ) : (
             <>
               <p className="text-sm text-muted-foreground mt-1.5">{date}</p>
-              <div className="flex items-center gap-2.5 mt-6 mb-4 text-sm font-semibold">
+              <div className="flex items-center gap-2.5 mt-6 mb-4 max-[1281px]:mt-[26px] max-[1281px]:mb-[18px] text-sm font-semibold">
                 <Icon
                   size={17}
                   className="shrink-0 text-primary"

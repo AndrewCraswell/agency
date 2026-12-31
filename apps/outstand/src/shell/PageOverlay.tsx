@@ -1,7 +1,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@buildkitgg/shadcn/dialog"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@buildkitgg/shadcn/sheet"
 import { MailCheck, CalendarClock } from "lucide-react"
-import { useRef, type ComponentType } from "react"
+import { lazy, useRef, type ComponentType } from "react"
 import { ArticleAction } from "../compose/ArticleAction"
 import { ChannelMark } from "../compose/ChannelMark"
 import { ChooseChannels } from "../compose/ChooseChannels"
@@ -18,7 +18,6 @@ import { CheckTimes } from "../delivery/CheckTimes"
 import { CorrectDelivery } from "../delivery/CorrectDelivery"
 import { PausePublishing } from "../delivery/PausePublishing"
 import { SavePrivately } from "../delivery/SavePrivately"
-import { ScheduleTime } from "../delivery/ScheduleTime"
 import { selectedTarget } from "../delivery/useRecovery"
 import { ReviewReply } from "../inbox/ReviewReply"
 import { catalog } from "../layout"
@@ -44,6 +43,8 @@ import { Today } from "../today/Today"
 import { Face } from "../ui/Face"
 import { NewWorkspace } from "../workspaces/NewWorkspace"
 import { OrganizationPage } from "./OrganizationPage"
+
+const ScheduleTime = lazy(async () => ({ default: (await import("../delivery/ScheduleTime")).ScheduleTime }))
 
 const overlays = new Map<
   string,

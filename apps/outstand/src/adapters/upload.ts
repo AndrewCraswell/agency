@@ -41,7 +41,9 @@ function send(file: File, workspaceId: string, session: Identity | undefined, { 
         resolve(result.data.src)
       } else if (xhr.status === 413 || xhr.status === 415) {
         reject(new InvalidMedia("Check the file’s size and format, then choose another file."))
-      } else if (xhr.status === 401 || xhr.status === 403) {
+      } else if (xhr.status === 401) {
+        reject(new Error("Your session expired. Open another tab to sign in, then retry the upload."))
+      } else if (xhr.status === 403) {
         reject(new Error("Check that you have access to upload files for this client."))
       } else {
         reject(new Error("Couldn’t upload the file. Try again."))

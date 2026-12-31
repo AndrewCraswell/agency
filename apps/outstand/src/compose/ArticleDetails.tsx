@@ -3,6 +3,7 @@ import { Button } from "@buildkitgg/shadcn/button"
 import {
   Combobox,
   ComboboxInput,
+  ComboboxTrigger,
   ComboboxContent,
   ComboboxList,
   ComboboxItem,
@@ -92,7 +93,17 @@ export function ArticleDetails({ onCover }: { onCover: () => void }) {
                   }
                 }}
               >
-                <ComboboxInput id={"article-" + key} className="h-10 bg-card shadow-none font-normal" />
+                <div className="relative">
+                  <ComboboxInput
+                    id={"article-" + key}
+                    showTrigger={false}
+                    className="h-10 bg-card shadow-none pr-9 font-normal"
+                  />
+                  <ComboboxTrigger
+                    aria-label={"Show suggestions for " + label.toLowerCase()}
+                    className="absolute right-1 top-1 grid size-8 place-items-center rounded-md hover:bg-muted"
+                  />
+                </div>
                 <ComboboxContent>
                   <ComboboxEmpty>
                     {key === "author" ? "Enter the author’s name." : "Separate tags with commas."}

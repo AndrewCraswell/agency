@@ -105,10 +105,51 @@ export function recoverTime(w: Organization, expected: Selection, date: string, 
   return true
 }
 
-export function addReviewComment(w: Organization, expected: Selection, text: string, internal: boolean, now: Date) {
+export function setCommentResolution(
+  w: Organization,
+  expected: Post,
+  index: number,
+  resolved: boolean,
+  now: Date,
+  actor?: Identity
+) {
+  const item = w.posts.find((p) => sameVersion(p, expected))
+  const comment = item?.comments?.[index]
+  const original = expected.comments?.[index]
+
+  if (
+    !canSchedule(actor) ||
+    !comment ||
+    !original ||
+    Boolean(comment.resolved) === resolved ||
+    original.at !== comment.at ||
+    original.text !== comment.text ||
+    original.author !== comment.author ||
+    original.resolved?.at !== comment.resolved?.at
+  ) {
+    return false
+  }
+
+  if (resolved) {
+    comment.resolved = { by: (w.displayName || w.name).slice(0, 150), at: now.toISOString() }
+  } else {
+    delete comment.resolved
+  }
+
+  return true
+}
+
+export function addReviewComment(
+  w: Organization,
+  expected: Selection,
+  text: string,
+  internal: boolean,
+  now: Date,
+  channel?: string
+) {
   const item = w.posts.find((p) => sameVersion(p, expected))
 
-  if (!item || !text.trim()) {
+  if (!item || !text.trim() || (channel && !item.channels.includes(channel))) {
     return false
   }
 
@@ -121,7 +162,7 @@ export function addReviewComment(w: Organization, expected: Selection, text: str
       private: internal,
       revision: item.revision,
       round: item.reviewRound,
-      channels: item.reviewScope ?? item.clientReview
+      channels: channel ? [channel] : (item.reviewScope ?? item.clientReview)
     }
   ]
 

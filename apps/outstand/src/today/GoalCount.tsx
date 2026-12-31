@@ -39,7 +39,7 @@ export function GoalCount({ label, value, onChange, compact, min = 0 }: GoalCoun
     <div
       className={
         "flex items-center rounded-lg border focus-within:ring-2 focus-within:ring-ring " +
-        (compact ? "w-[77px] h-10 pr-2" : "w-32 h-9")
+        (compact ? "w-[77px] h-[50px] pr-1" : "w-32 h-9")
       }
     >
       {!compact && lower}
@@ -56,7 +56,7 @@ export function GoalCount({ label, value, onChange, compact, min = 0 }: GoalCoun
         onChange={(e) => onChange(Number(e.target.value))}
       />
       {compact ? (
-        <div className="grid [&_button]:h-4 [&_button]:w-6 [&_svg]:size-3.5">
+        <div className="grid [&_button]:size-6 [&_svg]:size-3.5">
           {higher}
           {lower}
         </div>

@@ -138,6 +138,7 @@ export function Commitments({ start }: { start: Date }) {
                 {goals[0].actual} of {c.goal} planned
               </small>
               <Progress
+                aria-label={c.name + " planned posts"}
                 className="w-[78%] h-[7px] [&_[data-slot=progress-track]]:h-[7px]"
                 value={Math.min(100, (100 * goals[0].actual) / (c.goal || 1))}
               />
@@ -214,6 +215,7 @@ export function Commitments({ start }: { start: Date }) {
                     {g.actual} of {g.count}
                   </span>
                   <Progress
+                    aria-label={c.name + " / " + g.name + " / " + g.period}
                     className={
                       "w-[72%] bg-border " + (g.remaining ? "[&_[data-slot=progress-indicator]]:bg-amber-600" : "")
                     }

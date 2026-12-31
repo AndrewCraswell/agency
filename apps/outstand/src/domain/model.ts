@@ -106,13 +106,20 @@ export const postSchema = z.object({
         mine: z.boolean().optional(),
         round: key.optional(),
         member: key.optional(),
-        captions: z.record(key, copy).optional(),
+        versions: z
+          .record(key, z.object({ caption: copy, firstComment: copy, media: z.array(label).max(10) }))
+          .optional(),
         channels: z.array(key).optional(),
         revision: z.number().int().positive()
       })
     )
     .optional(),
-  previousApproval: z.record(key, z.object({ revision: z.number().int().positive(), caption: copy })).optional(),
+  previousApproval: z
+    .record(
+      key,
+      z.object({ revision: z.number().int().positive(), caption: copy, firstComment: copy, mediaChanged: z.boolean() })
+    )
+    .optional(),
   comments: z
     .array(
       z.object({
@@ -120,6 +127,7 @@ export const postSchema = z.object({
         text: copy,
         private: z.boolean(),
         at: label,
+        resolved: z.object({ by: key, at: z.iso.datetime() }).optional(),
         revision: z.number().int().positive().optional(),
         round: key.optional(),
         channels: z.array(key).optional()

@@ -32,6 +32,10 @@ export async function openView(page, id, { width, height } = catalog[id]) {
     assert.equal(await page.getByText(/^Couldn’t load (guest links|link access)/).count(), 0)
   }
 
+  if (id === "03.06") {
+    await page.getByRole("button", { name: "Play", exact: true }).waitFor()
+  }
+
   if (id === "10.04" || id === "10.05") {
     await page.waitForFunction(() =>
       Array.from(document.querySelectorAll("video")).every(

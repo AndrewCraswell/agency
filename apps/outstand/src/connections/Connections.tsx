@@ -116,7 +116,7 @@ function SampleConnections() {
                 <TabsList
                   variant="line"
                   aria-label="Account status"
-                  className="px-0 gap-4 md:gap-[70px] [&_button]:flex-none [&_button]:px-0 [&_button]:min-w-24 md:[&_button:not(:last-child)]:w-24 [&_button]:justify-start [&_[data-active]]:font-semibold [&_[data-active]]:after:bg-primary"
+                  className="px-0 gap-4 md:gap-[70px] [&_button]:flex-none [&_button]:px-0 [&_button]:min-w-24 md:[&_button:not(:last-child)]:w-24 [&_button]:justify-start [&_[data-active]]:font-semibold [&_[data-active]]:text-primary [&_[data-active]]:after:bg-primary"
                 >
                   <TabsTrigger value="All accounts">All accounts</TabsTrigger>
                   <TabsTrigger value="Needs action">Needs action ({issues.length})</TabsTrigger>

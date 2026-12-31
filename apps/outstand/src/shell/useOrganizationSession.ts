@@ -27,8 +27,8 @@ function createSession() {
 
   return new OrganizationSession({
     ...transport,
-    async open(signal, previous) {
-      const state = await transport.open(signal, previous)
+    async open(signal, previous, cached) {
+      const state = await transport.open(signal, previous, cached)
       const workspaceId = new URLSearchParams(location.search).get("workspaceId")
 
       if (
@@ -90,6 +90,7 @@ export function useOrganizationSession() {
   return {
     ...state,
     reload: session.reload,
+    retrySave: session.retrySave,
     snapshot: session.snapshot,
     retryOpen: () => setAttempt((n) => n + 1),
     writePost: session.writePost,

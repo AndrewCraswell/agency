@@ -80,6 +80,12 @@ export type ReadScope = {
   until?: string | null
 }
 
+// Signed-in views read live connections from the account directory separately.
+export const workspaceScope: ReadScope = {
+  resource: "",
+  selected: collections.filter((name) => name !== "accounts")
+}
+
 async function loadExisting(db: D1Database, organizationId: string, workspaceId?: string, scope?: ReadScope) {
   const orm = drizzle(db)
   const { resource, id, selected = collections, from, until } = scope ?? {}

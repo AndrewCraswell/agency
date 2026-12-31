@@ -1,5 +1,19 @@
 # Desktop checks
 
+## GitHub checks
+
+The Outstand workflow runs on pull requests and pushes to main. Each Windows runner installs the pinned
+packages and Chromium, generates the UI components, checks types and builds the Worker and web app.
+It creates a temporary authentication secret and runs `node tests/checkDesktop.mjs` from this directory.
+The runner starts its own local Worker, verifies the sandbox, runs the application and lifecycle tests,
+then checks the desktop screenshots. A visual failure uploads the image differences for seven days.
+No provider credentials are needed.
+
+To run that command locally, stop your Outstand server on port 4137 first. To run individual tests
+against an existing server, use the instructions below.
+
+## Local setup
+
 Follow the [local setup](implementation.md#open-a-workspace) to create a development secret. Start the sandbox with
 `pnpm exec vp dev` from the Outstand app directory. Run the checks below in a second terminal
 in the same directory. They require Chromium for the installed Playwright version. Set `OUTSTAND_BROWSER` to use

@@ -28,10 +28,13 @@ scoped provider accounts, and checks the time of the next reminder. If all still
 loading post, media, inbox, report and analytics rows. An expired reminder deadline forces a fresh read.
 The tag covers access, workspace choices and provider data even when the document revision stays the same.
 
-The read validator is distinct from the numeric revision used for optimistic writes. Explicit reloads
-always fetch a document. Guest access and sample data use separate paths. The initial app load and a
-changed workspace still fetch a full authorized snapshot. Planner pagination bounds the rendered list,
-not the size of that initial document. See the [local API](local-api.md) for narrower resource reads.
+The first visit and explicit reloads fetch a full authorized snapshot. On a background refresh the client
+sends its cached revision in `X-Outstand-Base`. If the validator matches that revision and the current
+owner or admin, the response includes changed posts, media, conversations and metrics. The server returns
+ordered IDs for each affected collection so the client can remove deleted rows and restore the order.
+If access or account connections changed, the server sends the full authorized view. Scoped members and
+guest reviewers always get a fresh projection when the data changes. See the [local API](local-api.md)
+for narrower resource reads.
 
 ## Saving
 
@@ -40,6 +43,10 @@ preferences it changes. The session queues those operations alongside multi-reso
 collections and shared rows skip serialization during diffing. When another edit lands before a write,
 the server can merge unrelated resources. A conflicting edit leaves the working copy available for
 [recovery](drafts.md). Error responses use the server's message or a safe retry prompt for unreadable bodies.
+
+After an interruption, choose **Review unsaved changes** and **Retry save**. If your session expired,
+sign in in another tab first. A conflict blocks retries. Download the local copy before choosing
+**Discard edits and reload**. A failed reload keeps your edits available.
 
 Run `node --test tests/scale.test.mjs` with the [local simulator](simulation.md) running. The suite checks
 a 5,000-post edit in memory, conditional requests across organizations, error handling and multi-page

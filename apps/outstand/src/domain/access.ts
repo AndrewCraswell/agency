@@ -9,6 +9,7 @@ import {
   supportsLocation,
   locationKey,
   postLocation,
+  reviewVersion,
   videoSource
 } from "./posts.ts"
 
@@ -97,14 +98,15 @@ function previouslyApproved(p: Post, reviewer: string, channels: string[], membe
     }
 
     for (const channel of channels) {
-      const caption = vote.captions?.[channel]
+      const version = vote.versions?.[channel]
 
-      if (
-        caption !== undefined &&
-        vote.channels?.includes(channel) &&
-        (captions[channel]?.revision ?? 0) < vote.revision
-      ) {
-        captions[channel] = { caption, revision: vote.revision }
+      if (version && vote.channels?.includes(channel) && (captions[channel]?.revision ?? 0) < vote.revision) {
+        captions[channel] = {
+          revision: vote.revision,
+          caption: version.caption,
+          firstComment: version.firstComment,
+          mediaChanged: !same(version.media, reviewVersion(p, channel).media)
+        }
       }
     }
   }
@@ -209,7 +211,14 @@ function visiblePost(p: Post, reviewer: string, scope: string[], member?: string
           !!c.channels?.length &&
           c.channels.every((channel) => channels.includes(channel))
       )
-      .map(({ author, text, at, channels: related }) => ({ author, text, at, private: false, channels: related })),
+      .map(({ author, text, at, channels: related, resolved }) => ({
+        author,
+        text,
+        at,
+        private: false,
+        channels: related,
+        resolved
+      })),
     instagramCrops: Object.keys(crops).length ? crops : undefined
   }
 }

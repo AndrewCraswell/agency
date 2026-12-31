@@ -1,13 +1,18 @@
-import { Compose } from "../compose/Compose"
+import { lazy } from "react"
 import { DraftNotice } from "../compose/DraftNotice"
-import { ClientConnection } from "../connections/ClientConnection"
 import { useOrganization } from "../context"
-import { ReportReader } from "../reports/ReportReader"
 import { ClientReview } from "../review/ClientReview"
 import { Review } from "../review/Review"
-import { Setup } from "../setup/Setup"
 import { OrganizationShell } from "./OrganizationShell"
 import { editorPage } from "./useDraftEditor"
+
+const Compose = lazy(async () => ({ default: (await import("../compose/Compose")).Compose }))
+const Setup = lazy(async () => ({ default: (await import("../setup/Setup")).Setup }))
+const ReportReader = lazy(async () => ({ default: (await import("../reports/ReportReader")).ReportReader }))
+
+const ClientConnection = lazy(async () => ({
+  default: (await import("../connections/ClientConnection")).ClientConnection
+}))
 
 export function OrganizationPage() {
   const { id: page, workspace, queries, draft } = useOrganization()

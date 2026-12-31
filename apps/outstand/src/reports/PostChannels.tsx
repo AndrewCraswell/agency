@@ -55,8 +55,10 @@ export function PostChannels({ post, rows, traffic }: PostChannelsProps) {
                 <div
                   className="flex h-3.5 rounded overflow-hidden divide-x divide-background"
                   style={{ width: (100 * (reach ?? 0)) / top + "%" }}
-                  aria-label={split ? c.reach - paid + " organic, " + paid + " boosted" : "Relative reach"}
                 >
+                  <span className="sr-only">
+                    {split ? c.reach - paid + " organic, " + paid + " boosted" : "Reach " + c.reach}
+                  </span>
                   {traffic !== "Boosted" && <span className="bg-primary" style={{ flex: c.reach - paid }} />}
                   {traffic !== "Organic" && paid > 0 && <span className="bg-[#4054b2]" style={{ flex: paid }} />}
                 </div>

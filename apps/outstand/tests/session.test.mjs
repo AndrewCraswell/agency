@@ -1,13 +1,17 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { test } from "node:test"
+import { chromium, expect } from "@playwright/test"
 import { scopeKey } from "../src/adapters/scope.ts"
 import { resourceChanges } from "../src/application/resourceChanges.ts"
 import { resourcePatch } from "../src/application/resourcePatch.ts"
+import { savePost } from "../src/application/savePost.ts"
 import { workspaceQueries } from "../src/application/workspaceQueries.ts"
+import catalog from "../src/catalog.json" with { type: "json" }
 import { approveInternally, requestReview } from "../src/domain/approval.ts"
-import { createPost } from "../src/domain/posts.ts"
+import { commentKey, createPost, newWorkspace } from "../src/domain/posts.ts"
 import { byChannel, totals } from "../src/domain/reports.ts"
+import { capture } from "./view.mjs"
 
 const origin = "http://127.0.0.1:4137"
 
@@ -66,11 +70,93 @@ function browser() {
   return {
     request,
     credentials,
+    async signInPage(page) {
+      const [name, value] = cookie.split("=")
+      await page.context().addCookies([{ name, value, url: origin }])
+    },
     register: () => request("auth/sign-up/email", credentials),
     signIn: () => request("auth/sign-in/email", credentials),
     write: (document, revision, host) => request("organization", { revision, document }, "PATCH", host)
   }
 }
+
+await test("a signed-in reviewer compares a revised caption and first comment with their own decision", async (t) => {
+  const studio = browser()
+  const client = browser()
+  const read = async (person) => (await person.request("organization")).json()
+
+  for (const person of [studio, client]) {
+    assert.equal((await person.register()).status, 200)
+    await read(person)
+  }
+
+  const { document, revision } = await read(studio)
+  const workspace = newWorkspace("Local cafe")
+  document.workspaces.push(workspace)
+  const post = createPost("Text", workspace.id, "Saturday hours", "Our doors open at eight.")
+  post.channels = ["LinkedIn"]
+  post.clientReview = ["LinkedIn"]
+  post.variants[commentKey("LinkedIn")] = "See the menu on Friday."
+  const now = new Date()
+  document.posts.push(approveInternally(document, requestReview(document, post, now), now))
+  assert.equal((await studio.write(document, revision)).status, 200)
+
+  const invited = await studio.request("organizations", {
+    action: "invite",
+    role: "Member",
+    grants: { [workspace.id]: "Reviewer" },
+    email: client.credentials.email
+  })
+
+  assert.equal(invited.status, 201)
+  const token = new URL((await invited.json()).link).hash.slice(1)
+  assert.equal((await client.request("organizations", { action: "accept", token })).status, 200)
+  const shared = await read(client)
+  const vote = { action: "approve", channels: ["LinkedIn"], text: "", revision: shared.revision, post: post.id }
+  assert.equal((await client.request("review-decisions", vote)).status, 200)
+  const approved = await read(studio)
+  const before = approved.document.posts[0]
+
+  const changed = savePost(
+    approved.document,
+    {
+      ...before,
+      body: "Our doors open at nine.",
+      status: "In review",
+      clientReview: ["LinkedIn"],
+      variants: { [commentKey("LinkedIn")]: "See the menu on Thursday." }
+    },
+    false
+  )
+
+  Object.assign(changed, approveInternally(approved.document, changed, now))
+  assert.equal((await studio.write(approved.document, approved.revision)).status, 200)
+  const updated = await read(client)
+  const previous = updated.document.posts[0].previousApproval.LinkedIn
+  assert.equal(previous.caption, post.body)
+  assert.equal(previous.firstComment, post.variants[commentKey("LinkedIn")])
+  const chromiumBrowser = await chromium.launch({ executablePath: process.env.OUTSTAND_BROWSER })
+  t.after(() => chromiumBrowser.close())
+  const page = await chromiumBrowser.newPage({ viewport: { width: 1440, height: 960 }, reducedMotion: "reduce" })
+  await client.signInPage(page)
+  await page.goto(origin + "/" + catalog["07.09"].path)
+  const compare = page.getByRole("button", { name: "Compare versions", exact: true })
+  await compare.press("Enter")
+  const dialog = page.getByRole("dialog", { name: post.title })
+
+  for (const text of [
+    "Our doors open at eight.",
+    "Our doors open at nine.",
+    "See the menu on Friday.",
+    "See the menu on Thursday."
+  ]) {
+    await expect(dialog).toContainText(text)
+  }
+
+  await capture(page, "07.09-comparison")
+  await page.keyboard.press("Escape")
+  await expect(compare).toBeFocused()
+})
 
 await test("local Worker validates the session, owner and revision", async () => {
   const alice = browser(),

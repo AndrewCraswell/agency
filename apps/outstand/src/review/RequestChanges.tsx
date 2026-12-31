@@ -24,10 +24,15 @@ export function RequestChanges(props: RequestChangesProps) {
   const { data, save } = useOrganization()
   const channels = props.clientView ? workspaceChannels(draft) : draft.channels
   const busy = props.clientView && props.busy
-  const [note, write] = useState("")
-  const [category, setCategory] = useState("Caption")
-  const [visibility, choose] = useState("Team only")
   const [channel, setChannel] = useState(initialChannel)
+  const [feedback, update] = useState<Record<string, { note: string; category: string; visibility: string }>>({})
+  const current = feedback[channel] ?? { note: "", category: "Caption", visibility: "Team only" }
+  const { note, category, visibility } = current
+
+  function change(patch: Partial<typeof current>) {
+    update({ ...feedback, [channel]: { ...current, ...patch } })
+  }
+
   const [visited, visit] = useState([initialChannel])
   const other = channels.filter((c) => c !== channel)
   const reviewable = props.clientView ? !!props.onRequest && !busy : draft.status === "In review" && !reviewError(draft)
@@ -67,7 +72,7 @@ export function RequestChanges(props: RequestChangesProps) {
   }
 
   return (
-    <div className="grid min-[830px]:grid-cols-[46%_54%] grow">
+    <div data-review-feedback className="grid min-[830px]:grid-cols-[46%_54%] grow">
       <section className="min-w-0 bg-muted py-[27px] px-6">
         <Tabs
           value={channel}
@@ -97,7 +102,7 @@ export function RequestChanges(props: RequestChangesProps) {
         <p className="mt-[22px] text-muted-foreground">
           Leave feedback on {draft.title}, version {draft.revision}.
         </p>
-        <Tabs value={category} onValueChange={setCategory}>
+        <Tabs value={category} onValueChange={(value) => change({ category: value })}>
           <TabsList
             aria-label="What should change?"
             className="bg-transparent flex-wrap h-auto p-0 w-full max-w-[488px] gap-2 mt-[30px]"
@@ -115,22 +120,24 @@ export function RequestChanges(props: RequestChangesProps) {
         </Tabs>
         <Textarea
           aria-label="Requested changes"
-          placeholder="Describe the changes you need."
+          placeholder={"What should change in the " + channel + " " + category.toLowerCase() + "?"}
           maxLength={3950}
           disabled={busy}
           className="mt-[27px] h-[136px] resize-none rounded-xl p-3.5 shadow-none md:text-[15px]"
           value={note}
-          onChange={(e) => write(e.target.value)}
+          onChange={(e) => change({ note: e.target.value })}
         />
         {!props.clientView && (
-          <Tabs value={visibility} onValueChange={choose}>
+          <Tabs value={visibility} onValueChange={(value) => change({ visibility: value })}>
             <TabsList aria-label="Comment visibility" className="w-[249px] mt-[22px]">
               <TabsTrigger value="Everyone">Everyone</TabsTrigger>
               <TabsTrigger value="Team only">Team only</TabsTrigger>
             </TabsList>
           </Tabs>
         )}
-        <small className="mt-[22px]">{props.clientView ? workspaceHint : organizationHint}</small>
+        <small className="mt-[22px]" aria-live="polite">
+          {props.clientView ? workspaceHint : organizationHint}
+        </small>
         <div className="mt-auto pt-6">
           <div className="border-t -mx-4 pt-3" />
           <div className="flex gap-3 p-4 min-h-28 bg-secondary rounded-xl">

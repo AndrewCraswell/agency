@@ -55,6 +55,17 @@ export function VideoEditor() {
   const ready = duration > 0
   const playLabel = playing ? "Pause" : "Play"
   const assetBase = local || !src.startsWith("/art/") ? "" : src.slice(0, -5)
+
+  // A cached clip can finish loading while React prepares a suspended page.
+  // Start the load after the metadata and error handlers are mounted.
+  useEffect(() => {
+    const video = player.current
+
+    if (video && src && video.getAttribute("src") !== src) {
+      video.src = src
+    }
+  }, [src])
+
   useEffect(
     () => () => {
       if (local) {
@@ -270,8 +281,8 @@ export function VideoEditor() {
             style={{ height: "clamp(340px,calc(100svh - 444px),650px)", aspectRatio: width / height }}
           >
             <video
+              key={src}
               ref={player}
-              src={src || undefined}
               poster={local || poster?.src === src ? undefined : poster?.src}
               aria-label={p.title}
               playsInline

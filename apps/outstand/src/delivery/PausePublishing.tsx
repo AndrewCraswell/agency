@@ -1,4 +1,5 @@
 import { Button } from "@buildkitgg/shadcn/button"
+import { ScrollArea } from "@buildkitgg/shadcn/scroll-area"
 import { useOrganization } from "../context"
 import { Artwork } from "../ui/Artwork"
 import { Status } from "../ui/Status"
@@ -19,7 +20,10 @@ export function PausePublishing({ parent }: { parent: string }) {
         {scheduled.length} scheduled {scheduled.length === 1 ? "post" : "posts"}{" "}
         {paused ? "will return to the plan" : "will stay on hold"}. Posts that are already live won’t change.
       </p>
-      <div className="grid min-h-0 max-h-[248px] overflow-y-auto mt-2">
+      <ScrollArea
+        aria-label="Upcoming posts"
+        className="min-h-0 mt-2 [&_[data-slot=scroll-area-viewport]]:max-h-[248px]"
+      >
         {scheduled.map((v) => (
           <div key={v.id} className="h-[82px] flex gap-3.5 items-center pr-5">
             <span className="size-12 shrink-0">
@@ -34,7 +38,7 @@ export function PausePublishing({ parent }: { parent: string }) {
             </span>
           </div>
         ))}
-      </div>
+      </ScrollArea>
       <div className="mt-auto flex gap-3 justify-end border-t pt-[22px] [&>button]:text-[13px]">
         <Button variant="outline" className="w-[86px]" onClick={() => go(parent)}>
           Cancel

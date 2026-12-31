@@ -168,6 +168,16 @@ export function hasVideo(post: Post, channel: string) {
   return !!post.video && post.channelMedia?.[channel] === undefined
 }
 
+export function reviewVersion(post: Post, channel: string) {
+  return {
+    caption: post.variants[channel] ?? post.body,
+    firstComment: firstComment(post, channel),
+    media: hasVideo(post, channel)
+      ? [videoSource(post) || post.asset]
+      : channelPhotos(post, channel).map((image) => image.asset)
+  }
+}
+
 export function videoSource(post: Post) {
   const src = post.variants.videoSrc
 
