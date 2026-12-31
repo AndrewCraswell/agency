@@ -65,13 +65,20 @@ function describe(change: Change, draft: Draft): RowDecision {
 export function recordEdits(draft: Draft, changes: readonly Change[]): Draft {
   const edited = { ...draft.edited }
   const visible = visibleDraft(draft, changes)
-  const verdicts = { ...draft.verdicts }
   const empty = { ...NO_DECISIONS, note: "" }
 
   for (const change of changes) {
+    // Derive these again on every edit so undoing a reason also undoes the approval it implied.
+    const issueApprovals: string[] = []
+
     for (const shot of change.shots) {
-      if (shot.toDecide === "issues" && !shot.verdict && verdictOfShot({ change, shot }, draft) === "approved") {
-        verdicts[change.id] = { ...verdicts[change.id], [shot.id]: "approved" }
+      if (
+        shot.toDecide === "issues" &&
+        !shot.verdict &&
+        !draft.verdicts[change.id]?.[shot.id] &&
+        verdictOfShot({ change, shot }, draft) === "approved"
+      ) {
+        issueApprovals.push(shot.id)
       }
     }
 
@@ -80,13 +87,14 @@ export function recordEdits(draft: Draft, changes: readonly Change[]): Draft {
     edited[change.id] = {
       before: countScreenshots([change], empty),
       after: countScreenshots([change], visible),
+      ...(issueApprovals.length && { issueApprovals }),
       size,
       readyBefore: saved.ready.length ? (change.size ?? saved.ready.length) : 0,
       row: describe(change, visible)
     }
   }
 
-  return { ...draft, edited, verdicts }
+  return { ...draft, edited }
 }
 
 export function totals(run: RunOverview, draft: Draft) {
@@ -129,13 +137,19 @@ export function submissionFor(
     choices.set(id, { ...choices.get(id), [mode]: value })
   }
 
+  for (const [id, edit] of Object.entries(draft.edited ?? {})) {
+    for (const mode of edit.issueApprovals ?? []) {
+      decide(id, mode, "approved")
+    }
+  }
+
   for (const [id, modes] of Object.entries(draft.verdicts)) {
     for (const [mode, value] of Object.entries(modes)) {
       if (value) {
         decide(id, mode, value)
       }
 
-      if (value === null) {
+      if (value === null && !choices.get(id)?.[mode]) {
         exceptions.set(id, [...(exceptions.get(id) ?? []), mode])
       }
     }
