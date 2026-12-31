@@ -54,7 +54,7 @@ export function farmAt({ address: writtenAddress, key, ...place }: FarmOptions):
     async open({ program, ...request }) {
       const name = hashBytes(program)
 
-      // The machines ask for the program once they have started, so nobody has to wait for either of these.
+      // The coordinator waits for preparation before starting machines, so both requests can run together.
       const [opening, upload] = await Promise.allSettled([
         send("/runs", { method: "POST", body: JSON.stringify({ ...request, program: name }) }),
         saveFile(objects, program)

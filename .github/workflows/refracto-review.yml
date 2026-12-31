@@ -34,6 +34,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   capture:
@@ -47,8 +48,7 @@ jobs:
     env: &env
       FOLDER: ${{ inputs.folder }}
       INSTALL: ${{ inputs.install }}
-      # A pull request captures the stories that load something else than they did on the main branch, and takes over the
-      # results of the others. The main branch captures everything, so its results never depend on older ones.
+      # A push can also reuse results after the capture artifact passes verification.
       ONLY_CHANGED: ${{ github.event_name == 'pull_request' && '--only-changed' || '' }}
     steps:
       # Refracto reads the commit's title and author, which the second level of history has.
@@ -189,16 +189,6 @@ jobs:
           key:
             &history-key refracto-unstable-${{ steps.project.outputs.id }}-${{ github.sha }}-${{ github.run_attempt }}
           restore-keys: refracto-unstable-${{ steps.project.outputs.id }}-
-      - name: Divide the stories
-        id: parts
-        working-directory: ${{ inputs.folder }}
-        run: echo "parts=$(refracto ci parts --build-dir .refracto/storybook $ONLY_CHANGED)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: refracto-storybook-${{ steps.project.outputs.id }}
-          path: ${{ inputs.folder }}/.refracto/storybook
-          include-hidden-files: true
-          retention-days: 3
       # The main branch needs them, too. When a project ignores small changes, nothing draws the approved image anymore.
       - &get-images
         name: Get the approved images
@@ -209,6 +199,80 @@ jobs:
             refracto-images-${{ steps.project.outputs.id }}-${{ hashFiles(format('{0}/.refracto/baselines/**/*.json',
             inputs.folder)) }}
           restore-keys: refracto-images-${{ steps.project.outputs.id }}-
+      - &get-pr
+        name: Get earlier captures from this pull request
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: &pr-files |
+            ${{ inputs.folder }}/.refracto/cache/captures.json
+            ${{ runner.temp }}/pending-images
+          key: &pr-key >-
+            refracto-pr-${{ steps.project.outputs.id }}-${{ github.event.number }}-${{ github.run_id }}-${{
+            github.run_attempt }}
+          restore-keys: refracto-pr-${{ steps.project.outputs.id }}-${{ github.event.number }}-
+      - &pending-images
+        name: Restore pictures still in review
+        if: github.event_name == 'pull_request'
+        working-directory: ${{ inputs.folder }}
+        run: |
+          if [ -d "$RUNNER_TEMP/pending-images" ]; then
+            mkdir -p .refracto/images
+            cp -rn "$RUNNER_TEMP/pending-images/." .refracto/images/
+          fi
+      # Cross-run artifacts must come from the successful PR workflow for this exact merge.
+      - &verify-merge
+        name: Verify the pull request capture
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        continue-on-error: true
+        working-directory: ${{ inputs.folder }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROJECT: ${{ steps.project.outputs.id }}
+        run: |
+          set -euo pipefail
+          read -r base head extra <<< "$(git show -s --format=%P HEAD)"
+          if [[ -z "$head" || -n "$extra" ]]; then exit 0; fi
+          tree=$(git rev-parse 'HEAD^{tree}')
+          repo="repos/$GITHUB_REPOSITORY"
+          workflow=$(gh api "$repo/actions/runs/$GITHUB_RUN_ID" --jq .workflow_id)
+          runs=$(gh api "$repo/actions/workflows/$workflow/runs?event=pull_request&head_sha=$head&status=success")
+          run=$(jq -r --arg head "$head" --arg repo "$GITHUB_REPOSITORY" --argjson workflow "$workflow" '
+            [.workflow_runs[] | select(.workflow_id == $workflow and .event == "pull_request" and
+              .conclusion == "success" and .head_sha == $head and .head_repository.full_name == $repo and
+              .repository.full_name == $repo)] | first // empty | [.id,.run_attempt] | @tsv' <<< "$runs")
+          if [[ -z "$run" ]]; then exit 0; fi
+          read -r id attempt <<< "$run"
+          prefix="refracto-verified-$PROJECT-$attempt-"
+          artifacts=$(gh api "$repo/actions/runs/$id/artifacts?per_page=100")
+          item=$(jq -r --arg prefix "$prefix" '
+            [.artifacts[] | select(.expired == false and (.name | startswith($prefix)) and
+              (.name | ltrimstr($prefix) | test("^[a-f0-9]{40}$")))] |
+            select(length == 1) | .[0] | [.id, (.name | ltrimstr($prefix)), .digest] | @tsv' <<< "$artifacts")
+          if [[ -z "$item" ]]; then exit 0; fi
+          read -r artifact tested digest <<< "$item"
+          commit=$(gh api "$repo/git/commits/$tested")
+          jq -e --arg tree "$tree" --arg base "$base" --arg head "$head" '
+            .tree.sha == $tree and [.parents[].sha] == [$base, $head]' <<< "$commit" > /dev/null
+          zip="$RUNNER_TEMP/verified.zip"
+          gh api "$repo/actions/artifacts/$artifact/zip" > "$zip"
+          [[ "$digest" == "sha256:$(sha256sum "$zip" | cut -d' ' -f1)" ]]
+          [[ "$(unzip -Z1 "$zip")" == "captures.json" ]]
+          mkdir -p .refracto/cache
+          unzip -p "$zip" captures.json > "$RUNNER_TEMP/verified.json"
+          mv "$RUNNER_TEMP/verified.json" .refracto/cache/captures.json
+          echo "ONLY_CHANGED=--only-changed" >> "$GITHUB_ENV"
+          echo "Rechecking the captures from run $id against this build."
+      - name: Divide the stories
+        id: parts
+        working-directory: ${{ inputs.folder }}
+        run: echo "parts=$(refracto ci parts --build-dir .refracto/storybook $ONLY_CHANGED)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: refracto-storybook-${{ steps.project.outputs.id }}
+          path: ${{ inputs.folder }}/.refracto/storybook
+          include-hidden-files: true
+          retention-days: 3
       # From here on, this machine is only needed if it can do everything alone.
       - name: Capture the stories
         if: steps.parts.outputs.parts == '["1/1"]'
@@ -224,9 +288,56 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Compare with the approved images
+        id: compare
         if: steps.parts.outputs.parts == '["1/1"]'
         working-directory: ${{ inputs.folder }}
-        run: refracto ci merge
+        run: |
+          rm -f .refracto/cache/captures.json
+          refracto ci merge
+      # Keep stable pending changes even when the comparison requires review.
+      - &pending
+        name: Collect pending pictures
+        if: &has-pr-results >-
+          !cancelled() && github.event_name == 'pull_request' && (steps.compare.outcome == 'success' ||
+          steps.compare.outcome == 'failure') && hashFiles(format('{0}/.refracto/cache/captures.json', inputs.folder))
+          != ''
+        working-directory: ${{ inputs.folder }}
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/current-pending"
+          mkdir -p "$dest"
+          jq -r '.stories[][1] | (., .earlier[]?) | select(.pending) |
+            (.image, .ignored.image, .pending.comparison.diffImage) | strings | select(test("^[a-f0-9]{64}$"))' \
+            .refracto/cache/captures.json | sort -u | while read -r hash; do
+              for ext in png webp; do
+                file="${hash:0:2}/$hash.$ext"
+                if [ -f ".refracto/images/$file" ]; then
+                  mkdir -p "$dest/${hash:0:2}"
+                  cp ".refracto/images/$file" "$dest/$file"
+                fi
+              done
+            done
+          if [ -d "$RUNNER_TEMP/pending-images" ]; then mv "$RUNNER_TEMP/pending-images" "$RUNNER_TEMP/previous-pending"; fi
+          mv "$dest" "$RUNNER_TEMP/pending-images"
+      - &save-pr
+        name: Keep captures for the next push
+        if: *has-pr-results
+        uses: actions/cache/save@v6
+        with:
+          path: *pr-files
+          key: *pr-key
+      - &verified
+        name: Publish the capture manifest for merge verification
+        if: >-
+          success() && github.event_name == 'pull_request' && steps.compare.outcome == 'success' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@v7
+        with:
+          name: refracto-verified-${{ steps.project.outputs.id }}-${{ github.run_attempt }}-${{ github.sha }}
+          path: ${{ inputs.folder }}/.refracto/cache/captures.json
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
       # Otherwise, the cache would grow with each image that anyone ever approved.
       - name: Leave out images that nothing needs anymore
         if: always() && steps.parts.outputs.parts == '["1/1"]' && github.event_name == 'push'
@@ -299,6 +410,9 @@ jobs:
           path: ${{ inputs.folder }}/.refracto/cache
           key: ${{ needs.capture.outputs.results }}
       - *get-history
+      - *get-pr
+      - *pending-images
+      - *verify-merge
       - name: Capture the stories
         working-directory: ${{ inputs.folder }}
         env:
@@ -351,6 +465,8 @@ jobs:
         uses: actions/cache/restore@v6
         with: *images
       - *get-history
+      - *get-pr
+      - *pending-images
       # Comparing deletes the parts, so this comes first. There are no results when accessibility checks are off.
       - name: Join the accessibility results
         if: github.event_name == 'push'
@@ -363,8 +479,14 @@ jobs:
           done
       # When a machine failed, this says which stories are missing.
       - name: Compare with the approved images
+        id: compare
         working-directory: ${{ inputs.folder }}
-        run: refracto ci merge
+        run: |
+          rm -f .refracto/cache/captures.json
+          refracto ci merge
+      - *pending
+      - *save-pr
+      - *verified
       - name: Leave out images that nothing needs anymore
         if: always() && github.event_name == 'push'
         working-directory: ${{ inputs.folder }}/.refracto

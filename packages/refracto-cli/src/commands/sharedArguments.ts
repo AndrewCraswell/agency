@@ -1,9 +1,14 @@
+import { browserModeKey } from "@better-apps/refracto/contracts/browserModes"
+import { captureKey } from "@better-apps/refracto/contracts/captureMode"
+
+export const EXAMPLE_CAPTURE = captureKey("button--primary", browserModeKey("dark", "chrome"))
+
 /** The stories that a command is about. */
 export const STORIES = {
   type: "positional",
   required: false,
   valueHint: "stories...",
-  description: "Story IDs, such as button--primary, or button--primary/dark for one mode"
+  description: `Story IDs, such as button--primary, or ${EXAMPLE_CAPTURE} for one mode`
 } as const
 
 /** What stands for a run in the dashboard. */

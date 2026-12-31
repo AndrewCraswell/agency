@@ -7,6 +7,6 @@
   },
   "createdAt": "2026-12-28T08:09:56.196Z",
   "entries": {
-    "screens-intro--default/default": {"image":"7d6afe4d50ea2543b500ed874f6fb5c6387c6597bf46c088aaa61676bbbcbb27","violations":{}}
+    "screens-intro--default/default@chrome": {"image":"7d6afe4d50ea2543b500ed874f6fb5c6387c6597bf46c088aaa61676bbbcbb27","violations":{}}
   }
 }

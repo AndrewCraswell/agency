@@ -7,8 +7,8 @@
   },
   "createdAt": "2026-12-23T15:07:26.867Z",
   "entries": {
-    "review-stylechangerow--added/default": {"image":"6864db3ec8c96695d5a8c13e5cd81691b3440e1ed3aab2650c759a15c0caca52","violations":{}},
-    "review-stylechangerow--color/default": {"image":"9e30fa68469be8a9eaaa88573a3737a4773b5ba4d7abbd8a70d9a7f37cdd8fec","violations":{}},
-    "review-stylechangerow--size/default": {"image":"f42fd1e39910f7fb3818552ea7b4003ee5ebe62179511da7cee46aaa1e75bdb3","violations":{}}
+    "review-stylechangerow--added/default@chrome": {"image":"6864db3ec8c96695d5a8c13e5cd81691b3440e1ed3aab2650c759a15c0caca52","violations":{}},
+    "review-stylechangerow--color/default@chrome": {"image":"9e30fa68469be8a9eaaa88573a3737a4773b5ba4d7abbd8a70d9a7f37cdd8fec","violations":{}},
+    "review-stylechangerow--size/default@chrome": {"image":"f42fd1e39910f7fb3818552ea7b4003ee5ebe62179511da7cee46aaa1e75bdb3","violations":{}}
   }
 }

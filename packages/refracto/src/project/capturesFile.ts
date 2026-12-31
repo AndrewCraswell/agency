@@ -10,7 +10,7 @@ import { takeLists, type WantedList } from "./takeLists.ts"
 
 const fileIn = (dataDir: string) => path.join(dataDir, "cache", "captures.json")
 
-/** Keeps what the last full run captured, for `--only-changed`. */
+/** Keeps verified results across runs, for `--only-changed`. */
 export function writeCaptures(dataDir: string, captures: CapturesToWrite): Promise<void> {
   return writeFileSafely(fileIn(dataDir), encodeCaptures(captures))
 }

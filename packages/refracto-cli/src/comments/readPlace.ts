@@ -1,4 +1,5 @@
 import { CommandError } from "@better-apps/refracto/commandError"
+import { captureKey } from "@better-apps/refracto/contracts/captureMode"
 import type { Box, RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
 import { hasPicture } from "@better-apps/refracto/engine/gate"
 import { findByName } from "../decide.ts"
@@ -32,7 +33,7 @@ export function readSpot(
   const size = findPictureSize(run, story)
 
   if (!size) {
-    throw invalid(`${story.storyId}/${story.mode} has no picture in this run, so --at doesn't work for it.`)
+    throw invalid(`${captureKey(story.storyId, story.mode)} has no picture in this run, so --at doesn't work for it.`)
   }
 
   const [pictureWidth, pictureHeight] = size

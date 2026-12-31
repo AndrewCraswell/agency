@@ -193,6 +193,7 @@ function writeNewFile(options: WorkflowOptions): WorkflowLine[] {
     "",
     "permissions:",
     "  contents: read",
+    "  actions: read",
     // The dashboard knows by it which repository a run comes from.
     ...(options.dashboardUrl ? ["  id-token: write"] : []),
     "",

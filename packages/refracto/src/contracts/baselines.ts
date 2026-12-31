@@ -39,7 +39,7 @@ export interface BaselineManifest {
   environment: CaptureEnvironment
   /** Set once, when the environment's first baseline is accepted. */
   createdAt: string
-  /** Entries by story and mode, for example `button--primary/dark-mobile`. */
+  /** Entries by story and mode, for example `button--primary/dark-mobile@chrome`. */
   entries: Readonly<Record<string, BaselineEntry>>
 }
 

@@ -7,9 +7,9 @@
   },
   "createdAt": "2026-12-28T08:09:56.196Z",
   "entries": {
-    "screens-choosestorybook--default/default": {"image":"4a875dc1a40cdb61015143d5e71a23683aedb0312a803b16af977f4875610ba0","violations":{}},
-    "screens-choosestorybook--many/default": {"image":"bf5ce58829a91bb020c8f8d65d0623bb567eb11fb7c6c4d086a189225d4ec090","violations":{}},
-    "screens-choosestorybook--narrow-window/default": {"image":"c73b6370992a5fd90eca315eb9f5a3c8fad23e27c9a091070fb767bacd641c65","violations":{}},
-    "screens-choosestorybook--only-letters/default": {"image":"b40f33808fe583f30e9fd8be764148edfa4d016d52f2b5fa59bb3f23fbb08dbe","violations":{}}
+    "screens-choosestorybook--default/default@chrome": {"image":"4a875dc1a40cdb61015143d5e71a23683aedb0312a803b16af977f4875610ba0","violations":{}},
+    "screens-choosestorybook--many/default@chrome": {"image":"bf5ce58829a91bb020c8f8d65d0623bb567eb11fb7c6c4d086a189225d4ec090","violations":{}},
+    "screens-choosestorybook--narrow-window/default@chrome": {"image":"c73b6370992a5fd90eca315eb9f5a3c8fad23e27c9a091070fb767bacd641c65","violations":{}},
+    "screens-choosestorybook--only-letters/default@chrome": {"image":"b40f33808fe583f30e9fd8be764148edfa4d016d52f2b5fa59bb3f23fbb08dbe","violations":{}}
   }
 }

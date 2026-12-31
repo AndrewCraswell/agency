@@ -1,5 +1,7 @@
+import { isString } from "es-toolkit"
 import { expect, it, vi } from "vite-plus/test"
 import { compressText } from "../compressedText.ts"
+import type { MachineDescription } from "../engine/farmCrew.ts"
 import {
   createCoordinator,
   type Coordinator,
@@ -15,8 +17,6 @@ import type { TaskReport } from "./taskQueue.ts"
 const PREPARATION = { files: "the Storybook", later: "its source maps", settings: "the settings" }
 
 const createLastRun = (changes: Partial<LastRun> = {}): LastRun => ({
-  preparation: PREPARATION,
-  waitedMs: 0,
   tasks: {},
   workMs: {},
   pages: 1,
@@ -44,13 +44,24 @@ function openRun({ lastRun = null, ...plan }: Partial<RunPlan> & { lastRun?: Las
 
   return {
     coordinator,
+    prepare: () => coordinator.answerClient(ask("PUT", "/preparation", JSON.stringify(PREPARATION))),
     finished,
     started,
     /** The machines that it gave up on. */
     silent,
-    async share(this: void, names: readonly string[], { from = 0, isLast = true }: Partial<TaskBatch> = {}) {
+    async share(
+      this: void,
+      names: readonly (string | TaskBatch["tasks"][number])[],
+      { from = 0, isLast = true }: Partial<TaskBatch> = {}
+    ) {
       await coordinator.answerClient(ask("PUT", "/preparation", JSON.stringify(PREPARATION)))
-      const batch: TaskBatch = { from, tasks: names.map((name) => ({ name, text: name })), isLast }
+
+      const batch: TaskBatch = {
+        from,
+        tasks: names.map((name) => (isString(name) ? { name, text: name } : name)),
+        isLast
+      }
+
       await coordinator.answerClient(ask("PUT", "/tasks", await compressText(JSON.stringify(batch))))
     },
     async work(
@@ -73,7 +84,9 @@ function openRun({ lastRun = null, ...plan }: Partial<RunPlan> & { lastRun?: Las
       return machinePlan
     },
     sayAlive: (machine: number) => coordinator.answerMachine(String(machine), ask("POST", "/alive")),
-    sayReady: (machine: number) => coordinator.answerMachine(String(machine), ask("POST", "/ready", "{}"))
+    waitForMachine: () => coordinator.answerClient(ask("GET", "/machine")),
+    sayReady: (machine: number, description?: MachineDescription) =>
+      coordinator.answerMachine(String(machine), ask("POST", "/ready", JSON.stringify(description ?? {})))
   }
 }
 
@@ -95,15 +108,18 @@ it("gives the next run what it can start from, and keeps what is known about oth
   await second.work(0)
   await second.work(0, [[0, "done", { ms: 300 }]])
 
-  expect(await first.readPlan()).toEqual({ last: null, coldMs: null, runMs: 30_000, pages: null })
-  expect(await second.readPlan()).toMatchObject({ last: PREPARATION, pages: null })
+  expect(await first.readPlan()).toEqual({ pages: null })
+  expect(await second.readPlan()).toEqual({ pages: null })
   expect(first.finished).toMatchObject([{ workMs: { everything: 1000 } }])
   expect(second.finished).toMatchObject([{ tasks: { button: { ms: 200 }, card: { ms: 900 } } }])
 })
 
 it("starts more machines for more work, and never more than allowed", () => {
   const countFor = (workMs: number, plan: Partial<RunPlan> = {}) =>
-    openRun({ ...plan, lastRun: createLastRun({ workMs: { everything: workMs, changes: 1000 } }) }).started.length
+    openRun({
+      ...plan,
+      lastRun: createLastRun({ workMs: { everything: workMs, changes: 1000 } })
+    }).coordinator.machines()
 
   expect(countFor(1000)).toBe(1)
   expect(countFor(1_000_000)).toBeGreaterThan(30)
@@ -124,7 +140,8 @@ it("sends machines home that turn out not to be needed", async () => {
 
 it("adds machines when there is more to do than expected", async () => {
   const lastRun = createLastRun({ workMs: { everything: 1000 }, tasks: memoriesOf(500, 1000) })
-  const { share, started } = openRun({ lastRun })
+  const { share, started, prepare } = openRun({ lastRun })
+  await prepare()
 
   expect(started).toEqual([0])
 
@@ -157,41 +174,15 @@ it("starts more machines for a project whose pages take long for their first sto
   const everything = { workMs: { everything: 200_000 } }
   const usual = openRun({ lastRun: createLastRun({ ...everything, cold: [0] }) })
   const slow = openRun({ lastRun: createLastRun({ ...everything, cold: [12_000] }) })
-  const warmed = openRun({ lastRun: createLastRun({ ...everything, cold: [12_000], warm: [1000] }) })
-
-  expect([usual, slow, warmed].map(({ started }) => started.length)).toEqual([10, 18, 11])
-})
-
-it("starts machines just early enough to be warm when the Storybook comes", async () => {
-  vi.useFakeTimers()
-
-  try {
-    const lastRun = createLastRun({ waitedMs: 60_000, readyMs: 5000, cold: [3000], workMs: { everything: 1000 } })
-    const early = openRun({ lastRun })
-    const withoutWarmUp = openRun({ lastRun: { ...lastRun, warmUp: { skip: 1, left: 1 } } })
-    const countStarted = () => [early, withoutWarmUp].map(({ started }) => started.length)
-    vi.advanceTimersByTime(51_900)
-    const before = countStarted()
-    vi.advanceTimersByTime(200)
-
-    expect([before, countStarted()]).toEqual([
-      [0, 0],
-      [1, 0]
-    ])
-
-    vi.advanceTimersByTime(3000)
-
-    expect(countStarted()).toEqual([1, 1])
-  } finally {
-    vi.useRealTimers()
-  }
+  expect([usual, slow].map(({ coordinator }) => coordinator.machines())).toEqual([10, 18])
 })
 
 it("remembers how long a machine takes until its browser is open", async () => {
   vi.useFakeTimers()
 
   try {
-    const { finished, sayReady, share, work } = openRun({ machines: 1 })
+    const { finished, prepare, sayReady, share, work } = openRun({ machines: 1 })
+    await prepare()
     vi.advanceTimersByTime(25_000)
     await sayReady(0)
     await share(["button"])
@@ -317,7 +308,7 @@ it("goes on when many machines can't start that it doesn't need", async () => {
 
 it("doesn't ask for far more machines after a run whose Storybook took very long to arrive", () => {
   const lastRun = createLastRun({ workMs: { everything: 400_000 } })
-  const countFor = (spentMs: number) => openRun({ lastRun: { ...lastRun, spentMs } }).started.length
+  const countFor = (spentMs: number) => openRun({ lastRun: { ...lastRun, spentMs } }).coordinator.machines()
 
   expect(countFor(60_000)).toBeLessThan(countFor(1000) * 3)
 })
@@ -338,7 +329,7 @@ it("doesn't replace machines forever that take more pages by themselves and then
 
 it("plans with the time that is left when the Storybook arrives", async () => {
   const lastRun = createLastRun({ workMs: { everything: 400_000 } })
-  const countFor = (spentMs: number) => openRun({ lastRun: { ...lastRun, spentMs } }).started.length
+  const countFor = (spentMs: number) => openRun({ lastRun: { ...lastRun, spentMs } }).coordinator.machines()
 
   expect(countFor(15_000)).toBeGreaterThan(countFor(1000) * 1.5)
 
@@ -351,7 +342,7 @@ it("plans with the time that is left when the Storybook arrives", async () => {
   await work(0)
   await work(0, [[0, "done", { ms: 100 }]])
 
-  expect(finished).toMatchObject([{ preparation: PREPARATION, spentMs: 15_000 }])
+  expect(finished).toMatchObject([{ spentMs: 15_000 }])
 })
 
 it("remembers how many pages a machine had on average, not how many there were in the end", async () => {
@@ -524,7 +515,8 @@ it.each([
   ["every machine stops", 0],
   ["one task stops every machine that does it", 1]
 ])("ends the run when %s", async (_name, tasks) => {
-  const { coordinator, share, started, work } = openRun({ machines: 1 })
+  const { coordinator, share, started, work, prepare } = openRun({ machines: 1 })
+  await prepare()
 
   if (tasks > 0) {
     await share(namesOf(tasks))
@@ -553,4 +545,80 @@ it("gives a machine the same work again when the answer got lost on its way", as
   const answers = lost.tasks.map(({ id }): [number, string, { ms: number }] => [id, "done", { ms: 100 }])
 
   expect((await work(0, answers, { number: 101 })).isFinished).toBe(true)
+})
+
+it("keeps a browser's work together when a machine fails or another browser finishes early", async () => {
+  const { coordinator, readPlan, share, started, work } = openRun({
+    machines: 2,
+    browserCounts: { chromium: 1, firefox: 1 }
+  })
+
+  await share([
+    { name: "fox", browser: "firefox", text: "fox" },
+    { name: "chrome", browser: "chromium", text: "chrome" }
+  ])
+  expect((await work(0)).tasks).toEqual([{ id: 1, text: "chrome" }])
+  expect((await work(1)).tasks).toEqual([{ id: 0, text: "fox" }])
+  expect((await work(0, [[1, "ok", { ms: 100 }]])).isFinished).toBe(true)
+  coordinator.lose("1", "Stopped")
+  expect(started).toEqual([0, 1, 2])
+  expect((await readPlan(2)).browsers).toEqual(["firefox"])
+  expect((await work(2)).tasks).toEqual([{ id: 0, text: "fox" }])
+  expect((await work(2, [[0, "ok", { ms: 100 }]])).isFinished).toBe(true)
+})
+
+it("allocates extra machines to the largest browser workload and shares browsers within a tight cap", async () => {
+  const browserCounts = { chromium: 24, firefox: 8, webkit: 8, edge: 8 }
+
+  const allocations = async (machines: number) => {
+    const run = openRun({ machines, browserCounts, lastRun: createLastRun({ workMs: { everything: 1_000_000 } }) })
+
+    await run.prepare()
+
+    return Promise.all(run.started.map(async (machine) => (await run.readPlan(machine)).browsers))
+  }
+
+  expect(await allocations(6)).toEqual([["chromium"], ["firefox"], ["webkit"], ["edge"], ["chromium"], ["chromium"]])
+  expect(await allocations(2)).toEqual([["chromium"], ["firefox", "webkit", "edge"]])
+})
+
+it("adds capacity where the estimated time exceeds the target even when other browsers have spare machines", async () => {
+  const { started, readPlan, share } = openRun({
+    browserCounts: { chromium: 100, firefox: 10 },
+    machines: 10,
+    lastRun: createLastRun({ tasks: memoriesOf(10, 10000) })
+  })
+
+  await share(namesOf(10).map((name) => ({ name, browser: "firefox", text: name })))
+  expect(started.length).toBeGreaterThan(5)
+  expect((await readPlan(started.at(-1))).browsers).toEqual(["firefox"])
+})
+
+it("collects all browsers' measurements in canonical order even if Firefox starts first", async () => {
+  const { prepare, sayReady, waitForMachine } = openRun({ browserCounts: { chromium: 2, firefox: 1 }, machines: 2 })
+
+  const describe = (browser: "firefox" | "chromium"): MachineDescription => ({
+    rendererId: "shared",
+    workers: 2,
+    environment: { browser, id: browser, os: "linux", browserVersion: "1" }
+  })
+
+  await prepare()
+  await sayReady(1, describe("firefox"))
+  const ready = waitForMachine()
+  await sayReady(0, describe("chromium"))
+  const description: MachineDescription = JSON.parse(await (await ready).json())
+  expect(description.environment.browsers).toEqual([describe("chromium").environment, describe("firefox").environment])
+})
+
+it("starts machines only once after the upload even if the client polls early and retries preparation", async () => {
+  const { started, waitForMachine, prepare, sayReady, coordinator } = openRun({ machines: 1, lastRun: createLastRun() })
+  const ready = waitForMachine()
+  const early = await coordinator.answerClient(new Request("http://farm/tasks", { method: "PUT" }))
+  expect(early.status).toBe(409)
+  expect(started).toEqual([])
+  await Promise.all([prepare(), prepare()])
+  expect(started).toEqual([0])
+  await sayReady(0)
+  expect((await ready).ok).toBe(true)
 })

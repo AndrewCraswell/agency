@@ -1,4 +1,6 @@
 import { partition, sumBy } from "es-toolkit"
+import type { FarmTask } from "../contracts/captureFarm.ts"
+import type { BrowserName } from "../contracts/captureRunner.ts"
 import { median } from "./median.ts"
 
 /**
@@ -45,10 +47,7 @@ const NEW_FACTOR = 1.7
 const ENOUGH_FOR_PACE = 50
 
 /** What someone wants to have done. */
-export interface NamedTask {
-  /** Stays the same from run to run, so that the farm can remember how long it takes. */
-  name: string
-  text: string
+export interface NamedTask extends FarmTask {
   /** Whether it is more work than usual, because nobody has approved what the story looks like. */
   isNew?: boolean
 }
@@ -75,18 +74,6 @@ export interface TaskReport extends TaskMemory {
   isFirst?: boolean
   /** How long the code took to start, of the task and of the whole Storybook. */
   startMs?: number
-  /** For the first task of a page, how the page was before. */
-  page?: PageBefore
-}
-
-/** How a page was before its first task. */
-export interface PageBefore {
-  /** Whether its machine captured stories of the last run's Storybook before. */
-  hadWarmUp: boolean
-  /** Whether the page went on with this run's Storybook after that. */
-  isWarm: boolean
-  /** How long the first task of the warm-up took, if it ever finished. */
-  coldMs?: number
 }
 
 export type TaskMemories = Readonly<Record<string, TaskMemory>>
@@ -100,6 +87,7 @@ interface LearnedTask extends TaskMemory {
 }
 
 interface TaskState extends Task {
+  browser?: BrowserName
   name: string
   /** How long it took in earlier runs. */
   rememberedMs: number | null
@@ -114,6 +102,10 @@ interface TaskState extends Task {
   /** How many with several pages have stopped. The others can have been the reason, or they were too many together. */
   suspicions: number
   isDone: boolean
+}
+
+function matches({ browser }: TaskState, browsers?: readonly BrowserName[]): boolean {
+  return !browsers || !browser || browsers.includes(browser)
 }
 
 /** Whether a task could be why machines stop. Doing it alone shows that. */
@@ -134,11 +126,12 @@ export function createTaskQueue(
   memories: TaskMemories = {},
   now: () => number = Date.now
 ) {
-  function createTask({ isNew = false, name, text }: NamedTask, id: number): TaskState {
+  function createTask({ browser, isNew = false, name, text }: NamedTask, id: number): TaskState {
     const memory = memories[name]
 
     return {
       id,
+      ...(browser && { browser }),
       name,
       text,
       ...(memory?.note && { note: memory.note }),
@@ -191,16 +184,16 @@ export function createTaskQueue(
   }
 
   /** Takes tasks that together need about this long. A slow one goes alone, so that nobody gets several of them. */
-  function takeShare(ms: number): TaskState[] {
+  function takeShare(available: TaskState[], ms: number): TaskState[] {
     let end = 0
     let sum = 0
 
-    while (end < Math.min(waiting.length, MOST_AT_ONCE) && (end === 0 || sum + msOf(waiting[end]!) <= ms)) {
-      sum += msOf(waiting[end]!)
+    while (end < Math.min(available.length, MOST_AT_ONCE) && (end === 0 || sum + msOf(available[end]!) <= ms)) {
+      sum += msOf(available[end]!)
       end += 1
     }
 
-    return waiting.splice(0, end)
+    return available.splice(0, end)
   }
 
   /** Returns the task that has been worked on for longest, if that is unusually long and the machine may do it. */
@@ -233,7 +226,7 @@ export function createTaskQueue(
     const known = usual.filter(({ rememberedMs }) => rememberedMs !== null)
     const rememberedMs = sumBy(known, (task) => task.rememberedMs!)
     const usualStartMs = finished.startMs / Math.max(1, finished.count)
-    // Every task can get faster at once, for example on warm machines. The next run has to expect that right away.
+    // Every task can get faster at once. The next run has to expect that right away.
     const pace = known.length < ENOUGH_FOR_PACE ? 1 : sumBy(known, ({ ms }) => ms) / Math.max(1, rememberedMs)
 
     /** How long a task should have taken, going by earlier runs. */
@@ -290,11 +283,21 @@ export function createTaskQueue(
     isFinished: () => left === 0,
     /** How many tasks wait for a machine that does nothing else. */
     suspectCount: () => suspects.length,
+    countLeft(this: void, browsers: readonly BrowserName[]): number {
+      return sumBy(tasks, (task) => (!task.isDone && matches(task, browsers) ? 1 : 0))
+    },
+    hasWork(this: void, browsers: readonly BrowserName[]): boolean {
+      return tasks.some((task) => !task.isDone && matches(task, browsers))
+    },
     /** How long one worker would need for all that is left, going by the finished tasks. */
-    workLeftMs(this: void): number {
-      return sumBy(tasks, ({ begunAt, expectedMs, isDone }) =>
-        isDone ? 0 : Math.max(0, expectedNow(expectedMs) - (now() - Math.min(now(), ...begunAt.values())))
-      )
+    workLeftMs(this: void, browsers?: readonly BrowserName[]): number {
+      return sumBy(tasks, (task) => {
+        const { begunAt, expectedMs, isDone } = task
+
+        return isDone || !matches(task, browsers)
+          ? 0
+          : Math.max(0, expectedNow(expectedMs) - (now() - Math.min(now(), ...begunAt.values())))
+      })
     },
     /** How long one worker would need for all finished tasks the next time. */
     nextWorkMs: () => sumBy([...learned.values()], learn().ownMs),
@@ -320,24 +323,29 @@ export function createTaskQueue(
       this: void,
       machine: string,
       {
+        browsers,
         canTest = () => true,
         isAhead,
         pages,
         workers
       }: {
+        browsers?: readonly BrowserName[]
         canTest?: (this: void, trying: ReadonlyMap<string, number>) => boolean
         isAhead: boolean
         pages: number
         workers: number
       }
     ): Task[] {
-      const hasPlenty = waiting.length > workers
+      const accepts = (task: TaskState) => matches(task, browsers)
+      const available = browsers ? waiting.filter(accepts) : waiting
+      const hasPlenty = available.length > workers
       const load = { tasks: loads.get(machine)?.tasks ?? [], pages }
       loads.set(machine, load)
       beginNext(machine)
 
-      const isTest = suspects[0] !== undefined && canTest(suspects[0].takers)
-      const shareMs = sumBy(waiting, msOf) / (workers * 3)
+      const suspect = suspects.findIndex(accepts)
+      const isTest = suspect >= 0 && canTest(suspects[suspect]!.takers)
+      const shareMs = sumBy(available, msOf) / (workers * 3)
 
       // Even a machine that started with one page can have more by now. The others wait until it's done.
       if (load.tasks.some(isSuspect) || (isTest && load.tasks.length > 0)) {
@@ -349,14 +357,20 @@ export function createTaskQueue(
         return []
       }
 
-      const next = isTest ? suspects.splice(0, 1) : takeShare(shareMs)
+      const next = isTest ? suspects.splice(suspect, 1) : takeShare(available, shareMs)
 
       // One more, so that a worker never waits for the next one while it is still on its way. The last ones aren't slow.
       if (hasPlenty && !isAhead && !isTest) {
-        next.push(...waiting.splice(-1))
+        next.push(...available.splice(-1))
       }
 
-      const mayTry = (task: TaskState) => !isSuspect(task) || (load.tasks.length === 0 && canTest(task.takers))
+      if (browsers && next.length) {
+        waiting = waiting.filter((task) => !next.includes(task))
+      }
+
+      const mayTry = (task: TaskState) =>
+        accepts(task) && (!isSuspect(task) || (load.tasks.length === 0 && canTest(task.takers)))
+
       const slow = next.length === 0 ? findSlow(machine, mayTry) : undefined
       const taken = slow ? [slow] : next
       taken.forEach(({ takers }) => takers.set(machine, now()))
@@ -365,16 +379,12 @@ export function createTaskQueue(
 
       return taken.map(({ id, text, note }) => ({ id, text, ...(note && { note }) }))
     },
-    /**
-     * Notes that a machine did a task, and what to remember about it. Without `isUsual`, its time says nothing about the
-     * others. Returns whether this is the first answer to it.
-     */
+    /** Records the task time and returns whether this is its first answer. */
     finish(
       this: void,
       machine: string,
       id: number,
-      { ms, nextMs = ms, note, isFirst = false, startMs }: TaskReport,
-      { isUsual = true } = {}
+      { ms, nextMs = ms, note, isFirst = false, startMs }: TaskReport
     ): boolean {
       const task = tasks[id]
       const load = loads.get(machine)
@@ -398,7 +408,7 @@ export function createTaskQueue(
         finished.startMs += startMs ?? 0
       }
 
-      if (task.expectedMs !== null && isUsual && !isFirst) {
+      if (task.expectedMs !== null && !isFirst) {
         finished.knownMs += ms
         finished.expectedMs += task.expectedMs
       }

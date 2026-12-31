@@ -1,6 +1,6 @@
 import { orderBy } from "es-toolkit"
 import type { Gatherer } from "../../slicedRun.ts"
-import { shortenCommit } from "../../unchangedResults.ts"
+import { commonCommit, shortenCommit } from "../../unchangedResults.ts"
 import type { NotCaptured } from "../model.ts"
 import { listStories } from "./describeChanges.ts"
 import { describeStory } from "./describeStory.ts"
@@ -22,10 +22,15 @@ export function gatherNotCaptured(): Gatherer<NotCaptured | null> {
         modes.every(({ unchangedSince }) => unchangedSince !== undefined)
       )
 
-      for (const [first] of stories) {
+      for (const modes of stories) {
+        const [first] = modes
         const { id, component } = describeStory(first!)
         const known = components.get(id) ?? { id, name: component, stories: [] }
-        since ??= first!.unchangedSince!
+
+        for (const mode of modes) {
+          since = commonCommit(since, mode.unchangedSince!)
+        }
+
         known.stories.push(first!.name)
         components.set(id, known)
       }

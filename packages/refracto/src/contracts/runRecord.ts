@@ -7,7 +7,7 @@ import type { TestRecord } from "./testRecord.ts"
 export type Box = readonly [left: number, top: number, width: number, height: number]
 
 export interface StoryIdentity {
-  /** The story ID and mode, for example `button--primary/dark-mobile`. */
+  /** The story ID and mode, for example `button--primary/dark-mobile@chrome`. */
   key: string
   storyId: string
   title: string

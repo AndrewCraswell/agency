@@ -112,10 +112,33 @@ async function openRun() {
   return { run, state }
 }
 
+async function finishUpload(run: FarmRun) {
+  const response = await run.fetch(
+    new Request("http://farm/runs/1/preparation", {
+      method: "PUT",
+      body: JSON.stringify({ files: "b".repeat(64), later: "c".repeat(64), settings: "{}" })
+    })
+  )
+
+  expect(response.ok).toBe(true)
+}
+
 const close = (run: FarmRun) => run.fetch(new Request("http://farm/runs/1/close", { method: "POST" }))
+
+it("leaves the farm idle until the Storybook upload succeeds", async () => {
+  const { run } = await openRun()
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(machines.size).toBe(0)
+  await finishUpload(run)
+  await vi.advanceTimersByTimeAsync(1_000)
+  expect(running.size).toBeGreaterThan(0)
+  await close(run)
+  expect(running.size).toBe(0)
+})
 
 it("stops machines that were still starting when their run was closed", async () => {
   const { run } = await openRun()
+  await finishUpload(run)
   await vi.advanceTimersByTimeAsync(50)
   await close(run)
   await vi.advanceTimersByTimeAsync(60_000)
@@ -154,7 +177,8 @@ it("keeps the results while the computer that started the run is out of reach, a
 })
 
 it("stops the machines of a run that it has forgotten", async () => {
-  const { state } = await openRun()
+  const { run, state } = await openRun()
+  await finishUpload(run)
   await vi.advanceTimersByTimeAsync(1000)
 
   expect(running.size).toBeGreaterThan(0)

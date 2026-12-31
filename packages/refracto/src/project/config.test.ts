@@ -16,7 +16,7 @@ it("works without a config file", async () => {
 
   expect(config).toMatchObject({
     project: "shop",
-    modes: { default: { viewport: { width: 1280, height: 800 } } },
+    modes: { "default@chrome": { viewport: { width: 1280, height: 800 } } },
     accessibility: true,
     runner: { name: "local" }
   })
@@ -32,7 +32,7 @@ it("reads a TypeScript config and keeps the project's own adapters", async () =>
 
   expect(await loadConfig(directory)).toMatchObject({
     project: "storefront",
-    modes: { mobile: { viewport: { width: 375, height: 667 } } },
+    modes: { "mobile@chrome": { viewport: { width: 375, height: 667 } } },
     reporters: [],
     runner: { name: "my-runner" }
   })
@@ -50,7 +50,7 @@ it("inherits the browser list and replaces it per mode without changing Storyboo
   })
 
   const { modes } = await loadConfig(directory)
-  expect(Object.keys(modes)).toEqual(["desktop", "desktop@firefox", "compact@safari", "compact@edge"])
+  expect(Object.keys(modes)).toEqual(["desktop@chrome", "desktop@firefox", "compact@safari", "compact@edge"])
   expect(modes["desktop@firefox"]?.globals).toEqual({ theme: "light" })
 })
 

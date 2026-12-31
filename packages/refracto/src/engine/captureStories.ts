@@ -17,8 +17,7 @@ import { createTraceLog, type StoryTrace } from "./storyTrace.ts"
 /** A story to capture, and what to compare it with. */
 export interface PlannedStory {
   identity: StoryIdentity
-  /** Null for a story that only warms up the page. Nobody needs its picture. */
-  known: StoryBaseline | null
+  known: StoryBaseline
 }
 
 export interface CapturedStory {
@@ -99,15 +98,13 @@ export async function captureStories(options: CaptureStoriesOptions): Promise<vo
             const result = await worker.capture(story)
             const stepTimes = clock.take()
 
-            if (result) {
-              const { key } = result
-              onCaptured({
-                result,
-                readTrace: () => trace.read(key),
-                requestedFiles: site.takeRequestedFiles(),
-                stepTimes
-              })
-            }
+            const { key } = result
+            onCaptured({
+              result,
+              readTrace: () => trace.read(key),
+              requestedFiles: site.takeRequestedFiles(),
+              stepTimes
+            })
           }
         }
       }

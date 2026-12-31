@@ -2,7 +2,7 @@ import { once, chunk } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../checks.ts"
 import type { BaselineManifest, BaselineScope } from "../contracts/baselines.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
-import type { FarmSession } from "../contracts/captureFarm.ts"
+import type { BrowserCounts, FarmSession } from "../contracts/captureFarm.ts"
 import type { CaptureModes } from "../contracts/captureMode.ts"
 import { parseKey } from "../contracts/captureMode.ts"
 import type { CaptureRunner } from "../contracts/captureRunner.ts"
@@ -35,11 +35,13 @@ import { createBaselineFinder } from "./storyBaseline.ts"
 import { readStories } from "./storybookBuild.ts"
 import {
   hashFile,
+  reuseChecks,
   saveCaptures,
   selectStories,
   takeOverResult,
   type DecidedStories,
   type SavedCaptures,
+  type SavedVersion,
   captureTables,
   type StorySelection
 } from "./storySelection.ts"
@@ -81,7 +83,7 @@ export interface RunOptions<Finished = void> {
   accessibilityCacheDir: string | null
   runner: CaptureRunner
   /** Opens the farm when the finished Storybook is ready to upload. */
-  farm?: () => Promise<FarmSession>
+  farm?: (counts: BrowserCounts) => Promise<FarmSession>
   blobs: BlobStore
   records: RecordStore
   /** What the project's settings let pass. Nothing when left out. */
@@ -94,7 +96,7 @@ export interface RunOptions<Finished = void> {
   /**
    * Receives the saved run before the browsers close. Chromium closes with low-priority threads, so when other programs
    * use the whole processor, that can take longer than the captures. `captures` is what later runs can start from, or
-   * null if this run didn't capture every story.
+   * null when the inputs could not be verified or the run named individual stories.
    */
   onFinish(run: SlicedRun, captures: SavedCaptures | null): Promise<Finished>
 }
@@ -142,7 +144,7 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
   }
 
   const opening = options.farm
-    ? openFarmCrew(options.farm, { ...options, onSent, captures: everyStory })
+    ? openFarmCrew(options.farm, { ...options, onSent, captures: wholePlan })
     : openLocalCrew(options)
 
   const [crew, settings] = await Promise.all([
@@ -167,6 +169,7 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
     const checksRemovals = !onlyStories && (!part || part.index === 1)
     const manifest = await records.loadBaselines(scope, checksRemovals ? undefined : share.map(({ key }) => key))
     const conditions = { settings, environment, rendererId }
+    const selected = data.table<SavedVersion>()
 
     // Each machine decides about its own share only. Another website can answer one of them and not the other.
     const selection: StorySelection =
@@ -179,6 +182,8 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
             conditions,
             fingerprintResult: await readCode(),
             manifest,
+            selected,
+            ...reuseChecks(options.blobs, records, scope, share, manifest),
             readFile: (file) => readSiteFile(buildDir, file),
             askAgain
           })
@@ -226,26 +231,28 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
     const { keep } = resultsOnDisk
     const wanted = new Set<string>()
 
+    const record = (result: StoryResult) => {
+      keep(result)
+
+      if (isAgreedChange(result.outcome)) {
+        wanted.add(result.key + " " + result.outcome.visual.baseline)
+      }
+    }
+
     const captured = await crew.capture(planStories(selection.toCapture), {
       traces,
       findBaseline,
       rest: selection.rest && starting.then(({ rest }) => rest),
       onResult(result) {
-        keep(result)
-
-        if (isAgreedChange(result.outcome)) {
-          wanted.add(`${result.key} ${result.outcome.visual.baseline}`)
-        }
-
+        record(result)
         onResult?.(letPass(result))
       }
     })
 
     const { unaffected, workers } = await starting
-    const mark = await findKnownUnstable(wanted, wanted.size ? await records.openRuns(EARLIER_RUNS) : [])
 
     for (const story of unaffected) {
-      keep(takeOverResult(story, since!, findBaseline(story.key)))
+      record(takeOverResult(story, since!, findBaseline(story.key), selected.get(story.key)))
     }
 
     if (checksRemovals) {
@@ -254,6 +261,7 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
       }
     }
 
+    const mark = await findKnownUnstable(wanted, wanted.size ? await records.openRuns(EARLIER_RUNS) : [])
     const { compared, batches } = resultsOnDisk.sort(mark)
     const prepare = (result: StoryResult) => leaveOutDetails(letPass(result))
 
@@ -319,18 +327,18 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
       )
     }
 
-    const captures =
-      unaffected.length === 0 && !onlyStories
-        ? saveCaptures({
-            // A later run can have other settings, so it needs to know what the stories really looked like.
-            run: { commit, modes, results: compared() },
-            conditions,
-            fingerprints: (await readCode()).fingerprints,
-            requestedFiles: await readFiles(captured.requestedFiles, buildDir),
-            traces,
-            tables: captureTables(data)
-          })
-        : null
+    const captures = !onlyStories
+      ? saveCaptures({
+          // A later run can have other settings, so it needs to know what the stories really looked like.
+          run: { commit, modes, results: compared() },
+          conditions,
+          fingerprints: (await readCode()).fingerprints,
+          requestedFiles: await readFiles(captured.requestedFiles, buildDir),
+          traces,
+          since: selection.reason === null ? since : null,
+          tables: captureTables(data)
+        })
+      : null
 
     const slices = openSlices({ head: run, ...readsAll(read, run), countSettledIssues: () => settledIssues })
 

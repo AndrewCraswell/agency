@@ -6,8 +6,7 @@ import { fingerprintStories } from "../engine/finishedFiles/fingerprintStories.t
 import { divideRun } from "../engine/runParts.ts"
 import { readSiteFile } from "../engine/siteServer.ts"
 import { readStories } from "../engine/storybookBuild.ts"
-import { captureTables } from "../engine/storySelection.ts"
-import { selectStories } from "../engine/storySelection.ts"
+import { captureTables, reuseChecks, selectStories } from "../engine/storySelection.ts"
 import { createSpool } from "../spool.ts"
 import { readCaptures } from "./capturesFile.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
@@ -64,6 +63,7 @@ async function countCaptures(config: ResolvedConfig, flags: PartsFlags): Promise
     conditions: { settings, environment, rendererId },
     fingerprintResult,
     manifest,
+    ...reuseChecks(config.blobs, records, { project, branch, commit, environment }, plan, manifest),
     readFile: (file) => readSiteFile(buildDir, file),
     askAgain
   })

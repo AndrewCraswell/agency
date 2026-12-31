@@ -146,6 +146,42 @@ describe("selectStories", () => {
     expect(await select({ manifest: null })).toMatchObject({ captured: ["button", "card"], left: [] })
   })
 
+  it("reuses a stable change only while its baseline, image and difference are available", async () => {
+    const visual = {
+      status: "changed",
+      image: "after",
+      baseline: "image-of-card",
+      unstable: false,
+      comparison: {
+        status: "different",
+        diffImage: "diff",
+        differentPixels: 1,
+        totalPixels: 2,
+        sizeChanged: false,
+        areas: []
+      }
+    } as const
+
+    const since = save([resultOf("button"), resultOf("card", { visual })], before)
+    const hasImage = async () => true
+    expect(await select({ since, hasImage })).toMatchObject({ captured: [] })
+    expect(await select({ since, hasImage: async (hash) => hash !== "diff" })).toMatchObject({ captured: ["card"] })
+    expect(
+      await select({ since, hasImage, manifest: manifestOf({ button: "image-of-button", card: "other" }) })
+    ).toMatchObject({ captured: ["card"] })
+  })
+
+  it("retains new status and recaptures if there is an older baseline", async () => {
+    const since = save(
+      [resultOf("card", { visual: { status: "new", image: "after", previous: null, unstable: false } })],
+      before
+    )
+
+    const options = { since, manifest: null, hasImage: async () => true }
+    expect(await select({ ...options, hasPrevious: async () => false })).toMatchObject({ left: ["card"] })
+    expect(await select({ ...options, hasPrevious: async () => true })).toMatchObject({ left: [] })
+  })
+
   it("captures a flaky story every time", async () => {
     const entry = approved.entries["button/default"]!
 

@@ -45,16 +45,27 @@ it("commits a mixed review once and reads each browser's approvals independently
     environment: { ...scope.environment, id: "mixed", browsers: [scope.environment, firefox] }
   }
 
-  const other = { ...added, key: "button/default@firefox", to: { image: "two", violations: {} } }
-  await baselines.updateBaselines(mixed, [added, other])
+  const chrome = { ...added, key: "button/default@chrome" }
+  const other = { ...chrome, key: "button/default@firefox", to: { image: "two", violations: {} } }
+  await baselines.updateBaselines(mixed, [chrome, other])
 
   expect(commits).toHaveLength(1)
-  expect((await baselines.loadBaselines(scope))?.entries).toEqual({ [added.key]: added.to })
+  expect((await baselines.loadBaselines(scope))?.entries).toEqual({ [chrome.key]: chrome.to })
   expect((await baselines.loadBaselines({ ...scope, environment: firefox }))?.entries).toEqual({
     [other.key]: other.to
   })
-  expect((await baselines.loadBaselines(mixed))?.entries).toEqual({ [added.key]: added.to, [other.key]: other.to })
+  expect((await baselines.loadBaselines(mixed))?.entries).toEqual({ [chrome.key]: chrome.to, [other.key]: other.to })
   expect(await baselines.findPreviousBaselines(mixed)).toEqual([])
+})
+
+it("refuses to save an unknown browser's approval in Chrome", async () => {
+  const { commits, files } = memoryBranchFiles(scope.branch)
+  const baselines = gitBaselines(files, { folder })
+
+  await expect(baselines.updateBaselines(scope, [{ ...added, key: "button/default@typo" }])).rejects.toThrow(
+    "Invalid browser"
+  )
+  expect(commits).toHaveLength(0)
 })
 
 it("says in the commit when stories were only marked as flaky", async () => {

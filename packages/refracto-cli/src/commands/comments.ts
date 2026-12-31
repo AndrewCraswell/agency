@@ -1,6 +1,6 @@
 import { defineCommand as defineGroup } from "citty"
 import { defineCommand } from "../defineCommand.ts"
-import { PROJECT, RUN } from "./sharedArguments.ts"
+import { EXAMPLE_CAPTURE, PROJECT, RUN } from "./sharedArguments.ts"
 
 const COMMENT = {
   type: "positional",
@@ -54,7 +54,7 @@ export const comments = defineGroup({
         story: {
           type: "string",
           valueHint: "story",
-          description: "The story it is about, such as button--primary, or button--primary/dark for one mode"
+          description: `The story it is about, such as button--primary, or ${EXAMPLE_CAPTURE} for one mode`
         },
         at: AT,
         block: { type: "boolean", description: "Nobody can approve until someone resolves it" },

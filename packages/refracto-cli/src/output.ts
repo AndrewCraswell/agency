@@ -18,7 +18,7 @@ import { describeUnreachableHosts } from "@better-apps/refracto/engine/unreachab
 import { formatShare } from "@better-apps/refracto/formatShare"
 import { plural } from "@better-apps/refracto/plural"
 import { headOf, readSlices } from "@better-apps/refracto/slicedRun"
-import { describeUnchangedSince } from "@better-apps/refracto/unchangedResults"
+import { commonCommit, describeUnchangedSince } from "@better-apps/refracto/unchangedResults"
 import { colors } from "./colors.ts"
 import { listBlockingIssues } from "./issues.ts"
 
@@ -277,7 +277,7 @@ export function gatherNotes(run: RunRecord) {
 
       for (const result of slice.results) {
         if (result.unchangedSince !== undefined) {
-          since ??= result.unchangedSince
+          since = commonCommit(since, result.unchangedSince)
           skipped++
         }
 

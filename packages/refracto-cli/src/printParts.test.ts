@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises"
 import path from "node:path"
+import { captureKey, parseKey } from "@better-apps/refracto/contracts/captureMode"
 import { identifySettings } from "@better-apps/refracto/engine/captureSettings"
 import { fingerprintStories } from "@better-apps/refracto/engine/finishedFiles/fingerprintStories"
 import { saveCaptures } from "@better-apps/refracto/engine/storySelection"
@@ -7,6 +8,7 @@ import { createFakeStorybook, createFakeViteStorybook } from "@better-apps/refra
 import { NOTHING_LOADED } from "@better-apps/refracto/fixtures/nothingLoaded"
 import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import { hashBytes } from "@better-apps/refracto/hash"
+import { loadConfig } from "@better-apps/refracto/project"
 import { writeCaptures } from "@better-apps/refracto/project/capturesFile"
 import { expect, it, vi } from "vite-plus/test"
 import { createRunProject } from "./fixtures/runProject.ts"
@@ -38,16 +40,20 @@ it("counts only the stories that a run with the same flag would capture", async 
   const after = await createFakeViteStorybook(stories("after"))
   const project = await createRunProject()
   const image = hashBytes("image")
-  const keys = Object.keys(stories("")).map((id) => `${id}/default`)
+  const { modes } = await loadConfig(project.directory)
+  const mode = Object.keys(modes)[0]!
+  const keys = Object.keys(stories("")).map((id) => captureKey(id, mode))
   await project.saveBaselines(Object.fromEntries(keys.map((key) => [key, { image, violations: {} }])))
 
   const captures = saveCaptures({
     tables: { stories: new Map(), requestedFiles: new Map(), externalAnswers: new Map() },
-    run: createRun(
-      keys.map((key) =>
+    run: {
+      commit: "abc",
+      modes,
+      results: keys.map((key) =>
         createResult({
           key,
-          storyId: key.split("/")[0]!,
+          ...parseKey(key),
           outcome: {
             status: "captured",
             visual: { status: "unchanged", image, unstable: false },
@@ -56,7 +62,7 @@ it("counts only the stories that a run with the same flag would capture", async 
           }
         })
       )
-    ),
+    },
     conditions: {
       settings: await identifySettings({ accessibility: true, stabilizers: {}, timeoutMs: 30_000 }),
       environment: createRun([]).environment,

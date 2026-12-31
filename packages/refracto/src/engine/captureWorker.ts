@@ -57,8 +57,7 @@ export interface CaptureWorkerOptions {
 }
 
 export interface CaptureWorker {
-  /** Returns null for a story that only warms up the page. */
-  capture(this: void, story: PlannedStory): Promise<StoryResult | null>
+  capture(this: void, story: PlannedStory): Promise<StoryResult>
   stop(this: void): Promise<void>
 }
 
@@ -283,13 +282,6 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
       }
 
       const startedAt = performance.now()
-
-      if (!known) {
-        currentKey = `warm-up ${identity.key}`
-        await openAndCapture(identity, modes[identity.mode]!)
-
-        return null
-      }
 
       currentKey = identity.key
       const { outcome, viewport } = await captureOutcome(identity, known)

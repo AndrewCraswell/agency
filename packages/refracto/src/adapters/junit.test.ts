@@ -15,41 +15,45 @@ async function report(...results: StoryResult[]): Promise<string> {
   return readFile(await junit().write(sliceRun(run), passedSummary, await createTemporaryFolder()), "utf8")
 }
 
-it("reports a visual change and a new violation as separate failures", async () => {
-  const xml = await report(
-    createResult({
-      outcome: {
-        status: "captured",
-        content: null,
-        visual: {
-          status: "changed",
-          image: "new",
-          baseline: "old",
-          comparison: {
-            status: "different",
-            differentPixels: 12,
-            totalPixels: 100,
-            sizeChanged: false,
-            areas: [],
-            diffImage: "d"
+it.each([undefined, "7de85d5aa0c1"])(
+  "reports a visual change and a new violation as separate failures with source %s",
+  async (unchangedSince) => {
+    const xml = await report(
+      createResult({
+        unchangedSince,
+        outcome: {
+          status: "captured",
+          content: null,
+          visual: {
+            status: "changed",
+            image: "new",
+            baseline: "old",
+            comparison: {
+              status: "different",
+              differentPixels: 12,
+              totalPixels: 100,
+              sizeChanged: false,
+              areas: [],
+              diffImage: "d"
+            },
+            unstable: false
           },
-          unstable: false
-        },
-        accessibility: {
-          status: "checked",
-          reused: false,
-          strict: false,
-          violations: [{ ...contrast, isNew: true }]
+          accessibility: {
+            status: "checked",
+            reused: false,
+            strict: false,
+            violations: [{ ...contrast, isNew: true }]
+          }
         }
-      }
-    })
-  )
+      })
+    )
 
-  expect(xml).toContain('<testsuite name="Visual" tests="1" failures="1" skipped="0"')
-  expect(xml).toContain("12 of 100 pixels differ.")
-  expect(xml).toContain('<testsuite name="Accessibility" tests="1" failures="1" skipped="0"')
-  expect(xml).toContain("color-contrast (serious)")
-})
+    expect(xml).toContain('<testsuite name="Visual" tests="1" failures="1" skipped="0"')
+    expect(xml).toContain("12 of 100 pixels differ.")
+    expect(xml).toContain('<testsuite name="Accessibility" tests="1" failures="1" skipped="0"')
+    expect(xml).toContain("color-contrast (serious)")
+  }
+)
 
 it("says which new and changed stories are unstable", async () => {
   const outcome = { status: "captured", content: null, accessibility: { status: "off" } } as const

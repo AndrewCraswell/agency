@@ -79,7 +79,7 @@ export interface ChangedFile {
  */
 export function nameComponentFile(key: string): string {
   // A key starts with the story's ID.
-  const component = findComponentId(key.split("/")[0]!)
+  const component = findComponentId(parseKey(key).storyId)
 
   if (
     /^[a-z0-9_-]+$/.test(component) &&

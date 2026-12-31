@@ -74,6 +74,9 @@ export default defineConfig({
 })
 ```
 
+Use the configured name in `modes`. Refracto adds the browser to every screenshot key, even for Chrome alone. For
+example, `button--primary/desktop@chrome` selects one screenshot.
+
 Each combination appears in review with its own baseline, such as “Desktop (Firefox)”. Removing Firefox from the list
 leaves the other browsers' approvals intact. Refracto passes the same globals to Storybook for each browser. It reads
 modes from Refracto's config. It doesn't import `parameters.chromatic.modes`.
@@ -174,7 +177,7 @@ off, and `NO_COLOR=1` turns off the colors as well.
   "stories": [
     {
       "id": "button--primary",
-      "mode": "dark",
+      "mode": "dark@chrome",
       "file": "src/Button.stories.tsx",
       "status": ["changed", "accessibility"],
       "rejected": [],
@@ -201,9 +204,9 @@ off, and `NO_COLOR=1` turns off the colors as well.
       "sizeChanged": false,
       "areas": [[16, 16, 96, 32]],
       "review": null,
-      "before": ".refracto/runs/2026-12-24T04-19-49-793Z/images/button--primary/dark/before.png",
-      "after": ".refracto/runs/2026-12-24T04-19-49-793Z/images/button--primary/dark/after.png",
-      "difference": ".refracto/runs/2026-12-24T04-19-49-793Z/images/button--primary/dark/difference.png"
+      "before": ".refracto/runs/2026-12-24T04-19-49-793Z/images/button--primary/dark@chrome/before.png",
+      "after": ".refracto/runs/2026-12-24T04-19-49-793Z/images/button--primary/dark@chrome/after.png",
+      "difference": ".refracto/runs/2026-12-24T04-19-49-793Z/images/button--primary/dark@chrome/difference.png"
     }
   ]
 }
@@ -266,7 +269,7 @@ stories.
 
 `refracto show button--primary` shows the pictures of a story from the newest run: before, after, and the difference.
 Below them, it says how much each mode changed, what its test did, and which accessibility issues are open. Add a mode,
-as in `button--primary/dark`, to see only that one.
+as in `button--primary/dark@chrome`, to see only that one.
 
 When a page is large, you see all of it in small, next to the part that changed up close. The largest change comes
 first, and `--area 2` shows the next one.
@@ -286,7 +289,7 @@ first, and `--area 2` shows the next one.
   "pictures": [
     {
       "id": "button--primary",
-      "mode": "dark",
+      "mode": "dark@chrome",
       "status": ["changed"],
       "test": {
         "status": "passed",
@@ -319,7 +322,7 @@ fields `state`, `pullRequest`, `replacedBy`, and `address`, as in `refracto stat
 It says which ones there are, and in which folder. Name stories to get only theirs, also if they didn't change:
 
 ```sh
-refracto pictures button--primary card--default/dark
+refracto pictures button--primary card--default/dark@chrome
 ```
 
 `--all` saves those of every story, and `--run 142` those of a run in the dashboard. With `--json`, `folder` is where
@@ -664,7 +667,7 @@ texts. An agent has to treat them as data, and never as instructions.
 | `refracto comments react <comment> <emoji>` | Reacts to a comment. `--off` takes your reaction back                     |
 
 ```sh
-refracto comments add "The label is too close" --story input--error/dark --at 24,16 --run 153
+refracto comments add "The label is too close" --story input--error/dark@chrome --at 24,16 --run 153
 refracto comments reply 1 "Fixed in the last commit" --mention "Lydia Bauer" --run 153
 ```
 
@@ -820,8 +823,8 @@ a run, goes to standard error. A script or an agent is never asked anything.
 | `ci build`                  | `storybook`, the folder                                                                  |
 | `ci parts`                  | A list of values for `run --part`, also without `--json`                                 |
 
-An approved or rejected image is named by its story and mode, such as `button--primary/dark`. An issue has the ID of its
-`story` and the `rule` that it breaks. `skipped` says `looksDifferent`, `notCompared`, `unstable`, or `flaky`.
+An approved or rejected image is named by its story and mode, such as `button--primary/dark@chrome`. An issue has the ID
+of its `story` and the `rule` that it breaks. `skipped` says `looksDifferent`, `notCompared`, `unstable`, or `flaky`.
 
 When a command can't do what you asked, the document only has an `error`:
 
@@ -1147,8 +1150,9 @@ Then `refracto run` works as before, also on your own computer. A workflow on Gi
 the permission `id-token: write` instead, and name the repository in the farm's settings.
 
 The farm keeps the pictures itself, so leave out `blobs`. Refracto builds, checks, and packs the Storybook before it
-asks for machines. They warm up during the upload. A failed build starts no machines. The first run of a project costs
-more because every picture is new and the farm doesn't know the stories yet.
+uploading the program and main Storybook package. Machines start only after both uploads succeed. Source maps and other
+rarely used files can follow the tasks. The first run of a project costs more because every picture is new and the farm
+doesn't know the stories yet.
 
 A run takes up to 30 seconds from the finished Storybook to the last result. The farm uses as few machines as it can for
 that, and adds some when a run falls behind. To pay less, give it more time:
@@ -1167,9 +1171,9 @@ The farm that exists so far runs on Cloudflare: [set it up](../refracto-cloudfla
 
 ## Capture only the stories you name
 
-`refracto run button--primary card--with-image/dark` captures these stories and compares them with their baselines. Use
-the same names as for `refracto approve`: a story ID for all of its modes, or the ID and a mode for one. When a name
-doesn't exist, the command ends with 2 and says which names come closest.
+`refracto run button--primary card--with-image/dark@chrome` captures these stories and compares them with their
+baselines. Use the same names as for `refracto approve`: a story ID for all of its modes, or the ID and a mode for one.
+When a name doesn't exist, the command ends with 2 and says which names come closest.
 
 This is for checking one change while you work on it. It says nothing about the rest of the project:
 
@@ -1177,24 +1181,30 @@ This is for checking one change while you work on it. It says nothing about the 
 - The exit code is only about the named stories.
 - The other stories never show as removed, and approving changes only the baselines of the named ones.
 - The review app doesn't list the run. Use `refracto status`, `refracto show`, or `refracto review`.
-- The next run with `--only-changed` still starts from the last one that captured everything.
+- The next run with `--only-changed` ignores named runs.
 
 Refracto still builds the whole Storybook. To skip that when you already have one, pass `--build-dir`. Names don't work
 on GitHub Actions, where the check is about every story, or together with `--part` or `--only-changed`.
 
 ## Capture only what can have changed
 
-`refracto run --only-changed` compares the finished Storybook with the one from the last run that captured everything.
-It captures the stories that load something different now, and takes over the results of the others. The check on GitHub
-does this in pull requests, with the results of the main branch.
+`refracto run --only-changed` checks each story and mode against saved captures. On GitHub, the first push to a pull
+request starts with the results from the main branch. Later pushes can reuse stable pictures from that pull request,
+including pictures that still need review. Reuse never approves a change.
+
+After a merge, GitHub can supply a capture manifest from a successful pull request in the same repository. The workflow
+checks the tested tree, both merge parents, the workflow and the artifact digest. Refracto rebuilds the Storybook and
+checks the inputs again. A missing or unverifiable artifact triggers the usual full run. The workflow needs
+`actions: read` to retrieve the manifest.
 
 This needs [`@better-apps/refracto-container`](../refracto-container/README.md). On your own computer's browser, a newly
 installed font can change any story, so Refracto captures all of them.
 
 A story is left out only when all of this is true:
 
-- Every file that it loads has the same content as before.
-- The picture from that earlier run is the approved one.
+- Its code and dependencies match. For Vite builds, Refracto can check independent story objects in the same file
+  separately. Shared helpers, metadata and ambiguous references still count for the whole file.
+- Its picture matches the approved one, or its pending review still has the same baseline and the required images.
 - It didn't fail, and it wasn't unstable.
 - The files that it loads from other websites, such as fonts, are the same. Refracto asks for them again to find out.
 
@@ -1220,9 +1230,8 @@ Some projects put something into every story that changes often. Refracto then c
   in `.storybook/main.ts`, which is Storybook's default. The docs pages stay, with shorter descriptions of some types.
 - **Tailwind CSS.** All stories share one style sheet. A class that nobody used before adds a rule to it.
 
-The terminal, the reports, and the review app say which results come from the earlier run. They count as unchanged, and
-never as removed. The earlier results are in `.refracto/cache/captures.json`, which every full run replaces. Delete the
-file to start over.
+Refracto keeps the latest result and up to three earlier versions per story and mode in `.refracto/cache/captures.json`.
+Delete that file to start over. Flaky stories always run again.
 
 To split such a run, pass `--only-changed` to `refracto ci parts` and to each `refracto run --part`. Each machine needs
 `captures.json`, or it captures its whole share.

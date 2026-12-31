@@ -1,10 +1,15 @@
 import type { RunRecord } from "./contracts/runRecord.ts"
 import { plural } from "./plural.ts"
 
+/** An empty ID means the reused results have no single commit to credit. */
+export function commonCommit(previous: string | null | undefined, commit: string): string {
+  return previous === undefined || previous === null || previous === commit ? commit : ""
+}
+
 /** Says how many stories the run didn't capture and why, or returns null when it captured all of them. */
 export function describeUnchangedResults({ results }: Pick<RunRecord, "results">): string | null {
   const commits = results.flatMap(({ unchangedSince }) => (unchangedSince === undefined ? [] : [unchangedSince]))
-  const [commit] = commits
+  const commit = commits.reduce<string | undefined>(commonCommit, undefined)
 
   return commit === undefined ? null : describeUnchangedSince(commit, commits.length)
 }

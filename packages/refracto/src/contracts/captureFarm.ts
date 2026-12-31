@@ -1,4 +1,5 @@
 import type { BlobStore } from "./blobStore.ts"
+import type { BrowserName } from "./captureRunner.ts"
 
 /**
  * Many machines somewhere else that capture a run together. A farm only moves files and text. What the machines do is in
@@ -8,11 +9,15 @@ export interface CaptureFarm {
   name: string
   /** Where its machines find approved pictures, and save new ones. */
   images: Required<BlobStore>
-  /** Requests machines when the upload starts. They can warm up with the last run during the transfer. */
+  /** Opens a session. Machines start once the farm has the program and the main Storybook package. */
   open(request: FarmRequest): Promise<FarmSession>
 }
 
+export type BrowserCounts = Partial<Record<BrowserName, number>>
+
 export interface FarmRequest {
+  /** Planned captures by browser before the farm knows which stories changed. */
+  browserCounts?: BrowserCounts
   /** How long the run should take at most, from the finished Storybook to the last answer. */
   targetMs: number
   /** Never more than this many, even if the run then takes longer. The farm uses as few as it can. */
@@ -27,7 +32,7 @@ export interface FarmRequest {
 export interface FarmSession {
   /** How many machines it starts with. The farm changes that when it knows the tasks, and when they take longer. */
   machines: number
-  /** Resolves with what the first machine says about itself once it is ready. Rejects when no machine can start. */
+  /** Resolves with the environment once every requested browser is ready. Rejects when no machine can start. */
   waitForMachine(): Promise<string>
   /**
    * Sends what every machine needs, so that they can get ready before there is work. The files in `later` can follow after
@@ -46,6 +51,7 @@ export interface FarmSession {
 }
 
 export interface FarmTask {
+  browser?: BrowserName
   /** Stays the same from run to run. */
   name: string
   text: string

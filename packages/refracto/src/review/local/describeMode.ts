@@ -1,5 +1,5 @@
 import { upperFirst } from "es-toolkit"
-import { browserForMode, browserLabels } from "../../contracts/browserModes.ts"
+import { browserLabels, parseBrowserMode } from "../../contracts/browserModes.ts"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import type { Mode, Shot } from "../model.ts"
 
@@ -18,8 +18,8 @@ export function nameMode(id: string): string {
 }
 
 function captureName(run: RunRecord, id: string): string {
-  const name = nameMode(id.split("@")[0]!)
-  const browser = browserForMode(id)
+  const { name: mode, browser } = parseBrowserMode(id)
+  const name = nameMode(mode)
 
   if (browser === "webkit") {
     return `${name} (Safari, WebKit)`

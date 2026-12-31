@@ -90,7 +90,7 @@ function toVisualTest(result: StoryResult): TestCase {
 
   const { visual } = outcome
 
-  if (result.unchangedSince !== undefined) {
+  if (visual.status === "unchanged" && result.unchangedSince !== undefined) {
     return { ...test, ...describeSkipped(result.unchangedSince) }
   }
 

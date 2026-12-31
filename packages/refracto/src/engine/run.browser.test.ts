@@ -12,6 +12,7 @@ import { joinInMemory } from "../fixtures/parts.ts"
 import { saveFlakyMark } from "./decisions.ts"
 import { summarizeRun } from "./gate.ts"
 import type { RunPlan } from "./run.ts"
+import type { SavedCaptures } from "./storySelection.ts"
 
 /**
  * A story that looks different from one capture to the next, in the given order. The window's name is the only thing that
@@ -602,6 +603,39 @@ describe("capturing only what can have changed", () => {
     expect(requests).toBeLessThan(names.length)
     expect(summarizeRun(await project.run(build, { onlyChangedSince: captures }))).toMatchObject({ notCaptured: 6 })
   })
+
+  it("carries pending reviews and approved stories through pushes and a revert", async () => {
+    const project = await createProject()
+    const build = (text: string) => createFakeViteStorybook({ card: heading(text), button: heading("Button") })
+    const base = await project.runInFull(await build("Original"))
+    await project.acceptEverything(base.run)
+    let since: SavedCaptures = base.captures
+
+    async function push(text: string) {
+      const taken: string[] = []
+
+      const run = await project.run(await build(text), {
+        onlyChangedSince: since,
+        onResult: ({ storyId }) => taken.push(storyId),
+        onFinish: async (_run, results) => {
+          since = results!
+        }
+      })
+
+      return { taken, run }
+    }
+
+    const first = await push("Changed")
+    expect(first.taken).toEqual(["card"])
+    expect((await push("Changed")).taken).toEqual([])
+    expect((await push("Different")).taken).toEqual(["card"])
+    const reverted = await push("Changed")
+    expect(reverted.taken).toEqual([])
+    expect(summarizeRun(reverted.run)).toMatchObject({ changed: 1, notCaptured: 2, passed: false })
+    expect(imageOf(reverted.run, "card/default")).toBe(imageOf(first.run, "card/default"))
+    await project.acceptEverything(reverted.run)
+    expect(summarizeRun((await push("Changed")).run)).toMatchObject({ unchanged: 2, notCaptured: 2, passed: true })
+  }, 30000)
 
   it("finishes without a capture when nothing changed", async () => {
     const { project } = await createApprovedProject()

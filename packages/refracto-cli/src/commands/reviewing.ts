@@ -1,7 +1,7 @@
 import { CommandError } from "@better-apps/refracto/commandError"
 import { defineCommand } from "../defineCommand.ts"
 import { readCount } from "../readOption.ts"
-import { PROJECT, RUN, STORIES } from "./sharedArguments.ts"
+import { EXAMPLE_CAPTURE, PROJECT, RUN, STORIES } from "./sharedArguments.ts"
 
 /** Whether a command is about a run in the dashboard, and not about the newest one on this computer. */
 const isOtherRun = ({ run, project }: { run?: string | undefined; project?: string | undefined }) =>
@@ -65,7 +65,7 @@ export const show = defineCommand({
     story: {
       type: "positional",
       required: true,
-      description: "A story ID, or one with a mode, such as button--primary/dark"
+      description: `A story ID, or one with a mode, such as ${EXAMPLE_CAPTURE}`
     },
     area: { type: "string", valueHint: "number", description: "In a large picture, show another part that changed" },
     run: RUN,

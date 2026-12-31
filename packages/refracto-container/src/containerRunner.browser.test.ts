@@ -1,4 +1,5 @@
 import { testCaptureRunner } from "@better-apps/refracto/contract-tests/captureRunnerContract"
+import { browserModes } from "@better-apps/refracto/contracts/browserModes"
 import { createProject } from "@better-apps/refracto/fixtures/fakeProject"
 import { chromium, type Browser } from "playwright"
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test"
@@ -11,7 +12,7 @@ it("captures all four browsers in one run and keeps approvals when the browser l
   const project = await createProject()
   const runner = containerRunner()
   const desktop = { viewport: { width: 360, height: 240 } }
-  const modes = { desktop, "desktop@firefox": desktop, "desktop@safari": desktop, "desktop@edge": desktop }
+  const modes = browserModes({ desktop }, ["chrome", "firefox", "safari", "edge"])
 
   const stories = {
     button: `
@@ -30,7 +31,7 @@ it("captures all four browsers in one run and keeps approvals when the browser l
       .slice(0, 4)
       .map(({ mode, outcome }) => [mode, outcome.status === "captured" ? outcome.content?.[2] : outcome])
   ).toEqual([
-    ["desktop", 40],
+    ["desktop@chrome", 40],
     ["desktop@edge", 30],
     ["desktop@firefox", 20],
     ["desktop@safari", 50]
@@ -40,7 +41,7 @@ it("captures all four browsers in one run and keeps approvals when the browser l
 
   const next = await project.run(
     { ...stories, second: stories.button },
-    { runner, modes: { desktop, "desktop@firefox": desktop } }
+    { runner, modes: browserModes({ desktop }, ["chrome", "firefox"]) }
   )
 
   expect(next.environment.browsers).toEqual(first.environment.browsers?.slice(0, 2))

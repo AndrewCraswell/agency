@@ -17,7 +17,10 @@ import { takeApart } from "./takeApart.ts"
  */
 
 const indexSchema = z.object({
-  entries: z.record(z.string(), z.looseObject({ id: z.string(), type: z.string(), importPath: z.string() }))
+  entries: z.record(
+    z.string(),
+    z.looseObject({ id: z.string(), type: z.string(), importPath: z.string(), exportName: z.string().optional() })
+  )
 })
 
 /**
@@ -103,13 +106,47 @@ async function fingerprintPage(buildDir: string, page: string): Promise<Fingerpr
 
   const importPaths = new Map(entries.map(({ id, importPath }) => [id, importPath]))
 
+  const stories = entries.filter(({ type }) => type === "story")
+  const perStory = new Map<string, string>()
+
+  if (storybook.splitStories) {
+    for (const [file, group] of Map.groupBy(stories, (entry) => entry.importPath)) {
+      const names = new Set(group.flatMap(({ exportName }) => (exportName ? [exportName] : [])))
+
+      if (names.size !== group.length) {
+        continue
+      }
+
+      const split = storybook.splitStories(file, names)
+
+      if (!split || shared.numbers.has(split.module)) {
+        continue
+      }
+
+      const { module, hashes } = split
+
+      const { hash } = followPieces(
+        [storybook.storyFiles.get(file)!],
+        (name) => (name === module ? { ...loadForStory(name), hash: split.shared } : loadForStory(name)),
+        known
+      )
+
+      for (const entry of group) {
+        if (entry.exportName) {
+          perStory.set(entry.id, hashBytes(JSON.stringify([hash, hashes.get(entry.exportName)])))
+        }
+      }
+    }
+  }
+
   return {
     fingerprints: {
       shared: everyStory,
       stories: new Map(
-        entries
-          .filter(({ type }) => type === "story")
-          .map((entry) => [entry.id, hashBytes(JSON.stringify([everyStory, own.get(entry.importPath)!.hash, entry]))])
+        stories.map((entry) => [
+          entry.id,
+          hashBytes(JSON.stringify([everyStory, perStory.get(entry.id) ?? own.get(entry.importPath)!.hash, entry]))
+        ])
       ),
       // The page asks for the index, but it only uses the story's own entry.
       covers: (file) => covered.has(file),
