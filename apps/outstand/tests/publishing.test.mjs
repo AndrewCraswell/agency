@@ -73,6 +73,41 @@ await test("each editor votes once on the current step and only the affected ste
   assert.deepEqual(reminderRecipients(partial, data), [c])
 })
 
+await test("a contributor resubmitting unchanged copy needs a fresh final vote while an editor can retain both", () => {
+  const { data, id, post } = studio()
+  const steps = [a, b].map((email, index) => ({ ...newStep(index + 1), scope: "Copy", editors: email }))
+  data.preferences[id + "approvalSteps"] = JSON.stringify(steps)
+  data.preferences[id + "Approval workflow"] = "In order"
+  data.preferences[id + "When someone requests changes"] = "Restart at affected step"
+  const first = requestReview(data, { ...post, format: "Social", asset: "original", clientReview: ["LinkedIn"] }, now)
+  const approved = approveInternally(data, approveInternally(data, first, now, a), now, b)
+  const returned = { ...approved, status: "Changes requested" }
+  data.posts = [returned]
+
+  const resubmit = (contributor) =>
+    savePost(structuredClone(data), { ...returned, asset: "replacement", status: "In review" }, contributor)
+
+  const contribution = resubmit(true)
+  const editor = resubmit(false)
+
+  const check = (next, access) =>
+    reviewChangeError(data, returned, next, +now, { role: "Member", workspaceId: id, access }, c)
+
+  assert.equal(contribution.status, "In review")
+  assert.deepEqual(
+    contribution.steps.map((step) => step.votes),
+    [[a], []]
+  )
+  assert.deepEqual(reminderRecipients(contribution, data), [b])
+  assert.equal(check(contribution, "Contributor"), "")
+  assert.equal(approveInternally(data, contribution, now, b).status, "Approved")
+  assert.equal(editor.status, "Approved")
+  assert.deepEqual(editor.clientReview, ["LinkedIn"])
+  assert.equal(check(editor, "Editor"), "")
+  assert.ok(check(editor, "Contributor"))
+  assert.ok(check({ ...editor, body: "Changed copy" }, "Editor"))
+})
+
 await test("immediate publishing checks the reviewed version, paused workspace, destinations and article blog", () => {
   const { data, id, post } = studio()
   const issue = (p) => publicationIssue(data, p, +now)

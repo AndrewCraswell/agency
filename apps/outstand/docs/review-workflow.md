@@ -14,7 +14,7 @@ Choose how many people must approve each channel. **Everyone listed** uses the r
 
 Select **In order**. Name up to six steps in the order they should run. Enter the email addresses of editors with access to this workspace. Choose **Anyone**, **Two editors** or **Everyone** for each step. A blank list with **Anyone** allows any eligible editor. Listing an address does not grant access. Only a named editor who still owes a vote can approve a restricted step. The client sees the post after the required internal votes.
 
-Choose **Copy**, **Media** or **All content** for each step. With **Restart at affected step**, resubmitting a change request preserves completed steps up to the first incomplete step, changed rule or affected part of the post. That step and all later steps need fresh decisions. For example, a new image can keep a completed copy check when media review comes second.
+Choose **Copy**, **Media** or **All content** for each step. With **Restart at affected step**, resubmitting a change request preserves completed steps up to the first incomplete step, changed rule or affected part of the post. That step and all later steps need fresh decisions. For example, a new image can keep a completed copy check when media review comes second. If a contributor resubmits a post and all completed steps still apply, the last internal step runs again so an editor checks the new version.
 
 Set **Internal reminder** for editors and **Remind after** for clients. The local worker prepares reminders for named reviewers who still owe a decision on the active step. It checks the round, step and recipient again before adding a message to the test inbox. **Never** disables automatic reminders for that stage. No external email is sent.
 

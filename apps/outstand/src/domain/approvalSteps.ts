@@ -140,7 +140,7 @@ function content(p: Post, scope: Step["scope"]) {
   ])
 }
 
-export function reviewSteps(w: Organization, p: Post, old?: Post): Progress | undefined {
+export function reviewSteps(w: Organization, p: Post, old?: Post, contributor = false): Progress | undefined {
   const key = p.workspaceId
 
   if (p.skipInternalReview || (w.preferences[key + "Approval workflow"] ?? "In order") !== "In order") {
@@ -160,6 +160,7 @@ export function reviewSteps(w: Organization, p: Post, old?: Post): Progress | un
     const prior = old?.steps?.[index]
 
     if (
+      (contributor && index === list.length - 1) ||
       !prior ||
       !old ||
       prior.votes.length < minimum(prior) ||
@@ -213,7 +214,7 @@ export function stepError(w: Organization, old: Post | undefined, p: Post, actor
       return failed
     }
   } else if (starting && p.reviewRound) {
-    if (JSON.stringify(reviewSteps(w, p, old)) !== JSON.stringify(p.steps)) {
+    if (JSON.stringify(reviewSteps(w, p, old, actor?.access === "Contributor")) !== JSON.stringify(p.steps)) {
       return failed
     }
   } else if (p.steps || ((ready || review) && !p.reviewRound && reviewSteps(w, p))) {

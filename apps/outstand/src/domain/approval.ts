@@ -125,7 +125,8 @@ export function reviewChangeError(
     ["Approved", "Scheduled"].includes(post.status)
   ) {
     const workflow = w.preferences[post.workspaceId + "Approval workflow"]
-    const direct = workflow === "Off" || (starting && workflow === "One step" && post.clientReview?.length)
+    const retained = starting && actor.access === "Editor" && post.steps?.length && !activeStep(post)
+    const direct = retained || workflow === "Off" || (starting && workflow === "One step" && post.clientReview?.length)
 
     if (!direct && (!previous || ["Draft", "Changes requested"].includes(previous.status))) {
       return "Send this post for internal review before approving it."
@@ -348,7 +349,7 @@ export function requestReview(w: Organization, post: Post, now: Date, contributo
       post.scheduleAfterApproval ?? w.preferences[post.workspaceId + "Schedule after approval"] === "yes"
   }
 
-  next.steps = reviewSteps(w, next, previous)
+  next.steps = reviewSteps(w, next, previous, contributor)
 
   if (next.steps && !activeStep(next) && !contributor) {
     return approveInternally(w, next, now)
