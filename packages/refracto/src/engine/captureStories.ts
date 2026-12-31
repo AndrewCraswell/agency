@@ -83,9 +83,10 @@ export async function captureStories(options: CaptureStoriesOptions): Promise<vo
             const stepTimes = clock.take()
 
             if (result) {
+              const { key } = result
               onCaptured({
                 result,
-                readTrace: () => trace.read(result.key),
+                readTrace: () => trace.read(key),
                 requestedFiles: site.takeRequestedFiles(),
                 stepTimes
               })

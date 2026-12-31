@@ -4,7 +4,14 @@ import type { StoryOutcome, StoryResult } from "../contracts/runRecord.ts"
 import type { StoryFingerprints } from "../contracts/storyFingerprints.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { planCaptures } from "./capturePlan.ts"
-import { joinSavedCaptures, saveCaptures, selectStories, takeOverResult, type SavedCaptures } from "./storySelection.ts"
+import {
+  hashFile,
+  joinSavedCaptures,
+  saveCaptures,
+  selectStories,
+  takeOverResult,
+  type SavedCaptures
+} from "./storySelection.ts"
 import { createTraceLog, type StoryTrace } from "./storyTrace.ts"
 
 const { environment, modes } = createRun([])
@@ -71,7 +78,7 @@ function save(results: readonly StoryResult[], stories: Record<string, string>):
     run: { ...createRun(results), commit: "abc" },
     conditions,
     fingerprints: fingerprintsOf(stories),
-    requestedFiles,
+    requestedFiles: new Map([...requestedFiles].map(([file, bytes]) => [file, hashFile(bytes)])),
     traces: traceStories(results)
   })
 
@@ -250,7 +257,7 @@ describe("saveCaptures", () => {
         run: createRun(results),
         conditions,
         fingerprints: { ...fingerprintsOf(before), expects: (_storyId, file) => file !== "worker.js" },
-        requestedFiles: new Map([["worker.js", bytes("work()")]]),
+        requestedFiles: new Map([["worker.js", hashFile(bytes("work()"))]]),
         traces
       })
 

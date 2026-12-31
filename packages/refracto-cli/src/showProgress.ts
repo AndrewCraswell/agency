@@ -3,7 +3,7 @@ import type { Progress } from "./openProject.ts"
 import { findTextStream, formatSeconds, print, printRun } from "./output.ts"
 
 /** Shows what happens while Refracto works. Returns what to call for each step. */
-export function showProgress(): (progress: Progress) => void {
+export function showProgress(): (progress: Progress) => void | Promise<void> {
   const count = createCount()
 
   return (progress) => {

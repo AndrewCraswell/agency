@@ -3,6 +3,7 @@ import { localFolder } from "@better-apps/refracto/adapters/localFolder"
 import { summarizeRun } from "@better-apps/refracto/engine/gate"
 import { newStory } from "@better-apps/refracto/fixtures/newStories"
 import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
+import { sliceRun } from "@better-apps/refracto/slicedRun"
 import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import { fullTerminal, otherTerminals } from "./fixtures/terminals.ts"
 import { showRun } from "./showRun.ts"
@@ -102,7 +103,13 @@ it("shows how far a run is, and then only its result", async () => {
   expect(read()).toMatch(/\n +\S.* card\n/)
   expect(read()).not.toContain("button--primary")
 
-  report({ type: "reported", run, summary: summarizeRun(run), files: [] })
+  await report({
+    type: "reported",
+    run: sliceRun(run),
+    blobs: localFolder("unused"),
+    summary: summarizeRun(run),
+    files: []
+  })
 
   expect(read()).toMatch(/^\n +.*Contoso web UI +user\/lydia\/buttons\n\n.*2 pictures of 2 stories/)
   expect(read()).toContain("refracto review")

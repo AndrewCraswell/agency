@@ -15,15 +15,7 @@ export function isAgreedChange(outcome: StoryOutcome): outcome is ChangedOutcome
  * Marks each changed story that an earlier run found unstable with the baseline it still has. `earlier` holds the saved
  * runs, newest first.
  */
-export async function markKnownUnstable(
-  results: readonly StoryResult[],
-  earlier: readonly SlicedRun[]
-): Promise<StoryResult[]> {
-  /** The baselines that matter. The earlier runs can have far more. */
-  const wanted = new Set(
-    results.flatMap(({ key, outcome }) => (isAgreedChange(outcome) ? [`${key} ${outcome.visual.baseline}`] : []))
-  )
-
+export async function findKnownUnstable(wanted: ReadonlySet<string>, earlier: readonly SlicedRun[]) {
   const runIds = new Map<string, string>()
 
   // One after the other, so that only a part of one run is in memory.
@@ -40,14 +32,14 @@ export async function markKnownUnstable(
     }
   }
 
-  return results.map((result) => {
+  return (result: StoryResult): StoryResult => {
     const { key, outcome } = result
     const unstableInRun = isAgreedChange(outcome) ? runIds.get(`${key} ${outcome.visual.baseline}`) : undefined
 
     return isAgreedChange(outcome) && unstableInRun
       ? { ...result, outcome: { ...outcome, visual: { ...outcome.visual, unstable: true, unstableInRun } } }
       : result
-  })
+  }
 }
 
 /** Lists the images that a story didn't reliably match. Any of them can be the baseline of a later run. */

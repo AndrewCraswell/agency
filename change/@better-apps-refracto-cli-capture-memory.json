@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Print runs, merged parts and local status in batches while preserving story order in JSON. Update the project package together with the CLI",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

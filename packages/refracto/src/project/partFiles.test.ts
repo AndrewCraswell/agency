@@ -7,6 +7,7 @@ import { writeBlob } from "../engine/blobs.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { hashBytes } from "../hash.ts"
+import { sliceRun } from "../slicedRun.ts"
 import { collectImages, deleteParts, openParts, startPart } from "./partFiles.ts"
 
 const bytes = (text: string) => new TextEncoder().encode(text)
@@ -57,7 +58,7 @@ it("carries the results, the new images, and the approved ones to compare them w
     }
   } as const
 
-  await part.save(run, ["button--primary/default"], captures)
+  await part.save(sliceRun(run), ["button--primary/default"], captures)
 
   const other = localFolder(path.join(await createTemporaryFolder(), "images"))
   const [opened] = await openParts(dataDir, { withCaptures: true })
@@ -95,7 +96,7 @@ it("carries the small copies of new images, but doesn't trust any other", async 
   await part.blobs.previews?.write(added!, preview)
   await part.blobs.previews?.write(page!, bytes("<script>alert(1)</script>"))
   await part.blobs.previews?.write(known!, preview)
-  await part.save(createRun([]), [], null)
+  await part.save(sliceRun(createRun([])), [], null)
 
   const other = localFolder(path.join(await createTemporaryFolder(), "images"))
   await writeBlob(other, bytes("known"))
@@ -114,7 +115,7 @@ it("measures only what a run saves, and not the plan of each machine", async () 
 
   for (const index of [1, 2]) {
     const part = await startPart(dataDir, { index, count: 2 }, blobs)
-    await part.save(run, ["planned".repeat(1000)], null)
+    await part.save(sliceRun(run), ["planned".repeat(1000)], null)
   }
 
   const { length } = JSON.stringify(run)
@@ -126,7 +127,7 @@ it("names the file and the value when it can't use a part", async () => {
   const dataDir = await createTemporaryFolder()
   const blobs = localFolder(path.join(dataDir, "images"))
   const part = await startPart(dataDir, { index: 1, count: 1 }, blobs)
-  await part.save({ ...createRun([]), startedAt: "yesterday" }, [], null)
+  await part.save(sliceRun({ ...createRun([]), startedAt: "yesterday" }), [], null)
 
   await expect(openParts(dataDir)).rejects.toThrow(/part\.json[^]*run\.startedAt/)
 })
@@ -135,7 +136,7 @@ it("doesn't let a damaged image take the name of a good one", async () => {
   const dataDir = await createTemporaryFolder()
   const blobs = localFolder(path.join(dataDir, "images"))
   const part = await startPart(dataDir, { index: 1, count: 1 }, blobs)
-  await part.save(createRun([]), [], null)
+  await part.save(sliceRun(createRun([])), [], null)
   const name = hashBytes("good")
   await writeFile(path.join(dataDir, "parts", "1-of-1", `${name}.png`), "damaged")
   await collectImages(dataDir, blobs)

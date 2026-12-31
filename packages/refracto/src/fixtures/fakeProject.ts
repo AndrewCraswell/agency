@@ -10,6 +10,7 @@ import type { RunRecord, StoryOutcome } from "../contracts/runRecord.ts"
 import { applyDecisions } from "../engine/decisions.ts"
 import { runStorybook, type RunOptions } from "../engine/run.ts"
 import type { SavedCaptures } from "../engine/storySelection.ts"
+import { joinRun } from "../slicedRun.ts"
 import { createFakeStorybook } from "./fakeStorybook.ts"
 import { createTemporaryFolder } from "./temporaryFolder.ts"
 
@@ -64,11 +65,11 @@ export async function createProject() {
           | "stabilizers"
           | "timeoutMs"
           | "workers"
-          | "onFinish"
           | "onResult"
           | "onStart"
         >
       > & {
+        onFinish?(run: RunRecord, captures: SavedCaptures | null): Promise<void>
         onClose?(this: void): void
       } = {}
     ) {
@@ -89,7 +90,13 @@ export async function createProject() {
         runner: watchClosing(sharedBrowser, onClose),
         blobs: localFolder(path.join(directory, "images")),
         records,
-        ...options
+        ...options,
+        async onFinish(slices, captures) {
+          const run = await joinRun(slices)
+          await options.onFinish?.(run, captures)
+
+          return run
+        }
       })
     },
     /** Captures every story, and returns the run together with what it keeps for later ones. */

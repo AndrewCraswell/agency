@@ -11,7 +11,7 @@ export type { Progress, ResolvedConfig } from "@better-apps/refracto/project"
 const ENTRY = "@better-apps/refracto/project"
 
 /** The version of `ENTRY` that this command line works with. Refracto says there when it has to change. */
-const PROJECT_API = 2
+const PROJECT_API = 3
 
 /**
  * Loads the Refracto that the project has installed. It captures and compares, so everyone who works on the project gets the

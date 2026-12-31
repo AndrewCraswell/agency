@@ -3,7 +3,7 @@ import type { StoryResult, VisualResult } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { sliceByStory } from "../fixtures/memoryRecords.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
-import { markKnownUnstable } from "./knownUnstable.ts"
+import { findKnownUnstable } from "./knownUnstable.ts"
 
 const comparison = { status: "unavailable" } as const
 
@@ -34,7 +34,8 @@ it.each<[string, VisualResult]>([
   ]
 ])("marks a change when an unstable capture %s", async (_name, visual) => {
   const earlier = [savedRun("newest", visual), savedRun("older", visual)]
-  const [marked] = await markKnownUnstable([resultWith(change)], earlier)
+  const mark = await findKnownUnstable(new Set(["input/phone no ring"]), earlier)
+  const marked = mark(resultWith(change))
 
   expect(marked).toEqual(resultWith({ ...change, unstable: true, unstableInRun: "newest" }))
 })
@@ -53,5 +54,6 @@ it.each<[string, SlicedRun]>([
     savedRun("earlier", { status: "unchanged", image: "no ring", unstable: true }, "input/desktop")
   ]
 ])("leaves a change alone when %s", async (_name, earlier) => {
-  expect(await markKnownUnstable([resultWith(change)], [earlier])).toEqual([resultWith(change)])
+  const mark = await findKnownUnstable(new Set(["input/phone no ring"]), [earlier])
+  expect(mark(resultWith(change))).toEqual(resultWith(change))
 })

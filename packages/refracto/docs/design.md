@@ -527,8 +527,13 @@ and writes one sorted file to disk. Only a run that passed those checks is saved
 the summary all come from that file, a few hundred results at a time. A summary counts every story to review, but only names
 the 100 most urgent ones. The comment on a pull request shows 23 of them at most.
 
-`refracto ci merge` still has the whole run in memory at the end, because it prints what changed. It also joins what each
-machine keeps for `--only-changed`.
+During capture, each result goes into a small buffer. When it fills, Refracto writes the contents to a private temporary
+file. It sorts the locations by key so that the modes of a story stay together when saving, reporting and writing a part.
+The plan, baselines, file traces and what each machine keeps for `--only-changed` still grow with the project.
+
+`refracto run`, `refracto ci merge` and local `refracto status` read the results in slices. The CLI keeps counts and short
+lists for logs. For JSON and long status lists it sorts file locations, so a failure on the last page still appears first.
+It removes the temporary files when the command finishes or reports an error.
 
 Keeping the small baseline files in git gives each branch its own baselines, and merging a branch merges its approvals. Two
 branches conflict only when they change the same story of a component or neighboring lines. An approval reads and writes the
@@ -985,7 +990,7 @@ commit they belong to, and every run gets a new ID, so none can replace another.
 refuses approvals, links that run code, and values it doesn't know, such as a new status. One bad value could otherwise keep
 the dashboard from showing any run. It drops fields that it doesn't know, so a pull request that adds one to the results can
 still be reviewed. The dashboard shows the new field's data once that pull request is merged. A run of more than
-1,000,000 characters is refused too, while capture and the CLI still assemble whole runs. That is
+1,000,000 characters is refused too, by the limit for runs from forks. That is
 enough for about 1,250 stories. What the parts only have for joining them doesn't count. A fork's Storybook is code and not data, so it
 [isn't published](#publishing-the-storybook).
 

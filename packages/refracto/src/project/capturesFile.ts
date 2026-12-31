@@ -9,7 +9,7 @@ const fileIn = (dataDir: string) => path.join(dataDir, "cache", "captures.json")
 
 /** Keeps what the last full run captured, for `--only-changed`. */
 export function writeCaptures(dataDir: string, captures: SavedCaptures): Promise<void> {
-  return writeFileSafely(fileIn(dataDir), `${JSON.stringify(captures)}\n`)
+  return writeFileSafely(fileIn(dataDir), encodeCaptures(captures))
 }
 
 /** Returns null when there are none, or when another version of Refracto wrote them. Every story is captured then. */
@@ -25,4 +25,31 @@ export async function readCaptures(dataDir: string): Promise<SavedCaptures | nul
   } catch {
     return null
   }
+}
+
+/** Write the cache a few stories at a time, even when it travels inside a part. */
+export async function* encodeCaptures(captures: SavedCaptures | null) {
+  if (!captures) {
+    yield "null"
+
+    return
+  }
+
+  const { stories, ...shared } = captures
+  let chunk = JSON.stringify(shared).slice(0, -1) + ',"stories":{'
+  let separator = ""
+
+  for (const key in stories) {
+    if (Object.hasOwn(stories, key)) {
+      chunk += separator + JSON.stringify(key) + ":" + JSON.stringify(stories[key])
+      separator = ","
+
+      if (chunk.length >= 65536) {
+        yield chunk
+        chunk = ""
+      }
+    }
+  }
+
+  yield chunk + "}}"
 }

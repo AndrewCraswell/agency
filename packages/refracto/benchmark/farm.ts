@@ -15,6 +15,7 @@ import { CAPTURE_STEPS } from "../src/engine/stepTimes.ts"
 import type { SavedCaptures } from "../src/engine/storySelection.ts"
 import { farmAt } from "../src/farm/farmAt.ts"
 import { readMachineProgram } from "../src/farm/machineProgram.ts"
+import { joinRun } from "../src/slicedRun.ts"
 
 /*
  * Times a run on a farm, and shows what it waited for. Compares with this project's approved pictures.
@@ -119,12 +120,14 @@ const run = await runStorybook({
       console.warn(`Captures all ${total}, because ${reason}`)
     }
   },
-  async onFinish(_run, captures) {
+  async onFinish(slices, captures) {
     // Runs with `--changed` have made-up changes, so the next one can't compare with them.
     if (captures && !values.changed) {
       await mkdir(path.dirname(capturesFile), { recursive: true })
       await writeFile(capturesFile, JSON.stringify(captures))
     }
+
+    return joinRun(slices)
   }
 })
 

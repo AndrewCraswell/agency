@@ -1,14 +1,14 @@
 import path from "node:path"
-import type { StoryResult } from "../contracts/runRecord.ts"
 import { AXE_PATH, createFileCache } from "./accessibility.ts"
 import { readAxe } from "./axeFile.ts"
 import { openSession } from "./browserSession.ts"
 import type { CaptureCrew } from "./captureCrew.ts"
-import { captureStories, type CapturedStory } from "./captureStories.ts"
+import { captureStories } from "./captureStories.ts"
 import { prepareStabilizers } from "./pageStabilizers.ts"
 import { takeInTurn } from "./queue.ts"
 import type { RunOptions } from "./run.ts"
 import { readSiteFile, serveSite } from "./siteServer.ts"
+import type { StoryTrace } from "./storyTrace.ts"
 
 export type LocalCrewOptions = Pick<
   RunOptions,
@@ -37,7 +37,8 @@ export async function openLocalCrew(options: LocalCrewOptions): Promise<CaptureC
     countWorkers,
     async capture(certain, { onResult, rest }) {
       const stories = [...certain, ...((await rest) ?? [])]
-      const captured: CapturedStory[] = []
+      const traces = new Map<string, () => StoryTrace>()
+      const requestedFiles = new Set<string>()
       const readFile = (file: string) => readSiteFile(buildDir, file)
       const site = await serveSite(readFile, options.accessibility ? { [AXE_PATH]: axe.source } : {})
 
@@ -61,17 +62,24 @@ export async function openLocalCrew(options: LocalCrewOptions): Promise<CaptureC
         blobs,
         workers: countWorkers(stories.length),
         next: takeInTurn(stories),
-        onCaptured(story) {
-          captured.push(story)
-          onResult?.(story.result)
+        onCaptured({ result, readTrace, requestedFiles: files }) {
+          traces.set(result.key, readTrace)
+
+          for (const file of files) {
+            requestedFiles.add(file)
+          }
+
+          onResult?.(result)
         }
       }).finally(() => site.close())
 
-      return {
-        results: captured.map(({ result }): StoryResult => result),
-        traces: new Map(captured.map(({ result, readTrace }) => [result.key, readTrace()])),
-        requestedFiles: new Set(captured.flatMap(({ requestedFiles }) => requestedFiles))
+      const captured = new Map<string, StoryTrace>()
+
+      for (const [key, read] of traces) {
+        captured.set(key, read())
       }
+
+      return { traces: captured, requestedFiles }
     },
     close: () => session.close()
   }

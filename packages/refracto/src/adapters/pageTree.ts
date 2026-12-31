@@ -3,15 +3,13 @@ import { compressText, decompressText } from "../compressedText.ts"
 import type { ObjectStore } from "../contracts/objectStore.ts"
 import type { Tally } from "../contracts/runLines.ts"
 import { hashBytes } from "../hash.ts"
+import { mapAhead, PAGES_AT_ONCE } from "../mapAhead.ts"
 import { joinTallies, NO_TALLY } from "../storyTally.ts"
 
 const PAGES = "run-slices/"
 
 /** How many pages one index names. Two levels are then enough for millions of results. */
 const MOST_ENTRIES = 100
-
-/** A Worker has six connections, and more pages on their way would only take up memory. */
-const PAGES_AT_ONCE = 6
 
 /** Names a page of a sorted list. */
 export interface PageRef {
@@ -202,28 +200,4 @@ export function pagesIn(objects: ObjectStore, join: (tallies: readonly Tally[]) 
   }
 
   return { read, write, list, change, nameList, findList, compare, startList }
-}
-
-/** Works on a few items at the same time, and returns the results in the order of the items. */
-export async function* mapAhead<Item, Result>(
-  items: AsyncIterable<Item>,
-  map: (item: Item) => Promise<Result>,
-  mostAtOnce = PAGES_AT_ONCE
-): AsyncGenerator<Result, void> {
-  const started: Promise<Result>[] = []
-
-  for await (const item of items) {
-    const result = map(item)
-    // Whoever waits for the result gets the failure. Nobody does when an earlier one fails.
-    result.catch(() => undefined)
-    started.push(result)
-
-    if (started.length === mostAtOnce) {
-      yield await started.shift()!
-    }
-  }
-
-  while (started.length > 0) {
-    yield await started.shift()!
-  }
 }

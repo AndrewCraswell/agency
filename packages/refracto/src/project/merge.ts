@@ -1,11 +1,11 @@
 import { findCiProvider } from "../adapters/ciProviders.ts"
-import { mapAhead } from "../adapters/pageTree.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { measurePictures } from "../engine/measurePictures.ts"
 import { createRunId, type OpenedPart } from "../engine/runParts.ts"
 import { joinSavedCaptures } from "../engine/storySelection.ts"
-import { headOf, joinRun } from "../slicedRun.ts"
+import { mapAhead } from "../mapAhead.ts"
+import { headOf } from "../slicedRun.ts"
 import { writeCaptures } from "./capturesFile.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR } from "./dataDir.ts"
@@ -16,9 +16,7 @@ import { reportRun } from "./reportRun.ts"
 import { addUnstableRun } from "./unstableRuns.ts"
 
 interface MergedRun {
-  config: ResolvedConfig
   passed: boolean
-  run: RunRecord
 }
 
 /** Joins the parts of a run and reports the result. */
@@ -42,12 +40,10 @@ export async function merge(report: ReportProgress): Promise<MergedRun> {
   }
 
   const reported = await reportRun(slices, config.reporters, ci)
-  // The command line lists what changed, so it still needs all of it.
-  const run = await joinRun(slices)
+  await report({ type: "reported", run: slices, blobs: config.blobs, ...reported })
   await deleteParts(DATA_DIR)
-  report({ type: "reported", run, ...reported })
 
-  return { config, passed: reported.summary.passed, run }
+  return { passed: reported.summary.passed }
 }
 
 /**

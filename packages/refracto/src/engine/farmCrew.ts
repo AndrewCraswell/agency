@@ -122,7 +122,6 @@ export async function openFarmCrew(farm: FarmSession, options: FarmCrewOptions):
     rendererId,
     countWorkers: (stories) => Math.min(farm.machines * workers, stories),
     async capture(stories, { onResult, rest }) {
-      const results: StoryResult[] = []
       const traces = new Map<string, StoryTrace>()
       const requestedFiles = new Set<string>()
       const answers = await farm.share(createTasks(stories), rest && rest.then(createTasks))
@@ -131,13 +130,12 @@ export async function openFarmCrew(farm: FarmSession, options: FarmCrewOptions):
 
       for await (const text of answers) {
         const answer: MachineAnswer = JSON.parse(text)
-        results.push(answer.result)
         traces.set(answer.result.key, { ...answer.trace, files: fileNames.restore(answer.trace.files) })
         fileNames.restore(answer.requestedFiles).forEach((file) => requestedFiles.add(file))
         onResult?.(answer.result)
       }
 
-      return { results, traces, requestedFiles }
+      return { traces, requestedFiles }
     },
     close: () => farm.close()
   }

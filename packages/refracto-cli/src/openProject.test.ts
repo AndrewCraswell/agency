@@ -5,7 +5,7 @@ import { expect, it, onTestFinished } from "vite-plus/test"
 import { openProject } from "./openProject.ts"
 
 /** The version that this command line works with. */
-const FITTING = 2
+const FITTING = 3
 
 /** Goes to a new project. With `exports`, it has its own Refracto. */
 async function enterProject(exports?: Record<string, string>, version = FITTING) {

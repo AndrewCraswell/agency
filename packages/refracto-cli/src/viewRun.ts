@@ -55,10 +55,11 @@ export function viewRun({ results }: Pick<RunRecord, "results">): RunView {
     return modes.some(isOpen) ? [viewStory(modes, states)] : []
   })
 
-  return {
-    counts,
-    open: sortBy(open, [({ story }) => STATE_ORDER.indexOf(story.states[0]!), ({ story }) => -(story.share ?? 0)])
-  }
+  return { counts, open: orderStories(open) }
+}
+
+export function orderStories(open: StoryInRun[]): StoryInRun[] {
+  return sortBy(open, [({ story }) => STATE_ORDER.indexOf(story.states[0]!), ({ story }) => -(story.share ?? 0)])
 }
 
 /** Adds the pictures of the first stories. */

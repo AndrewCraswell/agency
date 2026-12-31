@@ -1,7 +1,8 @@
 import path from "node:path"
 import type { RunSummary } from "@better-apps/refracto/contracts/reporter"
 import type { ImageComparison, RunRecord, StoryResult, VisualResult } from "@better-apps/refracto/contracts/runRecord"
-import { describeEnvironmentChange } from "@better-apps/refracto/engine/environmentChange"
+import type { SlicedRun } from "@better-apps/refracto/contracts/slicedRun"
+import { gatherEnvironmentChange } from "@better-apps/refracto/engine/environmentChange"
 import {
   hasFailedAccessibility,
   hasKnownFailure,
@@ -16,7 +17,8 @@ import { isOnMain } from "@better-apps/refracto/engine/mainBranch"
 import { describeUnreachableHosts } from "@better-apps/refracto/engine/unreachableHosts"
 import { formatShare } from "@better-apps/refracto/formatShare"
 import { plural } from "@better-apps/refracto/plural"
-import { describeUnchangedResults } from "@better-apps/refracto/unchangedResults"
+import { headOf, readSlices } from "@better-apps/refracto/slicedRun"
+import { describeUnchangedSince } from "@better-apps/refracto/unchangedResults"
 import { colors } from "./colors.ts"
 import { listBlockingIssues } from "./issues.ts"
 
@@ -113,66 +115,101 @@ export function describeAccessibility(result: StoryResult): string | null {
     .join(", ")
 }
 
-export function printRun(run: RunRecord, summary: RunSummary, reportFiles: readonly string[]): void {
-  const captured = run.results.flatMap((result) =>
-    result.outcome.status === "captured" ? [{ result, ...result.outcome }] : []
-  )
+function shortList() {
+  const items: string[] = []
+  let total = 0
 
-  const environmentChange = describeEnvironmentChange(run)
-
-  if (environmentChange) {
-    print(`\n${environmentChange}`)
+  return {
+    add(more: readonly string[]) {
+      total += more.length
+      items.push(...more.slice(0, LIST_LIMIT - items.length))
+    },
+    get total() {
+      return total
+    },
+    items,
+    print(heading: string, rest?: { items: string[]; total: number }) {
+      printList(heading, [...items, ...(rest?.items ?? [])], total + (rest?.total ?? 0))
+    }
   }
+}
 
-  printList(colors.red("Failed"), describeFailures(run.results.filter(hasNewFailure)))
-  printList(
-    colors.yellow("Changed"),
-    captured.flatMap(({ result, visual }) =>
-      visual.status === "changed" && hasPicture(result, "changed")
-        ? [
-            `${storyLabel(result)}\n    ${[describeComparison(visual.comparison), describeUnstable(visual)]
-              .filter((text) => text !== null)
-              .join(". ")}`
-          ]
+export async function printRun(slices: SlicedRun, summary: RunSummary, reportFiles: readonly string[]) {
+  const run = headOf(slices)
+  const facts = gatherNotes(run)
+  const failed = shortList()
+  const changed = shortList()
+  const unstable = shortList()
+  const newStories = shortList()
+  const removed = shortList()
+  const accessibility = shortList()
+  const retried = shortList()
+  const flaky = shortList()
+  const known = shortList()
+
+  for await (const [slice] of readSlices(slices)) {
+    facts.add(slice)
+
+    const captured = slice.results.flatMap((result) =>
+      result.outcome.status === "captured" ? [{ result, ...result.outcome }] : []
+    )
+
+    failed.add(describeFailures(slice.results.filter(hasNewFailure)))
+    changed.add(
+      captured.flatMap(({ result, visual }) =>
+        visual.status === "changed" && hasPicture(result, "changed")
+          ? [
+              `${storyLabel(result)}\n    ${[describeComparison(visual.comparison), describeUnstable(visual)]
+                .filter((text) => text !== null)
+                .join(". ")}`
+            ]
+          : []
+      )
+    )
+
+    const added = captured.flatMap(({ result, visual }) =>
+      visual.status === "new" && hasPicture(result, "new")
+        ? [{ label: storyLabel(result), note: describeUnstable(visual) }]
         : []
     )
-  )
 
-  const added = captured.flatMap(({ result, visual }) =>
-    visual.status === "new" && hasPicture(result, "new")
-      ? [{ label: storyLabel(result), note: describeUnstable(visual) }]
-      : []
-  )
+    // A first run can list hundreds of new stories, so the unstable ones come first. The rest may be cut off.
+    unstable.add(added.flatMap(({ label, note }) => (note ? [`${label}\n    ${note}`] : [])))
+    newStories.add(added.flatMap(({ label, note }) => (note ? [] : [label])))
+    removed.add(slice.results.flatMap((result) => (result.outcome.status === "removed" ? [storyLabel(result)] : [])))
+    accessibility.add(
+      slice.results.flatMap((result) => {
+        const problem = describeAccessibility(result)
 
-  // A first run can list hundreds of new stories, so the unstable ones come first. The rest may be cut off.
-  printList(colors.cyan("New"), [
-    ...added.flatMap(({ label, note }) => (note ? [`${label}\n    ${note}`] : [])),
-    ...added.flatMap(({ label, note }) => (note ? [] : [label]))
-  ])
-  printList(
-    colors.yellow("Removed"),
-    run.results.flatMap((result) => (result.outcome.status === "removed" ? [storyLabel(result)] : []))
-  )
-  printList(
-    colors.red("Accessibility"),
-    run.results.flatMap((result) => {
-      const problem = describeAccessibility(result)
-
-      return problem === null ? [] : [`${storyLabel(result)}\n    ${problem}`]
-    })
-  )
-  printList(
-    colors.dim("Unstable, but matched on a second try"),
-    captured.flatMap(({ result, visual }) =>
-      visual.status === "unchanged" && visual.unstable ? [storyLabel(result)] : []
+        return problem === null ? [] : [`${storyLabel(result)}\n    ${problem}`]
+      })
     )
-  )
+    retried.add(
+      captured.flatMap(({ result, visual }) =>
+        visual.status === "unchanged" && visual.unstable ? [storyLabel(result)] : []
+      )
+    )
 
-  printList(
-    colors.dim("Flaky, so these don't need a review"),
-    run.results.filter(isSetAside).map((result) => `${storyLabel(result)}\n    ${describeSetAside(result)}`)
-  )
-  printList(colors.dim("Already failing on main"), describeFailures(run.results.filter(hasKnownFailure)))
+    flaky.add(
+      slice.results.filter(isSetAside).map((result) => `${storyLabel(result)}\n    ${describeSetAside(result)}`)
+    )
+    known.add(describeFailures(slice.results.filter(hasKnownFailure)))
+  }
+
+  const { environmentChange, notes, outdated } = facts.finish()
+
+  if (environmentChange) {
+    print("\n" + environmentChange)
+  }
+
+  failed.print(colors.red("Failed"))
+  changed.print(colors.yellow("Changed"))
+  unstable.print(colors.cyan("New"), newStories)
+  removed.print(colors.yellow("Removed"))
+  accessibility.print(colors.red("Accessibility"))
+  retried.print(colors.dim("Unstable, but matched on a second try"))
+  flaky.print(colors.dim("Flaky, so these don't need a review"))
+  known.print(colors.dim("Already failing on main"))
 
   const counts = [
     [summary.unchanged, "unchanged"],
@@ -190,7 +227,7 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
 
   print(`\n${plural(summary.total, "result")}: ${outcome}.`)
 
-  for (const note of listRunNotes(run)) {
+  for (const note of notes) {
     print(note)
   }
 
@@ -212,40 +249,60 @@ export function printRun(run: RunRecord, summary: RunSummary, reportFiles: reado
     print(named)
   }
 
-  const outdated = describeOutdatedRecord(run)
-
   if (outdated) {
     print(`Run ${colors.bold(outdated.command)} to ${outdated.reason}`)
   }
 }
 
 /** Lists what can make the results of a run surprising. */
-export function listRunNotes(run: RunRecord): string[] {
+export function gatherNotes(run: RunRecord) {
+  const environment = gatherEnvironmentChange(run)
+  let missing: string | null = null
+  let since: string | undefined
+  let skipped = 0
+  let outdated = false
+  let failing = false
+
   const hosts =
     run.externalHosts.length > 0
-      ? `Stories loaded files from other hosts, which can make captures unrepeatable: ${run.externalHosts.join(", ")}.`
+      ? "Stories loaded files from other hosts, which can make captures unrepeatable: " +
+        run.externalHosts.join(", ") +
+        "."
       : null
 
-  return [
-    describeUnchangedResults(run),
-    describeMissingImages(run.results),
-    describeUnreachableHosts(run) ?? hosts
-  ].filter((note) => note !== null)
-}
-
-/** Says what to run when the recorded failures of main aren't the ones it has. Returns null when they are. */
-export function describeOutdatedRecord(run: RunRecord): { command: string; reason: string } | null {
-  const outdated = isOnMain(run) ? run.results.filter(isRecordOutdated) : []
-
-  if (outdated.length === 0) {
-    return null
-  }
-
   return {
-    command: "refracto failures record --all",
-    reason: outdated.some(({ outcome }) => outcome.status === "failed")
-      ? "record what fails on main, so that it doesn't block other branches."
-      : "take the stories that no longer fail on main off the list."
+    add(slice: RunRecord) {
+      environment.add(slice)
+      missing ??= describeMissingImages(slice.results)
+
+      for (const result of slice.results) {
+        if (result.unchangedSince !== undefined) {
+          since ??= result.unchangedSince
+          skipped++
+        }
+
+        if (isOnMain(run) && isRecordOutdated(result)) {
+          outdated = true
+          failing ||= result.outcome.status === "failed"
+        }
+      }
+    },
+    finish: () => ({
+      environmentChange: environment.finish(),
+      notes: [
+        since === undefined ? null : describeUnchangedSince(since, skipped),
+        missing,
+        describeUnreachableHosts(run) ?? hosts
+      ].filter((note) => note !== null),
+      outdated: outdated
+        ? {
+            command: "refracto failures record --all",
+            reason: failing
+              ? "record what fails on main, so that it doesn't block other branches."
+              : "take the stories that no longer fail on main off the list."
+          }
+        : null
+    })
   }
 }
 
@@ -273,21 +330,21 @@ export function describeFailures(results: readonly StoryResult[]): string[] {
   )
 }
 
-export function printList(heading: string, items: readonly string[]): void {
+export function printList(heading: string, items: readonly string[], total = items.length): void {
   if (items.length === 0) {
     return
   }
 
   print(`\n${colors.bold(heading)}`)
 
-  for (const item of shortenList(items)) {
+  for (const item of shortenList(items, total)) {
     print(`  ${item}`)
   }
 }
 
 /** Keeps a list of stories short enough to read, and says how many it leaves out. */
-export function shortenList(items: readonly string[]): string[] {
-  const more = items.length - LIST_LIMIT
+export function shortenList(items: readonly string[], total = items.length): string[] {
+  const more = total - LIST_LIMIT
   const shown = items.slice(0, LIST_LIMIT)
 
   return more > 0 ? [...shown, colors.dim(`And ${plural(more, "more story", "more stories")}.`)] : shown

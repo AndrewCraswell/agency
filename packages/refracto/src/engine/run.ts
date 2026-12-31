@@ -7,16 +7,22 @@ import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { CaptureRunner } from "../contracts/captureRunner.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
 import type { StabilizerSettings } from "../contracts/stabilizer.ts"
+import { mapAhead } from "../mapAhead.ts"
+import { countSettled } from "../review/local/findOpenViolations.ts"
+import { isSettled } from "../settledStories.ts"
+import { groupStories, openSlices, readsAll } from "../slicedRun.ts"
 import { describeRules } from "./accessibility.ts"
-import { applyChecks, type UnstableRun } from "./applyChecks.ts"
+import { prepareChecks, type UnstableRun } from "./applyChecks.ts"
+import { captureResults } from "./capturedResults.ts"
 import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
 import { identifySettings } from "./captureSettings.ts"
 import type { PlannedStory } from "./captureStories.ts"
 import { askAgain } from "./externalFiles.ts"
 import { openFarmCrew, type SentToFarm } from "./farmCrew.ts"
 import { fingerprintStories } from "./finishedFiles/fingerprintStories.ts"
-import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
+import { isAgreedChange, findKnownUnstable } from "./knownUnstable.ts"
 import { openLocalCrew } from "./localCrew.ts"
 import { measurePictures } from "./measurePictures.ts"
 import { pickNamedStories } from "./namedStories.ts"
@@ -26,6 +32,7 @@ import { readSiteFile } from "./siteServer.ts"
 import { createBaselineFinder } from "./storyBaseline.ts"
 import { readStories } from "./storybookBuild.ts"
 import {
+  hashFile,
   saveCaptures,
   selectStories,
   takeOverResult,
@@ -34,10 +41,10 @@ import {
   type StorySelection
 } from "./storySelection.ts"
 
-/** How many saved runs to search for unstable stories. Each one is read from disk whole. */
+/** How many saved runs to search for unstable stories. */
 const EARLIER_RUNS = 50
 
-export interface RunOptions {
+export interface RunOptions<Finished = void> {
   project: string
   branch: string
   commit: string
@@ -85,7 +92,7 @@ export interface RunOptions {
    * use the whole processor, that can take longer than the captures. `captures` is what later runs can start from, or
    * null if this run didn't capture every story.
    */
-  onFinish?(run: RunRecord, captures: SavedCaptures | null): Promise<void>
+  onFinish(run: SlicedRun, captures: SavedCaptures | null): Promise<Finished>
 }
 
 export interface RunPlan {
@@ -102,11 +109,10 @@ export interface RunPlan {
 }
 
 /** Captures the stories, compares each one with its baseline, and saves the run. */
-export async function runStorybook(options: RunOptions): Promise<RunRecord> {
+export async function runStorybook<Finished>(options: RunOptions<Finished>): Promise<Finished> {
   const { buildDir, modes, onlyChangedSince: since, onlyStories, part, records, onResult } = options
 
-  const letPass = (results: readonly StoryResult[]) =>
-    applyChecks(results, options.checks ?? DEFAULT_CHECKS, options.unstableRuns)
+  const letPass = prepareChecks(options.checks ?? DEFAULT_CHECKS, options.unstableRuns)
 
   const startedAt = new Date()
   const everyStory = planCaptures(await readStories(buildDir), modes)
@@ -142,6 +148,8 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     await opening.then((crew) => crew.close()).catch(() => undefined)
     throw error
   })
+
+  const resultsOnDisk = captureResults()
 
   try {
     const { environment, rendererId } = crew
@@ -195,30 +203,52 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
 
     const starting = (selection.rest ?? Promise.resolve({ toCapture: [], unaffected: [] })).then(start)
 
+    const { keep } = resultsOnDisk
+    const wanted = new Set<string>()
+
     const captured = await crew.capture(planStories(selection.toCapture), {
       rest: selection.rest && starting.then(({ rest }) => rest),
-      ...(onResult && { onResult: (result) => letPass([result]).forEach((passed) => onResult(passed)) })
+      onResult(result) {
+        keep(result)
+
+        if (isAgreedChange(result.outcome)) {
+          wanted.add(`${result.key} ${result.outcome.visual.baseline}`)
+        }
+
+        onResult?.(letPass(result))
+      }
     })
 
     const { unaffected, workers } = await starting
+    const mark = await findKnownUnstable(wanted, wanted.size ? await records.openRuns(EARLIER_RUNS) : [])
 
-    const needsEarlierRuns = captured.results.some(({ outcome }) => isAgreedChange(outcome))
+    for (const story of unaffected) {
+      keep(takeOverResult(story, since!, findBaseline(story.key)))
+    }
 
-    const results = needsEarlierRuns
-      ? await markKnownUnstable(captured.results, await records.openRuns(EARLIER_RUNS))
-      : captured.results
+    if (!onlyStories && (!part || part.index === 1)) {
+      for (const removed of findRemovedStories(manifest, wholePlan)) {
+        keep(removed)
+      }
+    }
 
-    const others = [
-      ...unaffected.map((story) => takeOverResult(story, since!, findBaseline(story.key))),
-      // Every part knows the whole plan, so one of them can report these for all.
-      ...(!onlyStories && (!part || part.index === 1) ? findRemovedStories(manifest, wholePlan) : [])
-    ]
+    const { compared, batches } = resultsOnDisk.sort(mark)
+    const prepare = (result: StoryResult) => leaveOutDetails(letPass(result))
 
-    const compared = [...results, ...others]
+    const rules = new Set<string>()
+    let settledIssues = 0
 
-    const allResults = letPass(compared)
-      .map(leaveOutDetails)
-      .toSorted((a, b) => compareText(a.key, b.key))
+    for (const results of batches(prepare)) {
+      for (const rule of listPassedRules(results)) {
+        rules.add(rule)
+      }
+
+      for (const group of groupStories({ results })) {
+        if (isSettled(group)) {
+          settledIssues += countSettled(group)
+        }
+      }
+    }
 
     const traces = [...captured.traces.values()]
 
@@ -238,20 +268,29 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       externalHosts: joinNames(traces.map(({ externalHosts }) => externalHosts)),
       unreachableHosts: joinNames(traces.map(({ unreachableHosts }) => unreachableHosts)),
       ...(onlyStories && { onlyStories }),
-      results: allResults,
-      passedRules: await describeRules(listPassedRules(allResults)),
+      results: [],
+      passedRules: await describeRules(rules),
       review: null
     }
 
+    const read = async function* () {
+      for (const results of batches(prepare)) {
+        yield { ...run, results }
+      }
+    }
+
     if (!part) {
-      await records.saveRun({ ...run, ...(await measurePictures(allResults, options.blobs)) })
+      await records.saveRun(
+        { ...run, pictureSizes: {}, missingPictures: [] },
+        mapAhead(read(), async (slice) => ({ ...slice, ...(await measurePictures(slice.results, options.blobs)) }))
+      )
     }
 
     const captures =
       unaffected.length === 0 && !onlyStories
         ? saveCaptures({
             // A later run can have other settings, so it needs to know what the stories really looked like.
-            run: { ...run, results: compared },
+            run: { commit, modes, results: compared() },
             conditions,
             fingerprints: (await readCode()).fingerprints,
             requestedFiles: await readFiles(captured.requestedFiles, buildDir),
@@ -259,11 +298,15 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
           })
         : null
 
-    await options.onFinish?.(run, captures)
+    const slices = openSlices({ head: run, ...readsAll(read, run), countSettledIssues: () => settledIssues })
 
-    return run
+    return await options.onFinish(slices, captures)
   } finally {
-    await crew.close()
+    try {
+      resultsOnDisk.close()
+    } finally {
+      await crew.close()
+    }
   }
 }
 
@@ -271,19 +314,26 @@ function joinNames(lists: readonly (readonly string[])[]): string[] {
   return [...new Set(lists.flat())].toSorted(compareText)
 }
 
-async function readFiles(files: ReadonlySet<string>, buildDir: string): Promise<Map<string, Uint8Array | null>> {
-  return new Map(await Promise.all([...files].map(async (file) => [file, await readSiteFile(buildDir, file)] as const)))
+async function readFiles(files: ReadonlySet<string>, buildDir: string) {
+  const hashes = new Map<string, string | null>()
+
+  for await (const [file, hash] of mapAhead(
+    files.values(),
+    async (file) => [file, hashFile(await readSiteFile(buildDir, file))] as const
+  )) {
+    hashes.set(file, hash)
+  }
+
+  return hashes
 }
 
-function findRemovedStories(manifest: BaselineManifest | null, plan: readonly StoryIdentity[]): StoryResult[] {
+function* findRemovedStories(manifest: BaselineManifest | null, plan: readonly StoryIdentity[]) {
   const planned = new Set(plan.map(({ key }) => key))
 
-  return Object.entries(manifest?.entries ?? {})
-    .filter(([key]) => !planned.has(key))
-    .map(([key, baseline]) => {
+  for (const [key, baseline] of Object.entries(manifest?.entries ?? {})) {
+    if (!planned.has(key)) {
       const { storyId, mode } = parseKey(key)
-
-      return {
+      yield {
         key,
         storyId,
         title: storyId,
@@ -296,6 +346,7 @@ function findRemovedStories(manifest: BaselineManifest | null, plan: readonly St
         acceptedViolations: baseline.violations,
         outcome: { status: "removed" },
         decisions: { image: null, violations: null }
-      }
-    })
+      } satisfies StoryResult
+    }
+  }
 }

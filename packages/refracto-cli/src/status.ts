@@ -1,6 +1,11 @@
+import { once } from "node:events"
+import { CommandError } from "@better-apps/refracto/commandError"
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
+import type { StoryToReview } from "@better-apps/refracto/contracts/reporter"
 import type { ReviewReason } from "@better-apps/refracto/contracts/reporter"
 import type { Box, RunRecord, StoryResult, Violation } from "@better-apps/refracto/contracts/runRecord"
+import type { SlicedRun } from "@better-apps/refracto/contracts/slicedRun"
+import { orderByUrgency, allPass } from "@better-apps/refracto/engine/gate"
 import { hasNewFailure, isUnstable, listReasons, summarizeRun } from "@better-apps/refracto/engine/gate"
 import {
   findComparison,
@@ -10,20 +15,23 @@ import {
 } from "@better-apps/refracto/review/local/describeChanges"
 import { findLooks } from "@better-apps/refracto/review/local/findPictures"
 import { runAddress, storyAddress } from "@better-apps/refracto/reviewAddress"
+import { readSlices, headOf, sliceRun } from "@better-apps/refracto/slicedRun"
+import { createSpool, type FileRange } from "@better-apps/refracto/spool"
 import { limitAsync } from "es-toolkit"
-import { loadLatestRun } from "./decide.ts"
 import { exportPicture, pictureFolder, type PicturePlaces } from "./exportPicture.ts"
 import { listBlockingIssues } from "./issues.ts"
 import { measureDifference, type MeasuredDifference } from "./measureDifference.ts"
-import { loadProjectConfig, type ResolvedConfig } from "./openProject.ts"
+import { loadProjectConfig } from "./openProject.ts"
 import { describeDashboardRun, type OtherRun, type RunInDashboard } from "./otherRun.ts"
-import { findTextStream, print, printJson } from "./output.ts"
+import { findTextStream, print } from "./output.ts"
 import { listSteps } from "./review.ts"
 import { describeWaiting } from "./reviewers/describeReviewers.ts"
+import { STATE_ORDER, type StoryState } from "./screens/drawResult.ts"
 import { drawStatus, type StatusView } from "./screens/drawStatus.ts"
 import type { NextCommand } from "./screens/page.ts"
 import { readTerminal } from "./terminal/readTerminal.ts"
-import { addPictures, describeOrigin, cleanText, isRejected, viewRun } from "./viewRun.ts"
+import type { StoryInRun } from "./viewRun.ts"
+import { addPictures, describeOrigin, cleanText, isRejected, orderStories, viewRun } from "./viewRun.ts"
 
 const STORIES_AT_ONCE = 16
 
@@ -70,17 +78,15 @@ interface Standing {
 /** Says how the latest run stands, for people or for scripts. Returns the exit code. */
 export async function status({ json = false, all = false }: StatusFlags): Promise<number> {
   const config = await loadProjectConfig()
-  const run = await loadLatestRun(config)
-  const standing = findStanding(run)
+  const run = await config.records.openRun()
 
-  if (json) {
-    await printRunForScripts(run, config)
-  } else {
-    const next = findNextCommands(run, standing)
-    await printStatus(run, { blobs: config.blobs, showAll: all, notes: [], next, listCommand: "refracto status --all" })
+  if (!run) {
+    throw new CommandError("There is no run on this computer yet.", { code: "noRun", next: "refracto run" })
   }
 
-  return standing.passed ? 0 : 1
+  const passed = json ? await printRunForScripts(run, config.blobs) : await printLocalStatus(run, config.blobs, all)
+
+  return passed ? 0 : 1
 }
 
 /** Says how a run from somewhere else stands. Returns the exit code. */
@@ -91,7 +97,7 @@ export async function reportOtherRun(
   const standing = findStanding(run)
 
   if (json) {
-    await printForScripts(run, standing, places, dashboard)
+    await printForScripts(sliceRun(run), places, dashboard)
 
     return standing.passed ? 0 : 1
   }
@@ -159,39 +165,88 @@ function explainEnd(outcome: string): string[] {
 }
 
 /** Prints a run of this computer for scripts, the same way after `refracto run` and for `refracto status`. */
-export async function printRunForScripts(run: RunRecord, { blobs }: Pick<ResolvedConfig, "blobs">): Promise<void> {
-  await printForScripts(run, findStanding(run), { blobs, folder: pictureFolder(run.id) })
+export function printRunForScripts(run: SlicedRun, blobs: BlobStore) {
+  return printForScripts(run, { blobs, folder: pictureFolder(headOf(run).id) })
 }
 
-async function printForScripts(
-  run: RunRecord,
-  standing: Standing,
-  places: PicturePlaces,
-  dashboard: RunInDashboard | null = null
-): Promise<void> {
-  const { left } = standing
-  const { branch, commit, startedAt, unreachableHosts, onlyStories = null } = run
-  // A script that only reads `passed` must not take a few stories for the whole project.
-  const passed = onlyStories ? null : standing.passed
-  const stories = await describeStories(run, standing, places, dashboard?.projectAddress)
+type StoryOutput = FileRange & Pick<StoryToReview, "reasons" | "difference">
 
-  const report = {
-    ...describeDashboardRun(run, dashboard),
-    branch,
-    commit,
-    startedAt,
-    onlyStories,
-    passed,
-    left,
-    unreachableHosts,
-    stories
+/** Wait for slow pipes. Otherwise the stream itself can queue the whole report. */
+async function writeTo(stream: NodeJS.WriteStream, text: string) {
+  if (!stream.write(text)) {
+    await once(stream, "drain")
   }
-
-  printJson(report)
 }
 
-export function findStanding(run: RunRecord): Standing {
-  const { passed, toReview } = summarizeRun(run)
+/** Export pictures before starting stdout. Only sort keys and file offsets outlive a slice. */
+async function printForScripts(slices: SlicedRun, places: PicturePlaces, dashboard: RunInDashboard | null = null) {
+  const run = headOf(slices)
+  const { branch, commit, startedAt, unreachableHosts, onlyStories = null } = run
+  const spool = createSpool()
+  const open: StoryOutput[] = []
+  const other: FileRange[] = []
+  let left = 0
+  let passed = true
+
+  try {
+    for await (const [slice] of readSlices(slices)) {
+      const summary = summarizeRun(slice)
+      const standing = findStanding(slice, summary)
+      passed &&= standing.passed
+      left += standing.left
+      const described = await describeStories(slice, standing, places, dashboard?.projectAddress)
+
+      const priorities = new Map(
+        summary.toReview.map(({ storyId, reasons, difference }) => [storyId, { reasons, difference }])
+      )
+
+      for (const story of described) {
+        const range = spool.append(JSON.stringify(story, null, 2).replaceAll("\n", "\n    "))
+        const priority = priorities.get(story.id)
+
+        if (priority) {
+          open.push({ ...range, ...priority })
+        } else {
+          other.push(range)
+        }
+      }
+    }
+
+    const header = {
+      ...describeDashboardRun(run, dashboard),
+      branch,
+      commit,
+      startedAt,
+      onlyStories,
+      passed: onlyStories ? null : passed,
+      left,
+      unreachableHosts
+    }
+
+    let chunk = JSON.stringify(header, null, 2).slice(0, -2) + ',\n  "stories": ['
+    let first = true
+
+    for (const group of [orderByUrgency(open), other]) {
+      for (const entry of group) {
+        chunk += (first ? "\n    " : ",\n    ") + spool.read(entry)
+        first = false
+
+        if (chunk.length >= 65536) {
+          await writeTo(process.stdout, chunk)
+          chunk = ""
+        }
+      }
+    }
+
+    await writeTo(process.stdout, chunk + (first ? "" : "\n  ") + "]\n}\n")
+
+    return passed
+  } finally {
+    spool.close()
+  }
+}
+
+export function findStanding(run: RunRecord, { passed, toReview } = summarizeRun(run)): Standing {
   const stories = Map.groupBy(run.results, ({ storyId }) => storyId)
 
   const verdicts = listChangedStories(run).map((results) =>
@@ -307,13 +362,99 @@ async function printStatus(
   print(drawStatus({ ...options, origin, counts, stories, notes: [...notes, ...named] }, terminal))
 }
 
-function findNextCommands(run: RunRecord, { passed, left }: Standing): NextCommand[] {
+/** Group and count modes together, then order the open stories across slices. */
+async function printLocalStatus(slices: SlicedRun, blobs: BlobStore, showAll: boolean) {
+  const run = headOf(slices)
+  const stream = findTextStream()
+  const terminal = await readTerminal(stream)
+  const counts: Partial<Record<StoryState, number>> = {}
+  const spool = createSpool()
+  const index: (FileRange & { rank: number; share: number })[] = []
+  let passed = true
+  let canReview = false
+  let left = 0
+  let widest = 0
+  let total = 0
+  const pageSize = showAll ? STORIES_AT_ONCE : Math.max(terminal.rows, 3)
+  let firstPage: StoryInRun[] = []
+
+  try {
+    for await (const [slice] of readSlices(slices)) {
+      const view = viewRun(slice)
+      passed &&= allPass(slice)
+      left += findStanding(slice).left
+      canReview ||= listSteps(slice).length > 0
+
+      for (const state of STATE_ORDER) {
+        const amount = view.counts[state]
+
+        if (amount) {
+          counts[state] = (counts[state] ?? 0) + amount
+        }
+      }
+
+      total += view.open.length
+
+      // A story below the first screen in its own slice can't make the first screen of the whole run.
+      if (!showAll) {
+        firstPage = orderStories([...firstPage, ...view.open.slice(0, pageSize)]).slice(0, pageSize)
+        continue
+      }
+
+      for (const item of view.open) {
+        const { story } = item
+        widest = Math.max(widest, story.id.length)
+        index.push({
+          ...spool.append(JSON.stringify(item)),
+          rank: STATE_ORDER.indexOf(story.states[0]!),
+          share: story.share ?? 0
+        })
+      }
+    }
+
+    index.sort((a, b) => a.rank - b.rank || b.share - a.share)
+    const next = findNextCommands(run, passed, left, canReview)
+    const origin = describeOrigin(run, new Date())
+    const pictureCount = showAll ? pageSize : Math.ceil(terminal.rows / PICTURE_ROWS)
+
+    for (let from = 0; from < Math.max(1, index.length); from += pageSize) {
+      const open = showAll
+        ? index.slice(from, from + pageSize).map((range): StoryInRun => JSON.parse(spool.read(range)))
+        : firstPage
+
+      const stories = await addPictures(open, blobs, terminal.pictures === null ? 0 : pictureCount)
+      const part = { first: from === 0, last: from + pageSize >= index.length, total, widest }
+
+      const text = drawStatus(
+        {
+          origin,
+          counts,
+          stories,
+          showAll,
+          notes: run.onlyStories ? ["This run is only about the stories you named."] : [],
+          next,
+          listCommand: "refracto status --all",
+          part
+        },
+        terminal
+      )
+
+      await writeTo(stream, text + "\n")
+    }
+
+    return passed
+  } finally {
+    spool.close()
+  }
+}
+
+function findNextCommands(run: RunRecord, passed: boolean, left: number, canReview: boolean): NextCommand[] {
   if (passed) {
     return run.onlyStories ? [{ command: "refracto run", reason: "Check every story" }] : []
   }
 
   // Nobody can accept a failure, so `refracto review` has no question about it.
-  return left > 0 && listSteps(run).length > 0
+  return left > 0 && canReview
     ? [{ command: "refracto review", reason: "Go through them" }]
     : [{ command: "refracto run", reason: "Check again after a fix" }]
 }

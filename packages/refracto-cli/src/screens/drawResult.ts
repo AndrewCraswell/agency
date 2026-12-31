@@ -193,12 +193,18 @@ export function drawStories(
   page: Page,
   stories: readonly OpenStory[],
   { rows, pictures }: Terminal,
-  { showAll = false } = {}
+  {
+    showAll = false,
+    total = stories.length,
+    widest
+  }: { showAll?: boolean; total?: number | undefined; widest?: number | undefined } = {}
 ): boolean {
   const { style } = page
   const isTall = page.size === "wide" && pictures !== null
   const fitting = Math.max(FEWEST_STORIES, Math.floor((rows - page.height - ROWS_BELOW) / countRows(page, pictures)))
   const shown = showAll ? stories : stories.slice(0, fitting)
+
+  const idWidth = widest ?? shown.reduce((width, story) => Math.max(width, story.id.length), 0)
 
   for (const story of shown) {
     if (pictures !== null) {
@@ -209,7 +215,7 @@ export function drawStories(
       page.line(style.text(describeShortly(story), "dim"))
       page.line()
     } else {
-      drawInColumns(page, story, Math.max(...shown.map(({ id }) => id.length)))
+      drawInColumns(page, story, idWidth)
     }
   }
 
@@ -217,7 +223,7 @@ export function drawStories(
     page.line()
   }
 
-  const more = stories.length - shown.length
+  const more = showAll ? 0 : total - shown.length
 
   if (more > 0) {
     page.line(`${style.bold(more.toLocaleString("en-US"))} ${style.text("more", "dim")}`)

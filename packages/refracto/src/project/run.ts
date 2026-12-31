@@ -2,10 +2,9 @@ import path from "node:path"
 import { uniq } from "es-toolkit"
 import { findCiProvider } from "../adapters/ciProviders.ts"
 import type { FarmSession } from "../contracts/captureFarm.ts"
-import type { RunRecord } from "../contracts/runRecord.ts"
 import { runStorybook } from "../engine/run.ts"
 import type { RunPart } from "../engine/runParts.ts"
-import { sliceRun } from "../slicedRun.ts"
+import { headOf } from "../slicedRun.ts"
 import { buildStorybook } from "./buildStorybook.ts"
 import { readCaptures, writeCaptures } from "./capturesFile.ts"
 import { readChecks } from "./checksFile.ts"
@@ -31,11 +30,8 @@ interface RunFlags {
 }
 
 interface FinishedRun {
-  config: ResolvedConfig
   /** A part of a run has no result of its own, so it only fails when it couldn't finish. */
   passed: boolean
-  /** Null for a part of a run. */
-  run: RunRecord | null
 }
 
 /** Builds the Storybook, captures it, and reports the result. */
@@ -112,7 +108,6 @@ async function captureStorybook(
 
   let plannedKeys: readonly string[] = []
   let passed = false
-  let finished: RunRecord | null = null
   let closingNotice: NodeJS.Timeout | undefined
   await runStorybook({
     project: config.project,
@@ -139,7 +134,9 @@ async function captureStorybook(
       report({ type: "capturing", ...plan })
     },
     onResult: (result) => report({ type: "storyCaptured", result, blobs }),
-    async onFinish(record, captures) {
+    async onFinish(slices, captures) {
+      const record = headOf(slices)
+
       if (!flags.buildDir) {
         await saveStorybookRun(buildDir, record.id)
       }
@@ -147,7 +144,7 @@ async function captureStorybook(
       report({ type: "captured", ms: record.captureMs, environment: record.environment.id, machines: null })
 
       if (flags.part && part) {
-        await part.save(record, plannedKeys, captures)
+        await part.save(slices, plannedKeys, captures)
         report({ type: "partSaved", part: flags.part })
         passed = true
       } else {
@@ -155,12 +152,10 @@ async function captureStorybook(
           await writeCaptures(DATA_DIR, captures)
         }
 
-        const slices = sliceRun(record)
         await addUnstableRun(DATA_DIR, slices)
         const reported = await reportRun(slices, config.reporters, ci)
-        report({ type: "reported", run: record, ...reported })
+        await report({ type: "reported", run: slices, blobs: config.blobs, ...reported })
         passed = reported.summary.passed
-        finished = record
       }
 
       closingNotice = setTimeout(() => report({ type: "browsersClosing" }), CLOSING_NOTICE_MS).unref()
@@ -168,7 +163,7 @@ async function captureStorybook(
   })
   clearTimeout(closingNotice)
 
-  return { config, passed, run: finished }
+  return { passed }
 }
 
 /** Builds the Storybook without capturing it, so that several machines can share the captures. Returns its folder. */

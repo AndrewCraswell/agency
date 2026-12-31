@@ -22,7 +22,6 @@ export interface CaptureOptions {
 }
 
 export interface CrewResults {
-  results: readonly StoryResult[]
   /** What each story loaded, by its key. */
   traces: ReadonlyMap<string, StoryTrace>
   /** The paths of the Storybook's files that any page asked for. */

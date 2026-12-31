@@ -72,6 +72,7 @@
     "./review/*": "./src/review/*.ts",
     "./reviewAddress": "./src/reviewAddress.ts",
     "./slicedRun": "./src/slicedRun.ts",
+    "./spool": "./src/spool.ts",
     "./story": "./src/story.ts",
     "./unchangedResults": "./src/unchangedResults.ts"
   },

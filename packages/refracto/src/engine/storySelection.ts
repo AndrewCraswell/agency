@@ -182,11 +182,11 @@ export function takeOverResult(
 
 /** Keeps what later runs need. Returns null when they couldn't be certain of it. */
 export function saveCaptures(options: {
-  run: RunRecord
+  run: Pick<RunRecord, "commit" | "modes"> & { results: Iterable<StoryResult> }
   conditions: CaptureConditions
   fingerprints: StoryFingerprints | null
-  /** Every file that a story asked for, by path. Null for a file that isn't there. */
-  requestedFiles: ReadonlyMap<string, Uint8Array | null>
+  /** The hash of each file a story asked for, by path. Null for a file that isn't there. */
+  requestedFiles: ReadonlyMap<string, string | null>
   /** What each captured story loaded, by its key. */
   traces: ReadonlyMap<string, StoryTrace>
 }): SavedCaptures | null {
@@ -206,35 +206,40 @@ export function saveCaptures(options: {
     (file) => !seenFiles.has(file) && !storyIds.some((storyId) => fingerprints.expects(storyId, file))
   )
 
-  const stories = run.results.flatMap(({ key, storyId, mode, viewport, outcome }): [string, SavedStory][] => {
+  const stories: Record<string, SavedStory> = {}
+
+  for (const { key, storyId, mode, viewport, outcome } of run.results) {
     const fingerprint = fingerprintCapture(fingerprints, storyId, run.modes[mode])
     const { externalAnswers = null, files = [] } = traces.get(key) ?? {}
     // It asked for a file that nobody expected it to, so its fingerprint isn't complete.
     const isSurprising = hasUnknownFile || files.some((file) => !fingerprints.expects(storyId, file))
 
     if (outcome.status !== "captured" || fingerprint === null || !externalAnswers || isSurprising) {
-      return []
+      continue
     }
 
     const { visual, content, ignored, accessibility } = outcome
 
-    return visual.unstable || accessibility.status === "failed"
-      ? []
-      : [
-          [
-            key,
-            {
-              fingerprint,
-              image: visual.image,
-              externalAnswers: Object.keys(externalAnswers),
-              content,
-              ...(viewport && { viewport }),
-              ...(ignored && { ignored }),
-              accessibility: leaveOutPasses(accessibility)
-            }
-          ]
-        ]
-  })
+    if (visual.unstable || accessibility.status === "failed") {
+      continue
+    }
+
+    stories[key] = {
+      fingerprint,
+      image: visual.image,
+      externalAnswers: Object.keys(externalAnswers),
+      content,
+      ...(viewport && { viewport }),
+      ...(ignored && { ignored }),
+      accessibility: leaveOutPasses(accessibility)
+    }
+  }
+
+  const externalAnswers: Record<string, ExternalAnswer> = {}
+
+  for (const trace of traces.values()) {
+    Object.assign(externalAnswers, trace.externalAnswers)
+  }
 
   const files = [...requestedFiles].filter(([file]) => !fingerprints.covers(file))
 
@@ -244,9 +249,9 @@ export function saveCaptures(options: {
     environment,
     rendererId,
     shared: fingerprints.shared,
-    requestedFiles: Object.fromEntries(files.map(([file, bytes]) => [file, hashFile(bytes)])),
-    externalAnswers: Object.assign({}, ...[...traces.values()].map((trace) => trace.externalAnswers)),
-    stories: Object.fromEntries(stories)
+    requestedFiles: Object.fromEntries(files),
+    externalAnswers,
+    stories
   }
 }
 
@@ -279,6 +284,6 @@ function fingerprintCapture(
   return story === undefined || mode === undefined ? null : hashBytes(JSON.stringify([story, mode]))
 }
 
-function hashFile(bytes: Uint8Array | null): string | null {
+export function hashFile(bytes: Uint8Array | null): string | null {
   return bytes && hashBytes(bytes)
 }

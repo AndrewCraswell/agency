@@ -1,6 +1,7 @@
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { RunSummary } from "../contracts/reporter.ts"
-import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import type { StoryResult } from "../contracts/runRecord.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
 import type { RunPart } from "../engine/runParts.ts"
 
 /** What happens while Refracto works on a project, in the order that it happens. */
@@ -18,10 +19,14 @@ export type Progress =
   /** `machines` is null when only this one captured. */
   | { type: "captured"; ms: number; environment: string; machines: number | null }
   | { type: "partSaved"; part: RunPart }
-  | { type: "reported"; run: RunRecord; summary: RunSummary; files: readonly string[] }
+  | { type: "reported"; run: SlicedRun; blobs: BlobStore; summary: RunSummary; files: readonly string[] }
   | { type: "browsersClosing" }
   | { type: "storybookReady" }
   | { type: "nothingToSave" }
 
 /** Tells whoever started the work how far it is. Only the command line prints. */
-export type ReportProgress = (progress: Progress) => void
+export interface ReportProgress {
+  (this: void, progress: Exclude<Progress, { type: "reported" }>): void
+  /** The reader must finish before the temporary results are removed. */
+  (this: void, progress: Progress): void | Promise<void>
+}

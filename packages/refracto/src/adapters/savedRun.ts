@@ -5,6 +5,7 @@ import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import type { SavedSlices, SlicedRun } from "../contracts/slicedRun.ts"
 import { hashBytes } from "../hash.ts"
 import { startLinePage, tallyLines } from "../linePage.ts"
+import { mapAhead } from "../mapAhead.ts"
 import { forgetEarlier, nameKind } from "../resultKind.ts"
 import { findComponentId } from "../review/findComponentId.ts"
 import { gatherRunFacts, type RunFacts } from "../review/local/gatherRunFacts.ts"
@@ -13,7 +14,7 @@ import { groupKinds, listKinds, toPage, toSlice, toStandIns, type PageOwner, typ
 import { gatherSettled, isSettled } from "../settledStories.ts"
 import { groupStories, headOf, joinSlices, perSlice, takeSlice } from "../slicedRun.ts"
 import { changeKinds, gatherTally, joinTallies, NO_TALLY, takeOut } from "../storyTally.ts"
-import { mapAhead, pagesIn, type IsWanted, type PageRef } from "./pageTree.ts"
+import { pagesIn, type IsWanted, type PageRef } from "./pageTree.ts"
 
 export interface PageSizes {
   /** A page ends after this many results, once a component says so. */
