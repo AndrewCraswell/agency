@@ -55,13 +55,22 @@ export function farmAt({ address: writtenAddress, key, ...place }: FarmOptions):
       const name = hashBytes(program)
 
       // The machines ask for the program once they have started, so nobody has to wait for either of these.
-      const [response] = await Promise.all([
+      const [opening, upload] = await Promise.allSettled([
         send("/runs", { method: "POST", body: JSON.stringify({ ...request, program: name }) }),
         saveFile(objects, program)
       ])
 
-      const { id, machines }: { id: string; machines: number } = JSON.parse(await readAnswer(response))
+      if (opening.status === "rejected") {
+        throw opening.reason
+      }
+
+      const { id, machines }: { id: string; machines: number } = JSON.parse(await readAnswer(opening.value))
       const ask: Send = (path, request) => send(`/runs/${id}${path}`, request)
+
+      if (upload.status === "rejected") {
+        await ask("/close", { method: "POST" }).catch(() => undefined)
+        throw upload.reason
+      }
 
       const askForNews = retrying(async (path, _request, attempt) =>
         askAlone(new URL(`${projectAddress}/runs/${id}${path}`), {
@@ -87,7 +96,7 @@ interface SessionParts {
 function openSession({ ask, askForNews, objects, machines }: SessionParts): FarmSession {
   const askSafely = retrying(ask)
   let laterFiles: Uint8Array | null = null
-  // Building the Storybook can take minutes, and the farm hears nothing else during that time.
+  // A large upload can keep the farm waiting for the next request.
   const signs = setInterval(() => void ask("/alive", { method: "POST" }).catch(() => undefined), SIGN_OF_LIFE_MS)
   signs.unref()
 

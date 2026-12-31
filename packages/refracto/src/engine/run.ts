@@ -80,8 +80,8 @@ export interface RunOptions<Finished = void> {
   /** Where to keep accessibility results between runs, or null to check every story again. */
   accessibilityCacheDir: string | null
   runner: CaptureRunner
-  /** Captures on these machines instead of in the runner's browsers. */
-  farm?: FarmSession
+  /** Opens the farm when the finished Storybook is ready to upload. */
+  farm?: () => Promise<FarmSession>
   blobs: BlobStore
   records: RecordStore
   /** What the project's settings let pass. Nothing when left out. */

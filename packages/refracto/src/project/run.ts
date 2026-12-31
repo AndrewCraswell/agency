@@ -1,7 +1,6 @@
 import path from "node:path"
 import { uniq } from "es-toolkit"
 import { findCiProvider } from "../adapters/ciProviders.ts"
-import type { FarmSession } from "../contracts/captureFarm.ts"
 import { runStorybook } from "../engine/run.ts"
 import type { RunPart } from "../engine/runParts.ts"
 import { captureTables } from "../engine/storySelection.ts"
@@ -10,7 +9,7 @@ import { createSpool } from "../spool.ts"
 import { buildStorybook } from "./buildStorybook.ts"
 import { readCaptures, writeCaptures } from "./capturesFile.ts"
 import { readChecks } from "./checksFile.ts"
-import { loadConfig, type ResolvedConfig } from "./config.ts"
+import { loadConfig } from "./config.ts"
 import { ignoreLocalData, STORYBOOK_DIR, DATA_DIR } from "./dataDir.ts"
 import { startPart } from "./partFiles.ts"
 import { readGitDetails } from "./processes.ts"
@@ -46,53 +45,15 @@ export async function run(names: readonly string[], flags: RunFlags, report: Rep
 
   const config = await loadConfig(process.cwd())
 
-  if (!config.farm) {
-    return captureStorybook({ ...flags, onlyStories }, config, report)
-  }
+  const { farm } = config
 
   // The workflow on GitHub always names a part. `refracto ci parts` makes that the only one.
-  if (flags.part && flags.part.count > 1) {
+  if (farm && flags.part && flags.part.count > 1) {
     throw new Error(
       "A farm shares the stories between its own machines, so a run has only one part. Pass `--part 1/1`."
     )
   }
 
-  // The machines start while the Storybook is built, so nobody waits for them.
-  const farm = startFarm(config.farm, config, Boolean(flags.onlyChanged || onlyStories))
-  farm.catch(() => undefined)
-
-  try {
-    return await captureStorybook({ ...flags, onlyStories }, config, report, farm)
-  } catch (error) {
-    // The machines would otherwise wait for work until their time is up.
-    await farm.then((session) => session.close()).catch(() => undefined)
-    throw error
-  }
-}
-
-/** Stops what would let a run of a few stories pass for a run of the whole project. */
-function checkNamedRun({ onlyChanged, part }: RunFlags): void {
-  if (part) {
-    throw new Error("The parts of a run cover every story together. Use story names or --part, not both.")
-  }
-
-  if (onlyChanged) {
-    throw new Error("--only-changed decides itself what to capture. Use story names or --only-changed, not both.")
-  }
-
-  const ci = findCiProvider()
-
-  if (ci) {
-    throw new Error(`On ${ci.name}, a run has to be about every story. Leave out the names.`)
-  }
-}
-
-async function captureStorybook(
-  flags: RunFlags & { onlyStories: readonly string[] | undefined },
-  config: ResolvedConfig,
-  report: ReportProgress,
-  farm?: Promise<FarmSession>
-): Promise<FinishedRun> {
   const projectDir = process.cwd()
   const ci = findCiProvider()
   const git = await readGitDetails(projectDir, await ci?.readChange(process.env))
@@ -120,14 +81,14 @@ async function captureStorybook(
     modes: config.modes,
     workers: flags.workers ?? config.workers,
     part: flags.part,
-    onlyStories: flags.onlyStories,
+    onlyStories,
     ...(flags.onlyChanged && { onlyChangedSince: await readCaptures(DATA_DIR, captureTables(previous)) }),
     timeoutMs: config.storyTimeoutMs,
     stabilizers: config.stabilizers,
     accessibility: flags.accessibility && config.accessibility,
     accessibilityCacheDir: path.join(DATA_DIR, "cache", "accessibility"),
     runner: config.runner,
-    farm: await farm,
+    ...(farm && { farm: () => startFarm(farm, config, Boolean(flags.onlyChanged || onlyStories)) }),
     blobs,
     records: config.records,
     checks,
@@ -167,6 +128,23 @@ async function captureStorybook(
   clearTimeout(closingNotice)
 
   return { passed }
+}
+
+/** Stops what would let a run of a few stories pass for a run of the whole project. */
+function checkNamedRun({ onlyChanged, part }: RunFlags): void {
+  if (part) {
+    throw new Error("The parts of a run cover every story together. Use story names or --part, not both.")
+  }
+
+  if (onlyChanged) {
+    throw new Error("--only-changed decides itself what to capture. Use story names or --only-changed, not both.")
+  }
+
+  const ci = findCiProvider()
+
+  if (ci) {
+    throw new Error(`On ${ci.name}, a run has to be about every story. Leave out the names.`)
+  }
 }
 
 /** Builds the Storybook without capturing it, so that several machines can share the captures. Returns its folder. */

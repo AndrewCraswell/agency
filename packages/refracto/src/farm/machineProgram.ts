@@ -14,6 +14,6 @@ export async function readMachineProgram(browsers: readonly BrowserName[] = ["ch
     ? await (await import("./buildMachineProgram.ts")).buildMachineProgram()
     : JSON.parse(await readFile(FINISHED_PROGRAM, "utf8"))
 
-  // Machines can launch the requested browsers while the project is still building Storybook.
+  // Machines can launch the requested browsers while the project uploads Storybook.
   return promisify(zstdCompress)(JSON.stringify({ ...files, "browsers.json": JSON.stringify(browsers) }))
 }

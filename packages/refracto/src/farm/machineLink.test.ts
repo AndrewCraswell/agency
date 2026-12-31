@@ -13,7 +13,7 @@ it("gives up when the farm has lost the run, so that the machine ends", async ()
   expect(ask).toHaveBeenCalledOnce()
 })
 
-it("goes on waiting while the Storybook is being built", async () => {
+it("goes on waiting while the Storybook is being uploaded", async () => {
   const preparation = { files: "abc", settings: "{}" }
 
   vi.spyOn(globalThis, "fetch")

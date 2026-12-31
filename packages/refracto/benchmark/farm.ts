@@ -25,7 +25,6 @@ import { createSpool } from "../src/spool.ts"
  *
  *   REFRACTO_FARM=https://… REFRACTO_FARM_KEY=… node benchmark/farm.ts --build-dir .refracto/storybook --machines 25
  *
- * `--early 5` asks for the machines 5 seconds before the Storybook is there, as in a run that builds it first.
  * `--modes project` runs the actual modes and browsers from the current folder's Refracto config.
  * `--modes 7` captures every story in 7 sizes and color schemes, to see how a large project does. `--project shop` is for
  * another project's Storybook. The first run of either approves its own pictures. `--save answers.json` keeps what the machines answered.
@@ -42,7 +41,6 @@ const { values } = parseArgs({
     "build-dir": { type: "string", default: ".refracto/storybook" },
     machines: { type: "string", default: "200" },
     seconds: { type: "string", default: "30" },
-    early: { type: "string", default: "0" },
     checks: { type: "boolean", default: true },
     modes: { type: "string", default: "1" },
     project: { type: "string", default: OWN },
@@ -77,18 +75,22 @@ const modes = useProject
 const browsers = selectedBrowsers(modes)
 const program = await readMachineProgram(browsers)
 
-const asked = Date.now()
+let asked = 0
 const answers: (Pick<MachineAnswer, "result" | "stepTimes" | "times"> & { at: number; bytes: number })[] = []
 const marks: Record<string, number> = {}
 
-const session = watch(
-  await farm.open({
-    machines: Number(values.machines),
-    targetMs: Number(values.seconds) * 1000,
-    isPartial: values.changed !== undefined,
-    program
-  })
-)
+async function openFarm() {
+  asked = Date.now()
+
+  return watch(
+    await farm.open({
+      machines: Number(values.machines),
+      targetMs: Number(values.seconds) * 1000,
+      isPartial: values.changed !== undefined,
+      program
+    })
+  )
+}
 
 const approvesItself = useProject || values.project !== OWN || Number(values.modes) > 1
 
@@ -104,8 +106,6 @@ const records = localFiles(approvesItself ? { baselines: pictures } : {})
 const capturesDir = path.join(`${pictures}-captures`, values.modes)
 using previous = createSpool()
 const since = values.changed && (await readCaptures(capturesDir, captureTables(previous)))
-
-await new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(values.early) * 1000 - (Date.now() - asked))))
 
 const began = Date.now()
 
@@ -123,7 +123,7 @@ const run = await runStorybook({
   accessibility: values.checks,
   accessibilityCacheDir: null,
   runner: localRunner(),
-  farm: session,
+  farm: openFarm,
   blobs: farm.images,
   records: { ...records, saveRun: async () => undefined },
   ...(since && { onlyChangedSince: changeStories(since, Number(values.changed)) }),
@@ -179,21 +179,16 @@ function changeStories(captures: SavedCaptures, percent: number): SavedCaptures 
 function watch(opened: FarmSession): FarmSession {
   const note = (name: string) => void (marks[name] ??= Date.now())
 
-  // Measure readiness even when a simulated Storybook build delays the first capture.
-  const ready = opened.waitForMachine().then((description) => {
-    note("first machine ready")
-
-    return description
-  })
-
-  // The run awaits this same promise after its build delay.
-  ready.catch(() => undefined)
-
   return {
     ...opened,
-    waitForMachine: () => ready,
+    async waitForMachine() {
+      const description = await opened.waitForMachine()
+      note("first machine ready")
+
+      return description
+    },
     async prepare(preparation) {
-      note("Storybook packed")
+      note("sending Storybook")
       await opened.prepare(preparation)
       note("Storybook sent")
     },
@@ -247,7 +242,7 @@ function report() {
   const between = (from: keyof MachineTimes, to: keyof MachineTimes) =>
     first.flatMap((times) => (times[to] === 0 ? [] : [(Number(times[to]) - Number(times[from])) / 1000]))
 
-  console.warn("Once per machine, while the Storybook is built:")
+  console.warn("Once per machine, during the upload:")
   line(
     "machine starts, from asking",
     first.map(({ started }) => (started + ahead - asked) / 1000)
@@ -264,8 +259,9 @@ function report() {
   console.warn(`  Requested browsers: ${browsers.join(", ")}`)
   once("farm request to first machine ready", asked, marks["first machine ready"]!)
   once("farm request to first screenshot result", asked, marks["first answer"]!)
-  once("packs the Storybook", began, marks["Storybook packed"]!)
-  once("sends it", marks["Storybook packed"]!, marks["Storybook sent"]!)
+  once("plans and packs the Storybook", began, asked)
+  once("opens the farm and sends the program", asked, marks["sending Storybook"]!)
+  once("sends the Storybook", marks["sending Storybook"]!, marks["Storybook sent"]!)
   once("until the first story starts", marks["Storybook sent"]!, firstStarted)
   once("captures", firstStarted, lastFinished)
   once("the last result comes back", lastFinished, marks["last answer"]!)

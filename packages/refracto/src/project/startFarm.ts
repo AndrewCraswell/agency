@@ -3,7 +3,7 @@ import type { CaptureFarm, FarmSession } from "../contracts/captureFarm.ts"
 import { readMachineProgram } from "../farm/machineProgram.ts"
 import type { ResolvedConfig } from "./config.ts"
 
-/** Asks the farm for machines, so that they can start while the Storybook is built. */
+/** Requests machines as the run starts uploading its program. */
 export async function startFarm(
   farm: CaptureFarm,
   { machines, targetMs, modes }: Pick<ResolvedConfig, "machines" | "targetMs" | "modes">,

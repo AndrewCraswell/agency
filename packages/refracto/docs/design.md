@@ -1118,9 +1118,9 @@ processor can differ. All 329 stories of the review app come out byte for byte a
 
 What makes it fast, each measured with the review app's own Storybook on machines with 4 processors:
 
-- **Machines start before the Storybook is built, and warm up.** Starting takes 1 to 8 seconds, and a new browser's first
-  stories take several times as long as later ones. While the Storybook is built, the machines capture a few stories of
-  the project's last one. Then the same pages load the new one. A file is only kept if its name contains its hash.
+- **Machines start when the upload begins.** Refracto builds the Storybook, checks the selected stories, and packs the
+  files before requesting machines. While the files upload, the machines can capture a few stories from the previous
+  run. Then the same pages load the new one. A file is only kept if its name contains its hash.
 - **One queue, and the slowest stories first.** Each machine asks for more when it has almost nothing left. While all of its
   pages are busy for long, it gets nothing, because another machine could begin the next story sooner. The farm
   remembers how long each story took, starts with the slowest, and hands out work by expected time. A story that takes
