@@ -39,6 +39,20 @@ test.beforeAll(async ({ browser, baseURL }) => {
         const url = new URL(input instanceof Request ? input.url : input, location.href)
 
         if (url.origin === location.origin && options?.method === "POST" && options.body) {
+          if (url.pathname === "/api/advertising") {
+            const workspace = organization.document.workspaces.find(
+              (w) => w.id === JSON.parse(options.body).workspaceId
+            )
+
+            return Response.json({
+              revision: 1,
+              campaigns: [],
+              accounts: [
+                { id: "demo", name: workspace.name + " Ads", platform: "Instagram", paused: false, limit: 100000 }
+              ]
+            })
+          }
+
           if (url.pathname === "/api/guest-links" && JSON.parse(options.body).action === "list") {
             return Response.json(reviews)
           }

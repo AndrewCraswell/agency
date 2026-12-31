@@ -31,6 +31,7 @@ function settingsFor(workspaceId: string, preferences: Organization["preferences
     "approvalLabels",
     "Remind after",
     "Internal reminder",
+    "approvalSteps",
     "Schedule after approval",
     "approvers",
     "When someone requests changes",
@@ -103,6 +104,7 @@ function previouslyApproved(p: Post, reviewer: string, channels: string[], membe
       if (version && vote.channels?.includes(channel) && (captions[channel]?.revision ?? 0) < vote.revision) {
         captions[channel] = {
           revision: vote.revision,
+          details: version.details,
           caption: version.caption,
           firstComment: version.firstComment,
           mediaChanged: !same(version.media, reviewVersion(p, channel).media)
@@ -211,7 +213,8 @@ function visiblePost(p: Post, reviewer: string, scope: string[], member?: string
           !!c.channels?.length &&
           c.channels.every((channel) => channels.includes(channel))
       )
-      .map(({ author, text, at, channels: related, resolved }) => ({
+      .map(({ author, text, at, channels: related, resolved, replies }) => ({
+        replies,
         author,
         text,
         at,

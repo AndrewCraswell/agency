@@ -70,6 +70,16 @@ export function defaultDraft(id: string, posts: Post[], workspace?: Workspace) {
     }
   }
 
+  if (id === "06.02") {
+    const ready = posts.find(
+      (p) => p.format === "Text" && p.status === "Approved" && !p.clientReview?.length && !p.delivery
+    )
+
+    if (ready) {
+      return ready
+    }
+  }
+
   let format: Post["format"] = "Social"
 
   if (id.startsWith("04.") || id === "01.14") {

@@ -4,6 +4,7 @@ import type { Commit } from "../../application/resourceChanges"
 import { tables } from "../../db/collections.ts"
 import {
   activity as log,
+  promotions,
   organizations,
   organizationProjection,
   resourceVersions as versions,
@@ -42,6 +43,20 @@ function seedRows(db: D1Database, w: Organization, organizationId: string, token
         )
       )
     }
+  }
+
+  for (const client of w.workspaces) {
+    const data = JSON.stringify({
+      revision: 1,
+      accounts: [
+        { id: crypto.randomUUID(), name: client.name + " Ads", platform: "Instagram", limit: 100000, paused: false }
+      ],
+      campaigns: []
+    })
+
+    statements.push(
+      prepared(db, orm.insert(promotions).select(sql`select ${organizationId},${client.id},1,${data} where ${check}`))
+    )
   }
 
   for (const report of w.reports) {

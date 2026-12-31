@@ -6,6 +6,7 @@ import type { Organization } from "../domain/model"
 import { reviewVersion } from "../domain/posts.ts"
 import { reviewRevision } from "./organizationQueries.ts"
 import { failure, type Snapshot, type ReviewStore, type Clock } from "./ports.ts"
+import { replyToComment } from "./postTransitions.ts"
 import { trackChanges, type ActivityTargets } from "./recordActivity.ts"
 import { commitFor } from "./resourceChanges.ts"
 import type { ReviewInput } from "./reviewInput"
@@ -102,7 +103,15 @@ export function decideReview(
       decisions.push({ post: p.id, channels })
     }
 
-    if (text) {
+    if (input.replyTo) {
+      if (
+        action !== "comment" ||
+        channels.length !== 1 ||
+        !replyToComment(p, input.replyTo, channels[0], name, text, now, true)
+      ) {
+        return failure("forbidden")
+      }
+    } else if (text) {
       const comment = action === "changes" ? channels.join(", ") + " — " + text : text
       p.comments = [
         ...(p.comments ?? []),

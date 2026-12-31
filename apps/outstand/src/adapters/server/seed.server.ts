@@ -808,6 +808,12 @@ export function demoSeed() {
   ]
   summer.history = [summer.body.replace("6 AM", "7 AM"), "Longer days, earlier starts. Summer hours begin June 15."]
   summer.revision = 3
+  summer.previousApproval = Object.fromEntries(
+    summer.channels.map((channel) => [
+      channel,
+      { revision: 2, caption: summer.history[0], firstComment: "", mediaChanged: false }
+    ])
+  )
   summer.comments = [
     {
       author: "Maya Reyes",

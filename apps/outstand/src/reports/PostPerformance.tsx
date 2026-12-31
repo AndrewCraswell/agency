@@ -92,11 +92,11 @@ export function PostPerformance({ post, metrics }: PostPerformanceProps) {
           <Download className="absolute left-3" />
           Export
         </Button>
-        {account.session?.access !== "Contributor" && (
+        {import.meta.env.DEV && post.format !== "Article" && account.session?.access !== "Contributor" && (
           <Button
             className="relative text-[13px] w-40 pl-8"
             onClick={() => edit(post, "06.08")}
-            title="Plan a private budget. No ads will run."
+            title="Manage simulated boosts and paid results"
           >
             <Megaphone className="absolute left-3" />
             {budget}

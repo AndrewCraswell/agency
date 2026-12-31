@@ -7,6 +7,7 @@
 - [Adapter wiring](adapter-wiring.md) shows how to change a database or provider without renaming services.
 - [Application API](application-api.md) defines commands, read models and conflict handling.
 - [OpenAPI contract](openapi.yaml) specifies the local organization resources, schemas and HTTP responses.
+- [Boosts](boosts.md) explains local ad accounts, approvals, spending limits and paid results.
 - [Publishing and recovery](delivery.md) traces one send across multiple destinations and failures.
 
 ## Implementation

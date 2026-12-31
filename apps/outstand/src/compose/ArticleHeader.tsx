@@ -1,7 +1,9 @@
 import { Button } from "@buildkitgg/shadcn/button"
 import { ChevronRight, CloudCheck, Eye, History, ListTree, Pencil } from "lucide-react"
+import { directPublishing } from "../application/immediate"
 import { useOrganization } from "../context"
 import { approveInternally } from "../domain/approval"
+import { canVote } from "../domain/approvalSteps"
 import { reviewError } from "../domain/posts"
 import { Face } from "../ui/Face"
 import { useDraftStatus } from "./usePostAccess"
@@ -9,11 +11,12 @@ import { useDraftStatus } from "./usePostAccess"
 type ArticleHeaderProps = { outline?: boolean; toggleOutline?: () => void }
 
 export function ArticleHeader({ outline, toggleOutline }: ArticleHeaderProps) {
-  const { draft, back, save, edit, nameOf, id, data } = useOrganization()
+  const { account, draft, back, save, edit, nameOf, id, data } = useOrganization()
   const { clean, contributor, afterSubmission, recovery } = useDraftStatus()
   const saveLabel = recovery?.busy ? "Saving…" : "Save draft"
   const reviewing = id === "04.04"
   const approvable = !contributor && reviewing && clean && draft.status === "In review"
+  const direct = import.meta.env.DEV && !contributor && directPublishing(data, draft)
   const approved = !contributor && (draft.status === "Approved" || draft.status === "Scheduled")
   const awaitingClient = approved && !!draft.clientReview?.length
   const brand = nameOf(draft.workspaceId)
@@ -21,10 +24,11 @@ export function ArticleHeader({ outline, toggleOutline }: ArticleHeaderProps) {
   function primary() {
     if (awaitingClient) {
       edit(draft, "07.02")
-    } else if (approved) {
+    } else if (approved || direct) {
       edit(draft, "04.05")
     } else if (approvable) {
-      void save(approveInternally(data, draft, new Date()), draft.clientReview?.length ? "07.02" : "04.05")
+      const next = approveInternally(data, draft, new Date(), account.email)
+      void save(next, next.status === "In review" || next.clientReview?.length ? "07.02" : "04.05")
     } else if (contributor) {
       void save({ ...draft, status: "In review" }, afterSubmission)
     } else {
@@ -32,7 +36,8 @@ export function ArticleHeader({ outline, toggleOutline }: ArticleHeaderProps) {
     }
   }
 
-  const next = approvable ? "Approve article" : "Send for review"
+  const reviewLabel = approvable ? "Approve article" : "Send for review"
+  const next = direct ? "Publish article" : reviewLabel
   const approvedAction = awaitingClient ? "View client review" : "Schedule article"
 
   return (
@@ -97,7 +102,11 @@ export function ArticleHeader({ outline, toggleOutline }: ArticleHeaderProps) {
       >
         {reviewing ? <Pencil /> : <Eye />} <span className="grow">{reviewing ? "Edit article" : "Preview"}</span>
       </Button>
-      <Button className="min-[1281px]:w-48 text-[13px]" disabled={!!reviewError(draft)} onClick={primary}>
+      <Button
+        className="min-[1281px]:w-48 text-[13px]"
+        disabled={!!reviewError(draft) || (approvable && !canVote(draft, account.email))}
+        onClick={primary}
+      >
         {approved ? approvedAction : next}
       </Button>
     </header>

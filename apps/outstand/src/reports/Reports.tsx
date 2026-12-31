@@ -1,9 +1,12 @@
 import { Button } from "@buildkitgg/shadcn/button"
 import { NativeSelect, NativeSelectOption } from "@buildkitgg/shadcn/native-select"
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@buildkitgg/shadcn/sheet"
 import { Tabs, TabsList, TabsTrigger } from "@buildkitgg/shadcn/tabs"
 import { CalendarCheck, ChartNoAxesCombined, Download, Info } from "lucide-react"
 import { useState } from "react"
 import { useOrganization } from "../context"
+import { Budget } from "../delivery/Budget"
+import { canSchedule } from "../domain/identity"
 import { previousMonthLabel } from "../domain/reports"
 import { measurementPeriod } from "../domain/reportSnapshot"
 import { EmptyState } from "../ui/EmptyState"
@@ -23,7 +26,8 @@ const titles = [
 ]
 
 export function Reports() {
-  const { queries, id, settings, go, data, select, posts, draft } = useOrganization()
+  const [boosts, showBoosts] = useState(false)
+  const { account, queries, id, settings, go, data, select, posts, draft } = useOrganization()
   const [comparisonMonth, chooseMonth] = useState<{ period: string; baseline: string }>()
   const emptyAction = data.selected ? "Show all workspaces" : "View accounts"
   const [compare, setCompare] = useState(true)
@@ -85,6 +89,27 @@ export function Reports() {
     <>
       <div className="flex items-center gap-3.5 flex-wrap pt-[13px]">
         <h1 className="grow font-bold text-[29px]">{id === "09.05" ? "Instagram" : "Performance"}</h1>
+        {import.meta.env.DEV && id === "09.01" && data.selected && canSchedule(account.session) && (
+          <>
+            <Button variant="outline" onClick={() => showBoosts(true)}>
+              Boosts
+            </Button>
+            <Sheet open={boosts} onOpenChange={showBoosts}>
+              <SheetContent className="sm:max-w-[460px]">
+                <SheetHeader className="px-7 pt-7 pb-5 border-b">
+                  <SheetTitle>Boosts</SheetTitle>
+                </SheetHeader>
+                <div className="flex flex-col flex-1 overflow-y-auto gap-5 px-7 pb-7">
+                  <Budget
+                    key={data.selected}
+                    parent={id}
+                    manage={{ workspaceId: data.selected, close: () => showBoosts(false) }}
+                  />
+                </div>
+              </SheetContent>
+            </Sheet>
+          </>
+        )}
         <NativeSelect
           className="w-[170px] [&_select]:h-10"
           aria-label="Results by channel"

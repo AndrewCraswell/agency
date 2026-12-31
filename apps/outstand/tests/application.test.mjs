@@ -196,7 +196,18 @@ await test("a reviewer and a guest use the same decision handler without HTTP or
   assert.equal(guest.versions, undefined)
   assert.equal(guest.member, undefined)
   assert.deepEqual(writes[0].after.posts[0].approvals, [
-    { ...guest, member: "reviewer", versions: { LinkedIn: { caption: "New hours", firstComment: "", media: [] } } }
+    {
+      ...guest,
+      member: "reviewer",
+      versions: {
+        LinkedIn: {
+          details: { title: "Hours", date: "", descriptions: [], location: "" },
+          caption: "New hours",
+          firstComment: "",
+          media: []
+        }
+      }
+    }
   ])
   assert.deepEqual(draft.clientReview, ["LinkedIn"])
 })

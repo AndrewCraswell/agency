@@ -88,7 +88,7 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
     : "max-w-[342px] min-[1150px]:max-w-[386px] min-[1281px]:max-w-[424px]"
 
   const scheduled = post.date ? new Date(post.date) : undefined
-  const approved = shared ? post.previousApproval?.[active] : undefined
+  const approved = shared || account.demo ? post.previousApproval?.[active] : undefined
   const priorBody = post.variants[active] === undefined ? post.history[0] : undefined
   const previous = clientView ? approved?.caption : priorBody
   const current = post.variants[active] ?? post.body
@@ -145,7 +145,7 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
       {!clientView && (
         <div className="flex gap-2 items-center flex-wrap min-[1281px]:-mx-5 min-[1281px]:-mt-1.5 min-[1281px]:mb-[10px] max-[1281px]:mb-[10px] max-[1281px]:px-1 [&_button]:text-[13px] [&_button]:font-semibold">
           <Tabs
-            className="max-[1281px]:w-[clamp(590px,calc(100%_-_290px),692px)]"
+            className="w-full min-[960px]:max-[1281px]:w-[clamp(560px,calc(100%_-_290px),692px)] min-[1281px]:w-auto"
             value={filter}
             onValueChange={(value) => {
               const next = reviews.byStatus(value)[0]
@@ -196,8 +196,8 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
         className={
           "grid border-t " +
           (clientView
-            ? "grid-cols-[22.85%_minmax(0,1fr)_24.2%] grid-rows-[minmax(96px,auto)_1fr] min-h-[calc(100svh-80px)]"
-            : "min-[1281px]:-mx-5 min-[1281px]:min-h-[calc(100svh-122px)] min-[1281px]:grid-rows-[minmax(78px,auto)_1fr] min-[1281px]:grid-cols-[minmax(13rem,24.7%)_minmax(0,1fr)_minmax(16rem,27.5%)] max-[1281px]:grid-cols-[21.95%_minmax(0,1fr)_25.1%] max-[1149px]:grid-cols-[24.2%_minmax(0,1fr)_29.1%] max-[1281px]:grid-rows-[minmax(78px,auto)_1fr] max-[1281px]:mx-1 max-[1281px]:min-h-[calc(100svh-114px)]")
+            ? "grid-cols-[22.85%_minmax(0,1fr)_max(274px,24.2%)] grid-rows-[minmax(96px,auto)_1fr] max-lg:grid-cols-[minmax(0,1fr)] max-lg:[&>aside:first-child]:row-span-1 max-lg:[&>aside:first-child]:p-4 max-lg:[&>aside:first-child]:border-r-0 max-lg:[&>aside:last-child]:border-0 min-h-[calc(100svh-80px)]"
+            : "min-[1281px]:-mx-5 min-[1281px]:min-h-[calc(100svh-122px)] min-[1281px]:grid-rows-[minmax(78px,auto)_1fr] min-[1281px]:grid-cols-[minmax(13rem,24.7%)_minmax(0,1fr)_minmax(16rem,27.5%)] min-[1150px]:max-[1281px]:grid-cols-[21.95%_minmax(0,1fr)_25.1%] min-[960px]:max-[1149px]:grid-cols-[24.2%_minmax(0,1fr)_29.1%] max-[960px]:grid-cols-1 max-[960px]:[&>aside:first-child]:row-span-1 max-[960px]:[&>aside:first-child]:max-h-72 max-[960px]:[&>aside:first-child]:overflow-auto max-[1281px]:grid-rows-[minmax(78px,auto)_1fr] max-[1281px]:mx-1 max-[1281px]:min-h-[calc(100svh-114px)]")
         }
       >
         <aside
@@ -217,12 +217,13 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
               />
             )}
           </div>
-          <div
+          <nav
+            aria-label="Posts to review"
             className={
-              "grid min-w-0 overflow-y-auto " +
+              "grid grid-cols-1 min-w-0 overflow-y-auto " +
               (clientView
-                ? "gap-[11px] pt-[15px] pb-2 -ml-[11px] -mr-[7px] max-h-[38svh]"
-                : "gap-1.5 max-h-[293px] min-[1281px]:-mx-2 max-[1281px]:max-h-[240px] max-[1149px]:max-h-[237px] max-[1149px]:gap-[5px] max-[1149px]:-mt-px max-[1281px]:-mx-2")
+                ? "gap-[11px] pt-[15px] pb-2 -ml-[11px] -mr-[7px] max-h-[38svh] max-lg:max-h-44 max-lg:shrink-0"
+                : "gap-1.5 max-h-[293px] min-[1281px]:-mx-2 max-[1281px]:max-h-[246px] max-[1149px]:max-h-[244px] max-[1149px]:gap-[5px] max-[1149px]:-mt-px max-[1281px]:-mx-2")
             }
           >
             {queue.map((q) => (
@@ -269,7 +270,7 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
                 </span>
               </Button>
             ))}
-          </div>
+          </nav>
           <div
             className={
               "rounded-xl bg-muted p-3.5 space-y-2 " +
@@ -358,7 +359,7 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
           className={
             "col-span-2 flex flex-wrap gap-3 items-center py-2 border-b " +
             (clientView
-              ? "min-h-24 pb-5 gap-3 pl-[23px] pr-1.5"
+              ? "min-h-24 pb-5 gap-3 pl-[23px] pr-1.5 max-lg:col-span-1 max-lg:px-4 max-sm:[&_button]:max-w-full"
               : "pl-[15px] pr-0.5 max-[1281px]:pb-3 max-[1281px]:pl-4 max-[1281px]:[&_button]:shadow-none [&_button]:font-semibold")
           }
         >
@@ -432,7 +433,7 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
               active={active}
             />
           ) : (
-            <ActionBar key={post.id} post={post} />
+            <ActionBar key={post.id} channel={active} post={post} />
           )}
         </div>
         <section
@@ -466,7 +467,9 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
                   key={c}
                   value={c}
                   className={
-                    textReview ? "min-w-[133px] text-[13px]" : "min-h-[29px] text-[13px] data-active:font-semibold"
+                    textReview
+                      ? "min-w-20 min-[1150px]:min-w-[133px] text-[13px]"
+                      : "min-h-[29px] text-[13px] data-active:font-semibold"
                   }
                 >
                   {!clientView && viewed.includes(c) && <Check className="size-3 text-primary" />}
@@ -499,7 +502,7 @@ export function ReviewWorkspace({ clientView = false }: ReviewWorkspaceProps) {
                       <CardContent className="relative grid sm:grid-cols-2 gap-10 min-h-20 px-5 text-[13px]">
                         <ArrowRight className="absolute text-muted-foreground size-4 left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2" />
                         {[
-                          [previous, "You approved version " + approved?.revision],
+                          [previous, (shared ? "You approved version " : "Previous version ") + approved?.revision],
                           [current, "Version " + post.revision]
                         ].map(([body, label]) => (
                           <div key={label} className="grid gap-2 content-start">

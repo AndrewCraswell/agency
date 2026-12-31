@@ -1,5 +1,6 @@
 import { merge, project } from "../domain/access.ts"
-import { nextReminder, pendingFor, reviewChangeError, reviewers } from "../domain/approval.ts"
+import { nextReminder, reminderRecipients, reviewChangeError } from "../domain/approval.ts"
+import { stepsError, stepIndex } from "../domain/approvalSteps.ts"
 import { canManage, canSchedule, type Identity } from "../domain/identity.ts"
 import { hasValidReferences, type Organization } from "../domain/model.ts"
 import { replyRuleError, replyRuleKey } from "../domain/replyRules.ts"
@@ -110,16 +111,17 @@ export class OrganizationService {
     trackChanges(state.document, document, "Outstand", now, this.targets)
 
     const batch = commitFor(state, document)
-    batch.reminders = due.flatMap((post) =>
-      (post.reviewEmails ?? reviewers(document, post.workspaceId))
-        .filter((recipient) => pendingFor(post, recipient).length && post.reviewRound)
-        .map((recipient) => ({
+    batch.reminders = due
+      .filter((post) => post.reviewRound)
+      .flatMap((post) =>
+        reminderRecipients(post, document).map((recipient) => ({
           post: post.id,
           round: post.reviewRound ?? "",
+          step: stepIndex(post),
           recipient,
           subject: "Review " + post.title
         }))
-    )
+      )
     const committed = await this.repository.commit(batch)
 
     if (committed === null) {
@@ -203,6 +205,14 @@ export class OrganizationService {
     const accounts = needsAccounts ? await this.resources.accounts(user.actor.workspaceId) : next.accounts
     const policy = { ...next, accounts }
 
+    for (const workspace of next.workspaces) {
+      const issue = stepsError(next.preferences[workspace.id + "approvalSteps"])
+
+      if (issue) {
+        return failure("invalid", issue)
+      }
+    }
+
     for (const post of next.posts) {
       const old = prior.get(post.id)
       const ruleChanged = replyRuleKey(post.variants) !== replyRuleKey(old?.variants ?? {})
@@ -219,7 +229,7 @@ export class OrganizationService {
         }
       }
 
-      const error = reviewChangeError(policy, prior.get(post.id), post, now.getTime(), user?.actor)
+      const error = reviewChangeError(policy, prior.get(post.id), post, now.getTime(), user?.actor, user?.email)
 
       if (error) {
         return failure("invalid", error)

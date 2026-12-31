@@ -1042,7 +1042,21 @@
           "history": [
             "We’re opening an hour earlier this summer.\n\nStarting June 15, all four cafés open at 7 AM on weekdays.\n\nWhat’s the first thing you’d order?",
             "Longer days, earlier starts. Summer hours begin June 15."
-          ]
+          ],
+          "previousApproval": {
+            "LinkedIn": {
+              "revision": 2,
+              "caption": "We’re opening an hour earlier this summer.\n\nStarting June 15, all four cafés open at 7 AM on weekdays.\n\nWhat’s the first thing you’d order?",
+              "firstComment": "",
+              "mediaChanged": false
+            },
+            "X": {
+              "revision": 2,
+              "caption": "We’re opening an hour earlier this summer.\n\nStarting June 15, all four cafés open at 7 AM on weekdays.\n\nWhat’s the first thing you’d order?",
+              "firstComment": "",
+              "mediaChanged": false
+            }
+          }
         },
         {
           "id": "1212e4e8-e87a-4d39-914e-27d4bbc961db",

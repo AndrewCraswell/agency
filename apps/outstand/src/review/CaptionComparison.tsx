@@ -2,8 +2,9 @@ import { Button } from "@buildkitgg/shadcn/button"
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@buildkitgg/shadcn/dialog"
 import { History } from "lucide-react"
 import { ChannelMark } from "../compose/ChannelMark"
+import { useOrganization } from "../context"
 import type { Post } from "../domain/model"
-import { firstComment } from "../domain/posts"
+import { firstComment, reviewVersion } from "../domain/posts"
 import { wordingChange } from "./reviewState"
 
 export function CaptionChanges({ body, other, previous }: { body: string; other: string; previous?: boolean }) {
@@ -27,7 +28,24 @@ export function CaptionChanges({ body, other, previous }: { body: string; other:
 type ComparisonProps = { post: Post; active: string; channels: string[] }
 
 export function CaptionComparison({ post, active, channels }: ComparisonProps) {
+  const { account } = useOrganization()
   const previous = post.previousApproval?.[active]
+  const prior = previous?.details
+  const actual = reviewVersion(post, active).details
+
+  const changes = prior
+    ? [
+        ["Title", prior.title, actual.title],
+        ["Publish time", prior.date.replace("T", " "), actual.date.replace("T", " ")],
+        ["Location", prior.location, actual.location],
+        ...Array.from({ length: Math.max(prior.descriptions.length, actual.descriptions.length) }, (_, i) => [
+          "Image " + (i + 1) + " description",
+          prior.descriptions[i],
+          actual.descriptions[i]
+        ])
+      ].filter(([, a, b]) => a !== b)
+    : []
+
   const current = post.variants[active] ?? post.body
   const nextComment = firstComment(post, active)
 
@@ -62,7 +80,9 @@ export function CaptionComparison({ post, active, channels }: ComparisonProps) {
             ) : (
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-3 rounded-xl border p-4">
-                  <b>You approved version {previous.revision}</b>
+                  <b>
+                    {account.demo ? "Previous version" : "You approved version"} {previous.revision}
+                  </b>
                   <CaptionChanges body={previous.caption} other={current} previous />
                 </div>
                 <div className="space-y-3 rounded-xl border p-4">
@@ -94,6 +114,23 @@ export function CaptionComparison({ post, active, channels }: ComparisonProps) {
                 </div>
               </>
             )}
+            {changes.map(([label, old, value]) => (
+              <div className="space-y-2" key={label}>
+                <h3>{label}</h3>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <p className="rounded-lg border p-3 wrap-anywhere">
+                    <small>Version {previous.revision}</small>
+                    <br />
+                    {old || "None"}
+                  </p>
+                  <p className="rounded-lg bg-secondary p-3 wrap-anywhere">
+                    <small>Version {post.revision}</small>
+                    <br />
+                    {value || "None"}
+                  </p>
+                </div>
+              </div>
+            ))}
             {previous.mediaChanged && (
               <p className="rounded-lg bg-secondary p-3">
                 The media changed. Check the {active} preview before approving.

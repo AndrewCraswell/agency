@@ -204,6 +204,8 @@ export function useDraftEditor(
         toast.add({ title: saved.title + " / " + saved.status })
         await visit(saved.status === "Scheduled" && post.status !== "Scheduled" ? "02.01" : route, { post: id })
       }
+
+      return saved
     } finally {
       saving.current = false
       setBusy("")
@@ -223,7 +225,7 @@ export function useDraftEditor(
       return
     }
 
-    await persist(post, route)
+    return persist(post, route)
   }
 
   const automatic = useEffectEvent((pending: DraftEntry) => {

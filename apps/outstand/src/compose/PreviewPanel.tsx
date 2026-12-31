@@ -1,6 +1,7 @@
 import { Button } from "@buildkitgg/shadcn/button"
 import { NativeSelect, NativeSelectOption } from "@buildkitgg/shadcn/native-select"
 import { CircleCheck, Images, TriangleAlert } from "lucide-react"
+import { canPublishNow } from "../application/immediate"
 import { useOrganization } from "../context"
 import { reviewError } from "../domain/posts"
 import { EmptyState } from "../ui/EmptyState"
@@ -17,14 +18,15 @@ type PreviewPanelProps = {
 }
 
 export function PreviewPanel({ active, onPreview, onRemove, cropSlide, onSlide }: PreviewPanelProps) {
-  const { draft: post, edit } = useOrganization()
+  const { data, draft: post, edit } = useOrganization()
   const error = reviewError(post)
   const carousel = !!post.video || !!post.asset || post.channels.some((c) => post.channelMedia?.[c]?.length)
   const channels = carousel ? post.channels.filter((c) => c === active) : post.channels
   const count = post.channels.length
   const all = count === 4 ? "All four channels" : "All " + count + " channels"
   const ready = count === 2 ? "Both channels" : all
-  const message = count === 1 ? "This version is ready for review." : ready + " are ready for review."
+  const action = import.meta.env.DEV && canPublishNow(data, post) ? "to publish." : "for review."
+  const message = (count === 1 ? "This version is ready " : ready + " are ready ") + action
   const compare = () => edit(post, "03.12")
 
   return (

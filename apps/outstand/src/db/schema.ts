@@ -103,6 +103,16 @@ const workspaceRef = (parent: AnySQLiteColumn, workspaceId: AnySQLiteColumn) =>
     "cascade"
   )
 
+export const promotions = sqliteTable(
+  "promotions",
+  { organizationId: organizationId(), workspaceId: workspaceKey(), revision: count(), data: key() },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.workspaceId] }),
+    workspaceRef(t.organizationId, t.workspaceId),
+    validJson(t.data)
+  ]
+)
+
 // The generated key keeps JSON updates and the relational workspace constraint in sync.
 const workspaceColumns = () => ({
   ...storedColumns(),

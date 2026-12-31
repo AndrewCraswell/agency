@@ -68,7 +68,7 @@ export function Review() {
                 ))}
               </div>
               {!decisions.length && <p>No decisions yet.</p>}
-              {draft.status === "Approved" && <ActionBar post={draft} />}
+              {draft.status === "Approved" && <ActionBar post={draft} channel={draft.channels[0]} />}
               <Button className="w-full" onClick={() => go("02.01")}>
                 Return to calendar
               </Button>

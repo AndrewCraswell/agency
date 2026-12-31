@@ -48,14 +48,3 @@ export function updateGoals(
     item.commitments = rows
   }
 }
-
-export function setBudget(
-  w: Organization,
-  key: string,
-  { amount, duration, audience, platform }: { amount: string; duration: string; audience: string; platform: string }
-) {
-  w.preferences[key] = amount
-  w.preferences[key + "-days"] = duration
-  w.preferences[key + "-audience"] = audience
-  w.preferences[key + "-platform"] = platform
-}

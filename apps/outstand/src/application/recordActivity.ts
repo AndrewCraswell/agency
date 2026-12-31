@@ -87,6 +87,20 @@ function postChanges(
     log("edited " + version, undefined, "Planning", targets.post)
   }
 
+  if (old?.reviewRound === p.reviewRound) {
+    for (const [index, stage] of (p.steps ?? []).entries()) {
+      if (stage.votes.length > (old?.steps?.[index]?.votes.length ?? 0)) {
+        log("approved " + stage.name + " for " + version, decision)
+      }
+    }
+
+    for (const [index, thread] of (p.comments ?? []).entries()) {
+      if ((thread.replies?.length ?? 0) > (old?.comments?.[index]?.replies?.length ?? 0)) {
+        log("replied to feedback on " + version, undefined, "Comments")
+      }
+    }
+  }
+
   if (p.remindedAt && p.remindedAt !== old?.remindedAt) {
     log("prepared a reminder for " + version, request)
   }

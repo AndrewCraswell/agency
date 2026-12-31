@@ -46,7 +46,7 @@ function SampleConnections() {
 
   const disconnected = records.filter((a) => a.expired)
   const held = data.posts.filter((p) => disconnected.some(({ entry }) => blockedBy(p, entry, accounts)))
-  const issues = records.filter((a) => a.reconnect || a.pending)
+  const issues = records.filter((a) => a.reconnect && !a.pending)
   const waiting = records.filter((a) => a.pending)
   const filtered = filter === "Needs action" ? issues : waiting
   const displayed = filter === "All accounts" ? records : filtered
@@ -86,7 +86,7 @@ function SampleConnections() {
           className={
             blog
               ? "gap-[46px] h-[44px] mb-1.5 [&_[data-slot=tabs-trigger]]:pl-0 [&_[data-active]]:text-primary [&_[data-active]]:after:bg-primary"
-              : "gap-[44px] px-0 min-h-[44px] mb-[7px] [&_[data-slot=tabs-trigger]]:px-0 [&_[data-active]]:font-semibold [&_[data-active]]:text-primary [&_[data-active]]:after:bg-primary"
+              : "gap-[46px] px-0 min-h-[44px] mb-[7px] [&_[data-slot=tabs-trigger]:first-child]:pr-3 [&_[data-slot=tabs-trigger]:first-child]:after:inset-x-0 [&_[data-slot=tabs-trigger]]:px-0 [&_[data-active]]:font-semibold [&_[data-active]]:text-primary [&_[data-active]]:after:bg-primary"
           }
         >
           <TabsTrigger value="11.01">Social accounts</TabsTrigger>
@@ -116,14 +116,18 @@ function SampleConnections() {
                 <TabsList
                   variant="line"
                   aria-label="Account status"
-                  className="px-0 gap-4 md:gap-[70px] [&_button]:flex-none [&_button]:px-0 [&_button]:min-w-24 md:[&_button:not(:last-child)]:w-24 [&_button]:justify-start [&_[data-active]]:font-semibold [&_[data-active]]:text-primary [&_[data-active]]:after:bg-primary"
+                  className="px-0 gap-3 max-sm:h-auto max-sm:flex-wrap md:gap-[48px] xl:gap-[70px] [&_button]:flex-none [&_button]:px-0 [&_button]:min-w-24 md:[&_button:not(:last-child)]:w-24 [&_button]:justify-start [&_[data-active]]:font-semibold [&_[data-active]]:text-primary [&_[data-active]]:after:bg-primary"
                 >
                   <TabsTrigger value="All accounts">All accounts</TabsTrigger>
                   <TabsTrigger value="Needs action">Needs action ({issues.length})</TabsTrigger>
                   <TabsTrigger value="Waiting">Waiting for client ({waiting.length})</TabsTrigger>
                 </TabsList>
               </Tabs>
-              <Button variant="ghost" className="text-muted-foreground text-[13px]" onClick={() => go("11.06")}>
+              <Button
+                variant="ghost"
+                className="text-muted-foreground text-[13px] max-lg:w-full"
+                onClick={() => go("11.06")}
+              >
                 Connection progress
               </Button>
             </div>
@@ -133,13 +137,13 @@ function SampleConnections() {
                 {o.name || o.id}
               </Button>
             ))}
-            <Table className="mt-[6px] table-fixed min-w-[930px] [&_td]:px-3 [&_th]:px-3 [&_button]:font-semibold [&_button]:text-[13px]">
+            <Table className="mt-[6px] table-fixed min-w-[840px] max-[1149px]:[&_td]:px-2 max-[1149px]:[&_th]:px-2 [&_td]:px-3 [&_th]:px-3 xl:[&_td:first-child]:pl-3.5 [&_button]:font-semibold [&_button]:text-[13px]">
               <colgroup>
                 <col className="w-[18%]" />
                 <col className="w-[21%]" />
                 <col className="w-[18.4%]" />
-                <col className="w-[15%]" />
-                <col className="w-[12.5%]" />
+                <col className="w-[15.2%]" />
+                <col className="w-[12.8%]" />
                 <col />
               </colgroup>
               <TableHeader className="bg-muted">

@@ -9,6 +9,7 @@ import { channelVersion } from "../../domain/approval.ts"
 import { scheduleInstant, workspaceZone } from "../../domain/clock.ts"
 import { type Post } from "../../domain/model.ts"
 import { activityTargets } from "../activityTargets.ts"
+import { publishedCampaigns } from "./advertising.server.ts"
 import { materialize } from "./enqueue.server.ts"
 import { capture, organizationRecipient } from "./mailbox.server.ts"
 import { organizationRepository } from "./organizationRepository.server.ts"
@@ -250,6 +251,10 @@ export async function applyResult(
     ),
     ...resourceStatements(db, organizationId, commitFor(state, next))
   ]
+
+  if (done && post.format !== "Article") {
+    statements.push(...(await publishedCampaigns(db, organizationId, post, current.platform, now.getTime())))
+  }
 
   if (failed && enabled(next.preferences, post.workspaceId, "Publishing results", "Email")) {
     const recipient = await organizationRecipient(db, organizationId)

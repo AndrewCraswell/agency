@@ -1,6 +1,7 @@
 import { activityTargets } from "./adapters/activityTargets.ts"
 import { scopeKey } from "./adapters/scope"
 import { connections } from "./adapters/server/accountConnections.server"
+import { advertisingRoute } from "./adapters/server/advertising.server.ts"
 import { auth, type Bindings } from "./adapters/server/auth.server"
 import { background } from "./adapters/server/background.server.ts"
 import { composeLookup } from "./adapters/server/composeLookup.server.ts"
@@ -283,6 +284,16 @@ export async function api(request: Request, bindings: Bindings) {
   }
 
   const state = await service.open()
+
+  if (
+    url.pathname === "/api/advertising" &&
+    import.meta.env.DEV &&
+    local &&
+    request.method === "POST" &&
+    preview === (request.headers.get("X-Outstand-Preview") === "1")
+  ) {
+    return advertisingRoute(request, db, organizationId, actor, state.revision, service.project(state.document))
+  }
 
   const patch =
     /^\/api\/organizations\/([^/]+)(?:\/(workspaces|posts|reports|media|conversations|metrics|accounts|alerts|preferences|events|profile))?$/.exec(

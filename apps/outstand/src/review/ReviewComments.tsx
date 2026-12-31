@@ -8,10 +8,12 @@ import { addReviewComment, setCommentResolution } from "../application/postTrans
 import { workspaceChannels } from "../application/reviewQueue"
 import { useOrganization } from "../context"
 import { approvalProgress, currentVotes, threshold } from "../domain/approval"
+import { activeStep, editors, minimum, canVote } from "../domain/approvalSteps"
 import type { Post } from "../domain/model"
 import { Face } from "../ui/Face"
 import { Status } from "../ui/Status"
 import { ClientComment } from "./ClientComment"
+import { Discussion } from "./Discussion"
 import { ReviewReminder } from "./ReviewReminder"
 import { reviewDate, reviewEntryKey } from "./reviewState"
 
@@ -29,9 +31,13 @@ export function ReviewComments({ post, clientView, channel }: ReviewCommentsProp
     setDrafts((all) => ({ ...all, [channel]: { note: text, visibility: audience } }))
 
   const comments = post.comments?.filter((c) => !clientView || !c.private) ?? []
+  const [show, setShow] = useState("All")
+  const resolved = comments.filter((c) => c.resolved).length
+  const scope = resolved ? show : "All"
   const notes = clientView ? [] : post.notes.filter((n) => !comments.some((c) => c.text === n))
 
   const required = post.requiredApprovals ?? threshold(data, post.workspaceId)
+  const current = activeStep(post)
   const votes = currentVotes(post)
   const workspacePending = post.status === "Approved" && !!post.clientReview?.length
 
@@ -79,7 +85,7 @@ export function ReviewComments({ post, clientView, channel }: ReviewCommentsProp
       className={
         "min-w-0 border-l pl-4 flex flex-col " +
         (clientView
-          ? "pt-[26px] gap-5 pr-4 pl-[22px]"
+          ? "pt-[26px] gap-5 pr-4 pl-[22px] max-xl:pr-1 max-xl:pl-3"
           : "pb-5 pt-4 gap-[18px] max-[1149px]:gap-[17px] max-[1149px]:pb-6 max-[1281px]:pr-1 max-[1281px]:pl-[18px] max-[1149px]:pr-0.5 max-[1149px]:pl-4 [&_h2]:text-[17px] [&_h2]:font-bold")
       }
     >
@@ -127,7 +133,7 @@ export function ReviewComments({ post, clientView, channel }: ReviewCommentsProp
             workspaceChannels(post).map((channel) => (
               <div key={channel} className="flex items-center gap-2">
                 <Clock className="size-4 shrink-0 text-amber-700" />
-                <b className="grow wrap-anywhere">{channel}</b>
+                <b className="grow shrink-0">{channel}</b>
                 <small className="text-right text-amber-700">{required} approvals needed</small>
               </div>
             ))}
@@ -146,7 +152,25 @@ export function ReviewComments({ post, clientView, channel }: ReviewCommentsProp
               <CircleCheck className="text-primary size-[18px]" />
             )}
             <div className="grid gap-1 grow">
-              {post.status === "In review" && <b>Waiting for your approval</b>}
+              {post.status === "In review" &&
+                (current ? (
+                  <>
+                    <b>{current.name}</b>
+                    <small>
+                      {current.votes.length} of {minimum(current)} approved
+                    </small>
+                    <small className="wrap-anywhere">
+                      {canVote(post, account.email)
+                        ? "Waiting for your approval"
+                        : "Waiting for " +
+                          editors(current)
+                            .filter((e) => !current.votes.includes(e))
+                            .join(", ")}
+                    </small>
+                  </>
+                ) : (
+                  <b>Waiting for your approval</b>
+                ))}
               {workspacePending && <b>Waiting for client approval</b>}
               {post.status !== "In review" && !workspacePending && <Status post={post} />}
               {post.reviewBy && <small className="text-amber-700">Due {reviewDate(post)}</small>}
@@ -188,7 +212,9 @@ export function ReviewComments({ post, clientView, channel }: ReviewCommentsProp
       <div
         className={
           "border-t " +
-          (clientView ? "pt-6 space-y-[21px]" : "pt-4 space-y-3 max-[1149px]:pt-2 max-[1149px]:space-y-2 ")
+          (clientView
+            ? "pt-6 space-y-[21px]"
+            : "pt-4 space-y-3 max-[1149px]:pt-2 max-[1149px]:space-y-2 max-[1149px]:[&>h2]:mb-3 ")
         }
       >
         <h2 className="flex items-center gap-4">
@@ -199,74 +225,88 @@ export function ReviewComments({ post, clientView, channel }: ReviewCommentsProp
             </Badge>
           )}
         </h2>
-        {comments.map((c, index) => (
-          <section
-            key={reviewEntryKey(c, index)}
-            className={
-              (clientView
-                ? "space-y-[10px] p-3 rounded-xl min-h-[105px] "
-                : "space-y-2 p-3 rounded-xl min-h-[105px] max-[1149px]:text-sm ") +
-              (c.private ? "bg-[#fff2d9] text-foreground dark:bg-amber-950 dark:text-amber-50" : "bg-muted")
-            }
-          >
-            <div
-              className={
-                "flex items-center flex-wrap gap-2 max-[1149px]:gap-1 text-[13px] [&_b]:font-semibold [&_[data-slot=avatar-fallback]]:font-semibold " +
-                (c.private
-                  ? "[&_[data-slot=avatar-fallback]]:bg-background [&_[data-slot=avatar-fallback]]:text-amber-800 dark:[&_[data-slot=avatar-fallback]]:text-amber-300"
-                  : "[&_[data-slot=avatar-fallback]]:bg-secondary [&_[data-slot=avatar-fallback]]:text-secondary-foreground")
-              }
-            >
-              <Face name={c.author} />
-              <b className="grow">{c.author}</b>
-              <small className="max-[1281px]:text-[11px]">
-                {new Date(c.at).toLocaleString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit"
-                })}
-              </small>
-              {!clientView && !contributor && (
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  focusableWhenDisabled
-                  disabled={busy}
-                  title={c.resolved ? "Reopen comment" : "Resolve comment"}
-                  aria-label={(c.resolved ? "Reopen" : "Resolve") + " comment by " + c.author}
-                  onClick={() => saveComment(index)}
+        {resolved > 0 && (
+          <Tabs value={scope} onValueChange={setShow}>
+            <TabsList className="w-full" aria-label="Discussion status">
+              <TabsTrigger value="All">All</TabsTrigger>
+              <TabsTrigger value="Open">Open ({comments.length - resolved})</TabsTrigger>
+              <TabsTrigger value="Resolved">Resolved ({resolved})</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
+        {comments.map(
+          (c, index) =>
+            (scope === "All" || (scope === "Resolved") === !!c.resolved) && (
+              <section
+                key={reviewEntryKey(c, index)}
+                className={
+                  (clientView
+                    ? "space-y-[10px] p-3 rounded-xl min-h-[105px] "
+                    : "space-y-2 p-3 rounded-xl min-h-[105px] max-[1149px]:text-sm ") +
+                  (c.private ? "bg-[#fff2d9] text-foreground dark:bg-amber-950 dark:text-amber-50" : "bg-muted")
+                }
+              >
+                <div
+                  className={
+                    "flex items-center flex-wrap gap-2 max-[1149px]:gap-1 text-[13px] [&_b]:font-semibold [&_[data-slot=avatar-fallback]]:font-semibold " +
+                    (c.private
+                      ? "[&_[data-slot=avatar-fallback]]:bg-background [&_[data-slot=avatar-fallback]]:text-amber-800 dark:[&_[data-slot=avatar-fallback]]:text-amber-300"
+                      : "[&_[data-slot=avatar-fallback]]:bg-secondary [&_[data-slot=avatar-fallback]]:text-secondary-foreground")
+                  }
                 >
-                  {c.resolved ? <RotateCcw /> : <CircleCheck />}
-                </Button>
-              )}
-            </div>
-            {c.private && (
-              <small className="flex items-center gap-1 text-amber-800 dark:text-amber-100">
-                <Lock className="size-3" />
-                Team only
-              </small>
-            )}
-            <p className="whitespace-pre-wrap wrap-anywhere leading-[19px]">{c.text}</p>
-            {(!!c.channels?.length || c.resolved) && (
-              <div className="flex flex-wrap gap-1 items-center text-muted-foreground">
-                {!!c.channels?.length && <small>{c.channels.join(", ")}</small>}
-                {c.resolved && (
-                  <small className="flex items-center gap-1 text-primary">
-                    <CircleCheck size={14} />
-                    Resolved by {c.resolved.by}
+                  <Face name={c.author} />
+                  <b className="grow">{c.author}</b>
+                  <small className="max-[1281px]:text-[11px]">
+                    {new Date(c.at).toLocaleString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit"
+                    })}
+                  </small>
+                  {!clientView && !contributor && (
+                    <Button
+                      size="icon-xs"
+                      variant="ghost"
+                      focusableWhenDisabled
+                      disabled={busy}
+                      title={c.resolved ? "Reopen comment" : "Resolve comment"}
+                      aria-label={(c.resolved ? "Reopen" : "Resolve") + " comment by " + c.author}
+                      onClick={() => saveComment(index)}
+                    >
+                      {c.resolved ? <RotateCcw /> : <CircleCheck />}
+                    </Button>
+                  )}
+                </div>
+                {c.private && (
+                  <small className="flex items-center gap-1 text-amber-800 dark:text-amber-100">
+                    <Lock className="size-3" />
+                    Team only
                   </small>
                 )}
-              </div>
-            )}
-          </section>
-        ))}
-        {notes.map((n, i) => (
-          <div className="bg-muted p-3 rounded-xl" key={i}>
-            <small>Team only</small>
-            <p>{n}</p>
-          </div>
-        ))}
+                <p className="whitespace-pre-wrap wrap-anywhere leading-[19px]">{c.text}</p>
+                {(!!c.channels?.length || c.resolved) && (
+                  <div className="flex flex-wrap gap-1 items-center text-muted-foreground">
+                    {!!c.channels?.length && <small>{c.channels.join(", ")}</small>}
+                    {c.resolved && (
+                      <small className="flex items-center gap-1 text-primary">
+                        <CircleCheck size={14} />
+                        Resolved by {c.resolved.by}
+                      </small>
+                    )}
+                  </div>
+                )}
+                <Discussion post={post} comment={c} channel={channel} client={!!clientView} />
+              </section>
+            )
+        )}
+        {scope === "All" &&
+          notes.map((n, i) => (
+            <div className="bg-muted p-3 rounded-xl" key={i}>
+              <small>Team only</small>
+              <p>{n}</p>
+            </div>
+          ))}
         {!comments.length && !notes.length && <p className="text-muted-foreground">No comments yet.</p>}
       </div>
       {error && <p role="alert">{error}</p>}

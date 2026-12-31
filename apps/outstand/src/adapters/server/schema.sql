@@ -414,6 +414,17 @@ CREATE INDEX IF NOT EXISTS `posts_by_workspace` ON `posts` (`organization_id`,`w
 CREATE INDEX IF NOT EXISTS `post_dates` ON `posts` ("organization_id","workspace_id",json_extract(data,'$.date'));
 CREATE INDEX IF NOT EXISTS `post_state` ON `posts` ("organization_id","workspace_id",json_extract(data,'$.status'));
 
+CREATE TABLE IF NOT EXISTS `promotions` (
+	`organization_id` text NOT NULL,
+	`workspace_id` text NOT NULL,
+	`revision` integer NOT NULL,
+	`data` text NOT NULL,
+	PRIMARY KEY(`organization_id`, `workspace_id`),
+	FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`organization_id`,`workspace_id`) REFERENCES `workspaces`(`organization_id`,`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "valid_data" CHECK(json_valid("promotions"."data"))
+);
+
 CREATE TABLE IF NOT EXISTS `provider_accounts` (
 	`organization_id` text NOT NULL,
 	`workspace_id` text NOT NULL,

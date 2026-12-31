@@ -74,7 +74,7 @@ export function targetFor(page: string, target?: RecordLocation | null) {
     return undefined
   }
 
-  if ("post" in target && page !== "06.05") {
+  if ("post" in target && !["06.05", "07.03"].includes(page)) {
     return { post: target.post }
   }
 
@@ -92,7 +92,11 @@ export function readTarget(page: string, search: ParsedLocation["search"]) {
 
   const parsed = record.safeParse(Object.fromEntries(fields))
 
-  if (!parsed.success || !targetFor(page, parsed.data) || ("channel" in parsed.data && page !== "06.05")) {
+  if (
+    !parsed.success ||
+    !targetFor(page, parsed.data) ||
+    ("channel" in parsed.data && page !== "06.05" && (page !== "07.03" || !!parsed.data.attempt))
+  ) {
     return { invalid: true }
   }
 

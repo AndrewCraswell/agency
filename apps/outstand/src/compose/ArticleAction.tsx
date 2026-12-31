@@ -7,6 +7,7 @@ import { RadioGroup, RadioGroupItem } from "@buildkitgg/shadcn/radio-group"
 import { Textarea } from "@buildkitgg/shadcn/textarea"
 import { Sparkles } from "lucide-react"
 import { useState } from "react"
+import { canPublishNow } from "../application/immediate"
 import { ProviderIcon } from "../connections/BlogSites"
 import { useOrganization } from "../context"
 import { articleExcerpt } from "../domain/article"
@@ -104,7 +105,11 @@ function ArticleShare() {
 export function ArticleAction() {
   const { draft, id, save, edit, data, nameOf, now } = useOrganization()
   const { contributor, editable, original } = usePostAccess()
-  const [mode, choose] = useState("Schedule")
+
+  const [mode, choose] = useState(
+    import.meta.env.DEV && draft.status === "Draft" && canPublishNow(data, draft) ? "Now" : "Schedule"
+  )
+
   const [day, setDay] = useState(draft.date.slice(0, 10))
   const [time, setTime] = useState(draft.date.slice(11, 16))
   const date = day && time ? day + "T" + time : ""
@@ -132,13 +137,21 @@ export function ArticleAction() {
   const issue = reviewError(ready ? { ...draft, status: "Scheduled" } : draft)
   const zone = workspaceZone(data.preferences, draft.workspaceId)
 
-  const invalidTime = ready && !privateDraft && !validSchedule(date, now.getTime(), zone)
-  const disabled = !privateDraft && (!!issue || !!(ready && paused) || !!invalidTime)
+  const immediate = mode === "Now"
+  const allowed = import.meta.env.DEV && canPublishNow(data, draft)
+  const invalidTime = ready && mode === "Schedule" && !validSchedule(date, now.getTime(), zone)
 
-  const next = ready ? "Schedule article" : "Send for review"
+  const disabled =
+    !privateDraft && (!!issue || (immediate && !allowed) || !!((immediate || ready) && paused) || !!invalidTime)
+
+  const scheduleLabel = ready ? "Schedule article" : "Send for review"
+  const next = immediate ? "Confirm publishing" : scheduleLabel
+  const reviewStatus = ready ? " approved" : " needs review before scheduling"
 
   function submit() {
-    if (privateDraft) {
+    if (immediate && allowed) {
+      edit(draft, "06.02")
+    } else if (privateDraft) {
       void save({ ...draft, status: "Draft", date })
     } else if (ready && !disabled) {
       void save({ ...draft, status: "Scheduled", date }, "04.06")
@@ -163,14 +176,19 @@ export function ArticleAction() {
         <h2 className="text-[19px]">{draft.title}</h2>
         <small>
           Version {draft.revision}
-          {ready ? " approved" : " needs review before scheduling"}
+          {allowed && !ready ? " ready to publish" : reviewStatus}
         </small>
       </div>
       <RadioGroup aria-label="Publishing options" value={mode} onValueChange={choose} className="mt-6 gap-10">
         <Label className="flex gap-3 items-start">
-          <RadioGroupItem value="Now" disabled />
+          <RadioGroupItem value="Now" disabled={!allowed} />
           <span className="grid gap-2">
-            Publish now<small className="font-normal text-[13px]">Live publishing is off.</small>
+            Publish now
+            <small className="font-normal text-[13px]">
+              {allowed
+                ? "Simulate delivery now. Nothing goes live."
+                : "Available after approval in the local simulator."}
+            </small>
           </span>
         </Label>
         <div className="grid gap-5">
@@ -191,7 +209,7 @@ export function ArticleAction() {
               aria-label="Publish date"
               aria-invalid={!!invalidTime}
               className="h-10"
-              disabled={privateDraft}
+              disabled={mode !== "Schedule"}
               value={day}
               onChange={(e) => setDay(e.target.value)}
             />
@@ -200,7 +218,7 @@ export function ArticleAction() {
               aria-label={"Publish time in " + zone}
               aria-invalid={!!invalidTime}
               className="h-10"
-              disabled={privateDraft}
+              disabled={mode !== "Schedule"}
               value={time}
               onChange={(e) => setTime(e.target.value)}
             />
