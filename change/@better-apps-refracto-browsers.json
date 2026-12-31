@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Choose browsers for a project or a single mode and review each browser’s screenshots separately.",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

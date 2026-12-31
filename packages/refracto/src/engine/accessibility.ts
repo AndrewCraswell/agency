@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import type { Page } from "playwright"
+import { browserForMode } from "../contracts/browserModes.ts"
+import { parseKey } from "../contracts/captureMode.ts"
 import type { AccessibilityResult, RuleDetails, Violation } from "../contracts/runRecord.ts"
 import { hashBytes } from "../hash.ts"
 import { compareText } from "./capturePlan.ts"
@@ -50,7 +52,17 @@ export async function checkAccessibility(options: {
 
   const key =
     fingerprint && !fingerprint.isPartial
-      ? hashBytes(JSON.stringify([CACHE_FORMAT, axe.version, viewport, imageHash, fingerprint.hash]))
+      ? hashBytes(
+          JSON.stringify([
+            CACHE_FORMAT,
+            browserForMode(parseKey(story).mode),
+            page.context().browser()?.version(),
+            axe.version,
+            viewport,
+            imageHash,
+            fingerprint.hash
+          ])
+        )
       : null
 
   const known = key ? await cache?.read(key, story) : null

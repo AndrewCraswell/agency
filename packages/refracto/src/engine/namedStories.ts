@@ -1,6 +1,6 @@
 import { findClosestNames } from "../closestNames.ts"
+import { parseKey } from "../contracts/captureMode.ts"
 import type { StoryIdentity } from "../contracts/runRecord.ts"
-import { parseKey } from "./capturePlan.ts"
 
 const choices = new Intl.ListFormat("en", { type: "disjunction" })
 

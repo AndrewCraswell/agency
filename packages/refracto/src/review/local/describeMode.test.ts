@@ -26,6 +26,25 @@ describe("a mode’s name", () => {
     }
   )
 
+  it("shows the browser on each capture of a mode, including the story's own screen", () => {
+    const run = createRun([])
+    const chrome = run.environment
+    const firefox = { ...chrome, id: "firefox", browser: "firefox" } as const
+
+    const mixed = {
+      ...run,
+      modes: { desktop: { viewport }, "desktop@firefox": { viewport } },
+      environment: { ...chrome, browsers: [chrome, firefox] }
+    }
+
+    expect(describeModes(mixed).map(({ name }) => name)).toEqual(["Desktop (Chrome)", "Desktop (Firefox)"])
+    expect(describeModeOf(mixed, { mode: "desktop@firefox", viewport })).toEqual({
+      modeId: "desktop@firefox",
+      modeName: "Desktop (Firefox)",
+      modeSize: viewport
+    })
+  })
+
   it("tells modes with the same theme apart", () => {
     const dark = { viewport, colorScheme: "dark", globals: { theme: "dark" } } as const
 

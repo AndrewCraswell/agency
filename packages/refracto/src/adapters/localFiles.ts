@@ -4,7 +4,13 @@ import { limitAsync, pick } from "es-toolkit"
 import { collect } from "../collect.ts"
 import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
-import { type ChangedFile, changeComponentFiles, joinManifests, nameComponentFiles } from "./componentFiles.ts"
+import {
+  type ChangedFile,
+  changeBrowserFiles,
+  readBrowserBaselines,
+  joinManifests,
+  nameComponentFiles
+} from "./componentFiles.ts"
 import { isMissing, withFileLock, writeFileSafely } from "./files.ts"
 import { localObjects } from "./localObjects.ts"
 import { parseManifest, pickPreviousManifests } from "./manifests.ts"
@@ -68,7 +74,7 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
       // Two approvals would otherwise wait for each other in turns, because each one also changes the baselines.
       return withFileLock(path.join(runs, "changing", id), () => saved.updateRun(id, change))
     },
-    loadBaselines: ({ environment }, keys) => readManifest(environment.id, keys),
+    loadBaselines: ({ environment }, keys) => readBrowserBaselines(environment, (id) => readManifest(id, keys)),
     async findPreviousBaselines({ environment }, keys) {
       const others = (await listFolders(baselines)).filter((name) => name !== environment.id)
       const manifests = await Promise.all(others.map((name) => readManifest(name, keys)))
@@ -85,15 +91,13 @@ export function localFiles(directories: { baselines?: string; runs?: string } = 
         return null
       }
 
-      const folder = path.join(baselines, environment.id)
+      await withFileLock(baselines, async () => {
+        const change = changeBrowserFiles(environment, (id) => ({
+          list: () => listFolder(path.join(baselines, id)),
+          read: (names) => Promise.all(names.map((name) => readText(path.join(baselines, id, name))))
+        }))
 
-      await withFileLock(folder, async () => {
-        const change = changeComponentFiles(environment, {
-          list: () => listFolder(folder),
-          read: (names) => Promise.all(names.map((name) => readText(path.join(folder, name))))
-        })
-
-        await writeBaselines(folder, await change(changes))
+        await writeBaselines(baselines, await change(changes))
       })
 
       return null

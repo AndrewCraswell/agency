@@ -4,6 +4,7 @@ import type { BaselineManifest, BaselineScope } from "../contracts/baselines.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { FarmSession } from "../contracts/captureFarm.ts"
 import type { CaptureModes } from "../contracts/captureMode.ts"
+import { parseKey } from "../contracts/captureMode.ts"
 import type { CaptureRunner } from "../contracts/captureRunner.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
@@ -17,7 +18,7 @@ import { createSpool } from "../spool.ts"
 import { describeRules } from "./accessibility.ts"
 import { prepareChecks, type UnstableRun } from "./applyChecks.ts"
 import { captureResults } from "./capturedResults.ts"
-import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
+import { compareText, planCaptures } from "./capturePlan.ts"
 import { identifySettings } from "./captureSettings.ts"
 import { askAgain } from "./externalFiles.ts"
 import { openFarmCrew, type SentToFarm } from "./farmCrew.ts"
@@ -79,8 +80,8 @@ export interface RunOptions<Finished = void> {
   /** Where to keep accessibility results between runs, or null to check every story again. */
   accessibilityCacheDir: string | null
   runner: CaptureRunner
-  /** Captures on these machines instead of in the runner's browsers. */
-  farm?: FarmSession
+  /** Opens the farm when the finished Storybook is ready to upload. */
+  farm?: () => Promise<FarmSession>
   blobs: BlobStore
   records: RecordStore
   /** What the project's settings let pass. Nothing when left out. */

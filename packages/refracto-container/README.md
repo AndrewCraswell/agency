@@ -37,13 +37,17 @@ export default defineConfig({
 })
 ```
 
-That is all. The image holds only the browser and the fonts, and reads your Storybook from your computer, so every
-package shares one image and nobody builds one for their own package. The check for pull requests also finds the package
-by this file.
+The image includes Playwright's Chromium, Firefox and WebKit, and Microsoft Edge Stable 151.0.4129.107.
+[Choose browsers](../refracto/README.md#choose-browsers) globally or per mode. The container reads the Storybook from
+your computer. One server starts the selected browsers in parallel and shares them across captures.
+
+The local and cloud images share the same browser files and runtime libraries. The build removes Node's debugging
+symbols, Debian administration tools and GStreamer's inference plugin. It indexes the remaining shared libraries and
+checks that each media plugin can load its dependencies.
 
 The first run on a computer gets the image. It downloads the one that was published with this version. When there is
-none, or the download fails, it builds the image, which takes about two minutes. Both ways give the same files. Later
-runs start the container in about a second and remove it when they finish.
+none, or the download fails, it builds the image, which takes longer. Both ways give the same files. Later runs reuse
+the cached image and remove the container when they finish.
 
 ## How the pixels stay the same
 
@@ -74,11 +78,11 @@ runs start the container in about a second and remove it when they finish.
 
 ## Change the browser or the fonts
 
-This changes the pixels, so every baseline needs approval again.
+A browser upgrade needs new approvals for that browser. Font changes can affect every browser.
 
 1. Change the versions in the [Dockerfile](image/Dockerfile) and the checksums in
-   [`downloads.sha256`](image/downloads.sha256). The browser has to be the one that the `playwright` version in this
-   repository expects.
+   [`downloads.sha256`](image/downloads.sha256). Match the Chromium, Firefox and WebKit revisions to the `playwright`
+   version in this repository. Pin the Edge package separately.
 2. Run `pnpm build:image`. It fails and prints the new hash for [`contents.sha256`](image/contents.sha256).
 3. Add that hash and build again.
 4. Run `pnpm test:browser`. If the drawing check fails, put the hash it found in

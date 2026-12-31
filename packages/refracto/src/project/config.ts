@@ -8,6 +8,8 @@ import { localFiles } from "../adapters/localFiles.ts"
 import { localFolder } from "../adapters/localFolder.ts"
 import { localRunner } from "../adapters/localRunner.ts"
 import type { RefractoConfig } from "../config.ts"
+import { browserModes } from "../contracts/browserModes.ts"
+import { browsers, type CaptureModes } from "../contracts/captureMode.ts"
 import type { Stabilizer } from "../contracts/stabilizer.ts"
 import { writeFunction } from "../engine/pageStabilizers.ts"
 import { isBuiltIn, listStabilizers } from "../engine/stabilizers/list.ts"
@@ -15,8 +17,9 @@ import { readPackageFile } from "./packageFile.ts"
 
 type Optional = "buildScript" | "farm" | "storybooks" | "workers"
 
-export type ResolvedConfig = Required<Omit<RefractoConfig, Optional>> &
+export type ResolvedConfig = Required<Omit<RefractoConfig, Optional | "browsers" | "modes">> &
   Pick<RefractoConfig, Optional> & {
+    modes: CaptureModes
     /** Relative to the project, or null when it has none. */
     configFile: string | null
   }
@@ -74,11 +77,18 @@ function findNameProblem(name: string, isOff: boolean): string | null {
     : null
 }
 
+const browserList = z
+  .array(z.enum(browsers))
+  .min(1, "Choose at least one browser.")
+  .refine((names) => new Set(names).size === names.length, "List each browser only once.")
+  .optional()
+
 const configSchema = z.strictObject({
+  browsers: browserList,
   project: z.string().min(1).optional(),
   // In a config, an unknown setting is a typing mistake.
   modes: z
-    .record(z.string(), modeSchema.extend({ viewport: viewportSchema.strict() }).strict())
+    .record(z.string(), modeSchema.extend({ browsers: browserList, viewport: viewportSchema.strict() }).strict())
     .refine(
       (modes) => Object.keys(modes).every((name) => /^[\w-]+$/.test(name)),
       "Use only letters, numbers, dashes, and underscores in a mode name."
@@ -132,7 +142,7 @@ export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
   return {
     configFile: found && path.relative(projectDir, found.filepath),
     project: config.project ?? (await readPackageFile(projectDir)).name ?? path.basename(projectDir),
-    modes: config.modes ?? { default: { viewport: { width: 1280, height: 800 } } },
+    modes: browserModes(config.modes ?? { default: { viewport: { width: 1280, height: 800 } } }, config.browsers),
     accessibility: config.accessibility ?? true,
     workers: config.workers,
     storyTimeoutMs: config.storyTimeoutMs ?? 30_000,

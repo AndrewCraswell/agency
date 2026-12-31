@@ -78,64 +78,70 @@ export type FarmCrewOptions = Pick<
 export type SentToFarm = "storybook" | "stories"
 
 /** Captures on the machines of a farm. They run `captureStories` with the same code as this machine would. */
-export async function openFarmCrew(farm: FarmSession, options: FarmCrewOptions): Promise<CaptureCrew> {
+export async function openFarmCrew(open: () => Promise<FarmSession>, options: FarmCrewOptions): Promise<CaptureCrew> {
   const { accessibility, buildDir, modes, onSent, projectDir, timeoutMs } = options
   const stabilizers = prepareStabilizers(options.stabilizers)
   const began = Date.now()
 
-  async function prepare() {
-    const [storybook, axeVersion] = await Promise.all([packStorybook(buildDir, projectDir), readVersion("axe-core")])
+  const [storybook, axeVersion] = await Promise.all([packStorybook(buildDir, projectDir), readVersion("axe-core")])
 
-    const { captures } = options
-    const calm = captures.filter(({ hasTest }) => !hasTest)
+  const { captures } = options
+  const calm = captures.filter(({ hasTest }) => !hasTest)
 
-    const settings: MachineSettings = {
-      modes,
-      stabilizers,
-      timeoutMs,
-      axeVersion: accessibility ? axeVersion : null,
-      examples: takeEvenly(calm.length > 0 ? calm : captures, EXAMPLES)
-    }
-
-    await farm.prepare({
-      files: storybook.bytes,
-      later: storybook.later,
-      settings: JSON.stringify(settings),
-      spentMs: Date.now() - began
-    })
-    onSent?.("storybook")
-
-    return createFileNames(storybook.siteFiles)
+  const settings: MachineSettings = {
+    modes,
+    stabilizers,
+    timeoutMs,
+    axeVersion: accessibility ? axeVersion : null,
+    examples: takeEvenly(calm.length > 0 ? calm : captures, EXAMPLES)
   }
 
-  // The machines can unpack the Storybook while this one still finds out what to compare with.
-  const [description, fileNames] = await Promise.all([farm.waitForMachine(), prepare()])
-  const { environment, rendererId, workers }: MachineDescription = JSON.parse(description)
+  const farm = await open()
 
-  return {
-    environment,
-    rendererId,
-    countWorkers: (stories) => Math.min(farm.machines * workers, stories),
-    async capture(stories, { onResult, rest, traces, findBaseline }) {
-      const requestedFiles = new Set<string>()
+  try {
+    const [description] = await Promise.all([
+      farm.waitForMachine(),
+      farm
+        .prepare({
+          files: storybook.bytes,
+          later: storybook.later,
+          settings: JSON.stringify(settings),
+          spentMs: Date.now() - began
+        })
+        .then(() => onSent?.("storybook"))
+    ])
 
-      const answers = await farm.share(
-        createTasks(stories, findBaseline),
-        rest && rest.then((more) => createTasks(more, findBaseline))
-      )
+    const { environment, rendererId, workers }: MachineDescription = JSON.parse(description)
+    const fileNames = createFileNames(storybook.siteFiles)
 
-      onSent?.("stories")
+    return {
+      environment,
+      rendererId,
+      countWorkers: (stories) => Math.min(farm.machines * workers, stories),
+      async capture(stories, { onResult, rest, traces, findBaseline }) {
+        const requestedFiles = new Set<string>()
 
-      for await (const text of answers) {
-        const answer: MachineAnswer = JSON.parse(text)
-        traces.set(answer.result.key, { ...answer.trace, files: fileNames.restore(answer.trace.files) })
-        fileNames.restore(answer.requestedFiles).forEach((file) => requestedFiles.add(file))
-        onResult(answer.result)
-      }
+        const answers = await farm.share(
+          createTasks(stories, findBaseline),
+          rest && rest.then((more) => createTasks(more, findBaseline))
+        )
 
-      return { requestedFiles }
-    },
-    close: () => farm.close()
+        onSent?.("stories")
+
+        for await (const text of answers) {
+          const answer: MachineAnswer = JSON.parse(text)
+          traces.set(answer.result.key, { ...answer.trace, files: fileNames.restore(answer.trace.files) })
+          fileNames.restore(answer.requestedFiles).forEach((file) => requestedFiles.add(file))
+          onResult(answer.result)
+        }
+
+        return { requestedFiles }
+      },
+      close: () => farm.close()
+    }
+  } catch (error) {
+    await farm.close().catch(() => undefined)
+    throw error
   }
 }
 

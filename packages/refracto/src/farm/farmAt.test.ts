@@ -71,6 +71,13 @@ async function openRun({
   return { session, work }
 }
 
+it("closes machines that started during a failed program upload", async () => {
+  await expect(openRun({ store: () => new Response("Upload denied", { status: 403 }) })).rejects.toThrow(
+    "answered with 403"
+  )
+  expect(fetch).toHaveBeenCalledWith(`${FARM}/contoso/shop/runs/1/close`, expect.objectContaining({ method: "POST" }))
+})
+
 it("returns every answer once, even if the connection breaks", async () => {
   let isBroken = false
 

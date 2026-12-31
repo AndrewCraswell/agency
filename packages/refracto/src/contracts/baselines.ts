@@ -3,11 +3,16 @@ import type { IgnoredElements } from "./ignoredElements.ts"
 import type { FailureReason } from "./runRecord.ts"
 
 /** Where a capture ran. Two machines share an ID only when they draw the test page identically. */
-export interface CaptureEnvironment {
+export interface BrowserEnvironment {
   id: string
   os: OperatingSystem
   browser: BrowserName
   browserVersion: string
+}
+
+export interface CaptureEnvironment extends BrowserEnvironment {
+  /** For a run with several browsers, the individual environments in a stable order. */
+  browsers?: readonly BrowserEnvironment[]
 }
 
 /** How a story already fails on the main branch. */

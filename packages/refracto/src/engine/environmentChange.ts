@@ -1,3 +1,4 @@
+import { browserLabels } from "../contracts/browserModes.ts"
 import type { EnvironmentChange } from "../contracts/runLines.ts"
 import type { ImageComparison, RunRecord } from "../contracts/runRecord.ts"
 import { plural } from "../plural.ts"
@@ -51,10 +52,19 @@ export function explainChange(
 
   const others = versions.filter((version) => version !== environment.browserVersion)
 
+  const browser = environment.browser === "chromium" ? "Chromium" : browserLabels[environment.browser]
+
+  let change =
+    "The approved images come from an environment that draws pages differently, for example with other fonts."
+
+  if (environment.browsers) {
+    change = "The browser versions or rendering settings changed."
+  } else if (others.length > 0) {
+    change = `${browser} changed from ${others.join(" and ")} to ${environment.browserVersion}.`
+  }
+
   const sentences = [
-    others.length === 0
-      ? "The approved images come from an environment that draws pages differently, for example with other fonts."
-      : `Chromium changed from ${others.join(" and ")} to ${environment.browserVersion}.`,
+    change,
     `${plural(same, "story looks", "stories look")} the same as before.`,
     `${plural(different, "story looks", "stories look")} different.`
   ]

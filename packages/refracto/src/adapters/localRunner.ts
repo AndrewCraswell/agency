@@ -1,5 +1,6 @@
-import { chromium, type Browser } from "playwright"
-import type { CaptureRunner, OperatingSystem } from "../contracts/captureRunner.ts"
+import { chromium, firefox, webkit, type Browser } from "playwright"
+import { browserLabels } from "../contracts/browserModes.ts"
+import type { BrowserName, CaptureRunner, OperatingSystem } from "../contracts/captureRunner.ts"
 import { countWorkers } from "./countWorkers.ts"
 import { shareBrowsers } from "./shareBrowsers.ts"
 
@@ -19,24 +20,35 @@ export function localRunner(options: { workersPerBrowser?: number } = {}): Captu
   return {
     name: "local",
     defaultWorkers: countWorkers(),
-    async open({ launchArgs }) {
+    async open({ browser, launchArgs }) {
       const os = OPERATING_SYSTEMS[process.platform]
 
       if (!os) {
         throw new Error(`Refracto can't capture stories on ${process.platform}. Use Windows, macOS, or Linux.`)
       }
 
-      return { os, ...shareBrowsers({ workersPerBrowser, launch: () => launchChromium(launchArgs) }) }
+      return { os, ...shareBrowsers({ workersPerBrowser, launch: () => launchBrowser(browser, launchArgs) }) }
     }
   }
 }
 
-async function launchChromium(launchArgs: readonly string[]): Promise<Browser> {
+async function launchBrowser(name: BrowserName, launchArgs: readonly string[]): Promise<Browser> {
   try {
-    return await chromium.launch({ args: [...launchArgs] })
+    if (name === "firefox") {
+      return await firefox.launch()
+    }
+
+    if (name === "webkit") {
+      return await webkit.launch()
+    }
+
+    return await chromium.launch({ args: [...launchArgs], ...(name === "edge" && { channel: "msedge" }) })
   } catch (error) {
-    if (error instanceof Error && error.message.includes("Executable doesn't exist")) {
-      throw new Error("Chromium isn't installed. Run `pnpm exec playwright install chromium`, then try again.", {
+    if (error instanceof Error && /Executable doesn't exist|distribution 'msedge' is not found/.test(error.message)) {
+      const browser = name === "edge" ? "Microsoft Edge" : browserLabels[name]
+      const help = name === "edge" ? "Install Microsoft Edge" : `Run \`pnpm exec playwright install ${name}\``
+
+      throw new Error(`${browser} isn't installed. ${help}, then try again.`, {
         cause: error
       })
     }

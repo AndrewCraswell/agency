@@ -58,6 +58,7 @@ export async function createProject() {
           | "checks"
           | "farm"
           | "modes"
+          | "runner"
           | "onlyChangedSince"
           | "onlyStories"
           | "part"

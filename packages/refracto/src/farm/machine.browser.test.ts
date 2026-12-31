@@ -33,7 +33,7 @@ it("captures the same on two machines of a farm as in this computer's own browse
 
   const run = await project.run(
     { ...stories, "story-3": `root.innerHTML = "<h1>Edited</h1>"` },
-    { farm: await farm.open({ ...HURRY, machines: 2, program: await readMachineProgram() }), blobs: farm.images }
+    { farm: async () => farm.open({ ...HURRY, machines: 2, program: await readMachineProgram() }), blobs: farm.images }
   )
 
   expect(run.environment).toEqual(local.environment)
@@ -61,7 +61,7 @@ it("gives a story its source map and Storybook's own files, which no other machi
   )
 
   const run = await project.run(build, {
-    farm: await farm.open({ ...HURRY, machines: 1, program: await readMachineProgram() }),
+    farm: async () => farm.open({ ...HURRY, machines: 1, program: await readMachineProgram() }),
     blobs: farm.images
   })
 
@@ -104,7 +104,7 @@ it("captures what surely changed while another website hasn't answered yet", asy
     })
 
   const openFarm = async (isPartial: boolean) => ({
-    farm: await farm.open({ ...HURRY, isPartial, machines: 1, program }),
+    farm: async () => farm.open({ ...HURRY, isPartial, machines: 1, program }),
     blobs: farm.images
   })
 
@@ -130,7 +130,7 @@ it("finishes the run when a machine stops with work in its hands", async () => {
 
   const run = await project.run(
     { calm: `root.innerHTML = "<h1>Calm</h1>"`, busy: `root.innerHTML = "<h1>Busy</h1>"` },
-    { farm: await farm.open({ ...HURRY, machines: 2, program: await readMachineProgram() }), blobs: farm.images }
+    { farm: async () => farm.open({ ...HURRY, machines: 2, program: await readMachineProgram() }), blobs: farm.images }
   )
 
   expect(summarizeRun(run)).toMatchObject({ new: 2, failed: 0 })
@@ -156,7 +156,7 @@ it("tries a story again with a single page when the browser failed with several,
       calm: `root.innerHTML = "<h1>Calm</h1>"`,
       fails: `await fetch("http://127.0.0.1:${port}"); location.href = "about:blank"; await pause(60_000)`
     },
-    { farm: await farm.open({ ...HURRY, machines: 1, program: await readMachineProgram() }), blobs: farm.images }
+    { farm: async () => farm.open({ ...HURRY, machines: 1, program: await readMachineProgram() }), blobs: farm.images }
   )
 
   expect(summarizeRun(run)).toMatchObject({ new: 1, failed: 1 })
@@ -171,7 +171,7 @@ it("captures this run's Storybook after warming up with the last one", async () 
   const stories = { calm: `root.innerHTML = "<h1>Calm</h1>"`, busy: `root.innerHTML = "<h1>Busy</h1>"` }
 
   const runOnFarm = async (scripts: Record<string, string>) =>
-    project.run(scripts, { farm: await farm.open({ ...HURRY, machines: 1, program }), blobs: farm.images })
+    project.run(scripts, { farm: async () => farm.open({ ...HURRY, machines: 1, program }), blobs: farm.images })
 
   await project.acceptEverything(await runOnFarm(stories))
   const run = await runOnFarm({ ...stories, busy: `root.innerHTML = "<h1>Busier</h1>"` })
@@ -199,7 +199,7 @@ it("doesn't wait for the end of a warm-up when most of the code is new", async (
     project.run(
       await createFakeViteStorybook({ calm: `document.querySelector("#storybook-root").innerHTML = "Calm"` }),
       {
-        farm: await farm.open({ ...HURRY, machines: 1, program }),
+        farm: async () => farm.open({ ...HURRY, machines: 1, program }),
         blobs: farm.images,
         timeoutMs: 60_000
       }
@@ -229,7 +229,7 @@ it.each<[string, (last: Preparation) => Preparation]>([
     const runOnFarm = async () =>
       project.run(
         { calm: `root.innerHTML = "<h1>Calm</h1>"` },
-        { farm: await farm.open({ ...HURRY, machines: 1, program }), blobs: farm.images }
+        { farm: async () => farm.open({ ...HURRY, machines: 1, program }), blobs: farm.images }
       )
 
     await project.acceptEverything(await runOnFarm())
@@ -261,7 +261,7 @@ it("leaves the browser alone after a warm-up that broke off", async () => {
   const program = await readMachineProgram()
 
   const runOnFarm = async (calm: string) =>
-    project.run({ calm }, { farm: await farm.open({ ...HURRY, machines: 1, program }), blobs: farm.images })
+    project.run({ calm }, { farm: async () => farm.open({ ...HURRY, machines: 1, program }), blobs: farm.images })
 
   await project.acceptEverything(await runOnFarm(`root.innerHTML = "<h1>Calm</h1>"`))
 
@@ -305,7 +305,7 @@ it("gives up the address of a warm-up that it can't use before it starts again",
   const runOnFarm = async () =>
     project.run(
       { calm: `await fetch("${host}"); root.innerHTML = "<h1>Calm</h1>"` },
-      { farm: await farm.open({ ...HURRY, machines: 1, program }), blobs: farm.images }
+      { farm: async () => farm.open({ ...HURRY, machines: 1, program }), blobs: farm.images }
     )
 
   await project.acceptEverything(await runOnFarm())

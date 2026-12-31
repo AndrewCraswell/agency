@@ -28,6 +28,12 @@ For a pull request, a second workflow also publishes the build as soon as it is 
 A mode is a named combination of viewport, color scheme, and Storybook globals, such as `dark-mobile`. The review app
 shows that one as "Dark Mobile". A name that has spaces or capitals stays as written.
 
+Each mode inherits the project's browsers or replaces the list. Before capture, Refracto expands the mode into one
+entry per browser. Chrome keeps the mode key. The other keys end in `@firefox`, `@safari`, or `@edge`. The browser
+doesn't change the story's globals. The same queue distributes all entries, and each worker reuses pages by browser.
+The review app shows the browser alongside the mode name in a mixed run. Baseline files belong to the individual
+browser environments, so adding a browser leaves existing comparisons in place.
+
 A story can choose its own screen in Storybook, with `globals: { viewport: { value: "mobile1" } }`. It then gets that one in
 every mode, because it looks that way for everyone who opens it, and its test can look for something that a wide screen hides.
 Storybook only says so once the story is there, so Refracto opens it a second time on the right screen. The result has the
@@ -297,7 +303,6 @@ and a hosted browser may already be running. The Microsoft pages checked so far 
 | Later adapter or feature | Strain | Expected answer |
 |---|---|---|
 | Yarn, npm, Bun, Deno | None for running commands | |
-| Firefox and WebKit | The launch flags are Chromium-only | Keep one rendering profile per browser, inside the engine |
 | Azure Blob, S3, MinIO | None known. Each one is another `ObjectStore` | |
 | Deleting old images | A blob store can't list or delete | Add optional methods |
 | Refracto's own Windows VMs | Streaming every page action to a far-off browser may be slow | Run the whole engine on each VM and split the plan, instead of adding a runner |
@@ -1113,9 +1118,9 @@ processor can differ. All 329 stories of the review app come out byte for byte a
 
 What makes it fast, each measured with the review app's own Storybook on machines with 4 processors:
 
-- **Machines start before the Storybook is built, and warm up.** Starting takes 1 to 8 seconds, and a new browser's first
-  stories take several times as long as later ones. While the Storybook is built, the machines capture a few stories of
-  the project's last one. Then the same pages load the new one. A file is only kept if its name contains its hash.
+- **Machines start when the upload begins.** Refracto builds the Storybook, checks the selected stories, and packs the
+  files before requesting machines. While the files upload, the machines can capture a few stories from the previous
+  run. Then the same pages load the new one. A file is only kept if its name contains its hash.
 - **One queue, and the slowest stories first.** Each machine asks for more when it has almost nothing left. While all of its
   pages are busy for long, it gets nothing, because another machine could begin the next story sooner. The farm
   remembers how long each story took, starts with the slowest, and hands out work by expected time. A story that takes
@@ -1477,7 +1482,7 @@ and a Cloudflare Worker, so it waits for approval to create them.
 |---|---|---|---|
 | Storybook builders | Any, through the project's own script | | |
 | Package managers | pnpm, npm, Yarn, Bun | | Deno |
-| Browsers | Chromium | | Firefox, WebKit |
+| Browsers | Chromium, Firefox, WebKit, Edge | | |
 | Capture runners | Local Playwright | One shared Linux image | The same image on cloud servers, Playwright Workspaces on Azure |
 | Blob storage | Local folder | Cloudflare R2 | Azure Blob, other S3-compatible |
 | Records | Local files | Runs in Cloudflare R2, baselines on a GitHub branch | |

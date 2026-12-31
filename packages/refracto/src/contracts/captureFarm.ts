@@ -8,7 +8,7 @@ export interface CaptureFarm {
   name: string
   /** Where its machines find approved pictures, and save new ones. */
   images: Required<BlobStore>
-  /** Asks for machines. They can warm up with what the project sent for its last run, and get ready on their own, so ask as early as possible, such as before the Storybook is built. */
+  /** Requests machines when the upload starts. They can warm up with the last run during the transfer. */
   open(request: FarmRequest): Promise<FarmSession>
 }
 

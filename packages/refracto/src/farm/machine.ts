@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto"
-import { readFile as readAxeFile } from "node:fs/promises"
+import { readFile } from "node:fs/promises"
 import { availableParallelism, cpus, freemem } from "node:os"
 import { isEqual, sumBy } from "es-toolkit"
 import { localRunner } from "../adapters/localRunner.ts"
 import { imagesIn } from "../adapters/objectStorage.ts"
-import type { CaptureSession } from "../contracts/captureRunner.ts"
+import { selectedBrowsers } from "../contracts/browserModes.ts"
+import type { BrowserName } from "../contracts/captureRunner.ts"
 import { AXE_PATH } from "../engine/accessibility.ts"
-import { openSession } from "../engine/browserSession.ts"
+import { openBrowsers, type BrowserSessions } from "../engine/browserSession.ts"
 import { captureStories, type CapturedStory, type PlannedStory } from "../engine/captureStories.ts"
 import type { MachineAnswer, MachineDescription, MachineSettings, MachineTimes } from "../engine/farmCrew.ts"
 import { createFileNames } from "../engine/fileNames.ts"
@@ -86,8 +87,10 @@ try {
 async function capture() {
   const preparing = prepare()
 
-  const [{ session, environment }, plan] = await Promise.all([
-    openSession(localRunner({ workersPerBrowser: mostPages })),
+  const browsers: BrowserName[] = JSON.parse(await readFile(new URL("browsers.json", import.meta.url), "utf8"))
+
+  const [{ sessions, environment }, plan] = await Promise.all([
+    openBrowsers(localRunner({ workersPerBrowser: mostPages + 1 }), browsers),
     run.readPlan()
   ])
 
@@ -102,10 +105,10 @@ async function capture() {
 
   await run.sayReady(JSON.stringify(description))
 
-  if (!(plan && (await captureWarm(session, preparing, plan)))) {
+  if (!(plan && (await captureWarm(sessions, preparing, plan, browsers)))) {
     const loaded = await preparing
     pages.start()
-    await captureWith(session, loaded, { next: async (_site, page) => takeTask(page) })
+    await captureWith(sessions, loaded, { next: async (_site, page) => takeTask(page) })
   }
 }
 
@@ -118,15 +121,21 @@ async function capture() {
  * Returns false if these pages can't be used for this run.
  */
 async function captureWarm(
-  session: CaptureSession,
+  sessions: BrowserSessions,
   preparing: Promise<Loaded>,
-  { coldMs, last, runMs }: MachinePlan
+  { coldMs, last, runMs }: MachinePlan,
+  browsers: readonly BrowserName[]
 ): Promise<boolean> {
   // The farm may have cleaned up the last Storybook since then.
   const loaded = last && !isPrepared ? await load(last, { isComplete: true }).catch(() => null) : null
 
   // Another version of Refracto can have packed it in another way.
-  if (!loaded || !Array.isArray(loaded.settings.examples)) {
+  if (
+    !loaded ||
+    !Array.isArray(loaded.settings.examples) ||
+    !loaded.settings.modes ||
+    !isEqual(selectedBrowsers(loaded.settings.modes), browsers)
+  ) {
     return false
   }
 
@@ -143,9 +152,16 @@ async function captureWarm(
   let isGivenUp = false
 
   // Without a browser, all that the pages were doing ends at once. The next one to connect gets a new browser.
-  const pagesToWarm: CaptureSession = {
-    ...session,
-    connect: () => (isGivenUp ? Promise.reject(new Error("The warm-up is over.")) : session.connect())
+  const pagesToWarm: BrowserSessions = {
+    ...sessions,
+    forBrowser(browser) {
+      const session = sessions.forBrowser(browser)
+
+      return {
+        ...session,
+        connect: () => (isGivenUp ? Promise.reject(new Error("The warm-up is over.")) : session.connect())
+      }
+    }
   }
 
   const giveUpIfUseless = async ({ storybook }: Loaded) => {
@@ -154,7 +170,7 @@ async function captureWarm(
     }
 
     isGivenUp = warmingUp > 0
-    await (isGivenUp && session.close())
+    await (isGivenUp && sessions.close())
   }
 
   preparing.then(giveUpIfUseless).catch(() => undefined)
@@ -237,24 +253,24 @@ async function replaceStorybook(
 }
 
 async function captureWith(
-  session: CaptureSession,
+  sessions: BrowserSessions,
   loaded: Loaded,
   options: { next(this: void, site: SiteServer, page: number): Promise<PlannedStory | null>; isReplacedLater?: boolean }
 ): Promise<void> {
   const { next, isReplacedLater } = options
   const { axeVersion, examples: _examples, ...settings } = loaded.settings
-  const readFile = (file: string) => loaded.storybook.readSiteFile(file)
-  const axe = await readAxeFile(new URL("axe.js", import.meta.url))
+  const readSiteFile = (file: string) => loaded.storybook.readSiteFile(file)
+  const axe = axeVersion && (await readFile(new URL("axe.js", import.meta.url)))
   const cache = objectCache(objects, `checks/${settings.stabilizers.id.slice(0, 8)}`)
   checks = axeVersion ? cache : null
-  const site = await serveSite(readFile, axeVersion ? { [AXE_PATH]: axe } : {}, { isReplacedLater })
+  const site = await serveSite(readSiteFile, axe ? { [AXE_PATH]: axe } : {}, { isReplacedLater })
 
   try {
     await captureStories({
       ...settings,
-      session,
+      sessions,
       site,
-      readSiteFile: readFile,
+      readSiteFile,
       readSource: (file) => loaded.storybook.readSource(file),
       accessibility: axeVersion ? { axe: { version: axeVersion }, cache } : null,
       blobs: imagesIn(objects),

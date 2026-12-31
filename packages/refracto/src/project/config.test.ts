@@ -38,6 +38,22 @@ it("reads a TypeScript config and keeps the project's own adapters", async () =>
   })
 })
 
+it("inherits the browser list and replaces it per mode without changing Storybook globals", async () => {
+  const directory = await createProject({
+    "refracto.config.ts": `export default {
+      browsers: ["chrome", "firefox"],
+      modes: {
+        desktop: { viewport: { width: 1200, height: 800 }, globals: { theme: "light" } },
+        compact: { viewport: { width: 390, height: 844 }, browsers: ["safari", "edge"] }
+      }
+    }`
+  })
+
+  const { modes } = await loadConfig(directory)
+  expect(Object.keys(modes)).toEqual(["desktop", "desktop@firefox", "compact@safari", "compact@edge"])
+  expect(modes["desktop@firefox"]?.globals).toEqual({ theme: "light" })
+})
+
 it("keeps a project's own stabilizers, and which built-in ones are off", async () => {
   const directory = await createProject({
     "refracto.config.ts": `
@@ -65,6 +81,13 @@ it.each([
     "a mode name that can't be part of a story's key",
     `{ modes: { "dark/mobile": { viewport: { width: 1, height: 1 } } } }`,
     "mode name"
+  ],
+  ["no browsers", `{ browsers: [] }`, "at least one browser"],
+  ["an unknown browser", `{ browsers: ["ie"] }`, "browsers"],
+  [
+    "a repeated browser",
+    `{ modes: { dark: { viewport: { width: 1, height: 1 }, browsers: ["edge", "edge"] } } }`,
+    "only once"
   ],
   ["no modes at all", `{ modes: {} }`, "at least one mode"],
   ["an adapter that is only a name", `{ runner: "local" }`, "adapter object"],

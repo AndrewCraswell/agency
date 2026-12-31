@@ -1,9 +1,11 @@
 import type { BlobStore } from "../contracts/blobStore.ts"
+import { browserForMode } from "../contracts/browserModes.ts"
 import type { CaptureModes } from "../contracts/captureMode.ts"
-import type { CaptureSession } from "../contracts/captureRunner.ts"
+import type { BrowserName } from "../contracts/captureRunner.ts"
 import type { StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import { AXE_PATH, type CheckCache } from "./accessibility.ts"
-import { startCaptureWorker } from "./captureWorker.ts"
+import type { BrowserSessions } from "./browserSession.ts"
+import { startCaptureWorker, type CaptureWorker } from "./captureWorker.ts"
 import { createComparisonPool } from "./comparisonPool.ts"
 import type { PreparedStabilizers } from "./pageStabilizers.ts"
 import { runQueue } from "./queue.ts"
@@ -29,7 +31,7 @@ export interface CapturedStory {
 }
 
 export interface CaptureStoriesOptions {
-  session: CaptureSession
+  sessions: BrowserSessions
   /** Serves the Storybook, and axe if there are accessibility checks. */
   site: SiteServer
   /** Reads a file of the finished Storybook. */
@@ -54,7 +56,7 @@ export interface CaptureStoriesOptions {
  * belong to, so it works the same for a whole run and for the stories that one machine of a farm gets.
  */
 export async function captureStories(options: CaptureStoriesOptions): Promise<void> {
-  const { accessibility, next, onCaptured, onTrace, site, workers, ...shared } = options
+  const { accessibility, sessions, next, onCaptured, onTrace, site, workers, ...shared } = options
   const comparisons = createComparisonPool()
   const trace = createTraceLog(onTrace)
 
@@ -65,21 +67,35 @@ export async function captureStories(options: CaptureStoriesOptions): Promise<vo
       async startWorker() {
         const clock = createStepClock()
 
-        const worker = await startCaptureWorker({
-          ...shared,
-          clock,
-          siteUrl: site.url,
-          trace,
-          comparisons,
-          accessibility: accessibility && {
-            axe: { version: accessibility.axe.version, url: site.url + AXE_PATH },
-            cache: accessibility.cache
-          }
-        })
+        const pages = new Map<BrowserName, CaptureWorker>()
+
+        const open = (browser: BrowserName) =>
+          startCaptureWorker({
+            session: sessions.forBrowser(browser),
+            ...shared,
+            clock,
+            siteUrl: site.url,
+            trace,
+            comparisons,
+            accessibility: accessibility && {
+              axe: { version: accessibility.axe.version, url: site.url + AXE_PATH },
+              cache: accessibility.cache
+            }
+          })
 
         return {
-          stop: worker.stop,
+          async stop() {
+            await Promise.all([...pages.values()].map((page) => page.stop()))
+          },
           async run(story) {
+            const browser = browserForMode(story.identity.mode)
+            let worker = pages.get(browser)
+
+            if (!worker) {
+              worker = await open(browser)
+              pages.set(browser, worker)
+            }
+
             const result = await worker.capture(story)
             const stepTimes = clock.take()
 

@@ -4,9 +4,9 @@ import { parseArgs } from "node:util"
 import { sum, sumBy } from "es-toolkit"
 import { localFiles } from "../src/adapters/localFiles.ts"
 import { localRunner } from "../src/adapters/localRunner.ts"
+import { selectedBrowsers } from "../src/contracts/browserModes.ts"
 import type { FarmSession } from "../src/contracts/captureFarm.ts"
-import type { CaptureMode } from "../src/contracts/captureMode.ts"
-import { parseKey } from "../src/engine/capturePlan.ts"
+import { parseKey, type CaptureMode } from "../src/contracts/captureMode.ts"
 import { applyDecisions } from "../src/engine/decisions.ts"
 import type { MachineAnswer, MachineTimes } from "../src/engine/farmCrew.ts"
 import { summarizeRun } from "../src/engine/gate.ts"
@@ -16,6 +16,7 @@ import { type SavedCaptures, type SavedStory, captureTables } from "../src/engin
 import { farmAt } from "../src/farm/farmAt.ts"
 import { readMachineProgram } from "../src/farm/machineProgram.ts"
 import { readCaptures, writeCaptures } from "../src/project/capturesFile.ts"
+import { loadConfig } from "../src/project/config.ts"
 import { joinRun } from "../src/slicedRun.ts"
 import { createSpool } from "../src/spool.ts"
 
@@ -24,7 +25,7 @@ import { createSpool } from "../src/spool.ts"
  *
  *   REFRACTO_FARM=https://… REFRACTO_FARM_KEY=… node benchmark/farm.ts --build-dir .refracto/storybook --machines 25
  *
- * `--early 5` asks for the machines 5 seconds before the Storybook is there, as in a run that builds it first.
+ * `--modes project` runs the actual modes and browsers from the current folder's Refracto config.
  * `--modes 7` captures every story in 7 sizes and color schemes, to see how a large project does. `--project shop` is for
  * another project's Storybook. The first run of either approves its own pictures. `--save answers.json` keeps what the machines answered.
  *
@@ -40,7 +41,6 @@ const { values } = parseArgs({
     "build-dir": { type: "string", default: ".refracto/storybook" },
     machines: { type: "string", default: "200" },
     seconds: { type: "string", default: "30" },
-    early: { type: "string", default: "0" },
     checks: { type: "boolean", default: true },
     modes: { type: "string", default: "1" },
     project: { type: "string", default: OWN },
@@ -57,46 +57,55 @@ const farm = farmAt({
   project: values.project
 })
 
-const program = await readMachineProgram()
+const useProject = values.modes === "project"
 
-// Opens the connection, so that the first request isn't slower than in a run that has one already.
-await farm.images.read("0".repeat(64))
+if (!useProject && !/^[1-9]\d*$/.test(values.modes)) {
+  throw new Error("Use --modes project or give a positive number of modes.")
+}
 
-const asked = Date.now()
+const modes = useProject
+  ? (await loadConfig(process.cwd())).modes
+  : Object.fromEntries(
+      Array.from({ length: Number(values.modes) }, (_value, index): [string, CaptureMode] => [
+        index === 0 ? "default" : `size-${index}`,
+        { viewport: { width: 1280 - index * 20, height: 800 }, colorScheme: index % 2 === 0 ? "light" : "dark" }
+      ])
+    )
+
+const browsers = selectedBrowsers(modes)
+const program = await readMachineProgram(browsers)
+
+let asked = 0
 const answers: (Pick<MachineAnswer, "result" | "stepTimes" | "times"> & { at: number; bytes: number })[] = []
 const marks: Record<string, number> = {}
 
-const session = watch(
-  await farm.open({
-    machines: Number(values.machines),
-    targetMs: Number(values.seconds) * 1000,
-    isPartial: values.changed !== undefined,
-    program
-  })
-)
+async function openFarm() {
+  asked = Date.now()
 
-const modes = Object.fromEntries(
-  Array.from({ length: Number(values.modes) }, (_value, index): [string, CaptureMode] => [
-    index === 0 ? "default" : `size-${index}`,
-    { viewport: { width: 1280 - index * 20, height: 800 }, colorScheme: index % 2 === 0 ? "light" : "dark" }
-  ])
-)
+  return watch(
+    await farm.open({
+      machines: Number(values.machines),
+      targetMs: Number(values.seconds) * 1000,
+      isPartial: values.changed !== undefined,
+      program
+    })
+  )
+}
 
-const approvesItself = values.project !== OWN || Number(values.modes) > 1
+const approvesItself = useProject || values.project !== OWN || Number(values.modes) > 1
 
 const pictures = path.join(
   import.meta.dirname,
   ".generated",
   "farm",
-  ...(values.project === OWN ? [] : [values.project])
+  ...(values.project === OWN ? [] : [values.project]),
+  ...(useProject ? ["project-modes"] : [])
 )
 
 const records = localFiles(approvesItself ? { baselines: pictures } : {})
 const capturesDir = path.join(`${pictures}-captures`, values.modes)
 using previous = createSpool()
 const since = values.changed && (await readCaptures(capturesDir, captureTables(previous)))
-
-await new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(values.early) * 1000 - (Date.now() - asked))))
 
 const began = Date.now()
 
@@ -114,7 +123,7 @@ const run = await runStorybook({
   accessibility: values.checks,
   accessibilityCacheDir: null,
   runner: localRunner(),
-  farm: session,
+  farm: openFarm,
   blobs: farm.images,
   records: { ...records, saveRun: async () => undefined },
   ...(since && { onlyChangedSince: changeStories(since, Number(values.changed)) }),
@@ -172,9 +181,14 @@ function watch(opened: FarmSession): FarmSession {
 
   return {
     ...opened,
-    waitForMachine: () => opened.waitForMachine().finally(() => note("first machine ready")),
+    async waitForMachine() {
+      const description = await opened.waitForMachine()
+      note("first machine ready")
+
+      return description
+    },
     async prepare(preparation) {
-      note("Storybook packed")
+      note("sending Storybook")
       await opened.prepare(preparation)
       note("Storybook sent")
     },
@@ -228,13 +242,13 @@ function report() {
   const between = (from: keyof MachineTimes, to: keyof MachineTimes) =>
     first.flatMap((times) => (times[to] === 0 ? [] : [(Number(times[to]) - Number(times[from])) / 1000]))
 
-  console.warn("Once per machine, while the Storybook is built:")
+  console.warn("Once per machine, during the upload:")
   line(
     "machine starts, from asking",
     first.map(({ started }) => (started + ahead - asked) / 1000)
   )
-  line("gets the program", between("started", "gotProgram"))
-  line("opens the browser and draws the test page", between("gotProgram", "openedBrowser"))
+  line("loads the program and Playwright", between("started", "gotProgram"))
+  line("opens browsers and draws test pages", between("gotProgram", "openedBrowser"))
   line("warms up", between("openedBrowser", "warmedUp"))
 
   console.warn("Once per run:")
@@ -242,8 +256,12 @@ function report() {
   const once = (name: string, from: number, to: number) =>
     console.warn(`  ${name.padEnd(46)} ${((to - from) / 1000).toFixed(2)} s`)
 
-  once("packs the Storybook", began, marks["Storybook packed"]!)
-  once("sends it", marks["Storybook packed"]!, marks["Storybook sent"]!)
+  console.warn(`  Requested browsers: ${browsers.join(", ")}`)
+  once("farm request to first machine ready", asked, marks["first machine ready"]!)
+  once("farm request to first screenshot result", asked, marks["first answer"]!)
+  once("plans and packs the Storybook", began, asked)
+  once("opens the farm and sends the program", asked, marks["sending Storybook"]!)
+  once("sends the Storybook", marks["sending Storybook"]!, marks["Storybook sent"]!)
   once("until the first story starts", marks["Storybook sent"]!, firstStarted)
   once("captures", firstStarted, lastFinished)
   once("the last result comes back", lastFinished, marks["last answer"]!)

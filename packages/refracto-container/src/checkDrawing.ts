@@ -1,11 +1,19 @@
 import { createHash } from "node:crypto"
+import type { BrowserName } from "@better-apps/refracto/contracts/captureRunner"
 import type { Browser } from "playwright"
 
 /**
  * The hash of the test page's picture, as every computer should draw it. The files in the image can't differ, but the
  * browser picks some of its drawing code to suit the processor.
  */
-const EXPECTED = "85ade02a9931e396e8d3a60e0ba55dc8181247088e42cb2a88e616b006d86f47"
+const CHROMIUM = "85ade02a9931e396e8d3a60e0ba55dc8181247088e42cb2a88e616b006d86f47"
+
+export const expectedDrawing: Record<BrowserName, string> = {
+  chromium: CHROMIUM,
+  edge: CHROMIUM,
+  firefox: "58bb0ca8615565821285a4440effdcaf3ebadd7bfd3c8277a0765d1ec4a40a73",
+  webkit: "9b909bd09d34dad942dd97766d977e343711f63ed6da46701aa9b226bf30f0e1"
+}
 
 const FAMILIES = ["sans-serif", "serif", "monospace"]
 
@@ -24,7 +32,7 @@ const TEST_PAGE = `<!doctype html>
 </body>`
 
 /** Stops the run if this computer draws a test page differently, because none of its pictures would match then. */
-export async function checkDrawing(browser: Browser, expected: string = EXPECTED): Promise<void> {
+export async function checkDrawing(browser: Browser, expected: string): Promise<void> {
   const page = await browser.newPage({ viewport: { width: 320, height: 360 }, deviceScaleFactor: 1 })
 
   try {
