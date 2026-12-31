@@ -84,7 +84,9 @@ function SearchDialog({ close, visibility, records, heading, directoryError }: S
     now
   } = useOrganization()
 
-  const [search, updateSearch] = useState(id === "01.06" ? (data.preferences.savedSearch ?? "") : "")
+  const initialSearch = id === "01.06" ? (data.preferences.savedSearch ?? "") : ""
+  const [search, updateSearch] = useState(initialSearch)
+  const [wasOpen, setWasOpen] = useState(visibility.open)
   const [offset, setOffset] = useState(0)
   const [selection, selectResult] = useState("")
   const input = useRef<HTMLInputElement>(null)
@@ -92,6 +94,17 @@ function SearchDialog({ close, visibility, records, heading, directoryError }: S
   function setSearch(query: string) {
     updateSearch(query)
     setOffset(0)
+  }
+
+  // A second shortcut can reopen the palette before the previous exit finishes.
+  // Keep the outgoing results visible, then start the new search from scratch.
+  if (wasOpen !== visibility.open) {
+    setWasOpen(visibility.open)
+
+    if (visibility.open) {
+      setSearch(initialSearch)
+      selectResult("")
+    }
   }
 
   const term = search.trim()
@@ -220,6 +233,7 @@ function SearchDialog({ close, visibility, records, heading, directoryError }: S
       }}
     >
       <Command
+        inert={!visibility.open}
         label="Search pages and work"
         className="h-auto p-0"
         shouldFilter={false}
