@@ -8,6 +8,7 @@ import { createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { hashBytes } from "../hash.ts"
 import { sliceRun } from "../slicedRun.ts"
+import { createSpool } from "../spool.ts"
 import { collectImages, deleteParts, openParts, startPart } from "./partFiles.ts"
 
 const bytes = (text: string) => new TextEncoder().encode(text)
@@ -43,33 +44,45 @@ it("carries the results, the new images, and the approved ones to compare them w
     environment: run.environment,
     rendererId: "image-1",
     shared: hashBytes("shared"),
-    requestedFiles: { "logo.svg": hashBytes("logo"), "missing.svg": null },
-    externalAnswers: {
-      font: { url: "https://fonts.example/a.woff2", request: { "user-agent": "Chrome" }, hash: hashBytes("font") }
-    },
-    stories: {
-      "button--primary/default": {
-        fingerprint: hashBytes("button"),
-        image: approved,
-        externalAnswers: ["font"],
-        content: null,
-        accessibility: { status: "off" }
-      }
-    }
+    requestedFiles: new Map([
+      ["logo.svg", hashBytes("logo")],
+      ["missing.svg", null]
+    ]),
+    externalAnswers: new Map([
+      ["font", { url: "https://fonts.example/a.woff2", request: { "user-agent": "Chrome" }, hash: hashBytes("font") }]
+    ]),
+    stories: new Map([
+      [
+        "button--primary/default",
+        {
+          fingerprint: hashBytes("button"),
+          image: approved,
+          externalAnswers: ["font"],
+          content: null,
+          accessibility: { status: "off" as const }
+        }
+      ]
+    ])
   } as const
 
   await part.save(sliceRun(run), ["button--primary/default"], captures)
 
   const other = localFolder(path.join(await createTemporaryFolder(), "images"))
-  const [opened] = await openParts(dataDir, { withCaptures: true })
+  using cache = createSpool()
+  const [opened] = await openParts(dataDir, cache)
   await collectImages(dataDir, other)
 
   expect(opened).toMatchObject({
     part: { index: 1, count: 2 },
     plan: { count: 1 },
     run: { ...run, results: [] },
-    captures
+    captures: { commit: captures.commit, rendererId: captures.rendererId }
   })
+
+  for (const key of ["stories", "externalAnswers", "requestedFiles"] as const) {
+    expect([...opened!.captures![key].entries()]).toEqual([...captures[key].entries()])
+  }
+
   expect((await collect(opened!.readResults())).flat()).toEqual(run.results)
   // Whoever only saves the run doesn't need them, and they can be as large as the results.
   expect(await openParts(dataDir)).toMatchObject([{ captures: null }])

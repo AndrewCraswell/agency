@@ -74,6 +74,7 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
   const run = createRun([button])
 
   const captures = saveCaptures({
+    tables: { stories: new Map(), requestedFiles: new Map(), externalAnswers: new Map() },
     run,
     conditions: { settings: "settings", environment: run.environment, rendererId: "image-1" },
     fingerprints: {
@@ -97,7 +98,9 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
   onTestFinished(() => void vi.unstubAllEnvs())
 
   expect((await mergeOnePart()).code).toBe(0)
-  expect(await readCaptures(dataDir)).toBeNull()
+  expect(
+    await readCaptures(dataDir, { stories: new Map(), externalAnswers: new Map(), requestedFiles: new Map() })
+  ).toBeNull()
 
   vi.stubEnv("GITHUB_ACTIONS", "true")
   vi.stubEnv("GITHUB_REF_NAME", "main")
@@ -107,12 +110,16 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
   vi.stubEnv("GITHUB_OUTPUT", path.join(project.directory, "output"))
 
   expect((await mergeOnePart()).code).toBe(0)
-  expect(await readCaptures(dataDir)).toEqual(captures)
+  expect(
+    await readCaptures(dataDir, { stories: new Map(), externalAnswers: new Map(), requestedFiles: new Map() })
+  ).toEqual(captures)
 
   // What another version found out about a story could be the reason to capture it again.
   await writeCaptures(dataDir, Object.assign({ fromNewerVersion: "x" }, captures))
 
-  expect(await readCaptures(dataDir)).toBeNull()
+  expect(
+    await readCaptures(dataDir, { stories: new Map(), externalAnswers: new Map(), requestedFiles: new Map() })
+  ).toBeNull()
 })
 
 it("saves the size of each picture with the run, so that the review doesn't read them all", async () => {

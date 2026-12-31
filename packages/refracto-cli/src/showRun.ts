@@ -6,7 +6,7 @@ import { plural } from "@better-apps/refracto/plural"
 import type { ReportProgress } from "@better-apps/refracto/project"
 import { headOf, readSlices } from "@better-apps/refracto/slicedRun"
 import { gatherNotes } from "./output.ts"
-import { listSteps } from "./review.ts"
+import { hasQuestions } from "./reviewQueue.ts"
 import { STATE_ORDER, type StoryState } from "./screens/drawResult.ts"
 import {
   countStoriesInStrip,
@@ -255,7 +255,7 @@ async function viewFinishedRun(slices: SlicedRun, captureNote: string | null) {
     facts.add(slice)
     const view = viewRun(slice)
     hasOpen ||= view.open.length > 0
-    hasSteps ||= listSteps(slice).length > 0
+    hasSteps ||= hasQuestions(slice)
 
     for (const state of STATE_ORDER) {
       const amount = view.counts[state]

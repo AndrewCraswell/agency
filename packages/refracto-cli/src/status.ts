@@ -1,5 +1,4 @@
 import { once } from "node:events"
-import { CommandError } from "@better-apps/refracto/commandError"
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { StoryToReview } from "@better-apps/refracto/contracts/reporter"
 import type { ReviewReason } from "@better-apps/refracto/contracts/reporter"
@@ -21,11 +20,11 @@ import { limitAsync } from "es-toolkit"
 import { exportPicture, pictureFolder, type PicturePlaces } from "./exportPicture.ts"
 import { listBlockingIssues } from "./issues.ts"
 import { measureDifference, type MeasuredDifference } from "./measureDifference.ts"
-import { loadProjectConfig } from "./openProject.ts"
+import { loadProjectConfig, openLatestRun } from "./openProject.ts"
 import { describeDashboardRun, type OtherRun, type RunInDashboard } from "./otherRun.ts"
 import { findTextStream, print } from "./output.ts"
-import { listSteps } from "./review.ts"
 import { describeWaiting } from "./reviewers/describeReviewers.ts"
+import { hasQuestions } from "./reviewQueue.ts"
 import { STATE_ORDER, type StoryState } from "./screens/drawResult.ts"
 import { drawStatus, type StatusView } from "./screens/drawStatus.ts"
 import type { NextCommand } from "./screens/page.ts"
@@ -78,11 +77,7 @@ interface Standing {
 /** Says how the latest run stands, for people or for scripts. Returns the exit code. */
 export async function status({ json = false, all = false }: StatusFlags): Promise<number> {
   const config = await loadProjectConfig()
-  const run = await config.records.openRun()
-
-  if (!run) {
-    throw new CommandError("There is no run on this computer yet.", { code: "noRun", next: "refracto run" })
-  }
+  const run = await openLatestRun(config)
 
   const passed = json ? await printRunForScripts(run, config.blobs) : await printLocalStatus(run, config.blobs, all)
 
@@ -383,7 +378,7 @@ async function printLocalStatus(slices: SlicedRun, blobs: BlobStore, showAll: bo
       const view = viewRun(slice)
       passed &&= allPass(slice)
       left += findStanding(slice).left
-      canReview ||= listSteps(slice).length > 0
+      canReview ||= hasQuestions(slice)
 
       for (const state of STATE_ORDER) {
         const amount = view.counts[state]

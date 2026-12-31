@@ -4,7 +4,9 @@ import { findCiProvider } from "../adapters/ciProviders.ts"
 import type { FarmSession } from "../contracts/captureFarm.ts"
 import { runStorybook } from "../engine/run.ts"
 import type { RunPart } from "../engine/runParts.ts"
+import { captureTables } from "../engine/storySelection.ts"
 import { headOf } from "../slicedRun.ts"
+import { createSpool } from "../spool.ts"
 import { buildStorybook } from "./buildStorybook.ts"
 import { readCaptures, writeCaptures } from "./capturesFile.ts"
 import { readChecks } from "./checksFile.ts"
@@ -106,6 +108,7 @@ async function captureStorybook(
     await buildStorybook({ projectDir, outputDir: buildDir, buildScript: config.buildScript }, report)
   }
 
+  using previous = createSpool()
   let plannedKeys: readonly string[] = []
   let passed = false
   let closingNotice: NodeJS.Timeout | undefined
@@ -118,7 +121,7 @@ async function captureStorybook(
     workers: flags.workers ?? config.workers,
     part: flags.part,
     onlyStories: flags.onlyStories,
-    ...(flags.onlyChanged && { onlyChangedSince: await readCaptures(DATA_DIR) }),
+    ...(flags.onlyChanged && { onlyChangedSince: await readCaptures(DATA_DIR, captureTables(previous)) }),
     timeoutMs: config.storyTimeoutMs,
     stabilizers: config.stabilizers,
     accessibility: flags.accessibility && config.accessibility,

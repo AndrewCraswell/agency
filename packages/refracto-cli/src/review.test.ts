@@ -239,3 +239,13 @@ it("has nothing to ask about a run that passed", async () => {
   expect(end).toContain("Nothing left to review")
   expect(code).toBe(0)
 })
+
+it("can return to a saved question after its pictures leave the window of loaded steps", async () => {
+  const results = Array.from({ length: 503 }, (_, i) => withoutIssues(newStory("item-" + String(i).padStart(3, "0"))))
+  const { screens, results: saved, end } = await reviewRun(createRun(results), "r n n p p p a q")
+  expect(screens[0]).toContain("1 of 503")
+  expect(screens[6]).toContain("item-000")
+  expect(saved?.[0]?.decisions.image).toBe("accepted")
+  expect(end).toContain("Approved 1 picture")
+  expect(end).toContain("502")
+})

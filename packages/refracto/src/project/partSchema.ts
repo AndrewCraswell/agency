@@ -4,7 +4,7 @@ import { TEST_LIMITS } from "../contracts/testRecord.ts"
 import { REQUEST_HEADERS } from "../engine/externalFiles.ts"
 import { MOST_IGNORED_AREAS } from "../engine/ignoredAreas.ts"
 import type { FinishedPart } from "../engine/runParts.ts"
-import type { SavedCaptures } from "../engine/storySelection.ts"
+import type { CaptureFile } from "../engine/storySelection.ts"
 import { modesSchema, viewportSchema } from "./config.ts"
 
 /** The name of an image. It becomes part of a file path. */
@@ -183,27 +183,32 @@ const externalAnswer = z.object({
   hash: z.string()
 })
 
+export const savedFileEntry = z.tuple([z.string(), z.string().nullable()])
+export const savedAnswerEntry = z.tuple([z.string(), externalAnswer])
+
+export const savedStoryEntry = z.tuple([
+  z.string(),
+  z.object({
+    fingerprint: z.string(),
+    image,
+    externalAnswers: z.array(z.string()),
+    content: box.nullable(),
+    viewport: viewportSchema.optional(),
+    ignored: ignored.optional(),
+    accessibility: finishedCheck
+  })
+])
+
 /** Checks what a run left for later ones. */
-export const savedCapturesSchema: z.ZodType<SavedCaptures> = z.object({
+export const savedCapturesSchema: z.ZodType<CaptureFile> = z.object({
   commit: z.string(),
   settings: z.string(),
   environment,
   rendererId: z.string(),
   shared: z.string(),
-  requestedFiles: z.record(z.string(), z.string().nullable()),
-  externalAnswers: z.record(z.string(), externalAnswer),
-  stories: z.record(
-    z.string(),
-    z.object({
-      fingerprint: z.string(),
-      image,
-      externalAnswers: z.array(z.string()),
-      content: box.nullable(),
-      viewport: viewportSchema.optional(),
-      ignored: ignored.optional(),
-      accessibility: finishedCheck
-    })
-  )
+  requestedFiles: z.array(savedFileEntry),
+  externalAnswers: z.array(savedAnswerEntry),
+  stories: z.array(savedStoryEntry)
 })
 
 const part = z.object({

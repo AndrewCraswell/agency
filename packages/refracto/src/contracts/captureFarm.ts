@@ -40,7 +40,7 @@ export interface FarmSession {
    * can be done twice, but only its first answer comes back. The machines start with `tasks` while `more` isn't known yet.
    * Resolves as soon as the farm has all of them. Reading the answers rejects when a task can't be done.
    */
-  share(tasks: readonly FarmTask[], more: Promise<readonly FarmTask[]> | null): Promise<AsyncIterable<string>>
+  share(tasks: Iterable<FarmTask>, more: Promise<Iterable<FarmTask>> | null): Promise<AsyncIterable<string>>
   /** Stops every machine that still runs. */
   close(): Promise<void>
 }

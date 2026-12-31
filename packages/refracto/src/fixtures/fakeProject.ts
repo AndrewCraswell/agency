@@ -93,7 +93,15 @@ export async function createProject() {
         ...options,
         async onFinish(slices, captures) {
           const run = await joinRun(slices)
-          await options.onFinish?.(run, captures)
+          await options.onFinish?.(
+            run,
+            captures && {
+              ...captures,
+              stories: new Map(captures.stories.entries()),
+              externalAnswers: new Map(captures.externalAnswers.entries()),
+              requestedFiles: new Map(captures.requestedFiles.entries())
+            }
+          )
 
           return run
         }

@@ -1,5 +1,5 @@
 import type { StoryResult } from "../contracts/runRecord.ts"
-import { createSpool, type FileRange } from "../spool.ts"
+import { createSpool } from "../spool.ts"
 import { compareText } from "./capturePlan.ts"
 
 const RESULTS_PER_BATCH = 250
@@ -8,19 +8,18 @@ const BYTES_PER_BATCH = 4 * 1024 * 1024
 /** Workers finish out of order. Sort their keys once and replay the original results for the review and capture cache. */
 export function captureResults() {
   const spool = createSpool()
-  const index: (FileRange & { key: string })[] = []
+  const records = spool.table<StoryResult>()
 
   function keep(result: StoryResult) {
-    index.push({ key: result.key, ...spool.append(JSON.stringify(result)) })
+    records.set(result.key, result)
   }
 
   function sort(mark: (result: StoryResult) => StoryResult) {
-    index.sort((a, b) => compareText(a.key, b.key))
+    const keys = [...records.keys()].sort(compareText)
 
     function* compared() {
-      for (const entry of index) {
-        const result: StoryResult = JSON.parse(spool.read(entry))
-        yield mark(result)
+      for (const key of keys) {
+        yield mark(records.get(key)!)
       }
     }
 
@@ -28,7 +27,6 @@ export function captureResults() {
     function* batches(prepare: (result: StoryResult) => StoryResult) {
       let batch: StoryResult[] = []
       let bytes = 0
-      let position = 0
 
       for (const result of compared()) {
         if (
@@ -40,7 +38,7 @@ export function captureResults() {
           bytes = 0
         }
 
-        bytes += index[position++]!.length
+        bytes += records.bytes(result.key)
         batch.push(prepare(result))
       }
 

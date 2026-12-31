@@ -8,7 +8,6 @@ import { prepareStabilizers } from "./pageStabilizers.ts"
 import { takeInTurn } from "./queue.ts"
 import type { RunOptions } from "./run.ts"
 import { readSiteFile, serveSite } from "./siteServer.ts"
-import type { StoryTrace } from "./storyTrace.ts"
 
 export type LocalCrewOptions = Pick<
   RunOptions,
@@ -35,9 +34,10 @@ export async function openLocalCrew(options: LocalCrewOptions): Promise<CaptureC
     environment,
     rendererId: session.rendererId ?? null,
     countWorkers,
-    async capture(certain, { onResult, rest }) {
-      const stories = [...certain, ...((await rest) ?? [])]
-      const traces = new Map<string, () => StoryTrace>()
+    async capture(certain, { onResult, rest, traces, findBaseline }) {
+      const more = await rest
+      const stories = more?.length ? [...certain, ...more] : certain
+      const take = takeInTurn(stories)
       const requestedFiles = new Set<string>()
       const readFile = (file: string) => readSiteFile(buildDir, file)
       const site = await serveSite(readFile, options.accessibility ? { [AXE_PATH]: axe.source } : {})
@@ -61,25 +61,22 @@ export async function openLocalCrew(options: LocalCrewOptions): Promise<CaptureC
           : null,
         blobs,
         workers: countWorkers(stories.length),
-        next: takeInTurn(stories),
-        onCaptured({ result, readTrace, requestedFiles: files }) {
-          traces.set(result.key, readTrace)
+        next: async () => {
+          const identity = await take()
 
+          return identity ? { identity, known: findBaseline(identity.key) } : null
+        },
+        onTrace: (key, trace) => traces.set(key, trace),
+        onCaptured({ result, requestedFiles: files }) {
           for (const file of files) {
             requestedFiles.add(file)
           }
 
-          onResult?.(result)
+          onResult(result)
         }
       }).finally(() => site.close())
 
-      const captured = new Map<string, StoryTrace>()
-
-      for (const [key, read] of traces) {
-        captured.set(key, read())
-      }
-
-      return { traces: captured, requestedFiles }
+      return { requestedFiles }
     },
     close: () => session.close()
   }

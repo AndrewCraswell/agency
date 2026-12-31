@@ -66,3 +66,13 @@ function checkVersion(version: number): void {
     )
   }
 }
+
+export async function openLatestRun(config: projectModule.ResolvedConfig) {
+  const run = await config.records.openRun()
+
+  if (!run) {
+    throw new CommandError("There is no run on this computer yet.", { code: "noRun", next: "refracto run" })
+  }
+
+  return run
+}

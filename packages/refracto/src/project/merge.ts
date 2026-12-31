@@ -6,6 +6,7 @@ import { createRunId, type OpenedPart } from "../engine/runParts.ts"
 import { joinSavedCaptures } from "../engine/storySelection.ts"
 import { mapAhead } from "../mapAhead.ts"
 import { headOf } from "../slicedRun.ts"
+import { createSpool } from "../spool.ts"
 import { writeCaptures } from "./capturesFile.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR } from "./dataDir.ts"
@@ -26,7 +27,8 @@ export async function merge(report: ReportProgress): Promise<MergedRun> {
 
   const origin = { ...(await ci?.readChange(process.env)), id: createRunId(new Date()) }
   // On a person's computer, the parts are someone else's, and theirs shouldn't decide what is captured here.
-  const parts = await openParts(DATA_DIR, { withCaptures: ci !== null })
+  using cache = createSpool()
+  const parts = await openParts(DATA_DIR, ci ? cache : undefined)
   const slices = await saveJoinedRun(config, parts, origin, report)
   const captures = joinSavedCaptures(parts.map((part) => part.captures))
 

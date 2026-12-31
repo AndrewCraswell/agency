@@ -1,6 +1,7 @@
-import { limitAsync } from "es-toolkit"
 import type { Request, Response } from "playwright"
 import { hashBytes } from "../hash.ts"
+import { mapAhead } from "../mapAhead.ts"
+import type { Table } from "../spool.ts"
 
 /** Long enough for a slow host. When the answer takes longer, the story is captured. */
 const ANSWER_LIMIT_MS = 5_000
@@ -186,6 +187,8 @@ export function createExternalFileLog() {
   const requests = new Map<string, LoggedRequest[]>()
 
   return {
+    pending: (key: string) => requests.get(key)?.some(({ answers }) => answers === null) ?? false,
+    forget: (key: string) => requests.delete(key),
     /** Notes that a story asks for something. Answers belong to this request, even if they come during another story. */
     addRequest(key: string): (answers: ReceivedAnswers) => void {
       const request: LoggedRequest = { answers: null }
@@ -212,21 +215,27 @@ export function createExternalFileLog() {
 
 /** Asks other hosts for these files again, and returns the names of the answers that are still the same. */
 export async function findSameAnswers(
-  names: readonly string[],
-  answers: ExternalAnswers,
+  names: Iterable<string>,
+  answers: Pick<Table<ExternalAnswer>, "get">,
   ask: (answer: ExternalAnswer) => Promise<string | null>
 ): Promise<Set<string>> {
-  const askInTurn = limitAsync(ask, REQUESTS_AT_ONCE)
+  const same = new Set<string>()
 
-  const same = await Promise.all(
-    [...new Set(names)].map(async (name) => {
-      const answer = answers[name]
+  for await (const name of mapAhead(
+    new Set(names),
+    async (key) => {
+      const answer = answers.get(key)
 
-      return answer && (await askInTurn(answer)) === answer.hash ? [name] : []
-    })
-  )
+      return answer && (await ask(answer)) === answer.hash ? key : null
+    },
+    REQUESTS_AT_ONCE
+  )) {
+    if (name !== null) {
+      same.add(name)
+    }
+  }
 
-  return new Set(same.flat())
+  return same
 }
 
 /** Returns the hash that a browser's answer would have. Null when the host doesn't answer with a file in time. */

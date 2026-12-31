@@ -1,4 +1,4 @@
-import { once } from "es-toolkit"
+import { once, chunk } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../checks.ts"
 import type { BaselineManifest, BaselineScope } from "../contracts/baselines.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
@@ -13,12 +13,12 @@ import { mapAhead } from "../mapAhead.ts"
 import { countSettled } from "../review/local/findOpenViolations.ts"
 import { isSettled } from "../settledStories.ts"
 import { groupStories, openSlices, readsAll } from "../slicedRun.ts"
+import { createSpool } from "../spool.ts"
 import { describeRules } from "./accessibility.ts"
 import { prepareChecks, type UnstableRun } from "./applyChecks.ts"
 import { captureResults } from "./capturedResults.ts"
 import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
 import { identifySettings } from "./captureSettings.ts"
-import type { PlannedStory } from "./captureStories.ts"
 import { askAgain } from "./externalFiles.ts"
 import { openFarmCrew, type SentToFarm } from "./farmCrew.ts"
 import { fingerprintStories } from "./finishedFiles/fingerprintStories.ts"
@@ -29,6 +29,7 @@ import { pickNamedStories } from "./namedStories.ts"
 import { leaveOutDetails, listPassedRules } from "./reviewDetails.ts"
 import { createRunId, takePart, type RunPart } from "./runParts.ts"
 import { readSiteFile } from "./siteServer.ts"
+import type { StoryBaseline } from "./storyBaseline.ts"
 import { createBaselineFinder } from "./storyBaseline.ts"
 import { readStories } from "./storybookBuild.ts"
 import {
@@ -38,8 +39,10 @@ import {
   takeOverResult,
   type DecidedStories,
   type SavedCaptures,
+  captureTables,
   type StorySelection
 } from "./storySelection.ts"
+import type { StoryTrace } from "./storyTrace.ts"
 
 /** How many saved runs to search for unstable stories. */
 const EARLIER_RUNS = 50
@@ -137,7 +140,9 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
     }
   }
 
-  const opening = options.farm ? openFarmCrew(options.farm, { ...options, onSent }) : openLocalCrew(options)
+  const opening = options.farm
+    ? openFarmCrew(options.farm, { ...options, onSent, captures: everyStory })
+    : openLocalCrew(options)
 
   const [crew, settings] = await Promise.all([
     opening,
@@ -149,15 +154,18 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
     throw error
   })
 
+  using data = createSpool()
+  const traces = data.table<StoryTrace>()
   const resultsOnDisk = captureResults()
 
   try {
     const { environment, rendererId } = crew
     const { project, branch, commit } = options
     const scope: BaselineScope = { project, branch, commit, environment }
-    const manifest = await records.loadBaselines(scope)
-    const conditions = { settings, environment, rendererId }
     const share = part ? takePart(wholePlan, part) : wholePlan
+    const checksRemovals = !onlyStories && (!part || part.index === 1)
+    const manifest = await records.loadBaselines(scope, checksRemovals ? undefined : share.map(({ key }) => key))
+    const conditions = { settings, environment, rendererId }
 
     // Each machine decides about its own share only. Another website can answer one of them and not the other.
     const selection: StorySelection =
@@ -174,16 +182,27 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
             askAgain
           })
 
-    // The rest only has stories with an approved picture.
-    const needsPrevious = selection.toCapture.some(({ key }) => !manifest?.entries[key]?.image)
-    const earlier = needsPrevious ? await records.findPreviousBaselines(scope) : []
-    const findBaseline = createBaselineFinder(manifest, earlier)
+    // Only missing pictures need older environments. Keep the chosen look, not every version of each baseline.
+    const missing = selection.toCapture.flatMap(({ key }) => (manifest?.entries[key]?.image ? [] : [key]))
+    const previous = data.table<StoryBaseline>()
 
-    const planStories = (stories: readonly StoryIdentity[]): PlannedStory[] =>
-      stories
-        // Workers change viewport less often when each mode's stories are next to each other.
-        .toSorted((a, b) => compareText(a.mode, b.mode))
-        .map((identity) => ({ identity, known: findBaseline(identity.key) }))
+    for (const keys of chunk(missing, 2000)) {
+      const earlier = await records.findPreviousBaselines(scope, keys)
+
+      if (earlier.length) {
+        const find = createBaselineFinder(manifest, earlier)
+
+        for (const key of keys) {
+          previous.set(key, find(key))
+        }
+      }
+    }
+
+    const current = createBaselineFinder(manifest, [])
+    const findBaseline = (key: string) => previous.get(key) ?? current(key)
+
+    // Workers change viewport less often when each mode's stories are next to each other.
+    const planStories = (stories: readonly StoryIdentity[]) => stories.toSorted((a, b) => compareText(a.mode, b.mode))
 
     /** Says what the run captures, once that is known. */
     const start = ({ toCapture, unaffected }: DecidedStories) => {
@@ -207,6 +226,8 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
     const wanted = new Set<string>()
 
     const captured = await crew.capture(planStories(selection.toCapture), {
+      traces,
+      findBaseline,
       rest: selection.rest && starting.then(({ rest }) => rest),
       onResult(result) {
         keep(result)
@@ -226,7 +247,7 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
       keep(takeOverResult(story, since!, findBaseline(story.key)))
     }
 
-    if (!onlyStories && (!part || part.index === 1)) {
+    if (checksRemovals) {
       for (const removed of findRemovedStories(manifest, wholePlan)) {
         keep(removed)
       }
@@ -250,7 +271,18 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
       }
     }
 
-    const traces = [...captured.traces.values()]
+    const externalHosts = new Set<string>()
+    const unreachableHosts = new Set<string>()
+
+    for (const trace of traces.values()) {
+      for (const host of trace.externalHosts) {
+        externalHosts.add(host)
+      }
+
+      for (const host of trace.unreachableHosts) {
+        unreachableHosts.add(host)
+      }
+    }
 
     const run: RunRecord = {
       formatVersion: 1,
@@ -265,8 +297,8 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
       workers,
       environment,
       modes,
-      externalHosts: joinNames(traces.map(({ externalHosts }) => externalHosts)),
-      unreachableHosts: joinNames(traces.map(({ unreachableHosts }) => unreachableHosts)),
+      externalHosts: [...externalHosts].sort(compareText),
+      unreachableHosts: [...unreachableHosts].sort(compareText),
       ...(onlyStories && { onlyStories }),
       results: [],
       passedRules: await describeRules(rules),
@@ -294,7 +326,8 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
             conditions,
             fingerprints: (await readCode()).fingerprints,
             requestedFiles: await readFiles(captured.requestedFiles, buildDir),
-            traces: captured.traces
+            traces,
+            tables: captureTables(data)
           })
         : null
 
@@ -308,10 +341,6 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
       await crew.close()
     }
   }
-}
-
-function joinNames(lists: readonly (readonly string[])[]): string[] {
-  return [...new Set(lists.flat())].toSorted(compareText)
 }
 
 async function readFiles(files: ReadonlySet<string>, buildDir: string) {
@@ -330,8 +359,11 @@ async function readFiles(files: ReadonlySet<string>, buildDir: string) {
 function* findRemovedStories(manifest: BaselineManifest | null, plan: readonly StoryIdentity[]) {
   const planned = new Set(plan.map(({ key }) => key))
 
-  for (const [key, baseline] of Object.entries(manifest?.entries ?? {})) {
-    if (!planned.has(key)) {
+  const entries = manifest?.entries ?? {}
+
+  for (const key in entries) {
+    if (Object.hasOwn(entries, key) && !planned.has(key)) {
+      const baseline = entries[key]!
       const { storyId, mode } = parseKey(key)
       yield {
         key,

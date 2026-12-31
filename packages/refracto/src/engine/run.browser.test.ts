@@ -543,7 +543,7 @@ describe("capturing only what can have changed", () => {
       })
     )
 
-    expect(Object.keys(captures?.stories ?? {})).toEqual(["visitor/default"])
+    expect([...(captures?.stories.keys() ?? [])]).toEqual(["visitor/default"])
   })
 
   it("leaves out a story with a picture from another host for as long as the page gets the same one", async () => {

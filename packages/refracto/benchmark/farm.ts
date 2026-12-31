@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { writeFile } from "node:fs/promises"
 import path from "node:path"
 import { parseArgs } from "node:util"
 import { sum, sumBy } from "es-toolkit"
@@ -12,10 +12,12 @@ import type { MachineAnswer, MachineTimes } from "../src/engine/farmCrew.ts"
 import { summarizeRun } from "../src/engine/gate.ts"
 import { runStorybook } from "../src/engine/run.ts"
 import { CAPTURE_STEPS } from "../src/engine/stepTimes.ts"
-import type { SavedCaptures } from "../src/engine/storySelection.ts"
+import { type SavedCaptures, type SavedStory, captureTables } from "../src/engine/storySelection.ts"
 import { farmAt } from "../src/farm/farmAt.ts"
 import { readMachineProgram } from "../src/farm/machineProgram.ts"
+import { readCaptures, writeCaptures } from "../src/project/capturesFile.ts"
 import { joinRun } from "../src/slicedRun.ts"
+import { createSpool } from "../src/spool.ts"
 
 /*
  * Times a run on a farm, and shows what it waited for. Compares with this project's approved pictures.
@@ -90,8 +92,9 @@ const pictures = path.join(
 )
 
 const records = localFiles(approvesItself ? { baselines: pictures } : {})
-const capturesFile = path.join(`${pictures}-captures`, `${values.modes}.json`)
-const since: SavedCaptures | undefined = values.changed && JSON.parse(await readFile(capturesFile, "utf8"))
+const capturesDir = path.join(`${pictures}-captures`, values.modes)
+using previous = createSpool()
+const since = values.changed && (await readCaptures(capturesDir, captureTables(previous)))
 
 await new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(values.early) * 1000 - (Date.now() - asked))))
 
@@ -123,8 +126,7 @@ const run = await runStorybook({
   async onFinish(slices, captures) {
     // Runs with `--changed` have made-up changes, so the next one can't compare with them.
     if (captures && !values.changed) {
-      await mkdir(path.dirname(capturesFile), { recursive: true })
-      await writeFile(capturesFile, JSON.stringify(captures))
+      await writeCaptures(capturesDir, captures)
     }
 
     return joinRun(slices)
@@ -148,16 +150,20 @@ if (values.save) {
 
 /** Makes this share of the stories look as if a file that they load had changed. They are spread over the whole Storybook. */
 function changeStories(captures: SavedCaptures, percent: number): SavedCaptures {
-  const ids = [...new Set(Object.keys(captures.stories).map((key) => parseKey(key).storyId))]
+  const ids = [...new Set([...captures.stories.keys()].map((key) => parseKey(key).storyId))]
   const isChanged = (index: number) => Math.floor((index * percent) / 100) < Math.floor(((index + 1) * percent) / 100)
   const changed = new Set(ids.filter((_id, index) => isChanged(index)))
 
-  const stories = Object.entries(captures.stories).map(([key, story]) => [
-    key,
-    changed.has(parseKey(key).storyId) ? { ...story, fingerprint: `changed ${story.fingerprint}` } : story
-  ])
+  const stories = previous.table<SavedStory>()
 
-  return { ...captures, stories: Object.fromEntries(stories) }
+  for (const [key, story] of captures.stories.entries()) {
+    stories.set(
+      key,
+      changed.has(parseKey(key).storyId) ? { ...story, fingerprint: `changed ${story.fingerprint}` } : story
+    )
+  }
+
+  return { ...captures, stories }
 }
 
 /** Notes when each step of a run starts and ends. */

@@ -24,7 +24,7 @@ export function createSpool() {
   }
 
   return {
-    append(text: string): FileRange {
+    append(this: void, text: string): FileRange {
       const bytes = Buffer.from(text)
       const start = offset + used
       let copied = 0
@@ -41,7 +41,7 @@ export function createSpool() {
 
       return { offset: start, length: bytes.length }
     },
-    read(range: FileRange): string {
+    read(this: void, range: FileRange): string {
       const start = range.offset
 
       if (start >= offset) {
@@ -66,14 +66,66 @@ export function createSpool() {
 
       return bytes.toString("utf8")
     },
-    close() {
-      if (handle !== undefined) {
-        try {
-          closeSync(handle)
-        } finally {
-          unlinkSync(file)
-        }
+    close,
+    [Symbol.dispose]: close,
+    table<Value>() {
+      return keyedTable<Value>({ append: this.append, read: this.read })
+    }
+  }
+
+  function close() {
+    if (handle !== undefined) {
+      try {
+        closeSync(handle)
+      } finally {
+        handle = undefined
+        unlinkSync(file)
       }
     }
   }
 }
+
+/** A Map and a spillable table can both supply this small interface. Keys stay in memory, values must round-trip through JSON. */
+export interface Table<Value> {
+  has(this: void, key: string): boolean
+  get(this: void, key: string): Value | undefined
+  set(this: void, key: string, value: Value): void
+  entries(this: void): Iterable<[string, Value]>
+  values(this: void): Iterable<Value>
+  keys(this: void): Iterable<string>
+}
+
+function keyedTable<Value>(file: {
+  append(this: void, text: string): FileRange
+  read(this: void, range: FileRange): string
+}) {
+  const index = new Map<string, FileRange>()
+
+  function get(key: string): Value | undefined {
+    const range = index.get(key)
+
+    return range && JSON.parse(file.read(range))
+  }
+
+  return {
+    get,
+    has: (key: string) => index.has(key),
+    set(key: string, value: Value) {
+      index.set(key, file.append(JSON.stringify(value)))
+    },
+    keys: () => index.keys(),
+    *entries(): Generator<[string, Value]> {
+      for (const [key, range] of index) {
+        yield [key, JSON.parse(file.read(range))]
+      }
+    },
+    *values(): Generator<Value> {
+      for (const range of index.values()) {
+        yield JSON.parse(file.read(range))
+      }
+    },
+    bytes: (key: string) => index.get(key)!.length
+  }
+}
+
+export type Spool = ReturnType<typeof createSpool>

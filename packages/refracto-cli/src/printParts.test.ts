@@ -42,6 +42,7 @@ it("counts only the stories that a run with the same flag would capture", async 
   await project.saveBaselines(Object.fromEntries(keys.map((key) => [key, { image, violations: {} }])))
 
   const captures = saveCaptures({
+    tables: { stories: new Map(), requestedFiles: new Map(), externalAnswers: new Map() },
     run: createRun(
       keys.map((key) =>
         createResult({

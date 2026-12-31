@@ -278,6 +278,10 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
 
   return {
     async capture({ identity, known }) {
+      if (currentKey) {
+        trace.finish(currentKey)
+      }
+
       const startedAt = performance.now()
 
       if (!known) {
@@ -301,7 +305,13 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
         decisions: { image: null, violations: null }
       }
     },
-    stop: () => storyPage.close().catch(() => undefined)
+    async stop() {
+      await storyPage.close().catch(() => undefined)
+
+      if (currentKey) {
+        trace.finish(currentKey)
+      }
+    }
   }
 }
 

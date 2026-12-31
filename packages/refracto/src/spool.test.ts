@@ -18,3 +18,21 @@ it("reads results out of order, including one spanning several buffers and a spl
     spool.close()
   }
 })
+
+it("looks up and iterates separate tables across interleaved reads, writes and replacements", () => {
+  using spool = createSpool()
+  const words = spool.table<string>()
+  const counts = spool.table<number>()
+  const text = "abc".repeat(100000)
+  words.set("first", text)
+  counts.set("first", 1)
+  expect(words.get("first")).toBe(text)
+  words.set("next", text + "!")
+  counts.set("first", 0)
+  expect(words.get("absent")).toBeUndefined()
+  expect([...words.entries()]).toEqual([
+    ["first", text],
+    ["next", text + "!"]
+  ])
+  expect([...counts.values()]).toEqual([0])
+})

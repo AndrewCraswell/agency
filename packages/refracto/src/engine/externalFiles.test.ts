@@ -78,7 +78,7 @@ describe("createAnswerReader", () => {
     const answers = (await keepAfter([requestFor("font"), requestFor("font", WITH_ORIGIN)], requestFor(null))) ?? {}
     const names = Object.keys(answers)
 
-    const same = await findSameAnswers(names, answers, async ({ request, hash }) =>
+    const same = await findSameAnswers(names, new Map(Object.entries(answers)), async ({ request, hash }) =>
       request.origin === undefined ? hash : "another font"
     )
 
@@ -175,11 +175,15 @@ describe("findSameAnswers", () => {
 
     const asked: ExternalAnswer[] = []
 
-    const same = await findSameAnswers(["font", "picture", "font", "gone", "unknown"], answers, async (answer) => {
-      asked.push(answer)
+    const same = await findSameAnswers(
+      ["font", "picture", "font", "gone", "unknown"],
+      new Map(Object.entries(answers)),
+      async (answer) => {
+        asked.push(answer)
 
-      return { [answers.font.url]: answer.request.accept ? "another font" : "font" }[answer.url] ?? null
-    })
+        return { [answers.font.url]: answer.request.accept ? "another font" : "font" }[answer.url] ?? null
+      }
+    )
 
     expect(asked).toEqual(Object.values(answers))
     expect([...same]).toEqual(["font"])

@@ -529,11 +529,22 @@ the 100 most urgent ones. The comment on a pull request shows 23 of them at most
 
 During capture, each result goes into a small buffer. When it fills, Refracto writes the contents to a private temporary
 file. It sorts the locations by key so that the modes of a story stay together when saving, reporting and writing a part.
-The plan, baselines, file traces and what each machine keeps for `--only-changed` still grow with the project.
+The same temporary file mechanism stores values by key. Capture uses it for traces, earlier pictures and the stories in
+the `--only-changed` cache. The cache and CI parts store stories, requested files and external responses as lists of
+key and value pairs. Refracto checks each entry as it arrives. An unreadable cache causes a full capture. Machines in
+one CI run should use the same version.
+
+Workers look up a story’s baseline when they take it. A farm gets its tasks in batches. A full run needs the current
+baselines to find removed stories. The plan, keys, current baselines and shared file and host information still grow
+with the project.
 
 `refracto run`, `refracto ci merge` and local `refracto status` read the results in slices. The CLI keeps counts and short
 lists for logs. For JSON and long status lists it sorts file locations, so a failure on the last page still appears first.
 It removes the temporary files when the command finishes or reports an error.
+
+Interactive `refracto review` reads the changed pages to put the questions in order. It keeps references to the original
+stories so going back still works after a decision. It reads each story on demand and keeps at most the current, previous
+and next views. Each decision updates the saved run. The final counts include decisions made elsewhere during the review.
 
 Keeping the small baseline files in git gives each branch its own baselines, and merging a branch merges its approvals. Two
 branches conflict only when they change the same story of a component or neighboring lines. An approval reads and writes the
