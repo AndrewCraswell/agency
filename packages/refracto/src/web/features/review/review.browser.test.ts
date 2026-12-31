@@ -3,6 +3,7 @@ import type { Locator, Page } from "playwright"
 import { PNG } from "pngjs"
 import { describe, expect, it, vi } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import { demoRunParts } from "../../../../demo/demoRunParts.ts"
 import { localFolder } from "../../../adapters/localFolder.ts"
 import type { CaptureModes } from "../../../contracts/captureMode.ts"
 import { createProject } from "../../../fixtures/fakeProject.ts"
@@ -682,7 +683,9 @@ describe("several selected stories", () => {
   })
 
   it("can be all stories of a component in a long list", async () => {
-    const { page } = await openApp("/runs/1050", { source: createDemoSource({ isCrowded: true }) })
+    const demo = createDemoSource({ isCrowded: true })
+    const loadRun = vi.fn<ReviewSource["loadRun"]>((id) => demo.loadRun(id))
+    const { page } = await openApp("/runs/1050", { source: { ...demo, loadRun } })
     await waitForPictures(page)
     const every = page.getByRole("checkbox", { name: /^Select every / }).first()
 
@@ -692,6 +695,10 @@ describe("several selected stories", () => {
       .waitFor()
 
     expect(await every.isChecked()).toBe(true)
+    await page.keyboard.press("j")
+    await expect.poll(pathOf(page)).toBe("/runs/1050/dialog--default")
+    await expect.poll(() => every.isChecked()).toBe(true)
+    expect(loadRun).not.toHaveBeenCalled()
   })
 })
 
@@ -1346,7 +1353,7 @@ describe("a run that a newer one replaced", () => {
       return run && id === "named" ? { ...run, id } : run
     }
 
-    const { page, goTo } = await openApp(replacedPage, { source: { ...source, loadRun } })
+    const { page, goTo } = await openApp(replacedPage, { source: { ...source, loadRun, ...demoRunParts(loadRun) } })
     await waitForPictures(page)
     await approveOf(page).click()
     await expect.poll(progressOf(page)).toMatch(/^1 of /)

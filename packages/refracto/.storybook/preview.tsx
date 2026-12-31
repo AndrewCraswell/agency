@@ -1,6 +1,7 @@
 import { definePreview } from "@buildkitgg/storybook-config/preview"
 import { configure } from "storybook/test"
 import { createDemoSource } from "../demo/createDemoSource.ts"
+import { demoRunParts } from "../demo/demoRunParts.ts"
 import { createDemoSignIn } from "../demo/demoSignIn.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { useDrafts } from "../src/web/shared/state/drafts.ts"
@@ -43,7 +44,11 @@ export default definePreview({
     const demo = createDemoSource({ isCrowded: parameters.isCrowded === true })
     // A story can replace part of the demo project to show a state that the demo isn't in.
     const change: ((demo: ReviewSource) => Partial<ReviewSource>) | undefined = parameters.source
-    serve({ ...demo, ...change?.(demo) }, parameters.signIn ?? createDemoSignIn())
+    const overrides = change?.(demo)
+    serve(
+      { ...demo, ...(overrides?.loadRun && demoRunParts(overrides.loadRun)), ...overrides },
+      parameters.signIn ?? createDemoSignIn()
+    )
     useDrafts.setState({ drafts: {} })
     useRecentlyOpened.setState({ opened: {} })
     preferences.resetAll()

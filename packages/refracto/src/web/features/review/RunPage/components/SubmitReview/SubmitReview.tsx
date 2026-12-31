@@ -24,7 +24,7 @@ export function SubmitReview({ run, isOpen, onOpenChange }: SubmitReviewProps) {
     return run.canChangeReview && <ChangeReview runId={run.id} />
   }
 
-  if (!review.isLive || review.open.length > 0 || isEmpty) {
+  if (!review.isLive || review.counts.open > 0 || isEmpty) {
     return null
   }
 

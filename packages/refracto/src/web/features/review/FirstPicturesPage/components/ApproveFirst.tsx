@@ -14,6 +14,7 @@ export interface ApproveFirstProps {
   pictureCount: number
   /** The stories that failed, and whether none of them loaded. */
   failed: { count: number; haveNotLoaded: boolean }
+  countsPictures?: boolean
   issueCount: number
   /** What is compared with the pictures from now on. */
   isForPullRequests: boolean
@@ -51,7 +52,11 @@ export function ApproveFirst(props: ApproveFirstProps) {
           )}
           {issueCount > 0 && (
             <Checkbox
-              label={`Don’t let the ${issueCount === 1 ? "accessibility issue" : `${issueCount} accessibility issues`} block anyone`}
+              label={
+                props.countsPictures
+                  ? `Ignore accessibility issues in ${plural(issueCount, "picture")}`
+                  : `Don’t let the ${issueCount === 1 ? "accessibility issue" : `${issueCount} accessibility issues`} block anyone`
+              }
               checked={choices.ignoresIssues}
               onChange={(_, { checked }) => onChange({ ...choices, ignoresIssues: checked === true })}
             />

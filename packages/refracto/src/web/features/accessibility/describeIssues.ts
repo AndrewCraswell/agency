@@ -1,33 +1,9 @@
 import { uniqBy } from "es-toolkit"
-import type { AccessibilityOverview, ComponentReference, OpenIssue, Problem } from "../../../review/model.ts"
-
-export interface ComponentProblems {
-  component: ComponentReference
-  /** What is wrong with it, without repeats. */
-  titles: readonly string[]
-  issues: readonly OpenIssue[]
-}
+import type { OpenIssue, Problem } from "../../../review/model.ts"
 
 /** The components that have a problem, such as "Table, Tree". */
 export function listComponents({ issues }: Problem): readonly string[] {
   return uniqBy([...issues], ({ component }) => component.id).map(({ component }) => component.name)
-}
-
-/** The same issues, sorted by who has to fix them. */
-export function groupByComponent({ problems }: AccessibilityOverview): readonly ComponentProblems[] {
-  const groups = new Map<string, { component: ComponentReference; titles: Set<string>; issues: OpenIssue[] }>()
-
-  for (const { title, issues } of problems) {
-    for (const issue of issues) {
-      const { component } = issue
-      const group = groups.get(component.id) ?? { component, titles: new Set<string>(), issues: [] }
-      group.titles.add(title)
-      group.issues.push(issue)
-      groups.set(component.id, group)
-    }
-  }
-
-  return [...groups.values()].map(({ component, titles, issues }) => ({ component, titles: [...titles], issues }))
 }
 
 /** Everything a coding agent or a colleague needs to make the change. */

@@ -56,7 +56,7 @@ export function SubmitReviewDialog({ run, review, sending, isOpen, onOpenChange 
   const rejected = screenshots.filter((screenshot) => review.verdictOfShot(screenshot) === "rejected")
   const approved = screenshots.filter((screenshot) => review.verdictOfShot(screenshot) === "approved")
   const flaky = screenshots.filter((screenshot) => review.verdictOfShot(screenshot) === null)
-  const isRejecting = rejected.length > 0
+  const isRejecting = review.counts.rejected > 0
   const isNoteMissing = isRejecting && !review.note.trim()
   const showsMissingNote = wasTried && isNoteMissing
   const standing = findStanding(run, me?.id)
@@ -131,6 +131,7 @@ export function SubmitReviewDialog({ run, review, sending, isOpen, onOpenChange 
                   key={decision}
                   run={run}
                   decision={decision}
+                  total={run.overview && decision !== "flaky" ? review.counts[decision] : undefined}
                   screenshots={{ rejected, approved, flaky }[decision]}
                   onShowAll={
                     decision === "flaky"

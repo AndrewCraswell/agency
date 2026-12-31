@@ -23,7 +23,9 @@ export function showsFirstPictures(run: RunDetails): boolean {
   return (
     run.isFirst &&
     run.outcome === "review" &&
-    listScreenshots(run.changes).some((screenshot) => isWaiting(screenshot) && !isBroken(screenshot))
+    (run.overview
+      ? run.overview.readyCount + run.overview.heldByIssuesCount > 0
+      : listScreenshots(run.changes).some((screenshot) => isWaiting(screenshot) && !isBroken(screenshot)))
   )
 }
 

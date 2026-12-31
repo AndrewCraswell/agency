@@ -54,6 +54,10 @@ export function describeStartedRun(run: StartedRun): Omit<RunDetails, "storybook
 export const describeStartedOverview = (run: StartedRun): Omit<RunOverview, "storybook"> => ({
   ...omit(describeStartedRun(run), ["changes", "isFirst", "notCaptured", "preview"]),
   groups: noStories(),
+  allFailedToLoad: false,
+  failedCount: 0,
+  failedStoryCount: 0,
+  waitingCount: 0,
   readyCount: 0,
   heldByIssuesCount: 0,
   seen: nameSeen(run, { version: "", isOwnView: false, isWaiting: false }),

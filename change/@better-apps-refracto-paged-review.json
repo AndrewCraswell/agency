@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Load nearby stories and pictures as you scroll through large reviews, Library and Accessibility. Search the whole run and see approved and rejected stories in review order",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

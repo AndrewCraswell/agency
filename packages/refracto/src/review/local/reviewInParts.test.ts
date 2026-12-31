@@ -390,3 +390,21 @@ it("approves the first pictures together with the stories that fail from the sta
 
   expect(await readApproved()).toEqual(["card--new/default", "dialog--open/default"])
 })
+
+it("finds a reviewed story at its new position after a draft approval without changing the saved run", async () => {
+  const { source } = await openRun(onBranch(createChange("card--new"), failure, createChange("menu--open")))
+
+  const result = await source.listRunStories("run-1", {
+    text: "",
+    group: "done",
+    from: 1,
+    count: 1,
+    approveAll: true,
+    locate: "menu--open",
+    verdict: "approved"
+  })
+
+  expect(result?.position).toEqual({ group: "done", index: 1 })
+  expect(listIds(result?.stories)).toEqual(["menu--open"])
+  expect(await source.loadRunOverview("run-1")).toMatchObject({ waitingCount: 3, readyCount: 2 })
+})

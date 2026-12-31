@@ -1,5 +1,12 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react"
 import type { Checks } from "../../../checks.ts"
+import type {
+  AccessibilitySummary,
+  ComponentPage,
+  ComponentRequest,
+  IssuePage,
+  SortChoice
+} from "../../../review/componentPages.ts"
 import type { RepositoryFolder } from "../../../review/listFolders.ts"
 import type {
   AccessibilityOverview,
@@ -13,7 +20,6 @@ import type {
   OrganizationTeamDetails,
   OrganizationTeams,
   ComponentDetails,
-  ComponentSummary,
   Conversation,
   EmailSettings,
   NewOrganizationOptions,
@@ -40,6 +46,13 @@ import type {
   ReviewSubmission,
   RunAgainResult,
   RunDetails,
+  RunOverview,
+  FoundStories,
+  StorySearch,
+  Change,
+  FirstComponent,
+  NotCapturedComponent,
+  ListPart,
   RunSummary,
   SearchQuery,
   SearchResults,
@@ -251,12 +264,50 @@ export const reviewApi = createApi({
     }),
     getLastSteps: build.query<LastSteps | null, void>({ query: () => "/last-steps", providesTags: ["Runs"] }),
     getRuns: build.query<readonly RunSummary[], void>({ query: () => "/runs", providesTags: ["Runs"] }),
+    getOverview: build.query<RunOverview, string>({
+      query: (id) => `/runs/${encodeURIComponent(id)}/overview`,
+      providesTags: ["Runs"]
+    }),
+    getStory: build.query<Change, { id: string; storyId: string }>({
+      query: ({ id, storyId }) => `/runs/${encodeURIComponent(id)}/stories/${encodeURIComponent(storyId)}`,
+      providesTags: ["Runs"],
+      keepUnusedDataFor: 2
+    }),
+    getLines: build.query<FoundStories, { id: string; search: StorySearch }>({
+      query: ({ id, search }) => ({ url: `/runs/${encodeURIComponent(id)}/stories`, method: "POST", body: search }),
+      providesTags: ["Runs"],
+      keepUnusedDataFor: 1
+    }),
+    getFirstComponents: build.query<
+      { items: readonly FirstComponent[]; total: number },
+      ListPart & { id: string; text: string }
+    >({
+      query: ({ id, ...params }) => ({ url: `/runs/${encodeURIComponent(id)}/first-grid`, params }),
+      providesTags: ["Runs"],
+      keepUnusedDataFor: 1
+    }),
+    getSkipped: build.query<readonly NotCapturedComponent[], ListPart & { id: string }>({
+      query: ({ id, ...params }) => ({ url: `/runs/${encodeURIComponent(id)}/not-captured`, params }),
+      providesTags: ["Runs"],
+      keepUnusedDataFor: 1
+    }),
     getRun: build.query<RunDetails, string>({
       query: (id) => `/runs/${encodeURIComponent(id)}`,
       providesTags: ["Runs"]
     }),
-    getComponents: build.query<readonly ComponentSummary[], void>({
-      query: () => "/components",
+    getIssueSummary: build.query<AccessibilitySummary, ListPart>({
+      query: (params) => ({ url: "/issue-summary", params }),
+      providesTags: ["Accessibility"],
+      keepUnusedDataFor: 1
+    }),
+    getIssueComponents: build.query<IssuePage, SortChoice & ListPart & { mine: boolean }>({
+      query: (params) => ({ url: "/issue-components", params }),
+      providesTags: ["Accessibility"],
+      keepUnusedDataFor: 1
+    }),
+    getComponents: build.query<ComponentPage, ComponentRequest>({
+      query: (params) => ({ url: "/component-page", params }),
+      keepUnusedDataFor: 1,
       providesTags: ["Components"]
     }),
     getComponent: build.query<ComponentDetails, string>({
@@ -693,6 +744,9 @@ export const {
   useFindPeopleQuery,
   useFindStorybooksQuery,
   useGetAccessibilityQuery,
+  useLazyGetAccessibilityQuery,
+  useGetIssueSummaryQuery,
+  useGetIssueComponentsQuery,
   useGetAccessToQuery,
   useGetApproversQuery,
   useGetComponentQuery,
@@ -724,6 +778,13 @@ export const {
   useGetReviewAccessQuery,
   useGetReviewSettingsQuery,
   useGetRunQuery,
+  useGetOverviewQuery,
+  useGetStoryQuery,
+  useLazyGetStoryQuery,
+  useGetLinesQuery,
+  useLazyGetLinesQuery,
+  useGetFirstComponentsQuery,
+  useGetSkippedQuery,
   useGetRunsQuery,
   useGetTeamQuery,
   useInviteMutation,

@@ -102,7 +102,18 @@ async function comparePage(paged: SlicedRun, whole: RunRecord, personId: string 
     isOwnView: run !== paged
   })
 
-  expect(overview).toEqual({ ...summary, groups: counts, firstComponentCount: null, notCaptured: null })
+  const waiting = listScreenshots(changes).filter((item) => isShotWaiting(item, NO_DECISIONS))
+  const failed = waiting.filter(({ shot }) => shot.hasFailed)
+  expect(overview).toEqual({
+    ...summary,
+    groups: counts,
+    firstComponentCount: null,
+    notCaptured: null,
+    waitingCount: waiting.length,
+    failedCount: failed.length,
+    failedStoryCount: new Set(failed.map(({ change }) => change.id)).size,
+    allFailedToLoad: failed.every(({ change }) => change.failure !== null)
+  })
   expect([isFirst, notCaptured]).toEqual([false, null])
   expect(readyCount).toBe(listReady(rows).length)
   expect(await listStories(run, EVERYTHING, showPicture)).toEqual({ groups: counts, stories: rows })

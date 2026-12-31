@@ -129,13 +129,20 @@ export async function describeOverview(
 ): Promise<Omit<RunOverview, "replacedBy" | "storybook">> {
   const head = headOf(run)
   const { stories, ...sums } = await run.saved.lines.readSums()
-  const { heldByIssuesCount, readyCount, waitingCount, ...counted } = countRun(run, stories)
+
+  const { allFailedToLoad, failedStoryCount, failedCount, heldByIssuesCount, readyCount, waitingCount, ...counted } =
+    countRun(run, stories)
+
   const note = describeNote(head, sums)
 
   return {
     ...omit(summarizeView({ ...head, note }, { ...counted, preview: [] }, me, reviewing), ["preview"]),
     groups: countGroups(run, stories),
+    allFailedToLoad,
+    failedCount,
+    failedStoryCount,
     readyCount,
+    waitingCount,
     heldByIssuesCount,
     seen: nameSeen(head, { version: sums.version, isOwnView, isWaiting: waitingCount > 0 }),
     rules: describePassedRules(head),

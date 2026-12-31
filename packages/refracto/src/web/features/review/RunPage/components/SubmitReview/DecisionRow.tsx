@@ -12,6 +12,7 @@ import { useDecisionRowStyles } from "./DecisionRow.styles.ts"
 
 export interface DecisionRowProps {
   run: RunDetails
+  total?: number | undefined
   decision: Verdict | "flaky"
   screenshots: readonly Screenshot[]
   /** Shows each of them, when there are too many for one line. */
@@ -22,12 +23,12 @@ const STATUS: Record<DecisionRowProps["decision"], Status> = { approved: "passed
 const MOST_PICTURES = 4
 
 /** How many screenshots got one decision, with one picture for each component. */
-export function DecisionRow({ run, decision, screenshots, onShowAll }: DecisionRowProps) {
+export function DecisionRow({ run, decision, screenshots, onShowAll, total }: DecisionRowProps) {
   const classes = useDecisionRowStyles()
   const changes = uniq(screenshots.map(({ change }) => change))
-  const count = sizeOf(screenshots)
+  const count = total ?? sizeOf(screenshots)
   const components = groupByComponent(changes)
-  const isLong = changes.length > MOST_SINGLE_CHANGES
+  const isLong = count > sizeOf(screenshots) || changes.length > MOST_SINGLE_CHANGES
   const isEverything = count === run.counts.changed && count > 1
 
   if (count === 0) {

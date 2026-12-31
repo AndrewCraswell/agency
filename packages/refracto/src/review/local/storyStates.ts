@@ -16,6 +16,8 @@ export interface ShotState {
   isWaiting: boolean
   /** It waits, and nothing holds it up. */
   isReady: boolean
+  didNotLoad: boolean
+  failed: boolean
   /** It waits, and only new issues hold it up that someone can ignore. */
   isHeldByIssues: boolean
 }
@@ -48,6 +50,8 @@ export function describeState(
         verdict: shot.verdict,
         isWaiting,
         isReady: isWaiting && block === null,
+        didNotLoad: change.failure !== null,
+        failed: block?.tab === "tests",
         isHeldByIssues: block?.tab === "accessibility" && !hasFailedAccessibility(results[index]!)
       }
     }
@@ -129,6 +133,9 @@ export const noStories = (): Record<ReviewGroupId, number> => ({ attention: 0, c
 
 export interface CountedRun extends Omit<RunView, "preview"> {
   /** How many screenshots wait for a decision. */
+  failedCount: number
+  allFailedToLoad: boolean
+  failedStoryCount: number
   waitingCount: number
   /** How many of them someone can approve right away. */
   readyCount: number
@@ -140,6 +147,9 @@ export interface CountedRun extends Omit<RunView, "preview"> {
 export function countRun(run: SlicedRun, { kinds, stories }: Tally): CountedRun {
   const { find, slice } = knowStates(run, kinds)
   const verdicts = { approved: 0, rejected: 0, open: 0 }
+  let failedCount = 0
+  let allFailedToLoad = true
+  let failedStoryCount = 0
   let storyCount = 0
   let waitingCount = 0
   let readyCount = 0
@@ -147,11 +157,18 @@ export function countRun(run: SlicedRun, { kinds, stories }: Tally): CountedRun 
 
   for (const [places, resultCounts, count] of stories) {
     const { shots } = find(places)
+    failedStoryCount += shots.some((shot) => shot.failed) ? count : 0
     storyCount += shots.some((shot) => shot.isChange) ? count : 0
 
     for (const [index, shot] of shots.entries()) {
       const shotCount = resultCounts[index]!
       verdicts[shot.verdict ?? "open"] += shot.isChange ? shotCount : 0
+
+      if (shot.failed && !shot.didNotLoad) {
+        allFailedToLoad = false
+      }
+
+      failedCount += shot.failed ? shotCount : 0
       waitingCount += shot.isWaiting ? shotCount : 0
       readyCount += shot.isReady ? shotCount : 0
       heldByIssuesCount += shot.isHeldByIssues ? shotCount : 0
@@ -162,6 +179,9 @@ export function countRun(run: SlicedRun, { kinds, stories }: Tally): CountedRun 
     counts: { changed: verdicts.approved + verdicts.rejected + verdicts.open, ...verdicts },
     isHeldBack: slice.results.some(({ heldApprovals }) => heldApprovals),
     storyCount,
+    allFailedToLoad,
+    failedCount,
+    failedStoryCount,
     waitingCount,
     readyCount,
     heldByIssuesCount

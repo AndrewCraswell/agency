@@ -870,6 +870,8 @@ export interface NotCaptured {
 }
 
 export interface RunDetails extends RunSummary {
+  /** Present in a browser window with just the open story. */
+  overview?: RunOverview
   /** The newest run of the branch, for a run that it replaced. */
   replacedBy: string | null
   /** Every story to decide on, and those that already fail on the main branch, which the counts leave out. */
@@ -891,9 +893,13 @@ export interface RunDetails extends RunSummary {
 }
 
 /** What a review of a run starts with. It stays small, because the stories come in parts. */
-export interface RunOverview extends Omit<RunDetails, "changes" | "isFirst" | "notCaptured" | "preview"> {
+export interface RunOverview extends Omit<RunDetails, "overview" | "changes" | "isFirst" | "notCaptured" | "preview"> {
   /** How many stories each part of the list has. */
   groups: Readonly<Record<ReviewGroupId, number>>
+  allFailedToLoad: boolean
+  failedStoryCount: number
+  failedCount: number
+  waitingCount: number
   /** How many screenshots nothing holds up. */
   readyCount: number
   /** How many more could be approved by ignoring their new issues. */
@@ -920,7 +926,15 @@ export interface StoryRow extends Pick<Change, "id" | "kind" | "subtitle" | "tit
   ready: readonly string[]
 }
 
+export type RowDecision = Pick<StoryRow, "group" | "verdict" | "ready" | "waiting" | "block">
+
 export interface StorySearch {
+  /** Unsaved decisions affect the order and the set of matches, never the saved run. */
+  edits?: Readonly<Record<string, RowDecision>> | undefined
+  approveAll?: boolean | undefined
+  verdict?: Verdict | undefined
+  brokenOnly?: boolean | undefined
+  locate?: string | undefined
   /** Only this part of the list. Without it, the parts come one after the other. */
   group?: ReviewGroupId | undefined
   /** A part of the name of the component or of the story. */
@@ -931,6 +945,8 @@ export interface StorySearch {
 }
 
 export interface FoundStories {
+  pages?: Partial<Record<ReviewGroupId, readonly number[]>> | undefined
+  position?: { group: ReviewGroupId; index: number } | undefined
   /** How many stories match in each part of the list, whatever the group is. */
   groups: Readonly<Record<ReviewGroupId, number>>
   stories: readonly StoryRow[]

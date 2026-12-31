@@ -3,6 +3,7 @@ import { z } from "zod"
 import { ChecksFileError, checksSchema } from "../checks.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
 import { ClosedRunError } from "./closedRunError.ts"
+import { componentPage, issuePage, issueRows, summarizeIssues } from "./componentPages.ts"
 import { NotImplementedError } from "./notImplemented.ts"
 import { NotStartedError } from "./notStartedError.ts"
 import { ProjectTakenError } from "./projectTaken.ts"
@@ -32,6 +33,7 @@ import {
   ruleSchema,
   runSearchSchema,
   storySearchSchema,
+  reviewListSchema,
   submissionSchema,
   teamApprovalSchema,
   teamNameSchema,
@@ -197,12 +199,39 @@ export async function handleReviewRequest(source: StreamedSource, request: Reque
       .with(["POST", "branches", "pull-request"], async () => Response.json(await source.openStartPullRequest()))
       .with(["GET", "runs", P.string], async ([, , id]) => jsonOrMissing(await source.loadRun(id)))
       .with(["GET", "runs", P.string, "overview"], async ([, , id]) => jsonOrMissing(await source.loadRunOverview(id)))
+      .with(["POST", "runs", P.string, "stories"], async ([, , id]) =>
+        jsonOrMissing(await source.listRunStories(id, await readBody(reviewListSchema)))
+      )
       .with(["GET", "runs", P.string, "stories"], async ([, , id]) =>
         jsonOrMissing(await source.listRunStories(id, storySearchSchema.parse(Object.fromEntries(searchParams))))
       )
       .with(["GET", "runs", P.string, "stories", P.string], async ([, , id, , storyId]) =>
         jsonOrMissing(await source.loadRunStory(id, storyId))
       )
+      .with(["GET", "runs", P.string, "first-grid"], async ([, , id]) => {
+        const { from, count } = listPartSchema.parse(Object.fromEntries(searchParams))
+        const text = searchParams.get("text")?.trim().toLowerCase()
+        const total = (await source.loadRunOverview(id))?.firstComponentCount ?? 0
+
+        if (!text) {
+          return Response.json({ total, items: (await source.listFirstComponents(id, { from, count })) ?? [] })
+        }
+
+        const items = []
+        let matches = 0
+
+        for (let start = 0; start < total; start += 200) {
+          const components = await source.listFirstComponents(id, { from: start, count: 200 })
+
+          for (const item of components ?? []) {
+            if (item.name.toLowerCase().includes(text) && matches++ >= from && items.length < count) {
+              items.push(item)
+            }
+          }
+        }
+
+        return Response.json({ total: matches, items })
+      })
       .with(["GET", "runs", P.string, "first-components"], async ([, , id]) =>
         jsonOrMissing(await source.listFirstComponents(id, listPartSchema.parse(Object.fromEntries(searchParams))))
       )
@@ -247,6 +276,46 @@ export async function handleReviewRequest(source: StreamedSource, request: Reque
         const { storyIds, isFlaky } = await readBody(z.object({ storyIds: z.array(z.string()), isFlaky: z.boolean() }))
 
         return done(source.setFlaky(id, storyIds, isFlaky))
+      })
+      .with(["GET", "component-page"], async () => {
+        const query = listPartSchema.parse(Object.fromEntries(searchParams))
+
+        return Response.json(
+          await componentPage(await source.listComponents(), {
+            ...query,
+            show: searchParams.get("show") ?? "all",
+            kind: searchParams.get("kind") ?? undefined,
+            filter: searchParams.get("filter") ?? "",
+            column: searchParams.get("column") ?? "",
+            descending: searchParams.get("descending") === "true"
+          })
+        )
+      })
+      .with(["GET", "issue-summary"], async () =>
+        Response.json(
+          summarizeIssues(await source.loadAccessibility(), listPartSchema.parse(Object.fromEntries(searchParams)))
+        )
+      )
+      .with(["GET", "issue-components"], async () => {
+        const query = listPartSchema.parse(Object.fromEntries(searchParams))
+        const rows = issueRows(await source.loadAccessibility())
+        const mine = searchParams.get("mine") === "true" ? (await source.loadProject()).me : null
+
+        return Response.json(
+          issuePage(
+            mine
+              ? rows.filter(
+                  ({ component: { owner } }) =>
+                    owner && (owner.id === mine.id || (mine.email !== null && owner.email === mine.email))
+                )
+              : rows,
+            {
+              ...query,
+              column: searchParams.get("column") ?? "issues",
+              descending: searchParams.get("descending") === "true"
+            }
+          )
+        )
       })
       .with(["GET", "components"], async () => streamJson(await source.listComponents()))
       .with(["GET", "components", P.string], async ([, , id]) => jsonOrMissing(await source.loadComponent(id)))
