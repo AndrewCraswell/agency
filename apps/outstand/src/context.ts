@@ -33,7 +33,7 @@ export type Context = ReturnType<typeof useOrganizationSession> & {
   recovery: ReturnType<typeof useDraftEditor>["recovery"]
   edit: (post: Post, route?: string, correction?: Correction) => void
   setDraft: (p: Post) => void
-  save: (p: Post, route?: string) => Promise<void>
+  save: ReturnType<typeof useDraftEditor>["save"]
   create: (format: Post["format"], day?: string, workspaceId?: string) => void
   modals: ModalManager
   nameOf: (id: string) => string

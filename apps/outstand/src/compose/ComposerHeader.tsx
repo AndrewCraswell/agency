@@ -2,6 +2,7 @@ import { Button } from "@buildkitgg/shadcn/button"
 import { Input } from "@buildkitgg/shadcn/input"
 import { Popover, PopoverContent, PopoverTrigger, PopoverTitle } from "@buildkitgg/shadcn/popover"
 import { ArrowLeft, CalendarClock, ChevronRight, CloudCheck, History, MessageSquare, Save, Send } from "lucide-react"
+import { canPublishNow } from "../application/immediate"
 import { useOrganization } from "../context"
 import { reviewError } from "../domain/posts"
 import { Face } from "../ui/Face"
@@ -9,10 +10,18 @@ import { Status } from "../ui/Status"
 import { useDraftStatus } from "./usePostAccess"
 
 export function ComposerHeader() {
-  const { back, draft, id, nameOf, edit, setDraft, save } = useOrganization()
+  const { back, draft, data, id, nameOf, edit, setDraft, save } = useOrganization()
   const { clean, contributor, afterSubmission, recovery } = useDraftStatus()
+  const direct = import.meta.env.DEV && !contributor && canPublishNow(data, draft)
   const brand = nameOf(draft.workspaceId)
   const date = draft.date && new Date(draft.date)
+
+  const timeLabel = date
+    ? date.toLocaleDateString("en-US", { month: "short", day: "numeric" }) +
+      " at " +
+      date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+    : "Pick a time"
+
   const notes = draft.notes.concat((draft.comments ?? []).map((c) => c.author + " / " + c.text))
 
   return (
@@ -86,23 +95,21 @@ export function ComposerHeader() {
             onClick={() => edit(draft, "06.01")}
           >
             <CalendarClock />
-            <span className="grow">
-              {date
-                ? date.toLocaleDateString("en-US", { month: "short", day: "numeric" }) +
-                  " at " +
-                  date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
-                : "Pick a time"}
-            </span>
+            <span className="grow">{direct ? "Now" : timeLabel}</span>
           </Button>
         </>
       )}
       <Button
         className="w-[186px] text-[13px] font-semibold min-[1281px]:h-[38px]"
         disabled={!!reviewError(draft)}
-        onClick={() => (contributor ? save({ ...draft, status: "In review" }, afterSubmission) : edit(draft, "06.03"))}
+        onClick={() =>
+          contributor
+            ? save({ ...draft, status: "In review" }, afterSubmission)
+            : edit(draft, direct ? "06.02" : "06.03")
+        }
       >
         <Send />
-        <span className="grow">Send for review</span>
+        <span className="grow">{direct ? "Publish now" : "Send for review"}</span>
       </Button>
     </header>
   )

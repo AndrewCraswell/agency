@@ -20,6 +20,10 @@ export async function openView(page, id, { width, height } = catalog[id]) {
   await page.goto("/" + path, { waitUntil: "domcontentloaded" })
   await page.locator('[data-page="' + id + '"]').waitFor()
 
+  if (id === "06.08") {
+    await page.getByLabel("Ad account", { exact: true }).waitFor()
+  }
+
   if (id === "11.07") {
     await page.frameLocator('iframe[title="Invitation email"]').getByRole("heading", { level: 1 }).waitFor()
   }

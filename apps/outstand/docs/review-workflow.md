@@ -2,13 +2,21 @@
 
 Open **Settings** and choose **Approvals** for the client. New clients start with internal review. Select the channels that need client sign-off or choose them on the post. A post can include text, images or an article.
 
-- **In order** sends work to the team first. After an internal approval, the selected versions appear in the client queue.
+- **In order** sends work to the team first. After the final internal approval, the selected versions appear in the client queue.
 - **One step** goes straight to client review when a client decision is required.
 - **Off** skips the approval steps. Contributors still need a team member to approve their submissions.
 
 When several reviewers must approve and no one has voted yet, **Client sign-off** shows how many approvals each version needs. As decisions arrive, the panel shows who approved which versions.
 
 Choose how many people must approve each channel. **Everyone listed** uses the reviewer list saved for that round. Each email address counts once per channel. A reviewer can approve Instagram now and return to a different version later.
+
+## Configure internal review
+
+Select **In order**. Name up to six steps in the order they should run. Enter the email addresses of editors with access to this workspace. Choose **Anyone**, **Two editors** or **Everyone** for each step. A blank list with **Anyone** allows any eligible editor. Listing an address does not grant access. Only a named editor who still owes a vote can approve a restricted step. The client sees the post after the required internal votes.
+
+Choose **Copy**, **Media** or **All content** for each step. With **Restart at affected step**, resubmitting a change request preserves completed steps up to the first incomplete step, changed rule or affected part of the post. That step and all later steps need fresh decisions. For example, a new image can keep a completed copy check when media review comes second. If a contributor resubmits a post and all completed steps still apply, the last internal step runs again so an editor checks the new version.
+
+Set **Internal reminder** for editors and **Remind after** for clients. The local worker prepares reminders for named reviewers who still owe a decision on the active step. It checks the round, step and recipient again before adding a message to the test inbox. **Never** disables automatic reminders for that stage. No external email is sent.
 
 ## Choose which posts need client approval
 
@@ -37,12 +45,12 @@ Reopening the same invitation in a verified browser resumes the review while its
 ## Compare versions and check progress
 
 Choose **Compare versions** to read the captions and first comments for the channels awaiting your approval.
-Signed-in reviewers can compare both with the last version they personally approved for that channel.
+Signed-in reviewers can compare the last version they approved with the current title, caption, first comment, publishing time, location and image description for that channel.
 If the media changed, check the current preview. A guest link only shows the current versions on that
 invitation. Private draft history stays with the team.
 
 Select a channel before you leave a comment. Switching channels keeps a separate draft and audience for
-each one. Team members can **Resolve** a comment when the change is ready or **Reopen** it for another
+each one. **Reply** keeps feedback with the original discussion and its audience. Filter discussions to see open or resolved feedback. Team members can **Resolve** a comment when the change is ready or **Reopen** it for another
 look. The message stays in the discussion. Neither action changes a vote or approves the post.
 
 In the queue, J and K move between posts. A and R focus the approval and change controls. Press Enter to open the selected dialog. These shortcuts stay off while you type feedback.

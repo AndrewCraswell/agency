@@ -168,13 +168,13 @@ export function SetupPreview({ name, organizationName, step, voice, editIdentity
           >
             {image && <img className="w-full h-full object-cover" src={image.src} alt={image.alt} />}
             {(identity || !image) && (
-              <div className="absolute inset-0 flex px-9 items-end pb-10 font-serif font-normal text-5xl text-white bg-black/40">
+              <div className="absolute inset-0 flex px-9 items-end pb-[45px] font-serif font-normal text-5xl text-white bg-black/40">
                 <span className="line-clamp-2 wrap-anywhere">{heading}</span>
               </div>
             )}
           </div>
           {identity ? (
-            <section className="grid gap-5 pt-[15px] min-w-0">
+            <section className="grid gap-5 pt-4 min-w-0">
               <h3 className="text-[11px] font-bold tracking-widest">LOGOS</h3>
               <div className="grid grid-cols-3 gap-3.5">
                 {[true, false].map((dark) => (
@@ -201,22 +201,22 @@ export function SetupPreview({ name, organizationName, step, voice, editIdentity
               </div>
               {!!colors?.length && (
                 <>
-                  <h3 className="text-[11px] font-bold tracking-widest mt-4">COLORS</h3>
+                  <h3 className="text-[11px] font-bold tracking-widest mt-[19px]">COLORS</h3>
                   <div className="flex gap-3.5 flex-wrap">
                     {colors.map((color, i) => (
-                      <div className="grid gap-3 grow" key={i}>
+                      <div className="grid gap-3 grow min-w-[62px]" key={i}>
                         <div
                           className="h-[50px] rounded-md border border-black/10"
                           style={{ backgroundColor: color }}
                         />
-                        <span className="text-[11px] font-medium uppercase">{color}</span>
+                        <span className="text-[11px] font-medium uppercase tabular-nums">{color}</span>
                       </div>
                     ))}
                   </div>
                 </>
               )}
-              <Separator className="mt-2 bg-black/10" />
-              <p className="font-serif font-normal text-[32px] leading-10 line-clamp-2">
+              <Separator className="mt-2.5 bg-black/10" />
+              <p className="font-serif font-normal text-[32px] leading-10 line-clamp-2 pt-2">
                 {example?.[0] || voice || "Describe your brand’s voice."}
               </p>
               {!!example?.length && <p className="text-base line-clamp-2">{example.slice(1).join(" ")}</p>}

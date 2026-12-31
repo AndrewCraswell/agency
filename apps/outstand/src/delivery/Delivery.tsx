@@ -141,9 +141,12 @@ export function Delivery() {
 
   const unscheduled = p.date ? "Check the scheduled time" : "Unscheduled"
 
-  const summary = failures.length
-    ? "Published posts stay live when you retry a failed delivery."
-    : "Published posts stay live when you make a copy."
+  const progress =
+    delivered === p.channels.length
+      ? "Simulation complete. Nothing went live."
+      : "Simulated delivery is in progress. Nothing goes live."
+
+  const summary = failures.length ? "Retry failed deliveries without repeating successful ones." : progress
 
   const time = scheduled
     ? scheduled.toLocaleString("en-US", {
@@ -236,7 +239,13 @@ export function Delivery() {
               <h2
                 className={partial ? "pt-1 text-[21px]" : "uppercase tracking-wider text-[11px] text-muted-foreground"}
               >
-                {partial ? "Published to " + delivered + " of " + p.channels.length + " accounts" : "Shared caption"}
+                {partial
+                  ? "Published to " +
+                    delivered +
+                    " of " +
+                    p.channels.length +
+                    (p.channels.length === 1 ? " channel" : " channels")
+                  : "Shared caption"}
               </h2>
               <p className={partial ? "text-muted-foreground" : "text-[15px] leading-5 line-clamp-3 wrap-anywhere"}>
                 {partial ? summary : p.body || "No shared caption"}

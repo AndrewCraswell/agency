@@ -8,6 +8,7 @@ import { useState } from "react"
 import { ChannelMark } from "../compose/ChannelMark"
 import { useOrganization } from "../context"
 import { reviewChannels, reviewDeadlineError, suggestedReviewChannels, threshold } from "../domain/approval"
+import { readSteps } from "../domain/approvalSteps"
 import { workspaceZone, scheduleInstant } from "../domain/clock"
 import { zoneName } from "../domain/dates"
 import { canManage } from "../domain/identity"
@@ -19,8 +20,13 @@ import { RequestChanges } from "./RequestChanges"
 import { reviewChannel } from "./reviewState"
 
 export function ReviewPanel({ parent }: { parent: string }) {
-  const { account, id, draft, save, go, data, now } = useOrganization()
+  const { correction, account, id, draft, save, go, data, now } = useOrganization()
   const workflow = data.preferences[draft.workspaceId + "Approval workflow"] ?? "In order"
+  const stages = readSteps(data.preferences[draft.workspaceId + "approvalSteps"])
+
+  const order =
+    stages.length && workflow === "In order" ? stages.map((s) => s.name).join(" → ") : "An editor checks every version."
+
   const disabled = workflow === "Off"
   const required = threshold(data, draft.workspaceId)
 
@@ -103,9 +109,7 @@ export function ReviewPanel({ parent }: { parent: string }) {
                   </Badge>
                   <div className="grow">
                     <h3>{skipInternal ? "Skip internal review" : "Internal review"}</h3>
-                    <small>
-                      {skipInternal ? "An editor won’t need to approve this post." : "An editor checks every version."}
-                    </small>
+                    <small>{skipInternal ? "Internal reviewers won’t need to approve this post." : order}</small>
                   </div>
                   {admin && workflow === "In order" && (
                     <Label className="text-[13px]">
@@ -271,7 +275,15 @@ export function ReviewPanel({ parent }: { parent: string }) {
   }
 
   if (id === "07.03") {
-    return <RequestChanges post={draft} onCancel={() => go(parent)} initialChannel={reviewChannel(draft)} />
+    return (
+      <RequestChanges
+        post={draft}
+        onCancel={() => go(parent)}
+        initialChannel={
+          correction && draft.channels.includes(correction.channel) ? correction.channel : reviewChannel(draft)
+        }
+      />
+    )
   }
 
   if (id === "07.15") {

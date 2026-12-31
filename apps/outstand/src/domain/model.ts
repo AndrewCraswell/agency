@@ -8,6 +8,10 @@ const key = z.string().min(1).max(150)
 const label = z.string().max(250)
 const copy = z.string().max(60000)
 
+const reviewDetails = z
+  .object({ date: label, title: key, descriptions: z.array(copy).max(10), location: label })
+  .optional()
+
 const postFormat = z.enum(["Social", "Text", "Article"])
 const savedTerms = z.array(z.object({ name: key, value: z.string().trim().min(1).max(500) })).max(100)
 
@@ -69,6 +73,13 @@ export const workspaceSchema = z.object({
   mark: z.enum(["coffee", "bakery", "books", "tea", "wine", "market"]).optional()
 })
 
+export const stepDefinition = z.strictObject({
+  name: z.string(),
+  editors: z.string(),
+  scope: z.enum(["All content", "Copy", "Media"]),
+  rule: z.enum(["Anyone", "Two editors", "Everyone"])
+})
+
 export const postSchema = z.object({
   id: key,
   title: key,
@@ -87,6 +98,10 @@ export const postSchema = z.object({
   reviewScope: z.array(key).optional(),
   reviewEmails: z.array(z.email().max(254)).max(100).optional(),
   reviewRound: key.optional(),
+  steps: z
+    .array(stepDefinition.extend({ votes: z.array(z.email()).max(50) }))
+    .max(6)
+    .optional(),
   requestedAt: z.iso.datetime().optional(),
   sharedAt: z.iso.datetime().optional(),
   remindedAt: z.iso.datetime().optional(),
@@ -107,7 +122,10 @@ export const postSchema = z.object({
         round: key.optional(),
         member: key.optional(),
         versions: z
-          .record(key, z.object({ caption: copy, firstComment: copy, media: z.array(label).max(10) }))
+          .record(
+            key,
+            z.object({ details: reviewDetails, caption: copy, firstComment: copy, media: z.array(label).max(10) })
+          )
           .optional(),
         channels: z.array(key).optional(),
         revision: z.number().int().positive()
@@ -117,7 +135,13 @@ export const postSchema = z.object({
   previousApproval: z
     .record(
       key,
-      z.object({ revision: z.number().int().positive(), caption: copy, firstComment: copy, mediaChanged: z.boolean() })
+      z.object({
+        revision: z.number().int().positive(),
+        details: reviewDetails,
+        caption: copy,
+        firstComment: copy,
+        mediaChanged: z.boolean()
+      })
     )
     .optional(),
   comments: z
@@ -127,6 +151,10 @@ export const postSchema = z.object({
         text: copy,
         private: z.boolean(),
         at: label,
+        replies: z
+          .array(z.strictObject({ author: key, text: z.string().trim().min(1).max(4000), at: z.iso.datetime() }))
+          .max(100)
+          .optional(),
         resolved: z.object({ by: key, at: z.iso.datetime() }).optional(),
         revision: z.number().int().positive().optional(),
         round: key.optional(),

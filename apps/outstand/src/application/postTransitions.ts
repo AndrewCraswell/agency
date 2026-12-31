@@ -1,4 +1,4 @@
-import { approveInternally } from "../domain/approval.ts"
+import { approveInternally, requestReview } from "../domain/approval.ts"
 import { workspaceZone } from "../domain/clock.ts"
 import { canSchedule, type Identity } from "../domain/identity.ts"
 import type { Organization, Post } from "../domain/model"
@@ -17,7 +17,7 @@ function sameVersion(post: Post, expected: Selection) {
 }
 
 export function readyForApproval(post: Post) {
-  return canTransition(post, "In review")
+  return !post.steps?.length && canTransition(post, "In review")
 }
 
 function selectedVersions(w: Organization, selected: Selection[]) {
@@ -76,7 +76,15 @@ export function reviewHeld(
 
   for (const post of targets) {
     post.date = times[post.id] ?? post.date
-    post.status = "In review"
+    Object.assign(
+      post,
+      requestReview(
+        w,
+        { ...post, reviewBy: undefined, skipInternalReview: undefined, reviewException: undefined },
+        now,
+        true
+      )
+    )
   }
 
   return true
@@ -164,6 +172,50 @@ export function addReviewComment(
       round: item.reviewRound,
       channels: channel ? [channel] : (item.reviewScope ?? item.clientReview)
     }
+  ]
+
+  return true
+}
+
+export function replyToComment(
+  post: Post,
+  at: string,
+  channel: string,
+  author: string,
+  text: string,
+  now: Date,
+  client = false
+) {
+  const matches = post.comments?.filter((c) => c.at === at)
+  const thread = matches?.[0]
+
+  if (
+    !thread ||
+    matches?.length !== 1 ||
+    thread.resolved ||
+    !text.trim() ||
+    text.trim().length > 4000 ||
+    (thread.replies?.length ?? 0) >= 100 ||
+    !post.channels.includes(channel) ||
+    !thread.channels?.includes(channel)
+  ) {
+    return false
+  }
+
+  if (
+    client &&
+    (thread.private ||
+      !post.reviewRound ||
+      thread.round !== post.reviewRound ||
+      thread.revision !== post.revision ||
+      thread.channels.length !== 1)
+  ) {
+    return false
+  }
+
+  thread.replies = [
+    ...(thread.replies ?? []),
+    { author: author.slice(0, 150), text: text.trim(), at: now.toISOString() }
   ]
 
   return true

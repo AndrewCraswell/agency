@@ -73,15 +73,75 @@ await test("the review queue preserves a discussion through sign-in, resolution 
   const save = () =>
     page.waitForResponse((r) => r.url().includes("/api/organizations/") && r.request().method() === "PATCH" && r.ok())
 
+  await comment.getByText("Reply", { exact: true }).click()
+  await comment.getByRole("textbox", { name: /Reply to/ }).fill("Confirmed with the client.")
+  await Promise.all([save(), button(comment, "Send reply").press("Enter")])
+  await capture(page, "07.02-thread")
   await Promise.all([save(), action("Resolve").press("Enter")])
   assert.ok(await action("Reopen").evaluate((element) => document.activeElement === element))
   await open(page, path)
   await action("Reopen").waitFor()
+  await page.getByText("Confirmed with the client.", { exact: true }).waitFor()
   await capture(page, "07.02-resolved")
   await Promise.all([save(), action("Reopen").press("Enter")])
   await open(page, path)
   await action("Resolve").waitFor()
   assert.equal(await comment.count(), 1)
+})
+
+await test("client approvals, account filters and setup fit a small laptop and a narrow browser", async (t) => {
+  const page = await desktop(t)
+  await page.emulateMedia({ reducedMotion: "reduce" })
+
+  for (const width of [1024, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 768 })
+
+    for (const id of ["12.01", "12.02", "07.09", "11.01"]) {
+      await open(page, "/" + views[id].path)
+      await page.locator('[data-page="' + id + '"]').waitFor()
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        id + " overflows at " + width
+      )
+
+      if (id === "07.09") {
+        const list = page.getByRole("navigation", { name: "Posts to review" })
+        const first = list.getByRole("button").first()
+        await first.waitFor()
+        assert.ok(
+          await list.evaluate(
+            (el) => el.clientHeight >= el.querySelector("button").offsetHeight && el.scrollWidth <= el.clientWidth
+          )
+        )
+        await first.press("Enter")
+        await page.getByRole("heading", { name: "Cold brew season", exact: true }).waitFor({ timeout: 5000 })
+        const platform = page.getByText("Instagram", { exact: true }).and(page.locator("b"))
+        await platform.waitFor()
+        assert.ok(
+          await platform.evaluate((el) => el.clientHeight <= Number.parseFloat(getComputedStyle(el).lineHeight) + 1)
+        )
+
+        if (width === 1024) {
+          await capture(page, "07.08-compact")
+        }
+
+        await open(page, "/" + views[id].path)
+        await page.locator('[data-page="' + id + '"]').waitFor()
+      }
+
+      if (width === 1024) {
+        await capture(page, id + "-compact")
+      }
+    }
+  }
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await open(page, "/" + views["09.01"].path)
+  await button(page, "Choose a workspace").press("Enter")
+  await page.getByRole("option", { name: "Northwind Coffee", exact: true }).click()
+  await button(page, "Boosts").press("Enter")
+  await page.getByText("Paid performance", { exact: true }).waitFor()
+  await capture(page, "09.01-boosts")
 })
 
 await test("conflicts keep edits available for export until the user explicitly discards them", async (t) => {

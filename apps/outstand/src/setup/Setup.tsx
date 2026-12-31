@@ -160,16 +160,19 @@ export function Setup() {
 
   return (
     <main className="min-h-screen">
-      <header className="flex justify-between items-center px-11 h-[88px] border-b">
+      <header className="flex justify-between items-center px-11 h-[88px] border-b max-lg:px-4 max-lg:flex-wrap max-lg:h-auto max-lg:gap-3 max-lg:py-4">
         <span className="flex items-center gap-2 text-[22px] font-bold">
           <span className="inline-grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
             <Asterisk />
           </span>
           outstand
         </span>
-        <nav aria-label="Setup steps" className="flex grow max-w-[720px] mx-4 items-center">
+        <nav
+          aria-label="Setup steps"
+          className="flex grow max-w-[720px] mx-4 items-center max-lg:order-last max-lg:mx-0 max-lg:max-w-none max-lg:w-full max-lg:justify-between"
+        >
           {steps.map((label, i) => (
-            <div key={label} className="flex flex-1 items-center gap-4">
+            <div key={label} className="flex flex-1 items-center gap-4 max-lg:flex-none">
               <Button
                 className="gap-2.5 text-[14px] px-0"
                 variant="ghost"
@@ -184,9 +187,11 @@ export function Setup() {
                 >
                   {i < index ? <Check /> : i + 1}
                 </span>
-                <span className={index === i ? "font-semibold" : "text-muted-foreground font-normal"}>{label}</span>
+                <span className={index === i ? "font-semibold" : "text-muted-foreground font-normal max-sm:sr-only"}>
+                  {label}
+                </span>
               </Button>
-              {i < steps.length - 1 && <span className="border-b grow max-w-9 mx-auto" />}
+              {i < steps.length - 1 && <span className="border-b grow max-w-9 mx-auto max-lg:hidden" />}
             </div>
           ))}
         </nav>
@@ -205,7 +210,7 @@ export function Setup() {
           <AccountMenu trigger={<Button variant="outline">Account</Button>} />
         )}
       </header>
-      <div className="grid min-[960px]:grid-cols-[minmax(0,1fr)_minmax(0,1.135fr)] gap-[5vw] pl-[6vw] pr-[3.2vw] pt-[38px] pb-[50px]">
+      <div className="grid max-[1281px]:px-[4vw] max-[1281px]:gap-[3vw] min-[960px]:grid-cols-[minmax(0,1fr)_minmax(0,1.135fr)] gap-[5vw] pl-[6vw] pr-[3.2vw] pt-[38px] pb-[50px]">
         <section
           key={step}
           className={
@@ -221,7 +226,7 @@ export function Setup() {
                 <p>Give each client a private workspace for posts, feedback and results.</p>
               </div>
               <Tabs value={owner} onValueChange={chooseOwner}>
-                <TabsList className="w-[min(100%,545px)] mt-3 mb-[35px] [&_button]:text-[13px]">
+                <TabsList className="w-[min(100%,545px)] mt-3 min-[1281px]:mt-[38px] mb-[35px] [&_button]:text-[13px]">
                   {["We manage clients", "Our own brand"].map((label) => (
                     <TabsTrigger key={label} value={label}>
                       {label}
@@ -248,11 +253,13 @@ export function Setup() {
                 <h1>Start with a website</h1>
                 <p>
                   {voice
-                    ? "Review the details for " + workspace.name + ". You can edit them now or later in the brand kit."
+                    ? "Review what we found for " +
+                      workspace.name +
+                      ". You can change any of it now or later in the brand kit."
                     : "Import your website or describe how your brand sounds."}
                 </p>
               </div>
-              <div className="grid gap-3">
+              <div className="grid gap-3 min-[1281px]:mt-3.5">
                 <div className="grid grid-cols-[1fr_auto] items-end gap-3.5">
                   <div className="relative">
                     <Input
@@ -308,14 +315,14 @@ export function Setup() {
                   </span>
                   <div>
                     <h3>Brand kit ready</h3>
-                    <small>Review the brand voice and visual identity.</small>
+                    <small>Review logos, colors and writing examples.</small>
                   </div>
                 </div>
               )}
               <Label className="grid gap-5 text-lg!">
                 Brand voice
                 <Textarea
-                  className="min-h-[122px] max-h-[210px] text-base leading-[22px] font-normal p-4 shadow-none rounded-xl"
+                  className="min-h-[122px] max-h-[210px] md:text-base text-base leading-[22px] font-normal p-4 shadow-none rounded-xl"
                   maxLength={60000}
                   value={voice}
                   onChange={(e) => write(e.target.value)}

@@ -1,3 +1,4 @@
+import { reviewSteps, stepIndex, activeStep, castVote, stepError, editors } from "./approvalSteps.ts"
 import { workspaceZone, scheduleInstant } from "./clock.ts"
 import { canManage, type Identity } from "./identity.ts"
 import { postLabels } from "./labels.ts"
@@ -67,7 +68,7 @@ export function suggestedReviewChannels(w: Organization, post: Post) {
   const required = reviewChannels(w, post)
   const applies = w.preferences[post.workspaceId + "Applies to"]
 
-  if (applies === "Selected accounts" || applies === "Selected labels") {
+  if (applies === "No channels" || applies === "Selected accounts" || applies === "Selected labels") {
     return required
   }
 
@@ -95,8 +96,15 @@ export function reviewChangeError(
   previous: Post | undefined,
   post: Post,
   now: number,
-  actor?: Identity
+  actor?: Identity,
+  email?: string
 ) {
+  const issue = stepError(w, previous, post, actor, email)
+
+  if (issue) {
+    return issue
+  }
+
   const starting = previous?.reviewRound !== post.reviewRound
   const rescheduled = post.scheduleAfterApproval && (previous?.date !== post.date || !previous?.scheduleAfterApproval)
 
@@ -117,7 +125,8 @@ export function reviewChangeError(
     ["Approved", "Scheduled"].includes(post.status)
   ) {
     const workflow = w.preferences[post.workspaceId + "Approval workflow"]
-    const direct = workflow === "Off" || (starting && workflow === "One step" && post.clientReview?.length)
+    const retained = starting && actor.access === "Editor" && post.steps?.length && !activeStep(post)
+    const direct = retained || workflow === "Off" || (starting && workflow === "One step" && post.clientReview?.length)
 
     if (!direct && (!previous || ["Draft", "Changes requested"].includes(previous.status))) {
       return "Send this post for internal review before approving it."
@@ -264,7 +273,25 @@ export function scheduleApproved(w: Organization, p: Post, now: number) {
   return p
 }
 
-export function approveInternally(w: Organization, post: Post, now: Date): Post {
+export function approveInternally(w: Organization, input: Post, now: Date, email = ""): Post {
+  let post = input
+
+  if (activeStep(input)) {
+    const steps = castVote(input, email)
+
+    if (!steps) {
+      return input
+    }
+
+    post = { ...input, steps }
+
+    if (activeStep(post)) {
+      return stepIndex(input) !== stepIndex(post)
+        ? { ...post, requestedAt: now.toISOString(), remindedAt: undefined }
+        : post
+    }
+  }
+
   const pending = post.reviewRound ? post.clientReview : (post.clientReview ?? reviewChannels(w, post))
 
   return scheduleApproved(
@@ -290,7 +317,7 @@ export function approveInternally(w: Organization, post: Post, now: Date): Post 
   )
 }
 
-export function requestReview(w: Organization, post: Post, now: Date, contributor = false): Post {
+export function requestReview(w: Organization, post: Post, now: Date, contributor = false, previous?: Post): Post {
   const workflow = w.preferences[post.workspaceId + "Approval workflow"] ?? "In order"
 
   const defaults = reviewChannels(w, post)
@@ -320,6 +347,12 @@ export function requestReview(w: Organization, post: Post, now: Date, contributo
     requiredApprovals: threshold(w, post.workspaceId),
     scheduleAfterApproval:
       post.scheduleAfterApproval ?? w.preferences[post.workspaceId + "Schedule after approval"] === "yes"
+  }
+
+  next.steps = reviewSteps(w, next, previous, contributor)
+
+  if (next.steps && !activeStep(next) && !contributor) {
+    return approveInternally(w, next, now)
   }
 
   return !contributor && (workflow === "Off" || skipInternal || (workflow === "One step" && channels.length))
@@ -372,6 +405,18 @@ export function remainingChannels(post: Post) {
   return approvalProgress(post)
     .filter((item) => item.approved < item.required)
     .map((item) => item.channel)
+}
+
+export function reminderRecipients(p: Post, w: Organization) {
+  if (p.status === "In review") {
+    const step = activeStep(p)
+
+    return step ? editors(step).filter((e) => !step.votes.includes(e)) : []
+  }
+
+  return p.status === "Approved"
+    ? (p.reviewEmails ?? reviewers(w, p.workspaceId)).filter((e) => pendingFor(p, e).length)
+    : []
 }
 
 export function nextReminder(p: Post, w: Organization) {

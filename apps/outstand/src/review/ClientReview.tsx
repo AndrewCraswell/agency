@@ -46,12 +46,12 @@ export function ClientReview() {
           "flex items-center gap-3 " +
           (verification
             ? "h-[106px] px-[42px] bg-muted [&_span]:first:size-[42px]"
-            : "border-b bg-card h-20 px-[34px] grid grid-cols-[1fr_auto_1fr]")
+            : "border-b bg-card h-20 px-[34px] grid grid-cols-[1fr_auto_1fr] max-lg:px-4 max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:h-auto max-lg:pt-3 max-lg:[&>[data-slot=tabs]]:col-span-2 max-lg:[&>[data-slot=tabs]]:order-last")
         }
       >
         <div className="flex items-center gap-[14px] [&>span]:size-[38px] [&_svg]:size-5">
           <Face name={name} large />
-          <h2 className={verification ? "text-xl" : "grow"}>{name}</h2>
+          <h2 className={verification ? "text-xl" : "grow truncate"}>{name}</h2>
         </div>
         {!guest && (
           <Tabs
@@ -64,7 +64,7 @@ export function ClientReview() {
             <TabsList
               variant="line"
               aria-label="Client navigation"
-              className="h-12 gap-[78px] mr-[74px] [&_[data-active]]:text-primary [&_[data-active]]:after:bg-primary"
+              className="h-12 gap-[78px] mr-[74px] max-lg:w-full max-lg:gap-2 max-lg:mr-0 [&_[data-active]]:text-primary [&_[data-active]]:after:bg-primary"
             >
               <TabsTrigger value="07.07">Calendar</TabsTrigger>
               <TabsTrigger value="07.08">Approvals</TabsTrigger>
@@ -95,7 +95,7 @@ export function ClientReview() {
         )}
         {guest && !verification && (
           <>
-            <div className="col-span-2 flex justify-end items-center gap-4">
+            <div className="col-span-2 flex justify-end items-center gap-4 max-lg:pb-3 max-lg:flex-wrap">
               {historyButton}
               {account.guestExpires && <small>Link expires {reviewMoment(account.guestExpires)}</small>}
               <small className="truncate">{reviewer ? account.email : "Private preview"}</small>

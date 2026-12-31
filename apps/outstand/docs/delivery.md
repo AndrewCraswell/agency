@@ -1,5 +1,11 @@
 # Publishing and recovery
 
+## Publish now
+
+In local development, open an approved post or article and choose **Publish now**. A workspace with approvals off can also publish from the composer. Check each preview and confirm. For an article, choose the immediate option in the publishing dialog first. Cancelling the confirmation leaves the delivery queue untouched.
+
+Outstand checks the current version, access, approval status, account connections, holds and content before delivery. A changed draft needs review again when the workspace requires it. The simulator records one outcome per destination. If only part of the post succeeds, open the publishing results and retry the failed destinations. Successful deliveries keep their receipts. The developer server and the browser may both check progress without sending another copy.
+
 ## Running locally
 
 The development server checks the local queue every 15 seconds on loopback. Each pass claims at most 12 jobs.

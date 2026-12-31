@@ -14,6 +14,9 @@ import {
   resourceVersions
 } from "../../db/schema.ts"
 import { mailbox } from "../../db/schema.ts"
+import { pendingFor } from "../../domain/approval.ts"
+import { activeStep, editors, stepIndex } from "../../domain/approvalSteps.ts"
+import { postSchema } from "../../domain/model.ts"
 import { activityTargets } from "../activityTargets.ts"
 import { planAnalytics, syncAnalytics } from "./analyticsSync.server.ts"
 import { runSimulation } from "./deliveryWorker.server.ts"
@@ -151,8 +154,36 @@ export async function background(db: D1Database, clock = Date.now) {
 
       if (topic === "reminder") {
         const message = z
-          .object({ recipient: z.email(), subject: z.string(), post: z.string(), round: z.string() })
+          .object({
+            recipient: z.email(),
+            subject: z.string(),
+            post: z.string(),
+            round: z.string(),
+            step: z.number().int()
+          })
           .parse(payload)
+
+        const row = await orm
+          .select({ data: posts.data })
+          .from(posts)
+          .where(and(eq(posts.organizationId, organizationId), eq(posts.id, message.post)))
+          .get()
+
+        if (!row) {
+          return []
+        }
+
+        const post = postSchema.parse(JSON.parse(row.data))
+        const step = activeStep(post)
+
+        const eligible =
+          post.status === "In review"
+            ? step && editors(step).includes(message.recipient) && !step.votes.includes(message.recipient)
+            : post.status === "Approved" && pendingFor(post, message.recipient).length
+
+        if (!eligible || post.reviewRound !== message.round || stepIndex(post) !== message.step) {
+          return []
+        }
 
         return [
           prepared(
@@ -160,7 +191,7 @@ export async function background(db: D1Database, clock = Date.now) {
             orm
               .insert(mailbox)
               .select(
-                sql`select ${organizationId},${job.id},workspace_id,${message.recipient},${message.subject},json_extract(data,'$.title'),'reminder',${clock()},null,null from ${posts} where organization_id=${organizationId} and id=${message.post} and json_extract(data,'$.reviewRound')=${message.round} and json_array_length(data,'$.clientReview')>0`
+                sql`select ${organizationId},${job.id},workspace_id,${message.recipient},${message.subject},json_extract(data,'$.title'),'reminder',${clock()},null,null from ${posts} where organization_id=${organizationId} and id=${message.post} and json_extract(data,'$.reviewRound')=${message.round} and data=${row.data}`
               )
               .onConflictDoNothing()
           )

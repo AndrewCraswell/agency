@@ -623,7 +623,7 @@ export function Compose() {
                         First comment and auto-replies
                       </Button>
                     )}
-                    {!article && !contributor && p.channels.length > 0 && (
+                    {import.meta.env.DEV && !article && !contributor && p.channels.length > 0 && (
                       <Button variant="outline" onClick={() => edit(p, "06.08")}>
                         Boost and budget
                       </Button>

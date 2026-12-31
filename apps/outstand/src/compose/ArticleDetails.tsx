@@ -13,6 +13,7 @@ import { Input } from "@buildkitgg/shadcn/input"
 import { Label } from "@buildkitgg/shadcn/label"
 import { Tabs, TabsList, TabsTrigger } from "@buildkitgg/shadcn/tabs"
 import { CircleCheck, ImagePlus } from "lucide-react"
+import { canPublishNow } from "../application/immediate"
 import { saveTemplate } from "../application/library"
 import { ProviderIcon } from "../connections/BlogSites"
 import { useOrganization } from "../context"
@@ -129,15 +130,25 @@ export function ArticleDetails({ onCover }: { onCover: () => void }) {
         {cms && !contributor ? (
           <>
             <h3 className="text-[17px] mt-1">Publishing</h3>
-            <Tabs value="draft" className="mt-5">
+            <Tabs
+              value="draft"
+              className="mt-5"
+              onValueChange={(mode) => {
+                if (mode === "publish") {
+                  edit(p, "06.02")
+                }
+              }}
+            >
               <TabsList className="w-full bg-foreground/4" aria-label="Publishing mode">
                 <TabsTrigger value="draft">Save draft</TabsTrigger>
-                <TabsTrigger value="publish" disabled>
+                <TabsTrigger value="publish" disabled={!import.meta.env.DEV || !canPublishNow(data, p)}>
                   Publish now
                 </TabsTrigger>
               </TabsList>
             </Tabs>
-            <p className="text-muted-foreground mt-9">This draft stays in Outstand. Webflow delivery is off.</p>
+            <p className="text-muted-foreground mt-9">
+              Live delivery is off. You can simulate publishing after review.
+            </p>
           </>
         ) : (
           <>

@@ -14,8 +14,14 @@ export function savePost(w: Organization, p: Post, contributor: boolean) {
   const previous = w.posts.find((item) => item.id === p.id)
   const result = updatePost(w, p)
 
-  if (p.status === "In review") {
-    const next = requestReview(w, result, new Date(), contributor)
+  const voting =
+    previous?.status === "In review" &&
+    previous.steps &&
+    previous.reviewRound === p.reviewRound &&
+    JSON.stringify(previous.steps) !== JSON.stringify(p.steps)
+
+  if (p.status === "In review" && !voting) {
+    const next = requestReview(w, result, new Date(), contributor, previous)
 
     if (previous) {
       next.approvals = [...(previous.approvals ?? []), ...retainedVotes(w, previous, next)]

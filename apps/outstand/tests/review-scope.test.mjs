@@ -81,7 +81,13 @@ await test("only the same signed-in member sees the prior caption they approved 
   revised.clientReview = ["LinkedIn"]
   const current = project(state, identity, "Reviewer", email).posts[0]
   assert.deepEqual(current.previousApproval, {
-    LinkedIn: { revision: 4, caption: "Welcome", firstComment: "Read more", mediaChanged: true }
+    LinkedIn: {
+      revision: 4,
+      caption: "Welcome",
+      firstComment: "Read more",
+      mediaChanged: true,
+      details: { date: "", title: "Opening", descriptions: [""], location: "" }
+    }
   })
   assert.deepEqual(current.approvals, [])
   assert.equal(project(state, identity, "Guest", email, "guest").posts[0].previousApproval, undefined)

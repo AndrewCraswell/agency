@@ -17,7 +17,7 @@ import { Budget } from "../delivery/Budget"
 import { CheckTimes } from "../delivery/CheckTimes"
 import { CorrectDelivery } from "../delivery/CorrectDelivery"
 import { PausePublishing } from "../delivery/PausePublishing"
-import { SavePrivately } from "../delivery/SavePrivately"
+import { PublishNow } from "../delivery/PublishNow"
 import { selectedTarget } from "../delivery/useRecovery"
 import { ReviewReply } from "../inbox/ReviewReply"
 import { catalog } from "../layout"
@@ -121,7 +121,7 @@ const overlays = new Map<
     { Panel: ConnectPlatform, parent: "05.01", sheet: false, width: 620, height: 620, heading: "Connect Webflow" }
   ],
   ["06.01", { Panel: ScheduleTime, parent: "03.01", sheet: true, width: 460, heading: "Schedule post" }],
-  ["06.02", { Panel: SavePrivately, parent: "03.03", sheet: false, width: 624, height: 618, heading: "Publish now" }],
+  ["06.02", { Panel: PublishNow, parent: "03.03", sheet: false, width: 624, height: 618, heading: "Publish now" }],
   ["06.03", { Panel: ReviewPanel, parent: "03.12", sheet: false, width: 618, height: 650, heading: "Send for review" }],
   ["06.05", { Panel: CorrectDelivery, parent: "06.04", sheet: true, width: 460, heading: "Review delivery" }],
   [
@@ -222,9 +222,10 @@ export function PageOverlay({ previous }: PageOverlayProps) {
   const config = overlay && "Panel" in overlay ? overlay : undefined
   const DialogPanel = overlay && "DialogPanel" in overlay ? overlay.DialogPanel : undefined
 
-  const origin =
+  const backdropPage =
     previous && !overlays.has(previous) && !["01.04", "04.02", "01.06"].includes(previous) ? previous : overlay?.parent
 
+  const origin = id === "06.02" && state.draft.format === "Article" ? "04.03" : backdropPage
   const background = id === "01.06" ? "01.03" : id
   const parent = (overlay || id === "01.06") && origin ? origin : background
 
@@ -277,7 +278,7 @@ export function PageOverlay({ previous }: PageOverlayProps) {
   }
 
   if (id === "06.02") {
-    title = "Save a private draft?"
+    title = "Publish now?"
   }
 
   if (id === "06.06" && workspace) {
@@ -340,7 +341,7 @@ export function PageOverlay({ previous }: PageOverlayProps) {
     return reportPanel ? "px-7 pt-7 pr-14 pb-6 border-b" : "px-7 pt-7 pr-14 border-b"
   }
 
-  const minimumDialogHeight = id === "06.03" || id === "09.15" ? config?.height : undefined
+  const minimumDialogHeight = ["04.05", "06.02", "06.03", "09.15"].includes(id) ? config?.height : undefined
 
   function dialogLayout() {
     if (id === "09.15") {

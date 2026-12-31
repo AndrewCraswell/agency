@@ -3,12 +3,13 @@ import { Check, CalendarClock, Link } from "lucide-react"
 import { useState } from "react"
 import { useOrganization } from "../context"
 import { approveInternally } from "../domain/approval"
+import { canVote, activeStep } from "../domain/approvalSteps"
 import { type Post } from "../domain/model"
 import { reviewError } from "../domain/posts"
 import { timeIssue } from "../domain/scheduling"
 import { Field } from "../ui/Field"
 
-export function ActionBar({ post }: { post: Post }) {
+export function ActionBar({ post, channel }: { post: Post; channel: string }) {
   const { account, save, data, edit, now, savingPost } = useOrganization()
   const busy = savingPost === post.id
   const paused = data.preferences["paused-" + post.workspaceId] === "yes"
@@ -30,18 +31,27 @@ export function ActionBar({ post }: { post: Post }) {
               data-request=""
               className="min-[1024px]:w-[173px] text-[13px]"
               variant="outline"
-              onClick={() => edit(post, "07.03")}
+              onClick={() => edit(post, "07.03", { channel })}
             >
               Request changes
             </Button>
             <Button
               data-approve=""
               className="min-[1024px]:w-[175px] min-[1150px]:w-[180px] text-[13px]"
-              disabled={busy || !!reviewError(post)}
-              onClick={() => save(approveInternally(data, post, new Date()), "07.11")}
+              disabled={busy || !!reviewError(post) || !canVote(post, account.email)}
+              onClick={() => {
+                const next = approveInternally(data, post, new Date(), account.email)
+                void save(next, next.status === "In review" ? "07.02" : "07.11")
+              }}
             >
               <Check />
-              Approve {post.channels.length} {post.channels.length === 1 ? "version" : "versions"}
+              {activeStep(post) ? (
+                "Approve step"
+              ) : (
+                <>
+                  Approve {post.channels.length} {post.channels.length === 1 ? "version" : "versions"}
+                </>
+              )}
             </Button>
           </div>
         </>
@@ -58,6 +68,11 @@ export function ActionBar({ post }: { post: Post }) {
       )}
       {post.status === "Approved" && !post.clientReview?.length && (
         <>
+          {import.meta.env.DEV && (
+            <Button variant="outline" disabled={busy || paused} onClick={() => edit(post, "06.02")}>
+              Publish now
+            </Button>
+          )}
           <Field label="Publish time" type="datetime-local" value={date} onChange={setDate} />
           {issue && (
             <p role="alert" className="text-destructive">

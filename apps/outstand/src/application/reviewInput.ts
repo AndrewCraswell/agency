@@ -8,6 +8,7 @@ export const decision = z.strictObject({
   post: z.string(),
   action: z.enum(["approve", "changes", "comment"]),
   channels: z.array(z.string()).min(1).max(20).optional(),
+  replyTo: z.string().min(1).max(250).optional(),
   text: z.string().trim().max(4000)
 })
 

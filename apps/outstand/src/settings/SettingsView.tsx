@@ -8,12 +8,13 @@ import { Switch } from "@buildkitgg/shadcn/switch"
 import { Tabs, TabsList, TabsTrigger } from "@buildkitgg/shadcn/tabs"
 import { toast } from "@buildkitgg/shadcn/toast"
 import { createAuthClient } from "better-auth/react"
-import { Users, CircleCheck, ChevronDown, Plus, Info, Sparkles, Lock, Mail, Globe } from "lucide-react"
+import { CircleCheck, Plus, Info, Sparkles, Lock, Mail, Globe } from "lucide-react"
 import { useState } from "react"
 import { z } from "zod"
 import { saveSettings } from "../application/preferences"
 import { useOrganization } from "../context"
 import { approvalLabels, reviewers } from "../domain/approval"
+import { newStep, readSteps, stepsError } from "../domain/approvalSteps"
 import { channels, sites } from "../domain/model"
 import { canOpen } from "../organization/access"
 import { Members } from "../organization/Members"
@@ -21,6 +22,7 @@ import { AccountMenu } from "../shell/AccountMenu"
 import { Choice } from "../ui/Choice"
 import { Face } from "../ui/Face"
 import { Field } from "../ui/Field"
+import { ReviewStep } from "./ReviewStep"
 import { Subscription } from "./Subscription"
 import { WorkspaceSettings } from "./WorkspaceSettings"
 
@@ -68,6 +70,12 @@ export function SettingsView() {
   const editing = ["13.01", "13.02", "13.04", "13.05", "13.06"].includes(id)
 
   function update(key: string, v: string) {
+    if (key === workflow && v === "One step" && prefs[scopeKey] === "No channels") {
+      setPrefs({ ...changes, [key]: v, [scopeKey]: "All channels" })
+
+      return
+    }
+
     setPrefs({ ...changes, [key]: v })
   }
 
@@ -84,7 +92,7 @@ export function SettingsView() {
 
     change(
       (w) =>
-        saveSettings(w, changes, {
+        saveSettings(w, id === "13.05" && !ordered ? { ...changes, [config]: "" } : changes, {
           name: id === "13.01" ? name : undefined,
           workspace: id === "13.04" ? { id: workspace.id, company, url } : undefined,
           workflow: id === "13.05" ? workflow : undefined
@@ -138,7 +146,10 @@ export function SettingsView() {
 
     return (
       <Label>
-        <Checkbox checked={prefs[key] === "yes"} onCheckedChange={(value) => update(key, value ? "yes" : "no")} />
+        <Checkbox
+          checked={(prefs[key] ?? (label === "Require approval for boosts" ? "yes" : "no")) === "yes"}
+          onCheckedChange={(value) => update(key, value ? "yes" : "no")}
+        />
         {label}
       </Label>
     )
@@ -148,6 +159,11 @@ export function SettingsView() {
   const editorReminder = prefs[workspace.id + "Internal reminder"] || reminderOptions[0]
   const workflow = workspace.id + "Approval workflow"
   const ordered = (prefs[workflow] ?? "In order") === "In order"
+  const config = workspace.id + "approvalSteps"
+  const configured = readSteps(prefs[config])
+  const steps = configured.length ? configured : [newStep(1)]
+  const scopeKey = workspace.id + "Applies to"
+  const internalOnly = ordered && prefs[scopeKey] === "No channels"
   const approvers = reviewers({ ...data, preferences: prefs }, workspace.id)
   const required = prefs[workspace.id + "Who must approve?"] === "Everyone listed"
 
@@ -159,7 +175,11 @@ export function SettingsView() {
   const selectionError =
     required && !approvers.length ? "List the email addresses of the reviewers who must approve." : ""
 
-  const approvalError = id === "13.05" && prefs[workflow] !== "Off" ? listError || selectionError : ""
+  const approvalError =
+    id === "13.05" && prefs[workflow] !== "Off"
+      ? (ordered && stepsError(prefs[config])) || (!internalOnly && (listError || selectionError))
+      : ""
+
   const labels = prefs[workspace.id + "approvalLabels"] ?? ""
   const labelSelection = approvalLabels(labels)
 
@@ -340,128 +360,134 @@ export function SettingsView() {
             {prefs[workflow] !== "Off" && (
               <>
                 <div className="grid gap-[11px] mr-2 mb-12">
-                  {ordered && (
-                    <details className="group border rounded-xl min-h-[89px] px-[18px] py-5">
-                      <summary className="flex gap-3 items-center cursor-pointer pr-4">
+                  {ordered &&
+                    steps.map((step, i) => (
+                      <ReviewStep
+                        key={i}
+                        step={step}
+                        index={i}
+                        delay={editorReminder}
+                        demo={account.demo}
+                        onChange={(s) => update(config, JSON.stringify(steps.map((item, j) => (i === j ? s : item))))}
+                        remove={() => {
+                          if (steps.length === 1) {
+                            setPrefs({ ...changes, [workflow]: "One step", [config]: "" })
+                          } else {
+                            update(config, JSON.stringify(steps.filter((_, j) => i !== j)))
+                          }
+                        }}
+                      >
+                        {i === 0 && select("Internal reminder", reminderOptions)}
+                      </ReviewStep>
+                    ))}
+                  {internalOnly ? (
+                    <Button variant="outline" onClick={() => update(scopeKey, "All channels")}>
+                      Add client sign-off
+                    </Button>
+                  ) : (
+                    <div className="rounded-xl border px-5 pt-5 pb-[17px] grid gap-7 min-w-0 wrap-anywhere">
+                      <div className="flex items-center gap-3">
                         <span className="p-[11px] bg-secondary text-primary rounded-lg">
-                          <Users size={16} />
+                          <CircleCheck size={16} />
                         </span>
-                        <span className="grow">
-                          <span className="font-semibold">1　Internal review</span>
+                        <div>
+                          <span className="font-semibold">{ordered ? steps.length + 1 : "1"}　Client sign-off</span>
                           <br />
+                          <small>{required ? requirements : approvalScope}</small>
+                        </div>
+                      </div>
+                      <div className="grid sm:grid-cols-[1.07fr_1fr_1fr] gap-[18px] mt-[12px] pr-2 [&_label]:text-[13px] [&_select]:font-normal [&_select]:shadow-none">
+                        {select("Who must approve?", ["Any reviewer", "Two reviewers", "Everyone listed"])}
+                        {select("Applies to", [
+                          "All channels",
+                          "Instagram and Facebook",
+                          "Selected accounts",
+                          "Selected labels",
+                          ...channels,
+                          ...sites
+                        ])}
+                        {select("Remind after", reminderOptions)}
+                      </div>
+                      {prefs[workspace.id + "Applies to"] === "Selected labels" && (
+                        <div className="grid gap-2">
+                          <Label htmlFor="approval-labels">Labels that need client approval</Label>
+                          <Input
+                            id="approval-labels"
+                            aria-describedby="approval-labels-help"
+                            aria-invalid={invalidLabels}
+                            placeholder="Product launch, Events"
+                            value={labels}
+                            onChange={(event) => update(workspace.id + "approvalLabels", event.target.value)}
+                          />
+                          <small id="approval-labels-help">
+                            Separate labels with commas. A match sends every channel on the post for client approval.
+                          </small>
+                          {invalidLabels && (
+                            <small role="alert" className="text-destructive">
+                              Enter 1 to 40 labels, each up to 150 characters.
+                            </small>
+                          )}
+                        </div>
+                      )}
+                      {prefs[workspace.id + "Applies to"] === "Selected accounts" && (
+                        <fieldset className="grid gap-2">
+                          <legend className="text-sm font-medium">Accounts that need client approval</legend>
                           <small>
-                            Any editor can approve.{" "}
-                            {editorReminder !== "Never" && "Remind after " + editorReminder + "."}
+                            Until you select an account, all posts need review. Accounts on the same channel share a
+                            decision.
                           </small>
-                        </span>
-                        <ChevronDown size={16} className="group-open:rotate-180 motion-safe:transition-transform" />
-                      </summary>
-                      <div className="grid gap-4 mt-6">
-                        {select("Internal reminder", reminderOptions)}
-                        <small>Reviewers see the selected versions after an editor approves the post.</small>
-                      </div>
-                    </details>
-                  )}
-                  <div className="rounded-xl border px-5 pt-5 pb-[17px] grid gap-7 min-w-0 wrap-anywhere">
-                    <div className="flex items-center gap-3">
-                      <span className="p-[11px] bg-secondary text-primary rounded-lg">
-                        <CircleCheck size={16} />
-                      </span>
-                      <div>
-                        <span className="font-semibold">{ordered ? "2" : "1"}　Client sign-off</span>
-                        <br />
-                        <small>{required ? requirements : approvalScope}</small>
-                      </div>
-                    </div>
-                    <div className="grid sm:grid-cols-[1.07fr_1fr_1fr] gap-[18px] mt-[12px] pr-2 [&_label]:text-[13px] [&_select]:font-normal [&_select]:shadow-none">
-                      {select("Who must approve?", ["Any reviewer", "Two reviewers", "Everyone listed"])}
-                      {select("Applies to", [
-                        "All channels",
-                        "Instagram and Facebook",
-                        "Selected accounts",
-                        "Selected labels",
-                        ...channels,
-                        ...sites
-                      ])}
-                      {select("Remind after", reminderOptions)}
-                    </div>
-                    {prefs[workspace.id + "Applies to"] === "Selected labels" && (
-                      <div className="grid gap-2">
-                        <Label htmlFor="approval-labels">Labels that need client approval</Label>
-                        <Input
-                          id="approval-labels"
-                          aria-describedby="approval-labels-help"
-                          aria-invalid={invalidLabels}
-                          placeholder="Product launch, Events"
-                          value={labels}
-                          onChange={(event) => update(workspace.id + "approvalLabels", event.target.value)}
-                        />
-                        <small id="approval-labels-help">
-                          Separate labels with commas. A match sends every channel on the post for client approval.
-                        </small>
-                        {invalidLabels && (
-                          <small role="alert" className="text-destructive">
-                            Enter 1 to 40 labels, each up to 150 characters.
-                          </small>
-                        )}
-                      </div>
-                    )}
-                    {prefs[workspace.id + "Applies to"] === "Selected accounts" && (
-                      <fieldset className="grid gap-2">
-                        <legend className="text-sm font-medium">Accounts that need client approval</legend>
-                        <small>
-                          Until you select an account, all posts need review. Accounts on the same channel share a
-                          decision.
-                        </small>
-                        {data.accounts
-                          .filter((item) => item.workspaceId === workspace.id)
-                          .map((item) => {
-                            const key = workspace.id + "approvalAccount-" + item.id
+                          {data.accounts
+                            .filter((item) => item.workspaceId === workspace.id)
+                            .map((item) => {
+                              const key = workspace.id + "approvalAccount-" + item.id
 
-                            return (
-                              <Label key={item.id}>
-                                <Switch
-                                  checked={prefs[key] === "yes"}
-                                  onCheckedChange={(checked) => update(key, checked ? "yes" : "no")}
-                                />
-                                {item.name} ({item.platform})
-                              </Label>
-                            )
-                          })}
-                      </fieldset>
-                    )}
-                    <div className="flex max-sm:flex-col justify-between gap-3 pr-4">
-                      <details
-                        className="grow"
-                        open={editingApprovers || !!approvalError}
-                        onToggle={(event) => setEditingApprovers(event.currentTarget.open)}
-                      >
-                        <summary className="text-primary cursor-pointer list-none font-medium">Edit approvers</summary>
-                        <Input
-                          className="mt-3"
-                          aria-label="Approver email addresses"
-                          aria-describedby="approvers-help"
-                          aria-invalid={!!approvalError}
-                          type="email"
-                          multiple
-                          placeholder="alex@example.com, sam@example.com"
-                          value={prefs[workspace.id + "approvers"] || ""}
-                          onChange={(e) => update(workspace.id + "approvers", e.target.value)}
-                        />
-                        <small id="approvers-help" className="block mt-2">
-                          Separate addresses with commas. This list applies when everyone listed must approve. Adding
-                          someone here doesn’t send an invitation.
-                        </small>
-                      </details>
-                      <Button
-                        variant="ghost"
-                        className="text-destructive w-48"
-                        onClick={() => update(workflow, ordered ? "One step" : "Off")}
-                      >
-                        Remove step
-                      </Button>
+                              return (
+                                <Label key={item.id}>
+                                  <Switch
+                                    checked={prefs[key] === "yes"}
+                                    onCheckedChange={(checked) => update(key, checked ? "yes" : "no")}
+                                  />
+                                  {item.name} ({item.platform})
+                                </Label>
+                              )
+                            })}
+                        </fieldset>
+                      )}
+                      <div className="flex max-sm:flex-col justify-between gap-3 pr-4">
+                        <details
+                          className="grow"
+                          open={editingApprovers || !!approvalError}
+                          onToggle={(event) => setEditingApprovers(event.currentTarget.open)}
+                        >
+                          <summary className="text-primary cursor-pointer list-none font-medium">
+                            Edit approvers
+                          </summary>
+                          <Input
+                            className="mt-3"
+                            aria-label="Approver email addresses"
+                            aria-describedby="approvers-help"
+                            aria-invalid={!!approvalError}
+                            type="email"
+                            multiple
+                            placeholder="alex@example.com, sam@example.com"
+                            value={prefs[workspace.id + "approvers"] || ""}
+                            onChange={(e) => update(workspace.id + "approvers", e.target.value)}
+                          />
+                          <small id="approvers-help" className="block mt-2">
+                            Separate addresses with commas. This list applies when everyone listed must approve. Adding
+                            someone here doesn’t send an invitation.
+                          </small>
+                        </details>
+                        <Button
+                          variant="ghost"
+                          className="text-destructive w-48"
+                          onClick={() => (ordered ? update(scopeKey, "No channels") : update(workflow, "Off"))}
+                        >
+                          Remove step
+                        </Button>
+                      </div>
                     </div>
-                  </div>
+                  )}
                   {approvalError && (
                     <p role="alert" className="text-destructive">
                       {approvalError}
@@ -471,8 +497,12 @@ export function SettingsView() {
                     <Button
                       className="w-36 mt-1 shadow-none text-[13px]"
                       variant="outline"
-                      disabled={ordered}
-                      onClick={() => update(workflow, "In order")}
+                      disabled={ordered && steps.length >= 6}
+                      onClick={() =>
+                        ordered
+                          ? update(config, JSON.stringify([...steps, newStep(steps.length + 1)]))
+                          : update(workflow, "In order")
+                      }
                     >
                       <Plus />
                       Add step
@@ -481,7 +511,11 @@ export function SettingsView() {
                   </div>
                 </div>
                 <div className="grid sm:grid-cols-2 gap-9 pr-3 pt-1 [&_label]:text-[13px] [&_select]:font-normal">
-                  {select("When someone requests changes", ["Review edited versions again", "Keep previous approvals"])}
+                  {select("When someone requests changes", [
+                    "Review edited versions again",
+                    "Keep previous approvals",
+                    "Restart at affected step"
+                  ])}
                   <div className="grid gap-3">
                     {check("Require approval for boosts")}
                     {check("Review suggested auto-replies")}
@@ -491,7 +525,9 @@ export function SettingsView() {
             )}
             <p className="flex gap-2 px-4 py-3 bg-secondary text-secondary-foreground rounded-lg text-[13px] items-center mr-2">
               <Info size={16} />
-              New reviews use these settings. Only unchanged versions can keep previous approvals.
+              {prefs[workspace.id + "When someone requests changes"] === "Restart at affected step"
+                ? "Earlier steps stay approved until their content changes. Later steps repeat."
+                : "Changes apply to new requests. Reviews in progress keep their current steps."}
             </p>
           </>
         )}

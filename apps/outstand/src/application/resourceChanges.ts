@@ -27,7 +27,7 @@ export type Commit = {
     actor: string
   }[]
   replies?: { id: string; thread: string; workspaceId: string }[]
-  reminders?: { post: string; round: string; recipient: string; subject: string }[]
+  reminders?: { post: string; round: string; step: number; recipient: string; subject: string }[]
   guestSession?: string
 }
 

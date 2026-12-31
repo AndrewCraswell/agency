@@ -28,6 +28,7 @@ const photoSize = {
   review: "aspect-[424/390] max-[1281px]:aspect-[386/271] max-[1149px]:aspect-[342/228]",
   changes: "aspect-[424/390]",
   client: "aspect-[422/381]",
+  confirmation: "aspect-[422/381]",
   inspection: "aspect-[441/416]",
   compare: "h-[187px]"
 }
@@ -78,10 +79,11 @@ export function Preview({
       ? post.instagramCrops?.[assets[index]]
       : undefined
 
-  const textReview = (layout === "client" || layout === "review") && !post.asset && !clip
-  const reviewing = layout === "client" || layout === "review" || layout === "changes"
+  const confirmation = layout === "confirmation"
+  const textReview = (confirmation || layout === "client" || layout === "review") && !post.asset && !clip
+  const reviewing = confirmation || layout === "client" || layout === "review" || layout === "changes"
   const reviewingPhoto = reviewing && !!post.asset && post.format !== "Article"
-  const facebook = platform === "Facebook" && (reviewingPhoto || layout === "composer")
+  const facebook = platform === "Facebook" && (reviewing || layout === "composer")
   const publicPost = facebook || (reviewingPhoto && platform === "LinkedIn")
   const feed = layout === "feed"
   const instagram = (reviewingPhoto || feed) && platform === "Instagram"
@@ -111,7 +113,8 @@ export function Preview({
   const cardClass = post.asset ? "pt-2 gap-2" : "max-[1281px]:gap-3 max-[1281px]:py-3"
   const headerClass = layout === "review" ? "px-4 max-[1281px]:pt-1" : undefined
   const reviewContent = layout === "review" ? "px-4 max-[1149px]:text-[13px] max-[1149px]:space-y-2" : ""
-  const contentClass = textReview ? "px-[18px] [&_[data-slot=separator]]:mt-[18px]" : reviewContent
+  const textContent = confirmation ? "px-[18px] grow flex flex-col" : "px-[18px] [&_[data-slot=separator]]:mt-[18px]"
+  const contentClass = textReview ? textContent : reviewContent
   const article = post.format === "Article"
 
   const results = (written || textReview) && platform === "LinkedIn" ? queries.results(post.workspaceId, platform) : []
@@ -185,6 +188,10 @@ export function Preview({
 
     if (written) {
       return "p-4 gap-5 max-[1281px]:pt-3 min-h-[269px] min-[1281px]:first:min-h-[290px]"
+    }
+
+    if (confirmation) {
+      return "pt-[17px] pb-[25px] gap-4 min-h-[305px]"
     }
 
     return textReview ? "pt-[17px] pb-[14px] gap-[16px] min-h-[289px]" : cardClass
@@ -372,7 +379,9 @@ export function Preview({
         )}
         {!compare && !inspection && layout !== "changes" && (
           <>
-            {(platform === "LinkedIn" || platform === "X" || facebook) && <Separator />}
+            {(platform === "LinkedIn" || platform === "X" || facebook) && (
+              <Separator className={confirmation ? "mt-auto" : undefined} />
+            )}
             {facebook && (
               <div className="flex justify-between items-center px-2 pr-12 text-muted-foreground text-[13px]">
                 <span className="inline-flex items-center gap-2">

@@ -170,6 +170,12 @@ export function hasVideo(post: Post, channel: string) {
 
 export function reviewVersion(post: Post, channel: string) {
   return {
+    details: {
+      date: post.date,
+      title: post.title,
+      descriptions: hasVideo(post, channel) ? [] : channelPhotos(post, channel).map((image) => image.alt),
+      location: postLocation(post, channel) ?? ""
+    },
     caption: post.variants[channel] ?? post.body,
     firstComment: firstComment(post, channel),
     media: hasVideo(post, channel)
