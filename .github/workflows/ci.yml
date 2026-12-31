@@ -59,24 +59,29 @@ jobs:
     secrets:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
-  # `pnpm verify` only covers the legislation packages, so Refracto's checks run beside it. Its largest package comes
-  # without its browser tests, which take longer than everything else together. They are the jobs after this one.
+  # Run the four-browser test here so only one machine needs all the browser distributions.
   refracto:
     name: Refracto
     uses: betterapps-hq/pipelines/.github/workflows/ci-verify.yml@main
     with:
-      # Everything that the package's own `verify` runs, except `test:browser`.
       command: |
         pnpm --filter ./packages/refracto run '/^(check:.+|lint|test)$/'
         pnpm --filter './packages/refracto*' --filter '!./packages/refracto' verify
+        pnpm --filter ./packages/refracto exec vp test run --project browser src/farm/browserSchedule.browser.test.ts
       # Without a key of its own, the calls in this file would cancel each other.
       concurrency-key: refracto-${{ github.ref }}
       env: VITEST_MAX_WORKERS=2
-      # Without `--with-deps`, as GitHub's machines have what Chromium needs. It would only add fonts, from a server that
-      # once took nine minutes to send them.
-      prepare: pnpm --filter ./packages/refracto exec playwright install chromium
+      prepare: |
+        pnpm --filter ./packages/refracto exec playwright install --with-deps chromium firefox webkit
+        # Use the exact Edge package and checksum from the farm image.
+        image=packages/refracto-container/image
+        version=$(sed -n 's/^  EDGE_VERSION=//p' "$image/Dockerfile")
+        curl -fsSL --retry 5 -o edge.deb \
+          "https://packages.microsoft.com/repos/edge/pool/main/m/microsoft-edge-stable/microsoft-edge-stable_${version}_amd64.deb"
+        grep '  edge.deb$' "$image/downloads.sha256" | sha256sum --check
+        sudo dpkg --install edge.deb
 
-  # Vitest puts every test file into exactly one of the parts.
+  # Split the remaining Chromium tests across three machines.
   refracto-browser:
     name: Refracto browser tests, part ${{ matrix.part }}
     strategy:
@@ -87,8 +92,8 @@ jobs:
     uses: betterapps-hq/pipelines/.github/workflows/ci-verify.yml@main
     with:
       command:
-        pnpm --filter ./packages/refracto exec vp test run --project browser --shard ${{ matrix.part }}/${{
-        strategy.job-total }}
+        pnpm --filter ./packages/refracto exec vp test run --project browser --exclude
+        src/farm/browserSchedule.browser.test.ts --shard ${{ matrix.part }}/${{ strategy.job-total }}
       concurrency-key: refracto-browser-${{ matrix.part }}-${{ github.ref }}
       env: VITEST_MAX_WORKERS=2
       prepare: pnpm --filter ./packages/refracto exec playwright install chromium
