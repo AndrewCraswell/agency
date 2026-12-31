@@ -330,6 +330,7 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   The list fetches nearby pages as you scroll. Use "Find a change" to search every story. The browser’s own search
   only sees the pages on screen and the ones close by. Approved and rejected stories follow the order of the list.
   Library and Accessibility also request pages. Sorting and filtering apply before the server selects a page.
+  In a paged Library, screen readers announce the page number with each group so you can tell repeated groups apart.
 - **Approving everything covers only what someone could see.** The counts come with a name for that version of the run.
   `readyDecisions.ts` compares the lines of that version with the ones of today, and leaves open what became ready since. It
   stops with a message when a newer run has replaced this one, when someone captured this one again, or when more than

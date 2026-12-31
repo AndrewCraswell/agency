@@ -140,7 +140,7 @@ function LibraryPart({
     <ComponentTable components={currentData.items} sort={request} onSort={onSort} hidesHeader={request.from > 0} />
   ) : (
     <div style={{ display: "grid", gap: 20, paddingBottom: 20 }}>
-      <ComponentGroups components={currentData.items} />
+      <ComponentGroups components={currentData.items} page={request.from / request.count + 1} />
     </div>
   )
 }
