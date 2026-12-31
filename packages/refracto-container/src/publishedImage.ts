@@ -7,9 +7,9 @@ export interface PublishedImage {
 
 /** The finished image in the registry. The workflow "Refracto image" publishes it and prints this. */
 const PUBLISHED_IMAGE: PublishedImage | null = {
-  builtFrom: "refracto-capture-linux:2d1b865f36a1984f",
+  builtFrom: "refracto-capture-linux:1f881ebba483ca39",
   address:
-    "ghcr.io/andrewcraswell/refracto-capture-linux@sha256:0fb674c3ad8855f32c13ebe65f48ff37df61afddb8508f379f26fa714e73e1af"
+    "ghcr.io/andrewcraswell/refracto-capture-linux@sha256:eea522864c6db6af701a451f2818cd69c4ad87c959a188d6ec45bdf73279965b"
 }
 
 /** Returns the published image if it was made from the same files as an image with this name. */
